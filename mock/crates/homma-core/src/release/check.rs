@@ -6,7 +6,7 @@
 //! catalogue gave it. The blocking set is what `DEEPDIVE_release.md` names;
 //! the rest is reported at warn and holds nothing up.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use homma_api::{CheckSeverity, Finding, Markers, RepoKind, Target, Version};
@@ -406,7 +406,15 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
             held.insert(t, names);
         }
     }
-    for ((reg, name), versions) in &inputs.published.versions {
+    // every package the repo ships and every one the registry answered for; a
+    // package with no answer reads as one with nothing published
+    let shipped = repo_kind.map(|k| packages(root, k)).unwrap_or_default();
+    let mut asked: BTreeSet<(Registry, String)> =
+        inputs.published.versions.keys().cloned().collect();
+    asked.extend(shipped.each());
+    let unanswered: Vec<Version> = Vec::new();
+    for (reg, name) in &asked {
+        let versions = inputs.published.get(*reg, name).unwrap_or(&unanswered);
         for pair in versions.windows(2) {
             if pair[1] < pair[0] {
                 push(
@@ -463,7 +471,6 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     // a package shipping on both jsr and npm holds the same set on each; the
     // pair is what the repo's own manifests declare, so the two names need
     // share nothing
-    let shipped = repo_kind.map(|k| packages(root, k)).unwrap_or_default();
     if let (Some(jsr_name), Some(npm_name)) = (&shipped.jsr, &shipped.npm) {
         let on = |r: Registry, n: &str| {
             let mut v = inputs.published.get(r, n).cloned().unwrap_or_default();
@@ -600,3 +607,7 @@ mod tests;
 #[cfg(test)]
 #[path = "check_members_tests.rs"]
 mod members_tests;
+
+#[cfg(test)]
+#[path = "check_clone_tests.rs"]
+mod clone_tests;
