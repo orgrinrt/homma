@@ -128,11 +128,6 @@ pub fn version_at(root: &Path, rev: &str, manifest: &str) -> Result<Option<Versi
     Ok(git::show(root, rev, manifest)?.and_then(|t| package_version(&t)))
 }
 
-/// Whether the tree at `rev` holds a member's manifest.
-pub fn holds_at(root: &Path, rev: &str, manifest: &str) -> Result<bool, GitError> {
-    Ok(git::show(root, rev, manifest)?.is_some())
-}
-
 /// The version a member's manifest carries in the tree.
 pub fn version_in_tree(root: &Path, member: &Member) -> Option<Version> {
     std::fs::read_to_string(root.join(&member.manifest))

@@ -392,7 +392,20 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     }
 
     // the registries
-    let crates = super::packages::crates(root);
+    // the crates each tag's tree holds, by name, listed once: a crate is read
+    // only against the tags whose tree holds a publishable manifest of its
+    // name, and a jsr or npm package against every tag
+    let mut held: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    if repo_kind.is_some_and(|k| k.has_crate()) {
+        for (t, _) in &versioned {
+            let at = super::tree::TreeAt::read(root, t)?;
+            let names = super::packages::crates_in(&at)?
+                .into_iter()
+                .map(|c| c.name)
+                .collect();
+            held.insert(t, names);
+        }
+    }
     for ((reg, name), versions) in &inputs.published.versions {
         for pair in versions.windows(2) {
             if pair[1] < pair[0] {
@@ -428,19 +441,12 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
         }
         // a yanked version was published: its slot is taken for good
         let yanked = inputs.published.yanked.get(&(*reg, name.clone()));
-        // a member is read only against the tags whose tree holds its
-        // manifest; the primary's tags are its own, and a package no cargo
-        // manifest names is read against every tag
-        let manifest = crates
-            .iter()
-            .find(|c| *reg == Registry::CratesIo && c.name == *name)
-            .filter(|_| primary.is_none_or(|p| p.name != *name))
-            .map(|c| c.manifest.as_str());
         for (t, tv) in &versioned {
-            if let Some(m) = manifest {
-                if !workspace::holds_at(root, t, m)? {
-                    continue;
-                }
+            let lacks = held
+                .get(t.as_str())
+                .is_some_and(|names| !names.contains(name));
+            if *reg == Registry::CratesIo && lacks {
+                continue;
             }
             if !versions.contains(tv) && !yanked.is_some_and(|y| y.contains(tv)) {
                 // the newest tag with nothing published for it is a release
