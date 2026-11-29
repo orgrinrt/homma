@@ -11,6 +11,7 @@ use std::path::Path;
 
 use homma_api::{CheckSeverity, Finding, Markers, RepoKind, Target, Version};
 
+use super::held::Held;
 pub use super::packages::{
     Packages,
     Published,
@@ -395,17 +396,7 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     // the crates each tag's tree holds, by name, listed once: a crate is read
     // only against the tags whose tree holds a publishable manifest of its
     // name, and a jsr or npm package against every tag
-    let mut held: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    if repo_kind.is_some_and(|k| k.has_crate()) {
-        for (t, _) in &versioned {
-            let at = super::tree::TreeAt::read(root, t)?;
-            let names = super::packages::crates_in(&at)?
-                .into_iter()
-                .map(|c| c.name)
-                .collect();
-            held.insert(t, names);
-        }
-    }
+    let held = Held::list(root, &versioned, repo_kind.is_some_and(|k| k.has_crate()))?;
     // every package the repo ships and every one the registry answered for; a
     // package with no answer reads as one with nothing published
     let shipped = repo_kind.map(|k| packages(root, k)).unwrap_or_default();
@@ -438,8 +429,9 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
         if riders.iter().any(|r| r.name == *name) || own_names.contains(name) {
             continue;
         }
+        let tagged = held.versions(*reg, name, &versioned);
         for v in versions {
-            if !versioned.iter().any(|(_, tv)| tv == v) {
+            if !tagged.contains(v) {
                 push(
                     "reg.orphan",
                     CheckSeverity::Error,
@@ -450,10 +442,7 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
         // a yanked version was published: its slot is taken for good
         let yanked = inputs.published.yanked.get(&(*reg, name.clone()));
         for (t, tv) in &versioned {
-            let lacks = held
-                .get(t.as_str())
-                .is_some_and(|names| !names.contains(name));
-            if *reg == Registry::CratesIo && lacks {
+            if !held.reads(*reg, name, t) {
                 continue;
             }
             if !versions.contains(tv) && !yanked.is_some_and(|y| y.contains(tv)) {
@@ -500,6 +489,7 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
         tracked: &tracked,
         published: inputs.published,
         riders: &rider_names,
+        held: &held,
         manifest: manifest.as_deref(),
     })?);
 
@@ -611,3 +601,7 @@ mod members_tests;
 #[cfg(test)]
 #[path = "check_clone_tests.rs"]
 mod clone_tests;
+
+#[cfg(test)]
+#[path = "check_rows_tests.rs"]
+mod rows_tests;

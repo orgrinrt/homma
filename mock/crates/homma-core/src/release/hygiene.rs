@@ -13,6 +13,7 @@ use homma_api::{CheckSeverity, Finding, Version};
 
 use super::check::{Published, tag_version};
 use super::git::{self, GitError};
+use super::held::Held;
 use super::{history, sequence, sh};
 
 /// What the rows read beyond the tree itself.
@@ -31,6 +32,9 @@ pub struct Seen<'a> {
     /// riding members, and members on lines of their own), left out of the
     /// tag-against-registry rows; an own line's tag is no stray tag.
     pub riders:    &'a [String],
+    /// Which tags each package is read at, so a tag whose tree does not hold
+    /// a crate neither closes a gap in it nor counts as a version skipped.
+    pub held:      &'a Held,
     /// The manifest the version lives in, where one does.
     pub manifest:  Option<&'a str>,
 }
@@ -339,6 +343,8 @@ pub fn findings(s: &Seen<'_>) -> Result<Vec<Finding>, GitError> {
         if s.riders.contains(name) {
             continue;
         }
+        // the tags this package is read at, not every version tag
+        let tagged = s.held.versions(*reg, name, s.versioned);
         for (low, high) in sequence::gaps(live) {
             if sequence::bridge(&low, &high, &tagged).is_none() {
                 warn(
