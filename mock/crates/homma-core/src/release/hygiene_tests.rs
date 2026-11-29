@@ -79,7 +79,7 @@ pub(super) fn run_on(p: &Path, published: &Published, trunk: &str, release: &str
         riders: &[],
         // nothing listed: every package is read at every tag, as the rows
         // here are written against
-        held: &crate::release::held::Held::default(),
+        held: &crate::release::held::Held::reading_every_tag(),
         manifest: Some("Cargo.toml"),
     })
     .unwrap()

@@ -16,12 +16,22 @@ use super::git::GitError;
 use super::registry::Registry;
 
 /// The crates each release tag's tree holds, by tag.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Held {
     by_tag: BTreeMap<String, Vec<String>>,
 }
 
 impl Held {
+    /// A listing of no tag, which reads every package at every tag: for the
+    /// warn rows' own tests, written against that reading. Nothing outside
+    /// the tests builds one; the check lists the tags.
+    #[cfg(test)]
+    pub fn reading_every_tag() -> Self {
+        Self {
+            by_tag: BTreeMap::new(),
+        }
+    }
+
     /// The crates each of `tags` holds, each tag's tree listed the way the
     /// working tree is. A repository that ships no crate lists nothing, and
     /// every package is then read at every tag.

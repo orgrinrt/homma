@@ -115,3 +115,55 @@ fn a_tag_without_the_crate_closes_no_gap_in_it() {
         "{findings:?}"
     );
 }
+
+// Mutation: reading a jsr or npm package only where a tag's tree holds a
+// crate of its name, in a repository that lists crates, reads `@s/m` and
+// `m-js` at no tag: every published version of them is an orphan, and the
+// 0.1.0 each registry skipped is warned of by nothing; the warnings for
+// `m-macros`, a crate each tag holds, are the control.
+#[test]
+fn a_jsr_or_npm_package_beside_a_crate_is_read_at_every_tag() {
+    let r = Repo::new("m");
+    for v in ["0.1.0", "0.1.1", "0.1.2"] {
+        r.write(
+            "deno.json",
+            &format!("{{ \"name\": \"@s/m\", \"version\": \"{v}\" }}\n"),
+        );
+        r.write(
+            "package.json",
+            &format!("{{ \"name\": \"m-js\", \"version\": \"{v}\" }}\n"),
+        );
+        release(&r, v, &["m-macros"]);
+    }
+    r.dev();
+    r.push_dev();
+    let mut p = on_crates_io(&[("m", &["0.1.0", "0.1.1", "0.1.2"]), ("m-macros", &["0.1.2"])]);
+    for (reg, name) in [(Registry::Jsr, "@s/m"), (Registry::Npm, "m-js")] {
+        p.versions.insert((reg, name.to_string()), vec![
+            "0.1.1".parse().unwrap(),
+            "0.1.2".parse().unwrap(),
+        ]);
+    }
+    let findings = r.check(&p);
+    assert_eq!(
+        messages(&findings, "reg.orphan"),
+        Vec::<String>::new(),
+        "{findings:?}"
+    );
+    assert_eq!(
+        messages(&findings, "reg.sandwiched"),
+        [
+            format!(
+                "@s/m 0.1.0 is tagged, not on {}, and below what is",
+                Registry::Jsr
+            ),
+            format!(
+                "m-js 0.1.0 is tagged, not on {}, and below what is",
+                Registry::Npm
+            ),
+            "m-macros 0.1.0 is tagged, not on crates-io, and below what is".to_string(),
+            "m-macros 0.1.1 is tagged, not on crates-io, and below what is".to_string(),
+        ],
+        "{findings:?}"
+    );
+}
