@@ -212,3 +212,55 @@ fn a_search_whose_every_index_is_refused_for_its_format_does_not_say_nothing_ans
     let text = String::from_utf8(text).unwrap();
     assert!(text.starts_with("nothing in any index answers"), "{text}");
 }
+
+/// What a search of `places` for `question` says, as a person reads it.
+fn said(places: &[Place], question: &str) -> String {
+    let out = ask(places, question, 10, SystemTime::now());
+    let mut text = Vec::new();
+    out.render_human(&mut text).unwrap();
+    String::from_utf8(text).unwrap()
+}
+
+#[test]
+fn a_search_whose_only_index_was_never_built_does_not_say_nothing_answers() {
+    let t = tempfile::tempdir().unwrap();
+    let gone = t.path().join("gone.sqlite");
+    let place = Place::at("m".to_string(), gone.clone()).built_by(BUILD.to_string());
+    let text = said(&[place], "saturation");
+    assert!(!gone.exists(), "the question built no index from nothing");
+    assert!(
+        text.starts_with("no index could be asked `saturation`"),
+        "{text}"
+    );
+    assert!(!text.contains("nothing in any index answers"), "{text}");
+    // THE CONTROL: the same question over an index that was built and holds the word has hits.
+    let own = cut_by(&t.path().join("c"), CHUNKER_VERSION);
+    let place = Place::at("m".to_string(), own).built_by(BUILD.to_string());
+    let text = said(&[place], "saturation");
+    assert!(!text.contains("no index could be asked"), "{text}");
+    assert!(!text.contains("nothing in any index answers"), "{text}");
+}
+
+#[test]
+fn a_search_with_one_index_refused_and_one_asked_with_no_hit_says_nothing_answers() {
+    let t = tempfile::tempdir().unwrap();
+    let refused = cut_by(&t.path().join("c"), CHUNKER_VERSION + 1);
+    let asked = cut_by(&t.path().join("d"), CHUNKER_VERSION);
+    let places = [
+        Place::at("old".to_string(), refused).built_by(BUILD.to_string()),
+        Place::at("own".to_string(), asked).built_by(BUILD.to_string()),
+    ];
+    // One index was asked and holds no word of the question: that is an answer.
+    let text = said(&places, "xylophone");
+    assert!(
+        text.starts_with("nothing in any index answers `xylophone`"),
+        "{text}"
+    );
+    assert!(!text.contains("no index could be asked"), "{text}");
+    // THE CONTROL: with the asked index gone from the set, none could be asked.
+    let text = said(&places[.. 1], "xylophone");
+    assert!(
+        text.starts_with("no index could be asked `xylophone`"),
+        "{text}"
+    );
+}
