@@ -150,50 +150,77 @@ pub fn is_ancestor(cwd: &Path, ancestor: &str, descendant: &str) -> Result<bool,
 /// The subjects of the commits in `from..to`, newest first, with the pull
 /// request number when the subject is a merge of one.
 pub fn subjects(cwd: &Path, from: &str, to: &str) -> Result<Vec<Subject>, GitError> {
-    let range = format!("{from}..{to}");
-    let out = trimmed(cwd, &["log", "--format=%h%x09%s", &range])?;
-    Ok(out
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(|line| {
-            let (sha, subject) = line.split_once('\t').unwrap_or((line, ""));
-            Subject {
-                sha:     sha.to_string(),
-                subject: subject.to_string(),
-                pr:      pr_number(subject),
-            }
-        })
-        .collect())
+    subjects_to(cwd, &format!("{from}..{to}"))
 }
 
 /// Every subject reachable from `to`, newest first, for a repo with no tag
-/// yet, where the first release carries its whole history.
+/// yet, where the first release carries its whole history. `to` may be a
+/// range, which is how `subjects` reads `from..to`.
 pub fn subjects_to(cwd: &Path, to: &str) -> Result<Vec<Subject>, GitError> {
     let out = trimmed(cwd, &["log", "--format=%h%x09%s", to])?;
     Ok(out
         .lines()
         .filter(|l| !l.is_empty())
-        .map(|line| {
-            let (sha, subject) = line.split_once('\t').unwrap_or((line, ""));
-            Subject {
-                sha:     sha.to_string(),
-                subject: subject.to_string(),
-                pr:      pr_number(subject),
-            }
+        .map(subject_of)
+        .collect())
+}
+
+/// A `%h<TAB>%s` line of the log as its subject.
+fn subject_of(line: &str) -> Subject {
+    let (sha, subject) = line.split_once('\t').unwrap_or((line, ""));
+    Subject {
+        sha:     sha.to_string(),
+        subject: subject.to_string(),
+        pr:      pr_number(subject),
+    }
+}
+
+/// The commits of `from..to`, or of everything `to` reaches with no `from`,
+/// newest first, each with the paths it changed against its first parent and
+/// every path for a root commit, so a merge counts by what it brought onto
+/// the line it was merged into. One walk of the log reads them all.
+pub fn subjects_with_paths(
+    cwd: &Path,
+    from: Option<&str>,
+    to: &str,
+) -> Result<Vec<(Subject, Vec<String>)>, GitError> {
+    let range = match from {
+        Some(f) => format!("{f}..{to}"),
+        None => to.to_string(),
+    };
+    // each commit opens with a record separator, so a subject never reads as a path
+    let out = trimmed(cwd, &[
+        "log",
+        "--diff-merges=first-parent",
+        "--name-only",
+        "--format=%x1e%h%x09%s",
+        range.as_str(),
+    ])?;
+    Ok(out
+        .split('\u{1e}')
+        .filter(|r| !r.trim().is_empty())
+        .map(|record| {
+            let mut lines = record.lines();
+            let subject = subject_of(lines.next().unwrap_or(""));
+            let paths = lines
+                .filter(|l| !l.is_empty())
+                .map(str::to_string)
+                .collect();
+            (subject, paths)
         })
         .collect())
 }
 
-/// The shas on `rev`'s first-parent walk whose diff against their first
-/// parent touches `path`, newest first. A merge counts where the merge
-/// brought the change in, which is how a bump made on the trunk shows on
-/// the release line.
 /// Whether anything under `path` differs between `from` and `to`.
 pub fn changed_between(cwd: &Path, from: &str, to: &str, path: &str) -> Result<bool, GitError> {
     let out = trimmed(cwd, &["diff", "--name-only", from, to, "--", path])?;
     Ok(!out.trim().is_empty())
 }
 
+/// The shas on `rev`'s first-parent walk whose diff against their first
+/// parent touches `path`, newest first. A merge counts where the merge
+/// brought the change in, which is how a bump made on the trunk shows on
+/// the release line.
 pub fn first_parent_touching(cwd: &Path, rev: &str, path: &str) -> Result<Vec<String>, GitError> {
     let out = trimmed(cwd, &[
         "log",
