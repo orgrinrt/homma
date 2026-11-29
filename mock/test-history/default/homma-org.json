@@ -3,23 +3,23 @@
   "flavour": "",
   "member": "homma-org",
   "green": {
-    "full": "8e33063a1179b95dd258655c71539a381776631b8b99309c2f0df3de94da13f3",
+    "full": "b0d2d767e2e46ab6c07cb1845b7c24bc63c07dfdf54509d572b7aafc89a09eb7",
     "own": {
       "homma-api": "a2da7145053cce433c5a45d7ddd0d16a91cdd2c246feac0335e27aa76080ccef",
-      "homma-core": "a4806dd708637d2b149734de9f2e71b4afc5f166f2ddd5ee01cf984c1a77a62d",
+      "homma-core": "1fdaef2ed40f860dc67d2fe54721263b38c39e96b982ca15e383b6d5ad1a1b22",
       "homma-org": "725731895e680ab39d34417325cc16fd9cc503a17588225af82486790df4b64a"
     }
   },
   "tests": {},
   "bins": {
-    "homma-org": "4b9b027f46948d6bf27f582fe69803df9aa0d3320a4906934aa55bb14dcd1e37",
-    "homma-org::agents_corpus": "c75aa279ab9f101a6ca4c4624eac7ebd32aba2ccce9b645cf546ae689751e65a",
-    "homma-org::character_places": "e820ffad41eb9f108e6dfa922c50f2828dcbc46d1b89c4869b708db2d72c0b51",
-    "homma-org::characters": "5f554088762190e6fc30b68be2d649db0e4522c97945caf6c2ec3eb91fdb3525",
-    "homma-org::modes_corpus": "b7c034fab4327e1529429229d8e487b977719c4497b9e374d0bccc4a4dd7a9f9",
-    "homma-org::principles_corpus": "a352bd542bed7caa6ef29ec5dace65550690896ae2f87d43a3d05f433d662334",
-    "homma-org::provisioned_commit": "15876b69c269a0df6d725e2cb5670e387e94e31008add6bc68ecbc34cfcf8e78",
-    "homma-org::rules_corpus": "f783414e52bec5f04e86d0792caa0b84948daf936432cf70b74922a1b9be450b",
-    "homma-org::skills_corpus": "771852367680a478ee87004370d20681cc3cef2b61fb0faecb9eb7537a2bd9c0"
+    "homma-org": "dd50683e6d437e7bb4b7075f56d6ddc6292d2e5a0b19e614f88a115b2ddfbb21",
+    "homma-org::agents_corpus": "be11b7d1e54e6b55aae8f33d54d25a3364c47691d1cce05e9e0b46cb8983ae30",
+    "homma-org::character_places": "704d758bd579c30b52ee42506b24b67e53652aa12c902d4af506b162917ee502",
+    "homma-org::characters": "3fa0e66c85fe5f9fa3a2221e972f09247682d0f6f4184e872770314a57722290",
+    "homma-org::modes_corpus": "4327699782398eaa0ba31cbf7591dc9592a3c940857def0d3f315733298ca6cc",
+    "homma-org::principles_corpus": "85e6d4f56f3c64138bd15dfc821fc26bf99f2240bf32cbbe07c781d1d048314f",
+    "homma-org::provisioned_commit": "10405c87a12a0b54860c836995e3e4db33e7a137f638cbaee4d1f2f282a949a5",
+    "homma-org::rules_corpus": "c99ac96be8ffe3e51d3e6cdaad9ffc3e6fd2dfbc24f0926c0444da4ff4500b34",
+    "homma-org::skills_corpus": "4050da4b43504d5514459d56aa3ba54c2fe0bb93c4c90eece0f368d569f65f57"
   }
 }
