@@ -186,3 +186,29 @@ fn a_member_index_whose_extraction_is_no_number_gets_only_the_crates_words() {
     assert!(!notes.contains(BUILD), "{notes}");
     assert!(!notes.contains("homma reads"), "{notes}");
 }
+
+#[test]
+fn a_search_whose_every_index_is_refused_for_its_format_does_not_say_nothing_answers() {
+    // Every index of a workspace written by a newer chunker than homma reads: no index could be
+    // asked, which is not that the question has no answer.
+    let t = tempfile::tempdir().unwrap();
+    let file = cut_by(&t.path().join("c"), CHUNKER_VERSION + 1);
+    let place = Place::at("m".to_string(), file).built_by(BUILD.to_string());
+    let out = ask(&[place], "saturation", 10, SystemTime::now());
+    let mut text = Vec::new();
+    out.render_human(&mut text).unwrap();
+    let text = String::from_utf8(text).unwrap();
+    assert!(
+        text.starts_with("no index could be asked `saturation`"),
+        "{text}"
+    );
+    assert!(!text.contains("nothing in any index answers"), "{text}");
+    // THE CONTROL: an index of homma's own format that holds no word of the question says so.
+    let own = cut_by(&t.path().join("d"), CHUNKER_VERSION);
+    let place = Place::at("m".to_string(), own).built_by(BUILD.to_string());
+    let out = ask(&[place], "xylophone", 10, SystemTime::now());
+    let mut text = Vec::new();
+    out.render_human(&mut text).unwrap();
+    let text = String::from_utf8(text).unwrap();
+    assert!(text.starts_with("nothing in any index answers"), "{text}");
+}

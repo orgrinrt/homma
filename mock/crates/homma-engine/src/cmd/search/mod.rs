@@ -153,7 +153,16 @@ impl SearchOut {
                 Some(n) => {
                     writeln!(out, "nothing in any index changed in the last {}", days(n))?;
                 },
-                None => writeln!(out, "nothing in any index answers `{}`", self.question)?,
+                None if self.indexes.iter().any(|i| i.answered) => {
+                    writeln!(out, "nothing in any index answers `{}`", self.question)?;
+                },
+                None => {
+                    writeln!(
+                        out,
+                        "no index could be asked `{}`; each is named below with why",
+                        self.question
+                    )?;
+                },
             }
         }
         let width = self.hits.iter().map(|h| h.index.len()).max().unwrap_or(0);
