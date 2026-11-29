@@ -4,7 +4,8 @@
 //--------------------------------------------------------------------------------------------------
 //! What the nudges remember of a session, and the log of what they did.
 //!
-//! Both sit under `homma/` in the workspace's git directory: one record per
+//! Both sit under `homma/` in the workspace's git directory, or for a workspace
+//! in no repository under a key of it in homma's cache root: one record per
 //! session at `nudges/<session>.json`, and one log at `nudges.log`. Neither is
 //! tracked. A record that cannot be read is a log line and an empty record, so
 //! the call goes on as if nothing were remembered.
@@ -69,8 +70,9 @@ pub(crate) struct Entry<'a> {
 }
 
 impl Store {
-    /// The store at `dir`, which is `homma/nudges` in the workspace's git directory;
-    /// the log is `homma/nudges.log` beside it.
+    /// The store at `dir`, which is `homma/nudges` in the workspace's git
+    /// directory or `nudges/<key>` in the cache root; the log is `dir` with
+    /// `.log` beside it.
     pub(crate) const fn at(dir: PathBuf) -> Store {
         Store {
             dir,

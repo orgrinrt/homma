@@ -469,8 +469,18 @@ pub(crate) fn run(cfg: Result<homma_core::Config, String>, event: &str) {
         },
     };
     let root = cfg.workspace.path.clone();
-    let Ok(dir) = crate::cmd::util::homma_dir(&root, "nudges") else {
-        return;
+    let dir = match store_dir(&root) {
+        Ok(d) => d,
+        Err(why) => {
+            println!(
+                "{}",
+                context(
+                    event,
+                    &format!("The nudges keep no record here, so none of them ran: {why}")
+                )
+            );
+            return;
+        },
     };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -488,6 +498,35 @@ pub(crate) fn run(cfg: Result<homma_core::Config, String>, event: &str) {
     if let Some(out) = answer(&ctx, &cfg.agent.nudges, event, &payload) {
         println!("{out}");
     }
+}
+
+/// Where the record and the log of the workspace at `root` are: `homma/nudges`
+/// in its git directory, else, for a workspace in no repository,
+/// `nudges/<key>` under homma's cache root, the key the digest of the root's
+/// path, since every workspace on the machine shares that root.
+///
+/// # Errors
+/// Both reasons, where neither directory can be had.
+fn store_dir(root: &Path) -> Result<std::path::PathBuf, String> {
+    let git = match crate::cmd::util::homma_dir(root, "nudges") {
+        Ok(d) => return Ok(d),
+        Err(why) => why,
+    };
+    let path = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let key = blake3::hash(path.as_os_str().as_encoded_bytes()).to_hex();
+    outside_git()
+        .map(|cache| cache.join("nudges").join(key.as_str()))
+        .map_err(|cache| format!("no git directory ({git}), and no cache directory ({cache})"))
+}
+
+#[cfg(unix)]
+fn outside_git() -> Result<std::path::PathBuf, String> {
+    crate::cmd::tools::cache::root()
+}
+
+#[cfg(not(unix))]
+fn outside_git() -> Result<std::path::PathBuf, String> {
+    Err("homma keeps no cache root on this platform".to_string())
 }
 
 #[cfg(test)]

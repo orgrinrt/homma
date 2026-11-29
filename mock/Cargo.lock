@@ -1730,6 +1730,7 @@ dependencies = [
  "notko",
  "predicates",
  "regex",
+ "regex-syntax",
  "renki",
  "renki-dirs",
  "rusqlite",

@@ -113,20 +113,164 @@ fn the_wrapper_runs_the_verb_from_the_workspace_with_the_payload() {
             .stdin(std::process::Stdio::piped())
             .spawn()
             .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(b"{\"tool_name\":\"Bash\"}")
-        .unwrap();
+    let payload = b"{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"grep x\\n\"}}\n";
+    child.stdin.take().unwrap().write_all(payload).unwrap();
     assert!(child.wait().unwrap().success());
     let text = std::fs::read_to_string(&seen).unwrap();
     let ws_real = ws.path().canonicalize().unwrap();
     assert_eq!(
         text,
         format!(
-            "{}\nagent nudge PreToolUse\n{{\"tool_name\":\"Bash\"}}",
-            ws_real.display()
+            "{}\nagent nudge PreToolUse\n{}",
+            ws_real.display(),
+            String::from_utf8_lossy(payload)
         )
     );
+}
+
+/// Whether the wrapper on `PreToolUse` started `homma` for `payload`, with a
+/// `homma` on `PATH` that leaves a file when it runs.
+fn started(ws: &Path, payload: &str) -> bool {
+    let bin = ws.join("bin");
+    let seen = ws.join("seen");
+    let _ = std::fs::remove_file(&seen);
+    homma_fixture::script(
+        &bin.join("homma"),
+        &format!("#!/usr/bin/env bash\ncat > '{}'\n", seen.display()),
+        0o755,
+    );
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let mut child = std::process::Command::new(ws.join(".claude/hooks/_nudges--PreToolUse.sh"))
+        .env("PATH", path)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    assert!(child.wait().unwrap().success());
+    seen.is_file()
+}
+
+fn shell_call(command: &str) -> String {
+    json!({"session_id": "s", "tool_name": "Bash", "tool_input": {"command": command}}).to_string()
+}
+
+fn wrapper_text(ws: &Path) -> String {
+    std::fs::read_to_string(ws.join(".claude/hooks/_nudges--PreToolUse.sh")).unwrap()
+}
+
+// Mutation: a wrapper that execs on every call, as it did, starts homma for
+// `ls` and the first assertion fails; one that never execs fails the control.
+#[test]
+fn a_call_holding_none_of_the_rows_words_does_not_start_the_engine() {
+    let ws = tempfile::tempdir().unwrap();
+    install(ws.path(), GREP);
+    assert!(!started(ws.path(), &shell_call("ls -la")));
+    assert!(
+        started(ws.path(), &shell_call("grep -r x .")),
+        "the control"
+    );
+}
+
+// Mutation: the screen built from the rows' patterns alone leaves the marker
+// out, and the answer, which no pattern matches, never reaches the engine.
+#[test]
+fn the_answer_carrying_a_rows_marker_starts_the_engine() {
+    let ws = tempfile::tempdir().unwrap();
+    install(ws.path(), GREP);
+    assert!(started(
+        ws.path(),
+        &shell_call(": searched-first the index had nothing")
+    ));
+}
+
+// Mutation: a screen written for the rows that have words while another row
+// has none skips the call that row takes.
+#[test]
+fn a_row_with_no_pattern_or_a_reminder_keeps_the_wrapper_starting_the_engine() {
+    let reminder = "[[nudges]]\nname = \"note\"\ntools = \"Bash\"\nmatches = 'cargo'\nsays = \
+                    \"x\"\nstrength = \"inform\"\n";
+    for rows in [format!("{GREP}{ASKED}"), format!("{GREP}{reminder}")] {
+        let ws = tempfile::tempdir().unwrap();
+        install(ws.path(), &rows);
+        let ask = json!({"session_id": "s", "tool_name": "AskUserQuestion", "tool_input": {}});
+        assert!(started(ws.path(), &ask.to_string()), "{rows}");
+        assert!(started(ws.path(), &shell_call("ls")), "{rows}");
+    }
+}
+
+// Mutation: a pattern parsed without the case-insensitive flag, or matched in
+// shell as written, takes `grep` alone, and `GrEp` is skipped.
+#[test]
+fn the_words_follow_the_patterns_flags_as_the_engine_reads_them() {
+    let ws = tempfile::tempdir().unwrap();
+    let rows = "[[nudges]]\nname = \"g\"\ntools = \"Bash\"\nmatches = '(?i)\\bgrep\\s'\nsays = \
+                \"x\"\nstrength = \"refuse\"\n";
+    install(ws.path(), rows);
+    assert!(started(ws.path(), &shell_call("GrEp -r x .")));
+    assert!(!started(ws.path(), &shell_call("ls")), "the control");
+}
+
+// Mutation: the extractor's own class limit of ten spells out no `\s`, so the
+// design's example pattern gives no word and the wrapper starts on every call.
+#[test]
+fn a_pattern_of_words_between_separator_classes_has_a_screen() {
+    let ws = tempfile::tempdir().unwrap();
+    let rows = "[[nudges]]\nname = \"s\"\ntools = \"Bash|Grep\"\nmatches = \
+                '(^|[\\s|;&(])(grep|rg)\\s'\nsays = \"x\"\nstrength = \"once\"\nanswer = \
+                \"searched-first\"\n";
+    install(ws.path(), rows);
+    assert!(!started(ws.path(), &shell_call("ls -la")));
+    assert!(
+        started(ws.path(), &shell_call("cat f |grep\tx")),
+        "the control"
+    );
+}
+
+// Mutation: a word taking `"` from the literal is `say"hi`, which the payload
+// writes as `say\"hi`, and the call is skipped.
+#[test]
+fn a_word_holds_no_character_a_json_string_escapes() {
+    let ws = tempfile::tempdir().unwrap();
+    let rows = "[[nudges]]\nname = \"q\"\ntools = \"Bash\"\nmatches = 'say\"hi'\nsays = \
+                \"x\"\nstrength = \"refuse\"\n";
+    install(ws.path(), rows);
+    assert!(started(ws.path(), &shell_call("echo say\"hi")));
+    assert!(!started(ws.path(), &shell_call("ls")), "the control");
+}
+
+// Mutation: a word of digits alone counting, so `12345` is the screen, skips a
+// non-shell call whose number the host wrote as `1.2345e4`.
+#[test]
+fn a_pattern_giving_only_number_characters_has_no_screen() {
+    let ws = tempfile::tempdir().unwrap();
+    let rows = "[[nudges]]\nname = \"n\"\nmatches = '12345'\nsays = \"x\"\nstrength = \
+                \"refuse\"\n";
+    install(ws.path(), rows);
+    let call = r#"{"session_id":"s","tool_name":"Read","tool_input":{"limit":1.2345e4}}"#;
+    assert!(started(ws.path(), call));
+}
+
+// Mutation: words written in the order a hash set yields them, or with a word
+// holding another kept, changes the bytes between two regens or names `grep`
+// beside `gre`.
+#[test]
+fn the_screen_is_sorted_minimal_and_the_same_on_every_regen() {
+    let ws = tempfile::tempdir().unwrap();
+    let rows = "[[nudges]]\nname = \"a\"\ntools = \"Bash\"\nmatches = 'zeta|grep|gre'\nsays = \
+                \"x\"\nstrength = \"refuse\"\n";
+    install(ws.path(), rows);
+    let first = wrapper_text(ws.path());
+    install(ws.path(), rows);
+    assert_eq!(first, wrapper_text(ws.path()));
+    assert!(first.contains("*'gre'*|*'zeta'*)"), "{first}");
+    assert!(!first.contains("'grep'"), "{first}");
 }
