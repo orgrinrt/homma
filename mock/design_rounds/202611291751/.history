@@ -1,0 +1,50 @@
+62333d9 chore: lock src changelist 202611291752
+bcfcd36 fix: hold a package at a tag by its name, read from the tag's tree
+23cde7a chore: lock doc changelist 202611291751
+bbf6917 docs: hold a package at a tag by its name, not its path
+28f3665 docs: record the first review of the member check
+6248165 chore: close design round 202611291722
+fcc21f4 chore: lock src changelist 202611291724
+c8da9d3 fix: read a member only at the tags whose tree holds it
+ff93631 chore: lock doc changelist 202611291722
+2c384b7 docs: read a member only at the tags whose tree holds it
+9f5c112 feat: release one member of a workspace on its own version line
+6ce9291 feat: release one member of a workspace on its own version line
+ec5c535 chore: record the test history of the merged tree
+22014d6 chore: regenerate generated files after merge
+711150c Merge remote-tracking branch 'origin/dev' into work/homma-release-clean
+1dd2dee docs: report the second round on own lines
+176184c chore: close round 202611281948
+039cd68 chore: lock src changelist 202611281950
+9ead885 fix: read each line's commits and paths in one walk of the log
+133766c chore: lock doc changelist 202611281948
+3fcb966 docs: say each line is read in one walk of the log
+df96208 chore: unlock the round to say one walk a line
+353da0e chore: lock doc changelist 202611281948
+6aa1b65 docs: read the range once whatever the number of lines
+c050415 docs: open a second round on own lines
+5bbb1cd docs: report the fixes to own lines in the check, lockfile and merges
+912094d chore: close design round 202611281719
+5d76286 docs: regenerate docs
+a2aad9a chore: lock src changelist 202611281720
+0e7d5aa fix: check own-line tags, read commits by their first parent
+62cbbb1 chore: open src changelist
+8c0ba54 chore: lock doc changelist 202611281719
+92f79a6 docs: check every release tag, read a commit by its first parent
+8cc6399 docs: open the topic of own lines in the check, the lockfile and merges
+7d94549 docs: report a member on a version line of its own
+187a266 chore: close design round 202611281607
+2a7ddc1 docs: regenerate docs
+10c9d3f chore: lock src changelist 202611281610
+84f239d feat: let a named release run with no level for own lines
+2a2962f feat: release a member on a version line of its own
+111fc9e chore: open src changelist 202611281610
+c5a10bb chore: lock doc changelist 202611281607
+8d7e009 docs: design a member on a version line of its own
+12d5e2b docs: open the topic of a member on a version line of its own
+4cecc46 fix: say what a nudge row's programs print
+40b0ec0 fix: say what a nudge row's programs print
+b87a6a8 fix: read the index format the indexes are written in
+b7da0b3 fix: read the index format the indexes are written in
+2c99386 chore: close design round 202611291325-t6fu
+975a65c chore: lock src changelist 202611291325-t6fu

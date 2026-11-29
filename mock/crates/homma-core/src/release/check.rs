@@ -392,6 +392,20 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     }
 
     // the registries
+    // the crates each tag's tree holds, by name, listed once: a crate is read
+    // only against the tags whose tree holds a publishable manifest of its
+    // name, and a jsr or npm package against every tag
+    let mut held: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    if repo_kind.is_some_and(|k| k.has_crate()) {
+        for (t, _) in &versioned {
+            let at = super::tree::TreeAt::read(root, t)?;
+            let names = super::packages::crates_in(&at)?
+                .into_iter()
+                .map(|c| c.name)
+                .collect();
+            held.insert(t, names);
+        }
+    }
     for ((reg, name), versions) in &inputs.published.versions {
         for pair in versions.windows(2) {
             if pair[1] < pair[0] {
@@ -428,6 +442,12 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
         // a yanked version was published: its slot is taken for good
         let yanked = inputs.published.yanked.get(&(*reg, name.clone()));
         for (t, tv) in &versioned {
+            let lacks = held
+                .get(t.as_str())
+                .is_some_and(|names| !names.contains(name));
+            if *reg == Registry::CratesIo && lacks {
+                continue;
+            }
             if !versions.contains(tv) && !yanked.is_some_and(|y| y.contains(tv)) {
                 // the newest tag with nothing published for it is a release
                 // half done; an older one is history
@@ -576,3 +596,7 @@ pub fn blocked(findings: &[Finding]) -> bool {
 #[cfg(test)]
 #[path = "check_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "check_members_tests.rs"]
+mod members_tests;
