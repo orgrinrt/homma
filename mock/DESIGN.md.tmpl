@@ -281,6 +281,14 @@ homma summarise  a large text read by one isolated call of a small model, and it
 homma ask        a question answered over a command's output, with none of the output
 ```
 
+`homma --version` prints the revision the engine was built from where its build
+named one, and the crate's version otherwise. renki hands each backend build the
+revision its install names as `RENKI_REVISION`: the full commit for a git
+revision, which a branch pin resolves to, the tag for a tag, the version for a
+version. The engine reads it at compile time, so the version a running engine
+reports is the one its install asked for; rustc records the variable as an
+input of the crate, and cargo rebuilds the engine when it changes.
+
 `forge_route` under `[paths]` in the manifest names the command every tag,
 release and remote branch deletion of the workspace goes through, and it is
 unset by default. `homma release run` asks it for the tag and the forge release
@@ -1484,14 +1492,17 @@ marker stands for fell short, an answer's reason carrying what its evidence foun
 A workspace in no git repository has no git directory, and its record and log
 sit in homma's state root outside any repository: `HOMMA_STATE` where it is set,
 else `XDG_STATE_HOME` with `homma` under it, else the platform's default,
-resolved by `renki-dirs` as the cache root the tools are fetched into is. The
-record is state, stops and answers a cleanup of the cache must not take. That
-root is shared by every workspace on the machine, so the record takes
-`nudges/<key>/<session>.json` under it and the log `nudges/<key>.log`, the key
-being the BLAKE3 digest of the workspace root's path in hex. The fallback is
-taken only where git answers that the root is in no repository; git is asked in
-the C locale, so its answer reads the same in any language. Where git fails
-otherwise, such as refusing a repository it does not trust, or where the state
+resolved by `renki-dirs` as the cache root the tools are fetched into is. Both
+roots are read by one resolution, `cmd::dirs` in the engine, generic over the
+kind of root. The record is state, stops and answers a cleanup of the cache must
+not take. That root is shared by every workspace on the machine, so the record
+takes `nudges/<key>/<session>.json` under it and the log `nudges/<key>.log`, the
+key being the BLAKE3 digest of the workspace root's path in hex. The fallback is
+taken only where git answers that the root is in no repository, `not a git
+repository (or any of the parent directories)` or `(or any parent up to mount
+point ...)`; git is asked in the C locale, so its answer reads the same in any
+language. Where git fails otherwise, such as refusing a repository it does not
+trust, or a `.git` file pointing at a directory that is gone, or where the state
 root cannot be had, the verb runs no row and says so as added context on the
 call, with the reason: every row but `refuse` keeps a record, and one running
 without it would stop a call it can never let through, or remind on every call.
@@ -1512,7 +1523,8 @@ a shell call carries the marker. So each row gives a set of words that every
 text its `matches` matches contains one of, `Nudge::screen_words()` in
 `homma-api`, which owns the row's pattern. One syntax configuration there builds
 both the compiled expression the engine matches with and the parsed one the
-words come from, so the two read the pattern alike. The `regex` crate's own
+words come from, every setting named, the line terminator `\n` among them, so
+the two read the pattern alike. The `regex` crate's own
 syntax crate extracts from the parsed expression the literals every match starts
 with, spelling out a class of up to 64 members, keeping literals of up to 32
 bytes and up to 512 of them. Where any of those literals gives no word, the
@@ -1537,10 +1549,13 @@ event whose rows are all `once` or `refuse` with a `matches`.
 
 The wrapper reads the payload as `payload=$(cat; printf x); payload=${payload%x}`,
 which reads in blocks and keeps every trailing newline, and hands it to the
-engine as a here-string, which adds one newline after it and forks nothing more.
-So a call screened out costs bash's start, that one command substitution with
-its `cat`, and the `case`, and a call sent on costs the same before the engine
-starts. The screen reads the whole payload, session ids and paths with the call,
+engine through a pipe, `printf '%s' "$payload" | exec homma agent nudge
+<Event>`, byte for byte. A here-string would need no fork but is written to a
+temporary file once it passes the pipe's buffer, and a disk where that file
+cannot be written would turn every call sent on into a hook error; the pipe
+needs no file. So a call screened out costs bash's start, that one command
+substitution with its `cat`, and the `case`, and a call sent on costs the same
+and one fork for the `printf` before the engine starts. The screen reads the whole payload, session ids and paths with the call,
 and a word found anywhere in it starts the engine for nothing, which is the start
 every call cost before. Tools are left to the host's matcher. A payload that is
 not JSON and holds no word is let through without the engine's log line saying
