@@ -4,7 +4,8 @@
 //--------------------------------------------------------------------------------------------------
 //! What the nudges remember of a session, and the log of what they did.
 //!
-//! Both sit under `homma/` in the workspace's git directory: one record per
+//! Both sit under `homma/` in the workspace's git directory, or for a workspace
+//! in no repository under a key of it in homma's state root: one record per
 //! session at `nudges/<session>.json`, and one log at `nudges.log`. Neither is
 //! tracked. A record that cannot be read is a log line and an empty record, so
 //! the call goes on as if nothing were remembered.
@@ -69,12 +70,34 @@ pub(crate) struct Entry<'a> {
 }
 
 impl Store {
-    /// The store at `dir`, which is `homma/nudges` in the workspace's git directory;
-    /// the log is `homma/nudges.log` beside it.
+    /// The store at `dir`, which is `homma/nudges` in the workspace's git
+    /// directory or `nudges/<key>` in the state root; the log is `dir` with
+    /// `.log` beside it.
     pub(crate) const fn at(dir: PathBuf) -> Store {
         Store {
             dir,
         }
+    }
+
+    /// The store of the workspace at `root`: `homma/nudges` in its git
+    /// directory, else, where git answers that the root is in no repository,
+    /// `nudges/<key>` under homma's state root, the key the digest of the
+    /// root's path, since every workspace on the machine shares that root.
+    ///
+    /// # Errors
+    /// git's words where it fails otherwise, and both reasons where the state
+    /// root cannot be had either.
+    pub(crate) fn of_workspace(root: &Path) -> Result<Store, String> {
+        let git = match crate::cmd::util::homma_dir(root, "nudges") {
+            Ok(d) => return Ok(Store::at(d)),
+            Err(why) if crate::cmd::util::no_repository(&why) => why,
+            Err(why) => return Err(format!("git did not answer for the workspace: {why}")),
+        };
+        let path = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let key = blake3::hash(path.as_os_str().as_encoded_bytes()).to_hex();
+        state_root()
+            .map(|state| Store::at(state.join("nudges").join(key.as_str())))
+            .map_err(|state| format!("no git directory ({git}), and no state directory ({state})"))
     }
 
     fn record_path(&self, session: &str) -> PathBuf {
@@ -130,6 +153,16 @@ impl Store {
             let _ = writeln!(f, "{line}");
         }
     }
+}
+
+#[cfg(unix)]
+fn state_root() -> Result<PathBuf, String> {
+    crate::cmd::dirs::root::<renki_dirs::State>()
+}
+
+#[cfg(not(unix))]
+fn state_root() -> Result<PathBuf, String> {
+    Err("homma resolves no state root on this platform".to_string())
 }
 
 /// Write `text` to `path` through a file beside it, so a reader never sees half.

@@ -16,6 +16,9 @@ toml = "0.8"
 glob = "0.3"
 # a nudge row's `tools` and `matches`, checked when the row loads; already in the tree
 regex = "1"
+# a row's `matches` parsed in the syntax `regex` compiles it in, for the literals every match of it
+# holds, which the engine's nudge wrapper screens calls by; the crate `regex` itself parses with
+regex-syntax = "0.8"
 
 [dev-dependencies]
 tempfile = "3"

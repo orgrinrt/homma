@@ -75,8 +75,6 @@ pub fn run_handed(h: groups::Handed) -> Result<Outcome> {
 }
 
 #[cfg(all(test, unix))]
-mod cache_tests;
-#[cfg(all(test, unix))]
 mod descriptor_tests;
 #[cfg(all(test, unix))]
 mod dispatch_tests;

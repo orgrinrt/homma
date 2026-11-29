@@ -2,14 +2,7 @@
   "version": 2,
   "flavour": "",
   "member": "homma-core",
-  "green": {
-    "full": "2131ffbe6d59343afa5498df55c6a305def38ee3582381e20e447f9ea9de6fb3",
-    "own": {
-      "homma-api": "a2da7145053cce433c5a45d7ddd0d16a91cdd2c246feac0335e27aa76080ccef",
-      "homma-core": "447c9b2087786ba1b9746738124ab2f72da393f5e32bc7dd41d756127e9e1452",
-      "homma-fixture": "8503b362b54d5530121eb154d779075e6ef64085900f99e9ce2c799d86864577"
-    }
-  },
+  "green": null,
   "tests": {
     "homma-core": {
       "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
@@ -20,7 +13,6 @@
     }
   },
   "bins": {
-    "homma-core": "a0123620528956f7d0f534379aba5a72fb267a58dc01592703dfca1502f2d308",
     "homma-core::config_smoke": "ea1aeed2f4b9ab62c1c6a15a98d5d9cdbb442d3c9c3e8363735935199e9bb33a",
     "homma-core::forge_smoke": "ece45c262131ecb922667b4ad9d28f4f68c39ab205b1398f11e19726a82a76e8",
     "homma-core::hostile_identity_env": "2e2bda4d6b7a60a0c89fa758d61c222762ebda293fbf727b4f768eda87f91dbf",

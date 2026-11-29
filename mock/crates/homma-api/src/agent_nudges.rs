@@ -13,6 +13,9 @@ use regex::Regex;
 
 use crate::agent_hooks::{AGENT_EVENTS, AgentHook, EVERY_TOOL, InvalidAgentHooks};
 
+mod screen;
+use screen::MATCHES;
+
 /// The only event a call can be stopped on.
 pub const STOPPING_EVENT: &str = "PreToolUse";
 
@@ -148,7 +151,8 @@ impl Nudge {
             None => None,
             Some(m) => {
                 Some(
-                    Regex::new(m)
+                    MATCHES
+                        .compiled(m)
                         .map_err(|e| fault(Fault::Expression("matches", e.to_string())))?,
                 )
             },
@@ -252,6 +256,24 @@ impl Nudge {
     /// The row as written.
     pub fn row(&self) -> &NudgeRow {
         &self.row
+    }
+
+    /// Words every call this row could act on holds in its payload where the
+    /// payload writes no escape: a word of every literal every match of
+    /// `matches` starts with, or failing that ends with, and the marker's word
+    /// for a row with an `answer`. None where the row could act on a call
+    /// holding none: a reminder, whose due time only its record knows, a row
+    /// with no `matches`, and a pattern or marker that gives no word.
+    pub fn screen_words(&self) -> Option<BTreeSet<String>> {
+        if self.strength() == Strength::Inform {
+            return None;
+        }
+        let mut words = screen::pattern_words(self.row.matches.as_deref()?)?;
+        // the shell call carrying the marker is the answer whatever the pattern says of it
+        if let Some(marker) = self.answer() {
+            words.insert(screen::word_of(marker.as_bytes())?);
+        }
+        Some(words)
     }
 }
 
