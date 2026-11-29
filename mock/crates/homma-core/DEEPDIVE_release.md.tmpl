@@ -360,7 +360,10 @@ path then. The tag's tree is listed the way the working tree is, and a tag whose
 tree git cannot read is an error, never a tag without the package. The primary
 of a repository that became a virtual workspace is found at its older tags in
 the root manifest that carried it. A jsr or npm package is read against every
-tag.
+tag. These rows read every package the repository ships, as its manifests name
+them, and every package the registry answered for. A package the registry has
+no answer for reads as one with nothing published, so a tag whose tree holds it
+is reported however the answers were gathered.
 
 The tree: clean, on a branch, nothing unpushed, no untracked file
 (`tree.clean`, `tree.attached`, `tree.pushed`, `tree.untracked`), and no
