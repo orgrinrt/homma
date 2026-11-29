@@ -1,0 +1,50 @@
+1a9cd62 chore: lock src changelist 202611292150
+eb05755 test: read a jsr or npm package beside a crate at every tag
+91cba68 chore: lock doc changelist 202611292150
+46be340 docs: open a round for a jsr or npm package beside a crate
+6b6c928 docs: record the first review of the registry rows at held tags
+1770666 chore: regenerate generated files after merge
+c9e7e48 Merge remote-tracking branch 'origin/dev' into work/homma-release-check-sandwiched
+775c050 chore: close design round 202611292118
+a1cede8 chore: lock src changelist 202611292119
+e23507d fix: read a package at the tags that hold it in every registry row
+bb90ec9 fix: keep nudges cheap and working outside a repository
+0d557cf fix: keep nudges cheap and working outside a repository
+2aaef39 chore: lock doc changelist 202611292118
+f25f15c docs: read a package at the tags that hold it in every registry row
+08ae305 docs: keep the third pass of the nudge upkeep review
+5b0c8b3 chore: close design round 202611292056
+6daaa68 fix: pipe the nudge payload on and print the built revision
+c57a7fa docs: pipe the nudge payload on and print the built revision
+ac06f13 docs: name the dispatcher note after its subject
+7437e30 docs: keep the second pass of the nudge upkeep review
+a89eaad Merge remote-tracking branch 'origin/dev' into work/homma-nudge-upkeep
+00d4292 fix: read every shipped package in the release check
+17b398c fix: read every shipped package in the release check
+6e59953 docs: record the third review of the unseen package check
+d9241ee chore: close design round 202611291926
+642e8b5 fix: keep the nudge record as state and screen escaped payloads
+f0d22bb docs: keep the nudges' record as state and screen escapes too
+4ced572 Merge remote-tracking branch 'origin/dev' into work/homma-nudge-upkeep
+2364938 chore: close design round 202611291919
+42c7b76 chore: lock src changelist 202611291920
+66febd4 test: run the partial-clone checks over the check itself
+dcc1468 docs: record the second review of the unseen package check
+cf8eb1f chore: close design round 202611291856
+02fdb46 chore: lock src changelist 202611291857
+e232995 test: pin a partial clone and a jsr or npm package in the check
+d7167e6 chore: lock doc changelist 202611291856
+6f146fe docs: say a partial clone reads a tag as a full one
+1e87d81 docs: record the first review of the unseen package check
+02eef4b chore: close design round 202611291838
+186410c chore: lock src changelist 202611291839
+c087369 fix: read every shipped package in the registry rows
+1365708 chore: lock doc changelist 202611291838
+efb94d6 docs: read every shipped package in the registry rows
+4f7e14d docs: keep the review's finding on outside names free of them
+5f08372 docs: cite only what the repository holds and name no one
+9f33964 fix: read a member only at the release tags whose tree holds it
+9529224 fix: read a member only at the release tags whose tree holds it
+8902cc7 docs: record the second review of the member check
+bb0d1a2 chore: close design round 202611291751
+62333d9 chore: lock src changelist 202611291752
