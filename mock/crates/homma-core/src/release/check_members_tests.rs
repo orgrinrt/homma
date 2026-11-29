@@ -46,7 +46,7 @@ impl Repo {
         r
     }
 
-    pub(super) fn root(&self) -> &Path {
+    fn root(&self) -> &Path {
         &self.root
     }
 
@@ -55,7 +55,7 @@ impl Repo {
         self._bare.path()
     }
 
-    pub(super) fn git(&self, args: &[&str]) {
+    fn git(&self, args: &[&str]) {
         let out = sh::run(self.root(), "git", args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     }
@@ -97,6 +97,15 @@ impl Repo {
 
     /// The check over `root`, a clone of this repository, as it is named here.
     pub(super) fn check_at(&self, root: &Path, published: &Published) -> Vec<Finding> {
+        self.try_check_at(root, published).unwrap()
+    }
+
+    /// The check over `root` as `check_at` runs it, its error kept.
+    pub(super) fn try_check_at(
+        &self,
+        root: &Path,
+        published: &Published,
+    ) -> Result<Vec<Finding>, git::GitError> {
         check(&Inputs {
             root,
             repo: &self.name,
@@ -107,7 +116,6 @@ impl Repo {
             published,
             markers: homma_api::Markers::defaults(),
         })
-        .unwrap()
     }
 }
 

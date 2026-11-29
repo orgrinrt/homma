@@ -9,12 +9,35 @@
 
 use super::members_tests::{Repo, on_crates_io, package, said, unpublished};
 use super::*;
-use crate::release::sh;
 
+/// `git` in `dir` with lazy fetching left on whatever the environment says,
+/// so an exported `GIT_NO_LAZY_FETCH` does not read as the code regressing.
+/// The check's own git calls inherit the environment: a run with that
+/// variable exported fails these tests at the check, as it fails the check.
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = sh::run(dir, "git", args).unwrap();
-    assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
-    out.stdout
+    let out = std::process::Command::new("git")
+        .current_dir(dir)
+        .args(args)
+        .env_remove("GIT_NO_LAZY_FETCH")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {}: {}",
+        args.join(" "),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// Whether the blob at `spec` is missing from the clone at `root`, read
+/// without fetching it.
+fn lacks(root: &Path, spec: &str) -> bool {
+    let blob = git(root, &["rev-parse", spec]);
+    let missing = git(root, &["rev-list", "--objects", "--missing=print", "--all"]);
+    missing
+        .lines()
+        .any(|l| l.strip_prefix('?') == Some(blob.trim()))
 }
 
 /// Released at `v0.1.0` with no member and at `v0.1.1` with `m-macros`, then
@@ -47,6 +70,12 @@ fn released_with_a_late_member() -> Repo {
         ),
     );
     r.write("m-core/Cargo.toml", &package("m-core", "0.1.1"));
+    // so the blob `v0.1.1` holds for `m-macros` is not the one a clone of
+    // `dev` checks out, and only the read of that tag's crates fetches it
+    r.write(
+        "m-macros/Cargo.toml",
+        &format!("{}description = \"macros\"\n", package("m-macros", "0.1.1")),
+    );
     r.commit_all("feat: add the core");
     r.push_dev();
     git(r.bare(), &["config", "uploadpack.allowFilter", "true"]);
@@ -54,17 +83,31 @@ fn released_with_a_late_member() -> Repo {
     r
 }
 
-/// A clone of `r`'s remote at `<into>/m`, made with `args`, on `dev`, with
-/// `main` made from the remote's without checking it out.
-fn clone(r: &Repo, into: &Path, args: &[&str]) -> std::path::PathBuf {
-    let url = format!("file://{}", r.bare().display());
-    let mut all = vec!["clone", "--quiet"];
+fn url(r: &Repo) -> String {
+    format!("file://{}", r.bare().display())
+}
+
+/// A clone of `r`'s remote at `<into>/m`, made with `args` and the remote
+/// named `remote`, on `dev`, with `main` made from the remote's without
+/// checking it out.
+fn clone_as(r: &Repo, into: &Path, remote: &str, args: &[&str]) -> std::path::PathBuf {
+    let url = url(r);
+    let mut all = vec!["clone", "--quiet", "--origin", remote];
     all.extend_from_slice(args);
     all.extend_from_slice(&[url.as_str(), "m"]);
     git(into, &all);
     let root = into.join("m");
-    git(&root, &["branch", "--quiet", "main", "origin/main"]);
+    git(&root, &[
+        "branch",
+        "--quiet",
+        "main",
+        &format!("{remote}/main"),
+    ]);
     root
+}
+
+fn clone(r: &Repo, into: &Path, args: &[&str]) -> std::path::PathBuf {
+    clone_as(r, into, "origin", args)
 }
 
 /// The names of the crates the tree at `tag` holds, as the check lists them.
@@ -86,33 +129,15 @@ fn said_all(findings: &[Finding]) -> Vec<(String, CheckSeverity, String)> {
 }
 
 // Mutation: a tag's manifests read from local objects only, with a blob the
-// clone does not hold read as absent, finds no root manifest at a tag in the
-// partial clone, so the crates it lists there part from the full clone's.
-// The check's findings agree as well: its other reads of a tag's manifest
-// fetch the blob first, which is why the listing is asked before them.
+// clone does not hold read as absent, finds no `m-macros` at `v0.1.1` in a
+// partial clone nothing has read, so the check there drops the error the
+// full clone reports; over the first partial clone, the crates listed at a
+// tag part from the full clone's.
 #[test]
 fn a_partial_clone_answers_as_a_full_clone_does() {
     let r = released_with_a_late_member();
     let full_dir = tempfile::tempdir().unwrap();
     let full = clone(&r, full_dir.path(), &[]);
-    let part_dir = tempfile::tempdir().unwrap();
-    let part = clone(&r, part_dir.path(), &["--filter=blob:none"]);
-    // the partial clone lacks blobs of the tags' trees, or the case is empty
-    let objects = git(&part, &[
-        "rev-list",
-        "--objects",
-        "--missing=print",
-        "--all",
-    ]);
-    assert!(
-        objects.lines().any(|l| l.starts_with('?')),
-        "the partial clone holds every blob: {objects}"
-    );
-    // each tag's crates first, before anything else in the check has read a
-    // blob of the partial clone and so fetched it
-    for tag in ["v0.1.0", "v0.1.1"] {
-        assert_eq!(names_at(&part, tag), names_at(&full, tag), "at {tag}");
-    }
     let p = on_crates_io(&[("m", &["0.1.0", "0.1.1"])]);
     let of_full = r.check_at(&full, &p);
     assert_eq!(
@@ -120,8 +145,22 @@ fn a_partial_clone_answers_as_a_full_clone_does() {
         [said(CheckSeverity::Error, "v0.1.1", "m-macros")],
         "{of_full:?}"
     );
-    let of_part = r.check_at(&part, &p);
-    assert_eq!(said_all(&of_part), said_all(&of_full));
+    // the check over a partial clone nothing has read: its tags' manifests
+    // are not local until the check reads them, or the case is empty
+    let unread_dir = tempfile::tempdir().unwrap();
+    let unread = clone(&r, unread_dir.path(), &["--filter=blob:none"]);
+    for spec in ["v0.1.0:Cargo.toml", "v0.1.1:m-macros/Cargo.toml"] {
+        assert!(lacks(&unread, spec), "the partial clone holds {spec}");
+    }
+    let of_unread = r.check_at(&unread, &p);
+    assert_eq!(said_all(&of_unread), said_all(&of_full));
+    // each tag's crates as the listing reads them, over a second partial clone
+    let part_dir = tempfile::tempdir().unwrap();
+    let part = clone(&r, part_dir.path(), &["--filter=blob:none"]);
+    assert!(lacks(&part, "v0.1.0:Cargo.toml"));
+    for tag in ["v0.1.0", "v0.1.1"] {
+        assert_eq!(names_at(&part, tag), names_at(&full, tag), "at {tag}");
+    }
 }
 
 // Mutation: a listed manifest git cannot fetch read as absent lists no crate
@@ -150,6 +189,36 @@ fn a_blob_a_partial_clone_cannot_fetch_is_an_error() {
     assert_eq!(names(&full).unwrap(), ["m"]);
     let err = names(&part).err();
     assert!(matches!(err, Some(git::GitError::Missing(_))), "{err:?}");
+}
+
+// Mutation: the check taking a tag whose crates could not be listed as one
+// holding none, `unwrap_or_default` where it passes the error on, runs to
+// its findings over a clone whose promisor is gone and says nothing of the
+// tag it could not read.
+#[test]
+fn the_check_over_a_tag_it_cannot_fetch_is_an_error() {
+    let r = released_with_a_late_member();
+    // the promisor is `up`; `origin`, the remote the check reads, is the
+    // same repository, so only the lazy fetch is broken
+    let part_dir = tempfile::tempdir().unwrap();
+    let part = clone_as(&r, part_dir.path(), "up", &["--filter=blob:none"]);
+    git(&part, &["remote", "add", "origin", &url(&r)]);
+    git(&part, &["fetch", "--quiet", "origin"]);
+    git(&part, &[
+        "branch",
+        "--quiet",
+        "--set-upstream-to",
+        "origin/dev",
+        "dev",
+    ]);
+    git(&part, &["remote", "set-url", "up", "/nonexistent/promisor"]);
+    assert!(lacks(&part, "v0.1.0:Cargo.toml"));
+    let p = on_crates_io(&[("m", &["0.1.0", "0.1.1"])]);
+    let got = r.try_check_at(&part, &p);
+    assert!(
+        matches!(&got, Err(git::GitError::Missing(what)) if what.contains("v0.1.0:Cargo.toml")),
+        "{got:?}"
+    );
 }
 
 // Mutation: walking only the packages the registry answered for, or adding
