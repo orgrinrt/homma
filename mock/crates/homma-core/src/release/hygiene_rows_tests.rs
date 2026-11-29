@@ -338,6 +338,7 @@ fn a_hole_the_tags_bridge_is_not_named_and_neither_is_a_riders_hole() {
         tracked:   &tracked,
         published: &published,
         riders:    &["x".to_string()],
+        held:      &crate::release::held::Held::default(),
         manifest:  None,
     })
     .unwrap()

@@ -15,6 +15,7 @@ pub mod day;
 pub mod estate;
 pub mod gate;
 pub mod git;
+pub mod held;
 pub mod history;
 pub mod hygiene;
 pub mod kind;
