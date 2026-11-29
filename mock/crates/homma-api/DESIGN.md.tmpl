@@ -87,6 +87,13 @@ event that cannot stop one does not exist; its `Strength` is `Inform`, `Once` or
 `Refuse`, and its `Ttl` is a count of seconds. `Nudges::new` refuses two rows of
 one name, and `Nudges::append` adds a layer's rows after the ones already read,
 refusing a name a lower layer already has.
+A row's `matches` is read in one syntax configuration, which builds both the
+expression `Nudge::takes_text` matches with and the parsed one
+`Nudge::screen_words` extracts literals from, through `regex-syntax`, the crate
+`regex` itself parses with. `Nudge::screen_words` gives the words every call the
+row could act on holds, as the root design's nudge section states them, or none
+where the row could act on a call holding none; the engine writes the nudge
+wrapper's screen from them.
 Identities are blocks: a role, a handle, and whatever that role needs. A person
 needs a git identity and a workspace; a consultant needs neither.
 

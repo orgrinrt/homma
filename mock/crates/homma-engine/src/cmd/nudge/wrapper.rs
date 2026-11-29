@@ -40,7 +40,7 @@ pub(crate) fn install_wrappers(
             ));
             continue;
         }
-        root.write(&target, wrapper(event))
+        root.write(&target, wrapper(nudges, event))
             .with_context(|| format!("write {}", target.as_path().display()))?;
         #[cfg(unix)]
         root.set_executable(&target)?;
@@ -71,10 +71,11 @@ pub(crate) fn matcher(nudges: &Nudges, event: &str) -> String {
 
 /// The wrapper for one event. It finds the workspace from where it sits, and
 /// where there is no `homma` to run there is nothing it could decide, so it
-/// lets the call through.
-fn wrapper(event: &str) -> String {
+/// lets the call through. Where the rows on the event have words, it starts
+/// the engine only for a payload holding one of them.
+fn wrapper(nudges: &Nudges, event: &str) -> String {
     let event_q = sh_single_quote_escape(event);
-    format!(
+    let head = format!(
         r##"#!/usr/bin/env bash
 # The nudges under `[agent.nudges]` on `{event}`, written {MANAGED_MARK}.
 
@@ -83,7 +84,42 @@ set -u
 WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
 command -v homma >/dev/null 2>&1 || exit 0
 cd -- "$WS" || exit 0
-exec homma agent nudge '{event_q}'
 "##
+    );
+    let Some(words) = words(nudges, event) else {
+        return format!("{head}exec homma agent nudge '{event_q}'\n");
+    };
+    let mut patterns: Vec<String> = words.iter().map(|w| format!("*'{w}'*")).collect();
+    // JSON may write any character as `\uXXXX`, so a payload with an escape may
+    // hold a word the case cannot see
+    patterns.push(r"*'\u'*".to_string());
+    format!(
+        r##"{head}# A payload holding none of the rows' words, and no escape, is a call no row can act on.
+payload=$(cat; printf x)
+payload=${{payload%x}}
+case $payload in
+{}) ;;
+*) exit 0 ;;
+esac
+printf '%s' "$payload" | exec homma agent nudge '{event_q}'
+"##,
+        patterns.join("|")
     )
+}
+
+/// The words of the rows on `event`, each row's from `Nudge::screen_words`,
+/// sorted and with any word holding another left out, where every row has
+/// some. None where any row has none, and where the rows give no word at all,
+/// since a pattern no text matches says nothing a `case` could be written from.
+fn words(nudges: &Nudges, event: &str) -> Option<BTreeSet<String>> {
+    let mut all = BTreeSet::new();
+    for row in nudges.of_event(event) {
+        all.extend(row.screen_words()?);
+    }
+    let minimal: BTreeSet<String> = all
+        .iter()
+        .filter(|w| !all.iter().any(|v| v != *w && w.contains(v.as_str())))
+        .cloned()
+        .collect();
+    (!minimal.is_empty()).then_some(minimal)
 }

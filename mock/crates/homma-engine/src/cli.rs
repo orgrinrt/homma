@@ -16,9 +16,23 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use homma_api::session::{Place, SessionRole};
 
+/// The engine's version: the revision its build was handed as
+/// `RENKI_REVISION`, which renki sets from what the install names, or the
+/// crate's version where the build named none. Read when the crate compiles,
+/// and rustc records the variable as an input, so a new value rebuilds it.
+pub const VERSION: &str = version_of(option_env!("RENKI_REVISION"));
+
+/// `revision` where it is named and not empty, else the crate's version.
+pub const fn version_of(revision: Option<&'static str>) -> &'static str {
+    match revision {
+        Some(r) if !r.is_empty() => r,
+        _ => env!("CARGO_PKG_VERSION"),
+    }
+}
+
 /// `homma`: workspace management CLI for multi-repo Rust workspaces.
 #[derive(Debug, Parser)]
-#[command(name = "homma", version, about, long_about = None)]
+#[command(name = "homma", version = VERSION, about, long_about = None)]
 pub struct Cli {
     /// Path to `homma.toml`. Wins over `--dir` when both are given.
     ///
@@ -1202,6 +1216,15 @@ impl std::error::Error for SlugError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Mutation: the version taken from the crate whatever the build named, or
+    // an empty revision printed as the version, fails one of the three.
+    #[test]
+    fn the_version_is_the_named_revision_else_the_crates() {
+        assert_eq!(version_of(Some("v0.3.1")), "v0.3.1");
+        assert_eq!(version_of(None), env!("CARGO_PKG_VERSION"));
+        assert_eq!(version_of(Some("")), env!("CARGO_PKG_VERSION"));
+    }
 
     #[test]
     fn parse_slug_happy_path() {

@@ -469,8 +469,18 @@ pub(crate) fn run(cfg: Result<homma_core::Config, String>, event: &str) {
         },
     };
     let root = cfg.workspace.path.clone();
-    let Ok(dir) = crate::cmd::util::homma_dir(&root, "nudges") else {
-        return;
+    let store = match Store::of_workspace(&root) {
+        Ok(s) => s,
+        Err(why) => {
+            println!(
+                "{}",
+                context(
+                    event,
+                    &format!("The nudges keep no record here, so none of them ran: {why}")
+                )
+            );
+            return;
+        },
     };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -481,7 +491,7 @@ pub(crate) fn run(cfg: Result<homma_core::Config, String>, event: &str) {
     };
     let ctx = Ctx {
         root: &root,
-        store: Store::at(dir),
+        store,
         now,
         brief: &brief,
     };
