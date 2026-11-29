@@ -32,6 +32,7 @@ pub mod sequence;
 pub mod sh;
 pub mod status;
 pub mod tagline;
+pub mod tree;
 pub mod version;
 pub mod workspace;
 pub mod writes;

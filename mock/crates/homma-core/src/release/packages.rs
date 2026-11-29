@@ -12,6 +12,7 @@ use std::path::Path;
 use homma_api::{RepoKind, Version};
 
 use super::registry::{self, Registry};
+use super::tree::{self, Tree, WorkingTree};
 
 /// What the registries answered, so the check reads them once and a test can
 /// hand in canned answers.
@@ -125,10 +126,13 @@ pub fn members(root: &Path) -> Vec<(String, String)> {
         .and_then(|m| m.as_array())
         .cloned()
         .unwrap_or_default();
+    let tree = WorkingTree::new(root);
     let mut out: Vec<(String, String)> = Vec::new();
     for m in entries.iter().filter_map(|m| m.as_str()) {
-        for dir in expand_member(root, m) {
-            let Ok(t) = std::fs::read_to_string(dir.join("Cargo.toml")) else {
+        let Ok(dirs) = expand_member(&tree, m);
+        for dir in dirs {
+            let manifest = tree::join(&dir, "Cargo.toml");
+            let Ok(t) = std::fs::read_to_string(root.join(&manifest)) else {
                 continue;
             };
             let Ok(d) = toml::from_str::<toml::Value>(&t) else { continue };
@@ -140,12 +144,7 @@ pub fn members(root: &Path) -> Vec<(String, String)> {
             if out.iter().any(|(x, _)| x == n) {
                 continue;
             }
-            let rel = dir.strip_prefix(root).unwrap_or(&dir).join("Cargo.toml");
-            let rel: Vec<String> = rel
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect();
-            out.push((n.to_string(), rel.join("/")));
+            out.push((n.to_string(), manifest));
         }
     }
     out
@@ -161,11 +160,16 @@ pub struct Crate {
     pub manifest: String,
 }
 
-/// Every crate of the repo not marked `publish = false`, the root's own
-/// `[package]` first and then each member, a name read once.
+/// Every crate of the working tree at `root`, as `crates_in` lists them.
 pub fn crates(root: &Path) -> Vec<Crate> {
-    let Some(doc) = read_toml(&root.join("Cargo.toml")) else {
-        return Vec::new();
+    crates_in(&WorkingTree::new(root)).unwrap_or_else(|never| match never {})
+}
+
+/// Every crate of `tree` not marked `publish = false`, the root's own
+/// `[package]` first and then each member, a name read once.
+pub fn crates_in<T: Tree>(tree: &T) -> Result<Vec<Crate>, T::Error> {
+    let Some(doc) = read_toml(tree, "Cargo.toml")? else {
+        return Ok(Vec::new());
     };
     let inherited = doc
         .get("workspace")
@@ -200,22 +204,29 @@ pub fn crates(root: &Path) -> Vec<Crate> {
     if let Some(pkg) = doc.get("package") {
         take(pkg, "Cargo.toml".to_string());
     }
-    for manifest in member_manifests(root) {
-        if let Some(pkg) = read_toml(&root.join(&manifest))
+    for manifest in member_manifests_in(tree)? {
+        if let Some(pkg) = read_toml(tree, &manifest)?
             .as_ref()
             .and_then(|d| d.get("package"))
         {
             take(pkg, manifest);
         }
     }
-    out
+    Ok(out)
 }
 
-/// Every manifest the root's `[workspace] members` names, globs expanded and
-/// `.` left out since the root is read on its own, relative to the root.
+/// Every manifest the working tree's root `[workspace] members` names, as
+/// `member_manifests_in` lists them.
 pub fn member_manifests(root: &Path) -> Vec<String> {
-    let Some(doc) = read_toml(&root.join("Cargo.toml")) else {
-        return Vec::new();
+    member_manifests_in(&WorkingTree::new(root)).unwrap_or_else(|never| match never {})
+}
+
+/// Every manifest the root's `[workspace] members` names in `tree`, globs
+/// expanded and `.` left out since the root is read on its own, relative to
+/// the root.
+pub fn member_manifests_in<T: Tree>(tree: &T) -> Result<Vec<String>, T::Error> {
+    let Some(doc) = read_toml(tree, "Cargo.toml")? else {
+        return Ok(Vec::new());
     };
     let entries = doc
         .get("workspace")
@@ -229,41 +240,28 @@ pub fn member_manifests(root: &Path) -> Vec<String> {
         .filter_map(|m| m.as_str())
         .filter(|m| *m != ".")
     {
-        for dir in expand_member(root, m) {
-            if !dir.join("Cargo.toml").is_file() {
-                continue;
+        for dir in expand_member(tree, m)? {
+            let manifest = tree::join(&dir, "Cargo.toml");
+            if tree.holds(&manifest)? {
+                out.push(manifest);
             }
-            let rel = dir.strip_prefix(root).unwrap_or(&dir).join("Cargo.toml");
-            let rel: Vec<String> = rel
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect();
-            out.push(rel.join("/"));
         }
     }
-    out
+    Ok(out)
 }
 
-fn read_toml(path: &Path) -> Option<toml::Value> {
-    toml::from_str(&std::fs::read_to_string(path).ok()?).ok()
+/// The text of `path` in `tree` as toml, or none where the tree holds no such
+/// file or it is not toml.
+fn read_toml<T: Tree>(tree: &T, path: &str) -> Result<Option<toml::Value>, T::Error> {
+    Ok(tree.read(path)?.and_then(|t| toml::from_str(&t).ok()))
 }
 
-/// A member entry is a path or a path ending in `/*`.
-fn expand_member(root: &Path, member: &str) -> Vec<std::path::PathBuf> {
+/// A member entry is a path or a path ending in `/*`, each directory as the
+/// path `tree` names it.
+fn expand_member<T: Tree>(tree: &T, member: &str) -> Result<Vec<String>, T::Error> {
     match member.strip_suffix("/*") {
-        Some(parent) => {
-            let mut dirs: Vec<_> = std::fs::read_dir(root.join(parent))
-                .map(|rd| {
-                    rd.flatten()
-                        .map(|e| e.path())
-                        .filter(|p| p.is_dir())
-                        .collect()
-                })
-                .unwrap_or_default();
-            dirs.sort();
-            dirs
-        },
-        None => vec![root.join(member)],
+        Some(parent) => tree.dirs(&tree::normal(parent)),
+        None => Ok(vec![tree::normal(member)]),
     }
 }
 
