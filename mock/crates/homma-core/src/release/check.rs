@@ -392,6 +392,7 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     }
 
     // the registries
+    let crates = super::packages::crates(root);
     for ((reg, name), versions) in &inputs.published.versions {
         for pair in versions.windows(2) {
             if pair[1] < pair[0] {
@@ -427,7 +428,20 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
         }
         // a yanked version was published: its slot is taken for good
         let yanked = inputs.published.yanked.get(&(*reg, name.clone()));
+        // a member is read only against the tags whose tree holds its
+        // manifest; the primary's tags are its own, and a package no cargo
+        // manifest names is read against every tag
+        let manifest = crates
+            .iter()
+            .find(|c| *reg == Registry::CratesIo && c.name == *name)
+            .filter(|_| primary.is_none_or(|p| p.name != *name))
+            .map(|c| c.manifest.as_str());
         for (t, tv) in &versioned {
+            if let Some(m) = manifest {
+                if !workspace::holds_at(root, t, m)? {
+                    continue;
+                }
+            }
             if !versions.contains(tv) && !yanked.is_some_and(|y| y.contains(tv)) {
                 // the newest tag with nothing published for it is a release
                 // half done; an older one is history
@@ -576,3 +590,7 @@ pub fn blocked(findings: &[Finding]) -> bool {
 #[cfg(test)]
 #[path = "check_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "check_members_tests.rs"]
+mod members_tests;
