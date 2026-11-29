@@ -40,6 +40,9 @@ pub mod ask;
 pub mod capture;
 pub mod config;
 pub mod declared;
+// homma's roots outside any repository read through `renki-dirs`, which builds on unix only
+#[cfg(unix)]
+pub mod dirs;
 pub mod docs;
 #[cfg(test)]
 pub mod fake_git;

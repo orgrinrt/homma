@@ -24,9 +24,9 @@ Canon gate: homma declares no `canon_paths`, so `DEEPDIVE_release.md.tmpl` steps
    - `fetch` (`:439`) has lost its doc comment.
    - **Fix:** move line 432 back above `pub fn fetch`.
 
-5. `mock/design_rounds/202611151308_changelist.src.md:21-23` and `202611151306_changelist.doc.lock.md:10` [drift]: these say the three tickets are filed in "kaski's registry on `dev`" with ids `c741430640bc`, `41d072890a68` and `686c009ebe68`.
-   - None of those ids exists in kaski, and kaski `dev` has no such tickets (fetched, head `2702ce3ec`).
-   - The tickets actually exist on clause-dev `origin/main`, in `.shared/scripts/life/tickets-homma.toml` and `tickets-workspace.toml`, under ids that are not the ones cited.
+5. `mock/design_rounds/202611151308_changelist.src.md:21-23` and `202611151306_changelist.doc.lock.md:10` [drift]: these say the three follow-ups are filed in a tracker on `dev`, and cite three ids for them.
+   - None of those ids exists in that tracker, and its `dev` has no such entries (fetched at the time of review).
+   - The follow-ups were filed elsewhere, under ids other than the ones cited.
    - **Fix:** correct the citation in the open src changelist. The doc lock is locked, so its wrong line stays unless the round's process allows an addendum.
 
 6. `mock/crates/homma-core/src/release/run_tests.rs:706-720` [tests]: `a_route_that_answers_done_and_made_no_tag_stops_the_release` only asserts `ReleaseError::Git(_)`. Any git failure anywhere in the run (the bump push, the merge) would satisfy it.
@@ -34,7 +34,7 @@ Canon gate: homma declares no `canon_paths`, so `DEEPDIVE_release.md.tmpl` steps
 
 7. `mock/crates/homma-core/src/release/run.rs:279-290` [correctness, low]: `step_hold_tag` fetches the remote's tag into `refs/tags/<tag>` before comparing commits. On `TagElsewhere`, the clone keeps a version tag on the wrong commit, and the next plan in that clone treats it as the last release.
    - **Fix:** fetch without a destination ref (`git fetch <remote> refs/tags/<tag>`, then compare `FETCH_HEAD^{commit}`) and write the local tag only on a match.
-   - This path can actually happen: `forge-route.sh:138` treats a Worker's `409 exists` as done without checking which commit the tag names when `ls-remote` returned nothing.
+   - This path can actually happen: the route command treats a Worker's `409 exists` as done, without checking which commit the tag names, when `ls-remote` returned nothing.
 
 8. `mock/crates/homma-core/DEEPDIVE_release.md.tmpl:384` [naming]: the `ReleaseForge` paragraph sits between step 7 and step 8 and splits the numbered run in two. The doc changelist says "after the steps". **Fix:** move it below step 8 and the rest of the list.
 
@@ -50,13 +50,13 @@ Canon gate: homma declares no `canon_paths`, so `DEEPDIVE_release.md.tmpl` steps
   - 1 and 2 are fixed. The fake route writes the tag into the bare origin with its own message, and the clone ends up with that tag on `tag_sha`. The second release from the same clone plans 0.1.2 from one commit.
   - 3 is fixed in the type shape: `ReleaseForge` with `ByClient` and `ByRoute`, and no `Option<&Path>` branch left in `run.rs`. The gap in its test coverage is finding 2.
   - 4 is fixed (`mod.rs:278`, `?`).
-  - 6: the tickets are filed, but the citation is wrong (finding 5).
+  - 6: the follow-ups are filed, but the citation is wrong (finding 5).
   - 7: the template is fixed; the rendered output is finding 1.
-- **The `forge-route` script matches homma's calls:** it takes a fourth `message` argument for `tag`, and its git route makes the tag in the clone, so `fetch_tag` is a no-op on that route.
+- **The route command matches homma's calls:** it takes a fourth `message` argument for `tag`, and its git route makes the tag in the clone, so `fetch_tag` is a no-op on that route.
 - **`ByClient`** does exactly what the release did before: tag with git, push the tag, `create_release`.
 - **Every new test body** in `run_tests.rs`, `route_tests.rs` and `config.rs` was read, and each asserts something the code could get wrong.
 - **Commit messages:** all eleven are lowercase imperative, under 72 characters, with no parentheses, no bylines and no bodies. No em-dashes anywhere in the diff.
 
 ## Notes
 
-Findings 1 to 4 should be fixed before landing. Findings 2 and 3 fit in this open round: the src changelist is not locked yet, and 3 needs one line in the doc changelist. The Worker's release still carries no notes, so step 7's promise of the changelog block as the release body is not kept on the cloud path. That gap is ticketed (`forge_write_release_carries_no_notes_so_a_cloud_release_has`) and is not this branch's to close.
+Findings 1 to 4 should be fixed before landing. Findings 2 and 3 fit in this open round: the src changelist is not locked yet, and 3 needs one line in the doc changelist. The Worker's release still carries no notes, so step 7's promise of the changelog block as the release body is not kept on the cloud path. That gap is tracked outside this branch and is not this branch's to close.

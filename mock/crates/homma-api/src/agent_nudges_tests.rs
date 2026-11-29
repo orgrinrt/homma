@@ -201,3 +201,58 @@ fn a_brief_is_read_on_a_reminder_only() {
     // false is what an absent key reads as, so it is read on any strength
     assert!(parse(&row("brief = false")).is_ok());
 }
+
+/// The screen words of the one row `extra` makes.
+fn words_of(extra: &str) -> Option<Vec<String>> {
+    let t = parse(&row(extra)).unwrap();
+    let n = t.nudges.iter().next().unwrap();
+    n.screen_words().map(|w| w.into_iter().collect())
+}
+
+// Mutation: the marker left out of a row's words, and the answer, which the
+// pattern does not match, would be screened out.
+#[test]
+fn screen_words_are_the_patterns_literals_and_the_marker() {
+    assert_eq!(
+        words_of("matches = '\\bgrep\\b'\nanswer = \"searched-first\""),
+        Some(vec!["grep".to_string(), "searched-first".to_string()])
+    );
+    assert_eq!(
+        words_of("matches = 'zeta|gre'"),
+        Some(vec!["gre".to_string(), "zeta".to_string()])
+    );
+}
+
+// Mutation: an `inform` row given words, or a row with no `matches` given an
+// empty set, lets the screen skip a call the row takes.
+#[test]
+fn a_reminder_a_row_with_no_pattern_and_a_pattern_with_no_word_have_none() {
+    assert!(words_of("matches = 'grep'").is_some(), "the control");
+    let inform =
+        "[[nudges]]\nname = \"a\"\nsays = \"x\"\nstrength = \"inform\"\nmatches = 'grep'\n";
+    let t = parse(inform).unwrap();
+    assert_eq!(t.nudges.iter().next().unwrap().screen_words(), None);
+    assert_eq!(words_of(""), None);
+    // `\w+` spells out no literal at all, and `12345` gives only number characters
+    assert_eq!(words_of("matches = '\\w+'"), None);
+    assert_eq!(words_of("matches = '12345'"), None);
+}
+
+// Mutation: the parse configured apart from the compile, here ignoring
+// whitespace, reads `a b` as `ab`, and the screen looks for a word no call the
+// compiled row takes holds.
+#[test]
+fn the_words_come_from_the_pattern_as_it_is_compiled() {
+    let t = parse(&row("matches = 'say hi'")).unwrap();
+    let n = t.nudges.iter().next().unwrap();
+    assert!(n.takes_text("say hi"));
+    let words = n.screen_words().unwrap();
+    assert!(
+        words.iter().any(|w| "say hi".contains(w.as_str())),
+        "{words:?}"
+    );
+    let t = parse(&row("matches = '(?i)grep'")).unwrap();
+    let n = t.nudges.iter().next().unwrap();
+    assert!(n.takes_text("GrEp"));
+    assert!(n.screen_words().unwrap().contains("GrEp"));
+}

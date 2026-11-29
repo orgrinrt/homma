@@ -281,6 +281,14 @@ homma summarise  a large text read by one isolated call of a small model, and it
 homma ask        a question answered over a command's output, with none of the output
 ```
 
+`homma --version` prints the revision the engine was built from where its build
+named one, and the crate's version otherwise. renki hands each backend build the
+revision its install names as `RENKI_REVISION`: the full commit for a git
+revision, which a branch pin resolves to, the tag for a tag, the version for a
+version. The engine reads it at compile time, so the version a running engine
+reports is the one its install asked for; rustc records the variable as an
+input of the crate, and cargo rebuilds the engine when it changes.
+
 `forge_route` under `[paths]` in the manifest names the command every tag,
 release and remote branch deletion of the workspace goes through, and it is
 unset by default. `homma release run` asks it for the tag and the forge release
@@ -1475,11 +1483,29 @@ which the regen reports, and a record that cannot be read or written is a log
 line, the call going on as if there were no record.
 
 The record is per session, by the payload's `session_id`, one file at
-`homma/nudges/<session>.json` under the workspace's git directory, holding per
+`homma/nudges/<session>.json` under the workspace's git directory where it has one, holding per
 row when its text was last said, the call it stopped and when, and the answer taken and when. The log is `homma/nudges.log` beside it, one JSON line per stop,
 answer, refusal, refused evidence and failed predicate, with the time, session,
 row, call text and reason, so a row's taken answers list where whatever its
 marker stands for fell short, an answer's reason carrying what its evidence found. Both are the clone's and neither is tracked.
+
+A workspace in no git repository has no git directory, and its record and log
+sit in homma's state root outside any repository: `HOMMA_STATE` where it is set,
+else `XDG_STATE_HOME` with `homma` under it, else the platform's default,
+resolved by `renki-dirs` as the cache root the tools are fetched into is. Both
+roots are read by one resolution, `cmd::dirs` in the engine, generic over the
+kind of root. The record is state, stops and answers a cleanup of the cache must
+not take. That root is shared by every workspace on the machine, so the record
+takes `nudges/<key>/<session>.json` under it and the log `nudges/<key>.log`, the
+key being the BLAKE3 digest of the workspace root's path in hex. The fallback is
+taken only where git answers that the root is in no repository, `not a git
+repository (or any of the parent directories)` or `(or any parent up to mount
+point ...)`; git is asked in the C locale, so its answer reads the same in any
+language. Where git fails otherwise, such as refusing a repository it does not
+trust, or a `.git` file pointing at a directory that is gone, or where the state
+root cannot be had, the verb runs no row and says so as added context on the
+call, with the reason: every row but `refuse` keeps a record, and one running
+without it would stop a call it can never let through, or remind on every call.
 
 `homma agent regen` writes, for each event the rows name, one wrapper
 `_nudges--<Event>.sh` beside the declared ones, carrying the same line, so it is
@@ -1489,6 +1515,51 @@ workspace root with the payload on stdin. A workspace declaring no nudge gets no
 wrapper. The nudge wrapper alone does not run through `tools/hookdedup`: a row's
 `ttl` is that rule for its own text, and two rules on when a line is due again
 would disagree.
+
+The wrapper screens the call before it starts the engine, where the rows let it
+know for certain that none of them could act. A row acts only where its
+`matches` matches the call's text, or, for a `once` row with an `answer`, where
+a shell call carries the marker. So each row gives a set of words that every
+text its `matches` matches contains one of, `Nudge::screen_words()` in
+`homma-api`, which owns the row's pattern. One syntax configuration there builds
+both the compiled expression the engine matches with and the parsed one the
+words come from, every setting named, the line terminator `\n` among them, so
+the two read the pattern alike. The `regex` crate's own
+syntax crate extracts from the parsed expression the literals every match starts
+with, spelling out a class of up to 64 members, keeping literals of up to 32
+bytes and up to 512 of them. Where any of those literals gives no word, the
+literals every match ends with are tried the same way. From each literal the
+word is the longest run of ASCII letters, digits, `_`, `-` and space that holds
+a character other than a digit, `-`, `e` or `E`; a run of only those could sit
+inside a number the engine writes otherwise than the host did. A `once` row with
+an `answer` adds its marker's word, and a marker that gives no word leaves the
+row with none.
+
+A word is found as itself in the payload only where the payload writes it
+without escapes: JSON may write any character as `\uXXXX`, and the text a call of
+a tool other than the shell is matched against is the engine's own writing of
+its input. So the screen also sends on every payload holding `\u`. Where every
+row on the event has words, the wrapper reads the payload and execs the engine
+only when the payload holds one of them or a `\u`, as a `case` over the words,
+sorted and with any word holding another dropped, then `\u`, so the same rows
+write the same bytes. Where any row has none, the wrapper execs on every call as
+above: a row with no `matches`, an `inform` row, whose due time only its record
+knows, and a pattern or marker that gives no word. So the fast path is had by an
+event whose rows are all `once` or `refuse` with a `matches`.
+
+The wrapper reads the payload as `payload=$(cat; printf x); payload=${payload%x}`,
+which reads in blocks and keeps every trailing newline, and hands it to the
+engine through a pipe, `printf '%s' "$payload" | exec homma agent nudge
+<Event>`, byte for byte. A here-string would need no fork but is written to a
+temporary file once it passes the pipe's buffer, and a disk where that file
+cannot be written would turn every call sent on into a hook error; the pipe
+needs no file. So a call screened out costs bash's start, that one command
+substitution with its `cat`, and the `case`, and a call sent on costs the same
+and one fork for the `printf` before the engine starts. The screen reads the whole payload, session ids and paths with the call,
+and a word found anywhere in it starts the engine for nothing, which is the start
+every call cost before. Tools are left to the host's matcher. A payload that is
+not JSON and holds no word is let through without the engine's log line saying
+it was unreadable.
 
 ## What a status answers
 
