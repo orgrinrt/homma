@@ -10,7 +10,7 @@ use super::*;
 use crate::release::sh;
 
 /// A repository at `<tmp>/<name>` with a bare remote, released on `main`.
-struct Repo {
+pub(super) struct Repo {
     _tmp:  tempfile::TempDir,
     root:  std::path::PathBuf,
     name:  String,
@@ -18,7 +18,7 @@ struct Repo {
 }
 
 impl Repo {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join(name);
         std::fs::create_dir_all(&root).unwrap();
@@ -50,12 +50,17 @@ impl Repo {
         &self.root
     }
 
+    /// The bare repository the fixture pushes to.
+    pub(super) fn bare(&self) -> &Path {
+        self._bare.path()
+    }
+
     fn git(&self, args: &[&str]) {
         let out = sh::run(self.root(), "git", args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     }
 
-    fn write(&self, path: &str, text: &str) {
+    pub(super) fn write(&self, path: &str, text: &str) {
         let file = self.root().join(path);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, text).unwrap();
@@ -65,30 +70,44 @@ impl Repo {
         std::fs::remove_dir_all(self.root().join(dir)).unwrap();
     }
 
-    fn commit_all(&self, subject: &str) {
+    pub(super) fn commit_all(&self, subject: &str) {
         self.git(&["add", "-A", "."]);
         self.git(&["commit", "--quiet", "-m", subject]);
     }
 
     /// Push `main` and tag its tip `tag`.
-    fn release(&self, tag: &str) {
+    pub(super) fn release(&self, tag: &str) {
         self.git(&["push", "--quiet", "origin", "main"]);
         self.git(&["tag", "-a", tag, "-m", tag]);
         self.git(&["push", "--quiet", "origin", &format!("refs/tags/{tag}")]);
     }
 
     /// Branch `dev` off `main`, the tree from here on.
-    fn dev(&self) {
+    pub(super) fn dev(&self) {
         self.git(&["switch", "--quiet", "-c", "dev"]);
     }
 
-    fn push_dev(&self) {
+    pub(super) fn push_dev(&self) {
         self.git(&["push", "--quiet", "origin", "dev"]);
     }
 
-    fn check(&self, published: &Published) -> Vec<Finding> {
+    pub(super) fn check(&self, published: &Published) -> Vec<Finding> {
+        self.check_at(self.root(), published)
+    }
+
+    /// The check over `root`, a clone of this repository, as it is named here.
+    pub(super) fn check_at(&self, root: &Path, published: &Published) -> Vec<Finding> {
+        self.try_check_at(root, published).unwrap()
+    }
+
+    /// The check over `root` as `check_at` runs it, its error kept.
+    pub(super) fn try_check_at(
+        &self,
+        root: &Path,
+        published: &Published,
+    ) -> Result<Vec<Finding>, git::GitError> {
         check(&Inputs {
-            root: self.root(),
+            root,
             repo: &self.name,
             remote: "origin",
             trunk: "dev",
@@ -97,12 +116,11 @@ impl Repo {
             published,
             markers: homma_api::Markers::defaults(),
         })
-        .unwrap()
     }
 }
 
 /// A member's manifest.
-fn package(name: &str, version: &str) -> String {
+pub(super) fn package(name: &str, version: &str) -> String {
     format!("[package]\nname = \"{name}\"\nversion = \"{version}\"\n")
 }
 
@@ -120,7 +138,7 @@ fn workspace_root(version: &str, members: &[&str]) -> String {
     )
 }
 
-fn on_crates_io(rows: &[(&str, &[&str])]) -> Published {
+pub(super) fn on_crates_io(rows: &[(&str, &[&str])]) -> Published {
     let mut p = Published::default();
     for (name, versions) in rows {
         p.versions.insert(
@@ -132,7 +150,7 @@ fn on_crates_io(rows: &[(&str, &[&str])]) -> Published {
 }
 
 /// Every `reg.unpublished` finding, as its severity and its message.
-fn unpublished(findings: &[Finding]) -> Vec<(CheckSeverity, String)> {
+pub(super) fn unpublished(findings: &[Finding]) -> Vec<(CheckSeverity, String)> {
     findings
         .iter()
         .filter(|f| f.id == "reg.unpublished")
@@ -140,7 +158,7 @@ fn unpublished(findings: &[Finding]) -> Vec<(CheckSeverity, String)> {
         .collect()
 }
 
-fn said(severity: CheckSeverity, tag: &str, name: &str) -> (CheckSeverity, String) {
+pub(super) fn said(severity: CheckSeverity, tag: &str, name: &str) -> (CheckSeverity, String) {
     (severity, format!("`{tag}` is not on crates-io as {name}"))
 }
 
@@ -187,6 +205,50 @@ fn a_member_is_read_only_against_the_tags_whose_tree_holds_it() {
         "{findings:?}"
     );
     assert!(blocked(&findings));
+}
+
+// Mutation: reading only the packages the registry answered for never reads
+// `m-macros`, which the answers leave out, so the release left half done at
+// `v0.1.1` goes unreported; reading a package with no answer at every tag
+// reports `m-core`, which no tag's tree holds.
+#[test]
+fn a_package_the_registry_never_answered_for_is_read_against_the_tags_that_hold_it() {
+    let r = Repo::new("m");
+    r.write(
+        "Cargo.toml",
+        &format!("{}\n[workspace]\nmembers = []\n", package("m", "0.1.0")),
+    );
+    r.commit_all("feat: first");
+    r.release("v0.1.0");
+    r.write(
+        "Cargo.toml",
+        &format!(
+            "{}\n[workspace]\nmembers = [\"m-macros\"]\n",
+            package("m", "0.1.1")
+        ),
+    );
+    r.write("m-macros/Cargo.toml", &package("m-macros", "0.1.1"));
+    r.commit_all("feat: add the macros");
+    r.release("v0.1.1");
+    r.dev();
+    r.write(
+        "Cargo.toml",
+        &format!(
+            "{}\n[workspace]\nmembers = [\"m-macros\", \"m-core\"]\n",
+            package("m", "0.1.1")
+        ),
+    );
+    r.write("m-core/Cargo.toml", &package("m-core", "0.1.1"));
+    r.commit_all("feat: add the core");
+    r.push_dev();
+    // the registry answered for the root alone: neither member has an entry
+    let p = on_crates_io(&[("m", &["0.1.0", "0.1.1"])]);
+    let findings = r.check(&p);
+    assert_eq!(
+        unpublished(&findings),
+        [said(CheckSeverity::Error, "v0.1.1", "m-macros")],
+        "{findings:?}"
+    );
 }
 
 // Mutation: deciding presence by the member's current manifest path finds
