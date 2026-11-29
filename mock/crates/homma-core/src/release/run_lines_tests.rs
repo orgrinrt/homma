@@ -18,10 +18,21 @@ type Ran = (
     Vec<(String, String)>,
 );
 
+/// The registry as the fixture left it: `t` and `t-s` released at `v0.1.0`,
+/// and `t-p` on its own line not yet published.
+fn released() -> Published {
+    let mut p = Published::default();
+    for n in ["t", "t-s"] {
+        p.versions
+            .insert((Registry::CratesIo, n.into()), vec![Version::new(0, 1, 0)]);
+    }
+    p
+}
+
 fn run(r: &Repo, aim: impl Into<Aim>) -> Ran {
     let runner = Fake(RefCell::new(Vec::new()));
     let forge = Recorder::default();
-    let p = published();
+    let p = released();
     let tip = r.git(&["rev-parse", "dev"]);
     let out = release(
         &setup(&runner, &client(&forge), &p, "dev"),
@@ -128,7 +139,7 @@ fn a_stopped_own_line_release_is_taken_back_by_its_name_and_not_bumped_twice() {
     let bump = r.git(&["rev-parse", "dev"]);
     let runner = Fake(RefCell::new(Vec::new()));
     let forge = Recorder::default();
-    let p = published();
+    let p = released();
     // the gate measured the commit before the bump, which the run sets aside
     let measured = r.git(&["rev-parse", "dev^"]);
     let out = release(

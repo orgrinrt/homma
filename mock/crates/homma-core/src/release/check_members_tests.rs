@@ -189,6 +189,50 @@ fn a_member_is_read_only_against_the_tags_whose_tree_holds_it() {
     assert!(blocked(&findings));
 }
 
+// Mutation: reading only the packages the registry answered for never reads
+// `m-macros`, which the answers leave out, so the release left half done at
+// `v0.1.1` goes unreported; reading a package with no answer at every tag
+// reports `m-core`, which no tag's tree holds.
+#[test]
+fn a_package_the_registry_never_answered_for_is_read_against_the_tags_that_hold_it() {
+    let r = Repo::new("m");
+    r.write(
+        "Cargo.toml",
+        &format!("{}\n[workspace]\nmembers = []\n", package("m", "0.1.0")),
+    );
+    r.commit_all("feat: first");
+    r.release("v0.1.0");
+    r.write(
+        "Cargo.toml",
+        &format!(
+            "{}\n[workspace]\nmembers = [\"m-macros\"]\n",
+            package("m", "0.1.1")
+        ),
+    );
+    r.write("m-macros/Cargo.toml", &package("m-macros", "0.1.1"));
+    r.commit_all("feat: add the macros");
+    r.release("v0.1.1");
+    r.dev();
+    r.write(
+        "Cargo.toml",
+        &format!(
+            "{}\n[workspace]\nmembers = [\"m-macros\", \"m-core\"]\n",
+            package("m", "0.1.1")
+        ),
+    );
+    r.write("m-core/Cargo.toml", &package("m-core", "0.1.1"));
+    r.commit_all("feat: add the core");
+    r.push_dev();
+    // the registry answered for the root alone: neither member has an entry
+    let p = on_crates_io(&[("m", &["0.1.0", "0.1.1"])]);
+    let findings = r.check(&p);
+    assert_eq!(
+        unpublished(&findings),
+        [said(CheckSeverity::Error, "v0.1.1", "m-macros")],
+        "{findings:?}"
+    );
+}
+
 // Mutation: deciding presence by the member's current manifest path finds
 // nothing at `crates/a/Cargo.toml` in the tag's tree, and the release left
 // half done at `v0.1.0` goes unreported.
