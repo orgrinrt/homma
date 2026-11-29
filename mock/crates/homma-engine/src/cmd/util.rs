@@ -299,11 +299,14 @@ pub(crate) fn branches_for<'a>(cfg: &'a Config, root: &Path) -> (&'a str, &'a st
 }
 
 /// The question for the git directory of `root`, asked with `GIT_DIR` and
-/// `GIT_WORK_TREE` removed: a caller's would answer for another repository.
+/// `GIT_WORK_TREE` removed, since a caller's would answer for another
+/// repository, and in the C locale, so [`no_repository`] reads its answer in
+/// any language.
 pub(crate) fn git_dir_query(root: &Path) -> std::process::Command {
     let mut git = std::process::Command::new("git");
     git.env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
+        .env("LC_ALL", "C")
         .arg("-C")
         .arg(root)
         .args(["rev-parse", "--absolute-git-dir"]);
@@ -324,4 +327,10 @@ pub(crate) fn homma_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
     }
     let git = String::from_utf8_lossy(&out.stdout).trim().to_string();
     Ok(Path::new(&git).join("homma").join(name))
+}
+
+/// Whether `why`, what [`homma_dir`] refused with, is git saying the root is in
+/// no repository, as against git refusing one it found or not starting.
+pub(crate) fn no_repository(why: &str) -> bool {
+    why.contains("not a git repository")
 }

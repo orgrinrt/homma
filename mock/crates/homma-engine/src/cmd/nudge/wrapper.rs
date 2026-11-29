@@ -9,8 +9,7 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, anyhow};
 use homma_api::agent_hooks::EVERY_TOOL;
-use homma_api::{ContainedPath, Nudges, Root, Strength};
-use regex_syntax::hir::literal::{ExtractKind, Extractor};
+use homma_api::{ContainedPath, Nudges, Root};
 
 use crate::cmd::aggregate::{self, HookEntry, MANAGED_MARK, sh_single_quote_escape};
 use crate::cmd::declared::Declared;
@@ -90,46 +89,32 @@ cd -- "$WS" || exit 0
     let Some(words) = words(nudges, event) else {
         return format!("{head}exec homma agent nudge '{event_q}'\n");
     };
-    let patterns: Vec<String> = words.iter().map(|w| format!("*'{w}'*")).collect();
+    let mut patterns: Vec<String> = words.iter().map(|w| format!("*'{w}'*")).collect();
+    // JSON may write any character as `\uXXXX`, so a payload with an escape may
+    // hold a word the case cannot see
+    patterns.push(r"*'\u'*".to_string());
     format!(
-        r##"{head}# A payload holding none of the rows' words is a call no row can act on.
-IFS= read -r -d '' payload || :
+        r##"{head}# A payload holding none of the rows' words, and no escape, is a call no row can act on.
+payload=$(cat; printf x)
+payload=${{payload%x}}
 case $payload in
 {}) ;;
 *) exit 0 ;;
 esac
-exec homma agent nudge '{event_q}' < <(printf '%s' "$payload")
+exec homma agent nudge '{event_q}' <<<"$payload"
 "##,
         patterns.join("|")
     )
 }
 
-/// The most members a class may have and still be spelled out as literals, the
-/// longest literal kept and the most literals kept, before the extractor gives
-/// up on a pattern. Wide enough for a class such as `\s`, so a pattern built of
-/// words and the separators around them keeps its words.
-const LIMIT_CLASS: usize = 64;
-const LIMIT_LITERAL_LEN: usize = 32;
-const LIMIT_TOTAL: usize = 512;
-
-/// The words of the rows on `event`, sorted and with any word holding another
-/// left out, where every row has some: every call a row could act on has a
-/// payload holding one of them. None where any row could act on a call holding
-/// none: a reminder, whose due time only its record knows, a row with no
-/// `matches`, and a pattern whose literals give no word. None too where the
-/// rows give no word at all, since a pattern no text matches says nothing a
-/// `case` could be written from.
+/// The words of the rows on `event`, each row's from `Nudge::screen_words`,
+/// sorted and with any word holding another left out, where every row has
+/// some. None where any row has none, and where the rows give no word at all,
+/// since a pattern no text matches says nothing a `case` could be written from.
 fn words(nudges: &Nudges, event: &str) -> Option<BTreeSet<String>> {
     let mut all = BTreeSet::new();
     for row in nudges.of_event(event) {
-        if row.strength() == Strength::Inform {
-            return None;
-        }
-        all.extend(pattern_words(row.row().matches.as_deref()?)?);
-        // the shell call carrying the marker is the answer whatever the pattern says of it
-        if let Some(marker) = row.answer() {
-            all.insert(word_of(marker.as_bytes())?);
-        }
+        all.extend(row.screen_words()?);
     }
     let minimal: BTreeSet<String> = all
         .iter()
@@ -137,52 +122,4 @@ fn words(nudges: &Nudges, event: &str) -> Option<BTreeSet<String>> {
         .cloned()
         .collect();
     (!minimal.is_empty()).then_some(minimal)
-}
-
-/// A word for every literal that every match of `pattern` starts with, or
-/// failing that ends with, with the pattern read as `Regex::new` reads it.
-fn pattern_words(pattern: &str) -> Option<BTreeSet<String>> {
-    let hir = regex_syntax::ParserBuilder::new()
-        .build()
-        .parse(pattern)
-        .ok()?;
-    [ExtractKind::Prefix, ExtractKind::Suffix]
-        .into_iter()
-        .find_map(|kind| {
-            let mut ex = Extractor::new();
-            ex.kind(kind)
-                .limit_class(LIMIT_CLASS)
-                .limit_literal_len(LIMIT_LITERAL_LEN)
-                .limit_total(LIMIT_TOTAL);
-            let seq = ex.extract(&hir);
-            seq.literals()?
-                .iter()
-                .map(|l| word_of(l.as_bytes()))
-                .collect()
-        })
-}
-
-/// Whether a JSON string carries `b` as itself, and a word may hold it.
-const fn worded(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b' '
-}
-
-/// What a number can be written with besides `+` and `.`.
-const fn numeric(b: u8) -> bool {
-    b.is_ascii_digit() || b == b'-' || b == b'e' || b == b'E'
-}
-
-/// The longest run in `literal` of characters a JSON string carries as
-/// themselves that holds one no number holds, the first of the longest.
-fn word_of(literal: &[u8]) -> Option<String> {
-    literal
-        .split(|b| !worded(*b))
-        .filter(|run| run.iter().any(|b| !numeric(*b)))
-        .fold(None, |best: Option<&[u8]>, run| {
-            match best {
-                Some(b) if b.len() >= run.len() => Some(b),
-                _ => Some(run),
-            }
-        })
-        .map(|run| String::from_utf8_lossy(run).into_owned())
 }

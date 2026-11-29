@@ -118,10 +118,12 @@ fn the_wrapper_runs_the_verb_from_the_workspace_with_the_payload() {
     assert!(child.wait().unwrap().success());
     let text = std::fs::read_to_string(&seen).unwrap();
     let ws_real = ws.path().canonicalize().unwrap();
+    // every byte of the payload, its trailing newline too, and the one newline
+    // the here-string adds after it
     assert_eq!(
         text,
         format!(
-            "{}\nagent nudge PreToolUse\n{}",
+            "{}\nagent nudge PreToolUse\n{}\n",
             ws_real.display(),
             String::from_utf8_lossy(payload)
         )
@@ -178,6 +180,45 @@ fn a_call_holding_none_of_the_rows_words_does_not_start_the_engine() {
         started(ws.path(), &shell_call("grep -r x .")),
         "the control"
     );
+}
+
+/// `g` as a JSON escape, backslash, `u` and four hex digits.
+const ESCAPED_G: &str = concat!('\\', "u0067");
+
+// Mutation: a case list of the words alone, without `\u`, skips a shell call
+// spelling `grep` with escapes, which the engine reads as `grep`.
+#[test]
+fn a_shell_call_spelling_a_word_with_escapes_starts_the_engine() {
+    let ws = tempfile::tempdir().unwrap();
+    install(ws.path(), GREP);
+    let call = format!(
+        "{{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{{\"command\":\"{}rep -r x \
+         .\"}}}}",
+        ESCAPED_G
+    );
+    assert!(!call.contains("grep"), "{call}");
+    assert!(started(ws.path(), &call));
+    assert!(!started(ws.path(), &shell_call("ls -la")), "the control");
+}
+
+// Mutation: as above, for a call of another tool, whose text the engine writes
+// itself from the decoded input.
+#[test]
+fn a_call_of_another_tool_holding_an_escape_starts_the_engine() {
+    let ws = tempfile::tempdir().unwrap();
+    install(ws.path(), GREP);
+    let call = format!(
+        "{{\"session_id\":\"s\",\"tool_name\":\"Grep\",\"tool_input\":{{\"pattern\":\"{}rep\",\
+         \"path\":\".\"}}}}",
+        ESCAPED_G
+    );
+    assert!(!call.contains("grep"), "{call}");
+    // the engine reads the escape as `g`, and its own writing of the input says `grep`
+    let input: Value = serde_json::from_str::<Value>(&call).unwrap()["tool_input"].clone();
+    assert!(input.to_string().contains("grep"), "{input}");
+    assert!(started(ws.path(), &call));
+    let plain = r#"{"session_id":"s","tool_name":"Grep","tool_input":{"pattern":"ls","path":"."}}"#;
+    assert!(!started(ws.path(), plain), "the control");
 }
 
 // Mutation: the screen built from the rows' patterns alone leaves the marker
@@ -271,6 +312,6 @@ fn the_screen_is_sorted_minimal_and_the_same_on_every_regen() {
     let first = wrapper_text(ws.path());
     install(ws.path(), rows);
     assert_eq!(first, wrapper_text(ws.path()));
-    assert!(first.contains("*'gre'*|*'zeta'*)"), "{first}");
+    assert!(first.contains("*'gre'*|*'zeta'*|*'\\u'*)"), "{first}");
     assert!(!first.contains("'grep'"), "{first}");
 }

@@ -36,9 +36,6 @@ tempfile = "3"
 blake3 = "1"
 # A hook's matcher in the settings `homma ask` reads is a regular expression, as the host reads it.
 regex = "1"
-# The nudge wrapper's words come from a row's pattern parsed as `regex` parses it, through the same
-# syntax crate's literal extractor, so the shell screen holds to the engine's own semantics.
-regex-syntax = "0.8"
 # The index crate, through which `homma search` opens every index of the workspace and asks them as
 # one. Turning `search` off leaves the verb and its code out of the build and nothing more: cargo
 # resolves an optional git dependency whether its feature is on or not, so homma is publishable only

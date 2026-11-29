@@ -148,7 +148,8 @@ impl Nudge {
             None => None,
             Some(m) => {
                 Some(
-                    Regex::new(m)
+                    MATCHES
+                        .compiled(m)
                         .map_err(|e| fault(Fault::Expression("matches", e.to_string())))?,
                 )
             },
@@ -252,6 +253,148 @@ impl Nudge {
     /// The row as written.
     pub fn row(&self) -> &NudgeRow {
         &self.row
+    }
+
+    /// Words every call this row could act on holds in its payload where the
+    /// payload writes no escape: a word of every literal every match of
+    /// `matches` starts with, or failing that ends with, and the marker's word
+    /// for a row with an `answer`. None where the row could act on a call
+    /// holding none: a reminder, whose due time only its record knows, a row
+    /// with no `matches`, and a pattern or marker that gives no word.
+    pub fn screen_words(&self) -> Option<BTreeSet<String>> {
+        if self.strength() == Strength::Inform {
+            return None;
+        }
+        let mut words = screen::pattern_words(self.row.matches.as_deref()?)?;
+        // the shell call carrying the marker is the answer whatever the pattern says of it
+        if let Some(marker) = self.answer() {
+            words.insert(screen::word_of(marker.as_bytes())?);
+        }
+        Some(words)
+    }
+}
+
+/// The syntax a row's `matches` is read in. One configuration builds both the
+/// expression a call's text is matched with and the parsed one the screen's
+/// words come from, so the two read a pattern alike. The values are `regex`'s
+/// defaults, named so that a change to one is a change to both.
+struct Syntax {
+    case_insensitive:     bool,
+    multi_line:           bool,
+    dot_matches_new_line: bool,
+    crlf:                 bool,
+    swap_greed:           bool,
+    ignore_whitespace:    bool,
+    unicode:              bool,
+    octal:                bool,
+    nest_limit:           u32,
+}
+
+const MATCHES: Syntax = Syntax {
+    case_insensitive:     false,
+    multi_line:           false,
+    dot_matches_new_line: false,
+    crlf:                 false,
+    swap_greed:           false,
+    ignore_whitespace:    false,
+    unicode:              true,
+    octal:                false,
+    nest_limit:           250,
+};
+
+impl Syntax {
+    fn compiled(&self, pattern: &str) -> Result<Regex, regex::Error> {
+        regex::RegexBuilder::new(pattern)
+            .case_insensitive(self.case_insensitive)
+            .multi_line(self.multi_line)
+            .dot_matches_new_line(self.dot_matches_new_line)
+            .crlf(self.crlf)
+            .swap_greed(self.swap_greed)
+            .ignore_whitespace(self.ignore_whitespace)
+            .unicode(self.unicode)
+            .octal(self.octal)
+            .nest_limit(self.nest_limit)
+            .build()
+    }
+
+    fn parsed(&self, pattern: &str) -> Option<regex_syntax::hir::Hir> {
+        regex_syntax::ParserBuilder::new()
+            .case_insensitive(self.case_insensitive)
+            .multi_line(self.multi_line)
+            .dot_matches_new_line(self.dot_matches_new_line)
+            .crlf(self.crlf)
+            .swap_greed(self.swap_greed)
+            .ignore_whitespace(self.ignore_whitespace)
+            .unicode(self.unicode)
+            .octal(self.octal)
+            .nest_limit(self.nest_limit)
+            .utf8(true)
+            .build()
+            .parse(pattern)
+            .ok()
+    }
+}
+
+/// The words a row's pattern gives the nudge wrapper's screen.
+mod screen {
+    use std::collections::BTreeSet;
+
+    use regex_syntax::hir::literal::{ExtractKind, Extractor};
+
+    use super::MATCHES;
+
+    /// The most members a class may have and still be spelled out as literals,
+    /// the longest literal kept in bytes, and the most literals kept. Wide
+    /// enough for a class such as `\s`, so a pattern built of words and the
+    /// separators around them keeps its words.
+    const LIMIT_CLASS: usize = 64;
+    const LIMIT_LITERAL_LEN: usize = 32;
+    const LIMIT_TOTAL: usize = 512;
+
+    /// A word for every literal every match of `pattern` starts with, or where
+    /// any of those gives none, ends with.
+    pub(super) fn pattern_words(pattern: &str) -> Option<BTreeSet<String>> {
+        let hir = MATCHES.parsed(pattern)?;
+        [ExtractKind::Prefix, ExtractKind::Suffix]
+            .into_iter()
+            .find_map(|kind| {
+                let mut ex = Extractor::new();
+                ex.kind(kind)
+                    .limit_class(LIMIT_CLASS)
+                    .limit_literal_len(LIMIT_LITERAL_LEN)
+                    .limit_total(LIMIT_TOTAL);
+                ex.extract(&hir)
+                    .literals()?
+                    .iter()
+                    .map(|l| word_of(l.as_bytes()))
+                    .collect()
+            })
+    }
+
+    /// Whether a JSON string writes `b` as itself where it writes no escape,
+    /// and a word may hold it.
+    const fn worded(b: u8) -> bool {
+        b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b' '
+    }
+
+    /// What a number can be written with besides `+` and `.`.
+    const fn numeric(b: u8) -> bool {
+        b.is_ascii_digit() || b == b'-' || b == b'e' || b == b'E'
+    }
+
+    /// The longest run in `literal` of characters a word may hold that holds
+    /// one no number holds, the first of the longest.
+    pub(super) fn word_of(literal: &[u8]) -> Option<String> {
+        literal
+            .split(|b| !worded(*b))
+            .filter(|run| run.iter().any(|b| !numeric(*b)))
+            .fold(None, |best: Option<&[u8]>, run| {
+                match best {
+                    Some(b) if b.len() >= run.len() => Some(b),
+                    _ => Some(run),
+                }
+            })
+            .map(|run| String::from_utf8_lossy(run).into_owned())
     }
 }
 

@@ -10,12 +10,16 @@
 //! with `homma` under it, else the platform's default. The table is `renki-dirs`'s. What is read here is
 //! the environment, since `renki` resolves the same root for its launcher half and does not hand the
 //! answer to a host.
+//!
+//! The resolution is generic over the kind of root, so homma's state root, where the nudges keep
+//! their record for a workspace in no repository, is read by the same one copy: `HOMMA_STATE`, else
+//! `XDG_STATE_HOME` with `homma` under it, else the platform's default.
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
 use notko::{Maybe, Outcome};
-use renki_dirs::{Cache, DirKind, EnvName, Host, Namespace, Root, Short, Sources};
+use renki_dirs::{Cache, DirKind, EnvName, Host, Namespace, Root, Short, Sources, State};
 
 /// The namespace and the short name, which are the launcher's own.
 const NAME: &str = "homma";
@@ -26,15 +30,28 @@ const NAME: &str = "homma";
 ///
 /// When a variable holds something that is not text, or neither the XDG variable nor `HOME` is set.
 pub fn root() -> Result<PathBuf, String> {
-    let own = std::env::var_os(env_name()?);
-    let xdg = std::env::var_os(Cache::XDG_VAR);
-    let home = std::env::var_os("HOME");
-    root_from(own.as_deref(), xdg.as_deref(), home.as_deref())
+    root_of::<Cache>()
 }
 
-fn env_name() -> Result<String, String> {
+/// The state root on this machine.
+///
+/// # Errors
+///
+/// As [`root`].
+pub fn state_root() -> Result<PathBuf, String> {
+    root_of::<State>()
+}
+
+fn root_of<K: DirKind>() -> Result<PathBuf, String> {
+    let own = std::env::var_os(env_name::<K>()?);
+    let xdg = std::env::var_os(K::XDG_VAR);
+    let home = std::env::var_os("HOME");
+    root_from_of::<K>(own.as_deref(), xdg.as_deref(), home.as_deref())
+}
+
+fn env_name<K: DirKind>() -> Result<String, String> {
     match Short::new(NAME) {
-        Outcome::Ok(short) => Ok(EnvName::<Cache>::of(short).to_string()),
+        Outcome::Ok(short) => Ok(EnvName::<K>::of(short).to_string()),
         Outcome::Err(e) => Err(format!("`{NAME}` is not a short name: {e:?}")),
     }
 }
@@ -49,7 +66,17 @@ fn env_name() -> Result<String, String> {
 /// # Errors
 ///
 /// As [`root`].
+#[cfg(test)]
 pub fn root_from(
+    own: Option<&OsStr>,
+    xdg: Option<&OsStr>,
+    home: Option<&OsStr>,
+) -> Result<PathBuf, String> {
+    root_from_of::<Cache>(own, xdg, home)
+}
+
+/// [`root_from`] for the root of kind `K`.
+fn root_from_of<K: DirKind>(
     own: Option<&OsStr>,
     xdg: Option<&OsStr>,
     home: Option<&OsStr>,
@@ -65,15 +92,15 @@ pub fn root_from(
         }
     }
     let sources = Sources {
-        own:  text(&env_name()?, own)?,
-        xdg:  text(Cache::XDG_VAR, xdg)?,
+        own:  text(&env_name::<K>()?, own)?,
+        xdg:  text(K::XDG_VAR, xdg)?,
         home: text("HOME", home)?,
     };
     let ns = match Namespace::new(NAME) {
         Outcome::Ok(ns) => ns,
         Outcome::Err(e) => return Err(format!("`{NAME}` is not a directory name: {e:?}")),
     };
-    match Root::<Cache, Host>::resolve(ns, sources) {
+    match Root::<K, Host>::resolve(ns, sources) {
         Outcome::Ok(root) => Ok(PathBuf::from(root.to_string())),
         Outcome::Err(e) => Err(e.to_string()),
     }
