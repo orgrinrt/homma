@@ -1,6 +1,6 @@
 # The decisions the first canon rows stand on
 
-Decided by the maintainer in answer to questions put to him while the unit, identity and messaging work around homma was planned. Each section holds the question and its options as they were put, and the decision. The options are the asker's words, shortened. The tenets under `mock/registry/tenet/` cite these sections in their `sources`.
+Decided in answer to questions put while the unit, identity and messaging work around homma was planned. Each section holds the question and its options as they were put, and the decision. The options are summarised. The tenets under `mock/registry/tenet/` cite these sections in their `sources`.
 
 The rows say what is homma's in homma's own terms.
 
@@ -50,7 +50,7 @@ Decision: the manifest, `homma.toml`, is the one source of truth. The identity c
 
 Question: what class of tree the workspace repository is. Options: an internal tree; a public-side tree; unchanged.
 
-Decision: the workspace repository is private and keeps a track record going forward. The identities are the very ones the applets already allow importing. Each agent picks one identity from the catalogue, and one identity can only ever be used once at a time, so agents act as a single person who, doing one thing in one place, cannot be anywhere else. Identities carry human-like names and personalities, which are easier to make sense of than role names. A primary coordinator and the other coordinators have stable identities. Workers draw from the pool of those not in use or reserved for a role.
+Decision: the workspace repository is private and keeps a track record going forward. The identities are the very ones that can already be imported. Each agent picks one identity from the catalogue, and one identity can only ever be used once at a time, so agents act as a single person who, doing one thing in one place, cannot be anywhere else. Identities carry human-like names and personalities, which are easier to make sense of than role names. Some roles have stable identities. The rest are drawn from the pool of those not in use or reserved for a role.
 
 ## A sticky container per identity
 
@@ -60,7 +60,7 @@ Decision: sticky per identity. An identity keeps one container and one lane, and
 
 ## Teams
 
-Question: what a lighter worker identity is. Options: journeymen, with sub-agents keeping the plus tag; a coordinator with a plus tag; eight journeymen.
+Question: what a lighter worker identity is. Options: journeymen, with sub-agents keeping the plus tag; a managing identity with a plus tag; eight journeymen.
 
 Decision: journeymen. Teams are established: a hand reserves journeymen for its team for a week, and they are released after the weekly wrap-up. Through the week an identity works in one domain, which is less chaotic, and journeymen are considered juniors.
 
@@ -134,7 +134,7 @@ Decision: nothing in the pipeline depends on a forge's features, whether the rep
 
 ## A repository is self-contained
 
-Question: how homma's canon speaks, given that homma is public and the names of the private workspace around it and the maintainer's words are not. Options: two tiers, neutral rows in homma and the workspace's own rows in the workspace's registry; neutral rows citing the workspace by reference; rows quoting inline, the registry hidden first.
+Question: how homma's canon speaks, given that homma is public and the names of the private workspace around it and the words of those who decided are not. Options: two tiers, neutral rows in homma and the workspace's own rows in the workspace's registry; neutral rows citing the workspace by reference; rows quoting inline, the registry hidden first.
 
 Decision: a repository cannot reference the workspace. The seam is not bidirectional: a repository can contain no reference that cannot be resolved within it, as with symlinks. What concerns mockspace is tucked away into its own custom refs before this work starts, so nothing named remains at the public end, only the harness and the abstract, general homma content as intended.
 

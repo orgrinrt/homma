@@ -1,6 +1,6 @@
 # hooks-lane, roadmap step 39: the agent hooks through one dispatcher
 
-It was decided to consolidate the agent hooks. The question put was: 178 PreToolUse groups run on every tool call with no if filter, timeout or async; consolidate them? The options were to consolidate, or to defer it. The maintainer chose to consolidate.
+It was decided to consolidate the agent hooks. The question put was: 178 PreToolUse groups run on every tool call with no if filter, timeout or async; consolidate them? The options were to consolidate, or to defer it. It was decided to consolidate.
 
 ## What landed on this branch
 

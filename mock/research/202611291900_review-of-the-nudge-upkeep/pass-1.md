@@ -1,0 +1,25 @@
+# Review of the nudge upkeep branch, pass 1
+
+Branch `work/homma-nudge-upkeep` at 6292d82 against `dev` at 9f5c112. The repository declares no canon, so `mock/DESIGN.md.tmpl` stands in for it. No suite was run in this pass; the test bodies added or changed in `cmd/nudge/tests/wrappers.rs` and `tests/nudge_smoke.rs` were read, and none is tautological.
+
+## Verdict
+
+Blockers found.
+
+## Findings
+
+1. **blocker**, `mock/research/202611152000_one-copy-of-every-built-byte.md:3` and from `:9`. The note says every source was saved when read and is named by the hash of its saved copy, and cites probe lines as checked, but no probe and no saved copy is in the repository, so every "checked" and "read" now points at nothing, against `202611231400_homma-canon-sources/sources.md:139-141` ("a repository can contain no reference that cannot be resolved within it"). Fix: cite the sources by their public URLs, or drop the hash and probe citations and mark the measurements as not checked within the repository.
+2. **should-fix**, `mock/research/202611231400_homma-canon-sources/sources.md:3`, `:53`, `:137` and `mock/research/202611231815_report-hooks-lane-39.md:3`. They still point at people and at outside things: a person by role and pronoun ("decided by the maintainer ... put to him"), the options as "the asker's words", a repository outside this one ("the applets", `:53`), "the maintainer's words" (`:137`) and "The maintainer chose". Fix: "Decided in answer to questions put while ... was planned", "The options are summarised", and drop the outside repository.
+3. **should-fix**, history. `dev` already holds the earlier text of these notes. Rewording the tip does not take it out of a public history; whether to rewrite or accept that is a decision to put to the repository's owner.
+4. **should-fix**, `mock/crates/homma-engine/src/cmd/nudge/wrapper.rs:166`, `mock/DESIGN.md.tmpl:1513`. JSON allows any character as `\uXXXX`, so a payload spelling `grep` with escapes decodes to `grep` in the engine while the screen sees no word and skips the call; non-shell calls match serde's re-serialisation of `tool_input` (`mod.rs:65`), whose escapes can differ from the host's. Fix: add `*'\u'*` to the screen's cases so any escaped payload reaches the engine, test an escaped `grep` payload and a non-shell call with an escape, and correct the design sentence.
+5. **should-fix**, `wrapper.rs:96`. `read -r -d ''` on a pipe reads a byte per syscall, so a large Write or Edit payload under a matcher for every tool costs millions of reads, and the process substitution at `:101` forks again on every passing call; `DESIGN.md.tmpl:1525` understates the cost. Fix: `payload=$(cat; printf x); payload=${payload%x}`, correct the sentence, and price it in the bench harness; the topic's "tenth of a second" (`202611291652_topic.nudge-upkeep.md:9`) has no artifact.
+6. **should-fix**, `wrapper.rs:144-150`. `regex-syntax` is reuse of the regex owner, one locked version shared with `regex`. But `homma-api` owns how a row's pattern is compiled (`agent_nudges.rs:151`, `Regex::new(m)`), and the engine re-parses the raw string assuming the defaults stay in step. Fix: move the parse and extraction into `homma-api` beside the compile, as `Nudge::screen_words()` sharing one builder configuration.
+7. **should-fix**, `mod.rs:510-521`, topic `:19`. The record is session state (stops, answers, ttl) kept in a cache root a cleanup sweeps, which re-stops calls already answered. The topic says homma has no state directory, but `renki-dirs`, already a dependency, has a `State` kind on `XDG_STATE_HOME`. Fix: resolve through `Root::<State, Host>` as `tools::cache` does for `Cache`, and update the design and topic.
+8. **should-fix**, `mod.rs:513-516`. Any failure of `homma_dir` switches to the fallback, git missing or `safe.directory` refusing included, while the design says "a workspace in no git repository" (`DESIGN.md.tmpl:1484`). Fix: fall back only where git reports no repository, and pass other failures on as the no-record context.
+9. **nit**, `wrapper.rs:111-113`, `:151`. The design does not state the extraction limits (class 64, literal 32, total 512), the suffix fallback where any prefix gives no word, or that `words()` gives up when a marker yields none.
+10. **nit**, `wrapper.rs:122-140`. A one-letter word appears in every payload's keys, so the screen never filters yet every call pays for the read. Write no screen when a word is a substring of keys every payload carries.
+11. **nit**, `mod.rs` grows from 494 to 533 lines; `store_dir` and `outside_git` belong beside `Store` in `record.rs`.
+12. **nit**, byte stability depends on the extractor's version, so an update of `regex-syntax` can change a tracked wrapper. Say so in the design, or pin its minor version.
+13. **nit**, outside this branch. A `once` row with an `answer` whose `tools` leaves out `Bash` is told to answer with a shell command its matcher never sends; `Nudge::new` (`agent_nudges.rs:165`) should refuse such a row or add `Bash`.
+
+Needs a run: the suite claims, the recorded test history, the rendered `docs/DESIGN.md`, and the screen's cost.
