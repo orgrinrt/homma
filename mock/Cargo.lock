@@ -2285,7 +2285,7 @@ dependencies = [
 [[package]]
 name = "muisti"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/muisti?branch=dev#ef97f1b317fc1ee6d25f8b469c502752f85935d7"
+source = "git+ssh://git@github.com/orgrinrt/muisti?branch=dev#01ae969db69d0c44794df2f1fc02cf1203d66877"
 dependencies = [
  "blake3",
  "globset",

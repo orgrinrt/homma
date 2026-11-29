@@ -557,9 +557,10 @@ fn an_index_in_the_format_a_current_build_of_the_crate_writes_answers() {
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     let dimension = std::num::NonZeroUsize::new(Words.dimension()).unwrap();
     let mut header = Header::new(Words.model(), dimension);
-    // The chunker a current build of the crate cuts with, written as a number so the test states
-    // today's format and does not move with the pin.
-    header.chunker = 2;
+    // The chunker the index crate's trunk cuts with, written as a number so the test states
+    // the trunk's format and does not move with the pin: a pin behind the trunk fails here once
+    // this number is the trunk's.
+    header.chunker = 6;
     let mut store = Store::open(&file, header).unwrap();
     muisti::index(&mut store, &Corpus::new(&dir), &mut Words, |_| {}).unwrap();
     drop(store);
