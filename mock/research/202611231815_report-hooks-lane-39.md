@@ -1,8 +1,6 @@
 # hooks-lane, roadmap step 39: the agent hooks through one dispatcher
 
-Ticket `merge_the_pretooluse_hook_groups_into_a_few_dispatchers`. Op, 22 November, answered "Consolidate
-(Recommended)" when asked "Hooks: 178 PreToolUse groups run on every tool call with no if filter, timeout or
-async. Consolidate them?" (options: Consolidate (Recommended); Ticket it for later).
+It was decided to consolidate the agent hooks. The question put was: 178 PreToolUse groups run on every tool call with no if filter, timeout or async; consolidate them? The options were to consolidate, or to defer it. The maintainer chose to consolidate.
 
 ## What landed on this branch
 
@@ -17,22 +15,15 @@ async. Consolidate them?" (options: Consolidate (Recommended); Ticket it for lat
     and its answer is handed on untouched.
   - `[agent] timeout` and `[agent] filter` are added. A manifest row may carry `timeout` and `async`.
   - Each hook runs under the dispatcher's own timer, as its own process group.
-- Review: three passes, the most allowed. Every blocker and should-fix it found is fixed. Three notes are left,
-  filed as ticket `the_agent_hook_dispatcher_three_notes_left_from_its_last_rev` (f26b378d96e2).
-- Merged in: origin/dev, and `work/hooks-lane-gate` (the readiness-gate fix,
-  `the_homma_clone_s_commit_readiness_check_says_the_hooks_key`).
+- Review: three passes, the most allowed. Every blocker and should-fix it found is fixed. Three notes are left and
+  remain open.
+- Merged in: origin/dev, and `work/hooks-lane-gate` (the readiness-gate fix).
 - Tests: the filters cmd::dispatch, aggregate, declared, gates and agent pass, 184 at the last full run plus
   the round 202611231804 additions. `tests/regen_dispatch_smoke.rs` and `tests/regen_writes_smoke.rs` pass.
-  `cmd::what::accept_tests` fails apart from this work (ticket 66466ad2f9a7).
+  `cmd::what::accept_tests` fails apart from this work.
 
-## Landing order
+## Landing
 
-1. Land homma `work/hooks-lane-39` into dev.
-2. Regenerate the live clause-dev clone with the new homma (`homma agent regen`).
-3. Then land clause-dev `work/hooks-lane-39` with land-workspace. Its pre-push refuses the new `[agent]` keys
-   until homma has them. That branch carries:
-   - the manifest's `[agent]` timeout and filter, and the async rows;
-   - the build-guard row moved to the script it runs, with a timeout of 300;
-   - the `dedup-*` shims removed;
-   - the hookdedup README and test;
-   - the agent-regen and agent-surfaces wording.
+Land homma `work/hooks-lane-39` into dev. A repository that sets the new `[agent]` timeout and filter keys, or rows
+with `timeout` and `async`, needs this homma first, because its pre-push refuses the new `[agent]` keys until homma
+has them. Such a repository regenerates its hook files with `homma agent regen` once it has the new homma.
