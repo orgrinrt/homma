@@ -6,7 +6,7 @@
 //! catalogue gave it. The blocking set is what `DEEPDIVE_release.md` names;
 //! the rest is reported at warn and holds nothing up.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use homma_api::{CheckSeverity, Finding, Markers, RepoKind, Target, Version};
@@ -409,7 +409,7 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     // every package the repo ships and every one the registry answered for; a
     // package with no answer reads as one with nothing published
     let shipped = repo_kind.map(|k| packages(root, k)).unwrap_or_default();
-    let mut asked: std::collections::BTreeSet<(Registry, String)> =
+    let mut asked: BTreeSet<(Registry, String)> =
         inputs.published.versions.keys().cloned().collect();
     asked.extend(shipped.each());
     let unanswered: Vec<Version> = Vec::new();
@@ -607,3 +607,7 @@ mod tests;
 #[cfg(test)]
 #[path = "check_members_tests.rs"]
 mod members_tests;
+
+#[cfg(test)]
+#[path = "check_clone_tests.rs"]
+mod clone_tests;

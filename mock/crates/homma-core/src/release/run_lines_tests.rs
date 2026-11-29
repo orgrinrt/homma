@@ -19,13 +19,16 @@ type Ran = (
 );
 
 /// The registry as the fixture left it: `t` and `t-s` released at `v0.1.0`,
-/// and `t-p` on its own line not yet published.
+/// and `t-p` on its own line not yet published, an empty entry as the fetch
+/// gives a package the registry has never seen.
 fn released() -> Published {
     let mut p = Published::default();
     for n in ["t", "t-s"] {
         p.versions
             .insert((Registry::CratesIo, n.into()), vec![Version::new(0, 1, 0)]);
     }
+    p.versions
+        .insert((Registry::CratesIo, "t-p".into()), Vec::new());
     p
 }
 
