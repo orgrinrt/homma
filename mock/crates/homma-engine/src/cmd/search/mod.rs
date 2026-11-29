@@ -149,11 +149,29 @@ impl SearchOut {
 
     fn render_hits(&self, out: &mut dyn Write) -> std::io::Result<()> {
         if self.hits.is_empty() {
-            match self.window {
-                Some(n) => {
+            let asked = self.indexes.iter().any(|i| i.answered);
+            match (self.window, asked) {
+                (Some(n), true) => {
                     writeln!(out, "nothing in any index changed in the last {}", days(n))?;
                 },
-                None => writeln!(out, "nothing in any index answers `{}`", self.question)?,
+                (Some(n), false) => {
+                    writeln!(
+                        out,
+                        "no index could be asked what changed in the last {}; each is named \
+                         below with why",
+                        days(n)
+                    )?;
+                },
+                (None, true) => {
+                    writeln!(out, "nothing in any index answers `{}`", self.question)?;
+                },
+                (None, false) => {
+                    writeln!(
+                        out,
+                        "no index could be asked `{}`; each is named below with why",
+                        self.question
+                    )?;
+                },
             }
         }
         let width = self.hits.iter().map(|h| h.index.len()).max().unwrap_or(0);

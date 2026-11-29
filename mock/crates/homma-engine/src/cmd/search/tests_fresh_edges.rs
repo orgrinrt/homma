@@ -146,3 +146,30 @@ fn the_limit_bounds_what_the_pass_reads() {
     assert!(model.0.borrow().contains(&last), "{}", model.0.borrow());
     assert!(render(&all).contains(&last));
 }
+
+#[test]
+fn a_listing_whose_every_index_is_refused_or_not_built_does_not_say_nothing_changed() {
+    let t = tempfile::tempdir().unwrap();
+    let missing = Place::at("missing".to_string(), t.path().join("none/search.sqlite"))
+        .built_by("`build it` in none".to_string());
+    let shut = Place {
+        shut: Some("no clone at elsewhere".to_string()),
+        ..Place::at("shut".to_string(), t.path().join("elsewhere"))
+    };
+    let out = list(&[missing, shut], 3, None, at(NOW));
+    assert!(out.indexes.iter().all(|i| !i.answered));
+    let text = render(&out);
+    assert!(
+        text.starts_with("no index could be asked what changed in the last 3 days"),
+        "{text}"
+    );
+    assert!(!text.contains("nothing in any index changed"), "{text}");
+    // THE CONTROL: an index that was asked and lists nothing in the window says so.
+    let one = list(&[planted(t.path(), "r")], 1, None, at(NOW));
+    assert!(one.indexes[0].answered);
+    assert!(
+        render(&one).starts_with("nothing in any index changed in the last 1 day\n"),
+        "{}",
+        render(&one)
+    );
+}

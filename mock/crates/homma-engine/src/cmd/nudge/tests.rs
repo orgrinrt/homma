@@ -240,6 +240,10 @@ fn evidence_that_fails_keeps_the_stop_and_says_why() {
     denied(&ws.shell(0, "grep -r foo ."));
     let said = denied(&ws.shell(10, "grep -r foo . # searched-first trust me"));
     assert!(said.contains("The answer was not taken"), "{said}");
+    assert!(
+        said.contains("no search ran in this repository"),
+        "what the evidence printed is said: {said}"
+    );
     let seen_text = std::fs::read_to_string(&seen).unwrap();
     assert!(
         seen_text.contains("\"command\":\"grep -r foo .\""),
@@ -381,3 +385,46 @@ fn the_marker_is_found_only_as_a_word() {
 mod brief;
 mod marker;
 mod wrappers;
+
+#[test]
+fn an_inform_row_says_what_its_predicate_printed_after_its_text() {
+    let ws = Ws::new(
+        "[[nudges]]\nname = \"found\"\nsays = \"what was found:\"\nstrength = \"inform\"\nwhen = \
+         \"scripts/found\"\n",
+    );
+    ws.script(
+        "scripts/found",
+        "cat > /dev/null\necho 'two rules bear on this'\nexit 0",
+    );
+    assert_eq!(
+        context(&ws.shell(0, "ls")),
+        "what was found:\ntwo rules bear on this"
+    );
+    // a predicate that prints nothing leaves the text alone, which is the control
+    let quiet = Ws::new(
+        "[[nudges]]\nname = \"found\"\nsays = \"what was found:\"\nstrength = \"inform\"\nwhen = \
+         \"scripts/found\"\n",
+    );
+    quiet.script("scripts/found", "cat > /dev/null\nexit 0");
+    assert_eq!(context(&quiet.shell(0, "ls")), "what was found:");
+}
+
+#[test]
+fn what_holding_evidence_printed_is_kept_with_the_answer() {
+    let ws = Ws::new(&format!("{GREP}evidence = \"scripts/searched\"\n"));
+    ws.script(
+        "scripts/searched",
+        "cat > /dev/null\necho 'searched: homma search foo'\nexit 0",
+    );
+    denied(&ws.shell(0, "grep -r foo ."));
+    assert_eq!(ws.shell(10, "grep -r foo . # searched-first no hit"), None);
+    assert_eq!(
+        ws.logged("answered")[0]["reason"],
+        "no hit\nsearched: homma search foo"
+    );
+    // evidence that prints nothing leaves the agent's reason as it was, which is the control
+    ws.script("scripts/searched", "cat > /dev/null\nexit 0");
+    denied(&ws.shell(20, "grep -r bar ."));
+    assert_eq!(ws.shell(30, "grep -r bar . # searched-first none"), None);
+    assert_eq!(ws.logged("answered")[1]["reason"], "none");
+}

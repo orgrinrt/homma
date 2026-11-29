@@ -79,8 +79,8 @@ impl Call {
 enum Ran {
     /// Exit 0, with what it printed.
     Yes(String),
-    /// Exit 1.
-    No,
+    /// Exit 1, with what it printed.
+    No(String),
     /// Anything else, with why.
     Failed(String),
 }
@@ -109,7 +109,7 @@ fn run_program(root: &Path, path: &str, stdin: &str, reason: Option<&str>) -> Ra
     let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
     match out.status.code() {
         Some(0) => Ran::Yes(said),
-        Some(1) => Ran::No,
+        Some(1) => Ran::No(said),
         other => {
             let why = String::from_utf8_lossy(&out.stderr).trim().to_string();
             let code = other.map_or_else(|| "a signal".to_string(), |c| format!("exit {c}"));
@@ -230,22 +230,24 @@ fn decide(
             };
             bare = restated.unwrap_or_default().to_string();
             let state = record.rows.entry(row.name().to_string()).or_default();
+            let mut answered_why = reason.to_string();
             let Some(stopped) = state.stopped.clone().filter(|s| {
                 within(s.at, ctx.now, row) && restated.is_none_or(|c| c == s.text.trim())
             }) else {
                 continue;
             };
             if let Some(evidence) = row.evidence() {
-                let refused = match run_program(
+                let (refused, found) = match run_program(
                     ctx.root,
                     evidence,
                     &stopped.payload.to_string(),
                     Some(reason),
                 ) {
-                    Ran::Yes(_) => None,
-                    Ran::No => Some(String::new()),
-                    Ran::Failed(why) => Some(why),
+                    Ran::Yes(found) => (None, found),
+                    Ran::No(said) | Ran::Failed(said) => (Some(said), String::new()),
                 };
+                // what the evidence found is kept with the answer, after the agent's reason
+                answered_why = joined(reason, &found);
                 if let Some(why) = refused {
                     log(
                         ctx,
@@ -268,7 +270,7 @@ fn decide(
                 row.name(),
                 "answered",
                 &stopped.text,
-                reason,
+                &answered_why,
             );
             state.stopped = None;
             state.answered = Some(Answered {
@@ -293,17 +295,17 @@ fn decide(
                 if state.said.is_some_and(|at| within(at, ctx.now, row)) {
                     continue;
                 }
-                if applies(ctx, row, call).is_none() {
+                let Some(out) = applies(ctx, row, call) else {
                     continue;
-                }
+                };
                 if !row.brief() {
-                    informs.push((row, row.says().to_string()));
+                    informs.push((row, joined(row.says(), &out)));
                     continue;
                 }
                 // nothing bearing on the work says nothing and is not said, so a later prompt
                 // something bears on is still briefed
                 if let Some(b) = (ctx.brief)(work) {
-                    informs.push((row, format!("{}\n{b}", row.says())));
+                    informs.push((row, format!("{}\n{b}", joined(row.says(), &out))));
                 }
             },
             Strength::Once => {
@@ -374,7 +376,7 @@ fn applies(ctx: &Ctx<'_>, row: &Nudge, call: &Call) -> Option<String> {
     };
     match run_program(ctx.root, when, &call.payload.to_string(), None) {
         Ran::Yes(out) => Some(out),
-        Ran::No => None,
+        Ran::No(_) => None,
         Ran::Failed(why) => {
             log(
                 ctx,

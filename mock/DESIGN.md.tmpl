@@ -341,7 +341,13 @@ again under the format that build writes, and says the version homma reads, so a
 build that is itself older is seen to stay refused. One of a newer format says
 this build of homma reads an older version and that a build against the index
 crate's trunk reads it. A version that does not read as a number on either side
-gets no word beyond the crate's. Every member opened
+gets no word beyond the crate's. A search in which no index could be asked, each
+refused or not built, opens with `no index could be asked` and the question;
+`nothing in any index answers` is said only where an index was asked and held
+no hit. The listing of what changed in the last days is the same: with no index
+asked it opens with `no index could be asked` and the window, and `nothing in
+any index changed in the last` is said only where an index was asked and listed
+nothing. Every member opened
 for is a line: one whose index is not built is reported so by the index crate,
 and one whose clone is not there is not asked, its line reading `no clone` with no prefix of the index crate. A
 corpus whose own `corpus.index` leaves the content repository, by an absolute
@@ -1438,7 +1444,8 @@ A `once` row without `answer` is answered by the same call made again within
 marker followed by its reason, `: searched-first the search found no symbol of
 that name`. Where `evidence` is set, that program is run first, handed the
 stopped call's payload on stdin and the reason in `HOMMA_NUDGE_REASON`; exit 0
-takes the answer, and anything else keeps the stop, saying what it printed. The
+takes the answer, and what the program printed then is kept with the answer in the
+log, after the agent's reason; anything else keeps the stop, saying what it printed. The
 marker counts in two shapes only. A command that is the stopped one exactly,
 followed on its last line by `# <marker> <why>` and nothing after, is the answer
 and the stopped call at once, and passes. A command that is `: <marker> <why>`
@@ -1472,7 +1479,7 @@ The record is per session, by the payload's `session_id`, one file at
 row when its text was last said, the call it stopped and when, and the answer taken and when. The log is `homma/nudges.log` beside it, one JSON line per stop,
 answer, refusal, refused evidence and failed predicate, with the time, session,
 row, call text and reason, so a row's taken answers list where whatever its
-marker stands for fell short. Both are the clone's and neither is tracked.
+marker stands for fell short, an answer's reason carrying what its evidence found. Both are the clone's and neither is tracked.
 
 `homma agent regen` writes, for each event the rows name, one wrapper
 `_nudges--<Event>.sh` beside the declared ones, carrying the same line, so it is
