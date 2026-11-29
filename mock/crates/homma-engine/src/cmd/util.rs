@@ -330,7 +330,10 @@ pub(crate) fn homma_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 /// Whether `why`, what [`homma_dir`] refused with, is git saying the root is in
-/// no repository, as against git refusing one it found or not starting.
+/// no repository: `not a git repository (or any of the parent directories)`, or
+/// `(or any parent up to mount point ...)` where a mount point stopped it. A
+/// `.git` file pointing at a directory that is gone gets `not a git repository:
+/// <path>`, which is a repository git cannot read, and is not this.
 pub(crate) fn no_repository(why: &str) -> bool {
-    why.contains("not a git repository")
+    why.contains("not a git repository (or any")
 }

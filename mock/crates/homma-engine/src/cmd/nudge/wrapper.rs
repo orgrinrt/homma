@@ -101,7 +101,7 @@ case $payload in
 {}) ;;
 *) exit 0 ;;
 esac
-exec homma agent nudge '{event_q}' <<<"$payload"
+printf '%s' "$payload" | exec homma agent nudge '{event_q}'
 "##,
         patterns.join("|")
     )

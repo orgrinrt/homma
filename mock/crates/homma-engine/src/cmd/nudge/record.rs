@@ -157,7 +157,7 @@ impl Store {
 
 #[cfg(unix)]
 fn state_root() -> Result<PathBuf, String> {
-    crate::cmd::tools::cache::state_root()
+    crate::cmd::dirs::root::<renki_dirs::State>()
 }
 
 #[cfg(not(unix))]

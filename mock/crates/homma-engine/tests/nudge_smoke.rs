@@ -219,6 +219,32 @@ fn a_repository_git_refuses_is_said_and_not_kept_outside_git() {
     assert!(!roots.state.path().join("nudges").exists());
 }
 
+// Mutation: the fallback taken on any refusal holding `not a git repository`
+// keeps the record outside git for a checkout whose git directory is gone, and
+// the call is denied, not told.
+#[test]
+fn a_gitfile_pointing_at_a_missing_directory_is_said_and_not_kept_outside_git() {
+    let ws = outside_git(ROW);
+    let gone = ws.path().join("gone-worktree");
+    std::fs::write(
+        ws.path().join(".git"),
+        format!("gitdir: {}\n", gone.display()),
+    )
+    .unwrap();
+    let roots = Roots::new();
+    let said = decision(&nudge_with(
+        ws.path(),
+        "grep -r foo .",
+        no_git(ws.path(), Some(&roots)),
+    ));
+    let text = said["additionalContext"].as_str().unwrap_or_default();
+    assert!(
+        text.starts_with("The nudges keep no record here, so none of them ran"),
+        "{said}"
+    );
+    assert!(!roots.state.path().join("nudges").exists());
+}
+
 #[test]
 fn a_manifest_that_does_not_load_is_said_as_added_context() {
     let bad = ROW.replace("strength = \"once\"", "strength = \"sometimes\"");

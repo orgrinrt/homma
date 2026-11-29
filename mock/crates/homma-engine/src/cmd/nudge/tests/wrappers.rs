@@ -118,12 +118,11 @@ fn the_wrapper_runs_the_verb_from_the_workspace_with_the_payload() {
     assert!(child.wait().unwrap().success());
     let text = std::fs::read_to_string(&seen).unwrap();
     let ws_real = ws.path().canonicalize().unwrap();
-    // every byte of the payload, its trailing newline too, and the one newline
-    // the here-string adds after it
+    // every byte of the payload, its trailing newline too, and nothing after it
     assert_eq!(
         text,
         format!(
-            "{}\nagent nudge PreToolUse\n{}\n",
+            "{}\nagent nudge PreToolUse\n{}",
             ws_real.display(),
             String::from_utf8_lossy(payload)
         )
@@ -180,6 +179,52 @@ fn a_call_holding_none_of_the_rows_words_does_not_start_the_engine() {
         started(ws.path(), &shell_call("grep -r x .")),
         "the control"
     );
+}
+
+// Mutation: the payload handed on as a here-string, which bash writes to a
+// temporary file past the pipe's buffer, kills the wrapper where no file can be
+// written, and the call sent on is a hook error.
+#[test]
+fn a_call_sent_on_needs_no_file_written() {
+    let ws = tempfile::tempdir().unwrap();
+    install(ws.path(), GREP);
+    let bin = ws.path().join("bin");
+    let seen = ws.path().join("seen");
+    // the stand-in reads all it is handed and writes no byte to a file
+    homma_fixture::script(
+        &bin.join("homma"),
+        &format!(
+            "#!/usr/bin/env bash\ncat >/dev/null\n: > '{}'\n",
+            seen.display()
+        ),
+        0o755,
+    );
+    let locked = ws.path().join("locked");
+    std::fs::create_dir(&locked).unwrap();
+    std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o500)).unwrap();
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    // past any pipe's buffer, so a here-string would go to a file
+    let payload = shell_call(&format!("grep {}", "x".repeat(200_000)));
+    let wrapper = ws.path().join(".claude/hooks/_nudges--PreToolUse.sh");
+    let mut child = std::process::Command::new("bash")
+        .arg("-c")
+        .arg("ulimit -f 0; exec \"$0\"")
+        .arg(&wrapper)
+        .env("PATH", path)
+        .env("TMPDIR", &locked)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || input.write_all(payload.as_bytes()));
+    let status = child.wait().unwrap();
+    let _ = writer.join();
+    assert!(status.success(), "{status}");
+    assert!(seen.is_file(), "the engine was started");
 }
 
 /// `g` as a JSON escape, backslash, `u` and four hex digits.
