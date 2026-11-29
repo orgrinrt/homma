@@ -349,7 +349,12 @@ pre-release of the same version and its release are each one step), every publis
 which blocks on the newest tag and warns on older ones, since a tag from before
 the package was ever published is history and not a release nobody finished),
 and where a package ships on both jsr and npm the two hold the same set
-(`both.sameset`).
+(`both.sameset`). A member is read only against the tags whose tree holds its
+manifest. A member added after a tag was never released at it, so a tag whose
+tree lacks the member says nothing about it. The primary of a virtual workspace
+is read against every tag, since its tags are its own and the root manifest
+carried it before the repository was a workspace. So is a jsr or npm package,
+which no cargo manifest names.
 
 The tree: clean, on a branch, nothing unpushed, no untracked file
 (`tree.clean`, `tree.attached`, `tree.pushed`, `tree.untracked`), and no
