@@ -2628,34 +2628,59 @@ checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
 
 [[package]]
 name = "renki"
-version = "0.0.5-rc.4"
+version = "0.0.5-rc.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97dd3c97f63e5a2c051a6c7798bb715870261efec91f1e9a2f1a4b1ca1937990"
+checksum = "6f0b44820a92dd16bd4e83189b17d8ecf4b41c0c8a457b9924fafd99c6fcb1c0"
 dependencies = [
  "notko",
  "renki-config",
  "renki-dirs",
+ "renki-manifest",
+ "renki-manifest-serde",
  "serde",
- "toml 0.8.23",
- "toml_edit",
+ "tomlfuse-parse",
 ]
 
 [[package]]
 name = "renki-config"
-version = "0.0.2"
+version = "0.0.3-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e51f398fb4ec01ac3416363e09d238e9bd0fd563230330bd6ba1fa92840146be"
+checksum = "88bf2dab36974b337c16e82feaf068fb21e08b7f18cd357b4b2bab698a019646"
 dependencies = [
  "notko",
 ]
 
 [[package]]
 name = "renki-dirs"
-version = "0.0.2"
+version = "0.0.3-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "250b59018b615caeafde41cade76b67c87be88ba525a73ef8a3e5a93ba0d29e2"
+checksum = "527a02bd8a94d84680ebefb400922d6bc620a5b6e3776f438111b741c81a82fe"
 dependencies = [
  "notko",
+]
+
+[[package]]
+name = "renki-manifest"
+version = "0.0.1-rc.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d29ee5fc2a2553457b9874d0d24b99bbbbbe42e9db0a09009748a4fe14ac33ce"
+dependencies = [
+ "libc",
+ "notko",
+ "renki-config",
+ "tomlfuse-parse",
+]
+
+[[package]]
+name = "renki-manifest-serde"
+version = "0.0.1-rc.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63eccc449ba339ba32938caa082db35b1790ffa5ee556b0d9a1ff642bbe35502"
+dependencies = [
+ "renki-config",
+ "renki-manifest",
+ "serde",
+ "tomlfuse-parse",
 ]
 
 [[package]]
@@ -3307,6 +3332,15 @@ name = "toml_writer"
 version = "1.1.2+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d56353a2a665ad0f41a421187180aab746c8c325620617ad883a99a1cbe66d2"
+
+[[package]]
+name = "tomlfuse-parse"
+version = "0.0.1-rc.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b6a7e64b21544528cf610822c2f533fd41950133cf4a9c4c598d4a601170406"
+dependencies = [
+ "notko",
+]
 
 [[package]]
 name = "tower"
