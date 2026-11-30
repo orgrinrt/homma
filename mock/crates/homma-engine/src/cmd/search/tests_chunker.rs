@@ -10,6 +10,7 @@ use muisti::{CHUNKER_VERSION, Corpus, Embedder, Header, Store};
 
 use super::discover::Place;
 use super::*;
+use crate::output::HumanRender;
 
 const BUILD: &str = "`cargo mock search --refresh` in m";
 
@@ -54,7 +55,7 @@ fn recorded(dir: &Path, table: &str, key: &str, value: &str) -> PathBuf {
 
 fn asked_at(file: PathBuf) -> IndexOut {
     let place = Place::at("m".to_string(), file).built_by(BUILD.to_string());
-    let mut out = ask(&[place], "saturation", 10, SystemTime::now());
+    let mut out = ask(&[place], &Asked::words("saturation"), 10, SystemTime::now());
     out.indexes.remove(0)
 }
 
@@ -194,7 +195,7 @@ fn a_search_whose_every_index_is_refused_for_its_format_does_not_say_nothing_ans
     let t = tempfile::tempdir().unwrap();
     let file = cut_by(&t.path().join("c"), CHUNKER_VERSION + 1);
     let place = Place::at("m".to_string(), file).built_by(BUILD.to_string());
-    let out = ask(&[place], "saturation", 10, SystemTime::now());
+    let out = ask(&[place], &Asked::words("saturation"), 10, SystemTime::now());
     let mut text = Vec::new();
     out.render_human(&mut text).unwrap();
     let text = String::from_utf8(text).unwrap();
@@ -206,7 +207,7 @@ fn a_search_whose_every_index_is_refused_for_its_format_does_not_say_nothing_ans
     // THE CONTROL: an index of homma's own format that holds no word of the question says so.
     let own = cut_by(&t.path().join("d"), CHUNKER_VERSION);
     let place = Place::at("m".to_string(), own).built_by(BUILD.to_string());
-    let out = ask(&[place], "xylophone", 10, SystemTime::now());
+    let out = ask(&[place], &Asked::words("xylophone"), 10, SystemTime::now());
     let mut text = Vec::new();
     out.render_human(&mut text).unwrap();
     let text = String::from_utf8(text).unwrap();
@@ -215,7 +216,7 @@ fn a_search_whose_every_index_is_refused_for_its_format_does_not_say_nothing_ans
 
 /// What a search of `places` for `question` says, as a person reads it.
 fn said(places: &[Place], question: &str) -> String {
-    let out = ask(places, question, 10, SystemTime::now());
+    let out = ask(places, &Asked::words(question), 10, SystemTime::now());
     let mut text = Vec::new();
     out.render_human(&mut text).unwrap();
     String::from_utf8(text).unwrap()

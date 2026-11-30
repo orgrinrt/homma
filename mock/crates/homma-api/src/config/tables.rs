@@ -5,16 +5,21 @@
 
 //! The tables of the reading passes: `[search]`, `[summary]` and `[ask]`.
 
+use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
+
 use serde::{Deserialize, Serialize};
 
+use super::presets::Preset;
 use crate::path::RelPath;
 
 /// Where `homma search` finds the indexes it asks, the `[search]` table.
 ///
 /// The content repository's corpora are the `corpus_config` files it tracks, each with its index at
 /// the path its own file sets or `corpus_index` beside it. A member's index is `member_index` under
-/// its own git directory, and is asked only where `members` says so.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// its own git directory, and is asked only where `members` says so. A preset is a named composition
+/// of the index crate's filters, `presets` as the manifest declares them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SearchConfig {
     /// Whether the members' own indexes are asked beside the content repository's corpora.
@@ -31,7 +36,14 @@ pub struct SearchConfig {
     /// The command that builds a member's index, run in the member's clone; an index not built is
     /// named with it.
     pub member_build:  String,
+    /// The manifest's presets, by name, each taken before a shipped one of the same name.
+    pub presets:       BTreeMap<String, Preset>,
+    /// The most hits a listing gives where no limit is asked.
+    pub listing_limit: NonZeroUsize,
 }
+
+/// The most hits a listing gives where `[search]` sets no `listing_limit`.
+pub const LISTING_LIMIT: NonZeroUsize = NonZeroUsize::new(1000).unwrap();
 
 impl Default for SearchConfig {
     fn default() -> Self {
@@ -43,6 +55,8 @@ impl Default for SearchConfig {
             member_index:  rel("mockspace/search.sqlite"),
             corpus_build:  "muisti index".to_string(),
             member_build:  "cargo mock search --refresh".to_string(),
+            presets:       BTreeMap::new(),
+            listing_limit: LISTING_LIMIT,
         }
     }
 }

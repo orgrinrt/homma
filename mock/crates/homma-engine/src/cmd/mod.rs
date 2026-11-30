@@ -479,20 +479,40 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         #[cfg(feature = "search")]
         Command::Search {
             words,
+            preset,
             fresh,
+            under,
+            class,
+            since,
+            until,
+            spoken,
+            phrase,
+            newest,
             only,
             members,
             limit,
             summarise,
         } => {
             let cfg = load_config(&cli)?;
-            let asked = match fresh {
-                Some(days) => search::Asked::Fresh(*days),
-                None => search::Asked::Words(words.clone()),
-            };
-            let summary = search::pass_for(&asked, *summarise, || summary::settings(&cfg))?;
             let root = tools::root(&config_path(&cli));
             let settings = search::discover::search_config(&cfg, *members)?;
+            let (preset, days) = crate::cli::preset_of(preset.as_deref(), *fresh);
+            let one = |v: &Option<String>| v.iter().cloned().collect::<Vec<_>>();
+            let flags = [
+                ("under", under.clone()),
+                ("class", class.clone()),
+                ("since", one(since).into_iter().chain(days).collect()),
+                ("until", one(until)),
+                ("spoken", one(spoken)),
+                ("phrase", one(phrase)),
+                ("newest", one(newest)),
+            ]
+            .into_iter()
+            .filter(|(_, v)| !v.is_empty())
+            .collect();
+            let asked =
+                search::Asked::compose(words, preset.as_deref(), &settings, flags, only.clone())?;
+            let summary = search::pass_for(&asked, *summarise, || summary::settings(&cfg))?;
             let content = search::discover::content_name(cfg.content_repo.as_deref(), &root);
             let members = cfg.repos.iter().map(|(name, entry)| {
                 (
@@ -504,8 +524,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             search::run(
                 places,
                 &asked,
-                only,
-                limit.map(|n| n as usize),
+                asked.limit(limit.map(|n| n as usize), settings.listing_limit),
                 summary.as_ref(),
                 cli.output,
             )

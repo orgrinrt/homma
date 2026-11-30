@@ -77,6 +77,35 @@ pub enum OutputFormat {
     Json,
 }
 
+/// The arguments of `search` that let it go without words: a preset, or a filter.
+#[cfg(feature = "search")]
+const SEARCH_NARROWS: [&str; 9] = [
+    "preset", "fresh", "under", "class", "since", "until", "spoken", "phrase", "newest",
+];
+
+/// The preset `--fresh` takes.
+#[cfg(feature = "search")]
+pub const FRESH: &str = "fresh";
+
+/// The preset a search's `--preset` and `--fresh` name, and the `since` the days of `--fresh` give
+/// in place of the preset's: the last `days` counting today, so `days - 1` before it.
+#[cfg(feature = "search")]
+#[must_use]
+pub fn preset_of(
+    preset: Option<&str>,
+    fresh: Option<Option<std::num::NonZeroU32>>,
+) -> (Option<String>, Option<String>) {
+    match fresh {
+        Some(days) => {
+            (
+                Some(FRESH.to_string()),
+                days.map(|n| format!("{}d", n.get() - 1)),
+            )
+        },
+        None => (preset.map(str::to_string), None),
+    }
+}
+
 /// Top-level subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
@@ -372,32 +401,59 @@ pub enum Command {
     /// the answers are fused by rank. A line per index follows the hits: what it holds, its model,
     /// when it was last written, or why it could not be asked. Exits non-zero when no index answered.
     ///
-    /// With `--fresh [<days>]` it lists, in place of a question, everything the indexes hold that
-    /// changed in the last days, newest first, through the summarising pass where `[summary]` is on.
+    /// The index crate's filters narrow it, each a flag of its field's name, or a preset names a
+    /// set of them: a table under `[search.presets]` in the manifest, or one homma ships. A flag
+    /// beside a preset replaces the preset's field of its name, or adds it. With no words it lists
+    /// what the filters keep, the last to change first, through the summarising pass where
+    /// `[summary]` is on. `--fresh [<days>]` is the shipped preset `fresh`, what changed in the last
+    /// three days counting today, or the last `<days>`.
     #[cfg(feature = "search")]
     Search {
-        /// The question, in words.
-        #[arg(required_unless_present = "fresh", num_args = 1..)]
+        /// The question, in words; optional with a preset or a filter, which then lists.
+        #[arg(required_unless_present_any = SEARCH_NARROWS)]
         words:     Vec<String>,
-        /// List everything that changed in the last so many days counting today, three where no
-        /// number is given, in place of a question.
-        // FIXME(muisti_s_layer_lists_what_a_filter_keeps_across_indexes_newe): words beside
-        // `--fresh` are refused until the index crate's layer narrows a fused question by a filter.
+        /// Take the preset of this name: the manifest's `[search.presets.<name>]`, or a shipped one.
+        #[arg(long, value_name = "NAME", conflicts_with = "fresh")]
+        preset:    Option<String>,
+        /// The preset `fresh`; with a number, at least one, over the last so many days counting
+        /// today. A number right after it is its days, so words go before it.
         #[arg(
             long,
             num_args = 0..=1,
-            default_missing_value = "3",
-            conflicts_with = "words",
+            value_name = "DAYS",
+            conflicts_with = "since",
             value_parser = clap::value_parser!(std::num::NonZeroU32)
         )]
-        fresh:     Option<std::num::NonZeroU32>,
-        /// Ask only the index of this name. Repeatable.
+        fresh:     Option<Option<std::num::NonZeroU32>>,
+        /// Only paths opening with this prefix. Repeatable: any of them.
+        #[arg(long, value_name = "PREFIX")]
+        under:     Vec<String>,
+        /// Only documents of this class. Repeatable, or a comma list: any of them.
+        #[arg(long, value_name = "CLASS", value_delimiter = ',')]
+        class:     Vec<String>,
+        /// Only what changed on or after the day: `YYYY-MM-DD`, or `<n>d` for n days before today.
+        #[arg(long, value_name = "DAY")]
+        since:     Option<String>,
+        /// Only what changed on or before the day, written as for `--since`.
+        #[arg(long, value_name = "DAY")]
+        until:     Option<String>,
+        /// Only the speakers' own words; `--spoken=false` takes it off a preset.
+        #[arg(long, num_args = 0..=1, require_equals = true, default_missing_value = "true")]
+        spoken:    Option<String>,
+        /// The words matched as one phrase; `--phrase=false` takes it off a preset.
+        #[arg(long, num_args = 0..=1, require_equals = true, default_missing_value = "true")]
+        phrase:    Option<String>,
+        /// The last to change first; `--newest=false` takes it off a preset.
+        #[arg(long, num_args = 0..=1, require_equals = true, default_missing_value = "true")]
+        newest:    Option<String>,
+        /// Ask only the index of this name. Repeatable. Replaces a preset's `in`.
         #[arg(long = "in")]
         only:      Vec<String>,
         /// Ask the members' own indexes as well, whatever `members` under `[search]` says.
         #[arg(long)]
         members:   bool,
-        /// How many hits to give: ten for a question, every one for `--fresh`, where not given.
+        /// How many hits to give: ten for a question, `listing_limit` under `[search]` for a
+        /// listing, where not given.
         #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
         limit:     Option<u32>,
         /// Print a summary of the hits in their place, made by the pass `[summary]` turns on.

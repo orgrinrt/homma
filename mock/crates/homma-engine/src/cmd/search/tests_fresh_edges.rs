@@ -107,7 +107,12 @@ fn a_listing_carries_each_hits_age_in_its_json() {
     assert!(!hits.is_empty());
     assert!(hits.iter().all(|h| h["age"] == "1 day ago"), "{json}");
     // THE CONTROL: a question's hits carry no age.
-    let asked = ask(std::slice::from_ref(&place), "note", 10, at(NOW));
+    let asked = ask(
+        std::slice::from_ref(&place),
+        &Asked::words("note"),
+        10,
+        at(NOW),
+    );
     let json = serde_json::to_value(&asked).unwrap();
     let hits = json["hits"].as_array().unwrap();
     assert!(!hits.is_empty());
@@ -160,15 +165,19 @@ fn a_listing_whose_every_index_is_refused_or_not_built_does_not_say_nothing_chan
     assert!(out.indexes.iter().all(|i| !i.answered));
     let text = render(&out);
     assert!(
-        text.starts_with("no index could be asked what changed in the last 3 days"),
+        text.starts_with(
+            "no index could be asked for what the preset `fresh` (`newest`, `since 2d`) keeps"
+        ),
         "{text}"
     );
-    assert!(!text.contains("nothing in any index changed"), "{text}");
+    assert!(!text.contains("nothing any index holds"), "{text}");
     // THE CONTROL: an index that was asked and lists nothing in the window says so.
     let one = list(&[planted(t.path(), "r")], 1, None, at(NOW));
     assert!(one.indexes[0].answered);
     assert!(
-        render(&one).starts_with("nothing in any index changed in the last 1 day\n"),
+        render(&one).starts_with(
+            "nothing any index holds is kept by the preset `fresh` (`newest`, `since 0d`)\n"
+        ),
         "{}",
         render(&one)
     );

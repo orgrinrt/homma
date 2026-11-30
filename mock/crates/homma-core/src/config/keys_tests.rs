@@ -47,13 +47,15 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
 fn the_keys_left_opaque_are_the_named_values_of_two_spellings() {
     // Each is read as any value because it takes two spellings: `deny` an entry that is a path or
     // a table of `path` and `why`, `status.inject.tool` a program or an argument list. Neither
-    // refuses an unknown key under it in any engine. A new table held as a raw value, or another
+    // refuses an unknown key under it in any engine. `search.presets.*.*` is a preset's field,
+    // held as the TOML value it was written as and read by the index crate, which refuses a field
+    // it does not know. A new table held as a raw value, or another
     // type that reads any value, joins this set and fails here until the type that reads it is
     // grafted in or it is named here. Failing control: take one graft out of `keys` and its
     // table's name is here.
     let keys = keys().expect("every manifest type reads the probe");
     let opaque: Vec<&str> = keys.opaque().iter().map(String::as_str).collect();
-    assert_eq!(opaque, ["deny", "status.inject.tool"]);
+    assert_eq!(opaque, ["deny", "search.presets.*.*", "status.inject.tool"]);
 }
 
 #[test]

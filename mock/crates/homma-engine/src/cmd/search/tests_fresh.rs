@@ -1,4 +1,5 @@
-//! A listing of what changed in the last days, over planted repositories with dated commits.
+//! A listing of what changed in the last days, the shipped preset `fresh`, over planted
+//! repositories with dated commits.
 
 use std::cell::Cell;
 use std::num::NonZeroU32;
@@ -6,14 +7,15 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use clap::Parser;
-use homma_api::SummaryConfig;
+use homma_api::config::tables::LISTING_LIMIT;
+use homma_api::{SearchConfig, SummaryConfig};
 use muisti::repo::{DocClass, RepoIndex, Root, Words};
 use muisti::{Header, Store};
 
 use super::current::Currency;
 use super::discover::Place;
-use super::fresh::{self, NO_DAYS, age};
 use super::*;
+use crate::output::HumanRender;
 
 pub(super) fn write(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -34,17 +36,32 @@ pub(super) fn window(n: u32) -> NonZeroU32 {
     NonZeroU32::new(n).unwrap()
 }
 
-/// [`fresh::list`] over a window of `days`.
+/// What `--fresh <days>` asks: the shipped preset `fresh` over the last `days` counting today.
+pub(super) fn fresh(days: u32) -> Asked {
+    let (preset, since) = crate::cli::preset_of(None, Some(Some(window(days))));
+    let flags = since.map(|s| ("since", vec![s])).into_iter().collect();
+    Asked::compose(
+        &[],
+        preset.as_deref(),
+        &SearchConfig::default(),
+        flags,
+        Vec::new(),
+    )
+    .unwrap()
+}
+
+/// [`ask`] of [`fresh`] over a window of `days`, at the limit the run gives.
 pub(super) fn list(
     places: &[Place],
     days: u32,
     limit: Option<usize>,
     now: SystemTime,
 ) -> SearchOut {
-    fresh::list(places, window(days), limit, now)
+    let asked = fresh(days);
+    ask(places, &asked, asked.limit(limit, LISTING_LIMIT), now)
 }
 
-/// [`fresh::answer`] over a window of `days`.
+/// [`answer`] of [`fresh`] over a window of `days`.
 pub(super) fn answer_fresh<M: crate::cmd::summary::OneShot>(
     places: &[Place],
     days: u32,
@@ -52,7 +69,14 @@ pub(super) fn answer_fresh<M: crate::cmd::summary::OneShot>(
     summarise: Option<(&SummaryConfig, &M)>,
     now: SystemTime,
 ) -> SearchOut {
-    fresh::answer(places, window(days), limit, summarise, now)
+    let asked = fresh(days);
+    answer(
+        places,
+        &asked,
+        asked.limit(limit, LISTING_LIMIT),
+        summarise,
+        now,
+    )
 }
 
 /// Commit everything under `dir` with `message`, authored and committed at `when`.
@@ -137,7 +161,11 @@ fn a_listing_holds_what_changed_in_the_window_and_the_commits_of_it() {
     assert_eq!(commits.len(), 1, "{got:?}");
     assert_eq!(commits[0].excerpt, "add new.md");
     assert_eq!(commits[0].date.as_deref(), Some("2026-11-21"));
-    assert_eq!(out.window, Some(window(3)));
+    assert_eq!(out.preset.as_deref(), Some("fresh"));
+    assert_eq!(out.filters, vec![
+        "newest".to_string(),
+        "since 2d".to_string()
+    ]);
     // THE CONTROL: what changed three weeks back is not in a window of three days.
     assert!(!got.contains(&"old.md"), "{got:?}");
     // and it is in one of thirty, with its commit.
@@ -162,7 +190,9 @@ fn a_window_counts_today_as_its_first_day() {
     let one = list(&places, 1, None, at(NOW));
     assert!(one.hits.is_empty(), "{:?}", paths(&one));
     assert!(
-        render(&one).contains("nothing in any index changed in the last 1 day\n"),
+        render(&one).contains(
+            "nothing any index holds is kept by the preset `fresh` (`newest`, `since 0d`)\n"
+        ),
         "{}",
         render(&one)
     );
@@ -204,7 +234,7 @@ fn the_newest_comes_first_across_places_and_a_day_keeps_the_place_order() {
 }
 
 #[test]
-fn a_corpus_keeps_no_days_and_its_line_says_so() {
+fn a_corpus_is_listed_by_its_own_days_and_an_undated_document_is_outside_every_window() {
     let t = tempfile::tempdir().unwrap();
     let file = t.path().join("corpus.sqlite");
     let mut store = Store::open(&file, Header::new("words", std::num::NonZeroUsize::MIN)).unwrap();
@@ -217,13 +247,9 @@ fn a_corpus_keeps_no_days_and_its_line_says_so() {
     drop(store);
     let places = vec![Place::at("corpus".to_string(), file), planted(t.path(), "r")];
     let out = list(&places, 3, None, at(NOW));
-    assert!(!out.indexes[0].answered);
-    assert!(
-        out.indexes[0].notes.iter().any(|n| n == NO_DAYS),
-        "{:?}",
-        out.indexes[0].notes
-    );
-    assert!(out.hits.iter().all(|h| h.index == "r"));
+    // The corpus is asked, and its one document carries no day, so no window holds it.
+    assert!(out.indexes[0].answered, "{:?}", out.indexes[0].notes);
+    assert!(out.hits.iter().all(|h| h.index == "r"), "{:?}", paths(&out));
     // THE CONTROL: the repository beside it is listed and answered.
     assert!(out.indexes[1].answered);
     assert!(paths(&out).contains(&"new.md"));
@@ -268,7 +294,7 @@ fn an_index_is_brought_current_before_it_is_listed() {
 }
 
 #[test]
-fn the_limit_bounds_a_listing_and_none_lists_everything() {
+fn the_limit_bounds_a_listing_and_none_lists_up_to_the_listing_limit() {
     let t = tempfile::tempdir().unwrap();
     let places = vec![planted(t.path(), "r")];
     let all = list(&places, 30, None, at(NOW));
@@ -289,7 +315,12 @@ fn an_age_is_said_in_days_before_today() {
     assert_eq!(new.age.as_deref(), Some("1 day ago"));
     assert!(render(&out).contains("1 day ago"), "{}", render(&out));
     // THE CONTROL: a question's hits carry no age.
-    let asked = ask(&[planted(t.path(), "q")], "yesterday", 10, at(NOW));
+    let asked = ask(
+        &[planted(t.path(), "q")],
+        &Asked::words("yesterday"),
+        10,
+        at(NOW),
+    );
     assert!(!asked.hits.is_empty());
     assert!(asked.hits.iter().all(|h| h.age.is_none()));
 }
@@ -321,7 +352,7 @@ fn a_listing_goes_through_the_pass_with_its_own_brief() {
         model
             .1
             .borrow()
-            .contains("everything that changed in the last 3 days"),
+            .contains("everything the preset `fresh` (`newest`, `since 2d`) keeps across"),
         "{}",
         model.1.borrow()
     );
@@ -333,7 +364,7 @@ fn a_listing_goes_through_the_pass_with_its_own_brief() {
 }
 
 #[test]
-fn fresh_parses_bare_with_a_number_and_refuses_words() {
+fn fresh_parses_bare_or_with_a_number_and_takes_words_before_it() {
     let parse = |args: &[&str]| {
         crate::cli::Cli::try_parse_from(
             ["homma-engine", "search"]
@@ -343,34 +374,62 @@ fn fresh_parses_bare_with_a_number_and_refuses_words() {
                 .collect::<Vec<_>>(),
         )
     };
+    // Bare, it is the preset as declared, with no days of its own.
     assert!(matches!(
         parse(&["--fresh"]).unwrap().command,
         crate::cli::Command::Search {
-            fresh: Some(n),
+            fresh: Some(None),
             limit: None,
             ..
-        } if n.get() == 3
+        }
     ));
+    assert_eq!(
+        crate::cli::preset_of(None, Some(None)),
+        (Some("fresh".to_string()), None)
+    );
+    // With a number, the last so many days counting today.
     assert!(matches!(
         parse(&["--fresh", "7"]).unwrap().command,
         crate::cli::Command::Search {
-            fresh: Some(n),
+            fresh: Some(Some(n)),
             ..
         } if n.get() == 7
     ));
+    assert_eq!(
+        crate::cli::preset_of(None, Some(Some(window(7)))),
+        (Some("fresh".to_string()), Some("6d".to_string()))
+    );
+    assert_eq!(
+        crate::cli::preset_of(None, Some(Some(window(1))))
+            .1
+            .as_deref(),
+        Some("0d")
+    );
     assert!(parse(&["--fresh", "0"]).is_err());
-    // THE CONTROL: words alone are a question, and with `--fresh` they are refused.
+    // Words go before it, or after its number, and narrow the listing into a question.
+    assert!(matches!(
+        parse(&["word", "--fresh"]).unwrap().command,
+        crate::cli::Command::Search { fresh: Some(None), ref words, .. } if words == &["word"]
+    ));
+    assert!(parse(&["--fresh", "3", "word"]).is_ok());
+    // THE CONTROL: a word right after it is read as its days and refused, it takes no second
+    // preset nor a `--since` beside its own, and a search with nothing asked is refused.
+    assert!(parse(&["--fresh", "word"]).is_err());
+    assert!(parse(&["--fresh", "--preset", "other"]).is_err());
+    assert!(parse(&["--fresh", "3", "--since", "1d"]).is_err());
+    assert!(parse(&[]).is_err());
     assert!(matches!(
         parse(&["word"]).unwrap().command,
         crate::cli::Command::Search {
             fresh: None,
+            preset: None,
             ..
         }
     ));
-    assert!(parse(&["word", "--fresh"]).is_err());
-    assert!(parse(&["--fresh", "word"]).is_err());
-    assert!(parse(&["--fresh", "3", "word"]).is_err());
-    assert!(parse(&[]).is_err());
+    assert_eq!(
+        crate::cli::preset_of(Some("p"), None),
+        (Some("p".to_string()), None)
+    );
 }
 
 #[test]
@@ -383,8 +442,8 @@ fn a_listing_takes_the_pass_wherever_it_is_on_and_a_question_only_when_asked() {
             })
         }
     };
-    let listing = Asked::Fresh(window(3));
-    let question = Asked::Words(vec!["word".to_string()]);
+    let listing = fresh(3);
+    let question = Asked::words("word");
     // A listing goes through the pass where it is on, without `--summarise`.
     assert!(pass_for(&listing, false, table(true)).unwrap().is_some());
     // THE CONTROL: where it is off the listing is whole and nothing is said of the pass.
@@ -412,14 +471,14 @@ fn a_listing_says_its_days_in_their_number_and_is_listed_not_asked() {
     let places = vec![planted(t.path(), "r")];
     let one = list(&places, 1, None, at(NOW));
     assert!(
-        one.brief().contains("in the last 1 day across"),
+        one.brief().contains("`since 0d`) keeps across"),
         "{}",
         one.brief()
     );
     let text = render(&one);
     assert!(text.contains("listed by the days they changed"), "{text}");
     // THE CONTROL: a question's line says it was asked, and a listing's JSON carries no question.
-    let asked = ask(&places, "note", 10, at(NOW));
+    let asked = ask(&places, &Asked::words("note"), 10, at(NOW));
     assert!(
         render(&asked).contains("asked by words"),
         "{}",
@@ -427,12 +486,16 @@ fn a_listing_says_its_days_in_their_number_and_is_listed_not_asked() {
     );
     let json = serde_json::to_value(&one).unwrap();
     assert!(
-        json.get("question").is_none() && json.get("window").is_some(),
+        json.get("question").is_none()
+            && json["preset"] == "fresh"
+            && json["filters"][1] == "since 0d",
         "{json}"
     );
     let json = serde_json::to_value(&asked).unwrap();
     assert!(
-        json.get("question").is_some() && json.get("window").is_none(),
+        json.get("question").is_some()
+            && json.get("preset").is_none()
+            && json.get("filters").is_none(),
         "{json}"
     );
 }

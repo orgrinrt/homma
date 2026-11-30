@@ -1,0 +1,237 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! What a search prints: its hits, a line per index, and the summary in their place where there is
+//! one, in the human form and the JSON.
+
+use std::io::Write;
+
+use serde::Serialize;
+
+use super::current::Currency;
+use super::preset;
+use crate::cmd::summary::Pass;
+use crate::output::HumanRender;
+
+/// One hit, as printed.
+#[derive(Debug, Serialize)]
+pub struct HitOut {
+    /// The index it came from.
+    pub index:   String,
+    pub path:    String,
+    pub line:    usize,
+    /// Who wrote it, where the index knows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class:   Option<String>,
+    /// The day it was written, where the index knows; in a listing, the last day it changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date:    Option<String>,
+    /// How many days before today that was, in a listing, where the day is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub age:     Option<String>,
+    pub excerpt: String,
+    /// Its rank in its own index's answer.
+    pub rank:    usize,
+    pub score:   f64,
+    /// The same document in other indexes, as `index:path`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub copies:  Vec<String>,
+}
+
+/// One index, and how it took the question.
+#[derive(Debug, Serialize)]
+pub struct IndexOut {
+    pub name:      String,
+    pub file:      String,
+    pub answered:  bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub documents: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model:     Option<String>,
+    pub meaning:   bool,
+    /// How long ago the file was last written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written:   Option<String>,
+    /// How current it was made before it was asked, where its file opened.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub currency:  Option<Currency>,
+    /// Why it was not asked, or what it could not answer.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes:     Vec<String>,
+}
+
+/// The answer.
+#[derive(Debug, Serialize)]
+pub struct SearchOut {
+    /// The question's words; empty, and absent from the JSON, for a listing.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub question:     String,
+    /// The preset taken, where one was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset:       Option<String>,
+    /// The filters applied, each `<field> <values>`, where any were.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub filters:      Vec<String>,
+    pub hits:         Vec<HitOut>,
+    pub indexes:      Vec<IndexOut>,
+    /// The hits summarised, printed in their place, where `--summarise` asked and there is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary:      Option<String>,
+    /// Why `--summarise` gave no summary, where it did not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary_note: Option<String>,
+}
+
+impl SearchOut {
+    /// The brief the hits are summarised for.
+    #[must_use]
+    pub fn brief(&self) -> String {
+        let said = self.said();
+        if self.lists() {
+            return format!(
+                "everything {said} keeps across the workspace's indexes: what changed where, the \
+                 last to change first"
+            );
+        }
+        format!(
+            "the hits of a search for \"{}\"{}: which places answer it and what each says",
+            self.question,
+            kept_by(&said)
+        )
+    }
+
+    /// Whether it is a listing, which asks no words.
+    #[must_use]
+    pub fn lists(&self) -> bool {
+        self.question.trim().is_empty()
+    }
+
+    /// Its preset and filters as said in a sentence; empty where it has neither.
+    #[must_use]
+    pub fn said(&self) -> String {
+        preset::said(self.preset.as_deref(), &self.filters)
+    }
+
+    /// The hits as printed, the text the pass reads.
+    #[must_use]
+    pub fn hits_text(&self) -> String {
+        let mut text = Vec::new();
+        // Writing to a vector does not fail.
+        let _ = self.render_hits(&mut text);
+        String::from_utf8_lossy(&text).into_owned()
+    }
+
+    /// Take what the pass gave: the summary, or the reason there is none.
+    pub fn take(&mut self, pass: Pass) {
+        self.summary = pass.summary;
+        self.summary_note = pass.note;
+    }
+
+    fn render_hits(&self, out: &mut dyn Write) -> std::io::Result<()> {
+        if self.hits.is_empty() {
+            let asked = self.indexes.iter().any(|i| i.answered);
+            let said = self.said();
+            match (self.lists(), asked) {
+                (true, true) => writeln!(out, "nothing any index holds is kept by {said}")?,
+                (true, false) => {
+                    writeln!(
+                        out,
+                        "no index could be asked for what {said} keeps; each is named below with \
+                         why"
+                    )?;
+                },
+                (false, true) => {
+                    writeln!(
+                        out,
+                        "nothing in any index answers `{}`{}",
+                        self.question,
+                        kept_by(&said)
+                    )?;
+                },
+                (false, false) => {
+                    writeln!(
+                        out,
+                        "no index could be asked `{}`{}; each is named below with why",
+                        self.question,
+                        kept_by(&said)
+                    )?;
+                },
+            }
+        }
+        let width = self.hits.iter().map(|h| h.index.len()).max().unwrap_or(0);
+        for h in &self.hits {
+            let mut said = Vec::new();
+            if let Some(c) = &h.class {
+                said.push(c.clone());
+            }
+            if let Some(d) = &h.date {
+                said.push(d.clone());
+            }
+            if let Some(a) = &h.age {
+                said.push(a.clone());
+            }
+            let said =
+                if said.is_empty() { String::new() } else { format!("  ({})", said.join(", ")) };
+            writeln!(out, "{:width$}  {}:{}{said}", h.index, h.path, h.line)?;
+            writeln!(out, "{:width$}      {}", "", h.excerpt)?;
+            for c in &h.copies {
+                writeln!(out, "{:width$}      also {c}", "")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// ` kept by <said>`, or nothing where nothing is said.
+fn kept_by(said: &str) -> String {
+    if said.is_empty() { String::new() } else { format!(" kept by {said}") }
+}
+
+impl HumanRender for SearchOut {
+    fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
+        match &self.summary {
+            Some(s) => writeln!(out, "{s}")?,
+            None => self.render_hits(out)?,
+        }
+        if let Some(n) = &self.summary_note {
+            writeln!(out, "{n}")?;
+        }
+        writeln!(out)?;
+        writeln!(out, "INDEXES")?;
+        let width = self.indexes.iter().map(|i| i.name.len()).max().unwrap_or(0);
+        for i in &self.indexes {
+            let mut when = i
+                .written
+                .as_deref()
+                .map(|w| format!(", written {w}"))
+                .unwrap_or_default();
+            if let Some(c) = &i.currency {
+                when.push_str(", ");
+                when.push_str(&c.said());
+            }
+            if i.answered {
+                let by = match (self.lists(), i.meaning) {
+                    (true, _) => "listed by the days they changed",
+                    (false, true) => "asked by words and meaning",
+                    (false, false) => "asked by words",
+                };
+                write!(
+                    out,
+                    "  {:width$}  {} documents, `{}` vectors, {by}{when}",
+                    i.name,
+                    i.documents.unwrap_or(0),
+                    i.model.as_deref().unwrap_or("")
+                )?;
+            } else {
+                write!(out, "  {:width$}  not asked{when}", i.name)?;
+            }
+            for n in &i.notes {
+                write!(out, "\n  {:width$}    {n}", "")?;
+            }
+            writeln!(out)?;
+        }
+        Ok(())
+    }
+}
