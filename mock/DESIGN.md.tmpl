@@ -472,7 +472,9 @@ crate's `Narrowing::field` as the text it was given, so what a value means and
 what is refused, a field the crate does not know, an empty list or prefix, a
 class no class has, a day in neither form, a flag of neither value, is the
 crate's, in the crate's words, naming the field and the value. homma keeps no
-list of the fields and reads none of their values itself.
+list of the fields and reads none of their values itself: the argument parser
+holds no list of which arguments let a search go without words, and the search
+refuses a run that asks no words, no preset and no filter.
 
 A preset is a named composition of these, a table of the manifest under
 `[search.presets]`, keyed by its name, with any of the fields and `in`, a list
@@ -494,7 +496,9 @@ so a row and a flag refuse the same values in the same words. A value is text,
 a list of text or a boolean, handed over as its text, a list as its items and a
 boolean as `true` or `false`; a value of another TOML kind, a number, a date or
 a table, is refused naming the preset, the field and the value. A name no preset
-carries is refused, naming the presets there are.
+carries is refused, naming the presets there are. Every declared row is checked
+so when the `[search]` settings are read, whether or not a run takes it, so a
+misspelled field in a preset no run names is still refused, naming the preset.
 
 homma ships its own presets as a declared TOML table in the api crate's data,
 read through the same serde path into the same shape, `SearchConfig::shipped`.
@@ -510,12 +514,9 @@ newest = true
 ```
 
 everything that changed in the last three days counting today, over every index,
-newest first. The code knows the mechanism and no preset's name: `--fresh
-[<days>]` is read by the argument parser onto the preset, bare as `--preset
-fresh` and with a number, at least one, as `--preset fresh --since <days - 1>d`,
-the last so many days counting today. It conflicts with `--preset` and with
-`--since`. A number directly after `--fresh` is its days, so words go before it
-or after `--`.
+newest first. The code knows the mechanism and no preset's name, so no flag
+stands for a preset: `--preset fresh` takes it, and `--preset fresh --since 6d`
+takes it over the last week.
 
 A flag given beside a preset composes with it by field: the preset's row is the
 run's, a field flag replaces the preset's field of its name where the preset sets
@@ -526,7 +527,7 @@ never both kept, since the crate keeps the narrower of two windows, which would
 read a wider window given by a flag as no change.
 
 Words are optional where a preset or a field flag is given, and required
-otherwise. With words the narrowing narrows the question. With none the search
+otherwise. Whether a search lists is the crate's `Question::lists`. With words the narrowing narrows the question. With none the search
 is a listing: the crate's layer lists what the narrowing keeps across the
 indexes, each listed by the index's own means, folded by content hash and merged
 by the day each last changed, latest first and undated last, ties in the order
@@ -542,13 +543,17 @@ is what the indexes hold.
 The layer gathers at most the search's limit of each index and holds that many
 ahead, so the limit is always a number: `--limit` where given, ten for a
 question and `listing_limit` under `[search]`, a thousand unless set, for a
-listing.
+listing. A search that gives exactly its limit of hits may have been cut, so a
+line after the hits says it was cut at that limit and is raised by `--limit` or
+by `listing_limit` under `[search]`; the JSON carries the limit as `cut`, present
+only then.
 
 A listing's hit carries its place, path, class, the last day it changed as a
 date, its age (`today`, `1 day ago`, `<n> days ago`) and its title or first line;
 a question's carries the day it was written and no age. The answer names the
-preset where one was taken and the filters the run applied, each as `<field>
-<value>`, a flag set `true` by its name alone and one set `false` left out. A
+preset where one was taken and the filters the run applied, each as the row
+homma handed over, `<field>=<value>`, a list joined by commas, every field said
+as given and none left out. A
 listing is large by design, so it goes through the summarising pass wherever
 `enabled = true` under `[summary]`, without `--summarise`, with the brief
 `everything <filters> keeps across the workspace's indexes: what changed where,
