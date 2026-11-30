@@ -174,7 +174,7 @@ fn set_repairs_a_file_that_does_not_load() {
 }
 
 #[test]
-fn set_leaves_neither_its_lock_nor_its_temporary_file() {
+fn set_leaves_no_temporary_file_and_its_lock_s_file_free() {
     let d = ws();
     init(d.path(), "k").unwrap();
     set(d.path(), "instance.title", "t").unwrap();
@@ -184,7 +184,19 @@ fn set_leaves_neither_its_lock_nor_its_temporary_file() {
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     left.sort();
-    assert_eq!(left, [".gitignore", "homma.local.toml", "homma.toml"]);
+    // The lock's file stays, as the system's lock on it needs; nobody holds it.
+    assert_eq!(left, [
+        ".gitignore",
+        "homma.local.toml",
+        "homma.local.toml.lock",
+        "homma.toml"
+    ]);
+    Lock::take(
+        d.path().join(format!("{LOCAL_FILE}.lock")),
+        std::time::Duration::ZERO,
+        WRITER,
+    )
+    .expect("free");
 }
 
 #[test]
@@ -342,7 +354,7 @@ fn install_ignores_the_file_it_made() {
 }
 
 #[test]
-fn install_leaves_no_lock_or_temporary_file_behind() {
+fn install_leaves_no_temporary_file_and_its_lock_s_file_free() {
     let d = ws();
     store(&d, &[("kiosk", KIOSK)]);
     install(d.path(), "kiosk", false).unwrap();
@@ -355,8 +367,15 @@ fn install_leaves_no_lock_or_temporary_file_behind() {
         ".gitignore",
         ".shared",
         "homma.local.toml",
+        "homma.local.toml.lock",
         "homma.toml"
     ]);
+    Lock::take(
+        d.path().join(format!("{LOCAL_FILE}.lock")),
+        std::time::Duration::ZERO,
+        WRITER,
+    )
+    .expect("free");
 }
 
 #[test]

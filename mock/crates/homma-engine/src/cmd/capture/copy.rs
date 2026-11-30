@@ -113,10 +113,7 @@ impl Kept {
     /// repository it sits in commits the copies.
     pub fn take(dir: &Path, session: &str, wait: Duration) -> Result<Self> {
         if !dir.exists() {
-            std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
-            let ignore = dir.join(".gitignore");
-            std::fs::write(&ignore, "*\n")
-                .with_context(|| format!("writing {}", ignore.display()))?;
+            make_ignored(dir)?;
         }
         let lock = Lock::take(dir.join(format!("{session}.jsonl.lock")), wait, WRITER)?;
         Ok(Self {
@@ -165,6 +162,34 @@ impl Kept {
         }
         Ok(fresh)
     }
+}
+
+/// Make `dir` whole with a `.gitignore` of `*` in it: under a temporary name
+/// beside it, renamed into place, so it never exists without the file. Where
+/// another run made it first, that one stands and this one's is taken away.
+fn make_ignored(dir: &Path) -> Result<()> {
+    let (Some(parent), Some(name)) = (dir.parent(), dir.file_name()) else {
+        anyhow::bail!("{} names no directory to make", dir.display());
+    };
+    std::fs::create_dir_all(parent).with_context(|| format!("making {}", parent.display()))?;
+    // The process and a count within it name the making, which no lock covers.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let making = parent.join(format!(
+        ".{}.{}.{n}.making",
+        name.to_string_lossy(),
+        std::process::id()
+    ));
+    std::fs::create_dir(&making).with_context(|| format!("making {}", making.display()))?;
+    let ignore = making.join(".gitignore");
+    std::fs::write(&ignore, "*\n").with_context(|| format!("writing {}", ignore.display()))?;
+    if let Err(e) = std::fs::rename(&making, dir) {
+        let _ = std::fs::remove_dir_all(&making);
+        if !dir.is_dir() {
+            return Err(e).with_context(|| format!("making {}", dir.display()));
+        }
+    }
+    Ok(())
 }
 
 fn read_or_empty(at: &Path) -> Result<String> {

@@ -5,51 +5,63 @@
 
 //! A file written whole while others may read or write it.
 //!
-//! A writer holds a lock file beside it, created exclusively and retried for a
-//! bounded time, and writes to a temporary file of its own in the same
+//! A writer holds the operating system's lock on a file beside it, retried for
+//! a bounded time, and writes to a temporary file of its own in the same
 //! directory, renamed over the file. A reader sees the old file or the new one
 //! and never a half, and two writers at once both land.
+//!
+//! The lock is the system's on the open file, so it ends with the process that
+//! holds it however that process ends, and a writer killed while holding it
+//! blocks nobody after it. The lock's file is never removed: a writer removing
+//! it could leave a waiter holding a lock on a file nobody else can see while a
+//! third makes a new one.
 
+use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 
-/// A lock file, removed when dropped.
+/// The system's lock on a file, held until this is dropped or the process
+/// ends.
 #[derive(Debug)]
-pub struct Lock(PathBuf);
+pub struct Lock {
+    _held: File,
+}
 
 impl Lock {
-    /// Create `path` exclusively, retrying until `wait` is spent. `who` names
-    /// the writer that holds such a lock, for the refusal.
+    /// Lock `path`, made empty where it is not there, retrying until `wait`
+    /// is spent. `who` names the writer that holds such a lock, for the
+    /// refusal.
     pub fn take(path: PathBuf, wait: Duration, who: &str) -> Result<Self> {
+        let file = File::options()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .with_context(|| format!("opening {}", path.display()))?;
         let start = Instant::now();
         loop {
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(_) => return Ok(Self(path)),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            match file.try_lock() {
+                Ok(()) => {
+                    return Ok(Self {
+                        _held: file,
+                    });
+                },
+                Err(TryLockError::WouldBlock) => {
                     if start.elapsed() >= wait {
                         bail!(
-                            "{} is held; another {who} is writing, or one died holding it and \
-                             the file can be removed",
+                            "{} is held; another {who} is writing, and its lock ends with it",
                             path.display()
                         );
                     }
                     std::thread::sleep(Duration::from_millis(10));
                 },
-                Err(e) => return Err(e).with_context(|| format!("creating {}", path.display())),
+                Err(TryLockError::Error(e)) => {
+                    return Err(e).with_context(|| format!("locking {}", path.display()));
+                },
             }
         }
-    }
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
     }
 }
 
