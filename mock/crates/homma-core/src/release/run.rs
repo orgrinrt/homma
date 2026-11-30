@@ -19,7 +19,7 @@ use super::publish::{self, PublishError, Served, TokenSource};
 use super::registry::Registry;
 use super::workspace::{self, Layout};
 use super::writes::ReleaseForge;
-use super::{badges, changelog, git, version};
+use super::{badges, changelog, git, version, version_lines};
 use crate::forge::ForgeError;
 
 /// Everything a release needs to know that is not in the tree.
@@ -62,6 +62,8 @@ pub enum ReleaseError {
     Io(std::io::Error),
     Forge(ForgeError),
     Publish(PublishError),
+    /// A line naming the version that could not be written.
+    VersionLines(version_lines::LinesError),
     /// The workspace's forge route made neither the tag nor the release by
     /// any of its routes, or could not be run; its own words.
     Route(String),
@@ -142,6 +144,7 @@ impl fmt::Display for ReleaseError {
             ReleaseError::Io(e) => write!(f, "{e}"),
             ReleaseError::Forge(e) => write!(f, "{e}"),
             ReleaseError::Publish(e) => write!(f, "{e}"),
+            ReleaseError::VersionLines(e) => write!(f, "{e}"),
             ReleaseError::Route(said) => write!(f, "{said}"),
             ReleaseError::TagElsewhere {
                 tag,
@@ -206,7 +209,7 @@ macro_rules! from_err {
     )*};
 }
 
-from_err!(PlanError => Plan, GitError => Git, version::VersionError => Version, std::io::Error => Io, ForgeError => Forge, PublishError => Publish);
+from_err!(PlanError => Plan, GitError => Git, version::VersionError => Version, std::io::Error => Io, ForgeError => Forge, PublishError => Publish, version_lines::LinesError => VersionLines);
 
 /// What a finished release did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -307,7 +310,23 @@ fn write_bump(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, Rel
     if plan.current == plan.next && has_block && own_paths.is_empty() {
         return Ok(git::head(root)?);
     }
-    let mut paths: Vec<&str> = own_paths.iter().map(String::as_str).collect();
+    // the lines naming the version move with the manifest, and every file of
+    // them the trunk does not hold as it is now is committed with it, so a
+    // file a stopped run moved and never committed goes in too, beside every
+    // file this run wrote
+    let moved: Vec<String> = if plan.current != plan.next {
+        let mut moved = version_lines::apply(root, &plan.version_lines)?;
+        let modified = git::modified(root)?;
+        for f in &plan.version_files {
+            if modified.contains(f) && !moved.contains(f) {
+                moved.push(f.clone());
+            }
+        }
+        moved
+    } else {
+        Vec::new()
+    };
+    let mut paths: Vec<&str> = own_paths.iter().chain(&moved).map(String::as_str).collect();
     if plan.current != plan.next {
         match &plan.layout {
             Layout::Single => version::write(root, plan.repo_kind, &plan.next)?,

@@ -10,7 +10,7 @@ use homma_api::{Target, Version};
 
 use super::git::GitError;
 use super::workspace::NoPrimary;
-use super::{kind, lines, version};
+use super::{kind, lines, version, version_lines};
 
 /// Why a plan could not be made: the tree, the manifest, the version, the
 /// crate graph, a manifest that disagrees with the target, a named version no
@@ -47,6 +47,10 @@ pub enum PlanError {
     /// No target named, and the repo's own line has commits since its last
     /// tag.
     RepoUnreleased(usize),
+    /// A `release.toml` that does not read.
+    Declaration(lines::Unread),
+    /// The lines that move with the version could not be read.
+    VersionLines(version_lines::LinesError),
     /// Nothing on the repo's line and no own line moving.
     Nothing,
 }
@@ -127,6 +131,8 @@ impl fmt::Display for PlanError {
                      or a `--version` for it"
                 )
             },
+            PlanError::Declaration(e) => write!(f, "{e}"),
+            PlanError::VersionLines(e) => write!(f, "{e}"),
             PlanError::Nothing => {
                 write!(
                     f,
@@ -149,6 +155,18 @@ impl From<GitError> for PlanError {
 impl From<version::VersionError> for PlanError {
     fn from(e: version::VersionError) -> Self {
         PlanError::Version(e)
+    }
+}
+
+impl From<lines::Unread> for PlanError {
+    fn from(e: lines::Unread) -> Self {
+        PlanError::Declaration(e)
+    }
+}
+
+impl From<version_lines::LinesError> for PlanError {
+    fn from(e: version_lines::LinesError) -> Self {
+        PlanError::VersionLines(e)
     }
 }
 

@@ -116,7 +116,15 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     // of: the repo's is the empty name
     let repo_kind = kind::detect(root, inputs.markers).ok();
     let own = match repo_kind {
-        Some(k) if k.has_crate() => super::lines::own(root),
+        // the check runs before the plan, in a run and on its own, so a
+        // `release.toml` that does not read is named here, and the check goes
+        // on as if it declared no own line
+        Some(k) if k.has_crate() => {
+            super::lines::own(root).unwrap_or_else(|e| {
+                push("man.release", CheckSeverity::Error, e.to_string());
+                Vec::new()
+            })
+        },
         _ => Vec::new(),
     };
     let own_names: Vec<String> = own.iter().map(|m| m.name.clone()).collect();

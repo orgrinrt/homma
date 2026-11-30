@@ -112,12 +112,25 @@ fn v(s: &str) -> Version {
 fn a_member_is_on_its_own_line_only_where_its_release_toml_says_shared_version_false() {
     // Mutation: every member read as its own line, or the key's value ignored.
     let r = Repo::new();
-    let names: Vec<String> = own(r.root()).into_iter().map(|m| m.name).collect();
+    let names: Vec<String> = own(r.root()).unwrap().into_iter().map(|m| m.name).collect();
     assert_eq!(names, ["t-p"]);
     r.write("t-p/release.toml", "shared-version = true\n");
-    assert!(own(r.root()).is_empty());
+    assert!(own(r.root()).unwrap().is_empty());
     std::fs::remove_file(r.root().join("t-p/release.toml")).unwrap();
-    assert!(own(r.root()).is_empty());
+    assert!(own(r.root()).unwrap().is_empty());
+}
+
+#[test]
+fn a_member_naming_a_shared_version_group_reads_as_shared_and_the_plan_goes_through() {
+    // Mutation: `shared-version` read as a bool alone, so a group's name fails the read and refuses every plan.
+    let r = Repo::new();
+    r.write("t-p/release.toml", "shared-version = \"g\"\n");
+    r.commit("chore: put t-p in a group");
+    r.git(&["push", "--quiet", "origin", "dev"]);
+    assert!(own(r.root()).unwrap().is_empty());
+    let p = r.plan(Level::Patch).unwrap();
+    assert!(p.lines.is_empty());
+    assert_eq!(p.next, v("0.1.1"));
 }
 
 #[test]
