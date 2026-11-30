@@ -132,7 +132,10 @@ pub fn answer<M: OneShot>(
         .filter(|i| partials[*i].is_none())
         .collect();
     for batch in batches(&chunks, &missing) {
-        let (read, left_out) = read_batch(model, &chunks, &batch)?;
+        let Batch {
+            read,
+            left_out,
+        } = read_batch(model, &chunks, &batch)?;
         // What came back is kept even where a section is missing, so a retry pays only for the rest.
         for (i, text) in read {
             if let Err(e) = cache.keep_partial(&keys[i], &text) {
@@ -237,16 +240,19 @@ fn section(i: usize, chunk: &Chunk) -> String {
     format!("=== chunk {} ===\n{}", i + 1, chunks::numbered(&chunk.text))
 }
 
+/// What one call made partials of: each chunk read back from its section, by its index, and the
+/// first chunk the answer gave no section, where one is missing.
+struct Batch {
+    read:     Vec<(usize, String)>,
+    left_out: Option<usize>,
+}
+
 /// One call making the partials of the chunks in `batch`: each read back from its section, and the
 /// first chunk the answer gave no section, where one is missing.
 ///
 /// # Errors
 /// Why the call failed.
-fn read_batch<M: OneShot>(
-    model: &M,
-    chunks: &[Chunk],
-    batch: &[usize],
-) -> Result<(Vec<(usize, String)>, Option<usize>), String> {
+fn read_batch<M: OneShot>(model: &M, chunks: &[Chunk], batch: &[usize]) -> Result<Batch, String> {
     let content: String = batch.iter().map(|&i| section(i, &chunks[i])).collect();
     let said = model
         .ask(PARTIAL_RULES, &content)
@@ -264,7 +270,10 @@ fn read_batch<M: OneShot>(
             None => left_out = left_out.or(Some(i)),
         }
     }
-    Ok((read, left_out))
+    Ok(Batch {
+        read,
+        left_out,
+    })
 }
 
 /// The sections of a partials answer, by chunk number, each the lines under its header.

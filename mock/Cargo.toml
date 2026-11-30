@@ -7,7 +7,11 @@ edition = "2021"
 license = "MPL-2.0"
 repository = "https://github.com/orgrinrt/homma"
 authors = ["orgrinrt"]
-rust-version = "1.83"
+# The floor of the library members, stated at the one that is true of all of them.
+# `homma-api` dev-depends on `trybuild`, which declares 1.88, and `homma-core`'s own
+# dependencies already declare 1.86, so a toolchain below 1.88 cannot build and test
+# the members this inherits into. The engine states the same number for its own reason.
+rust-version = "1.88"
 
 [profile.release]
 opt-level = 3

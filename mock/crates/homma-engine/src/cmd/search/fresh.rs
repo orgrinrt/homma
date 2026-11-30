@@ -84,7 +84,7 @@ pub fn list(
     }
     // FIXME(muisti_s_layer_lists_what_a_filter_keeps_across_indexes_newe): the lists are merged by
     // day here until the index crate's layer lists what a filter keeps across indexes.
-    listed.sort_by(|a, b| b.0.cmp(&a.0));
+    listed.sort_by_key(|(day, _)| std::cmp::Reverse(*day));
     let mut hits: Vec<HitOut> = listed.into_iter().map(|(_, h)| h).collect();
     if let Some(n) = limit {
         hits.truncate(n);
