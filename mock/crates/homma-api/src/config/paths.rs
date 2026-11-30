@@ -111,6 +111,22 @@ mod tests {
             w.paths.captures.as_path(),
             std::path::Path::new(".data/op-responses")
         );
+        assert_eq!(
+            w.paths.transcripts.as_path(),
+            std::path::Path::new(".transcripts")
+        );
+    }
+
+    #[test]
+    fn the_capture_s_copies_are_a_configured_path_refused_where_it_leaves() {
+        let toml = "content_repo = \"local\"\n\n[paths]\ntranscripts = \"kept/copies\"\n";
+        let w = Workspace::parse(toml).expect("a contained directory is fine");
+        assert_eq!(
+            w.paths.transcripts.as_path(),
+            std::path::Path::new("kept/copies")
+        );
+        let bad = "content_repo = \"local\"\n\n[paths]\ntranscripts = \"../elsewhere\"\n";
+        assert!(Workspace::parse(bad).is_err());
     }
 
     #[test]

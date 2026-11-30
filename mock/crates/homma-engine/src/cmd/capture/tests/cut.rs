@@ -13,7 +13,7 @@ use jiff::tz::TimeZone;
 use serde_json::json;
 
 use super::*;
-use crate::cmd::capture::cut::Recovered;
+use crate::cmd::capture::cut::{Dropped, Recovered};
 use crate::cmd::capture::transcript::{Event, Happened, read};
 use crate::cmd::capture::{Ask, make};
 
@@ -65,11 +65,24 @@ fn around(line: &str) -> String {
     )
 }
 
-fn refused(line: &str) -> String {
-    format!(
-        "{:#}",
-        events(&around(line)).expect_err("a line with nothing whole to read is refused")
-    )
+/// Line 2 is dropped whole and said by its number and bytes, the lines around
+/// it read; what the drop says.
+fn dropped(line: &str) -> String {
+    let t = read(&around(line)).expect("a line with nothing whole to read is dropped, not refused");
+    let got: Vec<&str> = t.events.iter().map(said).collect();
+    assert_eq!(got, ["first", "last"], "{line}");
+    assert!(t.recovered.is_empty(), "{line}");
+    assert_eq!(
+        t.dropped,
+        [Dropped {
+            line:  2,
+            bytes: line.len(),
+        }],
+        "{line}"
+    );
+    // The lines after it keep their places.
+    assert_eq!(t.line_of("c"), Some(2));
+    t.dropped[0].to_string()
 }
 
 #[test]
@@ -88,7 +101,7 @@ fn a_line_cut_short_then_whole_is_read_as_the_whole_line() {
 }
 
 #[test]
-fn a_line_with_no_whole_object_ending_it_is_still_refused_by_number() {
+fn a_line_with_no_whole_object_ending_it_is_dropped_and_said_by_number() {
     let tail = whole("b", T1, "x");
     let cases = [
         // Only the cut write, no line after it.
@@ -103,21 +116,27 @@ fn a_line_with_no_whole_object_ending_it_is_still_refused_by_number() {
         "not json".to_string(),
     ];
     for line in cases {
-        let err = refused(&line);
-        assert!(
-            err.contains("transcript line 2 is not JSON"),
-            "{line}: {err}"
+        let said = dropped(&line);
+        assert_eq!(
+            said,
+            format!(
+                "transcript line 2 is not JSON and no object ends it: dropped its {} bytes, and \
+                 what it held is not in the capture",
+                line.len()
+            )
         );
     }
+    // One byte is a byte.
+    assert!(dropped("x").contains("dropped its 1 byte,"));
 }
 
 #[test]
-fn two_whole_lines_run_together_are_refused_by_number() {
+fn two_whole_lines_run_together_are_dropped_and_said_by_number() {
     // Not a write that was cut: both are whole, and reading the second alone
-    // would drop a complete record.
+    // would drop a complete record without a word, so the line goes whole and
+    // the run says so.
     let line = format!("{}{}", whole("b", T1, "one"), whole("d", T1, "two"));
-    let err = refused(&line);
-    assert!(err.contains("transcript line 2 is not JSON"), "{err}");
+    dropped(&line);
     // The control: the same two lines, each on its own, are both read.
     let apart = format!(
         "{}\n{}\n{}\n{}\n",
@@ -211,7 +230,7 @@ fn every_recovered_line_is_reported_by_number_and_bytes() {
 }
 
 #[test]
-fn a_line_that_is_not_a_cut_write_is_refused_by_number() {
+fn a_line_that_is_not_a_cut_write_is_dropped_whole() {
     // A cut write is the start of an object, ended by the end of the input.
     // Each of these puts something else before the last whole object, and
     // reading only that object would drop what is before it.
@@ -244,20 +263,11 @@ fn a_line_that_is_not_a_cut_write_is_refused_by_number() {
             format!("{{ this is not json {one}"),
         ),
     ];
-    let read_anyway: Vec<&str> = cases
-        .iter()
-        .filter(|(_, line)| events(&around(line)).is_ok())
-        .map(|(name, _)| *name)
-        .collect();
-    assert!(
-        read_anyway.is_empty(),
-        "read when it should have been refused: {read_anyway:?}"
-    );
     for (name, line) in &cases {
-        let err = refused(line);
+        let said = dropped(line);
         assert!(
-            err.contains("transcript line 2 is not JSON"),
-            "{name}: {err}"
+            said.starts_with("transcript line 2 is not JSON"),
+            "{name}: {said}"
         );
     }
     // The control: a cut write before one whole line is still read.
