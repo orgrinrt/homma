@@ -154,3 +154,7 @@ pub fn write_version(root: &Path, member: &Member, version: &Version) -> std::io
     *item = toml_edit::Item::Value(value);
     std::fs::write(&path, doc.to_string())
 }
+
+#[cfg(test)]
+#[path = "workspace_primary_tests.rs"]
+mod primary_tests;
