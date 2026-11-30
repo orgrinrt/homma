@@ -276,7 +276,8 @@ fn runs_at_once_on_one_session_lose_no_line() {
             "line {n} lost: {copy}"
         );
     }
-    assert_eq!(names(&d), [".gitignore", "s.jsonl"]);
+    // No lock and no temporary file is left; the directory was there before.
+    assert_eq!(names(&d), ["s.jsonl"]);
 }
 
 #[test]

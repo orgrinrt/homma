@@ -51,6 +51,7 @@ impl fmt::Display for Recovered {
 pub struct Dropped {
     /// The line's number counted from 1, as the refusals count it.
     pub line:  usize,
+    /// How many bytes the line held, every one of them dropped.
     pub bytes: usize,
 }
 

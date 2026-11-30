@@ -11,14 +11,25 @@
 //! complete line of the live file the copy does not hold yet. What the live
 //! file lost is then read from the copy as if it had never been lost. The
 //! harness's file is never written.
+//!
+//! A run holds a lock beside the copy for as long as it uses it, so two runs
+//! on one session never write over each other, and keeps beside it the
+//! warnings it has said, so each is said once.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
-use super::cut;
+use crate::files::{self, Lock};
+
+/// How long a run waits for another run's lock on the same copy.
+pub const LOCK_WAIT: Duration = Duration::from_secs(60);
+
+/// The writer named when the lock is held.
+const WRITER: &str = "`homma capture` of this session";
 
 /// A transcript read through its copy.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,16 +46,11 @@ struct Id {
     uuid: Option<String>,
 }
 
-/// What makes two lines the same line: the `uuid` a line carries, read
-/// through a cut write to the object that ends it, and else its text.
+/// What makes two lines the same line: the `uuid` a line carries, and else
+/// its text. The harness never rewrites a line, so a line with no `uuid` it
+/// can read is the same line wherever its text is the same.
 fn key(line: &str) -> String {
-    let uuid = serde_json::from_str::<Id>(line)
-        .ok()
-        .and_then(|i| i.uuid)
-        .or_else(|| {
-            cut::ending(line).and_then(|e| e.object.get("uuid")?.as_str().map(str::to_string))
-        });
-    match uuid {
+    match serde_json::from_str::<Id>(line).ok().and_then(|i| i.uuid) {
         Some(u) => format!("uuid {u}"),
         None => format!("text {line}"),
     }
@@ -72,10 +78,8 @@ pub fn heal(copy: &str, live: &str) -> Healed {
         text.push_str(l);
         text.push('\n');
     }
-    let mut lacked = held.clone();
     for l in complete(live) {
-        let k = key(l);
-        match lacked.get_mut(&k) {
+        match held.get_mut(&key(l)) {
             Some(n) if *n > 0 => *n -= 1,
             _ => {
                 text.push_str(l);
@@ -85,7 +89,7 @@ pub fn heal(copy: &str, live: &str) -> Healed {
     }
     Healed {
         text,
-        restored: lacked.values().sum(),
+        restored: held.values().sum(),
     }
 }
 
@@ -94,23 +98,84 @@ pub fn path_of(dir: &Path, session: &str) -> PathBuf {
     dir.join(format!("{session}.jsonl"))
 }
 
-/// The copy of `session` in `dir`, brought current from `live` and written
-/// back when it moved: whole, to a file beside it, renamed over it, so a run
-/// that dies leaves the old copy.
-pub fn keep(dir: &Path, session: &str, live: &str) -> Result<Healed> {
-    let at = path_of(dir, session);
-    let copy = match std::fs::read_to_string(&at) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(e).with_context(|| format!("reading {}", at.display())),
-    };
-    let healed = heal(&copy, live);
-    if healed.text != copy {
-        std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
-        let next = dir.join(format!("{session}.jsonl.next"));
-        std::fs::write(&next, &healed.text)
-            .with_context(|| format!("writing {}", next.display()))?;
-        std::fs::rename(&next, &at).with_context(|| format!("writing {}", at.display()))?;
+/// One run's hold on the copy of one session: the lock, taken before the copy
+/// is read and released when this is dropped.
+#[derive(Debug)]
+pub struct Kept {
+    dir:     PathBuf,
+    session: String,
+    _lock:   Lock,
+}
+
+impl Kept {
+    /// Take the copy of `session` in `dir`, waiting up to `wait` for a run
+    /// holding it. A directory this makes gets a `.gitignore` of `*`, so no
+    /// repository it sits in commits the copies.
+    pub fn take(dir: &Path, session: &str, wait: Duration) -> Result<Self> {
+        if !dir.exists() {
+            std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
+            let ignore = dir.join(".gitignore");
+            std::fs::write(&ignore, "*\n")
+                .with_context(|| format!("writing {}", ignore.display()))?;
+        }
+        let lock = Lock::take(dir.join(format!("{session}.jsonl.lock")), wait, WRITER)?;
+        Ok(Self {
+            dir:     dir.to_path_buf(),
+            session: session.to_string(),
+            _lock:   lock,
+        })
     }
-    Ok(healed)
+
+    /// The copy brought current from `live`, written back when it moved.
+    pub fn heal(&self, live: &str) -> Result<Healed> {
+        let at = path_of(&self.dir, &self.session);
+        let copy = read_or_empty(&at)?;
+        let healed = heal(&copy, live);
+        if healed.text != copy {
+            files::write_atomic(
+                &self.dir,
+                &format!("{}.jsonl", self.session),
+                &at,
+                &healed.text,
+            )?;
+        }
+        Ok(healed)
+    }
+
+    /// The warnings of `these` not said before for this session, in their
+    /// order; they are noted as said.
+    pub fn unsaid(&self, these: Vec<String>) -> Result<Vec<String>> {
+        let name = format!("{}.said", self.session);
+        let at = self.dir.join(&name);
+        let before = read_or_empty(&at)?;
+        let said: HashSet<&str> = before.lines().collect();
+        // One line each, as they are kept.
+        let fresh: Vec<String> = these
+            .into_iter()
+            .map(|w| w.replace('\n', " "))
+            .filter(|w| !said.contains(w.as_str()))
+            .collect();
+        if !fresh.is_empty() {
+            let mut all = before.clone();
+            for w in &fresh {
+                all.push_str(w);
+                all.push('\n');
+            }
+            files::write_atomic(&self.dir, &name, &at, &all)?;
+        }
+        Ok(fresh)
+    }
+}
+
+fn read_or_empty(at: &Path) -> Result<String> {
+    match std::fs::read_to_string(at) {
+        Ok(t) => Ok(t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e).with_context(|| format!("reading {}", at.display())),
+    }
+}
+
+/// The copy of `session` in `dir` brought current from `live`, under its lock.
+pub fn keep(dir: &Path, session: &str, live: &str) -> Result<Healed> {
+    Kept::take(dir, session, LOCK_WAIT)?.heal(live)
 }

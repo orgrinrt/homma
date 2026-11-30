@@ -161,6 +161,14 @@ pub fn make(
     }))
 }
 
+/// Say on stderr the warnings of `these` this session's runs have not said.
+fn say(kept: &copy::Kept, these: Vec<String>) -> Result<()> {
+    for w in kept.unsaid(these)? {
+        eprintln!("warning: {w}");
+    }
+    Ok(())
+}
+
 /// One run. `denied` is where homma never writes, which the store is checked
 /// against before anything is written.
 pub fn run(
@@ -196,33 +204,33 @@ pub fn run(
         homma_api::AbsPath::new(std::path::absolute(&copies).unwrap_or_else(|_| copies.clone()))
             .map_err(|e| anyhow!("{e}"))?;
     denied.check(&kept, "the capture's copies of the transcripts")?;
+    // The copy is taken under its lock, held to the end of the run, and
+    // brought current before anything is decided from the transcript; it is
+    // what is read.
+    let kept = copy::Kept::take(&copies, &session, copy::LOCK_WAIT)?;
     let live =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
-    // The copy is brought current before anything is decided from the
-    // transcript, and it is what is read.
-    let healed = copy::keep(&copies, &session, &live)?;
+    let healed = kept.heal(&live)?;
+    let the_copy = copy::path_of(&copies, &session);
+    let mut warnings = Vec::new();
     if healed.restored > 0 {
         let lines = if healed.restored == 1 { "line" } else { "lines" };
-        eprintln!(
-            "warning: the transcript lacks {} {lines} its copy holds, at {}; read from the copy",
+        warnings.push(format!(
+            "the transcript lacks {} {lines} its copy holds, at {}; read from the copy",
             healed.restored,
-            copy::path_of(&copies, &session).display()
-        );
+            the_copy.display()
+        ));
     }
     let mut read = transcript::read(&healed.text)?;
-    // A line read as the object that ends it lost the bytes before it, and
-    // this is where that is said, before anything else can stop the run.
-    for r in &read.recovered {
-        eprintln!("warning: {r}");
-    }
-    // And a line with nothing to read, dropped whole.
-    for d in &read.dropped {
-        eprintln!("warning: {d}");
-    }
-    // And a tool result whose question is nowhere, read by its shape or not.
-    for u in &read.unasked {
-        eprintln!("warning: {u}");
-    }
+    // A line read as the object that ends it lost the bytes before it, a line
+    // with nothing to read was dropped whole, and a tool result's question is
+    // nowhere. Each is a line of the copy, named by the copy's path, and is
+    // said before anything else can stop the run.
+    let at_line = |w: String| format!("{}: {w}", the_copy.display());
+    warnings.extend(read.recovered.iter().map(|r| at_line(r.to_string())));
+    warnings.extend(read.dropped.iter().map(|d| at_line(d.to_string())));
+    warnings.extend(read.unasked.iter().map(|u| at_line(u.to_string())));
+    say(&kept, warnings)?;
     // What a tool typed into the terminal is the tool's, not the person's.
     read.events = typed::without(std::mem::take(&mut read.events), &typed::read(&path)?);
     let store::Scan {
@@ -232,11 +240,10 @@ pub fn run(
     // Captures of this session the cut file lacks the end of are passed over,
     // and a message the harness wrote twice across the cut can come out again.
     if passed > 0 {
-        eprintln!(
-            "warning: {passed} earlier capture(s) of this session end before the transcript's \
-             cut and were passed over; a message written twice across the cut may have been \
-             taken again"
-        );
+        say(&kept, vec![format!(
+            "{passed} earlier capture(s) of this session end before the transcript's cut and \
+             were passed over; a message written twice across the cut may have been taken again"
+        )])?;
     }
     let made = make(
         root,
