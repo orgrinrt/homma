@@ -1,0 +1,50 @@
+63d98a9 chore: lock src changelist 202611300518
+7afc05e docs: regenerate the design and api for the listing's cut line
+6dbbb7c fix: say a listing's cut beside the summary note and only for a listing
+a350261 chore: lock doc changelist 202611300515
+9dfa5c5 docs: design the cut line as a listing's beside the summary note
+ab2c1d5 docs: open the search presets second review round
+e49ba71 chore: close design round 202611300450
+750ea51 chore: lock src changelist 202611300451
+2540aa4 fix: drop `--fresh` and say search filters and cuts as given
+1fd0e98 chore: lock doc changelist 202611300450
+f924fad docs: design the search presets review fixes
+772f145 docs: open the search presets review round
+8a3a253 chore: close design round 202611300413
+be283fc chore: lock src changelist 202611300415
+c9e373b feat: compose `homma search` of presets and the index filters
+265c1c7 chore: lock doc changelist 202611300413
+e8cd15e docs: design search presets over the index crate's narrowing
+f638b47 docs: open the search presets round
+1699bf4 feat: read a virtual workspace primary off its dependency edges
+1d7608e chore: close design round 202611300328
+d4f9bf2 chore: lock src changelist 202611300328
+0af847a test: record the core suite's test history
+823f266 test: record the release area's test history
+dc4a91a feat: read a virtual workspace's primary off its dependency edges
+4ac84d8 test: plan a virtual workspace with no member named as the repo
+492657a chore: lock doc changelist 202611300328
+04f4f77 docs: read a virtual workspace's primary off its dependency edges
+c57eb96 docs: file the topic of a workspace with no member named as the repo
+3756cbf fix: clear every clippy finding the release gate refuses
+ff878ec chore: close design round 202611300020
+fe64060 chore: lock src changelist 202611300026
+4d71418 src: clear the clippy findings of the engine workspace
+f4be77c chore: lock doc changelist 202611300020
+e632b15 chore: lock doc changelist 202611300020
+e6c27ff chore: raise the engine workspace floor to 1.88
+bbea467 chore: move the renki pins to rc.5 and its contracts
+373afc2 chore: move the renki pins to rc.5 and its contracts
+adc1656 fix: read every registry row only at the tags that hold the crate
+d8b109d fix: read every registry row only at the tags that hold the crate
+afb3d6b chore: close design round 202611292150
+1a9cd62 chore: lock src changelist 202611292150
+eb05755 test: read a jsr or npm package beside a crate at every tag
+91cba68 chore: lock doc changelist 202611292150
+46be340 docs: open a round for a jsr or npm package beside a crate
+6b6c928 docs: record the first review of the registry rows at held tags
+1770666 chore: regenerate generated files after merge
+c9e7e48 Merge remote-tracking branch 'origin/dev' into work/homma-release-check-sandwiched
+775c050 chore: close design round 202611292118
+a1cede8 chore: lock src changelist 202611292119
+e23507d fix: read a package at the tags that hold it in every registry row
