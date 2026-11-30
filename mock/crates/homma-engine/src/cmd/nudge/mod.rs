@@ -17,7 +17,7 @@ use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use homma_api::{Nudge, Nudges, Strength};
+use homma_api::{Nudge, Nudges, StopShape, Strength};
 use regex::Regex;
 pub(crate) use wrapper::{NUDGES_PREFIX, install_wrappers};
 
@@ -261,7 +261,7 @@ fn decide(
                     if !why.is_empty() {
                         said.push_str(&format!(" {why}"));
                     }
-                    return Some(deny(&said));
+                    return Some(stop(row, event, &said));
                 }
             }
             log(
@@ -346,12 +346,12 @@ fn decide(
                     payload: call.payload.clone(),
                 });
                 log(ctx, &call.session, row.name(), "stopped", &bare, "");
-                return Some(deny(&stop_text(row, &out, &call.tool)));
+                return Some(stop(row, event, &stop_text(row, &out, &call.tool)));
             },
             Strength::Refuse => {
                 if let Some(out) = applies(ctx, row, call) {
                     log(ctx, &call.session, row.name(), "refused", &bare, "");
-                    return Some(deny(&joined(row.says(), &out)));
+                    return Some(stop(row, event, &joined(row.says(), &out)));
                 }
             },
         }
@@ -398,6 +398,9 @@ fn joined(says: &str, out: &str) -> String {
 fn stop_text(row: &Nudge, out: &str, tool: &str) -> String {
     let mut said = joined(row.says(), out);
     match row.answer() {
+        None if row.stop_shape() == Some(StopShape::Block) => {
+            said.push_str("\nTo end the turn all the same, end it again.");
+        },
         None => said.push_str("\nTo go on, make the same call again."),
         Some(marker) if tool == SHELL_TOOL => {
             said.push_str(&format!(
@@ -415,14 +418,25 @@ fn stop_text(row: &Nudge, out: &str, tool: &str) -> String {
     said
 }
 
-fn deny(reason: &str) -> String {
-    serde_json::json!({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    })
+/// The row's stop on `event`, in the shape the host reads there.
+fn stop(row: &Nudge, event: &str, reason: &str) -> String {
+    match row.stop_shape() {
+        Some(StopShape::Block) => {
+            serde_json::json!({
+                "decision": "block",
+                "reason": reason,
+            })
+        },
+        Some(StopShape::Deny) | None => {
+            serde_json::json!({
+                "hookSpecificOutput": {
+                    "hookEventName": event,
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": reason,
+                }
+            })
+        },
+    }
     .to_string()
 }
 

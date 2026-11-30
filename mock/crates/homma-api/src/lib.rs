@@ -35,7 +35,18 @@ pub mod version;
 pub mod workspace_name;
 
 pub use agent_hooks::{AGENT_EVENTS, AgentHook, AgentHooks, AgentTable, InvalidAgentHooks};
-pub use agent_nudges::{Fault, InvalidNudge, Nudge, NudgeRow, Nudges, Strength, Ttl};
+pub use agent_nudges::{
+    Fault,
+    InvalidNudge,
+    Nudge,
+    NudgeRow,
+    Nudges,
+    STOPPING_EVENTS,
+    StopShape,
+    StoppingEvent,
+    Strength,
+    Ttl,
+};
 pub use catalogue::{LeaseConfig, Office};
 pub use config::Workspace;
 pub use config::identity::{Identity, Role, Staffing};

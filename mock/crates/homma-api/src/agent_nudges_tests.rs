@@ -68,16 +68,65 @@ fn an_expression_that_does_not_compile_is_refused_by_its_key() {
 }
 
 #[test]
-fn a_stop_on_an_event_that_cannot_stop_a_call_is_refused() {
+fn a_stop_on_an_event_a_hook_cannot_stop_is_refused() {
     assert!(parse(&row("event = \"PreToolUse\"")).is_ok());
     let e = parse(&row("event = \"SessionStart\"")).unwrap_err();
     assert!(e.contains("SessionStart") && e.contains("inform"), "{e}");
-    let refuse =
-        "[[nudges]]\nname = \"r\"\nsays = \"no\"\nstrength = \"refuse\"\nevent = \"Stop\"\n";
-    assert!(parse(refuse).is_err());
+    // the call has run by then, so a block there stops nothing
+    let e = parse(&row("event = \"PostToolUse\"")).unwrap_err();
+    assert!(
+        e.contains("`PostToolUse`") && e.contains("`Stop`") && e.contains("`SubagentStop`"),
+        "{e}"
+    );
+    let refuse = |event: &str| {
+        format!(
+            "[[nudges]]\nname = \"r\"\nsays = \"no\"\nstrength = \"refuse\"\nevent = \"{event}\"\n"
+        )
+    };
+    assert!(parse(&refuse("PostToolUse")).is_err());
+    assert!(parse(&refuse("UserPromptSubmit")).is_err());
     let inform =
-        "[[nudges]]\nname = \"i\"\nsays = \"hi\"\nstrength = \"inform\"\nevent = \"Stop\"\n";
+        "[[nudges]]\nname = \"i\"\nsays = \"hi\"\nstrength = \"inform\"\nevent = \"PostToolUse\"\n";
     assert!(parse(inform).is_ok());
+}
+
+#[test]
+fn a_turn_s_end_can_be_stopped_and_is_written_as_the_host_s_block() {
+    for event in ["Stop", "SubagentStop"] {
+        let refuse = format!(
+            "[[nudges]]\nname = \"r\"\nsays = \"no\"\nstrength = \"refuse\"\nevent = \"{event}\"\n"
+        );
+        let table = parse(&refuse).unwrap();
+        let r = table.nudges.iter().next().unwrap();
+        assert_eq!(r.stop_shape(), Some(StopShape::Block), "{event}");
+        assert!(
+            parse(&row(&format!("event = \"{event}\""))).is_ok(),
+            "{event}"
+        );
+    }
+    let call = parse(&row("")).unwrap();
+    assert_eq!(
+        call.nudges.iter().next().unwrap().stop_shape(),
+        Some(StopShape::Deny)
+    );
+    let inform = "[[nudges]]\nname = \"i\"\nsays = \"hi\"\nstrength = \"inform\"\n";
+    assert_eq!(
+        parse(inform)
+            .unwrap()
+            .nudges
+            .iter()
+            .next()
+            .unwrap()
+            .stop_shape(),
+        None
+    );
+}
+
+#[test]
+fn an_answer_on_an_event_no_shell_call_reaches_is_refused() {
+    assert!(parse(&row("answer = \"done\"")).is_ok());
+    let e = parse(&row("event = \"Stop\"\nanswer = \"done\"")).unwrap_err();
+    assert!(e.contains("`Stop`") && e.contains("`PreToolUse`"), "{e}");
 }
 
 #[test]
