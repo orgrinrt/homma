@@ -690,14 +690,22 @@ file that lost lines reads as if it never had, those lines coming from the copy,
 and the run says on stderr how many lines it read from the copy that the live
 file lacks. Two runs on one session can overlap, a stop's and a compaction's,
 so a run holds a lock beside the copy, `<session>.jsonl.lock`, from before it
-reads the copy until it is done with it, created exclusively and retried for a
-bounded time before the run is refused, as `homma local set` holds its own;
-the copy is written whole to a temporary file of the run's own and renamed
-over, so a run that dies leaves the old copy and an overlapping one never
-writes an older merge over a newer. The lock and that write are one piece
-shared with `local set`. homma writes a `.gitignore` of `*` into the copies'
-directory when it makes it, so the copies, which hold every word of every
-session, are committed by no repository the directory sits in. Every warning
+reads the copy until it is done with it, retried for a bounded time before the
+run is refused, as `homma local set` holds its own; the copy is written whole
+to a temporary file of the run's own and renamed over, so a run that dies
+leaves the old copy and an overlapping one never writes an older merge over a
+newer. The lock and that write are one piece shared with `local set`, and the
+lock is the operating system's lock on the open file, which ends with the
+process that holds it however that process ends, so a run killed while it
+holds it leaves the file and no lock, and the next run takes it at once. The
+file is never removed, since a writer removing it could leave a waiter holding
+a lock on a file nobody else can see while a third makes a new one. Where a
+target has no such lock the run is refused saying so. homma makes the copies'
+directory whole under a temporary name beside it, with a `.gitignore` of `*`
+already in it, and renames it into place, so it never exists without it and
+the copies, which hold every word of every session, are committed by no
+repository the directory sits in; a directory homma did not make is left as
+it is. Every warning
 the run gives about the transcript, a line recovered, dropped or answering no
 question, lines read from the copy, captures passed over, is said once: the
 ones said are kept beside the copy as `<session>.said`, and a run says only the
@@ -1889,7 +1897,9 @@ writes one string under `instance` or under `tools.<name>` and nowhere else,
 keeps every comment around it, and refuses a result that would not parse, or that no longer loads where the text before it did. It
 exists so a hook can record what it learned without anybody editing the file,
 and a hook runs beside whatever else reads the file, so the read, edit and write
-happen under a lock file beside it, created exclusively and retried for a
+happen under a lock on a file beside it, the operating system's lock on the
+open file, which ends with the process holding it however it ends, so a `set`
+killed while it holds it blocks nobody after it; the lock is retried for a
 bounded time before `set` refuses, and the result goes to a temporary file in
 the same directory renamed over the original. A reader sees the old file or the
 new one and never a half, and two writers at once both land.
