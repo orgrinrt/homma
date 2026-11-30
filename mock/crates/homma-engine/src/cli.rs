@@ -77,35 +77,6 @@ pub enum OutputFormat {
     Json,
 }
 
-/// The arguments of `search` that let it go without words: a preset, or a filter.
-#[cfg(feature = "search")]
-const SEARCH_NARROWS: [&str; 9] = [
-    "preset", "fresh", "under", "class", "since", "until", "spoken", "phrase", "newest",
-];
-
-/// The preset `--fresh` takes.
-#[cfg(feature = "search")]
-pub const FRESH: &str = "fresh";
-
-/// The preset a search's `--preset` and `--fresh` name, and the `since` the days of `--fresh` give
-/// in place of the preset's: the last `days` counting today, so `days - 1` before it.
-#[cfg(feature = "search")]
-#[must_use]
-pub fn preset_of(
-    preset: Option<&str>,
-    fresh: Option<Option<std::num::NonZeroU32>>,
-) -> (Option<String>, Option<String>) {
-    match fresh {
-        Some(days) => {
-            (
-                Some(FRESH.to_string()),
-                days.map(|n| format!("{}d", n.get() - 1)),
-            )
-        },
-        None => (preset.map(str::to_string), None),
-    }
-}
-
 /// Top-level subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
@@ -405,26 +376,14 @@ pub enum Command {
     /// set of them: a table under `[search.presets]` in the manifest, or one homma ships. A flag
     /// beside a preset replaces the preset's field of its name, or adds it. With no words it lists
     /// what the filters keep, the last to change first, through the summarising pass where
-    /// `[summary]` is on. `--fresh [<days>]` is the shipped preset `fresh`, what changed in the last
-    /// three days counting today, or the last `<days>`.
+    /// `[summary]` is on. A search that asks no words, no preset and no filter is refused.
     #[cfg(feature = "search")]
     Search {
         /// The question, in words; optional with a preset or a filter, which then lists.
-        #[arg(required_unless_present_any = SEARCH_NARROWS)]
         words:     Vec<String>,
         /// Take the preset of this name: the manifest's `[search.presets.<name>]`, or a shipped one.
-        #[arg(long, value_name = "NAME", conflicts_with = "fresh")]
+        #[arg(long, value_name = "NAME")]
         preset:    Option<String>,
-        /// The preset `fresh`; with a number, at least one, over the last so many days counting
-        /// today. A number right after it is its days, so words go before it.
-        #[arg(
-            long,
-            num_args = 0..=1,
-            value_name = "DAYS",
-            conflicts_with = "since",
-            value_parser = clap::value_parser!(std::num::NonZeroU32)
-        )]
-        fresh:     Option<Option<std::num::NonZeroU32>>,
         /// Only paths opening with this prefix. Repeatable: any of them.
         #[arg(long, value_name = "PREFIX")]
         under:     Vec<String>,

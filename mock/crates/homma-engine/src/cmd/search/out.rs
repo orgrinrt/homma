@@ -71,9 +71,15 @@ pub struct SearchOut {
     /// The preset taken, where one was.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset:       Option<String>,
-    /// The filters applied, each `<field> <values>`, where any were.
+    /// The filters applied, each `<field>=<values>`, where any were.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub filters:      Vec<String>,
+    /// Whether it was a listing, as the index crate's question said.
+    #[serde(skip)]
+    pub listing:      bool,
+    /// The limit, where the hits reached it and so may have been cut there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut:          Option<usize>,
     pub hits:         Vec<HitOut>,
     pub indexes:      Vec<IndexOut>,
     /// The hits summarised, printed in their place, where `--summarise` asked and there is one.
@@ -104,8 +110,8 @@ impl SearchOut {
 
     /// Whether it is a listing, which asks no words.
     #[must_use]
-    pub fn lists(&self) -> bool {
-        self.question.trim().is_empty()
+    pub const fn lists(&self) -> bool {
+        self.listing
     }
 
     /// Its preset and filters as said in a sentence; empty where it has neither.
@@ -179,6 +185,17 @@ impl SearchOut {
             for c in &h.copies {
                 writeln!(out, "{:width$}      also {c}", "")?;
             }
+        }
+        if let Some(n) = self.cut {
+            let raise = if self.lists() {
+                "`--limit`, or `listing_limit` under `[search]`"
+            } else {
+                "`--limit`"
+            };
+            writeln!(
+                out,
+                "cut at the limit, {n}: more may be kept, so raise it with {raise}"
+            )?;
         }
         Ok(())
     }

@@ -166,7 +166,7 @@ fn a_listing_whose_every_index_is_refused_or_not_built_does_not_say_nothing_chan
     let text = render(&out);
     assert!(
         text.starts_with(
-            "no index could be asked for what the preset `fresh` (`newest`, `since 2d`) keeps"
+            "no index could be asked for what the preset `fresh` (`newest=true`, `since=2d`) keeps"
         ),
         "{text}"
     );
@@ -176,7 +176,7 @@ fn a_listing_whose_every_index_is_refused_or_not_built_does_not_say_nothing_chan
     assert!(one.indexes[0].answered);
     assert!(
         render(&one).starts_with(
-            "nothing any index holds is kept by the preset `fresh` (`newest`, `since 0d`)\n"
+            "nothing any index holds is kept by the preset `fresh` (`newest=true`, `since=0d`)\n"
         ),
         "{}",
         render(&one)

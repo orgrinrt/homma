@@ -14,7 +14,7 @@ use std::num::NonZeroUsize;
 
 use anyhow::{Result, anyhow};
 use homma_api::{Preset, SearchConfig};
-use muisti::layer::Narrowing;
+use muisti::layer::{Narrowing, Question};
 
 use super::QUESTION_LIMIT;
 
@@ -107,10 +107,17 @@ impl Asked {
         })
     }
 
-    /// Whether it asks no words, and so lists what its narrowing keeps.
+    /// Whether it asks no words, and so lists what its narrowing keeps: the index crate's
+    /// `Question::lists` of its words.
     #[must_use]
     pub fn lists(&self) -> bool {
-        self.words.trim().is_empty()
+        Question {
+            text:      &self.words,
+            limit:     0,
+            today:     0,
+            narrowing: &self.narrowing,
+        }
+        .lists()
     }
 
     /// The most hits it gives: `given`, or ten for a question and `listing` for a listing.
@@ -119,21 +126,29 @@ impl Asked {
         given.unwrap_or(if self.lists() { listing.get() } else { QUESTION_LIMIT })
     }
 
-    /// The fields applied as said: each `<field> <values>`, one set `true` by its name and one set
-    /// `false` left out.
+    /// The fields applied, each as the row handed to the index crate wrote it, `<field>=<values>`,
+    /// a list joined by commas.
     #[must_use]
     pub fn filters(&self) -> Vec<String> {
         self.fields
             .iter()
-            .filter_map(|(name, values)| {
-                match values.as_slice() {
-                    [v] if v == "false" => None,
-                    [v] if v == "true" => Some(name.clone()),
-                    _ => Some(format!("{name} {}", values.join(","))),
-                }
-            })
+            .map(|(name, values)| format!("{name}={}", values.join(",")))
             .collect()
     }
+}
+
+/// Check every preset `search` declares as a run taking it would: each value's TOML kind, and the
+/// row through the index crate's `Narrowing::from_row`, so a preset no run names is refused too.
+///
+/// # Errors
+/// The first declared preset refused, named, with why.
+pub fn check_declared(search: &SearchConfig) -> Result<()> {
+    for (name, row) in &search.presets {
+        let (_, fields) = row_of(name, row)?;
+        Narrowing::from_row(fields.iter().map(|(n, v)| (n.as_str(), v.clone())))
+            .map_err(|e| anyhow!("the preset `{name}` does not read: {e}"))?;
+    }
+    Ok(())
 }
 
 /// The preset and the filters of a search as said in a sentence: the preset by name and the

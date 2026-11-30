@@ -66,6 +66,7 @@ pub fn search_config(cfg: &Config, members: bool) -> Result<SearchConfig> {
         None => SearchConfig::default(),
     };
     read.members |= members;
+    super::preset::check_declared(&read)?;
     Ok(read)
 }
 

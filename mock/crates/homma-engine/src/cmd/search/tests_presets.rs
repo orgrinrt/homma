@@ -5,9 +5,10 @@ use clap::CommandFactory;
 use homma_api::SearchConfig;
 use homma_api::config::tables::LISTING_LIMIT;
 use muisti::layer::Narrowing;
+use muisti::repo::DocClass;
 
 use super::discover::Place;
-use super::tests_fresh::{NOW, at, built, fresh, paths, planted, repository};
+use super::tests_fresh::{NOW, at, built, built_as, fresh, paths, planted, repository};
 use super::*;
 
 /// The `[search]` table `text` declares.
@@ -61,7 +62,7 @@ fn a_declared_preset_row_is_read_and_applied_as_a_listing() {
     let table = search("[presets.notes]\nunder = [\"docs/\"]\nnewest = true\n");
     let asked = compose(&[], Some("notes"), &table, Vec::new()).unwrap();
     assert!(asked.lists());
-    assert_eq!(asked.filters(), vec!["newest", "under docs/"]);
+    assert_eq!(asked.filters(), vec!["newest=true", "under=docs/"]);
     let out = run_over(&places, &asked);
     let files: Vec<&str> = paths(&out)
         .into_iter()
@@ -128,22 +129,7 @@ fn a_flag_replaces_a_presets_field_and_adds_one_it_lacks() {
         ("since".to_string(), texts(&["29d"])),
     ]);
     assert!(paths(&run_over(&places, &wide)).contains(&"old.md"));
-    // A field the preset lacks is added beside its own.
-    let human = compose(&[], Some("fresh"), &table, vec![(
-        "class",
-        texts(&["human"]),
-    )])
-    .unwrap();
-    assert_eq!(human.filters(), vec!["newest", "since 2d", "class human"]);
-    // THE CONTROL: the planted files are research, so no human writing is kept.
-    let out = run_over(&places, &human);
-    assert!(
-        out.hits.iter().all(|h| h.class.as_deref() == Some("human")),
-        "{:?}",
-        paths(&out)
-    );
-    assert!(!paths(&out).contains(&"new.md"), "{:?}", paths(&out));
-    // A flag set false takes the preset's flag off, and is not said.
+    // A flag set false takes the preset's flag off, and is said as given.
     let unordered = compose(&[], Some("fresh"), &table, vec![(
         "newest",
         texts(&["false"]),
@@ -151,7 +137,48 @@ fn a_flag_replaces_a_presets_field_and_adds_one_it_lacks() {
     .unwrap();
     assert!(!unordered.narrowing.newest());
     assert!(bare.narrowing.newest());
-    assert_eq!(unordered.filters(), vec!["since 2d"]);
+    assert_eq!(unordered.filters(), vec!["newest=false", "since=2d"]);
+}
+
+#[test]
+fn a_class_flag_added_to_a_preset_keeps_that_class_and_leaves_out_the_rest() {
+    let t = tempfile::tempdir().unwrap();
+    // One repository indexed as research, one as human writing, both changed yesterday.
+    let research = planted(t.path(), "r");
+    let dir = t.path().join("h");
+    repository(&dir, &[(
+        "said.md",
+        "# Said\n\nwritten by a person yesterday\n",
+        "2026-11-21T10:00:00Z",
+    )]);
+    let human = Place::at("h".to_string(), built_as(&dir, DocClass::Human));
+    let places = vec![research, human];
+    let asked = compose(&[], Some("fresh"), &SearchConfig::default(), vec![(
+        "class",
+        texts(&["human"]),
+    )])
+    .unwrap();
+    assert_eq!(asked.filters(), vec![
+        "newest=true",
+        "since=2d",
+        "class=human"
+    ]);
+    let out = run_over(&places, &asked);
+    assert!(paths(&out).contains(&"said.md"), "{:?}", paths(&out));
+    assert!(
+        out.hits.iter().all(|h| h.class.as_deref() == Some("human")),
+        "{:?}",
+        paths(&out)
+    );
+    // THE CONTROL: the research file of the same day is left out, and is there without the flag.
+    assert!(!paths(&out).contains(&"new.md"), "{:?}", paths(&out));
+    let bare = compose(&[], Some("fresh"), &SearchConfig::default(), Vec::new()).unwrap();
+    let all = run_over(&places, &bare);
+    assert!(
+        paths(&all).contains(&"new.md") && paths(&all).contains(&"said.md"),
+        "{:?}",
+        paths(&all)
+    );
 }
 
 #[test]
@@ -195,7 +222,7 @@ fn crates_words(e: &anyhow::Error) -> String {
 #[test]
 fn every_refusal_of_the_crate_surfaces_with_its_field_and_value_from_a_row_and_a_flag_alike() {
     // A field, its row as TOML, the values a flag gives, and the words the refusal must hold.
-    let cases: [(&str, &str, Vec<String>, &[&str]); 7] = [
+    let cases: [(&str, &str, Vec<String>, &[&str]); 11] = [
         ("colour", "\"red\"", texts(&["red"]), &["colour"]),
         ("class", "[\"nope\"]", texts(&["nope"]), &["class", "nope"]),
         ("since", "\"yesterday\"", texts(&["yesterday"]), &[
@@ -209,6 +236,16 @@ fn every_refusal_of_the_crate_surfaces_with_its_field_and_value_from_a_row_and_a
         ]),
         ("under", "[]", Vec::new(), &["under"]),
         ("under", "[\"\"]", texts(&[""]), &["under"]),
+        ("spoken", "\"maybe\"", texts(&["maybe"]), &[
+            "spoken", "maybe",
+        ]),
+        ("phrase", "\"maybe\"", texts(&["maybe"]), &[
+            "phrase", "maybe",
+        ]),
+        ("until", "\"soon\"", texts(&["soon"]), &["soon"]),
+        ("since", "[\"2d\", \"3d\"]", texts(&["2d", "3d"]), &[
+            "since", "2",
+        ]),
     ];
     for (field, row, flag, words) in cases {
         let table = search(&format!("[presets.p]\n{field} = {row}\n"));
@@ -225,7 +262,7 @@ fn every_refusal_of_the_crate_surfaces_with_its_field_and_value_from_a_row_and_a
     // THE CONTROL: the same fields with good values compose.
     let table = search(
         "[presets.p]\nclass = [\"human\"]\nsince = \"3d\"\nuntil = \"2026-02-28\"\nnewest = \
-         \"true\"\nunder = [\"docs/\"]\n",
+         \"true\"\nunder = [\"docs/\"]\nspoken = false\nphrase = \"true\"\n",
     );
     assert!(compose(&[], Some("p"), &table, Vec::new()).is_ok());
 }
@@ -246,7 +283,7 @@ fn a_value_with_no_text_is_refused_naming_the_preset_the_field_and_the_value() {
     // THE CONTROL: a boolean and a list of text have their text.
     let table = search("[presets.p]\nnewest = true\nclass = [\"human\", \"canon\"]\n");
     let asked = compose(&[], Some("p"), &table, Vec::new()).unwrap();
-    assert_eq!(asked.filters(), vec!["class human,canon", "newest"]);
+    assert_eq!(asked.filters(), vec!["class=human,canon", "newest=true"]);
 }
 
 #[test]
@@ -271,6 +308,12 @@ fn a_search_with_no_words_no_preset_and_no_filter_is_refused() {
     assert!(compose(&["w"], None, &table, Vec::new()).is_ok());
     assert!(compose(&[], Some("fresh"), &table, Vec::new()).is_ok());
     assert!(compose(&[], None, &table, vec![("newest", texts(&["true"]))]).is_ok());
+    // The argument parser lets a bare search through; the refusal is the composition's.
+    let bare = <crate::cli::Cli as clap::Parser>::try_parse_from(["homma-engine", "search"]);
+    assert!(matches!(
+        bare.unwrap().command,
+        crate::cli::Command::Search { ref words, preset: None, .. } if words.is_empty()
+    ));
 }
 
 #[test]
@@ -278,15 +321,13 @@ fn the_shipped_fresh_is_the_listing_of_the_last_three_days() {
     let t = tempfile::tempdir().unwrap();
     let places = vec![planted(t.path(), "r")];
     let shipped = compose(&[], Some("fresh"), &SearchConfig::default(), Vec::new()).unwrap();
-    // Bare, it is what `--fresh 3` asks: since two days before today, newest first.
-    assert_eq!(shipped.narrowing, fresh(3).narrowing);
+    // Since two days before today, newest first.
     assert_eq!(
         shipped.narrowing,
         Narrowing::from_row([("newest", vec!["true"]), ("since", vec!["2d"])]).unwrap()
     );
     assert!(shipped.only.is_empty());
     let out = run_over(&places, &shipped);
-    assert_eq!(paths(&out), paths(&run_over(&places, &fresh(3))));
     assert!(paths(&out).contains(&"new.md"));
     // THE CONTROL: a window of one day, today alone, does not reach yesterday.
     assert!(!paths(&run_over(&places, &fresh(1))).contains(&"new.md"));
@@ -314,10 +355,19 @@ fn the_search_takes_every_field_of_the_crate_as_a_flag_and_no_other() {
     for field in Narrowing::FIELDS {
         assert!(longs.contains(&field), "no flag for `{field}`: {longs:?}");
     }
-    // THE CONTROL: the preset's own key is `--in`, which is no field of the crate.
-    assert!(longs.contains(&"in"));
-    assert!(!Narrowing::FIELDS.contains(&"in"));
-    assert!(!Narrowing::FIELDS.contains(&"preset"));
+    // And no other: every flag but the search's own is a field of the crate.
+    let own = ["in", "preset", "members", "limit", "summarise", "help"];
+    let others: Vec<&str> = longs
+        .iter()
+        .copied()
+        .filter(|l| !own.contains(l) && !Narrowing::FIELDS.contains(l))
+        .collect();
+    assert!(others.is_empty(), "{others:?}");
+    // THE CONTROL: the search's own flags are there, and none is a field.
+    for o in own.iter().filter(|o| **o != "help") {
+        assert!(longs.contains(o), "{o}: {longs:?}");
+        assert!(!Narrowing::FIELDS.contains(o));
+    }
 }
 
 #[test]
@@ -352,4 +402,27 @@ fn a_flag_parsed_bare_is_true_and_takes_a_value_only_after_an_equals() {
         parse(&["word"]),
         crate::cli::Command::Search { spoken: None, newest: None, ref class, .. } if class.is_empty()
     ));
+}
+
+#[test]
+fn a_declared_preset_no_run_takes_is_checked_when_the_table_is_read() {
+    let cfg = |row: &str| {
+        homma_core::Config::parse(&format!(
+            "[workspace]\nname = \"w\"\n[search.presets.unused]\n{row}\n"
+        ))
+        .unwrap()
+    };
+    // A misspelled field, refused by the index crate, names the preset though no run takes it.
+    let e = discover::search_config(&cfg("undr = [\"docs/\"]"), false)
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("`unused`") && e.contains("undr"), "{e}");
+    // A value of no text, refused by homma, the same.
+    let e = discover::search_config(&cfg("since = 3"), false)
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("`unused`") && e.contains("`since`"), "{e}");
+    // THE CONTROL: a row that reads is taken, and the table with it.
+    let read = discover::search_config(&cfg("under = [\"docs/\"]"), false).unwrap();
+    assert!(read.presets.contains_key("unused"));
 }

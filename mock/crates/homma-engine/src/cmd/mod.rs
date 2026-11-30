@@ -480,7 +480,6 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         Command::Search {
             words,
             preset,
-            fresh,
             under,
             class,
             since,
@@ -496,12 +495,11 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             let cfg = load_config(&cli)?;
             let root = tools::root(&config_path(&cli));
             let settings = search::discover::search_config(&cfg, *members)?;
-            let (preset, days) = crate::cli::preset_of(preset.as_deref(), *fresh);
             let one = |v: &Option<String>| v.iter().cloned().collect::<Vec<_>>();
             let flags = [
                 ("under", under.clone()),
                 ("class", class.clone()),
-                ("since", one(since).into_iter().chain(days).collect()),
+                ("since", one(since)),
                 ("until", one(until)),
                 ("spoken", one(spoken)),
                 ("phrase", one(phrase)),
