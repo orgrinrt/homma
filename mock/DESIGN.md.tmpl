@@ -527,26 +527,28 @@ never both kept, since the crate keeps the narrower of two windows, which would
 read a wider window given by a flag as no change.
 
 Words are optional where a preset or a field flag is given, and required
-otherwise. Whether a search lists is the crate's `Question::lists`. With words the narrowing narrows the question. With none the search
-is a listing: the crate's layer lists what the narrowing keeps across the
-indexes, each listed by the index's own means, folded by content hash and merged
-by the day each last changed, latest first and undated last, ties in the order
-the places came in and then each index's own. A repository index lists its files
-and its commits, each commit under `.git/<hash>` at its subject; a corpus lists
-its documents by the days they carry, and one asked under a `class` or `spoken`
-it cannot keep says so on its line, in the crate's words. Each place is found,
-opened and brought current as for a question, by the same code, with the same
-line; a listed place's line reads `listed by the days they changed` where a
-question's reads `asked by words`. Nothing here reads git or a file; what changed
-is what the indexes hold.
+otherwise. Whether a search lists is the crate's `Question::lists`. With
+words the narrowing narrows the question. With none the search is a listing:
+the crate's layer lists what the narrowing keeps across the indexes, each
+listed by the index's own means, folded by content hash and merged by the
+day each last changed, latest first and undated last, ties in the order the
+places came in and then each index's own. A repository index lists its files
+and its commits, each commit under `.git/<hash>` at its subject; a corpus
+lists its documents by the days they carry, and one asked under a `class`
+or `spoken` it cannot keep says so on its line, in the crate's words. Each
+place is found, opened and brought current as for a question, by the same
+code, with the same line; a listed place's line reads `listed by the days
+they changed` where a question's reads `asked by words`. Nothing here reads
+git or a file; what changed is what the indexes hold.
 
 The layer gathers at most the search's limit of each index and holds that many
 ahead, so the limit is always a number: `--limit` where given, ten for a
 question and `listing_limit` under `[search]`, a thousand unless set, for a
-listing. A search that gives exactly its limit of hits may have been cut, so a
-line after the hits says it was cut at that limit and is raised by `--limit` or
-by `listing_limit` under `[search]`; the JSON carries the limit as `cut`, present
-only then.
+listing. A listing that gives exactly its limit of hits may have been cut, so a
+line after the summary or the hits, beside the summary's note, says it was cut at
+that limit and is raised by `--limit` or by `listing_limit` under `[search]`; the
+JSON carries the limit as `cut`, present only then. A question at its limit says
+nothing of a cut.
 
 A listing's hit carries its place, path, class, the last day it changed as a
 date, its age (`today`, `1 day ago`, `<n> days ago`) and its title or first line;
