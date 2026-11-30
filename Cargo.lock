@@ -2196,9 +2196,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "renki"
-version = "0.0.5-rc.5"
+version = "0.0.5-rc.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6f0b44820a92dd16bd4e83189b17d8ecf4b41c0c8a457b9924fafd99c6fcb1c0"
+checksum = "eab82cae66488f23cdf8e611997f5c691d0a57467bb50affe0fb85b329521ee5"
 dependencies = [
  "notko",
  "renki-config",
