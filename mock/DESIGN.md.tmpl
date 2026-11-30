@@ -1479,19 +1479,42 @@ says the nudge applies, and what it printed is said after `says`; exit 1 says it
 does not; anything else, or a program that cannot be run, lets the call pass in
 silence, and the log says why.
 
-`strength` says what the row does. `inform` adds the text to the agent's context
-and lets the call go on, and says it again in that session only once `ttl` has
-passed since it was last said: this is a reminder. `once` stops the call with the
+`strength` says what the row does. `inform` adds the text to the agent's context,
+or on a turn's end says it to the person, and lets the call go on, and says it
+again in that session only once `ttl` has passed since it was last said: this
+is a reminder. `once` stops the call with the
 text and the way to answer, and lets it through on the answer. `refuse` stops
-it every time. Only `PreToolUse` can stop a call, so a `once` or `refuse` row on
-any other event refuses the manifest. `ttl` is whole seconds, minutes or hours,
-`90s`, `30m` or `2h`, one hour where it is absent; for `once` it is how long a
+it every time. A row stops only on an event the host lets a hook stop, and
+answers in the shape the host reads for that event: `PreToolUse`, where the
+call does not run, with the deny in `hookSpecificOutput`; `Stop` and
+`SubagentStop`, where the agent does not end its turn but goes on with the text
+as what to do, with a top-level `decision` of `block` and the text as its
+`reason`. A `once` or `refuse` row on any other event refuses the manifest,
+naming the events that can stop. `PostToolUse` is not one of them: its call has
+already run, and a block there only sets the text beside the result, which an
+`inform` row does. The events and their shapes are one table, `STOPPING_EVENTS`
+in `homma-api`, and the engine writes a stop from it, knowing no row. `ttl` is
+whole seconds, minutes or hours, `90s`, `30m` or `2h`, one hour where it is
+absent; for `once` it is how long a
 stop waits for its answer and how long a taken answer lets the call pass. A key
 the row does not know refuses the manifest, as every other table does.
 
 The text a row's `matches` reads is the call's: the command of a shell call, the
 input of any other tool written as JSON, and for an event with no tool, such as
 `UserPromptSubmit`, the payload's `prompt`.
+
+The ends of a turn, `Stop` and `SubagentStop`, carry no call: their payload has
+no tool and no text, so `tools` and `matches` are read only on events that
+carry a call, and either on a row of a turn's end refuses the manifest as a key
+its event never reads. The ends of a turn are one table, `TURN_ENDS` in
+`homma-api`. On a turn's end the agent has finished, and the host keeps the
+turn going for anything put before the agent there, added context as much as a
+block. So what the verb says there without stopping, an `inform` row's text or
+a notice that the rows did not run, is a top-level `systemMessage`, said to the
+person and never holding the turn; everywhere else it is added context. The
+host's `stop_hook_active` is not read: a turn ended again within a `once` row's
+`ttl` passes whether the flag is set or not, and one ended once that `ttl` has
+lapsed is stopped again.
 
 `brief = true` makes an `inform` row say, after its `says`, the brief of that
 text, as `homma what --brief` gives it under its name. Such a row is due as any
@@ -1515,13 +1538,19 @@ brief    = true
 ```
 
 A `once` row without `answer` is answered by the same call made again within
-`ttl`. With one, the agent answers with a shell call whose command carries the
-marker followed by its reason, `: searched-first the search found no symbol of
-that name`. Where `evidence` is set, that program is run first, handed the
-stopped call's payload on stdin and the reason in `HOMMA_NUDGE_REASON`; exit 0
-takes the answer, and what the program printed then is kept with the answer in the
-log, after the agent's reason; anything else keeps the stop, saying what it printed. The
-marker counts in two shapes only. A command that is the stopped one exactly,
+`ttl`; on `Stop` or `SubagentStop` that is the turn ended again, and the stop
+says so where a call's stop says to make the call again. A `refuse` row on
+`Stop` holds the turn for as long as its `when` says it applies; the host's own
+cap on holds in a row bounds it, and the record does not count them. Only a
+`PreToolUse` row reads `answer`, since the answer is a shell call and shell
+calls reach that event's rows alone, so `answer` on a row of any other event
+refuses the manifest. With one, the agent answers with a shell call whose
+command carries the marker followed by its reason, `: searched-first the
+search found no symbol of that name`. Where `evidence` is set, that program is
+run first, handed the stopped call's payload on stdin and the reason in
+`HOMMA_NUDGE_REASON`; exit 0 takes the answer, and what the program printed
+then is kept with the answer in the log, after the agent's reason; anything
+else keeps the stop, saying what it printed. The marker counts in two shapes only. A command that is the stopped one exactly,
 followed on its last line by `# <marker> <why>` and nothing after, is the answer
 and the stopped call at once, and passes. A command that is `: <marker> <why>`
 and nothing else, one line with no `;`, `&`, `|`, `<`, `>`, `$(` or backtick in
@@ -1541,7 +1570,7 @@ its text.
 and the rows for that event, finds those whose `tools` and `matches` take the
 call, and runs `when` of each that has one. Where nothing applies it prints
 nothing and exits 0. Where a `once` or `refuse` row applies, the first in the
-order written stops the call with the host's deny, naming for `once` the line
+order written stops the call in the event's shape, naming for `once` the line
 that answers it. Otherwise every `inform` row that applies and is due is said,
 in the order written, as one notice. A stop says no reminder, since the call
 does not run and the reminder is still due on the next one. The verb never

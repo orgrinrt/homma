@@ -16,8 +16,60 @@ use crate::agent_hooks::{AGENT_EVENTS, AgentHook, EVERY_TOOL, InvalidAgentHooks}
 mod screen;
 use screen::MATCHES;
 
-/// The only event a call can be stopped on.
-pub const STOPPING_EVENT: &str = "PreToolUse";
+/// The event a row runs on where it names none: a tool call, before it runs.
+pub const CALL_EVENT: &str = "PreToolUse";
+
+/// How the host reads a hook's stop on an event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopShape {
+    /// `hookSpecificOutput.permissionDecision` set to `deny`: the call does not run.
+    Deny,
+    /// A top-level `decision` of `block` with a `reason`: the agent does not end
+    /// its turn, and goes on with the reason as what to do.
+    Block,
+}
+
+/// One event a hook can stop, and the shape its stop is written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoppingEvent {
+    pub event: &'static str,
+    pub shape: StopShape,
+}
+
+/// Every event a row may stop on. `PostToolUse` is not one: its call has run,
+/// and a block there only sets the text beside the result.
+pub const STOPPING_EVENTS: &[StoppingEvent] = &[
+    StoppingEvent {
+        event: CALL_EVENT,
+        shape: StopShape::Deny,
+    },
+    StoppingEvent {
+        event: "Stop",
+        shape: StopShape::Block,
+    },
+    StoppingEvent {
+        event: "SubagentStop",
+        shape: StopShape::Block,
+    },
+];
+
+/// The events that end a turn. They carry no call, so a row there reads no
+/// `tools` or `matches`, and the host keeps the turn going for anything put
+/// before the agent there, so what informs there is said to the person.
+pub const TURN_ENDS: &[&str] = &["Stop", "SubagentStop"];
+
+/// Whether `event` ends a turn.
+pub fn ends_turn(event: &str) -> bool {
+    TURN_ENDS.contains(&event)
+}
+
+/// The shape a stop on `event` is written in, or none where a hook cannot stop it.
+pub fn stop_shape(event: &str) -> Option<StopShape> {
+    STOPPING_EVENTS
+        .iter()
+        .find(|s| s.event == event)
+        .map(|s| s.shape)
+}
 
 /// What a row does when it applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -106,6 +158,7 @@ pub struct NudgeRow {
 pub struct Nudge {
     row:     NudgeRow,
     event:   String,
+    stop:    Option<StopShape>,
     tools:   Option<Regex>,
     matches: Option<Regex>,
     ttl:     Ttl,
@@ -128,15 +181,24 @@ impl Nudge {
         {
             return Err(InvalidNudge::Name(name));
         }
-        let event = row
-            .event
-            .clone()
-            .unwrap_or_else(|| STOPPING_EVENT.to_string());
+        let event = row.event.clone().unwrap_or_else(|| CALL_EVENT.to_string());
         if !AGENT_EVENTS.contains(&event.as_str()) {
             return Err(fault(Fault::Event(event)));
         }
-        if row.strength.stops() && event != STOPPING_EVENT {
-            return Err(fault(Fault::CannotStop(event)));
+        let stop = match (row.strength.stops(), stop_shape(&event)) {
+            (false, _) => None,
+            (true, Some(shape)) => Some(shape),
+            (true, None) => return Err(fault(Fault::CannotStop(event))),
+        };
+        if row.answer.is_some() && event != CALL_EVENT {
+            return Err(fault(Fault::NoAnswer(event)));
+        }
+        if ends_turn(&event) {
+            for (key, set) in [("tools", &row.tools), ("matches", &row.matches)] {
+                if set.is_some() {
+                    return Err(fault(Fault::Unread(key)));
+                }
+            }
         }
         let tools = match row.tools.as_deref().map(str::trim) {
             None | Some("") | Some(EVERY_TOOL) => None,
@@ -187,6 +249,7 @@ impl Nudge {
         Ok(Nudge {
             row,
             event,
+            stop,
             tools,
             matches,
             ttl,
@@ -200,6 +263,11 @@ impl Nudge {
     /// The host event the row runs on.
     pub fn event(&self) -> &str {
         &self.event
+    }
+
+    /// The shape the row's stop is written in, for a row that stops.
+    pub const fn stop_shape(&self) -> Option<StopShape> {
+        self.stop
     }
 
     /// The row's tools as the host's matcher, every tool where it names none.
@@ -360,15 +428,17 @@ impl<'de> serde::Deserialize<'de> for Nudges {
 pub enum Fault {
     /// `event` names no host event.
     Event(String),
-    /// A stopping strength on an event that cannot stop a call.
+    /// A stopping strength on an event a hook cannot stop.
     CannotStop(String),
+    /// An `answer` on an event no shell call reaches.
+    NoAnswer(String),
     /// `tools` or `matches` is not a regular expression.
     Expression(&'static str, String),
     /// `when` or `evidence` is not a path under the workspace.
     Program(&'static str, InvalidAgentHooks),
     /// `says` is blank.
     Silent,
-    /// A key the row's strength never reads.
+    /// A key the row's strength or event never reads.
     Unread(&'static str),
     /// `answer` is blank or carries whitespace.
     Answer(String),
@@ -414,10 +484,23 @@ impl fmt::Display for InvalidNudge {
                 match what {
                     Fault::Event(e) => write!(f, "runs on `{e}`, which the host has no hook for"),
                     Fault::CannotStop(e) => {
+                        let can: Vec<String> = STOPPING_EVENTS
+                            .iter()
+                            .map(|s| format!("`{}`", s.event))
+                            .collect();
                         write!(
                             f,
-                            "stops a call on `{e}`, and only `{STOPPING_EVENT}` can stop one; \
-                             make it `inform` or move it to `{STOPPING_EVENT}`"
+                            "stops on `{e}`, which a hook cannot stop; only {} can be stopped, so \
+                             make it `inform` or move it to one of those",
+                            can.join(", ")
+                        )
+                    },
+                    Fault::NoAnswer(e) => {
+                        write!(
+                            f,
+                            "is answered on `{e}`, and an answer is a shell call, which reaches \
+                             the rows of `{CALL_EVENT}` alone; leave `answer` out, and the row is \
+                             answered by the same thing made again"
                         )
                     },
                     Fault::Expression(key, e) => {
@@ -428,9 +511,15 @@ impl fmt::Display for InvalidNudge {
                     Fault::Unread(key) => {
                         write!(
                             f,
-                            "sets `{key}`, which nothing reads for its strength: `answer` is for \
-                             `once`, `evidence` for a row with an `answer`, and `brief` for \
-                             `inform`"
+                            "sets `{key}`, which nothing reads for its strength or event: `answer` \
+                             is for `once`, `evidence` for a row with an `answer`, `brief` for \
+                             `inform`, and `tools` and `matches` for an event that carries a \
+                             call, which {} do not",
+                            TURN_ENDS
+                                .iter()
+                                .map(|e| format!("`{e}`"))
+                                .collect::<Vec<_>>()
+                                .join(" and ")
                         )
                     },
                     Fault::Answer(a) => {
