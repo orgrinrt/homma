@@ -333,8 +333,11 @@ under the member's own git directory, named by the member's directory. Members
 are opened only where `members = true`, or for one run with `--members`, since a
 member clone is not the content repository's and asking it is the workspace's
 choice; the keys sit under `[search]` in the manifest, as `SearchConfig`.
-`--in <name>` asks only the indexes
-named, `--limit` bounds the hits, and an index absent, unreadable or of another
+`--in <name>` asks only the indexes named, and naming a member is asking for it,
+so a member `in` names is asked whether or not `members` is set, and no other
+member is. A name no index carries is refused with the names of every index,
+the members' among them whether or not `members` is set. `--limit` bounds the
+hits, and an index absent, unreadable or of another
 version is a line saying so under an answer from the rest. homma is built
 against the index crate's trunk, so a file a current build of the crate wrote is
 one homma reads; a file cut by a newer chunker than homma's is refused by the
@@ -478,7 +481,8 @@ refuses a run that asks no words, no preset and no filter.
 
 A preset is a named composition of these, a table of the manifest under
 `[search.presets]`, keyed by its name, with any of the fields and `in`, a list
-of the index names `--in` takes:
+of the index names `--in` takes, a member's among them, which a preset asks
+without `members` set:
 
 ```toml
 [search.presets.notes]
