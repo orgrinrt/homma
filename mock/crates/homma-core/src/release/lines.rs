@@ -58,7 +58,7 @@ pub fn dir_of(manifest: &str) -> &str {
 pub fn own(root: &Path) -> Result<Vec<Member>, Unread> {
     let mut out = Vec::new();
     for (name, manifest) in packages::members(root) {
-        if declaration(root, dir_of(&manifest))?.shared_version == Some(false) {
+        if declaration(root, dir_of(&manifest))?.is_own() {
             out.push(Member {
                 name,
                 manifest,
@@ -81,9 +81,26 @@ pub const SHARED_VERSION: &str = "shared-version";
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct Declaration {
     #[serde(rename = "shared-version")]
-    pub shared_version: Option<bool>,
+    pub shared_version: Option<SharedVersion>,
     #[serde(rename = "version-lines")]
     pub version_lines:  Option<Vec<version_lines::Entry>>,
+}
+
+impl Declaration {
+    /// Whether it puts its member on a line of its own: `shared-version =
+    /// false`, and nothing else.
+    pub fn is_own(&self) -> bool {
+        self.shared_version == Some(SharedVersion::Flag(false))
+    }
+}
+
+/// `SHARED_VERSION` as cargo-release takes it: a bool, or the name of a group
+/// of packages sharing one version, which here is the repo's line.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum SharedVersion {
+    Flag(bool),
+    Group(String),
 }
 
 /// A `DECLARATION` that could not be read, or does not read as one.

@@ -121,6 +121,19 @@ fn a_member_is_on_its_own_line_only_where_its_release_toml_says_shared_version_f
 }
 
 #[test]
+fn a_member_naming_a_shared_version_group_reads_as_shared_and_the_plan_goes_through() {
+    // Mutation: `shared-version` read as a bool alone, so a group's name fails the read and refuses every plan.
+    let r = Repo::new();
+    r.write("t-p/release.toml", "shared-version = \"g\"\n");
+    r.commit("chore: put t-p in a group");
+    r.git(&["push", "--quiet", "origin", "dev"]);
+    assert!(own(r.root()).unwrap().is_empty());
+    let p = r.plan(Level::Patch).unwrap();
+    assert!(p.lines.is_empty());
+    assert_eq!(p.next, v("0.1.1"));
+}
+
+#[test]
 fn an_own_tag_names_its_crate_and_version_and_no_other_crates() {
     // Mutation: the crate's name not required before `-v`, so `t-p` reads `t-p-x-v1.0.0`.
     assert_eq!(tag("t-p", &v("0.0.1-rc.1")), "t-p-v0.0.1-rc.1");
