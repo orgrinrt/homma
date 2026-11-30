@@ -1637,28 +1637,43 @@ place.
 The host runs every hook of an event in parallel on the call it was handed, so
 the other guards of the session see the marker call and not the one swapped in.
 The verb therefore runs them itself before it swaps, on the payload with the
-stopped call's input, as the host would run them. They are the `command` hooks
-the host's settings files register on the event whose matcher takes the tool:
-the user's `settings.json` under `CLAUDE_CONFIG_DIR`, else `~/.claude`, and the
-project's `.claude/settings.json` and `.claude/settings.local.json` under
-`CLAUDE_PROJECT_DIR`, else the workspace root. A matcher that is empty or `*`
-takes every tool, and any other is matched as an expression over the whole
-name. The nudge wrapper is left out, since the verb is that hook; a hook with
-an `if` runs as though its condition held, which can only refuse more. Each is
-run under `sh -c` in the payload's `cwd`, the payload on stdin, within its own
-`timeout` or the host's ten minutes, and read as the host reads it: an exit of
-2, a `permissionDecision` of `deny` or `defer`, a top-level `decision` of
-`block` or a `continue` of false refuses the marker call, saying the guard's
+stopped call's input, as the host would run them, and every guard so runs twice
+for one marker call: once by the host on the marker, once by the verb on the
+call swapped in. They are the `command` hooks the host's settings files register
+on the event whose matcher takes the tool: the managed policy's
+`managed-settings.json` and every `*.json` of `managed-settings.d/` in the
+platform's system directory, `/etc/claude-code/` on Linux and
+`/Library/Application Support/ClaudeCode/` on macOS; the user's `settings.json`
+under `CLAUDE_CONFIG_DIR`, else `~/.claude`; and the project's
+`.claude/settings.json` and `.claude/settings.local.json` under
+`CLAUDE_PROJECT_DIR`, else the workspace root. A policy the host takes from its
+servers or from a device management profile is not on the disk and is not read.
+A matcher is read by the host's table: empty, `*` or absent takes every tool;
+one of only letters, digits, `_`, `-`, spaces, `,` and `|` is a name or a list
+of names split on `|` or `,`, each trimmed, taking only a tool of one of those
+names; any other is a regular expression taking a tool whose name it matches
+anywhere. The nudge wrapper is left out, since the verb is that hook, and a
+command written more than once, in one file or in several, runs once. A hook
+with an `if` runs as though its condition held, which can only refuse more. The
+guards run at once, each through the engine's one way of running a child it may
+have to end, `cmd::util::bounded`: under `sh -c` in a process group of its own,
+in the payload's `cwd`, with the project as `CLAUDE_PROJECT_DIR`, the payload on
+stdin, within its own `timeout` or the host's ten minutes and then `GRACE` for
+its pipes, the group ended past either. Each is read as the host reads it: an
+exit of 2, a `permissionDecision` of `deny` or `defer`, a top-level `decision`
+of `block` or a `continue` of false refuses the marker call, saying the guard's
 reason; an `ask` asks the person with the swapped input in place; added context
-is passed on; any other exit, a timeout or a hook that cannot start passes, as
+is passed on; any other exit, an overrun or a hook that cannot start passes, as
 it does on the host. The other nudge rows meet the swapped call as they meet any
 call, in the same run, so another row's stop stops it and keeps it for its own
 answer.
 
 Where the verb cannot see or run every such guard, it swaps nothing: a hook of
 any type but `command`, a hook whose output rewrites the input itself, a
-settings file that is there and does not read, or a plugin turned on in any of
-those files, whose hooks it cannot list. The answer is taken all the same, and
+settings file or managed drop-in that is there and does not read, a matcher on
+the expression path that does not compile, or a plugin turned on in any of
+those files, the managed policy's among them, whose hooks it cannot list. The
+answer is taken all the same, and
 the marker call is refused with the reason, so the agent makes the stopped call
 again and it meets every guard as written. Hooks a skill or an agent declares
 in its own frontmatter are not in those files and are not run on the swapped
