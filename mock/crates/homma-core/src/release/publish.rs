@@ -81,32 +81,7 @@ pub type Served<'a> = &'a dyn Fn(Registry, &str, &Version) -> Result<bool, regis
 /// its package name, with or without a `path`.
 pub fn crate_order(root: &Path, names: &[String]) -> Result<Vec<(String, PathBuf)>, String> {
     let dirs = crate_dirs(root);
-    let mut deps: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for name in names {
-        let Some(dir) = dirs.get(name) else {
-            deps.insert(name.clone(), Vec::new());
-            continue;
-        };
-        let text = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
-        let doc: toml::Value =
-            toml::from_str(&text).unwrap_or(toml::Value::Table(Default::default()));
-        let mut on = Vec::new();
-        for table in ["dependencies", "build-dependencies"] {
-            if let Some(t) = doc.get(table).and_then(|d| d.as_table()) {
-                for (key, value) in t {
-                    let dep_name = value
-                        .get("package")
-                        .and_then(|p| p.as_str())
-                        .unwrap_or(key.as_str())
-                        .to_string();
-                    if names.contains(&dep_name) && dep_name != *name {
-                        on.push(dep_name);
-                    }
-                }
-            }
-        }
-        deps.insert(name.clone(), on);
-    }
+    let deps = crate_deps(root, names);
     // kahn's, taking the alphabetically first ready crate so the order is
     // stable across runs
     let mut placed: Vec<String> = Vec::new();
@@ -134,6 +109,42 @@ pub fn crate_order(root: &Path, names: &[String]) -> Result<Vec<(String, PathBuf
             (n, dir)
         })
         .collect())
+}
+
+/// Each of `names` with the others of `names` it depends on: what its
+/// `[dependencies]` and `[build-dependencies]` name, by the `package` a
+/// renamed dependency carries or else by its key. A dev-dependency is no edge,
+/// since nothing published needs it. A name with no manifest under `root`
+/// depends on nothing.
+pub fn crate_deps(root: &Path, names: &[String]) -> BTreeMap<String, Vec<String>> {
+    let dirs = crate_dirs(root);
+    let mut deps: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for name in names {
+        let Some(dir) = dirs.get(name) else {
+            deps.insert(name.clone(), Vec::new());
+            continue;
+        };
+        let text = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
+        let doc: toml::Value =
+            toml::from_str(&text).unwrap_or(toml::Value::Table(Default::default()));
+        let mut on = Vec::new();
+        for table in ["dependencies", "build-dependencies"] {
+            if let Some(t) = doc.get(table).and_then(|d| d.as_table()) {
+                for (key, value) in t {
+                    let dep_name = value
+                        .get("package")
+                        .and_then(|p| p.as_str())
+                        .unwrap_or(key.as_str())
+                        .to_string();
+                    if names.contains(&dep_name) && dep_name != *name {
+                        on.push(dep_name);
+                    }
+                }
+            }
+        }
+        deps.insert(name.clone(), on);
+    }
+    deps
 }
 
 /// Every crate directory under `root`: the root itself and each workspace

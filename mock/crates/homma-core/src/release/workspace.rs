@@ -13,7 +13,7 @@ use std::path::Path;
 use homma_api::{RepoKind, Version};
 
 use super::git::{self, GitError};
-use super::packages;
+use super::{lines, packages, publish};
 
 /// A member of a virtual workspace: its package name and its manifest,
 /// relative to the root with `/` between parts, as git names it.
@@ -37,25 +37,42 @@ pub enum Layout {
 }
 
 /// A virtual workspace whose primary cannot be told: no member is named as
-/// the repo and there is more than one, or there is none.
+/// the repo, and of the members on the repo's line not exactly one is
+/// depended on by none of the others.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoPrimary {
     pub repo:    String,
+    /// Every publishable member, in member order.
     pub members: Vec<String>,
+    /// The members on the repo's line that no other of them depends on.
+    pub tops:    Vec<String>,
 }
 
 impl fmt::Display for NoPrimary {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "a virtual workspace releases as its member named `{}`, and its publishable members are \
-             {}",
+            "a virtual workspace releases as its member named `{}`, else as the one publishable \
+             member on its line that no other depends on, and its publishable members are ",
+            self.repo
+        )?;
+        if self.members.is_empty() {
+            return f.write_str("none");
+        }
+        f.write_str(&self.members.join(", "))?;
+        if self.tops.is_empty() {
+            f.write_str(", each of them depended on by another")?;
+        } else {
+            let tops: Vec<String> = self.tops.iter().map(|t| format!("`{t}`")).collect();
+            write!(f, ", of which {} are depended on by none", tops.join(", "))?;
+        }
+        write!(
+            f,
+            ": name the one to release as `{}`, or put each other on a line of its own with `{} = \
+             false` in the `{}` of its directory",
             self.repo,
-            if self.members.is_empty() {
-                "none".to_string()
-            } else {
-                self.members.join(", ")
-            }
+            lines::SHARED_VERSION,
+            lines::DECLARATION
         )
     }
 }
@@ -79,7 +96,8 @@ pub fn is_virtual(text: &str) -> bool {
 
 /// The layout at `root`, the repository the workspace manifest names `repo`.
 /// The primary of a set is the member named `repo`, else the one publishable
-/// member; the clone's directory name says nothing.
+/// member on the repo's line that no other of them depends on; the clone's
+/// directory name says nothing.
 pub fn layout(root: &Path, kind: RepoKind, repo: &str) -> Result<Layout, NoPrimary> {
     let text = std::fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
     if !kind.has_crate() || !is_virtual(&text) {
@@ -95,10 +113,18 @@ pub fn layout(root: &Path, kind: RepoKind, repo: &str) -> Result<Layout, NoPrima
             }
         })
         .collect();
-    let at = members
-        .iter()
-        .position(|m| m.name == repo)
-        .or_else(|| (members.len() == 1).then_some(0));
+    if let Some(i) = members.iter().position(|m| m.name == repo) {
+        let primary = members.remove(i);
+        return Ok(Layout::Set {
+            primary,
+            riders: members,
+        });
+    }
+    let tops = tops(root, &members);
+    let at = match tops.as_slice() {
+        [top] => members.iter().position(|m| m.name == *top),
+        _ => None,
+    };
     match at {
         Some(i) => {
             let primary = members.remove(i);
@@ -111,9 +137,27 @@ pub fn layout(root: &Path, kind: RepoKind, repo: &str) -> Result<Layout, NoPrima
             Err(NoPrimary {
                 repo,
                 members: members.into_iter().map(|m| m.name).collect(),
+                tops,
             })
         },
     }
+}
+
+/// The members on the repo's line, not on a line of their own, that no other
+/// of them depends on, by the edges the publish order reads, in member order.
+fn tops(root: &Path, members: &[Member]) -> Vec<String> {
+    let own = lines::own(root);
+    let shared: Vec<String> = members
+        .iter()
+        .filter(|m| !own.iter().any(|o| o.name == m.name))
+        .map(|m| m.name.clone())
+        .collect();
+    let deps = publish::crate_deps(root, &shared);
+    shared
+        .iter()
+        .filter(|n| !deps.values().any(|on| on.contains(n)))
+        .cloned()
+        .collect()
 }
 
 /// `[package] version` of a member manifest's text.

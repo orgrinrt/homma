@@ -65,12 +65,18 @@ pub fn own(root: &Path) -> Vec<Member> {
         .collect()
 }
 
-/// Whether the `release.toml` in `dir` says `shared-version = false`.
+/// The file in a member's directory that can put it on a line of its own.
+pub const DECLARATION: &str = "release.toml";
+
+/// The key of `DECLARATION` that does so where it is `false`.
+pub const SHARED_VERSION: &str = "shared-version";
+
+/// Whether the `DECLARATION` in `dir` says `SHARED_VERSION = false`.
 fn declares_own(dir: &Path) -> bool {
-    std::fs::read_to_string(dir.join("release.toml"))
+    std::fs::read_to_string(dir.join(DECLARATION))
         .ok()
         .and_then(|t| toml::from_str::<toml::Value>(&t).ok())
-        .and_then(|d| d.get("shared-version").and_then(toml::Value::as_bool))
+        .and_then(|d| d.get(SHARED_VERSION).and_then(toml::Value::as_bool))
         == Some(false)
 }
 
