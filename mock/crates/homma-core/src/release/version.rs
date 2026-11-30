@@ -122,24 +122,21 @@ pub fn write(root: &Path, kind: RepoKind, version: &Version) -> Result<(), Versi
 /// `[package] version`, which the root's own package alone carries.
 pub fn cargo_writes_workspace(root: &Path) -> Result<bool, VersionError> {
     let text = std::fs::read_to_string(root.join("Cargo.toml"))?;
-    let doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| {
-        VersionError::Manifest("Cargo.toml".into(), e.to_string())
-    })?;
-    Ok(has_workspace_version(&doc))
-}
-
-/// Whether the manifest is a workspace with a `[workspace.package] version`.
-fn has_workspace_version(doc: &toml_edit::DocumentMut) -> bool {
-    doc.get("workspace")
-        .and_then(|w| w.get("package"))
-        .and_then(|p| p.get("version"))
-        .is_some()
+    super::toml_doc::read(&text, |doc| {
+        doc.get(["workspace", "package", "version"]).is_some()
+    })
+    .map_err(|e| VersionError::Manifest("Cargo.toml".into(), e))
 }
 
 /// `[workspace.package] version` where the manifest is a workspace with one,
 /// else `[package] version`.
 fn cargo_version_item(doc: &mut toml_edit::DocumentMut) -> Option<&mut toml_edit::Item> {
-    if has_workspace_version(doc) {
+    let has_ws = doc
+        .get("workspace")
+        .and_then(|w| w.get("package"))
+        .and_then(|p| p.get("version"))
+        .is_some();
+    if has_ws {
         doc.get_mut("workspace")?
             .get_mut("package")?
             .get_mut("version")

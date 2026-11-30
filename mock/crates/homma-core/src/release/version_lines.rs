@@ -13,10 +13,10 @@ use std::fmt;
 use std::path::Path;
 
 use homma_api::{RepoKind, Version};
-use serde::Deserialize;
+use tomlfuse_parse::Holds;
 
 use super::workspace::Layout;
-use super::{lines, packages, tree, version};
+use super::{lines, packages, toml_doc, tree, version};
 
 /// The key of `release.toml` naming the lines that move.
 pub const KEY: &str = "version-lines";
@@ -35,10 +35,37 @@ pub const VERSION: &str = "{version}";
 
 /// One entry of `KEY`: a file relative to the package's directory and the
 /// text of the line that names the version.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub file: String,
     pub line: String,
+}
+
+/// The entries `KEY` holds in a parsed `release.toml`, or why it does not read
+/// as an array of tables each with a string `file` and a string `line`. Other
+/// keys of an entry are left alone.
+pub fn read(value: &tomlfuse_parse::Entry<'_, '_>) -> Result<Vec<Entry>, String> {
+    if !matches!(value.holds(), Holds::Array | Holds::ArrayOfTables) {
+        return Err(format!("`{KEY}` is not an array"));
+    }
+    value
+        .children()
+        .enumerate()
+        .map(|(i, item)| {
+            if !matches!(item.holds(), Holds::InlineTable | Holds::Table) {
+                return Err(format!("`{KEY}` entry {} is not a table", i + 1));
+            }
+            let field = |name: &str| {
+                item.child(name)
+                    .and_then(|e| toml_doc::string(&e))
+                    .ok_or_else(|| format!("`{KEY}` entry {} has no string `{name}`", i + 1))
+            };
+            Ok(Entry {
+                file: field("file")?,
+                line: field("line")?,
+            })
+        })
+        .collect()
 }
 
 /// A package whose version the bump writes, and its directory relative to

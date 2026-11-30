@@ -1485,6 +1485,7 @@ dependencies = [
  "serde_json",
  "toml",
  "toml_edit",
+ "tomlfuse-parse",
  "ureq",
 ]
 

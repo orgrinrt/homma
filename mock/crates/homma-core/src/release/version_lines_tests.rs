@@ -275,3 +275,84 @@ fn a_file_that_cannot_be_read_is_named() {
         other => panic!("{other:?}"),
     }
 }
+
+/// The `release.toml` at the root of a directory holding only `text` there.
+fn declared(text: &str) -> Result<lines::Declaration, lines::Unread> {
+    let d = dir(&[("release.toml", text)]);
+    lines::declaration(d.path(), ".")
+}
+
+fn entry(file: &str, line: &str) -> Entry {
+    Entry {
+        file: file.into(),
+        line: line.into(),
+    }
+}
+
+#[test]
+fn version_lines_reads_inline_and_as_tables_decoded_and_other_keys_are_left_alone() {
+    // Mutation: the raw text of a string taken for its value keeps `\"`;
+    // `[[version-lines]]` refused as no array; an unknown key refused.
+    let want = [entry("README.md", "{package} = \"{version}\""), entry("a b.md", "v{version}")];
+    let inline = declared(
+        "other = 1\nversion-lines = [\n  { file = \"README.md\", line = \"{package} = \\\"{version}\\\"\", note = 2 },\n  { file = 'a b.md', line = 'v{version}' },\n]\n[tool]\nx = true\n",
+    )
+    .unwrap();
+    assert_eq!(inline.version_lines.as_deref(), Some(&want[..]));
+    assert_eq!(inline.shared_version, None);
+    let tables = declared(
+        "shared-version = false\n[[version-lines]]\nfile = \"README.md\"\nline = '{package} = \"{version}\"'\n[[version-lines]]\nfile = \"a b.md\"\nline = \"v{version}\"\nnote = 2\n",
+    )
+    .unwrap();
+    assert_eq!(tables.version_lines.as_deref(), Some(&want[..]));
+    assert!(tables.is_own());
+    assert_eq!(
+        declared("shared-version = \"g\"\n").unwrap().shared_version,
+        Some(lines::SharedVersion::Group("g".into()))
+    );
+    assert_eq!(declared("").unwrap(), lines::Declaration::default());
+}
+
+#[test]
+fn a_key_held_as_other_than_described_refuses_naming_the_file() {
+    // Mutation: a key of the wrong shape read as unset, so the default moves
+    // or the member reads as shared.
+    for text in [
+        "shared-version = 1\n",
+        "shared-version = [false]\n",
+        "version-lines = \"README.md\"\n",
+        "version-lines = [1]\n",
+        "version-lines = [[\"README.md\"]]\n",
+        "version-lines = [{ file = \"README.md\" }]\n",
+        "version-lines = [{ line = \"{version}\" }]\n",
+        "version-lines = [{ file = 1, line = \"{version}\" }]\n",
+        "[version-lines]\nfile = \"README.md\"\nline = \"{version}\"\n",
+        "version-lines = [\n",
+        "a = 1\na = 2\n",
+    ] {
+        match declared(text) {
+            Err(e) => assert_eq!(e.file, "release.toml", "{text}"),
+            Ok(d) => panic!("{text:?} read as {d:?}"),
+        }
+    }
+}
+
+#[test]
+fn the_bump_writes_the_workspace_version_only_where_the_root_carries_one() {
+    // Mutation: the workspace table alone, or a member's manifest, taken for
+    // the version the bump writes.
+    let writes = |text: &str| {
+        let d = dir(&[("Cargo.toml", text)]);
+        version::cargo_writes_workspace(d.path())
+    };
+    assert!(writes("[workspace.package]\nversion = \"0.1.0\"\n").unwrap());
+    assert!(writes("workspace = { package = { version = \"0.1.0\" } }\n").unwrap());
+    assert!(!writes("[package]\nname = \"x\"\nversion = \"0.1.0\"\n").unwrap());
+    assert!(
+        !writes("[workspace]\nmembers = []\n[workspace.package]\nedition = \"2021\"\n").unwrap()
+    );
+    assert!(matches!(
+        writes("[package\n"),
+        Err(version::VersionError::Manifest(f, _)) if f == "Cargo.toml"
+    ));
+}

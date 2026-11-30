@@ -11,14 +11,14 @@ use std::fmt;
 use std::path::Path;
 
 use homma_api::{CheckSeverity, Finding, Version};
-use serde::Deserialize;
+use tomlfuse_parse::{Document, Scalar};
 
 use super::check::Published;
 use super::git::{self, GitError, Subject};
 use super::plan::PlanError;
 use super::registry::Registry;
 use super::workspace::{self, Layout, Member};
-use super::{changelog, packages, tree, version_lines};
+use super::{changelog, packages, toml_doc, tree, version_lines};
 
 /// One own line as a plan reads it: the member, its last own tag and the
 /// version it carried there, its version now, the tag the release makes, and
@@ -78,11 +78,9 @@ pub const SHARED_VERSION: &str = "shared-version";
 
 /// What a `DECLARATION` says, each key unset where the file is not there or
 /// does not name it. Keys of other tools in the same file are left alone.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Declaration {
-    #[serde(rename = "shared-version")]
     pub shared_version: Option<SharedVersion>,
-    #[serde(rename = "version-lines")]
     pub version_lines:  Option<Vec<version_lines::Entry>>,
 }
 
@@ -96,8 +94,7 @@ impl Declaration {
 
 /// `SHARED_VERSION` as cargo-release takes it: a bool, or the name of a group
 /// of packages sharing one version, which here is the repo's line.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SharedVersion {
     Flag(bool),
     Group(String),
@@ -129,10 +126,42 @@ pub fn declaration(root: &Path, dir: &str) -> Result<Declaration, Unread> {
         }
     };
     match std::fs::read_to_string(root.join(&file)) {
-        Ok(text) => toml::from_str(&text).map_err(|e| unread(e.to_string())),
+        Ok(text) => {
+            toml_doc::read(&text, read_declaration)
+                .and_then(|r| r)
+                .map_err(unread)
+        },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Declaration::default()),
         Err(e) => Err(unread(e.to_string())),
     }
+}
+
+/// Both keys of a parsed `DECLARATION`, or why one does not read as it is
+/// described.
+fn read_declaration(doc: Document<'_, '_>) -> Result<Declaration, String> {
+    let root = doc.root();
+    let shared_version = match root.child(SHARED_VERSION) {
+        None => None,
+        Some(e) => {
+            match e.scalar() {
+                Some(Scalar::Boolean(b)) => Some(SharedVersion::Flag(b)),
+                Some(Scalar::String(_)) => toml_doc::string(&e).map(SharedVersion::Group),
+                _ => {
+                    return Err(format!(
+                        "`{SHARED_VERSION}` is neither a bool nor the name of a group"
+                    ));
+                },
+            }
+        },
+    };
+    let version_lines = root
+        .child(version_lines::KEY)
+        .map(|e| version_lines::read(&e))
+        .transpose()?;
+    Ok(Declaration {
+        shared_version,
+        version_lines,
+    })
 }
 
 /// The tag of `name`'s line at `version`.
