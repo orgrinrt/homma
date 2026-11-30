@@ -441,23 +441,42 @@ pub fn is_pushed(cwd: &Path, remote: &str, branch: &str) -> Result<bool, GitErro
 
 /// The paths `git status` reports as untracked.
 pub fn untracked(cwd: &Path) -> Result<Vec<String>, GitError> {
-    // not trimmed: the two status columns may open with a space
-    let out = git(cwd, &["status", "--porcelain", "--untracked-files=all"])?.stdout;
-    Ok(out
-        .lines()
-        .filter_map(|l| l.strip_prefix("?? "))
-        .map(str::to_string)
+    Ok(status(cwd, &["--untracked-files=all"])?
+        .into_iter()
+        .filter(|(xy, _)| xy == "??")
+        .map(|(_, p)| p)
         .collect())
 }
 
 /// The paths `git status` reports as modified, staged or not, tracked only.
 pub fn modified(cwd: &Path) -> Result<Vec<String>, GitError> {
-    let out = git(cwd, &["status", "--porcelain"])?.stdout;
-    Ok(out
-        .lines()
-        .filter(|l| !l.starts_with("?? ") && l.len() > 3)
-        .map(|l| l[3 ..].to_string())
+    Ok(status(cwd, &[])?
+        .into_iter()
+        .filter(|(xy, _)| xy != "??")
+        .map(|(_, p)| p)
         .collect())
+}
+
+/// Each entry of `git status --porcelain -z` as its two status columns and
+/// its path, as named and never quoted; a rename's or copy's source, the
+/// field after it, is passed over.
+fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError> {
+    let mut args = vec!["status", "--porcelain", "-z"];
+    args.extend_from_slice(extra);
+    let out = git(cwd, &args)?.stdout;
+    let mut fields = out.split('\0');
+    let mut entries = Vec::new();
+    while let Some(field) = fields.next() {
+        // the two columns may open with a space, so nothing is trimmed
+        let (Some(xy), Some(path)) = (field.get(.. 2), field.get(3 ..)) else {
+            continue;
+        };
+        if xy.contains(['R', 'C']) {
+            fields.next();
+        }
+        entries.push((xy.to_string(), path.to_string()));
+    }
+    Ok(entries)
 }
 
 /// Every tracked path at `rev`.

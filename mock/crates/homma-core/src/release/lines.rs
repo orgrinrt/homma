@@ -7,16 +7,18 @@
 //! moving where its manifest moved since its last own tag, with its block in
 //! its own `CHANGELOG.md`. The repo's own line is what lies outside them.
 
+use std::fmt;
 use std::path::Path;
 
 use homma_api::{CheckSeverity, Finding, Version};
+use tomlfuse_parse::{Document, Scalar};
 
 use super::check::Published;
 use super::git::{self, GitError, Subject};
 use super::plan::PlanError;
 use super::registry::Registry;
 use super::workspace::{self, Layout, Member};
-use super::{changelog, packages};
+use super::{changelog, packages, toml_doc, tree, version_lines};
 
 /// One own line as a plan reads it: the member, its last own tag and the
 /// version it carried there, its version now, the tag the release makes, and
@@ -51,33 +53,115 @@ pub fn dir_of(manifest: &str) -> &str {
     manifest.rsplit_once('/').map_or(".", |(d, _)| d)
 }
 
-/// The members on lines of their own, in member order.
-pub fn own(root: &Path) -> Vec<Member> {
-    packages::members(root)
-        .into_iter()
-        .filter(|(_, manifest)| declares_own(&root.join(dir_of(manifest))))
-        .map(|(name, manifest)| {
-            Member {
+/// The members on lines of their own, in member order, or the first
+/// `DECLARATION` that does not read.
+pub fn own(root: &Path) -> Result<Vec<Member>, Unread> {
+    let mut out = Vec::new();
+    for (name, manifest) in packages::members(root) {
+        if declaration(root, dir_of(&manifest))?.is_own() {
+            out.push(Member {
                 name,
                 manifest,
-            }
-        })
-        .collect()
+            });
+        }
+    }
+    Ok(out)
 }
 
-/// The file in a member's directory that can put it on a line of its own.
+/// The file in a package's directory that can put it on a line of its own and
+/// name the lines that move with its version.
 pub const DECLARATION: &str = "release.toml";
 
-/// The key of `DECLARATION` that does so where it is `false`.
+/// The key of `DECLARATION` that puts a member on a line of its own where it
+/// is `false`.
 pub const SHARED_VERSION: &str = "shared-version";
 
-/// Whether the `DECLARATION` in `dir` says `SHARED_VERSION = false`.
-fn declares_own(dir: &Path) -> bool {
-    std::fs::read_to_string(dir.join(DECLARATION))
-        .ok()
-        .and_then(|t| toml::from_str::<toml::Value>(&t).ok())
-        .and_then(|d| d.get(SHARED_VERSION).and_then(toml::Value::as_bool))
-        == Some(false)
+/// What a `DECLARATION` says, each key unset where the file is not there or
+/// does not name it. Keys of other tools in the same file are left alone.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Declaration {
+    pub shared_version: Option<SharedVersion>,
+    pub version_lines:  Option<Vec<version_lines::Entry>>,
+}
+
+impl Declaration {
+    /// Whether it puts its member on a line of its own: `shared-version =
+    /// false`, and nothing else.
+    pub fn is_own(&self) -> bool {
+        self.shared_version == Some(SharedVersion::Flag(false))
+    }
+}
+
+/// `SHARED_VERSION` as cargo-release takes it: a bool, or the name of a group
+/// of packages sharing one version, which here is the repo's line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SharedVersion {
+    Flag(bool),
+    Group(String),
+}
+
+/// A `DECLARATION` that could not be read, or does not read as one.
+#[derive(Debug)]
+pub struct Unread {
+    /// Relative to the repository's root.
+    pub file: String,
+    pub why:  String,
+}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} does not read: {}", self.file, self.why)
+    }
+}
+
+impl std::error::Error for Unread {}
+
+/// The `DECLARATION` in `dir`, relative to `root`, `.` for the root.
+pub fn declaration(root: &Path, dir: &str) -> Result<Declaration, Unread> {
+    let file = tree::normal(&tree::join(dir, DECLARATION));
+    let unread = |why: String| {
+        Unread {
+            file: file.clone(),
+            why,
+        }
+    };
+    match std::fs::read_to_string(root.join(&file)) {
+        Ok(text) => {
+            toml_doc::read(&text, read_declaration)
+                .and_then(|r| r)
+                .map_err(unread)
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Declaration::default()),
+        Err(e) => Err(unread(e.to_string())),
+    }
+}
+
+/// Both keys of a parsed `DECLARATION`, or why one does not read as it is
+/// described.
+fn read_declaration(doc: Document<'_, '_>) -> Result<Declaration, String> {
+    let root = doc.root();
+    let shared_version = match root.child(SHARED_VERSION) {
+        None => None,
+        Some(e) => {
+            match e.scalar() {
+                Some(Scalar::Boolean(b)) => Some(SharedVersion::Flag(b)),
+                Some(Scalar::String(_)) => toml_doc::string(&e).map(SharedVersion::Group),
+                _ => {
+                    return Err(format!(
+                        "`{SHARED_VERSION}` is neither a bool nor the name of a group"
+                    ));
+                },
+            }
+        },
+    };
+    let version_lines = root
+        .child(version_lines::KEY)
+        .map(|e| version_lines::read(&e))
+        .transpose()?;
+    Ok(Declaration {
+        shared_version,
+        version_lines,
+    })
 }
 
 /// The tag of `name`'s line at `version`.

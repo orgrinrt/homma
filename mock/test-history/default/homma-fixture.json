@@ -2,15 +2,7 @@
   "version": 2,
   "flavour": "",
   "member": "homma-fixture",
-  "green": {
-    "full": "e24e7de96b51745c6ddcf831666f5a9e93471819c565ad390de930f897808b3e",
-    "own": {
-      "homma-fixture": "7dd08181dd5fa0ef21c309401160ec11ead9657772170264d59338415ea5c4e9"
-    }
-  },
+  "green": null,
   "tests": {},
-  "bins": {
-    "homma-fixture": "b378cddf2206bbe16e37c820bb119225ce9f70f4ce3b7b19e4be4277b7969bbb",
-    "homma-fixture::alone_at_the_root": "29efe58fa4fc01879d695dff76a328943e3b850be01f9a86720c343e5e13308e"
-  }
+  "bins": {}
 }

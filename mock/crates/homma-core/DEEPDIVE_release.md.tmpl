@@ -340,7 +340,8 @@ what lies between is a hotpatch named as such (`main.unreleased`, the one id
 the catalogue did not have, since it never read `main`). The manifest version at a tag
 equals the tag (`man.version.matches`), and the working version is above the
 highest published one and its smallest legal successor at the level given
-(`man.current.forward`, `man.current.smallest`).
+(`man.current.forward`, `man.current.smallest`). Every `release.toml` the
+check reads reads as toml of its shape (`man.release`).
 
 The registry: published versions ascend in publish order (`order.ascends`),
 skip no number (`semver.gaps`; a pre-release of a legal next version, a later
@@ -442,13 +443,15 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    alone where the repo has no working branch here or on the remote; the
    commits since the last release tag with their prefixes,
    the version the level makes of the last tag's, the changelog block those
-   commits become, and what publishes where, in dependency order. A manifest
+   commits become, what publishes where, in dependency order, and the lines the
+   bump moves with the version, as the section on them says. A manifest
    already at that version is the release and nothing bumps; a manifest at any
    other version above the last tag disagrees with the level, and the plan
    refuses with both numbers rather than picking one. With `--dry-run` it stops
    here.
-4. Bumps the manifest on `dev`, prepends the block to `CHANGELOG.md`, commits
-   both as one commit, and pushes `dev`. A `dev` that takes the push gets the
+4. Bumps the manifest on `dev`, moves the lines that name its version,
+   prepends the block to `CHANGELOG.md`, commits them
+   as one commit, and pushes `dev`. A `dev` that takes the push gets the
    push. Where the forge refuses it outright, a ruleset that takes changes to
    `dev` only through a pull request, the run lands the same commit through one
    itself: the commit is pushed as `release/<repo>-<version>`, and the pull
@@ -649,7 +652,9 @@ one (`man.current.forward`), and its registry versions ascend and skip nothing
 A cargo member keeps a version line of its own where its directory holds a
 `release.toml` with `shared-version = false`, cargo-release's key for the same
 thing. Nothing else declares one, and a member without it stays on the repo's
-line. It can be any member of a single-version repo or any rider of a virtual
+line. cargo-release also takes a string there, naming a group of packages that
+share one version; a member naming a group stays on the repo's line, as one
+saying `true` does. It can be any member of a single-version repo or any rider of a virtual
 workspace; a primary declared so refuses the plan by name (`man.primary`),
 since its line is the repo's.
 
@@ -712,6 +717,84 @@ at the same commit on the remote (`tag.sha.agrees`) and fetched
 repo's tag beside own lines' tags on a release's one merge is no duplicate. `main.unreleased`
 reads `main` against its newest tag of any line, so `main` at the merge of a
 release of own lines alone holds nothing unreleased.
+
+## The lines that name the version
+
+A readme's install line names the version a package ships, and a repository
+may hold it to the manifest's by a test of its own. The bump moves those lines
+with the manifest, in the same commit, so the tree the gate measures before the
+release and the tree the release tags both agree with their manifests. Moved
+by hand, the line would be one ahead of the manifest on the tree the gate
+measures; left, one behind on the tree the tag names.
+
+The packages whose lines move are those whose version the bump writes, read
+off the one item of the root `Cargo.toml` it writes: where the root has a
+`[workspace.package] version`, every crate inheriting it with
+`version.workspace = true`, the root's own package among them where it
+inherits; else the root's own package alone. Whether the root has one, and
+whether a crate's manifest inherits it, are read through `tomlfuse-parse`, as
+`release.toml` is below, and a manifest that does not read refuses the plan
+naming it; the crate listing and the bump's write of the item stay on the
+reader they always used. A member carrying the same version
+as a literal of its own is not written and its lines stay. In a deno repo the
+jsr and npm names at the root move, and in a virtual workspace the primary
+alone. A rider's or an own line's version is bumped by hand on `dev`, and its
+lines move by hand with it. A manifest already at the next version, and a run
+that releases the own lines alone, move none.
+
+What moves is read from `release.toml` in the package's directory, the root's
+for the repo's own packages and a member's own for a member, the same file that
+puts a member on a line of its own, and one reader reads both keys, through
+`tomlfuse-parse`: the text is parsed once into a node buffer lent for the read,
+and the keys are found and their entries walked on the document it gives. Keys
+of other tools in the file are left alone. A `release.toml` that does not read
+as toml, or holds either key as other than it is described here, refuses the
+plan, naming the file,
+before anything moves. The check runs before the plan, in a run and on its
+own, so it names such a file in a blocking finding of its own (`man.release`),
+with why it does not read, and goes on reading it as declaring no own line.
+The choice of a virtual workspace's primary reads it as declaring nothing,
+since the plan and the check each refuse it. Its `version-lines` is an array of entries,
+each a `file`, relative to that directory, and a `line`, the text of the line
+with `{package}` for the package's name and `{version}` for the version:
+
+```toml
+version-lines = [{ file = "README.md", line = "{package} = \"{version}\"" }]
+```
+
+Unset, that one entry is the default, the readme beside the manifest and the
+cargo dependency line. An empty array moves nothing for that package. A `line`
+holding `{version}` other than exactly once refuses the plan with the file and
+the pattern, as a `release.toml` that does not read as toml does.
+
+A line moves where it holds the pattern with the package's name and the
+version the manifest carries before the bump, and only that text is replaced,
+by the same with the next version. The match is bounded on both ends: the
+character before it, where there is one, is not one a package name goes on
+with, a letter, a digit, `-` or `_`, and the character after it is not one a
+version goes on with, those and `.` and `+`. So `config = "0.1.0"` does not
+move inside `my-config = "0.1.0"`, and `x@0.1.0` does not move inside
+`x@0.1.0-rc.1`. A line naming another package, or this one at any other
+version, is left as it is, so a note naming an older version stays true and a
+run resumed after its bump finds nothing more to move. No format of the file is
+read: it is a replacement of text on lines, never a parse of markdown or toml.
+
+The default file not being there is no error, since a package with no readme
+has no line to move. A file `version-lines` names that is not there refuses the
+plan, naming the package and the file, since a run going on would leave the
+line it was configured to move as it was.
+
+The plan lists each line that moves after the version it moves with, under
+`lines moving with the version:`, one per line as `<file>:<line> <package>
+<from> to <to>`, the file relative to the repository's root. A plan with none
+prints nothing of it. The plan also keeps each configured file holding a line
+at the next version already, as a run stopped after its writes leaves it. The
+bump commit takes every file of the lines, moved by this run or by a run
+before it, that differs from what the trunk holds, so a rerun after such a stop
+commits the readme with the manifest, and every file this run wrote. The status
+is read NUL-separated, so a file whose name holds a space or a byte outside
+ASCII is matched as it is named, never quoted. A file that cannot be read refuses the
+plan, naming the file.
 
 ## The version timeline
 

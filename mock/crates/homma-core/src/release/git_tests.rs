@@ -205,3 +205,23 @@ fn a_remote_answers_its_tags_peeled_and_a_branch_is_pushed_only_once_it_is_there
     fetch(p, "origin").unwrap();
     assert!(!is_pushed(p, "origin", "main").unwrap());
 }
+
+#[test]
+fn a_status_path_with_a_space_or_a_byte_outside_ascii_reads_as_named() {
+    // Mutation: the porcelain read unseparated, which quotes these names.
+    let d = repo();
+    let p = d.path();
+    std::fs::write(p.join("a b"), "x").unwrap();
+    std::fs::write(p.join("ä"), "x").unwrap();
+    git(p, &["add", "a b", "ä"]).unwrap();
+    git(p, &["commit", "--quiet", "-m", "chore: odd names"]).unwrap();
+    std::fs::write(p.join("a b"), "y").unwrap();
+    std::fs::write(p.join("ä"), "y").unwrap();
+    std::fs::write(p.join("new c"), "n").unwrap();
+    assert_eq!(modified(p).unwrap(), vec!["a b", "ä"]);
+    assert_eq!(untracked(p).unwrap(), vec!["new c"]);
+    git(p, &["mv", "a b", "moved d"]).unwrap();
+    let mut m = modified(p).unwrap();
+    m.sort();
+    assert_eq!(m, vec!["moved d", "ä"]);
+}

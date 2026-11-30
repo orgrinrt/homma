@@ -389,3 +389,29 @@ fn a_rev_git_cannot_read_is_an_error_and_not_a_tree_without_crates() {
         .collect();
     assert_eq!(names, ["x"]);
 }
+
+#[test]
+fn a_release_toml_that_does_not_read_is_a_blocking_finding_naming_the_file() {
+    // Mutation: the check reads such a file as declaring nothing and says
+    // nothing of it, though it runs before any plan could refuse it.
+    let r = crate::release::lines::tests::Repo::new();
+    r.write("t-p/release.toml", "shared-version = [\n");
+    r.commit("chore: break the declaration");
+    r.git(&["push", "--quiet", "origin", "dev"]);
+    let found = check(&Inputs {
+        root:      r.root(),
+        repo:      "t",
+        remote:    "origin",
+        trunk:     "dev",
+        release:   "main",
+        target:    None,
+        published: &Published::default(),
+        markers:   homma_api::Markers::defaults(),
+    })
+    .unwrap();
+    let named: Vec<_> = found.iter().filter(|f| f.id == "man.release").collect();
+    assert_eq!(named.len(), 1, "{found:?}");
+    assert!(named[0].severity.blocks(), "{found:?}");
+    assert!(named[0].message.contains("t-p/release.toml"), "{found:?}");
+    assert!(blocked(&found));
+}

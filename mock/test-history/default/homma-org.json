@@ -2,24 +2,7 @@
   "version": 2,
   "flavour": "",
   "member": "homma-org",
-  "green": {
-    "full": "6ee8356205eb0cd8a360e6f7c96265054b3084783b0144f4769652aef7891459",
-    "own": {
-      "homma-api": "7e4d01d88ec595ec6c74c06918da05f51548e325a94d744c6ea4ce7663f6e384",
-      "homma-core": "f5584002a2f831ec43fc861eccdf8a073c882c245f86d97dedacd4859df24acf",
-      "homma-org": "725731895e680ab39d34417325cc16fd9cc503a17588225af82486790df4b64a"
-    }
-  },
+  "green": null,
   "tests": {},
-  "bins": {
-    "homma-org": "877ccfb27ccf2adfe1c3e97d728177d84cdf6b6ff1adad07088e9f0b7075c994",
-    "homma-org::agents_corpus": "2fcc8ca8cf2b08088166fc64cce0892e703c09c0dedda5131e4c3149038dc786",
-    "homma-org::character_places": "fce34d28c9ac6a98f171346a487426122bfe1239fd7d2a2105fb456e29b6651c",
-    "homma-org::characters": "3d17a5c0149c8da27475d56f17002017f1f5e2f69794e2afcc65229d90de882c",
-    "homma-org::modes_corpus": "7a5a5a4dc415f124a92123610e5617720634387206d666a6ae1ecd4578b38d71",
-    "homma-org::principles_corpus": "8ebdf6bbcbeb853cd5b733acc6e7c2715ffc250ef44a66dd2aed0f9881e72c1c",
-    "homma-org::provisioned_commit": "a88d6fbe03124ab5bdb694b7b86a7a67a51b4a3db6c6b63bbcdcefd56bda1930",
-    "homma-org::rules_corpus": "a933b28f6c3c921fe021d0934167929c5986940d61ffd959c9221d236530b7eb",
-    "homma-org::skills_corpus": "1e81b58033d0fb0c0b04a475df3d274ca17f8c35dcc74a660f1f75be82574e1d"
-  }
+  "bins": {}
 }

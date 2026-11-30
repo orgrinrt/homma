@@ -117,6 +117,17 @@ pub fn write(root: &Path, kind: RepoKind, version: &Version) -> Result<(), Versi
     Ok(())
 }
 
+/// Whether the bump writes the root `Cargo.toml`'s `[workspace.package]
+/// version`, which every crate inheriting it carries, rather than its
+/// `[package] version`, which the root's own package alone carries.
+pub fn cargo_writes_workspace(root: &Path) -> Result<bool, VersionError> {
+    let text = std::fs::read_to_string(root.join("Cargo.toml"))?;
+    super::toml_doc::read(&text, |doc| {
+        doc.get(["workspace", "package", "version"]).is_some()
+    })
+    .map_err(|e| VersionError::Manifest("Cargo.toml".into(), e))
+}
+
 /// `[workspace.package] version` where the manifest is a workspace with one,
 /// else `[package] version`.
 fn cargo_version_item(doc: &mut toml_edit::DocumentMut) -> Option<&mut toml_edit::Item> {

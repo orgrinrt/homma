@@ -146,7 +146,9 @@ pub fn layout(root: &Path, kind: RepoKind, repo: &str) -> Result<Layout, NoPrima
 /// The members on the repo's line, not on a line of their own, that no other
 /// of them depends on, by the edges the publish order reads, in member order.
 fn tops(root: &Path, members: &[Member]) -> Vec<String> {
-    let own = lines::own(root);
+    // a `release.toml` that does not read declares nothing here; the plan
+    // refuses it by name before anything moves
+    let own = lines::own(root).unwrap_or_default();
     let shared: Vec<String> = members
         .iter()
         .filter(|m| !own.iter().any(|o| o.name == m.name))
