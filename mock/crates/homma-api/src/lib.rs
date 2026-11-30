@@ -45,7 +45,9 @@ pub use agent_nudges::{
     StopShape,
     StoppingEvent,
     Strength,
+    TURN_ENDS,
     Ttl,
+    ends_turn,
 };
 pub use catalogue::{LeaseConfig, Office};
 pub use config::Workspace;

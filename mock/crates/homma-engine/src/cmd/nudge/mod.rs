@@ -5,9 +5,10 @@
 //! `homma agent nudge <event>`: the rows under `[agent.nudges]` run on one
 //! host event, against the payload the host hands a hook on stdin.
 //!
-//! It prints nothing where nothing applies, the host's deny where a row stops
-//! the call, and added context where a reminder is due. It never fails the
-//! call: what it cannot read or keep is a line of the log.
+//! It prints nothing where nothing applies, the host's stop in the event's
+//! shape where a row stops the call, and added context where a reminder is
+//! due, or on a turn's end a message to the person. It never fails the call:
+//! what it cannot read or keep is a line of the log.
 
 mod brief;
 pub(crate) mod record;
@@ -17,7 +18,7 @@ use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use homma_api::{Nudge, Nudges, StopShape, Strength};
+use homma_api::{Nudge, Nudges, StopShape, Strength, ends_turn};
 use regex::Regex;
 pub(crate) use wrapper::{NUDGES_PREFIX, install_wrappers};
 
@@ -440,7 +441,13 @@ fn stop(row: &Nudge, event: &str, reason: &str) -> String {
     .to_string()
 }
 
+/// What the verb says on `event` without stopping: added context, or on a
+/// turn's end, where the host keeps the turn going for added context, a
+/// message to the person.
 fn context(event: &str, text: &str) -> String {
+    if ends_turn(event) {
+        return serde_json::json!({ "systemMessage": text }).to_string();
+    }
     serde_json::json!({
         "hookSpecificOutput": {
             "hookEventName": event,

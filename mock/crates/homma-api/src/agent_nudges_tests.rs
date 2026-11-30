@@ -88,6 +88,58 @@ fn a_stop_on_an_event_a_hook_cannot_stop_is_refused() {
     let inform =
         "[[nudges]]\nname = \"i\"\nsays = \"hi\"\nstrength = \"inform\"\nevent = \"PostToolUse\"\n";
     assert!(parse(inform).is_ok());
+    let inform =
+        "[[nudges]]\nname = \"i\"\nsays = \"hi\"\nstrength = \"inform\"\nevent = \"Stop\"\n";
+    assert!(parse(inform).is_ok(), "a reminder loads on a turn's end");
+}
+
+// Mutation: a stopping event added to or dropped from the table, or the check
+// reading the table wrong, loads a stop on an event the host cannot stop or
+// refuses one it can.
+#[test]
+fn only_a_call_and_a_turn_s_end_can_be_stopped() {
+    let can = ["PreToolUse", "Stop", "SubagentStop"];
+    for event in AGENT_EVENTS {
+        for strength in ["refuse", "once"] {
+            let text = format!(
+                "[[nudges]]\nname = \"r\"\nsays = \"no\"\nstrength = \"{strength}\"\nevent = \
+                 \"{event}\"\n"
+            );
+            assert_eq!(
+                parse(&text).is_ok(),
+                can.contains(event),
+                "{strength} on {event}: {:?}",
+                parse(&text)
+            );
+        }
+    }
+}
+
+// Mutation: `tools` or `matches` let through on a turn's end, where the call
+// is empty, loads a row that never applies.
+#[test]
+fn a_turn_s_end_reads_no_tools_and_no_matches() {
+    for event in ["Stop", "SubagentStop"] {
+        for strength in ["inform", "refuse", "once"] {
+            let base = format!(
+                "[[nudges]]\nname = \"r\"\nsays = \"no\"\nstrength = \"{strength}\"\nevent = \
+                 \"{event}\"\n"
+            );
+            assert!(parse(&base).is_ok(), "{strength} on {event}");
+            for (key, extra) in [("tools", "tools = \"Bash\""), ("matches", "matches = 'x'")] {
+                let e = parse(&format!("{base}{extra}\n")).unwrap_err();
+                assert!(
+                    e.contains(&format!("sets `{key}`")) && e.contains("carries a call"),
+                    "{strength} on {event}: {e}"
+                );
+            }
+        }
+    }
+    // a call carries both, and a prompt carries its text
+    assert!(parse(&row("tools = \"Bash\"\nmatches = 'x'")).is_ok());
+    let prompt = "[[nudges]]\nname = \"p\"\nsays = \"hi\"\nstrength = \"inform\"\nevent = \
+                  \"UserPromptSubmit\"\nmatches = 'x'\n";
+    assert!(parse(prompt).is_ok());
 }
 
 #[test]
