@@ -53,6 +53,16 @@ pub const STOPPING_EVENTS: &[StoppingEvent] = &[
     },
 ];
 
+/// The events that end a turn. They carry no call, so a row there reads no
+/// `tools` or `matches`, and the host keeps the turn going for anything put
+/// before the agent there, so what informs there is said to the person.
+pub const TURN_ENDS: &[&str] = &["Stop", "SubagentStop"];
+
+/// Whether `event` ends a turn.
+pub fn ends_turn(event: &str) -> bool {
+    TURN_ENDS.contains(&event)
+}
+
 /// The shape a stop on `event` is written in, or none where a hook cannot stop it.
 pub fn stop_shape(event: &str) -> Option<StopShape> {
     STOPPING_EVENTS
@@ -182,6 +192,13 @@ impl Nudge {
         };
         if row.answer.is_some() && event != CALL_EVENT {
             return Err(fault(Fault::NoAnswer(event)));
+        }
+        if ends_turn(&event) {
+            for (key, set) in [("tools", &row.tools), ("matches", &row.matches)] {
+                if set.is_some() {
+                    return Err(fault(Fault::Unread(key)));
+                }
+            }
         }
         let tools = match row.tools.as_deref().map(str::trim) {
             None | Some("") | Some(EVERY_TOOL) => None,
@@ -421,7 +438,7 @@ pub enum Fault {
     Program(&'static str, InvalidAgentHooks),
     /// `says` is blank.
     Silent,
-    /// A key the row's strength never reads.
+    /// A key the row's strength or event never reads.
     Unread(&'static str),
     /// `answer` is blank or carries whitespace.
     Answer(String),
@@ -494,9 +511,15 @@ impl fmt::Display for InvalidNudge {
                     Fault::Unread(key) => {
                         write!(
                             f,
-                            "sets `{key}`, which nothing reads for its strength: `answer` is for \
-                             `once`, `evidence` for a row with an `answer`, and `brief` for \
-                             `inform`"
+                            "sets `{key}`, which nothing reads for its strength or event: `answer` \
+                             is for `once`, `evidence` for a row with an `answer`, `brief` for \
+                             `inform`, and `tools` and `matches` for an event that carries a \
+                             call, which {} do not",
+                            TURN_ENDS
+                                .iter()
+                                .map(|e| format!("`{e}`"))
+                                .collect::<Vec<_>>()
+                                .join(" and ")
                         )
                     },
                     Fault::Answer(a) => {
