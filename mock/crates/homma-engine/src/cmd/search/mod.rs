@@ -45,6 +45,8 @@ mod tests_fresh;
 #[cfg(test)]
 mod tests_fresh_edges;
 #[cfg(test)]
+mod tests_named_members;
+#[cfg(test)]
 mod tests_presets;
 
 /// `homma search`: discover the indexes under `root`, ask them, print the answer. Fails as a

@@ -1,8 +1,8 @@
 //! Which indexes the workspace holds, and what each is called.
 //!
 //! The content repository's corpora are the corpus config files it tracks, each naming its own index
-//! or taking the default beside it. A member's index is under its own git directory, asked only where
-//! `[search]` says the members are.
+//! or taking the default beside it. A member's index is under its own git directory, asked where
+//! `[search]` says the members are, and where a question names it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -72,7 +72,9 @@ pub fn search_config(cfg: &Config, members: bool) -> Result<SearchConfig> {
 
 /// Every index of the workspace: the corpora of the content repository at `root`, named by
 /// `content` and the directory below it, then each member's in the order given where `members` is
-/// set, built or not, so one that is not is a line saying so.
+/// set or the question names any index in `named`, built or not, so one that is not is a line
+/// saying so. Naming an index is asking for it, so a name that is a member's reaches it without
+/// `members`, and the members are all there for the refusal of a name no index carries to list.
 ///
 /// # Errors
 /// Git's words where the content repository's files cannot be listed.
@@ -81,9 +83,10 @@ pub fn places(
     content: &str,
     search: &SearchConfig,
     members: impl IntoIterator<Item = (String, PathBuf)>,
+    named: &[String],
 ) -> Result<Vec<Place>> {
     let mut out = corpora(root, content, search)?;
-    if search.members {
+    if search.members || !named.is_empty() {
         for (name, dir) in members {
             let build = run_in(&search.member_build, &dir);
             out.push(match member_index(&dir, search) {
