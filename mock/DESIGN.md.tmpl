@@ -705,7 +705,10 @@ directory whole under a temporary name beside it, with a `.gitignore` of `*`
 already in it, and renames it into place, so it never exists without it and
 the copies, which hold every word of every session, are committed by no
 repository the directory sits in; a directory homma did not make is left as
-it is. Every warning
+it is. A run killed between making that temporary directory and renaming it
+leaves it beside the copies' directory, and it stays: clearing it in a later
+run would race a run still making its own, and it holds only its `.gitignore`
+of `*`, which keeps it out of git too. Every warning
 the run gives about the transcript, a line recovered, dropped or answering no
 question, lines read from the copy, captures passed over, is said once: the
 ones said are kept beside the copy as `<session>.said`, and a run says only the
