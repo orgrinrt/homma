@@ -312,15 +312,17 @@ fn write_bump(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, Rel
     }
     // the lines naming the version move with the manifest, and every file of
     // them the trunk does not hold as it is now is committed with it, so a
-    // file a stopped run moved and never committed goes in too
+    // file a stopped run moved and never committed goes in too, beside every
+    // file this run wrote
     let moved: Vec<String> = if plan.current != plan.next {
-        version_lines::apply(root, &plan.version_lines)?;
+        let mut moved = version_lines::apply(root, &plan.version_lines)?;
         let modified = git::modified(root)?;
-        plan.version_files
-            .iter()
-            .filter(|f| modified.contains(f))
-            .cloned()
-            .collect()
+        for f in &plan.version_files {
+            if modified.contains(f) && !moved.contains(f) {
+                moved.push(f.clone());
+            }
+        }
+        moved
     } else {
         Vec::new()
     };

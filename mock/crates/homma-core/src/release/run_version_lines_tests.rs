@@ -190,3 +190,33 @@ fn a_rerun_after_a_stop_between_the_lines_and_the_commit_commits_the_readme() {
     );
     assert!(git::is_clean(f.root()).unwrap());
 }
+
+#[test]
+fn a_configured_file_with_a_space_or_a_byte_outside_ascii_in_its_name_is_committed_with_the_bump() {
+    // Mutation: the files read off `git status --porcelain` unseparated, which
+    // quotes such a name, so the moved file matches none and is left out of
+    // the commit and dirty in the tree.
+    let entry = |file: &str| {
+        format!("{{ file = \"{file}\", line = \"{{package}} = \\\"{{version}}\\\"\" }}")
+    };
+    let declaration = format!(
+        "version-lines = [{}, {}]\n",
+        entry("docs/install guide.md"),
+        entry("docs/asennus-ä.md")
+    );
+    let f = with(&[
+        ("release.toml", declaration.as_str()),
+        ("docs/install guide.md", README),
+        ("docs/asennus-ä.md", README),
+    ]);
+    let done = patch(&f, false).unwrap().unwrap();
+    let changed = f.git(&["show", "-z", "--name-only", "--format=", &done.bump_sha]);
+    let changed: Vec<&str> = changed.split('\0').collect();
+    assert!(changed.contains(&"docs/install guide.md"), "{changed:?}");
+    assert!(changed.contains(&"docs/asennus-ä.md"), "{changed:?}");
+    for file in ["docs/install guide.md", "docs/asennus-ä.md"] {
+        let tagged = f.git(&["show", &format!("v0.1.1:{file}")]);
+        assert!(tagged.contains("\nx = \"0.1.1\"\n"), "{file}: {tagged}");
+    }
+    assert!(git::is_clean(f.root()).unwrap());
+}
