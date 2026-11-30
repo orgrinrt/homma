@@ -174,8 +174,3 @@ fn read_or_empty(at: &Path) -> Result<String> {
         Err(e) => Err(e).with_context(|| format!("reading {}", at.display())),
     }
 }
-
-/// The copy of `session` in `dir` brought current from `live`, under its lock.
-pub fn keep(dir: &Path, session: &str, live: &str) -> Result<Healed> {
-    Kept::take(dir, session, LOCK_WAIT)?.heal(live)
-}

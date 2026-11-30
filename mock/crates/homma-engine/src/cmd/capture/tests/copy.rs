@@ -11,7 +11,13 @@ use std::time::Duration;
 use serde_json::json;
 
 use super::*;
-use crate::cmd::capture::copy::{Kept, heal, keep};
+use crate::cmd::capture::copy::{Healed, Kept, LOCK_WAIT, heal};
+
+/// The copy of `session` in `dir` brought current from `live`, under its lock,
+/// as one run does it.
+fn keep(dir: &std::path::Path, session: &str, live: &str) -> anyhow::Result<Healed> {
+    Kept::take(dir, session, LOCK_WAIT)?.heal(live)
+}
 use crate::cmd::capture::store::scan;
 use crate::cmd::capture::transcript::{Happened, read};
 
