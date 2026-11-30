@@ -75,3 +75,7 @@ pub fn commit(tmp: &Path, path: &Path) -> Result<()> {
 pub fn write_atomic(dir: &Path, name: &str, path: &Path, text: &str) -> Result<()> {
     commit(&stage(dir, name, text)?, path)
 }
+
+#[cfg(test)]
+#[path = "files_tests.rs"]
+mod tests;

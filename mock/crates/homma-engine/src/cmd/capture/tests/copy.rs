@@ -172,9 +172,15 @@ fn the_copy_is_kept_per_session_and_written_only_when_it_moved() {
     // Another session's copy is its own.
     let h = keep(&d, "t", &later).expect("kept");
     assert_eq!(said(&h.text), ["two"]);
-    // Nothing but the copies and the ignore file is left in the directory: no
-    // lock and no temporary file.
-    assert_eq!(names(&d), [".gitignore", "s.jsonl", "t.jsonl"]);
+    // Nothing but the copies, their lock files and the ignore file is left in
+    // the directory: no temporary file.
+    assert_eq!(names(&d), [
+        ".gitignore",
+        "s.jsonl",
+        "s.jsonl.lock",
+        "t.jsonl",
+        "t.jsonl.lock"
+    ]);
     // A copy that does not move is not written: its stamp is left as it was.
     let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(3600);
     let set_old = || {
@@ -226,7 +232,10 @@ fn the_copies_directory_homma_makes_keeps_itself_out_of_git() {
     let theirs = dir.path().join("theirs");
     std::fs::create_dir_all(&theirs).unwrap();
     keep(&theirs, "s", &lines(&[typed("a", T0, "one")])).expect("kept");
-    assert_eq!(names(&theirs), ["s.jsonl"]);
+    assert_eq!(names(&theirs), ["s.jsonl", "s.jsonl.lock"]);
+    // Made whole and renamed into place: nothing of the making is left beside
+    // it.
+    assert_eq!(names(&dir.path().join("deep")), ["copies"]);
 }
 
 #[test]
@@ -235,7 +244,8 @@ fn a_held_lock_refuses_the_run_after_its_wait_and_leaves_the_copy() {
     let d = dir.path();
     let first = lines(&[typed("a", T0, "one")]);
     keep(d, "s", &first).expect("kept");
-    std::fs::write(d.join("s.jsonl.lock"), "").unwrap();
+    // Another run of the session, alive and holding it.
+    let other = Kept::take(d, "s", Duration::ZERO).expect("the other run");
     let err = Kept::take(d, "s", Duration::from_millis(50))
         .map(|_| ())
         .expect_err("refused while another run holds it");
@@ -243,17 +253,28 @@ fn a_held_lock_refuses_the_run_after_its_wait_and_leaves_the_copy() {
     assert_eq!(std::fs::read_to_string(d.join("s.jsonl")).unwrap(), first);
     // Another session's lock is not this one's.
     Kept::take(d, "t", Duration::from_millis(50)).expect("its own lock");
-    // Released, the session's run goes on, and leaves no lock behind it.
-    std::fs::remove_file(d.join("s.jsonl.lock")).unwrap();
-    {
-        let k = Kept::take(d, "s", Duration::from_millis(50)).expect("free");
-        k.heal(&first).expect("kept");
-        assert!(
-            d.join("s.jsonl.lock").exists(),
-            "held while the run uses the copy"
-        );
-    }
-    assert!(!d.join("s.jsonl.lock").exists());
+    // The other run done, the session's next run goes on.
+    drop(other);
+    Kept::take(d, "s", Duration::from_millis(50))
+        .expect("free")
+        .heal(&first)
+        .expect("kept");
+}
+
+#[test]
+fn a_lock_file_a_killed_run_left_blocks_no_later_run() {
+    // A run killed while it held the lock, by a hook's timeout or a stopped
+    // machine, leaves its lock file and no holder: the next run takes it at
+    // once.
+    let dir = tempfile::tempdir().expect("a directory");
+    let d = dir.path();
+    let first = lines(&[typed("a", T0, "one")]);
+    std::fs::write(d.join("s.jsonl.lock"), "").unwrap();
+    Kept::take(d, "s", Duration::ZERO)
+        .expect("nobody holds it")
+        .heal(&first)
+        .expect("kept");
+    assert_eq!(std::fs::read_to_string(d.join("s.jsonl")).unwrap(), first);
 }
 
 #[test]
@@ -282,8 +303,9 @@ fn runs_at_once_on_one_session_lose_no_line() {
             "line {n} lost: {copy}"
         );
     }
-    // No lock and no temporary file is left; the directory was there before.
-    assert_eq!(names(&d), ["s.jsonl"]);
+    // No temporary file is left, only the lock's file; the directory was there
+    // before, so it has no ignore file of homma's.
+    assert_eq!(names(&d), ["s.jsonl", "s.jsonl.lock"]);
 }
 
 #[test]
