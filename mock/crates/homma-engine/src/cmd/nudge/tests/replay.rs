@@ -13,16 +13,24 @@ const ASKED_MARKED: &str = "[[nudges]]\nname = \"asked\"\ntools = \"AskUserQuest
 
 impl Ws {
     /// Register `hooks` as the host's `PreToolUse` hooks of the session.
-    fn guards(&self, hooks: Value) {
+    pub(super) fn guards(&self, hooks: Value) {
         self.settings(json!({"hooks": {"PreToolUse": hooks}}));
     }
 
-    fn settings(&self, settings: Value) {
-        std::fs::write(self.root().join("settings.json"), settings.to_string()).unwrap();
+    /// Write `settings` as the project's settings file.
+    pub(super) fn settings(&self, settings: Value) {
+        self.settings_at(".claude/settings.json", &settings.to_string());
+    }
+
+    /// Write `text` as the settings file at `rel` under the workspace.
+    pub(super) fn settings_at(&self, rel: &str, text: &str) {
+        let path = self.root().join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
     }
 
     /// A guard on `matcher` running the script at `rel`.
-    fn guard(&self, matcher: &str, rel: &str, body: &str) {
+    pub(super) fn guard(&self, matcher: &str, rel: &str, body: &str) {
         self.script(rel, body);
         self.guards(json!([{"matcher": matcher, "hooks": [
             {"type": "command", "command": self.root().join(rel).display().to_string()}
@@ -204,7 +212,7 @@ fn a_guard_the_verb_cannot_run_or_see_swaps_nothing_and_the_answer_stands() {
         assert_eq!(ws.shell(2, "grep -r foo ."), None, "{settings}");
     }
     let ws = Ws::new(GREP);
-    std::fs::write(ws.root().join("settings.json"), "{ not json").unwrap();
+    ws.settings_at(".claude/settings.json", "{ not json");
     denied(&ws.shell(0, "grep -r foo ."));
     assert!(denied(&ws.shell(1, ": searched-first why")).contains("is not JSON"));
     // a hook it cannot run on a tool the call is not, a plugin turned off and the nudge

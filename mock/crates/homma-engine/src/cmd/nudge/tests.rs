@@ -43,10 +43,11 @@ impl Ws {
             self.briefed.borrow_mut().push(text.to_string());
             (!text.contains("nothing")).then(|| format!("rule r: brief of {text}"))
         };
-        let settings = Settings {
-            files:   vec![self.root().join("settings.json")],
-            project: self.root().to_path_buf(),
-        };
+        let settings = Settings::at(
+            Some(self.root().join("managed")),
+            Some(self.root().join("user")),
+            self.root().to_path_buf(),
+        );
         let ctx = Ctx {
             settings: &settings,
             root: self.root(),
@@ -401,6 +402,7 @@ fn the_marker_is_found_only_as_a_word() {
 }
 
 mod brief;
+mod guards;
 mod marker;
 mod replay;
 mod turn;

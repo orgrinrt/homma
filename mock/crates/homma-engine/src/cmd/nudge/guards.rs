@@ -8,15 +8,15 @@
 //! the verb runs them itself, on the swapped payload, and reads each as the
 //! host reads it.
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use homma_api::agent_hooks::EVERY_TOOL;
 use regex::Regex;
 
 use super::wrapper::NUDGES_PREFIX;
+use crate::cmd::util::bounded;
 
 /// What the host gives a command hook to run in where its row names none.
 const HOST_TIMEOUT: Duration = Duration::from_secs(600);
@@ -24,27 +24,56 @@ const HOST_TIMEOUT: Duration = Duration::from_secs(600);
 /// The one hook type the verb can run as the host does.
 const COMMAND: &str = "command";
 
-/// Where the host's settings are read from, in the order the host reads them.
+/// The managed policy's file and its drop-in directory, in the platform's system directory.
+const MANAGED_FILE: &str = "managed-settings.json";
+const MANAGED_DROP_INS: &str = "managed-settings.d";
+
+/// The platform's system directory of the managed policy, where it has one.
+#[cfg(target_os = "linux")]
+const MANAGED_DIR: Option<&str> = Some("/etc/claude-code");
+#[cfg(target_os = "macos")]
+const MANAGED_DIR: Option<&str> = Some("/Library/Application Support/ClaudeCode");
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+const MANAGED_DIR: Option<&str> = None;
+
+/// Where the host's settings are read from.
 #[derive(Debug, Clone)]
 pub(crate) struct Settings {
     /// The settings files; one that is absent registers nothing.
     pub files:   Vec<PathBuf>,
+    /// Drop-in directories, each of whose `*.json` files is read as a settings
+    /// file; one that is absent registers nothing.
+    pub dirs:    Vec<PathBuf>,
     /// What a hook reads as `CLAUDE_PROJECT_DIR`, and runs in where the payload
     /// names no `cwd` that is there.
     pub project: PathBuf,
 }
 
 impl Settings {
-    /// The host's settings of the session the verb runs in: the user's under
-    /// `CLAUDE_CONFIG_DIR`, else `~/.claude`, and the project's under
-    /// `CLAUDE_PROJECT_DIR`, else the workspace root.
+    /// The host's settings of the session the verb runs in: the managed policy's
+    /// file and drop-ins, the user's under `CLAUDE_CONFIG_DIR`, else `~/.claude`,
+    /// and the project's under `CLAUDE_PROJECT_DIR`, else the workspace root.
     pub(crate) fn of_host(root: &Path) -> Settings {
         let project = std::env::var_os("CLAUDE_PROJECT_DIR")
             .map_or_else(|| root.to_path_buf(), PathBuf::from);
-        let mut files = Vec::new();
         let user = std::env::var_os("CLAUDE_CONFIG_DIR")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".claude")));
+        Settings::at(MANAGED_DIR.map(PathBuf::from), user, project)
+    }
+
+    /// The settings under a managed directory, a user directory and a project.
+    pub(crate) fn at(
+        managed: Option<PathBuf>,
+        user: Option<PathBuf>,
+        project: PathBuf,
+    ) -> Settings {
+        let mut files = Vec::new();
+        let mut dirs = Vec::new();
+        if let Some(m) = managed {
+            files.push(m.join(MANAGED_FILE));
+            dirs.push(m.join(MANAGED_DROP_INS));
+        }
         if let Some(u) = user {
             files.push(u.join("settings.json"));
         }
@@ -52,8 +81,31 @@ impl Settings {
         files.push(project.join(".claude/settings.local.json"));
         Settings {
             files,
+            dirs,
             project,
         }
+    }
+
+    /// Every settings file there is to read: the files, then each directory's
+    /// `*.json` in name order. A directory that is there and cannot be listed is
+    /// why not every guard can be seen.
+    fn every_file(&self) -> Result<Vec<PathBuf>, String> {
+        let mut all = self.files.clone();
+        for dir in &self.dirs {
+            let entries = match std::fs::read_dir(dir) {
+                Ok(e) => e,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(format!("`{}` did not list: {e}", dir.display())),
+            };
+            let mut found: Vec<PathBuf> = entries
+                .filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "json"))
+                .collect();
+            found.sort();
+            all.extend(found);
+        }
+        Ok(all)
     }
 }
 
@@ -76,12 +128,12 @@ struct Hook {
     timeout: Duration,
 }
 
-/// The command hooks on `event` whose matcher takes `tool`, or why not every
-/// guard can be seen.
+/// The command hooks on `event` whose matcher takes `tool`, each command once,
+/// or why not every guard can be seen.
 fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, String> {
-    let mut found = Vec::new();
-    for file in &settings.files {
-        let text = match std::fs::read_to_string(file) {
+    let mut found: Vec<Hook> = Vec::new();
+    for file in settings.every_file()? {
+        let text = match std::fs::read_to_string(&file) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(format!("`{}` did not read: {e}", file.display())),
@@ -102,7 +154,12 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
             .and_then(|g| g.as_array());
         for group in groups.into_iter().flatten() {
             let matcher = group.get("matcher").and_then(|m| m.as_str()).unwrap_or("");
-            if !takes(matcher, tool) {
+            if !takes(matcher, tool).map_err(|e| {
+                format!(
+                    "the matcher `{matcher}` on `{event}` in `{}` does not compile: {e}",
+                    file.display()
+                )
+            })? {
                 continue;
             }
             for hook in group
@@ -119,8 +176,11 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
                     ));
                 }
                 let command = hook.get("command").and_then(|c| c.as_str()).unwrap_or("");
-                // the nudge wrapper is the hook running this
-                if command.trim().is_empty() || command.contains(NUDGES_PREFIX) {
+                // the nudge wrapper is the hook running this, and a command written twice runs once
+                if command.trim().is_empty()
+                    || command.contains(NUDGES_PREFIX)
+                    || found.iter().any(|h| h.command == command)
+                {
                     continue;
                 }
                 let timeout = hook
@@ -137,17 +197,29 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
     Ok(found)
 }
 
-/// Whether the host's `matcher` takes `tool`: empty or `*` every tool, else an
-/// expression over the whole name.
-fn takes(matcher: &str, tool: &str) -> bool {
+/// Whether the host's `matcher` takes `tool`, by the host's table: empty or `*`
+/// every tool; only letters, digits, `_`, `-`, spaces, `,` and `|` a list of
+/// names split on `|` or `,`, each trimmed; anything else an expression that
+/// takes a tool it matches anywhere in the name.
+///
+/// # Errors
+/// A matcher on the expression path that does not compile.
+fn takes(matcher: &str, tool: &str) -> Result<bool, regex::Error> {
     let m = matcher.trim();
     if m.is_empty() || m == EVERY_TOOL {
-        return true;
+        return Ok(true);
     }
-    Regex::new(&format!("^(?:{m})$")).is_ok_and(|r| r.is_match(tool))
+    let listed = m
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ' ' | ',' | '|'));
+    if listed {
+        return Ok(m.split(['|', ',']).any(|name| name.trim() == tool));
+    }
+    Ok(Regex::new(m)?.is_match(tool))
 }
 
-/// Run every guard on `payload`, the call with the stopped input in place.
+/// Run every guard on `payload`, the call with the stopped input in place, all
+/// at once as the host runs them.
 pub(crate) fn run(
     settings: &Settings,
     event: &str,
@@ -165,21 +237,37 @@ pub(crate) fn run(
         .filter(|p| p.is_dir())
         .unwrap_or_else(|| settings.project.clone());
     let stdin = payload.to_string();
+    let said: Vec<Said> = std::thread::scope(|scope| {
+        let running: Vec<_> = hooks
+            .iter()
+            .map(|hook| scope.spawn(|| one(settings, &cwd, hook, &stdin)))
+            .collect();
+        running
+            .into_iter()
+            .map(|r| r.join().unwrap_or(Said::Nothing))
+            .collect()
+    });
     let mut context = Vec::new();
     let mut ask = None;
-    for hook in &hooks {
-        match one(settings, &cwd, hook, &stdin) {
+    let mut rewrote = None;
+    for (hook, s) in hooks.iter().zip(said) {
+        match s {
             Said::Nothing => {},
             Said::Context(c) => context.push(c),
             Said::Ask(r) => ask = ask.or(Some(r)),
             Said::Refused(r) => return Guarded::Refused(r),
             Said::Rewrote => {
-                return Guarded::Unseen(format!(
-                    "`{}` rewrites the call's input itself",
-                    hook.command
-                ));
+                rewrote = rewrote.or_else(|| {
+                    Some(format!(
+                        "`{}` rewrites the call's input itself",
+                        hook.command
+                    ))
+                });
             },
         }
+    }
+    if let Some(why) = rewrote {
+        return Guarded::Unseen(why);
     }
     match ask {
         Some(r) => Guarded::Ask(r),
@@ -196,51 +284,28 @@ enum Said {
     Rewrote,
 }
 
+/// One guard run through the engine's bounded child, in a group of its own, so
+/// nothing it leaves running holds the swap past its limit and `GRACE`.
 fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
-    let mut child = match Command::new("sh")
-        .arg("-c")
-        .arg(&hook.command)
-        .current_dir(cwd)
-        .env("CLAUDE_PROJECT_DIR", &settings.project)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
+    let child = match bounded::spawn(
+        Command::new("sh")
+            .arg("-c")
+            .arg(&hook.command)
+            .current_dir(cwd)
+            .env("CLAUDE_PROJECT_DIR", &settings.project)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped()),
+    ) {
         Ok(c) => c,
         // a hook that cannot start is a non-blocking error on the host too
         Err(_) => return Said::Nothing,
     };
-    // written beside the reads, so a guard that prints before it reads all of a long
-    // payload does not stall either side
-    if let Some(mut input) = child.stdin.take() {
-        let bytes = stdin.as_bytes().to_vec();
-        std::thread::spawn(move || {
-            // a guard that reads none of its input closes the pipe early, which is its right
-            let _ = input.write_all(&bytes);
-        });
-    }
-    let out = drain(child.stdout.take());
-    let err = drain(child.stderr.take());
-    let deadline = Instant::now() + hook.timeout;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(s)) => break Some(s),
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            },
-        }
-    };
-    // an overrun is a non-blocking error on the host; what it started may still hold
-    // its pipes open, so they are left to it rather than waited on
-    let Some(status) = status else {
+    // an overrun is a non-blocking error on the host
+    let Ok(ran) = bounded::run(child, stdin, hook.timeout) else {
         return Said::Nothing;
     };
-    let out = out.join().unwrap_or_default();
-    let err = err.join().unwrap_or_default();
+    let (out, err) = ran.text();
     let named = |reason: &str| {
         let reason = reason.trim();
         if reason.is_empty() {
@@ -249,10 +314,10 @@ fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
             format!("`{}` refused it: {reason}", hook.command)
         }
     };
-    match status.code() {
+    match ran.status.code() {
         Some(2) => Said::Refused(named(&err)),
         Some(0) => read(&out, named),
-        // any other end, a timeout among them, is a non-blocking error on the host
+        // any other end is a non-blocking error on the host
         _ => Said::Nothing,
     }
 }
@@ -289,16 +354,4 @@ fn read(out: &str, named: impl Fn(&str) -> String) -> Said {
         Some(c) if !c.trim().is_empty() => Said::Context(c.to_string()),
         _ => Said::Nothing,
     }
-}
-
-fn drain<R: std::io::Read + Send + 'static>(from: Option<R>) -> std::thread::JoinHandle<String> {
-    std::thread::spawn(move || {
-        let mut text = String::new();
-        if let Some(mut r) = from {
-            let mut bytes = Vec::new();
-            let _ = r.read_to_end(&mut bytes);
-            text = String::from_utf8_lossy(&bytes).into_owned();
-        }
-        text
-    })
 }

@@ -3,29 +3,21 @@
   "flavour": "",
   "member": "homma-api",
   "green": {
-    "full": "3a83d8fc239594f495c4142ee28cf69453cb87a449f3ece4df5f493bdde28781",
+    "full": "93c5ee00b6f6ba86e0e12c349679b417529c3d29cc9b1bd092e67586a78265da",
     "own": {
       "homma-api": "4c755853e43047bbecf0c927f66f82784cea42717f6494d0b0217b0dd798188a"
     }
   },
-  "tests": {
-    "homma-api::compile_fail": {
-      "a_relative_path_cannot_reach_the_git_contract": {
-        "secs": 13.9,
-        "passed": true,
-        "passed_at": "b2ceb942f3f7a5d9e8ab622c119ed64e74ad48e2802a42eadfee2febc0fed880"
-      }
-    }
-  },
+  "tests": {},
   "bins": {
-    "homma-api": "74ceff47ff7e165c90bf00c3995f41b98e77cafdafefb4802dcac43431b7a076",
-    "homma-api::compile_fail": "b2ceb942f3f7a5d9e8ab622c119ed64e74ad48e2802a42eadfee2febc0fed880",
-    "homma-api::frontmatter": "15425c9a4f0e3c48048558aba753fd658542630ceed049a75acfb15a0c40d0c0",
-    "homma-api::keys": "51ffeb370c6ebaf67254ac8adac4bb91ec5e8e0b32825a4f2825818a7d27bcd5",
-    "homma-api::paths_unread": "6fc7bbae80875f6beaf992ce2ba87bed58376384d6192870619612ef37119c3b",
-    "homma-api::rule_meta": "5d5e491d98506481ffd288bc51cb0ec800328c50aaffb9023648ed561a6dcf49",
-    "homma-api::session": "8c08c0620701e965fe3e077be1e5092363c3b0563196782619237097d778a084",
-    "homma-api::skill_meta": "8c9d65d48be7589c2ffb12ac9f5a0855c677d4a26a89b26d6736e4faf309038e",
-    "homma-api::the_home_must_be_known": "a440d726808c046ae59a0a0edf435d6667b92f25e8725a00c2a1d23614940ed8"
+    "homma-api": "b0030a23b7ca92dcf5d026d73fc4c207df21386c5ed0e769a59eec33f44cd1dc",
+    "homma-api::compile_fail": "7f6bab3901e529a48edb55c81440dc19461317236419b304217da37c4bb3da6f",
+    "homma-api::frontmatter": "5c14fc47297837241d9699e97787420a615a265c1d82b68ad2a840b6c34da5c4",
+    "homma-api::keys": "6244f0f801f2eb5920b3021a4982518ced1fc3c94d63444a7cbb69b9919c2fe4",
+    "homma-api::paths_unread": "f92d18c22ba260a57d456d0face35d7507c5ee4bad3b500256e2742bf77c3027",
+    "homma-api::rule_meta": "e42e96ae68b6d7f76dcc03537313e14cda0799f4d236e0db01f8404fee8dad34",
+    "homma-api::session": "9c5f3152b585dd950195f084e0fbc676f5d29f4ebc34970cd7f36afe50556a3e",
+    "homma-api::skill_meta": "ee254da0ed4e9422dbaf5f745ca136b7750903ea7a0c780b015338b4f7951205",
+    "homma-api::the_home_must_be_known": "99ca511cd4722b0603c7db1db60dc099bdd17c963d16a0d715f147be35aa6d7a"
   }
 }

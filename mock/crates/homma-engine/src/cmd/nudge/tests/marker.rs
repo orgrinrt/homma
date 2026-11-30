@@ -134,8 +134,9 @@ fn the_trailing_marker_releases_an_agents_stop_when_another_agent_of_the_session
         None,
         "and the sub-agent's its own"
     );
-    // an agent's answer releases no other agent's call, which is the control
-    denied(&ws.shell_by(Some("a2"), 20, "grep -r foo ."));
+    // an agent's answer releases no other agent's call, which is the control: under one shared
+    // record the sub-agent's answer would let this through
+    denied(&ws.shell_by(Some("a2"), 20, "grep -r bar ."));
 }
 
 #[test]
@@ -158,4 +159,23 @@ fn a_stopped_call_ending_in_a_newline_is_answered_by_the_restated_call() {
     denied(&ws.shell(0, "grep -r foo .\n"));
     assert_eq!(ws.shell(10, "grep -r foo . # searched-first why"), None);
     assert_eq!(ws.shell(20, "grep -r foo .\n"), None);
+}
+
+#[test]
+fn a_record_kept_before_agents_were_told_apart_is_the_main_agents() {
+    let ws = Ws::new(GREP);
+    let stopped = json!({"rows": {"grep": {"stopped": {
+        "at": 0,
+        "tool": "Bash",
+        "text": "grep -r foo .",
+        "payload": {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "grep -r foo ."}},
+    }}}});
+    std::fs::create_dir_all(ws.store_dir()).unwrap();
+    std::fs::write(ws.store_dir().join("s1.json"), stopped.to_string()).unwrap();
+    // a sub-agent has a record of its own, so the stop is not its to answer, which is the control
+    denied(&ws.shell_by(Some("a1"), 5, "grep -r foo . # searched-first why"));
+    assert_eq!(
+        ws.shell_by(None, 10, "grep -r foo . # searched-first why"),
+        None
+    );
 }
