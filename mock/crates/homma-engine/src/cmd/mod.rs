@@ -518,7 +518,8 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
                 )
             });
-            let places = search::discover::places(&root, &content, &settings, members)?;
+            let places =
+                search::discover::places(&root, &content, &settings, members, &asked.only)?;
             search::run(
                 places,
                 &asked,

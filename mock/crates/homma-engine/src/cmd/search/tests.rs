@@ -55,7 +55,7 @@ fn the_corpora_are_the_tracked_configs_each_at_the_index_it_names_or_the_default
     git(root, &["add", "muisti.toml", "notes/muisti.toml"]);
     // THE CONTROL: a config the repository does not track is nobody's corpus.
     write(&root.join("stray/muisti.toml"), "muisti_branch = \"dev\"\n");
-    let got = places(root, "content", &SearchConfig::default(), []).unwrap();
+    let got = places(root, "content", &SearchConfig::default(), [], &[]).unwrap();
     assert_eq!(got, vec![
         Place::at("content".to_string(), root.join(".muisti/index.sqlite"))
             .built_by(format!("`muisti index` in {}", root.display())),
@@ -91,7 +91,7 @@ fn a_corpus_index_leaving_the_repository_is_refused_and_a_config_that_does_not_r
         "corpus.index = \"../shared/near.sqlite\"\n",
     );
     git(root, &["add", "."]);
-    let got = places(root, "content", &SearchConfig::default(), []).unwrap();
+    let got = places(root, "content", &SearchConfig::default(), [], &[]).unwrap();
     let by = |n: &str| got.iter().find(|p| p.name == n).unwrap();
     for refused in ["content/up", "content/abs"] {
         let why = by(refused).shut.as_deref().unwrap_or_default();
@@ -151,13 +151,13 @@ fn a_member_asked_for_is_a_line_whether_its_index_is_built_or_its_clone_is_there
         ]
     };
     // Off by default: the members are not the content repository's to open.
-    let off = places(&root, "content", &SearchConfig::default(), members()).unwrap();
+    let off = places(&root, "content", &SearchConfig::default(), members(), &[]).unwrap();
     assert!(off.is_empty());
     let on = SearchConfig {
         members: true,
         ..SearchConfig::default()
     };
-    let got = places(&root, "content", &on, members()).unwrap();
+    let got = places(&root, "content", &on, members(), &[]).unwrap();
     let names: Vec<&str> = got.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, vec!["built", "bare", "absent"]);
     assert_eq!(got[1].index, bare.join(".git/mockspace/search.sqlite"));
