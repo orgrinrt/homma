@@ -1,0 +1,50 @@
+34299d5 chore: lock src changelist 202611301430
+ef4be17 feat: run a stopped call again from a short marker call
+49fe7d2 chore: lock doc changelist 202611301428
+1bc79a2 docs: file the short marker topic
+3b68a0d feat: read a capture transcript through its own copy
+ae62f45 chore: close design round 202611301054
+e74ae67 chore: lock src changelist 202611301055
+b17bd6b test: make the killed lock holder the test itself
+83dd8fe chore: lock doc changelist 202611301054
+92b52f7 docs: say why a killed run's making directory stays
+36855a9 chore: close design round 202611301042
+fb9263b chore: lock src changelist 202611301043
+96729bc fix: hold the shared lock as the system's, freed when its holder dies
+e4533bb test: take a lock whose holder died at once
+f0f4ef5 chore: lock doc changelist 202611301042
+97e32cd docs: hold the shared lock as one the holder's death releases
+a0f35d5 chore: close design round 202611301028
+d34cb66 chore: lock src changelist 202611301028
+ecf209d refactor: keep the copy's one-call helper in its tests
+962cd00 chore: lock doc changelist 202611301028
+3239541 docs: file the copy's test helper round
+610c0e3 chore: close design round 202611301017
+f65af7c chore: lock src changelist 202611301017
+a995664 fix: lock the capture's copy and say each warning once
+558a094 test: hold the capture's copy under a lock and say each loss once
+aab7bb4 chore: lock doc changelist 202611301017
+40790a1 docs: lock the capture's copy and say each warning once
+c03f1a1 chore: regenerate generated files after merge
+c014fb0 Merge remote-tracking branch 'origin/dev' into work/capture-reads-a-cut-transcript
+f9bf433 chore: close design round 202611300942
+9b959ad chore: lock src changelist 202611300944
+f95a453 feat: read a capture's transcript through its own copy
+624b39c test: read a cut transcript whole from the capture's own copy
+b0fa9e3 chore: lock doc changelist 202611300942
+7c87cc6 docs: design a capture that keeps its own copy of the transcript
+ee5efb0 chore: move the renki pins to rc.6
+ed04e83 chore: close design round 202611300911
+1605835 chore: lock src changelist 202611300911
+4bd2f1a chore: move the renki pins to rc.6
+bcee84d chore: lock doc changelist 202611300911
+3fdb6d5 docs: say the pin round changes no design text
+00cb317 docs: file the topic on moving the renki pins to rc.6
+028c5e6 feat: let a nudge row hold the end of a turn
+d6d006d chore: close design round 202611300719
+70c604d chore: lock src changelist 202611300721
+6dd981a feat: keep a turn's end free of a call and of a held reminder
+4a44d66 chore: lock doc changelist 202611300719
+98dd7c8 docs: say a turn's end carries no call and informs the person
+686d468 docs: file the topic on a turn's end carrying no call
+ea99f46 feat: reach a member index a question names without --members
