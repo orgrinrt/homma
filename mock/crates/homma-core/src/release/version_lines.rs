@@ -15,9 +15,8 @@ use std::path::Path;
 use homma_api::{RepoKind, Version};
 use serde::Deserialize;
 
-use super::lines::{self, DECLARATION};
 use super::workspace::Layout;
-use super::{packages, tree};
+use super::{lines, packages, tree, version};
 
 /// The key of `release.toml` naming the lines that move.
 pub const KEY: &str = "version-lines";
@@ -77,7 +76,17 @@ impl fmt::Display for Moved {
     }
 }
 
-/// Why the lines could not be read.
+/// What the plan reads of the lines: those the bump moves, and every file
+/// holding a line at the version moved from or to, which the bump commit
+/// takes where it differs from the trunk's.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Planned {
+    pub moved: Vec<Moved>,
+    /// Relative to the repository's root, each once, in the order first met.
+    pub files: Vec<String>,
+}
+
+/// Why the lines could not be read or written.
 #[derive(Debug)]
 pub enum LinesError {
     /// A file `KEY` names that is not there.
@@ -85,18 +94,20 @@ pub enum LinesError {
         package: String,
         file:    String,
     },
-    /// A `release.toml` that does not read as toml, or whose `KEY` is not an
-    /// array of entries.
-    Unread {
-        file: String,
-        why:  String,
-    },
+    /// A `release.toml` that does not read.
+    Declaration(lines::Unread),
     /// A line pattern holding `VERSION` other than exactly once.
     Pattern {
         file: String,
         line: String,
     },
-    Io(std::io::Error),
+    /// The root manifest, read for which version the bump writes.
+    Manifest(version::VersionError),
+    /// A line's file that could not be read or written.
+    Io {
+        file:   String,
+        source: std::io::Error,
+    },
 }
 
 impl fmt::Display for LinesError {
@@ -111,10 +122,7 @@ impl fmt::Display for LinesError {
                     "`{KEY}` names {file} for `{package}`, and there is no such file"
                 )
             },
-            LinesError::Unread {
-                file,
-                why,
-            } => write!(f, "{file} does not read as `{KEY}`: {why}"),
+            LinesError::Declaration(e) => write!(f, "{e}"),
             LinesError::Pattern {
                 file,
                 line,
@@ -124,78 +132,74 @@ impl fmt::Display for LinesError {
                     "`{KEY}` gives {file} the line `{line}`, which must hold `{VERSION}` exactly once"
                 )
             },
-            LinesError::Io(e) => write!(f, "{e}"),
+            LinesError::Manifest(e) => write!(f, "{e}"),
+            LinesError::Io {
+                file,
+                source,
+            } => write!(f, "{file}: {source}"),
         }
     }
 }
 
 impl std::error::Error for LinesError {}
 
-impl From<std::io::Error> for LinesError {
-    fn from(e: std::io::Error) -> Self {
-        LinesError::Io(e)
+impl From<lines::Unread> for LinesError {
+    fn from(e: lines::Unread) -> Self {
+        LinesError::Declaration(e)
+    }
+}
+
+impl From<version::VersionError> for LinesError {
+    fn from(e: version::VersionError) -> Self {
+        LinesError::Manifest(e)
     }
 }
 
 /// The entries the `release.toml` in `dir` names, the default where it names
 /// none, and whether they were named.
 fn entries(root: &Path, dir: &str) -> Result<(Vec<Entry>, bool), LinesError> {
-    let declaration = tree::normal(&tree::join(dir, DECLARATION));
-    let unread = |why: String| {
-        LinesError::Unread {
-            file: declaration.clone(),
-            why,
-        }
-    };
-    let default = || {
-        vec![Entry {
-            file: DEFAULT_FILE.to_string(),
-            line: DEFAULT_LINE.to_string(),
-        }]
-    };
-    let text = match std::fs::read_to_string(root.join(&declaration)) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((default(), false)),
-        Err(e) => return Err(e.into()),
-    };
-    let doc = toml::from_str::<toml::Value>(&text).map_err(|e| unread(e.to_string()))?;
-    match doc.get(KEY) {
-        None => Ok((default(), false)),
-        Some(v) => {
-            let named: Vec<Entry> = v.clone().try_into().map_err(|e| unread(e.to_string()))?;
-            Ok((named, true))
+    Ok(match lines::declaration(root, dir)?.version_lines {
+        Some(named) => (named, true),
+        None => {
+            (
+                vec![Entry {
+                    file: DEFAULT_FILE.to_string(),
+                    line: DEFAULT_LINE.to_string(),
+                }],
+                false,
+            )
         },
-    }
+    })
 }
 
-/// The packages whose version the bump writes: in a single-version repo each
-/// crate at `current` not on a line of its own, and the jsr and npm names, at
-/// the root; in a virtual workspace the primary alone.
-pub fn moving(root: &Path, repo_kind: RepoKind, layout: &Layout, current: &Version) -> Vec<Moving> {
+/// The packages whose version the bump writes, read off the one item of the
+/// root `Cargo.toml` it writes: every crate inheriting `[workspace.package]
+/// version` where the root has one, else the root's own package; the jsr and
+/// npm names at the root; in a virtual workspace the primary alone.
+pub fn moving(
+    root: &Path,
+    repo_kind: RepoKind,
+    layout: &Layout,
+) -> Result<Vec<Moving>, LinesError> {
     if let Layout::Set {
         primary,
         ..
     } = layout
     {
-        return vec![Moving {
+        return Ok(vec![Moving {
             name: primary.name.clone(),
             dir:  lines::dir_of(&primary.manifest).to_string(),
-        }];
+        }]);
     }
     let mut out: Vec<Moving> = Vec::new();
     if repo_kind.has_crate() {
-        let own = lines::own(root);
+        let own = lines::own(root)?;
+        let workspace = version::cargo_writes_workspace(root)?;
         out.extend(
             packages::crates(root)
                 .into_iter()
                 .filter(|c| !own.iter().any(|m| m.name == c.name))
-                .filter(|c| {
-                    c.version
-                        .as_deref()
-                        .and_then(|v| v.parse::<Version>().ok())
-                        .as_ref()
-                        == Some(current)
-                })
+                .filter(|c| if workspace { c.inherits } else { c.manifest == "Cargo.toml" })
                 .map(|c| {
                     Moving {
                         dir:  lines::dir_of(&c.manifest).to_string(),
@@ -213,34 +217,38 @@ pub fn moving(root: &Path, repo_kind: RepoKind, layout: &Layout, current: &Versi
             });
         }
     }
-    out
+    Ok(out)
+}
+
+/// The pattern `line` with `name` in it, split around where the version goes,
+/// or refused where it does not hold `VERSION` exactly once.
+fn split<'a>(file: &str, line: &'a str) -> Result<(&'a str, &'a str), LinesError> {
+    match line.split_once(VERSION) {
+        Some((head, tail)) if !tail.contains(VERSION) => Ok((head, tail)),
+        _ => {
+            Err(LinesError::Pattern {
+                file: file.to_string(),
+                line: line.to_string(),
+            })
+        },
+    }
 }
 
 /// Every line the bump moves for `packages`, from `from` to `to`, in package
-/// order and then file and line order.
+/// order and then file and line order, and every file holding a line at
+/// either version.
 pub fn planned(
     root: &Path,
     packages: &[Moving],
     from: &Version,
     to: &Version,
-) -> Result<Vec<Moved>, LinesError> {
-    let mut out = Vec::new();
+) -> Result<Planned, LinesError> {
+    let mut out = Planned::default();
     for p in packages {
         let (named, configured) = entries(root, &p.dir)?;
         for e in named {
             let file = tree::normal(&tree::join(&p.dir, &e.file));
-            let Some((head, tail)) = e.line.split_once(VERSION) else {
-                return Err(LinesError::Pattern {
-                    file,
-                    line: e.line,
-                });
-            };
-            if tail.contains(VERSION) {
-                return Err(LinesError::Pattern {
-                    file,
-                    line: e.line,
-                });
-            }
+            let (head, tail) = split(&file, &e.line)?;
             let at = |v: &Version| {
                 format!(
                     "{}{v}{}",
@@ -258,11 +266,20 @@ pub fn planned(
                         file,
                     });
                 },
-                Err(e) => return Err(e.into()),
+                Err(source) => {
+                    return Err(LinesError::Io {
+                        file,
+                        source,
+                    });
+                },
             };
             for (i, l) in text.lines().enumerate() {
-                if !bounded(l, &was).is_empty() {
-                    out.push(Moved {
+                let moves = !bounded(l, &was).is_empty();
+                if (moves || !bounded(l, &now).is_empty()) && !out.files.contains(&file) {
+                    out.files.push(file.clone());
+                }
+                if moves {
+                    out.moved.push(Moved {
                         file:    file.clone(),
                         line:    i + 1,
                         package: p.name.clone(),
@@ -281,7 +298,7 @@ pub fn planned(
 /// Write every line of `moved` into its file, and return the files written,
 /// each once, in the order first met. A line no longer holding the text it
 /// was planned on is left, so a resumed run moves nothing twice.
-pub fn apply(root: &Path, moved: &[Moved]) -> std::io::Result<Vec<String>> {
+pub fn apply(root: &Path, moved: &[Moved]) -> Result<Vec<String>, LinesError> {
     let mut files: Vec<String> = Vec::new();
     for m in moved {
         if !files.contains(&m.file) {
@@ -291,7 +308,13 @@ pub fn apply(root: &Path, moved: &[Moved]) -> std::io::Result<Vec<String>> {
     let mut written = Vec::new();
     for file in files {
         let path = root.join(&file);
-        let text = std::fs::read_to_string(&path)?;
+        let io = |source: std::io::Error| {
+            LinesError::Io {
+                file: file.clone(),
+                source,
+            }
+        };
+        let text = std::fs::read_to_string(&path).map_err(&io)?;
         let mut out = String::with_capacity(text.len());
         let mut changed = false;
         for (i, l) in text.split_inclusive('\n').enumerate() {
@@ -304,7 +327,7 @@ pub fn apply(root: &Path, moved: &[Moved]) -> std::io::Result<Vec<String>> {
             out.push_str(&line);
         }
         if changed {
-            std::fs::write(&path, out)?;
+            std::fs::write(&path, out).map_err(&io)?;
             written.push(file);
         }
     }

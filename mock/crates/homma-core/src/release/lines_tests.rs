@@ -112,12 +112,12 @@ fn v(s: &str) -> Version {
 fn a_member_is_on_its_own_line_only_where_its_release_toml_says_shared_version_false() {
     // Mutation: every member read as its own line, or the key's value ignored.
     let r = Repo::new();
-    let names: Vec<String> = own(r.root()).into_iter().map(|m| m.name).collect();
+    let names: Vec<String> = own(r.root()).unwrap().into_iter().map(|m| m.name).collect();
     assert_eq!(names, ["t-p"]);
     r.write("t-p/release.toml", "shared-version = true\n");
-    assert!(own(r.root()).is_empty());
+    assert!(own(r.root()).unwrap().is_empty());
     std::fs::remove_file(r.root().join("t-p/release.toml")).unwrap();
-    assert!(own(r.root()).is_empty());
+    assert!(own(r.root()).unwrap().is_empty());
 }
 
 #[test]

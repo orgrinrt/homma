@@ -95,6 +95,9 @@ pub struct Plan {
     pub lines:         Vec<Line>,
     /// The lines outside the manifests the bump moves with the version.
     pub version_lines: Vec<Moved>,
+    /// Every file holding a line at the version moved from or to, which the
+    /// bump commits where it differs from the trunk's.
+    pub version_files: Vec<String>,
     /// What publishes, in the order it publishes, at the version it publishes.
     pub publishes:     Vec<(Registry, String, Version)>,
 }
@@ -278,7 +281,7 @@ pub fn plan(
 ) -> Result<Plan, PlanError> {
     let aim = aim.into();
     let repo_kind = kind::detect(root, markers).map_err(PlanError::NoManifest)?;
-    let own = if repo_kind.has_crate() { lines::own(root) } else { Vec::new() };
+    let own = if repo_kind.has_crate() { lines::own(root)? } else { Vec::new() };
     let layout = workspace::layout(root, repo_kind, repo).map_err(PlanError::Layout)?;
     let (layout, own_primary) = lines::strip(layout, &own);
     if let Some(name) = own_primary {
@@ -322,6 +325,7 @@ pub fn plan(
             changelog: String::new(),
             riders: Vec::new(),
             version_lines: Vec::new(),
+            version_files: Vec::new(),
             lines,
             publishes,
         });
@@ -349,12 +353,12 @@ pub fn plan(
         .collect();
     changelog::name_the_moves(&mut block, &moved);
     let publishes = publishes_of(root, repo_kind, &layout, &moved, &lines, Some(&next))?;
-    let moving = if current == next {
-        Vec::new()
+    let planned_lines = if current == next {
+        version_lines::Planned::default()
     } else {
-        version_lines::moving(root, repo_kind, &layout, &current)
+        let moving = version_lines::moving(root, repo_kind, &layout)?;
+        version_lines::planned(root, &moving, &current, &next)?
     };
-    let moved_lines = version_lines::planned(root, &moving, &current, &next)?;
     Ok(Plan {
         repo_kind,
         layout,
@@ -366,7 +370,8 @@ pub fn plan(
         commits,
         changelog: block,
         riders,
-        version_lines: moved_lines,
+        version_lines: planned_lines.moved,
+        version_files: planned_lines.files,
         lines,
         publishes,
     })
@@ -385,7 +390,7 @@ fn publishes_of(
 ) -> Result<Vec<(Registry, String, Version)>, PlanError> {
     let mut packages = check::packages(root, repo_kind);
     let on_line = |c: &String| lines.iter().any(|l| l.name == *c);
-    let own = lines::own(root);
+    let own = lines::own(root)?;
     let is_own = |c: &String| own.iter().any(|m| m.name == *c);
     match (next, layout) {
         (None, _) => {

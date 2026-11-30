@@ -6,8 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# `renki` is linked here for its extension api and declares 1.88, and the engine holds its
-# shared locks with `File::try_lock`, stable since 1.89, which is the engine's floor.
+# `renki` is linked here for its extension api and declares 1.89, and the engine holds its
+# shared locks with `File::try_lock`, stable since 1.89: both make 1.89 the engine's floor.
 rust-version = "1.89"
 publish = false
 

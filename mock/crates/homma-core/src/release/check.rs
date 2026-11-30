@@ -116,7 +116,9 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     // of: the repo's is the empty name
     let repo_kind = kind::detect(root, inputs.markers).ok();
     let own = match repo_kind {
-        Some(k) if k.has_crate() => super::lines::own(root),
+        // a `release.toml` that does not read declares nothing here; the plan
+        // refuses it by name before anything moves
+        Some(k) if k.has_crate() => super::lines::own(root).unwrap_or_default(),
         _ => Vec::new(),
     };
     let own_names: Vec<String> = own.iter().map(|m| m.name.clone()).collect();

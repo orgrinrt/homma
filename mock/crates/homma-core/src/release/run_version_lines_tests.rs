@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::release::plan::PlanError;
-use crate::release::version_lines::LinesError;
+use crate::release::version_lines::{self, LinesError};
 
 /// The fixture with `files` written and committed on `dev`, and pushed.
 fn with(files: &[(&str, &str)]) -> Fixture {
@@ -152,4 +152,41 @@ fn a_pattern_without_one_version_place_refuses_the_plan() {
             LinesError::Pattern { .. }
         )))
     ));
+}
+
+#[test]
+fn a_rerun_after_a_stop_between_the_lines_and_the_commit_commits_the_readme() {
+    // Mutation: a plan keeping only the lines at the old version finds none
+    // once a stopped run moved them, and the bump leaves the moved readme out
+    // of its commit and in the tree.
+    let f = with(&[("README.md", README)]);
+    let markers = homma_api::Markers::defaults();
+    let planned = || {
+        crate::release::plan::plan(f.root(), "x", markers, "dev", Level::Patch, "2026-09-02")
+            .unwrap()
+    };
+    // the stopped run wrote the lines and nothing else
+    let first = planned();
+    version_lines::apply(f.root(), &first.version_lines).unwrap();
+    assert!(!git::is_clean(f.root()).unwrap());
+    let again = planned();
+    assert!(again.version_lines.is_empty());
+    assert_eq!(again.version_files, ["README.md"]);
+    let runner = Fake(RefCell::new(Vec::new()));
+    let forge = Recorder::default();
+    let p = published();
+    let sha = step_bump(
+        &setup(&runner, &client(&forge), &p, "dev"),
+        f.root(),
+        &again,
+        None,
+    )
+    .unwrap();
+    let changed = f.git(&["show", "--name-only", "--format=", &sha]);
+    assert!(changed.lines().any(|l| l == "README.md"), "{changed}");
+    assert!(
+        f.git(&["show", "dev:README.md"])
+            .contains("\nx = \"0.1.1\"\n")
+    );
+    assert!(git::is_clean(f.root()).unwrap());
 }
