@@ -877,3 +877,6 @@ mod resume;
 
 #[path = "run_lines_tests.rs"]
 mod own_lines;
+
+#[path = "run_version_lines_tests.rs"]
+mod version_lines;

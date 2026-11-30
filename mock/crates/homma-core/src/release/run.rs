@@ -19,7 +19,7 @@ use super::publish::{self, PublishError, Served, TokenSource};
 use super::registry::Registry;
 use super::workspace::{self, Layout};
 use super::writes::ReleaseForge;
-use super::{badges, changelog, git, version};
+use super::{badges, changelog, git, version, version_lines};
 use crate::forge::ForgeError;
 
 /// Everything a release needs to know that is not in the tree.
@@ -307,7 +307,14 @@ fn write_bump(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, Rel
     if plan.current == plan.next && has_block && own_paths.is_empty() {
         return Ok(git::head(root)?);
     }
-    let mut paths: Vec<&str> = own_paths.iter().map(String::as_str).collect();
+    // the lines naming the version move with the manifest; one moved already
+    // by a stopped run's bump no longer holds the text it was planned on
+    let moved = if plan.current != plan.next {
+        version_lines::apply(root, &plan.version_lines)?
+    } else {
+        Vec::new()
+    };
+    let mut paths: Vec<&str> = own_paths.iter().chain(&moved).map(String::as_str).collect();
     if plan.current != plan.next {
         match &plan.layout {
             Layout::Single => version::write(root, plan.repo_kind, &plan.next)?,

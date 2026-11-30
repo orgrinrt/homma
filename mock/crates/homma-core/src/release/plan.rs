@@ -17,6 +17,7 @@ use super::check::{self, Packages};
 use super::git::{self, GitError, Subject};
 use super::lines::{self, Line};
 use super::registry::Registry;
+use super::version_lines::{self, Moved};
 use super::workspace::{self, Layout};
 use super::{changelog, kind, publish, version};
 
@@ -76,24 +77,26 @@ impl Ride {
 /// through the steps that then do it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
-    pub repo_kind:  RepoKind,
-    pub layout:     Layout,
+    pub repo_kind:     RepoKind,
+    pub layout:        Layout,
     /// The newest release tag, or none for a first release.
-    pub last_tag:   Option<String>,
-    pub current:    Version,
-    pub next:       Version,
-    pub tag:        String,
+    pub last_tag:      Option<String>,
+    pub current:       Version,
+    pub next:          Version,
+    pub tag:           String,
     /// Whether the repo's own line releases; where it does not, `next` is
     /// `current` and only the own lines release.
-    pub repo_moves: bool,
-    pub commits:    Vec<Subject>,
-    pub changelog:  String,
+    pub repo_moves:    bool,
+    pub commits:       Vec<Subject>,
+    pub changelog:     String,
     /// The riders of a virtual workspace; none for a single version.
-    pub riders:     Vec<Ride>,
+    pub riders:        Vec<Ride>,
     /// The members on lines of their own that move, in name order.
-    pub lines:      Vec<Line>,
+    pub lines:         Vec<Line>,
+    /// The lines outside the manifests the bump moves with the version.
+    pub version_lines: Vec<Moved>,
     /// What publishes, in the order it publishes, at the version it publishes.
-    pub publishes:  Vec<(Registry, String, Version)>,
+    pub publishes:     Vec<(Registry, String, Version)>,
 }
 
 impl Plan {
@@ -225,6 +228,12 @@ impl Plan {
                 (Some(_), false) => writeln!(f, "`{}` stays at {}", r.name, r.to)?,
             }
         }
+        if !self.version_lines.is_empty() {
+            writeln!(f, "lines moving with the version:")?;
+            for m in &self.version_lines {
+                writeln!(f, "  {m}")?;
+            }
+        }
         Ok(())
     }
 }
@@ -312,6 +321,7 @@ pub fn plan(
             commits,
             changelog: String::new(),
             riders: Vec::new(),
+            version_lines: Vec::new(),
             lines,
             publishes,
         });
@@ -339,6 +349,12 @@ pub fn plan(
         .collect();
     changelog::name_the_moves(&mut block, &moved);
     let publishes = publishes_of(root, repo_kind, &layout, &moved, &lines, Some(&next))?;
+    let moving = if current == next {
+        Vec::new()
+    } else {
+        version_lines::moving(root, repo_kind, &layout, &current)
+    };
+    let moved_lines = version_lines::planned(root, &moving, &current, &next)?;
     Ok(Plan {
         repo_kind,
         layout,
@@ -350,6 +366,7 @@ pub fn plan(
         commits,
         changelog: block,
         riders,
+        version_lines: moved_lines,
         lines,
         publishes,
     })

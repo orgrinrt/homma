@@ -35,5 +35,6 @@ pub mod status;
 pub mod tagline;
 pub mod tree;
 pub mod version;
+pub mod version_lines;
 pub mod workspace;
 pub mod writes;
