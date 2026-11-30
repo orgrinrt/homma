@@ -43,7 +43,12 @@ impl Ws {
             self.briefed.borrow_mut().push(text.to_string());
             (!text.contains("nothing")).then(|| format!("rule r: brief of {text}"))
         };
+        let settings = Settings {
+            files:   vec![self.root().join("settings.json")],
+            project: self.root().to_path_buf(),
+        };
         let ctx = Ctx {
+            settings: &settings,
             root: self.root(),
             store: Store::at(self.store_dir()),
             now,
@@ -95,6 +100,18 @@ fn denied(v: &Option<Value>) -> String {
         .as_str()
         .unwrap()
         .to_string()
+}
+
+/// The input swapped in for the call, which carries no decision of its own.
+fn swapped(v: &Option<Value>) -> Value {
+    let out = v.as_ref().expect("a call was swapped in");
+    assert!(
+        out["hookSpecificOutput"]
+            .get("permissionDecision")
+            .is_none(),
+        "{out}"
+    );
+    out["hookSpecificOutput"]["updatedInput"].clone()
 }
 
 fn context(v: &Option<Value>) -> String {
@@ -181,13 +198,14 @@ fn the_stopped_command_carrying_the_marker_is_the_answer_and_runs_at_once() {
 }
 
 #[test]
-fn the_marker_alone_answers_and_the_stopped_call_then_passes() {
+fn the_marker_alone_makes_the_stopped_call_in_its_place() {
     let ws = Ws::new(GREP);
     denied(&ws.shell(0, "grep -r foo ."));
     assert_eq!(
-        ws.shell(10, ": searched-first the index has no text search"),
-        None
+        swapped(&ws.shell(10, ": searched-first the index has no text search")),
+        json!({"command": "grep -r foo ."})
     );
+    assert_eq!(ws.logged("swapped").len(), 1);
     assert_eq!(ws.shell(20, "grep -r foo ."), None);
     assert_eq!(
         ws.logged("answered")[0]["reason"],
@@ -222,7 +240,7 @@ fn a_stopped_call_of_another_tool_passes_once_a_shell_call_answers_it() {
     denied(&ws.ask(0, "Grep", input.clone()));
     let said = denied(&ws.ask(1, "Grep", input.clone()));
     assert!(
-        said.contains("answer with the shell command `: searched-first <why>`"),
+        said.contains("make a `Grep` call with `: searched-first <why>`"),
         "{said}"
     );
     assert_eq!(ws.shell(2, ": searched-first symbols only"), None);
@@ -384,6 +402,7 @@ fn the_marker_is_found_only_as_a_word() {
 
 mod brief;
 mod marker;
+mod replay;
 mod turn;
 mod wrappers;
 

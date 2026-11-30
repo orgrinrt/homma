@@ -11,7 +11,7 @@ authors = ["orgrinrt"]
 # `homma-api` dev-depends on `trybuild`, which declares 1.88, and `homma-core`'s own
 # dependencies already declare 1.86, so a toolchain below 1.88 cannot build and test
 # the members this inherits into. The engine states the same number for its own reason.
-rust-version = "1.88"
+rust-version = "1.89"
 
 [profile.release]
 opt-level = 3

@@ -61,7 +61,7 @@ fn the_marker_alone_with_anything_that_runs_more_answers_nothing() {
     }
     // the marker alone is the answer, which is the control
     let ws = stopped();
-    assert_eq!(ws.shell(10, ": searched-first why"), None);
+    swapped(&ws.shell(10, ": searched-first why"));
     assert_eq!(ws.shell(20, "grep -r foo ."), None);
 }
 
@@ -99,7 +99,63 @@ fn a_session_answers_only_its_own_stop() {
     denied(&ws.shell_as("one", 20, "grep -r foo ."));
 
     // an answer taken in one session lets only that session's call through
-    assert_eq!(ws.shell_as("one", 30, ": searched-first why"), None);
+    swapped(&ws.shell_as("one", 30, ": searched-first why"));
     assert_eq!(ws.shell_as("one", 40, "grep -r foo ."), None);
     denied(&ws.shell_as("two", 50, "grep -r foo ."));
+}
+
+impl Ws {
+    fn shell_by(&self, agent: Option<&str>, now: u64, command: &str) -> Option<Value> {
+        let mut payload = json!({
+            "session_id": "s1",
+            "tool_name": "Bash",
+            "tool_input": {"command": command},
+        });
+        if let Some(a) = agent {
+            payload["agent_id"] = json!(a);
+        }
+        self.ask_at(now, "PreToolUse", &payload.to_string())
+    }
+}
+
+#[test]
+fn the_trailing_marker_releases_an_agents_stop_when_another_agent_of_the_session_was_stopped_since()
+{
+    let ws = Ws::new(GREP);
+    denied(&ws.shell_by(None, 0, "grep -r foo ."));
+    denied(&ws.shell_by(Some("a1"), 5, "grep -r bar ."));
+    assert_eq!(
+        ws.shell_by(None, 10, "grep -r foo . # searched-first why"),
+        None,
+        "the main agent's restated call answers its own stop"
+    );
+    assert_eq!(
+        ws.shell_by(Some("a1"), 15, "grep -r bar . # searched-first why"),
+        None,
+        "and the sub-agent's its own"
+    );
+    // an agent's answer releases no other agent's call, which is the control
+    denied(&ws.shell_by(Some("a2"), 20, "grep -r foo ."));
+}
+
+#[test]
+fn a_colon_after_the_marker_is_taken_in_both_shapes() {
+    let ws = stopped();
+    assert_eq!(ws.shell(10, "grep -r foo . # searched-first: why"), None);
+    assert_eq!(ws.logged("answered")[0]["reason"], "why");
+    let ws = Ws::new(GREP);
+    denied(&ws.shell(0, "grep -r foo ."));
+    let _ = ws.shell(10, ": searched-first: why");
+    assert_eq!(ws.logged("answered")[0]["reason"], "why");
+    // a word joined to the marker is still no marker, which is the control
+    let ws = stopped();
+    denied(&ws.shell(10, "grep -r foo . # searched-firstly why"));
+}
+
+#[test]
+fn a_stopped_call_ending_in_a_newline_is_answered_by_the_restated_call() {
+    let ws = Ws::new(GREP);
+    denied(&ws.shell(0, "grep -r foo .\n"));
+    assert_eq!(ws.shell(10, "grep -r foo . # searched-first why"), None);
+    assert_eq!(ws.shell(20, "grep -r foo .\n"), None);
 }

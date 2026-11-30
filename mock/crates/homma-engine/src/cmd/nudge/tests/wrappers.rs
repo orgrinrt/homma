@@ -4,6 +4,8 @@
 //--------------------------------------------------------------------------------------------------
 //! The wrapper regen writes per event the rows name.
 
+use std::io::Write as _;
+
 use super::*;
 use crate::cmd::aggregate::tests::test_root;
 use crate::cmd::declared::{install_declared, is_declared_command};

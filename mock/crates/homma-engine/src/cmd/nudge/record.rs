@@ -6,7 +6,8 @@
 //!
 //! Both sit under `homma/` in the workspace's git directory, or for a workspace
 //! in no repository under a key of it in homma's state root: one record per
-//! session at `nudges/<session>.json`, and one log at `nudges.log`. Neither is
+//! agent of a session at `nudges/<session>.json` or `nudges/<session>.<agent>.json`,
+//! and one log at `nudges.log`. Neither is
 //! tracked. A record that cannot be read is a log line and an empty record, so
 //! the call goes on as if nothing were remembered.
 
@@ -100,13 +101,16 @@ impl Store {
             .map_err(|state| format!("no git directory ({git}), and no state directory ({state})"))
     }
 
-    fn record_path(&self, session: &str) -> PathBuf {
-        let name: String = session
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
-            .collect();
+    /// The record of one agent of a session: `<session>.json` for the agent the
+    /// session started with, `<session>.<agent>.json` for one working within it.
+    /// A `.` is never left in either part, so no two pairs share a file.
+    fn record_path(&self, session: &str, agent: &str) -> PathBuf {
+        let name = plain(session);
         let name = if name.is_empty() { NO_SESSION.to_string() } else { name };
-        self.dir.join(format!("{name}.json"))
+        if agent.is_empty() {
+            return self.dir.join(format!("{name}.json"));
+        }
+        self.dir.join(format!("{name}.{}.json", plain(agent)))
     }
 
     pub(crate) fn log_path(&self) -> PathBuf {
@@ -115,8 +119,8 @@ impl Store {
 
     /// The session's record; an absent one is empty, and one that does not
     /// read is empty with the reason.
-    pub(crate) fn load(&self, session: &str) -> (Record, Option<String>) {
-        let path = self.record_path(session);
+    pub(crate) fn load(&self, session: &str, agent: &str) -> (Record, Option<String>) {
+        let path = self.record_path(session, agent);
         match std::fs::read_to_string(&path) {
             Ok(text) => {
                 match serde_json::from_str(&text) {
@@ -130,8 +134,8 @@ impl Store {
     }
 
     /// Keep the session's record.
-    pub(crate) fn keep(&self, session: &str, record: &Record) -> Result<(), String> {
-        let path = self.record_path(session);
+    pub(crate) fn keep(&self, session: &str, agent: &str, record: &Record) -> Result<(), String> {
+        let path = self.record_path(session, agent);
         let text = serde_json::to_string(record).map_err(|e| e.to_string())?;
         write_whole(&path, &text).map_err(|e| format!("{}: {e}", path.display()))
     }
@@ -175,4 +179,11 @@ fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
     let tmp = PathBuf::from(tmp);
     std::fs::write(&tmp, text)?;
     std::fs::rename(&tmp, path)
+}
+
+/// `text` with every character but ASCII letters, digits, `-` and `_` made `_`.
+fn plain(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect()
 }

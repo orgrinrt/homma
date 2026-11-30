@@ -337,7 +337,7 @@ impl Nudge {
             return None;
         }
         let mut words = screen::pattern_words(self.row.matches.as_deref()?)?;
-        // the shell call carrying the marker is the answer whatever the pattern says of it
+        // a call carrying the marker is the answer whatever the pattern says of it
         if let Some(marker) = self.answer() {
             words.insert(screen::word_of(marker.as_bytes())?);
         }
@@ -430,7 +430,7 @@ pub enum Fault {
     Event(String),
     /// A stopping strength on an event a hook cannot stop.
     CannotStop(String),
-    /// An `answer` on an event no shell call reaches.
+    /// An `answer` on an event no call reaches before it runs.
     NoAnswer(String),
     /// `tools` or `matches` is not a regular expression.
     Expression(&'static str, String),
@@ -498,7 +498,7 @@ impl fmt::Display for InvalidNudge {
                     Fault::NoAnswer(e) => {
                         write!(
                             f,
-                            "is answered on `{e}`, and an answer is a shell call, which reaches \
+                            "is answered on `{e}`, and an answer is a call, which reaches \
                              the rows of `{CALL_EVENT}` alone; leave `answer` out, and the row is \
                              answered by the same thing made again"
                         )
