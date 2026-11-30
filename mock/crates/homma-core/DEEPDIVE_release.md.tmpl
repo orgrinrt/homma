@@ -731,9 +731,11 @@ The packages whose lines move are those whose version the bump writes, read
 off the one item of the root `Cargo.toml` it writes: where the root has a
 `[workspace.package] version`, every crate inheriting it with
 `version.workspace = true`, the root's own package among them where it
-inherits; else the root's own package alone. Whether the root has one is read
-through `tomlfuse-parse`, as `release.toml` is below; the bump's write of the
-item stays on the reader it always used. A member carrying the same version
+inherits; else the root's own package alone. Whether the root has one, and
+whether a crate's manifest inherits it, are read through `tomlfuse-parse`, as
+`release.toml` is below, and a manifest that does not read refuses the plan
+naming it; the crate listing and the bump's write of the item stay on the
+reader they always used. A member carrying the same version
 as a literal of its own is not written and its lines stay. In a deno repo the
 jsr and npm names at the root move, and in a virtual workspace the primary
 alone. A rider's or an own line's version is bumped by hand on `dev`, and its
