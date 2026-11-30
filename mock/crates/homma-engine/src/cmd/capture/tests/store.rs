@@ -162,7 +162,7 @@ fn a_cut_transcript_passes_over_a_through_written_before_the_cut() {
         typed("c", "2026-09-24T11:00:00Z", "y"),
     ]))
     .expect("reads");
-    assert!(cut.compacted);
+    assert!(cut.lost_start);
     let dir = tempfile::tempdir().expect("a directory");
     let d = dir.path();
     std::fs::write(d.join("x.md"), capture(Some("s"), Some("gone"))).unwrap();
@@ -219,12 +219,83 @@ fn a_transcript_that_does_not_open_on_a_boundary_over_a_lost_line_still_refuses(
         vec![typed("a", "2026-09-24T10:00:00Z", "x"), boundary("b", Some("gone"))],
     ] {
         let t = read(&lines(&t)).expect("reads");
-        assert!(!t.compacted);
+        assert!(!t.lost_start);
         let dir = tempfile::tempdir().expect("a directory");
         std::fs::write(dir.path().join("x.md"), capture(Some("s"), Some("gone"))).unwrap();
         let err = format!("{:#}", scan(dir.path(), "s", &t).expect_err("refused"));
         assert!(err.contains("x.md"), "{err}");
     }
+}
+
+/// A line of the agent's, naming the line before it by `parentUuid`.
+fn agent_after(uuid: &str, parent: Option<&str>) -> serde_json::Value {
+    serde_json::json!({
+        "type": "assistant", "uuid": uuid, "parentUuid": parent,
+        "timestamp": "2026-09-24T09:00:00Z", "isSidechain": false,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "reply"}]},
+    })
+}
+
+#[test]
+fn a_file_cut_on_any_line_over_a_lost_one_passes_over_a_through_before_the_cut() {
+    // The shape a file the harness cut inside one machine's life was found in:
+    // an agent's line over a line the file lacks, a stop-hook summary after it,
+    // and a compaction boundary over that summary, which the file holds.
+    let summary = serde_json::json!({
+        "type": "system", "subtype": "stop_hook_summary", "uuid": "h",
+        "parentUuid": "y", "timestamp": "2026-09-24T09:00:00Z",
+    });
+    let cut = read(&lines(&[
+        agent_after("y", Some("gone")),
+        summary,
+        boundary("b", Some("h")),
+        typed("a", "2026-09-24T10:00:00Z", "x"),
+    ]))
+    .expect("reads");
+    assert!(cut.lost_start);
+    let dir = tempfile::tempdir().expect("a directory");
+    let d = dir.path();
+    std::fs::write(d.join("x.md"), capture(Some("s"), Some("earlier"))).unwrap();
+    let got = scan(d, "s", &cut).expect("passed over, not refused");
+    assert_eq!((got.mark, got.passed), (None, 1));
+    // A capture inside the file is the mark.
+    std::fs::write(d.join("y.md"), capture(Some("s"), Some("h"))).unwrap();
+    assert_eq!(scan(d, "s", &cut).unwrap().mark, mark(1, "h"));
+}
+
+#[test]
+fn a_file_whose_first_line_names_no_line_before_it_is_whole() {
+    for first in [
+        // The parent null, and the key absent.
+        agent_after("y", None),
+        {
+            let mut v = agent_after("y", None);
+            v.as_object_mut().unwrap().remove("parentUuid");
+            v
+        },
+        // And one over a line the file holds further on, which nothing loses.
+        agent_after("y", Some("a")),
+    ] {
+        let t = read(&lines(&[
+            serde_json::json!({"type": "file-history-snapshot", "messageId": "m"}),
+            first,
+            typed("a", "2026-09-24T10:00:00Z", "x"),
+        ]))
+        .expect("reads");
+        assert!(!t.lost_start);
+        let dir = tempfile::tempdir().expect("a directory");
+        std::fs::write(dir.path().join("x.md"), capture(Some("s"), Some("gone"))).unwrap();
+        let err = format!("{:#}", scan(dir.path(), "s", &t).expect_err("refused"));
+        assert!(err.contains("x.md"), "{err}");
+    }
+    // The control: the line with no uuid ahead of it is not what decides, so
+    // the same file over a lost line is cut.
+    let t = read(&lines(&[
+        serde_json::json!({"type": "file-history-snapshot", "messageId": "m"}),
+        agent_after("y", Some("gone")),
+    ]))
+    .expect("reads");
+    assert!(t.lost_start);
 }
 
 #[test]

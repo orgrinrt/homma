@@ -3,14 +3,14 @@
   "flavour": "",
   "member": "homma-fixture",
   "green": {
-    "full": "a2e8ba430cbc5fabeb90f71071336c09234fb7d71ac58d4704a44aab796c4836",
+    "full": "1d7acf79d48c7dff6081de93ba1f54aeac626a549e6472687fbba18a8f734c3b",
     "own": {
       "homma-fixture": "7dd08181dd5fa0ef21c309401160ec11ead9657772170264d59338415ea5c4e9"
     }
   },
   "tests": {},
   "bins": {
-    "homma-fixture": "67699fc6021c055025f094629728855251c25d64d1f4024b18809730c542d3d9",
-    "homma-fixture::alone_at_the_root": "1270ce25422e996b52052fa57c1fcb46538d876aa4c70b3d6e4ae38746dcc613"
+    "homma-fixture": "f10aa59463ce755a24de99d3aaed11981a1a40d89aa7ff81aec03c1cfb7d5a9c",
+    "homma-fixture::alone_at_the_root": "2fbfa42d05e33562997eec9ac9f9d73d2ab13ac3d9c5b40202ccf0cd47d1c774"
   }
 }

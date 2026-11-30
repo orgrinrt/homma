@@ -16,6 +16,7 @@ use crate::cmd::tools::groups::{Parsed, parse};
 
 mod cli;
 mod cmd;
+mod files;
 mod output;
 
 fn main() -> ExitCode {

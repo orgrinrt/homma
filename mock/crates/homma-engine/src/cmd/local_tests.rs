@@ -174,7 +174,7 @@ fn set_repairs_a_file_that_does_not_load() {
 }
 
 #[test]
-fn set_leaves_neither_its_lock_nor_its_temporary_file() {
+fn set_leaves_no_temporary_file_and_its_lock_s_file_free() {
     let d = ws();
     init(d.path(), "k").unwrap();
     set(d.path(), "instance.title", "t").unwrap();
@@ -184,7 +184,41 @@ fn set_leaves_neither_its_lock_nor_its_temporary_file() {
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     left.sort();
-    assert_eq!(left, [".gitignore", "homma.local.toml", "homma.toml"]);
+    // The lock's file stays, as the system's lock on it needs; nobody holds it.
+    assert_eq!(left, [
+        ".gitignore",
+        "homma.local.toml",
+        "homma.local.toml.lock",
+        "homma.toml"
+    ]);
+    Lock::take(
+        d.path().join(format!("{LOCAL_FILE}.lock")),
+        std::time::Duration::ZERO,
+        WRITER,
+    )
+    .expect("free");
+}
+
+#[test]
+fn a_lock_file_a_killed_set_left_blocks_nobody() {
+    // A `set` killed while it held the lock leaves its file and no holder: the
+    // next `set` lands at once, and leaves the file where it is.
+    let d = ws();
+    init(d.path(), "k").unwrap();
+    let lock = d.path().join(format!("{LOCAL_FILE}.lock"));
+    std::fs::write(&lock, "").unwrap();
+    set_waiting(d.path(), "instance.title", "t", std::time::Duration::ZERO)
+        .expect("nobody holds it");
+    assert_eq!(
+        Local::load(d.path())
+            .unwrap()
+            .unwrap()
+            .instance
+            .title
+            .as_deref(),
+        Some("t")
+    );
+    assert!(lock.exists());
 }
 
 #[test]
@@ -193,7 +227,8 @@ fn a_held_lock_refuses_after_the_wait_and_writes_nothing() {
     init(d.path(), "k").unwrap();
     let before = std::fs::read_to_string(d.path().join(LOCAL_FILE)).unwrap();
     let lock = d.path().join(format!("{LOCAL_FILE}.lock"));
-    std::fs::write(&lock, "").unwrap();
+    // Held by another writer that is alive.
+    let held = Lock::take(lock.clone(), std::time::Duration::ZERO, WRITER).unwrap();
     let e = set_waiting(
         d.path(),
         "instance.title",
@@ -206,10 +241,8 @@ fn a_held_lock_refuses_after_the_wait_and_writes_nothing() {
         std::fs::read_to_string(d.path().join(LOCAL_FILE)).unwrap(),
         before
     );
-    // The lock it did not take is not its to remove.
-    assert!(lock.exists());
-    // The control: the same call lands once the lock is gone.
-    std::fs::remove_file(&lock).unwrap();
+    // The control: the same call lands once the holder lets go.
+    drop(held);
     set_waiting(
         d.path(),
         "instance.title",
@@ -321,7 +354,7 @@ fn install_ignores_the_file_it_made() {
 }
 
 #[test]
-fn install_leaves_no_lock_or_temporary_file_behind() {
+fn install_leaves_no_temporary_file_and_its_lock_s_file_free() {
     let d = ws();
     store(&d, &[("kiosk", KIOSK)]);
     install(d.path(), "kiosk", false).unwrap();
@@ -334,8 +367,15 @@ fn install_leaves_no_lock_or_temporary_file_behind() {
         ".gitignore",
         ".shared",
         "homma.local.toml",
+        "homma.local.toml.lock",
         "homma.toml"
     ]);
+    Lock::take(
+        d.path().join(format!("{LOCAL_FILE}.lock")),
+        std::time::Duration::ZERO,
+        WRITER,
+    )
+    .expect("free");
 }
 
 #[test]

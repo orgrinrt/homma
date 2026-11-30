@@ -365,7 +365,12 @@ fn a_transcript_line_left_cut_off_is_recovered_and_said_so() {
         "transcript line 2 does not parse whole: read the object that ends it and dropped {} bytes before it",
         head.len()
     );
-    said.stderr(predicate::str::contains(notice.as_str()));
+    // The number is the copy's line, and the warning names the copy.
+    let copy = root.join(".transcripts/s.jsonl");
+    said.stderr(predicate::str::contains(format!(
+        "warning: {}: {notice}",
+        copy.display()
+    )));
     let names = store(&root);
     assert_eq!(names.len(), 1, "{names:?}");
     let body = std::fs::read_to_string(root.join(".data/op-responses").join(&names[0])).unwrap();
@@ -373,8 +378,8 @@ fn a_transcript_line_left_cut_off_is_recovered_and_said_so() {
         body.contains("> hello there\n") && body.contains("> and more\n"),
         "{body}"
     );
-    // Nothing new on a second run, and the line is still said so, since it is
-    // still in the file.
+    // Nothing new on a second run, and the line said once is not said again,
+    // though it is still in the file.
     capture(&root, &home, &[
         "--title",
         "Again",
@@ -383,15 +388,17 @@ fn a_transcript_line_left_cut_off_is_recovered_and_said_so() {
     ])
     .success()
     .stdout(predicate::str::contains("nothing in s after b"))
-    .stderr(predicate::str::contains(notice.as_str()));
+    .stderr(predicate::str::is_empty());
     assert_eq!(store(&root).len(), 1);
-    // The control: a file with no cut line says nothing on stderr.
-    std::fs::write(&t, format!("{SAID}\n{MORE}\n")).unwrap();
+    // The control: a file with no cut line says nothing on stderr. It is
+    // another session's, since the capture keeps its own copy of this one.
+    let clean = dir.path().join("clean.jsonl");
+    std::fs::write(&clean, format!("{SAID}\n{MORE}\n")).unwrap();
     capture(&root, &home, &[
         "--title",
         "Clean",
         "--session",
-        t.to_str().unwrap(),
+        clean.to_str().unwrap(),
     ])
     .success()
     .stderr(predicate::str::is_empty());
@@ -429,7 +436,7 @@ fn an_answer_without_its_question_is_said_on_stderr() {
     .success()
     .stdout(predicate::str::contains("1 said, 1 asked"))
     .stderr(predicate::str::contains(
-        "warning: transcript line 2 carries the result of a question the transcript does not \
+        "transcript line 2 carries the result of a question the transcript does not \
          hold, read as a round by its own shape",
     ));
     let names = store(&root);
@@ -438,6 +445,8 @@ fn an_answer_without_its_question_is_said_on_stderr() {
 
     // One that cannot be read as a round is said, and is not a refusal.
     let broken = serde_json::json!([{"question": "Which way?", "options": []}]);
+    // Another session's file: the capture keeps its own copy of the first.
+    let t = dir.path().join("s2.jsonl");
     std::fs::write(&t, format!("{SAID}\n{}\n", round(broken))).unwrap();
     let into = dir.path().join("second");
     capture(&root, &home, &[
@@ -451,7 +460,7 @@ fn an_answer_without_its_question_is_said_on_stderr() {
     .success()
     .stdout(predicate::str::contains("1 said, 0 asked"))
     .stderr(predicate::str::contains(
-        "warning: transcript line 2 carries the result of a question the transcript does not \
+        "transcript line 2 carries the result of a question the transcript does not \
          hold, and it could not be read as a round, so what it says is not in the capture",
     ));
     let body = std::fs::read_to_string(into.join("202609241400_said.md")).unwrap();
@@ -617,4 +626,158 @@ fn a_cut_transcript_holding_a_captures_through_says_nothing_of_passed_over_captu
     .stderr(predicate::str::contains(
         "warning: 1 earlier capture(s) of this session end before the transcript's cut",
     ));
+}
+
+fn capture_of(t: &Path, title: &str, root: &Path, home: &Path) -> assert_cmd::assert::Assert {
+    capture(root, home, &[
+        "--title",
+        title,
+        "--session",
+        t.to_str().unwrap(),
+    ])
+}
+
+#[test]
+fn a_transcript_that_lost_its_start_is_read_whole_from_the_capture_s_own_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, home) = workspace(dir.path());
+    let t = dir.path().join("s.jsonl");
+    std::fs::write(&t, format!("{SAID}\n")).unwrap();
+    capture_of(&t, "First", &root, &home)
+        .success()
+        .stdout(predicate::str::contains("1 said, 0 asked"));
+    // The run kept a copy of the transcript, where the manifest's default says.
+    let copy = root.join(".transcripts/s.jsonl");
+    assert_eq!(std::fs::read_to_string(&copy).unwrap(), format!("{SAID}\n"));
+    // The harness's file loses its start, and goes on from a line over the
+    // lost one.
+    let over = r#"{"type":"assistant","uuid":"y","parentUuid":"a","timestamp":"2026-09-24T14:30:00Z","message":{"content":[{"type":"text","text":"reply"}]}}"#;
+    std::fs::write(&t, format!("{over}\n{MORE}\n")).unwrap();
+    capture_of(&t, "Second", &root, &home)
+        .success()
+        .stdout(predicate::str::contains("1 said, 0 asked"))
+        .stderr(predicate::str::contains(
+            "warning: the transcript lacks 1 line its copy holds",
+        ));
+    let names = store(&root);
+    assert_eq!(names.len(), 2, "{names:?}");
+    let body =
+        std::fs::read_to_string(root.join(".data/op-responses/202609241500_second.md")).unwrap();
+    assert!(
+        body.contains("> and more\n") && !body.contains("hello there"),
+        "{body}"
+    );
+    // The harness's file is left as the harness wrote it, and the copy holds
+    // the whole.
+    assert_eq!(
+        std::fs::read_to_string(&t).unwrap(),
+        format!("{over}\n{MORE}\n")
+    );
+    assert_eq!(
+        std::fs::read_to_string(&copy).unwrap(),
+        format!("{SAID}\n{over}\n{MORE}\n")
+    );
+    // The loss is said once: the next run, the file as it was, says nothing.
+    capture_of(&t, "Third", &root, &home)
+        .success()
+        .stdout(predicate::str::contains("nothing in s after b"))
+        .stderr(predicate::str::is_empty());
+}
+
+#[test]
+fn with_no_copy_a_file_cut_on_an_agent_s_line_passes_over_the_capture_before_the_cut() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, home) = workspace(dir.path());
+    let t = dir.path().join("s.jsonl");
+    // As on a fresh machine: no copy, and the file opens on an agent's line
+    // over a line it lacks, which an earlier capture ended on.
+    let over = r#"{"type":"assistant","uuid":"y","parentUuid":"gone","timestamp":"2026-09-24T13:30:00Z","message":{"content":[{"type":"text","text":"reply"}]}}"#;
+    std::fs::write(&t, format!("{over}\n{SAID}\n")).unwrap();
+    let earlier = root.join(".data/op-responses");
+    std::fs::create_dir_all(&earlier).unwrap();
+    let before = |session: &str| {
+        format!(
+            "---\nwhen: 2026-09-24 12:00\nkind: unprompted\nsource: {session}\nthrough: gone\ntags: [chat]\n---\n\n# before\n"
+        )
+    };
+    std::fs::write(earlier.join("202609241200_before.md"), before("s")).unwrap();
+    capture_of(&t, "After", &root, &home)
+        .success()
+        .stdout(predicate::str::contains("1 said, 0 asked"))
+        .stderr(predicate::str::contains(
+            "warning: 1 earlier capture(s) of this session end before the transcript's cut",
+        ));
+    // The control: the same file opening on a line over nothing is whole, and
+    // a capture naming a line it lacks is refused.
+    let whole = over.replace(r#""parentUuid":"gone""#, r#""parentUuid":null"#);
+    let other = dir.path().join("s2.jsonl");
+    std::fs::write(&other, format!("{whole}\n{SAID}\n")).unwrap();
+    std::fs::write(earlier.join("202609241100_older.md"), before("s2")).unwrap();
+    capture_of(&other, "Whole", &root, &home)
+        .failure()
+        .stderr(predicate::str::contains(
+            "is no line of the session's transcript",
+        ));
+}
+
+#[test]
+fn a_line_that_is_not_json_is_dropped_and_said_and_the_run_goes_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, home) = workspace(dir.path());
+    let t = dir.path().join("s.jsonl");
+    // A blank line first: the live file's line 3 is the copy's line 2, and the
+    // warning counts the copy's lines and names it.
+    std::fs::write(&t, format!("\n{SAID}\nnot json at all\n{MORE}\n")).unwrap();
+    let copy = root.join(".transcripts/s.jsonl");
+    capture_of(&t, "Damaged", &root, &home)
+        .success()
+        .stdout(predicate::str::contains("2 said, 0 asked"))
+        .stderr(predicate::str::contains(format!(
+            "warning: {}: transcript line 2 is not JSON and no object ends it: dropped its 15 \
+             bytes, and what it held is not in the capture",
+            copy.display()
+        )));
+    assert_eq!(
+        std::fs::read_to_string(&copy).unwrap().lines().nth(1),
+        Some("not json at all")
+    );
+    // Said once: the file put right by hand, the line the copy keeps is not
+    // said again, though the copy holding a line the file lacks now is.
+    std::fs::write(&t, format!("{SAID}\n{MORE}\n")).unwrap();
+    capture_of(&t, "Again", &root, &home)
+        .success()
+        .stderr(predicate::str::contains("is not JSON").not())
+        .stderr(predicate::str::contains("lacks 1 line its copy holds"));
+    capture_of(&t, "Third", &root, &home)
+        .success()
+        .stderr(predicate::str::is_empty());
+}
+
+#[test]
+fn the_copies_go_where_the_manifest_says_and_never_to_a_denied_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, home) = workspace(dir.path());
+    let t = dir.path().join("s.jsonl");
+    std::fs::write(&t, format!("{SAID}\n")).unwrap();
+    std::fs::write(
+        root.join("homma.toml"),
+        "[workspace]\nname = \"ws\"\n\n[paths]\ntranscripts = \"kept/copies\"\n",
+    )
+    .unwrap();
+    capture_of(&t, "x", &root, &home).success();
+    assert!(root.join("kept/copies/s.jsonl").is_file());
+    assert!(!root.join(".transcripts").exists());
+    // A denied place refuses the run before anything is written.
+    std::fs::write(
+        root.join("homma.toml"),
+        "deny = [{ path = \"vendored\", why = \"it is somebody else's\" }]\n\n\
+         [workspace]\nname = \"ws\"\n\n[paths]\ntranscripts = \"vendored/copies\"\n",
+    )
+    .unwrap();
+    std::fs::write(&t, format!("{SAID}\n{MORE}\n")).unwrap();
+    capture_of(&t, "y", &root, &home)
+        .failure()
+        .stderr(predicate::str::contains("somebody else's"));
+    assert!(!root.join("vendored").exists());
+    assert_eq!(store(&root).len(), 1);
 }

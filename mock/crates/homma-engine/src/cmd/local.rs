@@ -17,6 +17,7 @@ use homma_core::local::{self, LOCAL_FILE, Local};
 
 use super::Outcome;
 use crate::cli::{Cli, LocalOp, OutputFormat};
+use crate::files::{self, Lock, commit};
 
 pub fn run(cli: &Cli, op: &LocalOp) -> Result<Outcome> {
     let dir = manifest_dir(cli);
@@ -314,7 +315,7 @@ pub fn install(dir: &Path, name: &str, replace: bool) -> Result<Installed> {
     let fresh = local::project_skeleton(name);
 
     let path = dir.join(LOCAL_FILE);
-    let _lock = Lock::take(dir.join(format!("{LOCAL_FILE}.lock")), LOCK_WAIT)?;
+    let _lock = Lock::take(dir.join(format!("{LOCAL_FILE}.lock")), LOCK_WAIT, WRITER)?;
     let done = match std::fs::symlink_metadata(&path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             write_atomic(dir, &path, &fresh)?;
@@ -408,22 +409,12 @@ fn move_aside(dir: &Path, path: &Path) -> Result<PathBuf> {
 
 /// Write the text to a temporary file in `dir`, which `commit` renames into place.
 fn stage(dir: &Path, text: &str) -> Result<PathBuf> {
-    let tmp = dir.join(format!("{LOCAL_FILE}.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, text).with_context(|| format!("writing {}", tmp.display()))?;
-    Ok(tmp)
-}
-
-/// Rename a staged file over `path`, removing it where that fails.
-fn commit(tmp: &Path, path: &Path) -> Result<()> {
-    std::fs::rename(tmp, path).with_context(|| {
-        let _ = std::fs::remove_file(tmp);
-        format!("replacing {}", path.display())
-    })
+    files::stage(dir, LOCAL_FILE, text)
 }
 
 /// Write through a temporary file in the same directory renamed over `path`.
 fn write_atomic(dir: &Path, path: &Path, text: &str) -> Result<()> {
-    commit(&stage(dir, text)?, path)
+    files::write_atomic(dir, LOCAL_FILE, path, text)
 }
 
 /// The file parsed and as written, or `None` where there is none.
@@ -440,41 +431,8 @@ pub fn show(dir: &Path) -> Result<Option<(Local, String)>> {
 /// How long `set` waits for another writer's lock before refusing.
 const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// The lock beside the file, removed when dropped.
-struct Lock(PathBuf);
-
-impl Lock {
-    /// Create the lock file exclusively, retrying until [`LOCK_WAIT`] is spent.
-    fn take(path: PathBuf, wait: std::time::Duration) -> Result<Self> {
-        let start = std::time::Instant::now();
-        loop {
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(_) => return Ok(Self(path)),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    if start.elapsed() >= wait {
-                        bail!(
-                            "{} is held; another `homma local set` is writing, or one died \
-                             holding it and the file can be removed",
-                            path.display()
-                        );
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                },
-                Err(e) => return Err(e).with_context(|| format!("creating {}", path.display())),
-            }
-        }
-    }
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
+/// The writer named in the refusal when the lock beside the file is held.
+const WRITER: &str = "`homma local set`";
 
 /// Write one string into the file, refusing where there is no file.
 ///
@@ -486,7 +444,7 @@ pub fn set(dir: &Path, key: &str, value: &str) -> Result<()> {
 }
 
 fn set_waiting(dir: &Path, key: &str, value: &str, wait: std::time::Duration) -> Result<()> {
-    let _lock = Lock::take(dir.join(format!("{LOCAL_FILE}.lock")), wait)?;
+    let _lock = Lock::take(dir.join(format!("{LOCAL_FILE}.lock")), wait, WRITER)?;
     let (path, text) = homma_core::resolve::written(dir)?.with_context(|| {
         format!(
             "no {}; `homma local init --work <name>` makes one",

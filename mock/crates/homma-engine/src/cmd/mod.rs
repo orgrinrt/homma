@@ -313,6 +313,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 bears_on,
                 into: into.as_deref(),
                 store: ws.paths.captures.as_path(),
+                copies: ws.paths.transcripts.as_path(),
                 running: running.as_deref(),
             };
             // The store is checked against the whole list, like every other

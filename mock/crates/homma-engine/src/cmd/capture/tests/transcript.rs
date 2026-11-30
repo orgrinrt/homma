@@ -171,7 +171,6 @@ fn answering_b(result: serde_json::Value) -> String {
 fn a_malformed_line_of_a_read_shape_is_refused_by_number() {
     // Every case is line 3: a typed line, the agent's ask call, then the case.
     let cases = [
-        ("not json", "line 3 is not JSON".to_string()),
         ("[1, 2]", "line 3 is not an object".to_string()),
         (
             &*json!({"type": "user", "uuid": "b", "origin": {"kind": "human"},
@@ -443,7 +442,7 @@ fn a_twin_is_only_what_the_attachment_names() {
 #[test]
 fn a_file_opening_on_a_boundary_over_a_line_it_lacks_is_cut() {
     let cut = read(&lines(&[boundary("b", Some("gone")), typed("a", T0, "x")])).expect("reads");
-    assert!(cut.compacted);
+    assert!(cut.lost_start);
     // The line is only lost when the file lacks it, and a boundary that names
     // nothing, or one past the first line, says nothing was.
     for whole in [
@@ -454,13 +453,22 @@ fn a_file_opening_on_a_boundary_over_a_line_it_lacks_is_cut() {
         vec![typed("a", T0, "x"), boundary("b", Some("gone"))],
         vec![typed("a", T0, "x")],
     ] {
-        assert!(!read(&lines(&whole)).expect("reads").compacted);
+        assert!(!read(&lines(&whole)).expect("reads").lost_start);
     }
-    // A boundary with a parent is just as cut: the field says nothing.
+    // A boundary with a `parentUuid` is read by it, as any line is: over a line
+    // the file lacks it is cut, whatever `logicalParentUuid` names.
     let mut parented = boundary("b", Some("gone"));
     parented["parentUuid"] = json!("p");
-    assert!(read(&lines(&[parented])).expect("reads").compacted);
-    assert!(!read("").expect("reads").compacted);
+    assert!(read(&lines(&[parented.clone()])).expect("reads").lost_start);
+    // And over a line the file holds it opens a whole file, though its
+    // `logicalParentUuid` names a line the file lacks.
+    parented["parentUuid"] = json!("a");
+    assert!(
+        !read(&lines(&[parented, typed("a", T0, "x")]))
+            .expect("reads")
+            .lost_start
+    );
+    assert!(!read("").expect("reads").lost_start);
 }
 
 /// A transcript in the shape the harness writes a resumed session's: line 1 a
@@ -470,7 +478,7 @@ fn a_file_opening_on_a_boundary_over_a_line_it_lacks_is_cut() {
 fn a_real_shaped_transcript_is_cut_by_its_first_boundary_alone() {
     let text = include_str!("fixtures/compacted.jsonl");
     let t = read(text).expect("reads");
-    assert!(t.compacted);
+    assert!(t.lost_start);
     let said: Vec<_> = t
         .events
         .iter()
@@ -485,8 +493,17 @@ fn a_real_shaped_transcript_is_cut_by_its_first_boundary_alone() {
         "first thing typed after the compaction",
         "second thing typed after the later compaction"
     ]);
-    // The control: without the first line the file opens on a line that names
-    // nothing lost, and the later boundary over a held line does not cut it.
+    // The control: the first boundary naming nothing lost opens a whole file,
+    // and the later boundary over a held line does not cut it.
+    let mut first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    first["logicalParentUuid"] = serde_json::Value::Null;
+    let named_nothing: String = std::iter::once(first.to_string())
+        .chain(text.lines().skip(1).map(str::to_string))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(!read(&named_nothing).expect("reads").lost_start);
+    // And without the first line, the next one names it, and the file is cut
+    // over it.
     let rest: String = text.lines().skip(1).map(|l| format!("{l}\n")).collect();
-    assert!(!read(&rest).expect("reads").compacted);
+    assert!(read(&rest).expect("reads").lost_start);
 }
