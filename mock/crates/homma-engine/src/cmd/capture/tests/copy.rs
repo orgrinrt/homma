@@ -6,10 +6,12 @@
 //! The capture's own copy of a transcript: brought current from the live file,
 //! and read in its place, so what the live file lost is read from the copy.
 
+use std::time::Duration;
+
 use serde_json::json;
 
 use super::*;
-use crate::cmd::capture::copy::{heal, keep};
+use crate::cmd::capture::copy::{Kept, heal, keep};
 use crate::cmd::capture::store::scan;
 use crate::cmd::capture::transcript::{Happened, read};
 
@@ -118,7 +120,21 @@ fn a_line_still_being_written_is_not_copied() {
 }
 
 #[test]
-fn a_cut_write_and_its_whole_object_are_one_line() {
+fn a_copy_holding_lines_gains_only_the_complete_ones() {
+    let a = typed("a", T0, "one").to_string();
+    let b = typed("b", T1, "two").to_string();
+    let half = &typed("c", T2, "three").to_string()[.. 20];
+    let h = heal(&format!("{a}\n"), &format!("{a}\n{b}\n{half}"));
+    assert_eq!(h.text, format!("{a}\n{b}\n"));
+    assert_eq!(h.restored, 0);
+    // And once the line is whole, it is gained.
+    let c = typed("c", T2, "three").to_string();
+    let h = heal(&h.text, &format!("{a}\n{b}\n{c}\n"));
+    assert_eq!(h.text, format!("{a}\n{b}\n{c}\n"));
+}
+
+#[test]
+fn a_cut_write_is_the_same_line_by_its_text() {
     let head = r#"{"parentUuid":"p0","message":{"content":[{"type":"text","text":"stops"#;
     let b = typed("b", T1, "two");
     let copy = format!("{}\n{head}{b}\n", typed("a", T0, "one"));
@@ -150,11 +166,140 @@ fn the_copy_is_kept_per_session_and_written_only_when_it_moved() {
     // Another session's copy is its own.
     let h = keep(&d, "t", &later).expect("kept");
     assert_eq!(said(&h.text), ["two"]);
-    // Nothing but the copies is left in the directory.
-    let mut names: Vec<String> = std::fs::read_dir(&d)
+    // Nothing but the copies and the ignore file is left in the directory: no
+    // lock and no temporary file.
+    assert_eq!(names(&d), [".gitignore", "s.jsonl", "t.jsonl"]);
+    // A copy that does not move is not written: its stamp is left as it was.
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(3600);
+    let set_old = || {
+        std::fs::File::options()
+            .write(true)
+            .open(d.join("s.jsonl"))
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+    };
+    let stamp = || {
+        std::fs::metadata(d.join("s.jsonl"))
+            .unwrap()
+            .modified()
+            .unwrap()
+    };
+    set_old();
+    keep(&d, "s", &later).expect("kept");
+    assert_eq!(stamp(), old, "written though nothing moved");
+    // The control: one that moves is written.
+    keep(
+        &d,
+        "s",
+        &lines(&[typed("b", T1, "two"), typed("c", T2, "three")]),
+    )
+    .expect("kept");
+    assert_ne!(stamp(), old, "not written though it moved");
+}
+
+fn names(d: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(d)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names, ["s.jsonl", "t.jsonl"]);
+    names
+}
+
+#[test]
+fn the_copies_directory_homma_makes_keeps_itself_out_of_git() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let d = dir.path().join("deep/copies");
+    keep(&d, "s", &lines(&[typed("a", T0, "one")])).expect("kept");
+    assert_eq!(
+        std::fs::read_to_string(d.join(".gitignore")).unwrap(),
+        "*\n"
+    );
+    // The control: a directory somebody else made is theirs, and gets none.
+    let theirs = dir.path().join("theirs");
+    std::fs::create_dir_all(&theirs).unwrap();
+    keep(&theirs, "s", &lines(&[typed("a", T0, "one")])).expect("kept");
+    assert_eq!(names(&theirs), ["s.jsonl"]);
+}
+
+#[test]
+fn a_held_lock_refuses_the_run_after_its_wait_and_leaves_the_copy() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let d = dir.path();
+    let first = lines(&[typed("a", T0, "one")]);
+    keep(d, "s", &first).expect("kept");
+    std::fs::write(d.join("s.jsonl.lock"), "").unwrap();
+    let err = Kept::take(d, "s", Duration::from_millis(50))
+        .map(|_| ())
+        .expect_err("refused while another run holds it");
+    assert!(format!("{err:#}").contains("s.jsonl.lock"), "{err:#}");
+    assert_eq!(std::fs::read_to_string(d.join("s.jsonl")).unwrap(), first);
+    // Another session's lock is not this one's.
+    Kept::take(d, "t", Duration::from_millis(50)).expect("its own lock");
+    // Released, the session's run goes on, and leaves no lock behind it.
+    std::fs::remove_file(d.join("s.jsonl.lock")).unwrap();
+    {
+        let k = Kept::take(d, "s", Duration::from_millis(50)).expect("free");
+        k.heal(&first).expect("kept");
+        assert!(
+            d.join("s.jsonl.lock").exists(),
+            "held while the run uses the copy"
+        );
+    }
+    assert!(!d.join("s.jsonl.lock").exists());
+}
+
+#[test]
+fn runs_at_once_on_one_session_lose_no_line() {
+    // Each run sees the file as it stood when it read it: the lines before, and
+    // one line of its own. Every line any of them saw ends in the copy.
+    let dir = tempfile::tempdir().expect("a directory");
+    let d = dir.path().to_path_buf();
+    let runs = 12;
+    std::thread::scope(|s| {
+        for n in 0 .. runs {
+            let d = d.clone();
+            s.spawn(move || {
+                let mine = typed(&format!("u{n}"), T1, &format!("line {n}"));
+                for _ in 0 .. 20 {
+                    keep(&d, "s", &lines(&[typed("a", T0, "one"), mine.clone()])).expect("kept");
+                }
+            });
+        }
+    });
+    let copy = std::fs::read_to_string(d.join("s.jsonl")).unwrap();
+    let t = read(&copy).expect("reads");
+    for n in 0 .. runs {
+        assert!(
+            t.line_of(&format!("u{n}")).is_some(),
+            "line {n} lost: {copy}"
+        );
+    }
+    assert_eq!(names(&d), [".gitignore", "s.jsonl"]);
+}
+
+#[test]
+fn a_warning_is_said_once_and_a_new_one_again() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let d = dir.path();
+    let say = |session: &str, w: &[&str]| -> Vec<String> {
+        let k = Kept::take(d, session, Duration::from_millis(50)).expect("taken");
+        k.unsaid(w.iter().map(|s| s.to_string()).collect())
+            .expect("noted")
+    };
+    assert_eq!(say("s", &["lacks 1 line", "line 2 dropped"]), [
+        "lacks 1 line",
+        "line 2 dropped"
+    ]);
+    assert_eq!(
+        say("s", &["lacks 1 line", "line 2 dropped"]),
+        Vec::<String>::new()
+    );
+    // A loss that grows is another warning.
+    assert_eq!(say("s", &["lacks 2 lines", "line 2 dropped"]), [
+        "lacks 2 lines"
+    ]);
+    // Another session has said nothing yet.
+    assert_eq!(say("t", &["line 2 dropped"]), ["line 2 dropped"]);
 }

@@ -365,7 +365,12 @@ fn a_transcript_line_left_cut_off_is_recovered_and_said_so() {
         "transcript line 2 does not parse whole: read the object that ends it and dropped {} bytes before it",
         head.len()
     );
-    said.stderr(predicate::str::contains(notice.as_str()));
+    // The number is the copy's line, and the warning names the copy.
+    let copy = root.join(".transcripts/s.jsonl");
+    said.stderr(predicate::str::contains(format!(
+        "warning: {}: {notice}",
+        copy.display()
+    )));
     let names = store(&root);
     assert_eq!(names.len(), 1, "{names:?}");
     let body = std::fs::read_to_string(root.join(".data/op-responses").join(&names[0])).unwrap();
@@ -373,8 +378,8 @@ fn a_transcript_line_left_cut_off_is_recovered_and_said_so() {
         body.contains("> hello there\n") && body.contains("> and more\n"),
         "{body}"
     );
-    // Nothing new on a second run, and the line is still said so, since it is
-    // still in the file.
+    // Nothing new on a second run, and the line said once is not said again,
+    // though it is still in the file.
     capture(&root, &home, &[
         "--title",
         "Again",
@@ -383,7 +388,7 @@ fn a_transcript_line_left_cut_off_is_recovered_and_said_so() {
     ])
     .success()
     .stdout(predicate::str::contains("nothing in s after b"))
-    .stderr(predicate::str::contains(notice.as_str()));
+    .stderr(predicate::str::is_empty());
     assert_eq!(store(&root).len(), 1);
     // The control: a file with no cut line says nothing on stderr. It is
     // another session's, since the capture keeps its own copy of this one.
@@ -431,7 +436,7 @@ fn an_answer_without_its_question_is_said_on_stderr() {
     .success()
     .stdout(predicate::str::contains("1 said, 1 asked"))
     .stderr(predicate::str::contains(
-        "warning: transcript line 2 carries the result of a question the transcript does not \
+        "transcript line 2 carries the result of a question the transcript does not \
          hold, read as a round by its own shape",
     ));
     let names = store(&root);
@@ -455,7 +460,7 @@ fn an_answer_without_its_question_is_said_on_stderr() {
     .success()
     .stdout(predicate::str::contains("1 said, 0 asked"))
     .stderr(predicate::str::contains(
-        "warning: transcript line 2 carries the result of a question the transcript does not \
+        "transcript line 2 carries the result of a question the transcript does not \
          hold, and it could not be read as a round, so what it says is not in the capture",
     ));
     let body = std::fs::read_to_string(into.join("202609241400_said.md")).unwrap();
@@ -672,6 +677,11 @@ fn a_transcript_that_lost_its_start_is_read_whole_from_the_capture_s_own_copy() 
         std::fs::read_to_string(&copy).unwrap(),
         format!("{SAID}\n{over}\n{MORE}\n")
     );
+    // The loss is said once: the next run, the file as it was, says nothing.
+    capture_of(&t, "Third", &root, &home)
+        .success()
+        .stdout(predicate::str::contains("nothing in s after b"))
+        .stderr(predicate::str::is_empty());
 }
 
 #[test]
@@ -715,14 +725,32 @@ fn a_line_that_is_not_json_is_dropped_and_said_and_the_run_goes_on() {
     let dir = tempfile::tempdir().unwrap();
     let (root, home) = workspace(dir.path());
     let t = dir.path().join("s.jsonl");
-    std::fs::write(&t, format!("{SAID}\nnot json at all\n{MORE}\n")).unwrap();
+    // A blank line first: the live file's line 3 is the copy's line 2, and the
+    // warning counts the copy's lines and names it.
+    std::fs::write(&t, format!("\n{SAID}\nnot json at all\n{MORE}\n")).unwrap();
+    let copy = root.join(".transcripts/s.jsonl");
     capture_of(&t, "Damaged", &root, &home)
         .success()
         .stdout(predicate::str::contains("2 said, 0 asked"))
-        .stderr(predicate::str::contains(
-            "warning: transcript line 2 is not JSON and no object ends it: dropped its 15 bytes, \
-             and what it held is not in the capture",
-        ));
+        .stderr(predicate::str::contains(format!(
+            "warning: {}: transcript line 2 is not JSON and no object ends it: dropped its 15 \
+             bytes, and what it held is not in the capture",
+            copy.display()
+        )));
+    assert_eq!(
+        std::fs::read_to_string(&copy).unwrap().lines().nth(1),
+        Some("not json at all")
+    );
+    // Said once: the file put right by hand, the line the copy keeps is not
+    // said again, though the copy holding a line the file lacks now is.
+    std::fs::write(&t, format!("{SAID}\n{MORE}\n")).unwrap();
+    capture_of(&t, "Again", &root, &home)
+        .success()
+        .stderr(predicate::str::contains("is not JSON").not())
+        .stderr(predicate::str::contains("lacks 1 line its copy holds"));
+    capture_of(&t, "Third", &root, &home)
+        .success()
+        .stderr(predicate::str::is_empty());
 }
 
 #[test]

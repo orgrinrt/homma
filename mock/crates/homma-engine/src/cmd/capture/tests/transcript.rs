@@ -455,10 +455,19 @@ fn a_file_opening_on_a_boundary_over_a_line_it_lacks_is_cut() {
     ] {
         assert!(!read(&lines(&whole)).expect("reads").lost_start);
     }
-    // A boundary with a parent is just as cut: the field says nothing.
+    // A boundary with a `parentUuid` is read by it, as any line is: over a line
+    // the file lacks it is cut, whatever `logicalParentUuid` names.
     let mut parented = boundary("b", Some("gone"));
     parented["parentUuid"] = json!("p");
-    assert!(read(&lines(&[parented])).expect("reads").lost_start);
+    assert!(read(&lines(&[parented.clone()])).expect("reads").lost_start);
+    // And over a line the file holds it opens a whole file, though its
+    // `logicalParentUuid` names a line the file lacks.
+    parented["parentUuid"] = json!("a");
+    assert!(
+        !read(&lines(&[parented, typed("a", T0, "x")]))
+            .expect("reads")
+            .lost_start
+    );
     assert!(!read("").expect("reads").lost_start);
 }
 
