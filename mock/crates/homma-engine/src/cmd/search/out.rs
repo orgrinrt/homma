@@ -77,7 +77,7 @@ pub struct SearchOut {
     /// Whether it was a listing, as the index crate's question said.
     #[serde(skip)]
     pub listing:      bool,
-    /// The limit, where the hits reached it and so may have been cut there.
+    /// The limit, where a listing's hits reached it and so may have been cut there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cut:          Option<usize>,
     pub hits:         Vec<HitOut>,
@@ -186,17 +186,6 @@ impl SearchOut {
                 writeln!(out, "{:width$}      also {c}", "")?;
             }
         }
-        if let Some(n) = self.cut {
-            let raise = if self.lists() {
-                "`--limit`, or `listing_limit` under `[search]`"
-            } else {
-                "`--limit`"
-            };
-            writeln!(
-                out,
-                "cut at the limit, {n}: more may be kept, so raise it with {raise}"
-            )?;
-        }
         Ok(())
     }
 }
@@ -214,6 +203,13 @@ impl HumanRender for SearchOut {
         }
         if let Some(n) = &self.summary_note {
             writeln!(out, "{n}")?;
+        }
+        if let Some(n) = self.cut {
+            writeln!(
+                out,
+                "cut at the limit, {n}: more may be kept, so raise it with `--limit`, or \
+                 `listing_limit` under `[search]`"
+            )?;
         }
         writeln!(out)?;
         writeln!(out, "INDEXES")?;

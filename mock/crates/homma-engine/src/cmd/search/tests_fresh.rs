@@ -381,6 +381,63 @@ fn the_limit_bounds_a_listing_and_says_where_it_cut() {
     assert!(serde_json::to_value(&all).unwrap().get("cut").is_none());
 }
 
+/// A model that answers with the first hit's place, as a summary line.
+struct Echo;
+
+impl crate::cmd::summary::OneShot for Echo {
+    fn ask(&self, _: &str, content: &str) -> Result<String, String> {
+        let first = content
+            .lines()
+            .find(|l| l.contains(':'))
+            .unwrap_or_default();
+        Ok(format!(
+            "- {}",
+            first.split_whitespace().last().unwrap_or_default()
+        ))
+    }
+}
+
+#[test]
+fn a_summarised_listing_at_its_limit_still_says_it_was_cut() {
+    let t = tempfile::tempdir().unwrap();
+    let places = vec![planted(t.path(), "r")];
+    let on = SummaryConfig {
+        enabled: true,
+        ..SummaryConfig::default()
+    };
+    let out = answer_fresh(&places, 30, Some(1), Some((&on, &Echo)), at(NOW));
+    assert!(out.summary.is_some(), "{:?}", out.summary_note);
+    assert_eq!(out.cut, Some(1));
+    let text = render(&out);
+    assert!(text.contains("cut at the limit, 1: "), "{text}");
+    // THE CONTROL: summarised under its limit, nothing is said of a cut.
+    let whole = answer_fresh(&places, 30, None, Some((&on, &Echo)), at(NOW));
+    assert!(whole.summary.is_some());
+    assert!(
+        !render(&whole).contains("cut at the limit"),
+        "{}",
+        render(&whole)
+    );
+}
+
+#[test]
+fn a_question_at_its_limit_says_nothing_of_a_cut() {
+    let t = tempfile::tempdir().unwrap();
+    let places = vec![planted(t.path(), "r")];
+    let asked = Asked::words("note");
+    let out = ask(&places, &asked, 1, at(NOW));
+    assert_eq!(out.hits.len(), 1, "{:?}", paths(&out));
+    assert_eq!(out.cut, None);
+    assert!(
+        !render(&out).contains("cut at the limit"),
+        "{}",
+        render(&out)
+    );
+    assert!(serde_json::to_value(&out).unwrap().get("cut").is_none());
+    // THE CONTROL: a listing at the same limit says it.
+    assert_eq!(list(&places, 30, Some(1), at(NOW)).cut, Some(1));
+}
+
 #[test]
 fn a_listing_limit_set_under_search_bounds_a_run_with_no_limit_given() {
     let t = tempfile::tempdir().unwrap();
@@ -485,7 +542,11 @@ fn the_shipped_fresh_is_taken_by_name_and_widened_by_since() {
         Vec::new(),
     )
     .unwrap();
-    assert_eq!(week.narrowing, fresh(7).narrowing);
+    assert_eq!(
+        week.narrowing,
+        muisti::layer::Narrowing::from_row([("newest", vec!["true"]), ("since", vec!["6d"])])
+            .unwrap()
+    );
     assert_eq!(week.filters(), vec!["newest=true", "since=6d"]);
     // Words beside it narrow the listing into a question, wherever they stand.
     assert!(matches!(

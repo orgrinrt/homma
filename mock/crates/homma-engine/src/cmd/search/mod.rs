@@ -178,7 +178,7 @@ pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> Se
             }
         })
         .collect::<Vec<HitOut>>();
-    let cut = (hits.len() == limit).then_some(limit);
+    let cut = (lists && hits.len() == limit).then_some(limit);
     let indexes = across
         .members
         .into_iter()
