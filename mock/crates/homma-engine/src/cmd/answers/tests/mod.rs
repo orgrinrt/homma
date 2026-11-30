@@ -702,7 +702,7 @@ fn a_capture_says_where_its_words_were_left_and_who_left_them() {
     );
     assert!(text.contains("# oz answers ticket::t1"), "{text}");
     assert_eq!(
-        render::title(&[note.clone()], &from_the_page),
+        render::title(std::slice::from_ref(&note), &from_the_page),
         "oz leaves a note on the page"
     );
     assert_eq!(

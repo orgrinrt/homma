@@ -179,13 +179,23 @@ fn tables(text: &str) -> Vec<(usize, usize)> {
     found
 }
 
+/// The record as a step edits it: the byte range of each `[[milestone]]` table and
+/// the row each one parses as, one for one and in the file's order.
+struct Editable {
+    spans: Vec<(usize, usize)>,
+    rows:  Vec<Row>,
+}
+
 /// The record's text with the tables a step may edit, refused where the rows it
 /// parses as are not exactly those tables (an inline array, say).
-fn editable(text: &str) -> Result<(Vec<(usize, usize)>, Vec<Row>), MilestoneError> {
+fn editable(text: &str) -> Result<Editable, MilestoneError> {
     let spans = tables(text);
     let rows = parse(text)?;
     if rows.len() == spans.len() {
-        Ok((spans, rows))
+        Ok(Editable {
+            spans,
+            rows,
+        })
     } else {
         Err(MilestoneError::Record(
             "the record is not written as `[[milestone]]` tables, so a step cannot edit it".into(),
@@ -203,7 +213,7 @@ pub fn append(root: &Path, row: &Row) -> Result<(), MilestoneError> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(MilestoneError::Io(e)),
     };
-    let (_, before) = editable(&text)?;
+    let before = editable(&text)?.rows;
     let eol = eol(&text);
     if !text.is_empty() {
         if !text.ends_with('\n') {
@@ -262,7 +272,10 @@ fn rest_after_basic(rest: &str) -> Option<&str> {
 pub fn set(root: &Path, index: usize, pairs: &[(&str, &str)]) -> Result<(), MilestoneError> {
     let path = root.join(RECORD_PATH);
     let text = std::fs::read_to_string(&path).map_err(MilestoneError::Io)?;
-    let (spans, before) = editable(&text)?;
+    let Editable {
+        spans,
+        rows: before,
+    } = editable(&text)?;
     let &(start, end) = spans
         .get(index)
         .ok_or_else(|| MilestoneError::Record(format!("no table at index {index}")))?;

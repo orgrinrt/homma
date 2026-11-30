@@ -161,7 +161,7 @@ pub fn partition(root: &Path, base: &str, head: &str) -> Result<Vec<Partition>, 
         p.deleted += deleted;
     }
     let mut parts: Vec<Partition> = by.into_values().collect();
-    parts.sort_by(|x, y| y.changed().cmp(&x.changed()));
+    parts.sort_by_key(|p| std::cmp::Reverse(p.changed()));
     Ok(parts)
 }
 
