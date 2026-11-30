@@ -1,0 +1,7 @@
+# The presets homma ships, each a table of the index crate's filter fields and `in`. A preset the
+# manifest declares under `[search.presets]` of the same name replaces one of these whole.
+
+# Everything that changed in the last three days counting today, over every index, newest first.
+[fresh]
+since = "2d"
+newest = true

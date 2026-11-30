@@ -9,6 +9,7 @@ use muisti::{Corpus, Embedder, Header, Store};
 use super::current::Currency;
 use super::discover::Place;
 use super::*;
+use crate::output::HumanRender;
 
 fn write(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -63,7 +64,7 @@ fn an_index_of_the_verbs_model_is_brought_current_before_it_is_asked() {
     let file = built(&dir, &mut Words);
     write(&dir.join("b.md"), "# B\n\nsaturation of the air\n");
     let places = vec![Place::at("c".to_string(), file)];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     let paths: Vec<&str> = out.hits.iter().map(|h| h.path.as_str()).collect();
     assert_eq!(
         paths,
@@ -89,7 +90,7 @@ fn an_index_of_the_verbs_model_is_brought_current_before_it_is_asked() {
         line(&out)
     );
     // THE CONTROL: asked again with nothing moved, it was current and its line says so.
-    let again = ask(&places, "saturation", 10, SystemTime::now());
+    let again = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     assert!(line(&again).contains(", current"), "{}", line(&again));
     assert!(
         !line(&again).contains("brought current"),
@@ -106,7 +107,7 @@ fn an_index_of_another_model_is_asked_as_it_stands_and_said_behind() {
     let file = built(&dir, &mut Other);
     write(&dir.join("b.md"), "# B\n\nsaturation beta\n");
     let places = vec![Place::at("c".to_string(), file)];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     let paths: Vec<&str> = out.hits.iter().map(|h| h.path.as_str()).collect();
     // THE CONTROL: what the index held answers, so it was asked; what it did not hold does not.
     assert_eq!(paths, vec!["a.md"]);
@@ -139,7 +140,7 @@ fn an_index_recording_no_definition_says_how_far_behind_is_not_known() {
         .unwrap();
     drop(store);
     let places = vec![Place::at("old".to_string(), file)];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     // THE CONTROL: it still answers from what it holds.
     assert_eq!(out.hits.len(), 1);
     assert!(
@@ -160,7 +161,7 @@ fn an_index_not_built_names_the_command_that_builds_it() {
     let gone = t.path().join("gone.sqlite");
     let named =
         Place::at("gone".to_string(), gone.clone()).built_by("`muisti index` in /c".to_string());
-    let out = ask(&[named], "saturation", 10, SystemTime::now());
+    let out = ask(&[named], &Asked::words("saturation"), 10, SystemTime::now());
     assert!(!out.indexes[0].answered);
     assert_eq!(
         out.indexes[0].currency, None,
@@ -173,7 +174,7 @@ fn an_index_not_built_names_the_command_that_builds_it() {
     // THE CONTROL: a place that names no command says only that it is not built.
     let bare = ask(
         &[Place::at("gone".to_string(), gone)],
-        "saturation",
+        &Asked::words("saturation"),
         10,
         SystemTime::now(),
     );
@@ -196,7 +197,7 @@ fn a_repository_index_is_brought_current_as_a_corpus_is() {
     drop(index);
     write(&dir.join("two.md"), "# Two\n\nsaturation of the air\n");
     let places = vec![Place::at("r".to_string(), file)];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     let paths: Vec<&str> = out.hits.iter().map(|h| h.path.as_str()).collect();
     assert_eq!(
         paths,
@@ -215,7 +216,7 @@ fn a_repository_index_is_brought_current_as_a_corpus_is() {
         out.indexes[0].currency
     );
     // THE CONTROL: asked again with nothing moved, it was current.
-    let again = ask(&places, "saturation", 10, SystemTime::now());
+    let again = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     assert!(line(&again).contains(", current"), "{}", line(&again));
 }
 
@@ -228,7 +229,7 @@ fn a_refresh_that_fails_gives_its_words_and_the_index_is_asked_as_it_stands() {
     // The recorded root is gone, so the refresh under it cannot walk.
     std::fs::rename(&dir, t.path().join("moved")).unwrap();
     let places = vec![Place::at("c".to_string(), file)];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     // THE CONTROL: what the index held still answers.
     assert_eq!(out.hits.len(), 1);
     // With its root gone the measure cannot walk either, so how far behind is not known, and the
@@ -258,7 +259,7 @@ fn a_file_recording_no_definition_names_the_command_that_writes_one() {
     drop(store);
     let named =
         Place::at("old".to_string(), file.clone()).built_by("`muisti index` in /c".to_string());
-    let out = ask(&[named], "saturation", 10, SystemTime::now());
+    let out = ask(&[named], &Asked::words("saturation"), 10, SystemTime::now());
     assert!(
         line(&out).contains("`muisti index` in /c writes one"),
         "{}",
@@ -267,7 +268,7 @@ fn a_file_recording_no_definition_names_the_command_that_writes_one() {
     // THE CONTROL: with no command known, none is named.
     let bare = ask(
         &[Place::at("old".to_string(), file)],
-        "saturation",
+        &Asked::words("saturation"),
         10,
         SystemTime::now(),
     );
@@ -282,7 +283,7 @@ fn what_a_refresh_skipped_is_a_note_on_the_line() {
     let file = built(&dir, &mut Words);
     std::fs::write(dir.join("c.bin"), [0xFF, 0xFE]).unwrap();
     let places = vec![Place::at("c".to_string(), file)];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     assert!(
         out.indexes[0]
             .notes
@@ -293,7 +294,7 @@ fn what_a_refresh_skipped_is_a_note_on_the_line() {
     );
     // THE CONTROL: a refresh that skipped nothing leaves no such note.
     std::fs::remove_file(dir.join("c.bin")).unwrap();
-    let again = ask(&places, "saturation", 10, SystemTime::now());
+    let again = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     assert!(
         !again.indexes[0]
             .notes
@@ -320,14 +321,14 @@ fn an_index_of_another_model_recording_no_definition_names_the_command_that_writ
     drop(store);
     let named =
         Place::at("old".to_string(), file.clone()).built_by("`muisti index` in /c".to_string());
-    let out = ask(&[named], "saturation", 10, SystemTime::now());
+    let out = ask(&[named], &Asked::words("saturation"), 10, SystemTime::now());
     let text = line(&out);
     assert!(text.contains("`other`"), "{text}");
     assert!(text.contains("`muisti index` in /c writes one"), "{text}");
     // THE CONTROL: with no command known, none is named.
     let bare = ask(
         &[Place::at("old".to_string(), file)],
-        "saturation",
+        &Asked::words("saturation"),
         10,
         SystemTime::now(),
     );
@@ -411,7 +412,7 @@ fn a_refresh_refused_while_the_measure_reads_is_said_behind_with_its_words() {
     write(&dir.join("b.md"), "# B\n\nsaturation beta\n");
     let out = ask(
         &[Place::at("c".to_string(), file)],
-        "saturation",
+        &Asked::words("saturation"),
         10,
         SystemTime::now(),
     );
@@ -461,7 +462,7 @@ fn three_places_asked_together_each_carry_their_own_line() {
             .built_by("`muisti index` in /gone".to_string()),
         Place::at("other".to_string(), other_file),
     ];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     let names: Vec<&str> = out.indexes.iter().map(|i| i.name.as_str()).collect();
     assert_eq!(names, vec!["fresh", "gone", "other"]);
     assert!(
@@ -530,7 +531,7 @@ fn a_repository_index_reads_a_commit_made_after_its_build() {
     git(&dir, &["add", "."]);
     git(&dir, &["commit", "-q", "-m", "second"]);
     let places = vec![Place::at("r".to_string(), file)];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     assert!(
         matches!(
             out.indexes[0].currency,
@@ -544,7 +545,7 @@ fn a_repository_index_reads_a_commit_made_after_its_build() {
     );
     assert!(line(&out).contains("1 commit read"), "{}", line(&out));
     // THE CONTROL: asked again with nothing committed, no commit is read.
-    let again = ask(&places, "saturation", 10, SystemTime::now());
+    let again = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     assert!(!line(&again).contains("read"), "{}", line(&again));
 }
 
@@ -566,7 +567,7 @@ fn an_index_in_the_format_a_current_build_of_the_crate_writes_answers() {
     drop(store);
     let out = ask(
         &[Place::at("c".to_string(), file)],
-        "saturation",
+        &Asked::words("saturation"),
         10,
         SystemTime::now(),
     );

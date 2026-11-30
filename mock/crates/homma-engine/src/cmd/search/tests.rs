@@ -12,6 +12,7 @@ use muisti::{Header, Source, Store};
 
 use super::discover::{Place, content_name, narrowed, places};
 use super::*;
+use crate::output::HumanRender;
 
 fn git(dir: &Path, args: &[&str]) {
     let ok = Command::new("git")
@@ -109,7 +110,7 @@ fn a_corpus_index_leaving_the_repository_is_refused_and_a_config_that_does_not_r
     // THE CONTROL: a config that reads carries no note.
     assert!(near.notes.is_empty());
     // Asked, the refused corpus is a line saying why and is never opened.
-    let out = ask(&got, "anything", 10, SystemTime::now());
+    let out = ask(&got, &Asked::words("anything"), 10, SystemTime::now());
     let up = out.indexes.iter().find(|i| i.name == "content/up").unwrap();
     assert!(!up.answered);
     assert!(
@@ -171,7 +172,7 @@ fn a_member_asked_for_is_a_line_whether_its_index_is_built_or_its_clone_is_there
             .as_deref()
             .is_some_and(|w| w.contains("no clone"))
     );
-    let out = ask(&got, "saturation", 10, SystemTime::now());
+    let out = ask(&got, &Asked::words("saturation"), 10, SystemTime::now());
     let lines: Vec<(&str, bool)> = out
         .indexes
         .iter()
@@ -310,7 +311,7 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
     };
     let out = answer(
         &places,
-        "saturation",
+        &Asked::words("saturation"),
         10,
         Some((&on, &Echo)),
         SystemTime::now(),
@@ -329,7 +330,7 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
     // THE CONTROL: with the pass off the hits are printed as before, and the reason under them.
     let off = answer(
         &places,
-        "saturation",
+        &Asked::words("saturation"),
         10,
         Some((&SummaryConfig::default(), &Echo)),
         SystemTime::now(),
@@ -338,7 +339,13 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
     assert!(text.contains("first  one.md:"), "{text}");
     assert!(text.contains("summary: off"), "{text}");
     // and without `--summarise` nothing is said of a summary at all
-    let plain = answer::<Echo>(&places, "saturation", 10, None, SystemTime::now());
+    let plain = answer::<Echo>(
+        &places,
+        &Asked::words("saturation"),
+        10,
+        None,
+        SystemTime::now(),
+    );
     let text = render(&plain);
     assert!(
         text.contains("first  one.md:") && !text.contains("summary"),
@@ -364,7 +371,7 @@ fn every_hit_names_its_index_and_an_index_not_built_is_a_line_under_the_answer()
         Place::at("gone".to_string(), t.path().join("gone.sqlite")),
         Place::at("second".to_string(), b),
     ];
-    let out = ask(&places, "saturation", 10, SystemTime::now());
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
     // Which hit ranks first is the index crate's ranking, not homma's; what is homma's is that each
     // hit names the index it came from.
     let mut named: Vec<(&str, &str)> = out
@@ -392,7 +399,7 @@ fn every_hit_names_its_index_and_an_index_not_built_is_a_line_under_the_answer()
     assert!(text.contains("first   one.md:"), "{text}");
     assert!(text.contains("gone    not asked"), "{text}");
     // THE CONTROL: a question no index holds a word of finds nothing and says so.
-    let none = ask(&places, "xylophone", 10, SystemTime::now());
+    let none = ask(&places, &Asked::words("xylophone"), 10, SystemTime::now());
     assert!(none.hits.is_empty());
     let mut text = Vec::new();
     none.render_human(&mut text).unwrap();
@@ -430,7 +437,7 @@ fn a_summarised_search_with_no_hits_makes_no_call() {
     let model = Counted(Cell::new(0));
     let out = answer(
         &places,
-        "zyzzogeton",
+        &Asked::words("zyzzogeton"),
         10,
         Some((&on, &model)),
         SystemTime::now(),
@@ -449,7 +456,7 @@ fn a_summarised_search_with_no_hits_makes_no_call() {
     // THE CONTROL: a search with a hit is sent.
     let out = answer(
         &places,
-        "saturation",
+        &Asked::words("saturation"),
         10,
         Some((&on, &model)),
         SystemTime::now(),

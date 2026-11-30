@@ -8,11 +8,9 @@
 //! A layer over the indexes and nothing more: each is opened through the index crate, brought
 //! current by the crate's own refresh, which writes it, in [`current`], asked read only by its own
 //! ranking, and the answers fused by rank there. What is homma's is which indexes exist and what
-//! each is called, in [`discover`], and the printing. No member's command is run and
+//! each is called, in [`discover`], what is asked, in [`preset`], and the printing, in [`out`]. No member's command is run and
 //! no member knows of this.
 
-use std::io::Write;
-use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -20,19 +18,21 @@ use anyhow::Result;
 use homma_api::SummaryConfig;
 use muisti::layer::{self, Across, Member, Question};
 use muisti::repo::Words;
-use serde::Serialize;
 
 use crate::cli::OutputFormat;
 use crate::cmd::Outcome;
 use crate::cmd::summary::{self, OneShot, Pass};
-use crate::output::{HumanRender, emit};
+use crate::output::emit;
 
 pub mod current;
 pub mod discover;
-pub mod fresh;
+pub mod out;
+pub mod preset;
 
 use current::Currency;
 use discover::Place;
+pub use out::{HitOut, IndexOut, SearchOut};
+pub use preset::Asked;
 
 #[cfg(test)]
 mod tests;
@@ -44,159 +44,8 @@ mod tests_current;
 mod tests_fresh;
 #[cfg(test)]
 mod tests_fresh_edges;
-
-/// One hit, as printed.
-#[derive(Debug, Serialize)]
-pub struct HitOut {
-    /// The index it came from.
-    pub index:   String,
-    pub path:    String,
-    pub line:    usize,
-    /// Who wrote it, where the index knows.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub class:   Option<String>,
-    /// The day it was written, where the index knows; in a listing, the last day it changed.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub date:    Option<String>,
-    /// How many days before today that was, in a listing, where the day is known.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub age:     Option<String>,
-    pub excerpt: String,
-    /// Its rank in its own index's answer.
-    pub rank:    usize,
-    pub score:   f64,
-    /// The same document in other indexes, as `index:path`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub copies:  Vec<String>,
-}
-
-/// One index, and how it took the question.
-#[derive(Debug, Serialize)]
-pub struct IndexOut {
-    pub name:      String,
-    pub file:      String,
-    pub answered:  bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub documents: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub model:     Option<String>,
-    pub meaning:   bool,
-    /// How long ago the file was last written.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub written:   Option<String>,
-    /// How current it was made before it was asked, where its file opened.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub currency:  Option<Currency>,
-    /// Why it was not asked, or what it could not answer.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub notes:     Vec<String>,
-}
-
-/// The answer.
-#[derive(Debug, Serialize)]
-pub struct SearchOut {
-    /// The question's words; empty, and absent from the JSON, for a listing.
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub question:     String,
-    /// The days a listing of what changed covers, present only for a listing.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub window:       Option<NonZeroU32>,
-    pub hits:         Vec<HitOut>,
-    pub indexes:      Vec<IndexOut>,
-    /// The hits summarised, printed in their place, where `--summarise` asked and there is one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub summary:      Option<String>,
-    /// Why `--summarise` gave no summary, where it did not.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub summary_note: Option<String>,
-}
-
-impl SearchOut {
-    /// The brief the hits are summarised for.
-    #[must_use]
-    pub fn brief(&self) -> String {
-        match self.window {
-            Some(n) => {
-                format!(
-                    "everything that changed in the last {} across the workspace's indexes: what \
-                     changed where, newest first",
-                    days(n)
-                )
-            },
-            None => {
-                format!(
-                    "the hits of a search for \"{}\": which places answer it and what each says",
-                    self.question
-                )
-            },
-        }
-    }
-
-    /// The hits as printed, the text the pass reads.
-    #[must_use]
-    pub fn hits_text(&self) -> String {
-        let mut text = Vec::new();
-        // Writing to a vector does not fail.
-        let _ = self.render_hits(&mut text);
-        String::from_utf8_lossy(&text).into_owned()
-    }
-
-    /// Take what the pass gave: the summary, or the reason there is none.
-    pub fn take(&mut self, pass: Pass) {
-        self.summary = pass.summary;
-        self.summary_note = pass.note;
-    }
-
-    fn render_hits(&self, out: &mut dyn Write) -> std::io::Result<()> {
-        if self.hits.is_empty() {
-            let asked = self.indexes.iter().any(|i| i.answered);
-            match (self.window, asked) {
-                (Some(n), true) => {
-                    writeln!(out, "nothing in any index changed in the last {}", days(n))?;
-                },
-                (Some(n), false) => {
-                    writeln!(
-                        out,
-                        "no index could be asked what changed in the last {}; each is named \
-                         below with why",
-                        days(n)
-                    )?;
-                },
-                (None, true) => {
-                    writeln!(out, "nothing in any index answers `{}`", self.question)?;
-                },
-                (None, false) => {
-                    writeln!(
-                        out,
-                        "no index could be asked `{}`; each is named below with why",
-                        self.question
-                    )?;
-                },
-            }
-        }
-        let width = self.hits.iter().map(|h| h.index.len()).max().unwrap_or(0);
-        for h in &self.hits {
-            let mut said = Vec::new();
-            if let Some(c) = &h.class {
-                said.push(c.clone());
-            }
-            if let Some(d) = &h.date {
-                said.push(d.clone());
-            }
-            if let Some(a) = &h.age {
-                said.push(a.clone());
-            }
-            let said =
-                if said.is_empty() { String::new() } else { format!("  ({})", said.join(", ")) };
-            writeln!(out, "{:width$}  {}:{}{said}", h.index, h.path, h.line)?;
-            writeln!(out, "{:width$}      {}", "", h.excerpt)?;
-            for c in &h.copies {
-                writeln!(out, "{:width$}      also {c}", "")?;
-            }
-        }
-        Ok(())
-    }
-}
+#[cfg(test)]
+mod tests_presets;
 
 /// `homma search`: discover the indexes under `root`, ask them, print the answer. Fails as a
 /// reported failure when no index answered.
@@ -206,42 +55,20 @@ impl SearchOut {
 pub fn run(
     places: Vec<Place>,
     asked: &Asked,
-    only: &[String],
-    limit: Option<usize>,
+    limit: usize,
     summarise: Option<&SummaryConfig>,
     format: OutputFormat,
 ) -> Result<Outcome> {
-    let places = discover::narrowed(places, only)?;
+    let places = discover::narrowed(places, &asked.only)?;
     let model = summarise.map(summary::call::Command::from);
     let summarise = summarise.zip(model.as_ref());
-    let now = SystemTime::now();
-    let out = match asked {
-        Asked::Words(words) => {
-            answer(
-                &places,
-                &words.join(" "),
-                limit.unwrap_or(QUESTION_LIMIT),
-                summarise,
-                now,
-            )
-        },
-        Asked::Fresh(days) => fresh::answer(&places, *days, limit, summarise, now),
-    };
+    let out = answer(&places, asked, limit, summarise, SystemTime::now());
     emit(&out, format)?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
         Outcome::Ok
     } else {
         Outcome::ReportedFailure
     })
-}
-
-/// What a search is asked: a question in words, or what changed in the last days.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Asked {
-    /// A question, its words as given.
-    Words(Vec<String>),
-    /// Everything that changed in the last so many days, counting today.
-    Fresh(NonZeroU32),
 }
 
 /// How many hits a question gives where `--limit` is not given.
@@ -259,27 +86,20 @@ pub fn pass_for(
     summarise: bool,
     settings: impl FnOnce() -> Result<SummaryConfig>,
 ) -> Result<Option<SummaryConfig>> {
-    let listing = matches!(asked, Asked::Fresh(_));
-    if !summarise && !listing {
+    if !summarise && !asked.lists() {
         return Ok(None);
     }
     Ok(Some(settings()?).filter(|s| summarise || s.enabled))
 }
-
-/// `n` days, in its number.
-fn days(n: NonZeroU32) -> String {
-    if n.get() == 1 { "1 day".to_string() } else { format!("{n} days") }
-}
-
 /// [`ask`], and where `summarise` is given, its hits through the pass with that table and model.
 pub fn answer<M: OneShot>(
     places: &[Place],
-    question: &str,
+    asked: &Asked,
     limit: usize,
     summarise: Option<(&SummaryConfig, &M)>,
     now: SystemTime,
 ) -> SearchOut {
-    summarised(ask(places, question, limit, now), summarise)
+    summarised(ask(places, asked, limit, now), summarise)
 }
 
 /// `out` with its hits through the pass, where `summarise` is given; a search with no hits makes no
@@ -305,13 +125,17 @@ fn summarised<M: OneShot>(
     out
 }
 
-/// Ask `question` of every place, one open at a time, and shape the answer.
-pub fn ask(places: &[Place], question: &str, limit: usize, now: SystemTime) -> SearchOut {
+/// Ask `asked` of every place, one open at a time, at most `limit` hits, and shape the answer: a
+/// question's hits by rank, a listing's by the day each last changed, with its age.
+pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> SearchOut {
+    let today = today(now);
     let q = Question {
-        text: question,
+        text: &asked.words,
         limit,
-        today: today(now),
+        today,
+        narrowing: &asked.narrowing,
     };
+    let lists = q.lists();
     // How each place was brought current, in the order given; filled as the question reaches it,
     // so each index is refreshed, asked and dropped before the next is opened.
     let mut currencies: Vec<Opened> = Vec::with_capacity(places.len());
@@ -328,24 +152,33 @@ pub fn ask(places: &[Place], question: &str, limit: usize, now: SystemTime) -> S
         .hits
         .into_iter()
         .map(|h| {
+            let (date, age) = if lists {
+                (
+                    h.passage.changed.and_then(date_of),
+                    h.passage.changed.map(|d| self::age(today - d)),
+                )
+            } else {
+                (h.passage.day.and_then(date_of), None)
+            };
             HitOut {
-                index:   h.member,
-                path:    h.passage.path,
-                line:    h.passage.line,
-                class:   h.passage.class.map(|c| c.label().to_string()),
-                date:    h.passage.day.and_then(date_of),
-                age:     None,
+                index: h.member,
+                path: h.passage.path,
+                line: h.passage.line,
+                class: h.passage.class.map(|c| c.label().to_string()),
+                date,
+                age,
                 excerpt: h.passage.excerpt,
-                rank:    h.rank,
-                score:   h.score,
-                copies:  h
+                rank: h.rank,
+                score: h.score,
+                copies: h
                     .copies
                     .into_iter()
                     .map(|(index, path)| format!("{index}:{path}"))
                     .collect(),
             }
         })
-        .collect();
+        .collect::<Vec<HitOut>>();
+    let cut = (lists && hits.len() == limit).then_some(limit);
     let indexes = across
         .members
         .into_iter()
@@ -354,12 +187,25 @@ pub fn ask(places: &[Place], question: &str, limit: usize, now: SystemTime) -> S
         .map(|((m, p), how)| index_out(m, p, how, now))
         .collect();
     SearchOut {
-        question: question.to_string(),
-        window: None,
+        question: asked.words.clone(),
+        preset: asked.preset.clone(),
+        filters: asked.filters(),
+        listing: lists,
+        cut,
         hits,
         indexes,
         summary: None,
         summary_note: None,
+    }
+}
+
+/// So many days before today, in words.
+#[must_use]
+pub fn age(days: i64) -> String {
+    match days {
+        0 => "today".to_string(),
+        1 => "1 day ago".to_string(),
+        n => format!("{n} days ago"),
     }
 }
 
@@ -477,51 +323,4 @@ fn ago(d: Duration) -> String {
 fn date_of(day: i64) -> Option<String> {
     let t = jiff::Timestamp::from_second(day.checked_mul(86_400)?).ok()?;
     Some(t.to_zoned(jiff::tz::TimeZone::UTC).date().to_string())
-}
-
-impl HumanRender for SearchOut {
-    fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
-        match &self.summary {
-            Some(s) => writeln!(out, "{s}")?,
-            None => self.render_hits(out)?,
-        }
-        if let Some(n) = &self.summary_note {
-            writeln!(out, "{n}")?;
-        }
-        writeln!(out)?;
-        writeln!(out, "INDEXES")?;
-        let width = self.indexes.iter().map(|i| i.name.len()).max().unwrap_or(0);
-        for i in &self.indexes {
-            let mut when = i
-                .written
-                .as_deref()
-                .map(|w| format!(", written {w}"))
-                .unwrap_or_default();
-            if let Some(c) = &i.currency {
-                when.push_str(", ");
-                when.push_str(&c.said());
-            }
-            if i.answered {
-                let by = match (self.window, i.meaning) {
-                    (Some(_), _) => "listed by the days they changed",
-                    (None, true) => "asked by words and meaning",
-                    (None, false) => "asked by words",
-                };
-                write!(
-                    out,
-                    "  {:width$}  {} documents, `{}` vectors, {by}{when}",
-                    i.name,
-                    i.documents.unwrap_or(0),
-                    i.model.as_deref().unwrap_or("")
-                )?;
-            } else {
-                write!(out, "  {:width$}  not asked{when}", i.name)?;
-            }
-            for n in &i.notes {
-                write!(out, "\n  {:width$}    {n}", "")?;
-            }
-            writeln!(out)?;
-        }
-        Ok(())
-    }
 }
