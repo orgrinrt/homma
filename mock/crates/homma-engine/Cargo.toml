@@ -6,8 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# `renki` is linked here for its extension api, and it declares 1.88, which is the engine's floor too.
-rust-version = "1.88"
+# `renki` is linked here for its extension api and declares 1.88, and the engine holds its
+# shared locks with `File::try_lock`, stable since 1.89, which is the engine's floor.
+rust-version = "1.89"
 publish = false
 
 # Named for the package rather than for the command. The command is `homma` and
