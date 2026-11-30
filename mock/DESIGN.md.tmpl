@@ -688,8 +688,23 @@ carry the same `uuid`, and, carrying none, when both are the same text, counted,
 so a line written twice stays twice. A file that only grew is its copy again; a
 file that lost lines reads as if it never had, those lines coming from the copy,
 and the run says on stderr how many lines it read from the copy that the live
-file lacks. The copy is written whole beside itself and renamed over, so a run
-that dies leaves the old one. The healed whole is never written back over the
+file lacks. Two runs on one session can overlap, a stop's and a compaction's,
+so a run holds a lock beside the copy, `<session>.jsonl.lock`, from before it
+reads the copy until it is done with it, created exclusively and retried for a
+bounded time before the run is refused, as `homma local set` holds its own;
+the copy is written whole to a temporary file of the run's own and renamed
+over, so a run that dies leaves the old copy and an overlapping one never
+writes an older merge over a newer. The lock and that write are one piece
+shared with `local set`. homma writes a `.gitignore` of `*` into the copies'
+directory when it makes it, so the copies, which hold every word of every
+session, are committed by no repository the directory sits in. Every warning
+the run gives about the transcript, a line recovered, dropped or answering no
+question, lines read from the copy, captures passed over, is said once: the
+ones said are kept beside the copy as `<session>.said`, and a run says only the
+ones not in it, so a loss the copy keeps is not said again at every run, while
+a loss that grows is a new warning and is said. A warning naming a line names
+it by its number in the copy, which holds no blank lines and can hold lines the
+live file lacks, so it names the copy's path with it. The healed whole is never written back over the
 harness's file: the harness appends to that file while a hook runs, so a
 rewrite would race the lines it is writing, the file sits in `~/.claude`, which
 homma never writes, and every run reads the copy anyway. The copy lives on the
@@ -707,8 +722,9 @@ the line from which the rest of it is one object, and the bytes before that are
 dropped. What the cut write held is lost with them, and the run says so on
 stderr, once for each line it
 recovered, naming the line by its number and the bytes dropped, so the loss is
-in the output of every run that meets the line while the report on stdout stays
-what something parses. The recovered object is an ordinary line from then on,
+in the output of the first run that meets the line, said once as every warning
+about the transcript is, while the report on stdout stays what something
+parses. The recovered object is an ordinary line from then on,
 with its own `uuid` for the watermark and its own place in the order. A line is
 read this way only when the bytes before the object begin with `{` and the
 parser reaches the end of them with the object it began still open, which is
