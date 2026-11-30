@@ -152,14 +152,11 @@ pub fn members(root: &Path) -> Vec<(String, String)> {
 
 /// One publishable crate of a cargo repo: its name, its version where it has
 /// one, a member's `version.workspace = true` read as the root's
-/// `[workspace.package] version` and said to inherit it, and its manifest
-/// relative to the root.
+/// `[workspace.package] version`, and its manifest relative to the root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Crate {
     pub name:     String,
     pub version:  Option<String>,
-    /// Whether its version is `version.workspace = true`, the root's.
-    pub inherits: bool,
     pub manifest: String,
 }
 
@@ -189,17 +186,18 @@ pub fn crates_in<T: Tree>(tree: &T) -> Result<Vec<Crate>, T::Error> {
         if out.iter().any(|c| c.name == name) {
             return;
         }
-        let inherits = matches!(pkg.get("version"), Some(toml::Value::Table(t))
-            if t.get("workspace").and_then(|w| w.as_bool()) == Some(true));
         let version = match pkg.get("version") {
             Some(toml::Value::String(v)) => Some(v.clone()),
-            _ if inherits => inherited.clone(),
+            Some(toml::Value::Table(t))
+                if t.get("workspace").and_then(|w| w.as_bool()) == Some(true) =>
+            {
+                inherited.clone()
+            },
             _ => None,
         };
         out.push(Crate {
             name: name.to_string(),
             version,
-            inherits,
             manifest,
         });
     };

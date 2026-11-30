@@ -83,6 +83,37 @@ fn a_member_inheriting_the_workspace_version_moves_and_one_with_its_own_literal_
 }
 
 #[test]
+fn a_member_inherits_by_an_inline_table_too_and_not_by_workspace_false() {
+    // Mutation: inheritance read off the dotted key's spelling alone, or off
+    // the key being there whatever it holds.
+    let d = dir(&[
+        (
+            "Cargo.toml",
+            "[workspace]\nmembers = [\"a\", \"b\", \"c\"]\n\n[workspace.package]\nversion = \"0.1.0\"\n",
+        ),
+        (
+            "a/Cargo.toml",
+            "[package]\nname = \"a\"\nversion = { workspace = true }\n",
+        ),
+        (
+            "b/Cargo.toml",
+            "[package]\nname = \"b\"\nversion.workspace = false\n",
+        ),
+        (
+            "c/Cargo.toml",
+            "[package]\nname = \"c\"\n\n[package.version]\nworkspace = true\n",
+        ),
+    ]);
+    let k = kind::detect(d.path(), Markers::defaults()).unwrap();
+    let names: Vec<String> = moving(d.path(), k, &Layout::Single)
+        .unwrap()
+        .into_iter()
+        .map(|m| m.name)
+        .collect();
+    assert_eq!(names, ["a", "c"]);
+}
+
+#[test]
 fn a_root_package_with_a_literal_beside_a_workspace_version_stays() {
     // Mutation: the root's own package moved because it is the root, though
     // the bump writes `[workspace.package] version` and not its literal.

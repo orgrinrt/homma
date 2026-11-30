@@ -222,18 +222,22 @@ pub fn moving(
     if repo_kind.has_crate() {
         let own = lines::own(root)?;
         let workspace = version::cargo_writes_workspace(root)?;
-        out.extend(
-            packages::crates(root)
-                .into_iter()
-                .filter(|c| !own.iter().any(|m| m.name == c.name))
-                .filter(|c| if workspace { c.inherits } else { c.manifest == "Cargo.toml" })
-                .map(|c| {
-                    Moving {
-                        dir:  lines::dir_of(&c.manifest).to_string(),
-                        name: c.name,
-                    }
-                }),
-        );
+        for c in packages::crates(root) {
+            if own.iter().any(|m| m.name == c.name) {
+                continue;
+            }
+            let writes = if workspace {
+                inherits(root, &c.manifest)?
+            } else {
+                c.manifest == "Cargo.toml"
+            };
+            if writes {
+                out.push(Moving {
+                    dir:  lines::dir_of(&c.manifest).to_string(),
+                    name: c.name,
+                });
+            }
+        }
     }
     let named = packages::packages(root, repo_kind);
     for name in [named.jsr, named.npm].into_iter().flatten() {
@@ -245,6 +249,23 @@ pub fn moving(
         }
     }
     Ok(out)
+}
+
+/// Whether the manifest at `manifest`, relative to `root`, carries its
+/// version as `version.workspace = true`, the root's.
+fn inherits(root: &Path, manifest: &str) -> Result<bool, LinesError> {
+    let text = std::fs::read_to_string(root.join(manifest)).map_err(|source| {
+        LinesError::Io {
+            file: manifest.to_string(),
+            source,
+        }
+    })?;
+    toml_doc::read(&text, |doc| {
+        doc.get(["package", "version", "workspace"])
+            .and_then(|e| e.scalar())
+            == Some(tomlfuse_parse::Scalar::Boolean(true))
+    })
+    .map_err(|why| LinesError::Manifest(version::VersionError::Manifest(manifest.into(), why)))
 }
 
 /// The pattern `line` with `name` in it, split around where the version goes,
