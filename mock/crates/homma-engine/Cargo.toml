@@ -49,7 +49,7 @@ muisti = { git = "ssh://git@github.com/orgrinrt/muisti", branch = "dev", default
 [target.'cfg(unix)'.dependencies]
 # renki and renki-dirs at the exact version the launcher takes, so the two halves build one renki;
 # `tests/one_renki.rs` fails while they differ.
-renki = "=0.0.5-rc.5"
+renki = "=0.0.5-rc.6"
 renki-dirs = "=0.0.3-rc.1"
 notko = { version = "0.0.1", default-features = false }
 # A child the engine may have to end leads a process group, and the group is ended by a signal sent
