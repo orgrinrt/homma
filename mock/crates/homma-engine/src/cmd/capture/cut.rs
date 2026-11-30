@@ -10,7 +10,8 @@
 //! the file is then the start of an object with a complete object behind it. The
 //! file does not say what made the write stop, and what the cut write held is
 //! not in it, so the complete object is all there is to read, and the bytes
-//! before it are dropped and counted.
+//! before it are dropped and counted. A line with no such object is the
+//! harness's damage too, and is dropped whole and counted.
 
 use std::fmt;
 
@@ -41,6 +42,26 @@ impl fmt::Display for Recovered {
             "transcript line {} does not parse whole: read the object that ends it and dropped \
              {} {bytes} before it",
             self.line, self.dropped
+        )
+    }
+}
+
+/// A line with nothing in it to read, dropped whole, as the run says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dropped {
+    /// The line's number counted from 1, as the refusals count it.
+    pub line:  usize,
+    pub bytes: usize,
+}
+
+impl fmt::Display for Dropped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let bytes = if self.bytes == 1 { "byte" } else { "bytes" };
+        write!(
+            f,
+            "transcript line {} is not JSON and no object ends it: dropped its {} {bytes}, and \
+             what it held is not in the capture",
+            self.line, self.bytes
         )
     }
 }

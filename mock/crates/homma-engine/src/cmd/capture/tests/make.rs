@@ -26,6 +26,7 @@ fn ask<'a>(bears_on: &'a [String]) -> Ask<'a> {
         bears_on,
         into: None,
         store: Path::new(".data/oz-responses"),
+        copies: Path::new(".transcripts"),
         running: None,
     }
 }

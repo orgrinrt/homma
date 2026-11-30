@@ -15,7 +15,7 @@
 //! the harness left cut off, with a complete object after it, is read as the
 //! complete object, and [`Transcript::recovered`] says which line and how
 //! many bytes before the object were dropped. A line with no object ending it is
-//! still refused by number.
+//! dropped whole, and [`Transcript::dropped`] says which and how many bytes.
 
 use std::collections::{HashMap, HashSet};
 
@@ -24,7 +24,7 @@ use jiff::Timestamp;
 use serde_json::{Map, Value};
 
 use super::ask::{self, Answering, Calls, Unasked};
-use super::cut::{self, Recovered};
+use super::cut::{self, Dropped, Recovered};
 
 /// What the harness writes as the answer when the person wrote notes and picked
 /// nothing. Its words, never theirs.
@@ -108,22 +108,24 @@ impl Event {
 #[derive(Debug, Default)]
 pub struct Transcript {
     /// Every event, in the order the lines give them.
-    pub events:    Vec<Event>,
+    pub events:     Vec<Event>,
     /// The line each `uuid` was first written on, which is what a watermark
     /// is looked up in.
-    pub lines:     HashMap<String, usize>,
+    pub lines:      HashMap<String, usize>,
     /// The `uuid` of the last complete line carrying one, the watermark a
     /// capture of all of this records.
-    pub last:      Option<String>,
+    pub last:       Option<String>,
     /// The lines read as the object that ends them, in the order they sit in
     /// the file.
-    pub recovered: Vec<Recovered>,
+    pub recovered:  Vec<Recovered>,
+    /// The lines with nothing in them to read, dropped whole, in file order.
+    pub dropped:    Vec<Dropped>,
     /// The tool results whose call no earlier line holds, in file order.
-    pub unasked:   Vec<Unasked>,
-    /// The file opens on a compaction boundary naming a line it lacks, which is
-    /// how a resumed session in a fresh container gets its transcript: from its
-    /// last compaction on, every line before it gone.
-    pub compacted: bool,
+    pub unasked:    Vec<Unasked>,
+    /// The file's first line carrying a `uuid` names a line before it that the
+    /// file lacks: every line before it is gone, as from a resumed session's
+    /// last compaction on, or from wherever the harness cut its file.
+    pub lost_start: bool,
 }
 
 impl Transcript {
@@ -139,7 +141,8 @@ impl Transcript {
 /// message the harness wrote more than once, as a queued-command attachment and
 /// a typed line, or as two attachments, is tied by `source_uuid` and read where
 /// it was written first. A line that does not parse whole is read as the
-/// object that ends it where there is one, and is in [`Transcript::recovered`].
+/// object that ends it where there is one, and is in [`Transcript::recovered`];
+/// one with none is dropped, and is in [`Transcript::dropped`].
 pub fn read(text: &str) -> Result<Transcript> {
     let complete = text.rfind('\n').map_or("", |i| &text[..= i]);
     let mut out = Transcript::default();
@@ -151,8 +154,8 @@ pub fn read(text: &str) -> Result<Transcript> {
     // The calls the agent made. A tool result is a round when it answers one of
     // the asks among them, and is looked at again when it answers none.
     let mut calls = Calls::default();
-    // Whether the first object is read yet, the one that says the file is cut,
-    // and the line it says came before it.
+    // Whether the first line carrying a `uuid` is read yet, the one that says
+    // the file is cut, and the line it says came before it.
     let mut opened = false;
     let mut lost: Option<String> = None;
     for (at, line) in complete.lines().enumerate() {
@@ -162,9 +165,13 @@ pub fn read(text: &str) -> Result<Transcript> {
         }
         let v: Value = match serde_json::from_str(line) {
             Ok(v) => v,
-            Err(e) => {
+            Err(_) => {
                 let Some(end) = cut::ending(line) else {
-                    return Err(e).with_context(|| format!("transcript line {n} is not JSON"));
+                    out.dropped.push(Dropped {
+                        line:  n,
+                        bytes: line.len(),
+                    });
+                    continue;
                 };
                 out.recovered.push(Recovered {
                     line:    n,
@@ -176,11 +183,11 @@ pub fn read(text: &str) -> Result<Transcript> {
         let Some(o) = v.as_object() else {
             bail!("transcript line {n} is not an object");
         };
-        if !opened {
-            lost = compacted_after(o).map(str::to_string);
+        let uuid = o.get("uuid").and_then(Value::as_str);
+        if !opened && uuid.is_some() {
+            lost = before_it(o).map(str::to_string);
             opened = true;
         }
-        let uuid = o.get("uuid").and_then(Value::as_str);
         // A resumed session can replay a line; its uuid says so.
         if let Some(u) = uuid {
             if out.lines.contains_key(u) {
@@ -233,18 +240,20 @@ pub fn read(text: &str) -> Result<Transcript> {
             });
         }
     }
-    // Cut only when the line the opening boundary names is nowhere in the file.
-    out.compacted = lost.is_some_and(|u| !out.lines.contains_key(&u));
+    // Cut only when the line the first one names is nowhere in the file.
+    out.lost_start = lost.is_some_and(|u| !out.lines.contains_key(&u));
     Ok(out)
 }
 
-/// The line a compaction boundary says came before it, if `o` is one that
-/// names any.
+/// The line `o` says came before it, if it names any.
 ///
-/// The harness writes every boundary with no `parentUuid`, so that field says
-/// nothing; `logicalParentUuid` is the one that points at the last line
-/// compacted away.
-fn compacted_after(o: &Map<String, Value>) -> Option<&str> {
+/// A line names it by `parentUuid`. The harness writes every compaction
+/// boundary with none, and a boundary names it by `logicalParentUuid`, the
+/// last line compacted away.
+fn before_it(o: &Map<String, Value>) -> Option<&str> {
+    if let Some(p) = o.get("parentUuid").and_then(Value::as_str) {
+        return Some(p);
+    }
     if o.get("type").and_then(Value::as_str) != Some("system")
         || o.get("subtype").and_then(Value::as_str) != Some("compact_boundary")
     {

@@ -26,6 +26,7 @@ use crate::cli::OutputFormat;
 use crate::output::{HumanRender, emit};
 
 pub mod ask;
+pub mod copy;
 pub mod cut;
 pub mod render;
 pub mod store;
@@ -44,6 +45,9 @@ pub struct Ask<'a> {
     pub into:     Option<&'a Path>,
     /// The store from the manifest's `[paths]`, relative to the workspace root.
     pub store:    &'a Path,
+    /// Where the capture keeps its copies of the transcripts, from the
+    /// manifest's `[paths]`, relative to the workspace root.
+    pub copies:   &'a Path,
     /// The session the command runs inside, as the harness names it.
     pub running:  Option<&'a str>,
 }
@@ -187,13 +191,33 @@ pub fn run(
     let at = homma_api::AbsPath::new(std::path::absolute(&dir).unwrap_or_else(|_| dir.clone()))
         .map_err(|e| anyhow!("{e}"))?;
     denied.check(&at, "the capture store")?;
-    let text =
+    let copies = root.join(ask.copies);
+    let kept =
+        homma_api::AbsPath::new(std::path::absolute(&copies).unwrap_or_else(|_| copies.clone()))
+            .map_err(|e| anyhow!("{e}"))?;
+    denied.check(&kept, "the capture's copies of the transcripts")?;
+    let live =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
-    let mut read = transcript::read(&text)?;
+    // The copy is brought current before anything is decided from the
+    // transcript, and it is what is read.
+    let healed = copy::keep(&copies, &session, &live)?;
+    if healed.restored > 0 {
+        let lines = if healed.restored == 1 { "line" } else { "lines" };
+        eprintln!(
+            "warning: the transcript lacks {} {lines} its copy holds, at {}; read from the copy",
+            healed.restored,
+            copy::path_of(&copies, &session).display()
+        );
+    }
+    let mut read = transcript::read(&healed.text)?;
     // A line read as the object that ends it lost the bytes before it, and
     // this is where that is said, before anything else can stop the run.
     for r in &read.recovered {
         eprintln!("warning: {r}");
+    }
+    // And a line with nothing to read, dropped whole.
+    for d in &read.dropped {
+        eprintln!("warning: {d}");
     }
     // And a tool result whose question is nowhere, read by its shape or not.
     for u in &read.unasked {

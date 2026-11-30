@@ -165,6 +165,7 @@ fn the_recovered_object_is_read_as_an_ordinary_line() {
         bears_on: &[],
         into:     None,
         store:    Path::new(".data/oz-responses"),
+        copies:   Path::new(".transcripts"),
         running:  None,
     };
     let made = make(Path::new("/"), &t, "s", None, &ask, &TimeZone::UTC)

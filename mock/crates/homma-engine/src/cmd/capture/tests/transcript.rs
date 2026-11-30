@@ -484,8 +484,17 @@ fn a_real_shaped_transcript_is_cut_by_its_first_boundary_alone() {
         "first thing typed after the compaction",
         "second thing typed after the later compaction"
     ]);
-    // The control: without the first line the file opens on a line that names
-    // nothing lost, and the later boundary over a held line does not cut it.
+    // The control: the first boundary naming nothing lost opens a whole file,
+    // and the later boundary over a held line does not cut it.
+    let mut first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+    first["logicalParentUuid"] = serde_json::Value::Null;
+    let named_nothing: String = std::iter::once(first.to_string())
+        .chain(text.lines().skip(1).map(str::to_string))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(!read(&named_nothing).expect("reads").lost_start);
+    // And without the first line, the next one names it, and the file is cut
+    // over it.
     let rest: String = text.lines().skip(1).map(|l| format!("{l}\n")).collect();
-    assert!(!read(&rest).expect("reads").lost_start);
+    assert!(read(&rest).expect("reads").lost_start);
 }
