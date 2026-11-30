@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "flavour": "release",
+  "member": "homma-engine",
+  "green": null,
+  "tests": {},
+  "bins": {
+    "homma-engine::cli_release_history": "9ef59032dba1ae95f3519efb436c127a3edef2f735b4ba75baa51cc660406831"
+  }
+}
