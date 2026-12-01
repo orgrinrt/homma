@@ -60,7 +60,6 @@ pub mod registry;
 pub mod release;
 pub mod repo;
 pub mod rules;
-#[cfg(feature = "search")]
 pub mod search;
 pub mod skills;
 pub mod stand;
@@ -477,7 +476,6 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 cli.output,
             )
         },
-        #[cfg(feature = "search")]
         Command::Search {
             words,
             preset,
@@ -522,6 +520,8 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             let places =
                 search::discover::places(&root, &content, &settings, members, &asked.only)?;
             search::run(
+                &root,
+                &settings.command,
                 places,
                 &asked,
                 asked.limit(limit.map(|n| n as usize), settings.listing_limit),

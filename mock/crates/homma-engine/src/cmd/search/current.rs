@@ -1,12 +1,13 @@
-//! An index brought current before it is asked, through the index crate's own refresh under the
-//! definition its file records; and where that cannot be, how far behind it is and why.
+//! How current an index was made before it was asked, read off the state the command gave it, and
+//! what its line adds where it was not asked: the command that builds or rewrites it, and which way
+//! a file of another format is out.
 //!
-//! Nothing here walks, lists or measures: the refresh and the measure are the index crate's, read
-//! off the file itself. What is homma's is which of the two is tried and how the outcome is said.
+//! Nothing here opens, refreshes or measures: the command does, and says the state. What is homma's
+//! is how the state is said on the index's line.
 
-use muisti::layer::Index;
-use muisti::{Embedder, Error};
 use serde::Serialize;
+
+use super::command::State;
 
 /// How current an index was made for the question, or how far from current it was asked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -90,117 +91,113 @@ fn counted(n: usize, what: &str) -> String {
     if n == 1 { format!("1 {what}") } else { format!("{n} {what}s") }
 }
 
-/// The crate's words for a file that records no definition, with the command that writes one where
-/// it is known.
-fn undefined(e: &Error, build: Option<&str>) -> String {
-    let writes = build
-        .map(|b| format!("; {b} writes one"))
-        .unwrap_or_default();
-    format!("{e}{writes}")
-}
-
-/// Bring `index` current with `embedder`; where that cannot be, measure how far behind it is and
-/// say why. The index stays open and readable either way, so it is asked as it stands after. A
-/// file that records no definition is named with `build`, the command that writes one, where known.
-/// Beside the outcome, what the refresh could not read, one sentence each.
-pub fn bring<E: Embedder>(
-    index: &mut Index,
-    embedder: &mut E,
-    build: Option<&str>,
-) -> (Currency, Vec<String>) {
-    let why = match index.refresh(embedder) {
-        Ok(done) => {
-            return (
-                Currency::Refreshed {
-                    added:   done.added,
-                    changed: done.changed,
-                    removed: done.removed,
-                    commits: done.commits,
-                },
-                done.caveats,
-            );
-        },
-        Err(Error::Header {
-            field: "model",
-            stored,
-            ..
-        }) => {
-            format!(
-                "its vectors are `{stored}` and this search brings `{}`",
-                embedder.model()
+/// The state the command gave an index as how current it was made, where it was asked, and the
+/// notes its line adds: for a file that records no definition, `build` as the command that writes
+/// one; for one not built, `build` as the command that builds it; for one of another format, which
+/// way it is out and what moves it.
+#[must_use]
+pub fn of(state: &State, build: Option<&str>) -> (Option<Currency>, Vec<String>) {
+    match state {
+        State::Current => {
+            (
+                Some(Currency::Refreshed {
+                    added:   0,
+                    changed: 0,
+                    removed: 0,
+                    commits: 0,
+                }),
+                Vec::new(),
             )
         },
-        Err(e @ Error::Undefined(_)) => {
-            return (
-                Currency::Unknown {
-                    why: undefined(&e, build),
-                },
+        State::Refreshed {
+            added,
+            changed,
+            removed,
+            commits,
+        } => {
+            (
+                Some(Currency::Refreshed {
+                    added:   *added,
+                    changed: *changed,
+                    removed: *removed,
+                    commits: *commits,
+                }),
                 Vec::new(),
-            );
+            )
         },
-        Err(e) => e.to_string(),
-    };
-    let measured = match index.behind() {
-        Ok(b) => {
-            let mut why = why;
-            for more in [b.definition.as_deref(), b.history.as_deref()]
-                .into_iter()
-                .flatten()
-            {
-                why.push_str("; ");
-                why.push_str(more);
-            }
-            Currency::Behind {
-                files: b.len(),
-                commits: b.commits,
-                why,
-            }
+        State::Behind {
+            files,
+            commits,
+            why,
+        } => {
+            (
+                Some(Currency::Behind {
+                    files:   *files,
+                    commits: *commits,
+                    why:     why.clone().unwrap_or_default(),
+                }),
+                Vec::new(),
+            )
         },
-        Err(e @ Error::Undefined(_)) => {
-            Currency::Unknown {
-                why: format!("{why}; and measuring it: {}", undefined(&e, build)),
-            }
+        State::Unknown {
+            why,
+        } => {
+            let writes = build
+                .map(|b| format!("; {b} writes one"))
+                .unwrap_or_default();
+            (
+                Some(Currency::Unknown {
+                    why: format!("{why}{writes}"),
+                }),
+                Vec::new(),
+            )
         },
-        Err(e) => {
-            Currency::Unknown {
-                why: format!("{why}; and measuring it: {e}"),
-            }
+        State::NotBuilt => {
+            (
+                None,
+                build.map(|b| format!("built by {b}")).into_iter().collect(),
+            )
         },
-    };
-    (measured, Vec::new())
+        State::OtherFormat {
+            field,
+            stored,
+            reads,
+        } => {
+            (
+                None,
+                other_format(field, *stored, *reads, build)
+                    .into_iter()
+                    .collect(),
+            )
+        },
+        State::Refused {
+            ..
+        } => (None, Vec::new()),
+    }
 }
 
-/// For a file the crate refused as of another format than this build reads, its chunker or its
-/// extraction, which way it is out and what moves it, read from the version the file holds and the
-/// one the refusal says homma brought: an older one is written again by its own `build`, a newer
-/// one is read by a build of homma against the crate's trunk. The question never writes it itself.
-/// A version that does not read as a number gives no direction and no note.
-pub fn other_format(e: &Error, build: Option<&str>) -> Option<String> {
-    let Error::Header {
-        field: field @ ("chunker" | "extraction"),
-        stored,
-        brought,
-    } = e
-    else {
-        return None;
-    };
-    let (stored, reads): (u32, u32) = (stored.parse().ok()?, brought.parse().ok()?);
+/// For a file of another format than the command reads, its chunker or its extraction, which way it
+/// is out and what moves it, from the version the file holds and the one the command reads: an
+/// older one is written again by its own `build`, a newer one is read by a command built from the
+/// index crate's trunk. The question never writes it itself.
+#[must_use]
+pub fn other_format(field: &str, stored: u32, reads: u32, build: Option<&str>) -> Option<String> {
     match stored.cmp(&reads) {
         std::cmp::Ordering::Less => {
             Some(match build {
                 Some(b) => {
                     format!(
-                        "written again by {b}; homma reads {field} {reads}, so a build of the \
-                         index crate older than that writes it to be refused again"
+                        "written again by {b}; the command reads {field} {reads}, so a build of \
+                         the index crate older than that writes it to be refused again"
                     )
                 },
-                None => format!("of an older {field}; homma reads {field} {reads}"),
+                None => format!("of an older {field}; the command reads {field} {reads}"),
             })
         },
         std::cmp::Ordering::Greater => {
             Some(format!(
-                "this build of homma reads {field} {reads}; a build of homma against the index \
-                 crate's trunk reads it, and the file is left as it is"
+                "the command reads {field} {reads}; a command built from the index crate's trunk \
+                 reads it, and the file is left as it is"
             ))
         },
         std::cmp::Ordering::Equal => None,

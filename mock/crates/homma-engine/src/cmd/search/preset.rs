@@ -3,40 +3,37 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! What a search is asked: its words, and the index crate's narrowing composed of a preset and the
+//! What a search is asked: its words, and the command's filters composed of a preset and the
 //! filters given as flags.
 //!
-//! A preset's row and a flag's value are both handed to the crate's `Narrowing::from_row` as the
-//! text they are, so what a field means and what is refused is the crate's. What is homma's is which
-//! preset a name takes, a TOML value as the text the row writes, and the composition by field.
+//! A preset's row and a flag's value are both handed to the command as flags of the text they are,
+//! so what a field means and what is refused is the command's. What is homma's is which preset a
+//! name takes, a TOML value as the text the row writes, and the composition by field.
 
 use std::num::NonZeroUsize;
 
 use anyhow::{Result, anyhow};
 use homma_api::{Preset, SearchConfig};
-use muisti::layer::{Narrowing, Question};
 
 use super::QUESTION_LIMIT;
 
 /// The key of a preset that names the indexes it asks, the names `--in` takes.
 pub const IN: &str = "in";
 
-/// Fields of the index crate's narrowing, each a name and its values as text, in order.
+/// Fields of the command's narrowing, each a name and its values as text, in order.
 pub type Fields = Vec<(String, Vec<String>)>;
 
 /// What a search is asked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Asked {
     /// The question's words, joined; empty for a listing.
-    pub words:     String,
+    pub words:  String,
     /// The preset taken, by name, where one was.
-    pub preset:    Option<String>,
+    pub preset: Option<String>,
     /// The fields applied, each a name and its values as text, in the order they compose.
-    pub fields:    Fields,
-    /// The narrowing the fields make.
-    pub narrowing: Narrowing,
+    pub fields: Fields,
     /// The indexes asked, by name; every one where empty.
-    pub only:      Vec<String>,
+    pub only:   Vec<String>,
 }
 
 impl Asked {
@@ -55,8 +52,8 @@ impl Asked {
     /// and `only` in place of the preset's `in` where it names any.
     ///
     /// # Errors
-    /// A name no preset carries, with the names there are; a preset value with no text; what the
-    /// index crate refuses of the fields, in its words; and no words with no preset or filter.
+    /// A name no preset carries, with the names there are; a preset value with no text; and no
+    /// words with no preset or filter. What a field holds is the command's to refuse.
     pub fn compose(
         words: &[String],
         preset: Option<&str>,
@@ -91,33 +88,19 @@ impl Asked {
                 "a search takes words, a preset or a filter; see `homma search --help`"
             ));
         }
-        let narrowing = Narrowing::from_row(fields.iter().map(|(n, v)| (n.as_str(), v.clone())))
-            .map_err(|e| {
-                match preset {
-                    Some(name) => anyhow!("the preset `{name}` with the filters given: {e}"),
-                    None => anyhow!("the filters given: {e}"),
-                }
-            })?;
         Ok(Self {
             words,
             preset: preset.map(str::to_string),
             fields,
-            narrowing,
             only: indexes,
         })
     }
 
-    /// Whether it asks no words, and so lists what its narrowing keeps: the index crate's
-    /// `Question::lists` of its words.
+    /// Whether it asks no words, and so lists what its filters keep: its words blank, decided
+    /// before it asks, since its limit and the summarising pass hang on it.
     #[must_use]
     pub fn lists(&self) -> bool {
-        Question {
-            text:      &self.words,
-            limit:     0,
-            today:     0,
-            narrowing: &self.narrowing,
-        }
-        .lists()
+        self.words.trim().is_empty()
     }
 
     /// The most hits it gives: `given`, or ten for a question and `listing` for a listing.
@@ -126,7 +109,7 @@ impl Asked {
         given.unwrap_or(if self.lists() { listing.get() } else { QUESTION_LIMIT })
     }
 
-    /// The fields applied, each as the row handed to the index crate wrote it, `<field>=<values>`,
+    /// The fields applied, each as the row handed to the command wrote it, `<field>=<values>`,
     /// a list joined by commas.
     #[must_use]
     pub fn filters(&self) -> Vec<String> {
@@ -137,16 +120,14 @@ impl Asked {
     }
 }
 
-/// Check every preset `search` declares as a run taking it would: each value's TOML kind, and the
-/// row through the index crate's `Narrowing::from_row`, so a preset no run names is refused too.
+/// Check every preset `search` declares for each value's TOML kind, so a preset no run names is
+/// refused too; its fields are the command's to refuse when a run takes it.
 ///
 /// # Errors
 /// The first declared preset refused, named, with why.
 pub fn check_declared(search: &SearchConfig) -> Result<()> {
     for (name, row) in &search.presets {
-        let (_, fields) = row_of(name, row)?;
-        Narrowing::from_row(fields.iter().map(|(n, v)| (n.as_str(), v.clone())))
-            .map_err(|e| anyhow!("the preset `{name}` does not read: {e}"))?;
+        row_of(name, row)?;
     }
     Ok(())
 }

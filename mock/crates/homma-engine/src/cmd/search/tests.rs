@@ -1,15 +1,14 @@
-//! Which indexes a planted workspace holds, and one question asked across them.
+//! Which indexes a planted workspace holds, and one question asked across them through a stand-in
+//! for the command that answers what the real one would.
 
-use std::num::NonZeroUsize;
 use std::path::Path;
 use std::process::Command;
 use std::time::SystemTime;
 
 use clap::Parser;
 use homma_api::SearchConfig;
-use muisti::repo::Words;
-use muisti::{Header, Source, Store};
 
+use super::command::{Answer, Hit, Index, State};
 use super::discover::{Place, content_name, narrowed, places};
 use super::*;
 use crate::output::HumanRender;
@@ -31,15 +30,81 @@ fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-/// A word index at `path` holding `docs`.
-fn index(path: &Path, docs: &[(&str, &str)]) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let mut store = Store::open(path, Header::new("words", NonZeroUsize::MIN)).unwrap();
-    for (p, text) in docs {
-        store
-            .upsert(&Source::new(*p, text.as_bytes()), &mut Words)
-            .unwrap();
+/// A hit of `index` at `path`, line 3, ranked first.
+pub(super) fn hit(index: &str, path: &str, excerpt: &str) -> Hit {
+    Hit {
+        index:   index.to_string(),
+        path:    path.to_string(),
+        line:    3,
+        class:   None,
+        day:     None,
+        changed: None,
+        excerpt: excerpt.to_string(),
+        rank:    1,
+        score:   0.5,
+        copies:  Vec::new(),
     }
+}
+
+/// An index the command asked by its words, current, holding one document.
+pub(super) fn current_index(name: &str) -> Index {
+    Index {
+        name:      name.to_string(),
+        answered:  true,
+        documents: Some(1),
+        model:     Some("words".to_string()),
+        asked_by:  Some("words".to_string()),
+        state:     State::Current,
+        caveats:   Vec::new(),
+        why:       None,
+    }
+}
+
+/// An index the command did not ask, in `state`, saying `why`.
+pub(super) fn unasked(name: &str, state: State, why: &str) -> Index {
+    Index {
+        name: name.to_string(),
+        answered: false,
+        documents: None,
+        model: None,
+        asked_by: None,
+        state,
+        caveats: Vec::new(),
+        why: Some(why.to_string()),
+    }
+}
+
+/// The command's answer of `hits` and `indexes`, on day 20,000.
+pub(super) fn answer_of(hits: Vec<Hit>, indexes: Vec<Index>) -> Answer {
+    Answer {
+        output: command::OUTPUT,
+        words: String::new(),
+        listing: false,
+        today: 20_000,
+        hits,
+        indexes,
+    }
+}
+
+/// A stand-in that answers `answer` whatever it is handed.
+pub(super) fn answers(answer: Answer) -> impl FnOnce(&[String]) -> Result<Answer, String> {
+    move |_| Ok(answer)
+}
+
+/// A stand-in that answers every place handed to it current, with no hits.
+fn all_current(args: &[String]) -> Result<Answer, String> {
+    let indexes = args
+        .iter()
+        .filter_map(|a| a.strip_prefix("--index="))
+        .map(|a| current_index(a.split_once('=').unwrap().0))
+        .collect();
+    Ok(answer_of(Vec::new(), indexes))
+}
+
+fn render(out: &SearchOut) -> String {
+    let mut text = Vec::new();
+    out.render_human(&mut text).unwrap();
+    String::from_utf8(text).unwrap()
 }
 
 #[test]
@@ -109,8 +174,27 @@ fn a_corpus_index_leaving_the_repository_is_refused_and_a_config_that_does_not_r
     assert!(bad.notes[0].contains("does not read"), "{:?}", bad.notes);
     // THE CONTROL: a config that reads carries no note.
     assert!(near.notes.is_empty());
-    // Asked, the refused corpus is a line saying why and is never opened.
-    let out = ask(&got, &Asked::words("anything"), 10, SystemTime::now());
+    // Asked, the refused corpus is a line saying why and is never handed to the command.
+    let mut handed = Vec::new();
+    let out = ask(
+        &got,
+        &Asked::words("anything"),
+        10,
+        SystemTime::now(),
+        |args| {
+            handed = args.to_vec();
+            all_current(args)
+        },
+    )
+    .unwrap();
+    assert!(
+        !handed.iter().any(|a| a.contains("content/up=")),
+        "{handed:?}"
+    );
+    assert!(
+        handed.iter().any(|a| a.contains("content/near=")),
+        "{handed:?}"
+    );
     let up = out.indexes.iter().find(|i| i.name == "content/up").unwrap();
     assert!(!up.answered);
     assert!(
@@ -123,6 +207,7 @@ fn a_corpus_index_leaving_the_repository_is_refused_and_a_config_that_does_not_r
         .iter()
         .find(|i| i.name == "content/bad")
         .unwrap();
+    assert!(bad.answered);
     assert!(bad.notes.iter().any(|n| n.contains("does not read")));
 }
 
@@ -139,10 +224,6 @@ fn a_member_asked_for_is_a_line_whether_its_index_is_built_or_its_clone_is_there
         std::fs::create_dir_all(m).unwrap();
         git(m, &["init", "-q"]);
     }
-    index(&built.join(".git/mockspace/search.sqlite"), &[(
-        "one.md",
-        "# One\n\nsaturation\n",
-    )]);
     let members = || {
         vec![
             ("built".to_string(), built.clone()),
@@ -172,7 +253,18 @@ fn a_member_asked_for_is_a_line_whether_its_index_is_built_or_its_clone_is_there
             .as_deref()
             .is_some_and(|w| w.contains("no clone"))
     );
-    let out = ask(&got, &Asked::words("saturation"), 10, SystemTime::now());
+    let said = answer_of(vec![hit("built", "one.md", "saturation")], vec![
+        current_index("built"),
+        unasked("bare", State::NotBuilt, "not built"),
+    ]);
+    let out = ask(
+        &got,
+        &Asked::words("saturation"),
+        10,
+        SystemTime::now(),
+        answers(said),
+    )
+    .unwrap();
     let lines: Vec<(&str, bool)> = out
         .indexes
         .iter()
@@ -184,24 +276,20 @@ fn a_member_asked_for_is_a_line_whether_its_index_is_built_or_its_clone_is_there
         ("bare", false),
         ("absent", false)
     ]);
-    assert!(
-        out.indexes[1].notes[0].contains("not built"),
-        "{:?}",
-        out.indexes[1].notes
-    );
-    // The line is the place's own reason, with no prefix of the index crate's error that stands in.
+    assert_eq!(out.indexes[1].notes, vec![
+        "not built".to_string(),
+        format!(
+            "built by `cargo mock search --refresh` in {}",
+            bare.display()
+        ),
+    ]);
+    // The line is the place's own reason.
     assert_eq!(
         out.indexes[2].notes.first(),
         got[2].shut.as_ref(),
         "{:?}",
         out.indexes[2].notes
     );
-    assert!(
-        out.indexes[2].notes[0].starts_with("no clone"),
-        "{:?}",
-        out.indexes[2].notes
-    );
-    assert!(!out.indexes[2].notes[0].contains("cache:"));
     assert_eq!(out.hits.len(), 1);
 }
 
@@ -232,16 +320,19 @@ fn the_members_flag_asks_the_members_for_one_run_whatever_the_manifest_says() {
 fn the_search_table_refuses_a_key_it_does_not_read_and_a_value_of_the_wrong_type() {
     use super::discover::search_config;
     let read = search_config(
-        &manifest("[search]\ncorpus_index = \"idx/one.sqlite\"\n"),
+        &manifest("[search]\ncorpus_index = \"idx/one.sqlite\"\ncommand = \"muisti-dev\"\n"),
         false,
     )
     .unwrap();
     // THE CONTROL: a key it reads, with a value of its type, is taken.
     assert_eq!(read.corpus_index.as_path(), Path::new("idx/one.sqlite"));
+    assert_eq!(read.command, "muisti-dev");
+    assert_eq!(SearchConfig::default().command, "muisti");
     for body in [
         "[search]\nmembres = true\n",
         "[search]\nmembers = \"yes\"\n",
         "[search]\ncorpus_index = \"../out.sqlite\"\n",
+        "[search]\ncommand = 1\n",
     ] {
         assert!(
             search_config(&manifest(body), false).is_err(),
@@ -280,6 +371,13 @@ fn the_content_repository_is_named_by_its_last_segment_or_by_the_root() {
     assert_eq!(content_name(None, root), "work");
 }
 
+fn one_hit() -> Answer {
+    answer_of(
+        vec![hit("first", "one.md", "the saturation of the air")],
+        vec![current_index("first")],
+    )
+}
+
 #[test]
 fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
     use homma_api::SummaryConfig;
@@ -295,16 +393,7 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
         }
     }
 
-    let t = tempfile::tempdir().unwrap();
-    let a = t.path().join("a.sqlite");
-    index(&a, &[("one.md", "# One\n\nthe saturation of the air\n")]);
-    let places = vec![Place::at("first".to_string(), a)];
-    let render = |out: &SearchOut| {
-        let mut text = Vec::new();
-        out.render_human(&mut text).unwrap();
-        String::from_utf8(text).unwrap()
-    };
-
+    let places = vec![Place::at("first".to_string(), "a.sqlite".into())];
     let on = SummaryConfig {
         enabled: true,
         ..SummaryConfig::default()
@@ -315,7 +404,9 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
         10,
         Some((&on, &Echo)),
         SystemTime::now(),
-    );
+        answers(one_hit()),
+    )
+    .unwrap();
     let text = render(&out);
     assert!(
         text.starts_with("- one.md:3: the saturation of the air\n"),
@@ -334,7 +425,9 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
         10,
         Some((&SummaryConfig::default(), &Echo)),
         SystemTime::now(),
-    );
+        answers(one_hit()),
+    )
+    .unwrap();
     let text = render(&off);
     assert!(text.contains("first  one.md:"), "{text}");
     assert!(text.contains("summary: off"), "{text}");
@@ -345,7 +438,9 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
         10,
         None,
         SystemTime::now(),
-    );
+        answers(one_hit()),
+    )
+    .unwrap();
     let text = render(&plain);
     assert!(
         text.contains("first  one.md:") && !text.contains("summary"),
@@ -361,25 +456,35 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
 
 #[test]
 fn every_hit_names_its_index_and_an_index_not_built_is_a_line_under_the_answer() {
-    let t = tempfile::tempdir().unwrap();
-    let a = t.path().join("a.sqlite");
-    let b = t.path().join("b.sqlite");
-    index(&a, &[("one.md", "# One\n\nthe saturation of the air\n")]);
-    index(&b, &[("two.md", "# Two\n\nsaturation curves\n")]);
     let places = vec![
-        Place::at("first".to_string(), a),
-        Place::at("gone".to_string(), t.path().join("gone.sqlite")),
-        Place::at("second".to_string(), b),
+        Place::at("first".to_string(), "a.sqlite".into()),
+        Place::at("gone".to_string(), "gone.sqlite".into()),
+        Place::at("second".to_string(), "b.sqlite".into()),
     ];
-    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
-    // Which hit ranks first is the index crate's ranking, not homma's; what is homma's is that each
-    // hit names the index it came from.
-    let mut named: Vec<(&str, &str)> = out
+    let said = answer_of(
+        vec![
+            hit("first", "one.md", "the saturation of the air"),
+            hit("second", "two.md", "saturation curves"),
+        ],
+        vec![
+            current_index("first"),
+            unasked("gone", State::NotBuilt, "not built"),
+            current_index("second"),
+        ],
+    );
+    let out = ask(
+        &places,
+        &Asked::words("saturation"),
+        10,
+        SystemTime::now(),
+        answers(said),
+    )
+    .unwrap();
+    let named: Vec<(&str, &str)> = out
         .hits
         .iter()
         .map(|h| (h.index.as_str(), h.path.as_str()))
         .collect();
-    named.sort_unstable();
     assert_eq!(named, vec![("first", "one.md"), ("second", "two.md")]);
     let answered: Vec<(&str, bool)> = out
         .indexes
@@ -393,21 +498,20 @@ fn every_hit_names_its_index_and_an_index_not_built_is_a_line_under_the_answer()
     ]);
     assert!(out.indexes[1].notes[0].contains("not built"));
     assert_eq!(out.indexes[0].model.as_deref(), Some("words"));
-    let mut text = Vec::new();
-    out.render_human(&mut text).unwrap();
-    let text = String::from_utf8(text).unwrap();
+    let text = render(&out);
     assert!(text.contains("first   one.md:"), "{text}");
     assert!(text.contains("gone    not asked"), "{text}");
-    // THE CONTROL: a question no index holds a word of finds nothing and says so.
-    let none = ask(&places, &Asked::words("xylophone"), 10, SystemTime::now());
+    // THE CONTROL: an answer with no hit says nothing answers.
+    let none = ask(
+        &places,
+        &Asked::words("xylophone"),
+        10,
+        SystemTime::now(),
+        all_current,
+    )
+    .unwrap();
     assert!(none.hits.is_empty());
-    let mut text = Vec::new();
-    none.render_human(&mut text).unwrap();
-    assert!(
-        String::from_utf8(text)
-            .unwrap()
-            .starts_with("nothing in any index answers")
-    );
+    assert!(render(&none).starts_with("nothing in any index answers"));
 }
 
 #[test]
@@ -426,10 +530,7 @@ fn a_summarised_search_with_no_hits_makes_no_call() {
         }
     }
 
-    let t = tempfile::tempdir().unwrap();
-    let a = t.path().join("a.sqlite");
-    index(&a, &[("one.md", "# One\n\nthe saturation of the air\n")]);
-    let places = vec![Place::at("first".to_string(), a)];
+    let places = vec![Place::at("first".to_string(), "a.sqlite".into())];
     let on = SummaryConfig {
         enabled: true,
         ..SummaryConfig::default()
@@ -441,7 +542,9 @@ fn a_summarised_search_with_no_hits_makes_no_call() {
         10,
         Some((&on, &model)),
         SystemTime::now(),
-    );
+        all_current,
+    )
+    .unwrap();
     assert!(out.hits.is_empty());
     assert_eq!(model.0.get(), 0);
     assert_eq!(out.summary, None);
@@ -460,7 +563,9 @@ fn a_summarised_search_with_no_hits_makes_no_call() {
         10,
         Some((&on, &model)),
         SystemTime::now(),
-    );
+        answers(one_hit()),
+    )
+    .unwrap();
     assert_eq!(model.0.get(), 1);
     assert!(out.summary.is_some());
 }

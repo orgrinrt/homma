@@ -377,7 +377,6 @@ pub enum Command {
     /// beside a preset replaces the preset's field of its name, or adds it. With no words it lists
     /// what the filters keep, the last to change first, through the summarising pass where
     /// `[summary]` is on. A search that asks no words, no preset and no filter is refused.
-    #[cfg(feature = "search")]
     Search {
         /// The question, in words; optional with a preset or a filter, which then lists.
         words:     Vec<String>,

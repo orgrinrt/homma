@@ -18,7 +18,7 @@ use crate::path::RelPath;
 /// The content repository's corpora are the `corpus_config` files it tracks, each with its index at
 /// the path its own file sets or `corpus_index` beside it. A member's index is `member_index` under
 /// its own git directory, and is asked only where `members` says so. A preset is a named composition
-/// of the index crate's filters, `presets` as the manifest declares them.
+/// of the command's filters, `presets` as the manifest declares them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SearchConfig {
@@ -36,6 +36,9 @@ pub struct SearchConfig {
     /// The command that builds a member's index, run in the member's clone; an index not built is
     /// named with it.
     pub member_build:  String,
+    /// The command the search asks, run in the workspace root: the one that writes the corpora's
+    /// indexes.
+    pub command:       String,
     /// The manifest's presets, by name, each taken before a shipped one of the same name.
     pub presets:       BTreeMap<String, Preset>,
     /// The most hits a listing gives where no limit is asked.
@@ -55,6 +58,7 @@ impl Default for SearchConfig {
             member_index:  rel("mockspace/search.sqlite"),
             corpus_build:  "muisti index".to_string(),
             member_build:  "cargo mock search --refresh".to_string(),
+            command:       "muisti".to_string(),
             presets:       BTreeMap::new(),
             listing_limit: LISTING_LIMIT,
         }

@@ -5,31 +5,30 @@
 
 //! `homma search <words>`: one question across every index the workspace holds.
 //!
-//! A layer over the indexes and nothing more: each is opened through the index crate, brought
-//! current by the crate's own refresh, which writes it, in [`current`], asked read only by its own
-//! ranking, and the answers fused by rank there. What is homma's is which indexes exist and what
-//! each is called, in [`discover`], what is asked, in [`preset`], and the printing, in [`out`]. No member's command is run and
-//! no member knows of this.
+//! A layer over the indexes and nothing more: the command that writes them, `[search] command`,
+//! opens each, brings it current, asks it by its own ranking and fuses the answers by rank, once per
+//! search, in [`command`]. What is homma's is which indexes exist and what each is called, in
+//! [`discover`], what is asked, in [`preset`], how each index's state is said, in [`current`], and
+//! the printing, in [`out`]. homma links no index crate.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use homma_api::SummaryConfig;
-use muisti::layer::{self, Across, Member, Question};
-use muisti::repo::Words;
 
 use crate::cli::OutputFormat;
 use crate::cmd::Outcome;
 use crate::cmd::summary::{self, OneShot, Pass};
 use crate::output::emit;
 
+pub mod command;
 pub mod current;
 pub mod discover;
 pub mod out;
 pub mod preset;
 
-use current::Currency;
+use command::Answer;
 use discover::Place;
 pub use out::{HitOut, IndexOut, SearchOut};
 pub use preset::Asked;
@@ -37,24 +36,18 @@ pub use preset::Asked;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests_chunker;
-#[cfg(test)]
-mod tests_current;
-#[cfg(test)]
-mod tests_fresh;
-#[cfg(test)]
-mod tests_fresh_edges;
-#[cfg(test)]
-mod tests_named_members;
+mod tests_command;
 #[cfg(test)]
 mod tests_presets;
 
-/// `homma search`: discover the indexes under `root`, ask them, print the answer. Fails as a
-/// reported failure when no index answered.
+/// `homma search`: discover the indexes under `root`, ask the command, print the answer. Fails as
+/// a reported failure when no index answered.
 ///
 /// # Errors
-/// What kept the indexes from being listed, or a name `only` gives that no index carries.
+/// A name `only` gives that no index carries, and every refusal of the command's.
 pub fn run(
+    root: &Path,
+    command: &str,
     places: Vec<Place>,
     asked: &Asked,
     limit: usize,
@@ -64,7 +57,14 @@ pub fn run(
     let places = discover::narrowed(places, &asked.only)?;
     let model = summarise.map(summary::call::Command::from);
     let summarise = summarise.zip(model.as_ref());
-    let out = answer(&places, asked, limit, summarise, SystemTime::now());
+    let out = answer(
+        &places,
+        asked,
+        limit,
+        summarise,
+        SystemTime::now(),
+        |args| command::run(command, root, args),
+    )?;
     emit(&out, format)?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
         Outcome::Ok
@@ -93,15 +93,20 @@ pub fn pass_for(
     }
     Ok(Some(settings()?).filter(|s| summarise || s.enabled))
 }
+
 /// [`ask`], and where `summarise` is given, its hits through the pass with that table and model.
+///
+/// # Errors
+/// What `asks` refuses.
 pub fn answer<M: OneShot>(
     places: &[Place],
     asked: &Asked,
     limit: usize,
     summarise: Option<(&SummaryConfig, &M)>,
     now: SystemTime,
-) -> SearchOut {
-    summarised(ask(places, asked, limit, now), summarise)
+    asks: impl FnOnce(&[String]) -> Result<Answer, String>,
+) -> Result<SearchOut> {
+    Ok(summarised(ask(places, asked, limit, now, asks)?, summarise))
 }
 
 /// `out` with its hits through the pass, where `summarise` is given; a search with no hits makes no
@@ -127,68 +132,69 @@ fn summarised<M: OneShot>(
     out
 }
 
-/// Ask `asked` of every place, one open at a time, at most `limit` hits, and shape the answer: a
-/// question's hits by rank, a listing's by the day each last changed, with its age.
-pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> SearchOut {
-    let today = today(now);
-    let q = Question {
-        text: &asked.words,
-        limit,
-        today,
-        narrowing: &asked.narrowing,
+/// Ask `asked` of every place that is not shut through `asks`, which runs the command with the
+/// arguments handed to it, at most `limit` hits, and shape the answer: a question's hits by rank,
+/// a listing's by the day each last changed, with its age; a line per place in the order given.
+/// With no place to hand over, the command is not run.
+///
+/// # Errors
+/// What `asks` refuses, in its words.
+pub fn ask(
+    places: &[Place],
+    asked: &Asked,
+    limit: usize,
+    now: SystemTime,
+    asks: impl FnOnce(&[String]) -> Result<Answer, String>,
+) -> Result<SearchOut> {
+    let lists = asked.lists();
+    let handed: Vec<&Place> = places.iter().filter(|p| p.shut.is_none()).collect();
+    let answer = if handed.is_empty() {
+        None
+    } else {
+        Some(asks(&command::args(&handed, asked, limit)).map_err(|e| anyhow!(e))?)
     };
-    let lists = q.lists();
-    // How each place was brought current, in the order given; filled as the question reaches it,
-    // so each index is refreshed, asked and dropped before the next is opened.
-    let mut currencies: Vec<Opened> = Vec::with_capacity(places.len());
-    let across: Across = layer::across(
-        places.iter().map(|p| {
-            let (opened, how) = open_current(p);
-            currencies.push(how);
-            (p.name.clone(), opened)
-        }),
-        &q,
-        None::<&mut Words>,
-    );
-    let hits = across
-        .hits
+    let (hits, indexes, today) = match answer {
+        Some(a) => (a.hits, a.indexes, a.today),
+        None => (Vec::new(), Vec::new(), today(now)),
+    };
+    let hits = hits
         .into_iter()
         .map(|h| {
             let (date, age) = if lists {
                 (
-                    h.passage.changed.and_then(date_of),
-                    h.passage.changed.map(|d| self::age(today - d)),
+                    h.changed.and_then(date_of),
+                    h.changed.map(|d| self::age(today - d)),
                 )
             } else {
-                (h.passage.day.and_then(date_of), None)
+                (h.day.and_then(date_of), None)
             };
             HitOut {
-                index: h.member,
-                path: h.passage.path,
-                line: h.passage.line,
-                class: h.passage.class.map(|c| c.label().to_string()),
+                index: h.index,
+                path: h.path,
+                line: h.line,
+                class: h.class,
                 date,
                 age,
-                excerpt: h.passage.excerpt,
+                excerpt: h.excerpt,
                 rank: h.rank,
                 score: h.score,
                 copies: h
                     .copies
                     .into_iter()
-                    .map(|(index, path)| format!("{index}:{path}"))
+                    .map(|c| format!("{}:{}", c.index, c.path))
                     .collect(),
             }
         })
         .collect::<Vec<HitOut>>();
     let cut = (lists && hits.len() == limit).then_some(limit);
-    let indexes = across
-        .members
-        .into_iter()
-        .zip(places)
-        .zip(currencies)
-        .map(|((m, p), how)| index_out(m, p, how, now))
+    let indexes = places
+        .iter()
+        .map(|p| {
+            let said = indexes.iter().find(|i| i.name == p.name);
+            index_out(p, said, now)
+        })
         .collect();
-    SearchOut {
+    Ok(SearchOut {
         question: asked.words.clone(),
         preset: asked.preset.clone(),
         filters: asked.filters(),
@@ -198,7 +204,7 @@ pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> Se
         indexes,
         summary: None,
         summary_note: None,
-    }
+    })
 }
 
 /// So many days before today, in words.
@@ -211,83 +217,57 @@ pub fn age(days: i64) -> String {
     }
 }
 
-/// How current a place was made before it was asked, where its file opened, and what the refresh
-/// could not read.
-pub type Opened = (Option<Currency>, Vec<String>);
-
-/// The place's index opened and brought current, or the error that kept it shut; and how current
-/// it was made. Every way a search reaches a place goes through here, so a question and a listing
-/// open, refresh and say a place alike.
-pub fn open_current(p: &Place) -> (Result<layer::Index, muisti::Error>, Opened) {
-    let opened = match &p.shut {
-        // Stands in for the place so it stays a member; its line is the reason, not this error.
-        Some(why) => Err(muisti::Error::Cache(why.clone())),
-        None => layer::open(&p.index),
-    };
-    match opened {
-        Ok(mut index) => {
-            let (c, caveats) = current::bring(&mut index, &mut Words, p.build.as_deref());
-            (Ok(index), (Some(c), caveats))
-        },
-        Err(e) => {
-            let moves = current::other_format(&e, p.build.as_deref());
-            (Err(e), (None, moves.into_iter().collect()))
-        },
-    }
-}
-
-/// The line of one place: how it answered or why it did not, how current it was made, and when
-/// its file was last written as of `now`.
-pub fn index_out(m: Member, p: &Place, (currency, caveats): Opened, now: SystemTime) -> IndexOut {
+/// The line of one place: how it answered as the command said, or why it did not, how current it
+/// was made, and when its file was last written as of `now`. A shut place, or one the command said
+/// nothing of, did not answer.
+#[must_use]
+pub fn index_out(p: &Place, said: Option<&command::Index>, now: SystemTime) -> IndexOut {
     // A file written while the question ran is newer than `now`, and was written just now.
-    let shut = p.shut.is_some();
-    let written = (!shut)
+    let written = p
+        .shut
+        .is_none()
         .then(|| written(&p.index))
         .flatten()
         .map(|t| ago(now.duration_since(t).unwrap_or_default()));
     let mut notes = p.notes.clone();
-    match m.answered {
-        Ok(a) => {
-            notes.extend(caveats);
-            notes.extend(a.caveats);
-            IndexOut {
-                name: m.name,
-                file: p.index.display().to_string(),
-                answered: true,
-                documents: Some(a.documents),
-                model: Some(a.model),
-                meaning: a.meaning,
-                written,
-                currency,
-                notes,
-            }
-        },
-        Err(why) => {
-            // A place that is shut is said in its own words; the index crate's error for it is
-            // only the stand-in that keeps it a member of the question, and its prefix is not true.
-            notes.push(p.shut.clone().unwrap_or(why));
-            // What the refusal leaves to do follows the refusal's own words.
-            notes.extend(caveats);
-            // An index not there is built by its own command, never by the question.
-            if let Some(build) = p
-                .build
-                .as_ref()
-                .filter(|_| p.shut.is_none() && !p.index.exists())
-            {
-                notes.push(format!("built by {build}"));
-            }
-            IndexOut {
-                name: m.name,
-                file: p.index.display().to_string(),
-                answered: false,
-                documents: None,
-                model: None,
-                meaning: false,
-                written,
-                currency,
-                notes,
-            }
-        },
+    let shut = |notes: Vec<String>, why: String| {
+        let mut notes = notes;
+        notes.push(why);
+        IndexOut {
+            name: p.name.clone(),
+            file: p.index.display().to_string(),
+            answered: false,
+            documents: None,
+            model: None,
+            meaning: false,
+            written: written.clone(),
+            currency: None,
+            notes,
+        }
+    };
+    if let Some(why) = &p.shut {
+        // A place that is shut is said in its own words.
+        return shut(notes, why.clone());
+    }
+    let Some(i) = said else {
+        return shut(notes, "the command said nothing of it".to_string());
+    };
+    let (currency, more) = current::of(&i.state, p.build.as_deref());
+    if !i.answered {
+        notes.push(i.why.clone().unwrap_or_else(|| "not asked".to_string()));
+    }
+    notes.extend(i.caveats.iter().cloned());
+    notes.extend(more);
+    IndexOut {
+        name: p.name.clone(),
+        file: p.index.display().to_string(),
+        answered: i.answered,
+        documents: i.answered.then_some(i.documents).flatten(),
+        model: i.answered.then(|| i.model.clone()).flatten(),
+        meaning: i.answered && i.asked_by.as_deref() == Some("meaning"),
+        written,
+        currency,
+        notes,
     }
 }
 
