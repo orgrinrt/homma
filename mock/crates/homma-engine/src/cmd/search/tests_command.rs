@@ -64,9 +64,7 @@ fn the_command_is_handed_every_open_place_the_version_the_limit_the_filters_and_
             "--spoken",
             "--phrase=maybe",
             "--",
-            "how",
-            "it",
-            "works",
+            "how it works",
         ])
     );
 }
@@ -159,7 +157,7 @@ fn the_command_is_run_in_the_root_and_its_answer_read() {
     // Prints its working directory and arguments as the words of an answer of no index.
     std::fs::write(
         &script,
-        "#!/bin/sh\nprintf '{\"output\":1,\"words\":\"%s %s\",\"listing\":false,\"today\":1,\
+        "#!/bin/sh\nprintf '{\"output\":1,\"words\":\"%s %s\",\"listing\":false,\"today\":1,\"embedder\":{\"model\":\"m\",\"loaded\":true,\"why\":null},\
          \"hits\":[],\"indexes\":[]}' \"$(pwd)\" \"$*\"\n",
     )
     .unwrap();
@@ -342,4 +340,128 @@ fn a_listing_dates_each_hit_by_the_day_it_changed_and_ages_it_from_the_commands_
     assert_eq!(out.hits[0].date.as_deref(), Some("2022-01-08"));
     assert_eq!(out.hits[0].age, None);
     assert_eq!(out.cut, None);
+}
+
+#[test]
+fn an_answer_the_command_printed_reads_field_for_field() {
+    // Printed by the command over an index, its paths and text then replaced by neutral ones.
+    let recorded = include_str!("fixtures/answer-v1.json");
+    let read = command::read("muisti", recorded, true, "").unwrap();
+    assert_eq!(read.output, command::OUTPUT);
+    assert_eq!((read.today, read.listing), (20_788, false));
+    assert_eq!(read.embedder, command::Embedder {
+        model:  "bge-small-en-v1.5".to_string(),
+        loaded: true,
+        why:    None,
+    });
+    assert_eq!(read.hits.len(), 2);
+    assert_eq!(
+        (read.hits[0].line, read.hits[0].rank, read.hits[0].changed),
+        (55, 1, Some(20_786))
+    );
+    assert_eq!(read.indexes[0].asked_by.as_deref(), Some("words"));
+    assert_eq!(read.indexes[0].state, State::Behind {
+        files:   16,
+        commits: 0,
+        why:     None,
+    });
+}
+
+#[test]
+fn a_place_whose_name_holds_an_equals_sign_is_not_handed_over() {
+    let places = [
+        Place::at("a=b".to_string(), "/w/ab.sqlite".into()),
+        Place::at("c".to_string(), "/w/c.sqlite".into()),
+    ];
+    let mut handed = Vec::new();
+    let out = ask(&places, &Asked::words("x"), 10, SystemTime::now(), |args| {
+        handed = args.to_vec();
+        Ok(answer_of(Vec::new(), vec![current_index("c")]))
+    })
+    .unwrap();
+    assert!(!handed.iter().any(|a| a.contains("a=b")), "{handed:?}");
+    assert!(!out.indexes[0].answered);
+    assert!(
+        out.indexes[0].notes[0].contains("holds `=`"),
+        "{:?}",
+        out.indexes[0].notes
+    );
+    // THE CONTROL: the other place is handed over and answers.
+    assert!(handed.contains(&"--index=c=/w/c.sqlite".to_string()));
+    assert!(out.indexes[1].answered);
+}
+
+#[test]
+fn an_embedder_that_did_not_load_is_said_on_every_line_the_command_answered() {
+    let places = [
+        Place::at("a".to_string(), "/w/a.sqlite".into()),
+        Place::at("gone".to_string(), "/w/gone.sqlite".into()),
+    ];
+    let mut said = answer_of(Vec::new(), vec![
+        current_index("a"),
+        unasked("gone", State::NotBuilt, "not built"),
+    ]);
+    said.embedder = command::Embedder {
+        model:  "bge-small-en-v1.5".to_string(),
+        loaded: false,
+        why:    Some("no model file".to_string()),
+    };
+    let out = ask(
+        &places,
+        &Asked::words("x"),
+        10,
+        SystemTime::now(),
+        answers(said),
+    )
+    .unwrap();
+    assert!(
+        out.indexes[0].notes.contains(
+            &"asked by its words: `bge-small-en-v1.5` did not load: no model file".to_string()
+        ),
+        "{:?}",
+        out.indexes[0].notes
+    );
+    // An index not asked says nothing of the embedder.
+    assert!(
+        !out.indexes[1]
+            .notes
+            .iter()
+            .any(|n| n.contains("did not load"))
+    );
+    // THE CONTROL: with the embedder loaded no line says so.
+    let loaded = ask(
+        &places,
+        &Asked::words("x"),
+        10,
+        SystemTime::now(),
+        answers(answer_of(Vec::new(), vec![current_index("a")])),
+    )
+    .unwrap();
+    assert!(
+        !loaded.indexes[0]
+            .notes
+            .iter()
+            .any(|n| n.contains("did not load"))
+    );
+}
+
+#[test]
+fn a_refusal_under_a_preset_names_the_preset_before_the_commands_words() {
+    let places = [Place::at("a".to_string(), "/w/a.sqlite".into())];
+    let asked = Asked::compose(
+        &[],
+        Some("fresh"),
+        &SearchConfig::default(),
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    let e = ask(&places, &asked, 10, SystemTime::now(), |_| {
+        Err("muisti: `--since` holds no day".to_string())
+    })
+    .unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "the search under the preset `fresh`: muisti: `--since` holds no day"
+    );
 }

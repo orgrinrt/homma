@@ -147,15 +147,33 @@ pub fn ask(
     asks: impl FnOnce(&[String]) -> Result<Answer, String>,
 ) -> Result<SearchOut> {
     let lists = asked.lists();
+    let places: Vec<Place> = places.iter().map(named_whole).collect();
     let handed: Vec<&Place> = places.iter().filter(|p| p.shut.is_none()).collect();
     let answer = if handed.is_empty() {
         None
     } else {
-        Some(asks(&command::args(&handed, asked, limit)).map_err(|e| anyhow!(e))?)
+        Some(asks(&command::args(&handed, asked, limit)).map_err(|e| {
+            match &asked.preset {
+                Some(name) => anyhow!("the search under the preset `{name}`: {e}"),
+                None => anyhow!(e),
+            }
+        })?)
     };
-    let (hits, indexes, today) = match answer {
-        Some(a) => (a.hits, a.indexes, a.today),
-        None => (Vec::new(), Vec::new(), today(now)),
+    let (hits, indexes, today, words_only) = match answer {
+        Some(a) => {
+            let words_only = (!a.embedder.loaded).then(|| {
+                let why = a
+                    .embedder
+                    .why
+                    .unwrap_or_else(|| "no reason given".to_string());
+                format!(
+                    "asked by its words: `{}` did not load: {why}",
+                    a.embedder.model
+                )
+            });
+            (a.hits, a.indexes, a.today, words_only)
+        },
+        None => (Vec::new(), Vec::new(), today(now), None),
     };
     let hits = hits
         .into_iter()
@@ -191,7 +209,11 @@ pub fn ask(
         .iter()
         .map(|p| {
             let said = indexes.iter().find(|i| i.name == p.name);
-            index_out(p, said, now)
+            let mut line = index_out(p, said, now);
+            if let Some(note) = words_only.as_ref().filter(|_| line.answered) {
+                line.notes.push(note.clone());
+            }
+            line
         })
         .collect();
     Ok(SearchOut {
@@ -305,4 +327,20 @@ fn ago(d: Duration) -> String {
 fn date_of(day: i64) -> Option<String> {
     let t = jiff::Timestamp::from_second(day.checked_mul(86_400)?).ok()?;
     Some(t.to_zoned(jiff::tz::TimeZone::UTC).date().to_string())
+}
+
+/// `p`, or where its name holds `=`, which the command reads as the end of the name, the same place
+/// shut with why.
+fn named_whole(p: &Place) -> Place {
+    if p.shut.is_none() && p.name.contains('=') {
+        return Place {
+            shut: Some(format!(
+                "its name holds `=`, which the command reads as the end of a name, so `{}` is not \
+                 handed to it",
+                p.name
+            )),
+            ..p.clone()
+        };
+    }
+    p.clone()
 }

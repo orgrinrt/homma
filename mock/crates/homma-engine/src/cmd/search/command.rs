@@ -19,13 +19,23 @@ pub const OUTPUT: u32 = 1;
 /// The command's answer, output version 1.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Answer {
-    pub output:  u32,
-    pub words:   String,
-    pub listing: bool,
+    pub output:   u32,
+    pub words:    String,
+    pub listing:  bool,
     /// Days since 1970-01-01 as the command counted them.
-    pub today:   i64,
-    pub hits:    Vec<Hit>,
-    pub indexes: Vec<Index>,
+    pub today:    i64,
+    /// The embedder the command brought, and why not where it did not load.
+    pub embedder: Embedder,
+    pub hits:     Vec<Hit>,
+    pub indexes:  Vec<Index>,
+}
+
+/// The embedder the command brought.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Embedder {
+    pub model:  String,
+    pub loaded: bool,
+    pub why:    Option<String>,
 }
 
 /// One hit.
@@ -107,7 +117,8 @@ struct Refusal {
 }
 
 /// The arguments a search hands the command: each place that is not shut as `--index`, in the
-/// order given, the refresh, the version, the limit, the fields as flags, and the words after `--`.
+/// order given, the refresh, the version, the limit, the fields as flags, and after `--` the words as
+/// one argument, the question as asked.
 #[must_use]
 pub fn args(places: &[&Place], asked: &Asked, limit: usize) -> Vec<String> {
     let mut args = vec!["search".to_string()];
@@ -127,7 +138,9 @@ pub fn args(places: &[&Place], asked: &Asked, limit: usize) -> Vec<String> {
         }
     }
     args.push("--".to_string());
-    args.extend(asked.words.split_whitespace().map(str::to_string));
+    if !asked.words.trim().is_empty() {
+        args.push(asked.words.clone());
+    }
     args
 }
 

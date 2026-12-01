@@ -88,7 +88,7 @@ fn a_flag_replaces_a_presets_field_and_adds_one_it_lacks() {
 }
 
 #[test]
-fn every_value_is_handed_over_as_given_so_the_command_refuses_it_in_its_words() {
+fn every_value_is_handed_over_as_the_flag_of_its_field_with_the_text_given() {
     // A field, its row as TOML, and the flags it is handed as.
     let cases: [(&str, &str, &[&str]); 6] = [
         ("colour", "\"red\"", &["--colour=red"]),
@@ -107,7 +107,8 @@ fn every_value_is_handed_over_as_given_so_the_command_refuses_it_in_its_words() 
         let from_flag = compose(&["w"], None, &table, vec![(field, values)]).unwrap();
         assert_eq!(handed(&from_flag), texts(flags), "{field}");
     }
-    // An empty list is no flag at all, and the command, given nothing to keep, asks the words.
+    // An empty list is no flag at all. That the command's refusal of a value surfaces in its words
+    // is `tests_command`'s `a_refusal_of_the_command_is_the_searchs_refusal_in_its_words`.
     let table = search("[presets.p]\nunder = []\n");
     assert!(handed(&compose(&["w"], Some("p"), &table, Vec::new()).unwrap()).is_empty());
 }

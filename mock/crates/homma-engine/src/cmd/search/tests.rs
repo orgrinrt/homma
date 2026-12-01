@@ -81,6 +81,11 @@ pub(super) fn answer_of(hits: Vec<Hit>, indexes: Vec<Index>) -> Answer {
         words: String::new(),
         listing: false,
         today: 20_000,
+        embedder: command::Embedder {
+            model:  "words".to_string(),
+            loaded: true,
+            why:    None,
+        },
         hits,
         indexes,
     }
