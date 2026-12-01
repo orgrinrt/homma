@@ -322,7 +322,7 @@ no index crate. It asks the `muisti` command, the one that writes the indexes, o
 per search, in the workspace root, where the root's `muisti.toml` pins the engine
 and gives its profile: `search`, each index found as `--index <name>=<path>` in
 the order found, `--refresh`, `--json 1`, `--limit <n>`, the filters as flags and
-the words after `--`. The command opens each file, brings it current, asks it by
+the words after `--` as one argument, the question as asked. The command opens each file, brings it current, asks it by
 its own ranking and fuses the answers by rank, so homma holds no ranking, fusion
 or reading of an index of its own; what is homma's is which indexes exist and
 what each is called, and the printing. The command is `command` under
@@ -333,7 +333,7 @@ homma reads, `OUTPUT`, read by serde into homma's own types of that shape, and
 nothing else is read. A command that cannot be started is refused naming it and
 that the stand-up installs it; one answering a refusal of the version, its
 `output`, `asked` and `refused`, is refused with that sentence; one that exits
-non-zero with no object is refused with what it said on stderr. homma never falls
+non-zero with no object is refused with what it said on stderr, after the preset the search took where it took one. homma never falls
 back to a reader of its own.
 
 The content repository's corpora are the `corpus_config` files it tracks,
@@ -353,7 +353,7 @@ hits. A member whose clone is not there is not handed to the command and its
 line reads `no clone`; a corpus whose own `corpus.index` leaves the content
 repository, by an absolute path or by climbing out, is refused and not handed
 over; a corpus config that does not read is a note on its line, its index then
-the default.
+the default. A place whose name holds `=`, which the command reads as the end of the name, is not handed over and its line says so.
 
 Each index the command answers for has a state, and its line says it: brought
 current with how many documents were added, changed and removed and how many
@@ -379,7 +379,7 @@ any index holds is kept by` is said only where an index was asked and listed
 nothing. Each line still says when the file was last written, read off the file
 by homma. The command loads its profile's embedder, so an index of that model is
 asked by meaning and any other by its words, and each line says which and names
-the index's model.
+the index's model; where the embedder did not load, every line the command answered says it was asked by its words and why.
 
 ### Summarising a large output
 
