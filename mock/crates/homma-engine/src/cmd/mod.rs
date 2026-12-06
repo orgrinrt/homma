@@ -423,6 +423,30 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     rules::about::run(&cfg, query, cli.output)?;
                     Ok(Outcome::Ok)
                 },
+                RulesOp::Render {
+                    session,
+                    principles,
+                } => {
+                    let cfg = load_config(&cli)?;
+                    rules::render::run(&cfg, &config_path(&cli), session, principles, cli.output)?;
+                    Ok(Outcome::Ok)
+                },
+                RulesOp::Load {
+                    session,
+                    principles,
+                    all,
+                } => {
+                    let cfg = load_config(&cli)?;
+                    rules::load::run(
+                        &cfg,
+                        &config_path(&cli),
+                        session,
+                        principles,
+                        *all,
+                        cli.output,
+                    )?;
+                    Ok(Outcome::Ok)
+                },
             }
         },
         Command::Tools {

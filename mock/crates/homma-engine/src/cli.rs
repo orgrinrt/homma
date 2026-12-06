@@ -676,6 +676,51 @@ pub enum RulesOp {
         /// Subjects, separated by commas or spaces.
         query: String,
     },
+
+    /// Generate the cards a session loads, from the authored templates.
+    ///
+    /// Writes `.claude/rules/<name>.md` per rule the session loads, and removes
+    /// a card an earlier run wrote for a rule this session does not load. The
+    /// role is the one the binding record names; a session no start bound
+    /// takes every role.
+    Render {
+        #[command(flatten)]
+        session: SessionArgs,
+
+        #[command(flatten)]
+        principles: PrinciplesArgs,
+    },
+
+    /// The cards a session loads, with their sizes.
+    ///
+    /// With `--all`, the count and bytes for each role row and a session of no
+    /// role, at each place, instead.
+    Load {
+        #[command(flatten)]
+        session: SessionArgs,
+
+        #[command(flatten)]
+        principles: PrinciplesArgs,
+
+        /// Every role row and a session of no role, at each place, one line
+        /// each.
+        #[arg(long, conflicts_with_all = ["role", "place"])]
+        all: bool,
+    },
+}
+
+/// The session a set of cards is chosen for, where the binding is not to say.
+#[derive(Debug, Args)]
+pub struct SessionArgs {
+    /// A role row's id, over the role the binding record names, for this
+    /// command.
+    #[arg(long)]
+    pub role: Option<String>,
+
+    /// Where the session runs, `cloud` or `local`. Without it the variable
+    /// `[session] cloud_var` names being `1` says cloud, and anything else local.
+    #[arg(long)]
+    pub place: Option<homma_api::session::Place>,
 }
 
 /// Where the principles are and how their cards are named, all three or none.
