@@ -13,6 +13,7 @@ pub mod identity;
 pub mod paths;
 pub mod presets;
 pub mod session;
+pub mod surface;
 pub mod tables;
 pub mod unreadable;
 

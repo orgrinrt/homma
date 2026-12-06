@@ -100,6 +100,11 @@ pub struct Config {
     #[serde(default)]
     pub session: homma_api::SessionConfig,
 
+    /// `[surface]`: the entries a workspace adds to the guarded list, the
+    /// guarded lists by name, and the words of the blessing.
+    #[serde(default)]
+    pub surface: homma_api::SurfaceConfig,
+
     /// `[markers]`: the files that mark a repository root and what each
     /// signals, `cargo`, `deno` or `content`. The gate reads a repo's kind off
     /// these. `Cargo.toml` and `deno.json` are present whether or not the table
