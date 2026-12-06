@@ -78,7 +78,10 @@ keys there parses and goes on working while they move them out; a later release
 refuses such a key as every other table does.
 `[agent]` holds two tables and nothing else that this engine reads, an entry a
 newer engine reads being taken out before `AgentTable` sees it, as the design's
-section on a manifest entry an engine does not know says: `hooks`, read as `AgentHooks`, and
+section on a manifest entry an engine does not know says: `hooks`, read as `AgentHooks`, whose
+every row reads `place` as well, `project` unless set and `user` the only other,
+with `args` and `handler` read on a row of `user` alone and `repos` on a row of
+`project` alone, any other place or pairing refused as the row loads; and
 `nudges`, read as `Nudges`, a list of `Nudge` rows each checked whole when it
 loads. A `Nudge` is built through `Nudge::new` from a `NudgeRow` and nowhere
 else, so a row whose regular expressions do not compile, whose program climbs
@@ -94,6 +97,14 @@ expression `Nudge::takes_text` matches with and the parsed one
 row could act on holds, as the root design's nudge section states them, or none
 where the row could act on a call holding none; the engine writes the nudge
 wrapper's screen from them.
+`[surface]` configures the surface keys of a seat, as the root design's section
+on the surface of a seat states them: `rows`, the files of the content
+repository holding the rows, `.shared/surface/*.toml` unless set; `guarded`, the
+key prefixes a row may not write, the host's granting, denying and registering
+keys unless set, a workspace's list added to them and never taking one away;
+`permissions`, the permission lists merged into the user settings, none unless
+set; and `blessing`, the words a change list ends on, unset unless set. It
+refuses a key it does not know.
 Identities are blocks: a role, a handle, and whatever that role needs. A person
 needs a git identity and a workspace; a consultant needs neither.
 
@@ -262,3 +273,15 @@ table. It refuses a key it does not know.
 `LeaseConfig`, the `[lease]` table, names the remote and the branch the records
 live on and how many minutes a lease lasts before it lapses: `origin`, `main` and
 120 unless set.
+
+## Writing under a root
+
+`Root` is the one way homma writes a file: a path is contained under the root
+before the write and proven still inside after it. `Root::write` replaces the
+file whole: it writes a new file in the same directory, flushes it, gives it the
+mode the old file had or the default mode where there was none, and renames it
+over the old one, so a reader opening the file meanwhile reads the old bytes or
+the new and never part of either, and a write that fails leaves the old bytes as
+they were. A root is made over the workspace, and over the host's config
+directory, `CLAUDE_CONFIG_DIR` else `~/.claude`, for the user settings a seat is
+given; both are contained the same way.
