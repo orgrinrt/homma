@@ -254,6 +254,21 @@ pub fn bind(
     Ok(Outcome::Ok)
 }
 
+/// `homma seat check [<seat or role>...]`: compose every seat and every role
+/// naming classes, or those named, and write nothing. One line a refusal and
+/// exit 1, or nothing and exit 0.
+pub fn check(cfg: &Config, manifest: &Path, ws: &Workspace, names: &[String]) -> Result<Outcome> {
+    let src = source(cfg, manifest)?;
+    let rows = match seats::load(&src.content) {
+        Ok(rows) => rows,
+        Err(refused) => return Ok(say(&refused)),
+    };
+    match seats::check(&rows, ws, names) {
+        Ok(_) => Ok(Outcome::Ok),
+        Err(refused) => Ok(say(&refused)),
+    }
+}
+
 /// The seat the role `role` gives, composed by the check, or the check's
 /// lines.
 fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<String>> {

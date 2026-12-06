@@ -752,6 +752,13 @@ pub enum SeatOp {
         role: Option<String>,
     },
 
+    /// Compose every seat and every role naming classes, or those named, and
+    /// print one line a refusal and exit 1; nothing, and exit 0, when all hold.
+    Check {
+        /// Seats or roles, by id; none means every one.
+        names: Vec<String>,
+    },
+
     /// Whether the bound seat may dispatch a class, answered from the binding
     /// record: exit 0 naming the seat it runs under, or exit 1 and one line.
     MayDispatch {
