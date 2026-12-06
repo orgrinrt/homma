@@ -1,0 +1,245 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! Nothing of a text value or of a secret is printed: a sentinel text in a row
+//! and a secret's value in the environment appear in no output of any verb of
+//! `homma surface` in either format, nor in a registry refusal of a written
+//! value or a row file that does not parse.
+
+mod support;
+
+use std::path::Path;
+
+use support::seats::{content, put, text};
+
+const SENTINEL: &str = "SENTINEL_printed_text";
+const SECRET_VALUE: &str = "SENTINEL_printed_secret";
+const SECRET_NAME: &str = "HOMMA_PRINTED_TEST_SECRET";
+
+/// Rows of every value field, a sentinel in each text, and a secret whose
+/// value the environment holds.
+const KEYS: &str = r#"
+[[surface_key]]
+id = "model"
+key = ["model"]
+form = "setting"
+text = "SENTINEL_printed_text"
+seen_read = ["user_settings"]
+
+[[surface_key]]
+id = "servers"
+key = ["enabledServers"]
+form = "setting"
+items = ["SENTINEL_printed_text"]
+item_field = "SENTINEL_printed_text"
+
+[[surface_key]]
+id = "turns"
+key = ["maxTurns"]
+form = "setting"
+number = 7
+
+[[surface_key]]
+id = "quiet"
+key = ["quiet"]
+form = "setting"
+flag = true
+
+[[surface_key]]
+id = "gone"
+key = ["gone"]
+form = "setting"
+absent = true
+
+[[surface_key]]
+id = "threshold"
+key = ["THRESHOLD"]
+form = "variable"
+produced = true
+
+[[surface_key]]
+id = "region"
+key = ["HOMMA_PRINTED_REGION"]
+form = "variable"
+text = "SENTINEL_printed_text"
+by_hand = ["env_dialog"]
+miss = "report"
+
+[[surface_key]]
+id = "token"
+key = ["HOMMA_PRINTED_TEST_SECRET"]
+form = "variable"
+secret = true
+by_hand = ["env_dialog"]
+miss = "stop"
+
+[[surface_key]]
+id = "theme"
+key = ["theme"]
+form = "account"
+text = "SENTINEL_printed_text"
+"#;
+
+/// `homma surface <args>` over the content repository at `root`, the secret
+/// set in its environment.
+fn surface(root: &Path, args: &[&str]) -> std::process::Output {
+    support::bin()
+        .arg("--config")
+        .arg(root.join("homma.toml"))
+        .arg("surface")
+        .args(args)
+        .env(SECRET_NAME, SECRET_VALUE)
+        .output()
+        .unwrap()
+}
+
+/// Neither the sentinel nor the secret's value is in what a run printed.
+fn clean(out: &std::process::Output, what: &str) {
+    let said = text(out);
+    assert!(
+        !said.contains(SENTINEL),
+        "{what} printed a text value:\n{said}"
+    );
+    assert!(
+        !said.contains(SECRET_VALUE),
+        "{what} printed a secret:\n{said}"
+    );
+}
+
+/// The verbs of `homma surface`, as its help names them.
+fn verbs(root: &Path) -> Vec<String> {
+    let out = surface(root, &["--help"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let help = String::from_utf8(out.stdout).unwrap();
+    help.lines()
+        .skip_while(|l| !l.starts_with("Commands:"))
+        .skip(1)
+        .take_while(|l| l.starts_with("  "))
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|v| *v != "help")
+        .map(str::to_string)
+        .collect()
+}
+
+/// Every run of `verb` this test makes: each a list of its arguments.
+fn runs(verb: &str) -> Vec<Vec<&'static str>> {
+    match verb {
+        "guarded" | "by-hand" => vec![vec![]],
+        "show" => vec![vec![], vec!["model"], vec!["token"], vec!["servers"]],
+        other => panic!("the test names no run of the verb `{other}`; add one"),
+    }
+}
+
+#[test]
+fn no_verb_prints_a_text_value_or_a_secret_in_either_format() {
+    let d = content(None);
+    put(d.path(), "registry/keys.toml", KEYS);
+    let verbs = verbs(d.path());
+    assert!(verbs.iter().any(|v| v == "show"), "{verbs:?}");
+    for verb in &verbs {
+        for args in runs(verb) {
+            let mut all = vec![verb.as_str()];
+            all.extend(args.iter().copied());
+            let out = surface(d.path(), &all);
+            clean(&out, &format!("{all:?}"));
+            assert!(out.status.success(), "{all:?}: {}", text(&out));
+            all.extend(["--format", "json"]);
+            let out = surface(d.path(), &all);
+            clean(&out, &format!("{all:?}"));
+            assert!(out.status.success(), "{all:?}: {}", text(&out));
+            let json: serde_json::Value = serde_json::from_slice(&out.stdout)
+                .unwrap_or_else(|e| panic!("{all:?} prints json: {e}: {}", text(&out)));
+            assert!(json.is_array(), "{all:?}: {json}");
+        }
+    }
+}
+
+#[test]
+fn show_prints_each_row_with_its_places_their_writers_and_its_miss_rule() {
+    let d = content(None);
+    put(d.path(), "registry/keys.toml", KEYS);
+    let out = surface(d.path(), &["show", "region"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = String::from_utf8(out.stdout).unwrap();
+    let lines: Vec<&str> = said.lines().collect();
+    assert!(lines[0].starts_with("HOMMA_PRINTED_REGION ("), "{said}");
+    assert!(lines[0].contains("variable text"), "{said}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("env_dialog") && l.contains("by hand")),
+        "{said}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("user_settings") && l.contains("homma")),
+        "the copy into `env` is printed with its writer: {said}"
+    );
+    assert!(lines.iter().any(|l| l.contains("miss report")), "{said}");
+    let out = surface(d.path(), &["show", "turns"]);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        said.lines().next().unwrap().contains("setting number 7"),
+        "{said}"
+    );
+}
+
+#[test]
+fn by_hand_prints_every_place_a_person_writes_with_the_value_where_it_is_no_text() {
+    let d = content(None);
+    put(d.path(), "registry/keys.toml", KEYS);
+    let out = surface(d.path(), &["by-hand"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = String::from_utf8(out.stdout).unwrap();
+    let mut lines: Vec<&str> = said.lines().collect();
+    lines.sort_unstable();
+    assert_eq!(lines, [
+        "HOMMA_PRINTED_REGION env_dialog text",
+        "HOMMA_PRINTED_TEST_SECRET env_dialog secret",
+        "theme account text",
+    ]);
+}
+
+#[test]
+fn a_registry_refusal_of_a_written_value_is_printed_by_its_kind_key_field_and_place() {
+    let d = content(None);
+    put(
+        d.path(),
+        "registry/keys.toml",
+        "[[surface_key]]\nid = \"turns\"\nkey = [\"maxTurns\"]\nform = \"setting\"\nnumber = \
+         \"SENTINEL_printed_text\"\n",
+    );
+    for args in [&["show"][..], &["show", "--format", "json"][..]] {
+        let out = surface(d.path(), args);
+        clean(&out, "a refusal of the registry");
+        assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+        let said = text(&out);
+        assert!(said.contains("`surface_key::turns`"), "{said}");
+        assert!(said.contains("`number`"), "{said}");
+        assert!(said.contains("registry/keys.toml:1"), "{said}");
+    }
+}
+
+#[test]
+fn a_row_file_that_does_not_parse_is_refused_by_its_path_line_and_column() {
+    let d = content(None);
+    put(
+        d.path(),
+        "registry/keys.toml",
+        "[[surface_key]]\nid = \"model\"\nkey = [\"model\"]\nform = \"setting\"\ntext = \
+         \"SENTINEL_printed_text\n",
+    );
+    for args in [&["show"][..], &["by-hand", "--format", "json"][..]] {
+        let out = surface(d.path(), args);
+        clean(&out, "a row file that does not parse");
+        assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+        let said = text(&out);
+        assert!(
+            said.contains("registry/keys.toml:5:"),
+            "path, line and column: {said}"
+        );
+    }
+}

@@ -18,6 +18,8 @@ mod cli;
 mod cmd;
 mod files;
 mod output;
+#[cfg(test)]
+mod panicked_tests;
 
 fn main() -> ExitCode {
     let outcome = match parse() {
