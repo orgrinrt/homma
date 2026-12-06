@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use homma_org::seats::{self, Content, Status};
+use homma_org::seats::{self, Content};
 
 use super::{CLASSES, SEATS, put};
 
@@ -50,25 +50,49 @@ fn committed() -> tempfile::TempDir {
     d
 }
 
-/// The head check's lines over the repository at `root` as it stands.
-fn refused(root: &Path) -> Vec<String> {
-    let layers = vec![(
+/// The head check's lines over the repository at `root` as it stands, with
+/// the layers `layers` beside the manifest and the list files `lists`.
+fn refused_with(root: &Path, layers: &[&str], lists: &[&str]) -> Vec<String> {
+    let mut texts = vec![(
         "homma.toml".to_string(),
         fs::read_to_string(root.join("homma.toml")).unwrap_or_default(),
     )];
-    let content = Content::new(root, layers);
-    let rows = seats::load(&content).unwrap_or_default();
-    let status = Status::parse(&git(root, &[
-        "status",
-        "--porcelain=v1",
-        "-z",
-        "--untracked-files=all",
-    ]));
-    seats::head_check(&content, &rows, &status, &[])
+    for l in layers {
+        texts.push((
+            (*l).to_string(),
+            fs::read_to_string(root.join(l)).unwrap_or_default(),
+        ));
+    }
+    let content = Content::new(root, texts);
+    let lists: Vec<String> = lists.iter().map(|l| (*l).to_string()).collect();
+    seats::head_check(&content, &lists)
+        .expect("git reads the repository")
         .iter()
         .map(|r| r.line().to_string())
         .collect()
 }
+
+fn refused(root: &Path) -> Vec<String> {
+    refused_with(root, &[], &[])
+}
+
+/// Commit everything in the repository at `root`.
+fn commit_all(root: &Path) {
+    git(root, &["add", "."]);
+    git(root, &[
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "commit",
+        "-q",
+        "-m",
+        "more",
+    ]);
+}
+
+/// Rows of a kind that is not homma's, which change all day.
+const TICKETS: &str = "[[ticket]]\nid = \"one\"\ntitle = \"A ticket.\"\n";
 
 fn one_naming(lines: &[String], file: &str, word: &str) {
     assert_eq!(lines.len(), 1, "{lines:?}");
@@ -140,6 +164,102 @@ fn a_tracked_layer_of_the_manifest_differing_from_the_head_is_refused_by_name() 
         &format!("{MANIFEST}\n[session]\nrole = \"coordinator\"\n"),
     );
     one_naming(&refused(d.path()), "homma.toml", "modified");
+}
+
+#[test]
+fn a_kept_file_whose_rows_of_homma_s_kinds_were_deleted_is_refused_by_name() {
+    let d = committed();
+    put(d.path(), "registry/seats.toml", TICKETS);
+    one_naming(&refused(d.path()), "registry/seats.toml", "modified");
+}
+
+#[test]
+fn a_file_holding_none_of_homma_s_kinds_on_either_side_is_not_refused() {
+    let d = committed();
+    put(d.path(), "registry/tickets.toml", TICKETS);
+    commit_all(d.path());
+    put(
+        d.path(),
+        "registry/tickets.toml",
+        &format!("{TICKETS}\n[[ticket]]\nid = \"two\"\ntitle = \"Another.\"\n"),
+    );
+    put(d.path(), "registry/more/new_tickets.toml", TICKETS);
+    assert_eq!(refused(d.path()), Vec::<String>::new());
+    // The control: the same new file holding a class is refused.
+    put(
+        d.path(),
+        "registry/more/new_tickets.toml",
+        "[[seat_class]]\nid = \"extra\"\ndescription = \"New.\"\n",
+    );
+    one_naming(&refused(d.path()), "registry/more/new_tickets.toml", "new");
+}
+
+#[test]
+fn a_removed_file_is_refused_only_where_the_head_s_copy_held_rows_of_homma_s_kinds() {
+    let d = committed();
+    put(d.path(), "registry/tickets.toml", TICKETS);
+    commit_all(d.path());
+    fs::remove_file(d.path().join("registry/tickets.toml")).unwrap();
+    assert_eq!(refused(d.path()), Vec::<String>::new());
+    fs::remove_file(d.path().join("registry/seats.toml")).unwrap();
+    one_naming(&refused(d.path()), "registry/seats.toml", "removed");
+}
+
+#[test]
+fn an_ignored_file_under_the_registry_holding_rows_of_homma_s_kinds_is_refused_by_name() {
+    let d = committed();
+    put(
+        d.path(),
+        ".gitignore",
+        "registry/private.toml\nregistry/notes.toml\n",
+    );
+    commit_all(d.path());
+    put(d.path(), "registry/notes.toml", TICKETS);
+    assert_eq!(refused(d.path()), Vec::<String>::new());
+    put(
+        d.path(),
+        "registry/private.toml",
+        "[[seat_class]]\nid = \"hidden\"\ndescription = \"Ignored.\"\n",
+    );
+    one_naming(&refused(d.path()), "registry/private.toml", "ignored");
+}
+
+#[test]
+fn a_layer_added_to_the_index_and_not_in_the_head_is_refused_by_name() {
+    let d = committed();
+    put(
+        d.path(),
+        "homma.team.toml",
+        "[surface]\nlists = [\"lists/allowed.txt\"]\n",
+    );
+    // Untracked, it is the overlay check's, which refuses its guarded table.
+    assert_eq!(
+        refused_with(d.path(), &["homma.team.toml"], &[]),
+        Vec::<String>::new()
+    );
+    git(d.path(), &["add", "homma.team.toml"]);
+    one_naming(
+        &refused_with(d.path(), &["homma.team.toml"], &[]),
+        "homma.team.toml",
+        "added",
+    );
+}
+
+#[test]
+fn a_list_file_differing_from_the_head_is_refused_by_name() {
+    let d = committed();
+    put(d.path(), "lists/allowed.txt", "one\n");
+    commit_all(d.path());
+    assert_eq!(
+        refused_with(d.path(), &[], &["lists/allowed.txt"]),
+        Vec::<String>::new()
+    );
+    put(d.path(), "lists/allowed.txt", "one\ntwo\n");
+    one_naming(
+        &refused_with(d.path(), &[], &["lists/allowed.txt"]),
+        "lists/allowed.txt",
+        "modified",
+    );
 }
 
 #[test]
