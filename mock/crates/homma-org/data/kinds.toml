@@ -1,0 +1,67 @@
+# homma's one declaration layer of kinds, in the form the registry takes a declaration in.
+#
+# It lies above the registry's shipped kinds and below the content repository's own declarations,
+# and declares only the kinds and fields homma's code reads.
+
+[[registry.namespace]]
+key = "seat_class"
+description = "What is given: a group a seat lists, and a sub-agent type."
+
+[[registry.namespace.field]]
+name = "agent"
+type = "string"
+description = "The agent facet: the persona template the class's agent file is generated from."
+
+[[registry.namespace.field]]
+name = "dispatches"
+type = "seat_class[]"
+description = "The classes a seat holding this class may dispatch, each carrying an agent facet."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true
+
+[[registry.namespace]]
+key = "seat"
+description = "What a session runs on: a standing row, bound to at a start."
+
+[[registry.namespace.field]]
+name = "classes"
+type = "seat_class[]"
+required = true
+description = "The classes the seat holds, never empty."
+
+[[registry.namespace.field]]
+name = "identity"
+type = "string"
+description = "A handle or an alias of the catalogue, the agent the seat's sessions work under."
+
+[[registry.namespace.field]]
+name = "agent"
+type = "seat_class"
+description = "The class whose agent facet the main thread runs, where two or more carry one."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true
+
+[[registry.namespace]]
+key = "role"
+description = "What a session is started with: a seat, or classes to form one from."
+
+[[registry.namespace.field]]
+name = "seat"
+type = "seat"
+description = "The seat every session of the role runs on."
+
+[[registry.namespace.field]]
+name = "classes"
+type = "seat_class[]"
+description = "The classes the role forms its sessions' seat from."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true

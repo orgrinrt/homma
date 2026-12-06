@@ -13,8 +13,12 @@
 
 mod check;
 mod composed;
+mod content;
+mod load;
 mod rows;
 
 pub use check::{Refusal, check};
 pub use composed::{ComposedSeat, SeatOf};
+pub use content::{Content, KINDS, KINDS_LABEL, kinds};
+pub use load::load;
 pub use rows::{ClassRow, RoleRow, Rows, SeatRow};

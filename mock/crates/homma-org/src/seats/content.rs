@@ -1,0 +1,130 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The registry's environment over the content repository, and homma's layer
+//! of kinds.
+//!
+//! Its root is both the repository root and the directory the registry reads
+//! rows under, so the rows of homma's kinds lie in `registry/` at the root, in
+//! any file and under any subdirectory there. Its declarations are homma's
+//! layer and then the content repository's own, the texts of its manifest's
+//! layers, of which the registry reads only the `[[registry.namespace]]`
+//! tables. It mounts no store. homma keeps no key of its own for where rows lie.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use mockspace_registry::{Kinds, Layer, RefDecl, RegistryEnv};
+
+/// homma's one declaration layer: `seat`, `seat_class` and `role`.
+pub const KINDS: &str = include_str!("../../data/kinds.toml");
+
+/// The label homma's layer is handed to the registry under.
+pub const KINDS_LABEL: &str = "homma";
+
+/// The kinds of homma's layer alone, over the registry's shipped kinds.
+pub fn kinds() -> Kinds {
+    Kinds::from_layers(&[Layer {
+        label: KINDS_LABEL,
+        text:  KINDS,
+    }])
+    .0
+}
+
+/// The content repository, as the registry reads it.
+#[derive(Debug, Clone)]
+pub struct Content {
+    root:     PathBuf,
+    docs:     PathBuf,
+    /// The manifest's layers, lowest first: a label and the whole text.
+    layers:   Vec<(String, String)>,
+    space:    Option<String>,
+    none:     BTreeMap<String, String>,
+    no_names: BTreeSet<String>,
+}
+
+impl Content {
+    /// The content repository at `root`, its manifest's layers lowest first,
+    /// each a label and its whole text.
+    pub fn new(root: &Path, layers: Vec<(String, String)>) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            docs: root.join("docs"),
+            layers,
+            space: None,
+            none: BTreeMap::new(),
+            no_names: BTreeSet::new(),
+        }
+    }
+
+    /// The same, read as the space of the workspace named `name`.
+    #[must_use]
+    pub fn named(mut self, name: &str) -> Self {
+        self.space = Some(name.to_string());
+        self
+    }
+
+    /// The repository's root.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The manifest's layers, lowest first.
+    pub fn layers(&self) -> &[(String, String)] {
+        &self.layers
+    }
+}
+
+impl RegistryEnv for Content {
+    fn repo_root(&self) -> &Path {
+        &self.root
+    }
+
+    fn mock_dir(&self) -> &Path {
+        &self.root
+    }
+
+    fn docs_dir(&self) -> &Path {
+        &self.docs
+    }
+
+    fn declarations(&self) -> Vec<Layer<'_>> {
+        let mut layers = vec![Layer {
+            label: KINDS_LABEL,
+            text:  KINDS,
+        }];
+        layers.extend(self.layers.iter().map(|(label, text)| {
+            Layer {
+                label,
+                text,
+            }
+        }));
+        layers
+    }
+
+    fn stores(&self) -> &[RefDecl] {
+        &[]
+    }
+
+    fn roots(&self) -> &BTreeMap<String, String> {
+        &self.none
+    }
+
+    fn frozen_roots(&self) -> &BTreeSet<String> {
+        &self.no_names
+    }
+
+    fn prose_roots(&self) -> &BTreeMap<String, String> {
+        &self.none
+    }
+
+    fn internal_roots(&self) -> &BTreeSet<String> {
+        &self.no_names
+    }
+
+    fn space(&self) -> Option<&str> {
+        self.space.as_deref()
+    }
+}
