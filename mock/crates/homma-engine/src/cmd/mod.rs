@@ -29,6 +29,7 @@ use crate::cli::{
     RulesOp,
     SeatOp,
     SkillsOp,
+    SurfaceOp,
     ToolsOp,
 };
 
@@ -69,6 +70,7 @@ pub mod stand;
 pub mod status;
 pub mod stray_targets;
 pub mod summary;
+pub mod surface;
 pub mod tools;
 pub(crate) mod util;
 pub mod verify;
@@ -623,6 +625,14 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     let ws = org::load(&manifest)?;
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
                 },
+            }
+        },
+        Command::Surface {
+            op,
+        } => {
+            let cfg = load_config(&cli)?;
+            match op {
+                SurfaceOp::Guarded {} => surface::guarded(&cfg),
             }
         },
         Command::Identity {

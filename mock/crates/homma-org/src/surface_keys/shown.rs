@@ -60,6 +60,10 @@ enum Part {
     Count(usize),
     Word(Word),
     Said(&'static str),
+    /// Punctuation the next part follows with no space.
+    Open(&'static str),
+    /// Punctuation that follows the part before it with no space.
+    Close(&'static str),
 }
 
 /// One printed line. Built from nothing that can hold a text value: it has no
@@ -121,6 +125,20 @@ impl Shown {
         self.with(Part::Said(words))
     }
 
+    /// The line with punctuation of homma's own that the next part follows
+    /// with no space between.
+    #[must_use]
+    pub fn open(self, mark: &'static str) -> Self {
+        self.with(Part::Open(mark))
+    }
+
+    /// The line with punctuation of homma's own put straight after what it
+    /// holds.
+    #[must_use]
+    pub fn close(self, mark: &'static str) -> Self {
+        self.with(Part::Close(mark))
+    }
+
     fn with(mut self, part: Part) -> Self {
         self.0.push(part);
         self
@@ -129,10 +147,12 @@ impl Shown {
 
 impl fmt::Display for Shown {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (i, part) in self.0.iter().enumerate() {
-            if i > 0 {
+        let mut glued = true;
+        for part in &self.0 {
+            if !glued && !matches!(part, Part::Close(_)) {
                 f.write_str(" ")?;
             }
+            glued = matches!(part, Part::Open(_));
             match part {
                 Part::Levels(l) => write!(f, "{l}")?,
                 Part::Place(p) => write!(f, "{p}")?,
@@ -141,7 +161,7 @@ impl fmt::Display for Shown {
                 Part::Flag(b) => write!(f, "{b}")?,
                 Part::Count(n) => write!(f, "{n}")?,
                 Part::Word(w) => f.write_str(w.as_str())?,
-                Part::Said(s) => f.write_str(s)?,
+                Part::Said(s) | Part::Open(s) | Part::Close(s) => f.write_str(s)?,
             }
         }
         Ok(())

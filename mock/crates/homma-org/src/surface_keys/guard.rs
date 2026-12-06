@@ -5,41 +5,93 @@
 
 //! The guard: a row whose key lies under a guarded entry is refused, and a
 //! row it passes becomes the only key the place writer takes.
+//!
+//! The entries are homma's guarded list, a data file taken from the vendor's
+//! published list of settings and variables at the host version it names,
+//! and the entries `[surface] guarded` adds, which never take one away.
 
-use super::{KeyRow, Writable};
+use std::sync::LazyLock;
+
+use serde::Deserialize;
+
+use super::{KeyLevels, KeyRow, Shown, Writable};
+use crate::seats::Rows;
+
+/// homma's guarded list, as its data file is written.
+pub const GUARDED: &str = include_str!("../../data/guarded.toml");
 
 /// One guarded entry: the levels a guarded key starts with, compared exactly,
-/// as the host's keys are.
+/// as the host's keys are; a variable's entry is its one name.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct GuardEntry(Vec<String>);
+pub struct GuardEntry(KeyLevels);
 
 impl GuardEntry {
     /// The entry of these levels.
     pub const fn new(levels: Vec<String>) -> Self {
-        Self(levels)
+        Self(KeyLevels::read(levels))
     }
 
     /// The levels, outermost first.
     pub fn as_slice(&self) -> &[String] {
+        self.0.as_slice()
+    }
+
+    /// The levels, as a line prints them.
+    pub const fn levels(&self) -> &KeyLevels {
         &self.0
     }
 }
 
-/// The guarded entries.
+/// The guarded entries, and the host version homma's list was taken at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Guarded {
-    entries: Vec<GuardEntry>,
+    entries:      Vec<GuardEntry>,
+    host_version: &'static str,
 }
 
+/// The data file's fields.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Data {
+    host_version: String,
+    settings:     Vec<Vec<String>>,
+    variables:    Vec<String>,
+}
+
+static SHIPPED: LazyLock<Guarded> = LazyLock::new(|| {
+    let data: Data = toml::from_str(GUARDED)
+        .unwrap_or_else(|e| panic!("homma's guarded list does not read, at {:?}", e.span()));
+    let mut entries: Vec<GuardEntry> = data.settings.into_iter().map(GuardEntry::new).collect();
+    entries.extend(data.variables.into_iter().map(|v| GuardEntry::new(vec![v])));
+    Guarded {
+        entries,
+        host_version: String::leak(data.host_version),
+    }
+});
+
 impl Guarded {
-    /// The guard over `entries`.
-    pub const fn of(entries: Vec<GuardEntry>) -> Self {
+    /// homma's guarded list alone.
+    pub fn shipped() -> &'static Self {
+        &SHIPPED
+    }
+
+    /// This list with the entries `[surface] guarded` adds after its own.
+    #[must_use]
+    pub fn with_added(&self, added: &[Vec<String>]) -> Self {
+        let mut entries = self.entries.clone();
+        entries.extend(added.iter().cloned().map(GuardEntry::new));
         Self {
             entries,
+            host_version: self.host_version,
         }
     }
 
-    /// The entries, in the order given.
+    /// The host version homma's list was taken at.
+    pub const fn host_version(&self) -> &'static str {
+        self.host_version
+    }
+
+    /// The entries, homma's first and then the added ones, in the order given.
     pub fn entries(&self) -> &[GuardEntry] {
         &self.entries
     }
@@ -60,4 +112,30 @@ impl Guarded {
             },
         }
     }
+}
+
+/// One line for each row of `rows` whose key the guard refuses, naming the
+/// key, the row's place and the entry it lies under.
+pub fn refused_by(guarded: &Guarded, rows: &Rows) -> Vec<Shown> {
+    rows.keys()
+        .values()
+        .filter_map(|row| {
+            let entry = guarded.pass(row).err()?;
+            Some(
+                Shown::line()
+                    .said("refused")
+                    .levels(row.key())
+                    .open("(")
+                    .place(row.place())
+                    .close("):")
+                    .said("it lies under")
+                    .levels(entry.levels())
+                    .close(";")
+                    .said(
+                        "an allow line for a verb or a change blessed by hand writes there, a \
+                         surface row does not",
+                    ),
+            )
+        })
+        .collect()
 }

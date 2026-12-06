@@ -209,6 +209,13 @@ pub enum Command {
         op: SeatOp,
     },
 
+    /// The surface of a seat: the host's settings and variables a seat is
+    /// given, each a row, and the guarded keys no row may write.
+    Surface {
+        #[command(subcommand)]
+        op: SurfaceOp,
+    },
+
     /// The release: a gate run on the pushing machine, its record and commit
     /// status, and the merge, tag, changelog, forge release and registry
     /// publish that carry the working trunk onto the release line.
@@ -810,6 +817,14 @@ pub enum SeatOp {
         /// The class to dispatch.
         class: String,
     },
+}
+
+/// `surface` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum SurfaceOp {
+    /// Print the guarded list whole: the host version homma's list was taken
+    /// at, then every entry, homma's and those `[surface] guarded` adds.
+    Guarded {},
 }
 
 /// `agents` subcommands.
