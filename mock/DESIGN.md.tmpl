@@ -400,7 +400,9 @@ The pass is off unless the manifest turns it on, with `enabled = true` under
 `[summary]`, read as `SummaryConfig`. Off, the reason is that it is off and how
 to turn it on.
 
-The text is read by one isolated call of a small model. It is one print-mode run
+The text is read by one isolated call of a small model, made through the model
+API first and through a run of the product only where the API cannot serve it,
+as the next paragraphs say. The run is one print-mode run
 of `command` (`claude` unless `[summary]` names another) with `--model` set to
 `model` (`haiku` unless named), no tools, safe mode, no setting sources, no MCP
 servers, no slash commands and no session kept, with the compaction rules and the
@@ -408,13 +410,49 @@ brief as its whole system prompt, the content on stdin and the answer read from
 its JSON result. The system prompt is handed over as a file, written outside the
 run's directory and named by `--system-prompt-file`, so it is not in the
 command's arguments, which any process on the machine can read. It runs in a
-fresh empty directory, so no instruction file beside it is read. homma reads,
-prints and stores no credential; the command finds its own. A run that does not
+fresh empty directory, so no instruction file beside it is read. homma gives the
+run no credential: the command finds its own. A run that does not
 start, exits non-zero, outlasts five minutes, prints no JSON result or reports an
 error is a failed call, and its reason is the first line of what it said, at most
 200 characters. So is an answer that is empty once trimmed, or that has no line
 starting `- `, since taken as a summary it would put nothing in the output's
 place; its reason says which.
+
+A call goes to the model API first. The key is read from the environment
+variable `api_key_env` names under `[summary]` (`ANTHROPIC_API_KEY` unless
+named), by name, once as the pass starts; a variable that is absent or empty is
+no key. The request is a POST of the system prompt and the content to
+`api_url` (`https://api.anthropic.com`) with the model `api_model`
+(`claude-haiku-4-5`), the key in one request header, 8 000 tokens at most for the
+answer and five minutes at most for the call, on the agent and the trusted roots
+the forge clients use, and the answer is its text blocks joined. The call falls
+back to the run of the product above where there is no key, where the API
+answers that the credits are out, and where it cannot be reached at all; it says
+so in one line on stderr, with the reason, the first time it falls back in a
+run, and every later call of that run goes straight to the run of the product.
+Any other answer of the API is a failed call with the fault as its reason, and
+does not fall back: the credits are the owner's choice of place to spend, and a
+fault is not a reason to spend the plan instead. By status: a 402 carrying a
+`billing_error` and a 400 whose message says the credit balance is too low are
+credits out; a refused connection, a host that does not resolve and a timeout are
+unreachable; every other status, 400 `invalid_request_error`, 401
+`authentication_error`, 403 `permission_error`, 404 `not_found_error`, 413
+`request_too_large`, 429 `rate_limit_error`, 500 `api_error`, 504
+`timeout_error` and 529 `overloaded_error` among them, is a fault, and so is a
+200 whose answer is not JSON of the shape. That table is what the author knows
+of the API's documented errors and is to be checked against them. A request over
+100 000 tokens, counted as above, is never sent to the API: it runs the product as
+before. The pass cuts its content so that no call is over that size, so only
+another caller's call can be.
+
+The key is a secret. It is held for the run as a value whose debug form shows
+nothing of it, sent in the one header, and never printed, never put in a note, a
+reason or an error, never in a cache key and never in a cache file; the text of
+every reason that comes back from the wire has the key's own text taken out
+before anything else sees it. The API call lives in the core, beside the forge
+clients: one request, one table of answers, the key a parameter of the call. The
+one-shot model contract does not change; the call that tries the API and falls
+back is another implementation of it, wrapping the run of the product.
 
 The call runs the way the engine runs every child it may have to end: in a
 process group of its own, fed on one thread and read on one thread per pipe, so
@@ -603,7 +641,8 @@ root's own: git is asked for it with `GIT_DIR` and `GIT_WORK_TREE` removed, so a
 ask run from a hook that exports them keeps its cache where it always does. A partial is a
 question-neutral summary of one chunk, in `partials/<key>`, keyed by the chunk's
 digest, the rules' version, the command that answers (`command` under
-`[summary]`) and the model. Its lines cite `line <n>` counted from
+`[summary]`) and the model, whichever of the API and the run of the product made
+it; the key and the API's own model name are in no key. Its lines cite `line <n>` counted from
 the chunk's first line, and when it is used, every `line <n>`, `line <a>-<b>`,
 `lines <n>` and `lines <a>-<b>`, each a whole word, in the place a line of it
 begins with (after its `- ` and before the first `: `) is moved by the chunk's
@@ -612,7 +651,9 @@ words of what a line says are left alone. An answer, in `answers/<key>`, is
 keyed by the question, the rules' version, the command, the model and each chunk's digest
 and first line in order, so an output whose chunks sit on other lines is
 answered again, and it is printed again with no call while every one of those
-is unchanged. A cache file that
+is unchanged. An answer or a
+partial empty once trimmed is never kept, whichever path made it, and the cache
+refuses one itself. A cache file that
 cannot be read is a miss, and one that cannot be written is said on stderr and
 does not fail the ask.
 
