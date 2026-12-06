@@ -32,6 +32,7 @@ pub mod release;
 pub mod rule;
 pub mod session;
 pub mod skill;
+pub mod surface_keys;
 pub mod version;
 pub mod workspace_name;
 
@@ -95,4 +96,5 @@ pub use release::{
 pub use rule::{MetaError, Parsed, RuleKind, RuleMeta};
 pub use session::{NotARoleName, Place, RoleName, Session};
 pub use skill::{SkillError, SkillMeta};
+pub use surface_keys::{ByHand, KeyPlace, PlaceWriter, Reachable};
 pub use workspace_name::{NotAWorkspaceName, WorkspaceName};
