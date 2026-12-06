@@ -12,6 +12,8 @@
 use std::fmt;
 use std::time::Duration;
 
+use serde::Deserialize;
+
 use crate::tls::Agent;
 
 /// How long one call may take, the connection and the answer together.
@@ -71,23 +73,106 @@ impl ModelApi {
         content: &str,
         max_tokens: u32,
     ) -> Result<String, ModelApiError> {
-        let _ = (
-            &self.agent,
-            &self.url,
-            &self.model,
-            key,
-            system,
-            content,
-            max_tokens,
-        );
-        Err(ModelApiError::Fault("the call is not written".to_string()))
+        let body = serde_json::json!({
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": content}],
+        });
+        let sent = self
+            .agent
+            .post(&format!("{}/v1/messages", self.url))
+            .set("x-api-key", key)
+            .set("anthropic-version", VERSION)
+            .send_json(body);
+        match sent {
+            Ok(resp) => text_of(&resp.into_string().unwrap_or_default()),
+            Err(ureq::Error::Status(code, resp)) => {
+                Err(classify(code, &resp.into_string().unwrap_or_default()))
+            },
+            Err(ureq::Error::Transport(t)) => {
+                Err(ModelApiError::Unreachable(format!(
+                    "the API could not be reached: {t}"
+                )))
+            },
+        }
     }
 }
 
-/// The reason for an answer of `status` with `body`: credits out, or a fault.
+/// The API version every request names.
+const VERSION: &str = "2023-06-01";
+
+/// The part of an answer read: its blocks.
+#[derive(Deserialize)]
+struct Reply {
+    content: Vec<Block>,
+}
+
+#[derive(Deserialize)]
+struct Block {
+    #[serde(rename = "type")]
+    kind: String,
+    text: Option<String>,
+}
+
+/// The part of an error answer read: the kind and the words.
+#[derive(Deserialize)]
+struct Failure {
+    error: Detail,
+}
+
+#[derive(Deserialize)]
+struct Detail {
+    #[serde(rename = "type")]
+    kind:    String,
+    message: String,
+}
+
+/// The text blocks of a good answer joined, or a fault where it is not of the shape.
+fn text_of(body: &str) -> Result<String, ModelApiError> {
+    let reply: Reply = serde_json::from_str(body).map_err(|_| {
+        ModelApiError::Fault(format!(
+            "the API's answer was not of the shape: {}",
+            one_line(body)
+        ))
+    })?;
+    Ok(reply
+        .content
+        .iter()
+        .filter(|b| b.kind == "text")
+        .filter_map(|b| b.text.as_deref())
+        .collect())
+}
+
+/// The reason for an answer of `status` with `body`: credits out where the API says so, else a
+/// fault. A 402 carrying a `billing_error` and a 400 whose message says the credit balance is too
+/// low are the credits out; every other status is a fault.
 #[must_use]
 pub fn classify(status: u16, body: &str) -> ModelApiError {
-    ModelApiError::Fault(format!("status {status}: {body}"))
+    let Ok(Failure {
+        error,
+    }) = serde_json::from_str(body)
+    else {
+        return ModelApiError::Fault(format!("{status}: {}", one_line(body)));
+    };
+    let reason = format!("{status} {}: {}", error.kind, one_line(&error.message));
+    let low = error.message.to_ascii_lowercase();
+    if error.kind == "billing_error" || (status == 400 && low.contains("credit balance is too low"))
+    {
+        ModelApiError::CreditsOut(reason)
+    } else {
+        ModelApiError::Fault(reason)
+    }
+}
+
+/// `text` as one line of at most [`REASON`] characters.
+fn one_line(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(REASON)
+        .collect()
 }
 
 /// `text` with every occurrence of `key` taken out, an empty key leaving it as it is.
