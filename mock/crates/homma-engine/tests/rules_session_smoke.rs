@@ -12,18 +12,8 @@ use std::path::Path;
 
 mod support;
 
-use support::{bin, git};
-
-const MANIFEST: &str = include_str!("fixtures/seats/homma.toml");
-const CLASSES: &str = include_str!("fixtures/seats/registry/classes.toml");
-const SEATS: &str = include_str!("fixtures/seats/registry/seats.toml");
-const VAR: &str = "HOMMA_SEAT_TEST_ROLE";
-
-fn put(root: &Path, rel: &str, text: &str) {
-    let path = root.join(rel);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
-}
+use support::bin;
+use support::seats::{CLASSES, MANIFEST, SEATS, VAR, put, run_git, text};
 
 fn rule(name: &str, roles: &str) -> String {
     format!(
@@ -56,14 +46,7 @@ fn content(roles_of_helps: &str) -> tempfile::TempDir {
         &rule("everyone", ""),
     );
     for args in [&["init", "-q"][..], &["add", "."], &["commit", "-q", "-m", "rows and rules"]] {
-        let out = git()
-            .arg("-C")
-            .arg(d.path())
-            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{out:?}");
+        run_git(d.path(), args);
     }
     d
 }
@@ -76,14 +59,6 @@ fn homma(root: &Path, args: &[&str]) -> std::process::Output {
         .env_remove(VAR)
         .output()
         .unwrap()
-}
-
-fn text(out: &std::process::Output) -> String {
-    format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    )
 }
 
 fn cards(root: &Path) -> Vec<String> {

@@ -12,14 +12,7 @@ use std::path::Path;
 
 mod support;
 
-const MANIFEST: &str = include_str!("fixtures/seats/homma.toml");
-const CLASSES: &str = include_str!("fixtures/seats/registry/classes.toml");
-
-fn put(root: &Path, rel: &str, text: &str) {
-    let path = root.join(rel);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
-}
+use support::seats::{CLASSES, MANIFEST, put, text};
 
 fn persona(name: &str) -> String {
     format!("---\nname: {name}\ndescription: The {name} persona.\n---\n\nBody of {{{{ name }}}}.\n")
@@ -47,14 +40,6 @@ fn render(root: &Path) -> std::process::Output {
         .args(["agents", "render"])
         .output()
         .unwrap()
-}
-
-fn text(out: &std::process::Output) -> String {
-    format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    )
 }
 
 #[test]
