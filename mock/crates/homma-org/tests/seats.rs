@@ -62,7 +62,7 @@ classes = [\"reviewer\"]
 ";
 
 #[test]
-fn homma_s_layer_declares_its_three_kinds_with_the_fields_its_code_reads() {
+fn homma_s_layer_declares_the_seat_the_class_and_the_role_with_the_fields_its_code_reads() {
     let kinds = seats::kinds().unwrap();
     let fields = |kind: &str| -> Vec<String> {
         let k = kinds
@@ -74,11 +74,18 @@ fn homma_s_layer_declares_its_three_kinds_with_the_fields_its_code_reads() {
     };
     assert_eq!(fields("seat"), [
         "agent",
+        "answers",
         "classes",
         "description",
         "identity"
     ]);
-    assert_eq!(fields("seat_class"), ["agent", "description", "dispatches"]);
+    assert_eq!(fields("seat_class"), [
+        "agent",
+        "description",
+        "dispatches",
+        "lists",
+        "values"
+    ]);
     assert_eq!(fields("role"), ["classes", "description", "seat"]);
 }
 
@@ -244,6 +251,12 @@ fn refusals_with(extra: &str) -> Vec<String> {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/seats.toml", SEATS);
+    put(
+        d.path(),
+        "registry/values.toml",
+        "[[surface_key]]\nid = \"effort\"\nkey = [\"effortLevel\"]\nform = \"setting\"\n\n\
+         [[surface_value]]\nid = \"effort_high\"\nkey = \"effort\"\nnumber = 3\n",
+    );
     put(d.path(), "registry/probe.toml", extra);
     match seats::load(&Content::new(d.path(), Vec::new())) {
         Ok(_) => Vec::new(),
@@ -270,7 +283,7 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_the_field_and_t
         .collect();
     assert_eq!(
         refs.len(),
-        5,
+        7,
         "every reference field of the three kinds: {refs:?}"
     );
     for (kind, field, ty, _) in refs {
@@ -289,7 +302,11 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_the_field_and_t
         );
         // The control: the same field naming a row that is there is refused
         // nothing for its reference.
-        let target = if target_kind == "seat" { "coord" } else { "reviewer" };
+        let target = match target_kind {
+            "seat" => "coord",
+            "surface_value" => "effort_high",
+            _ => "reviewer",
+        };
         let kept = refusals_with(&probe(&kind, &field, list, target));
         assert!(
             !kept.contains(&line(target)),
