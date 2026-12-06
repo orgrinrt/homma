@@ -21,8 +21,11 @@ use serde::Serialize;
 pub struct ClassList(Vec<String>);
 
 impl ClassList {
-    /// The list of `ids`, or nothing where it is empty.
-    pub(crate) fn new(ids: Vec<String>) -> Option<Self> {
+    /// The list of `ids`, sorted and without repeats, so a seat is the same
+    /// for every order of its classes; nothing where it is empty.
+    pub(crate) fn new(mut ids: Vec<String>) -> Option<Self> {
+        ids.sort();
+        ids.dedup();
         if ids.is_empty() { None } else { Some(Self(ids)) }
     }
 
