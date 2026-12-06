@@ -114,14 +114,12 @@ fn two_writers_run_at_once_over_one_place_both_land() {
         std::fs::create_dir_all(&own).unwrap();
         std::fs::write(own.join(CHILD), letter.to_string()).unwrap();
         std::fs::write(own.join(PLACES), places.to_string_lossy().as_bytes()).unwrap();
-        children.push(
-            homma_fixture::alone(
-                module_path!(),
-                "two_writers_run_at_once_over_one_place_both_land",
-            )
-            .current_dir(&own)
-            .output_in_background(),
+        let mut child = homma_fixture::alone(
+            module_path!(),
+            "two_writers_run_at_once_over_one_place_both_land",
         );
+        child.current_dir(&own);
+        children.push(child.output_in_background());
     }
     let start = Instant::now();
     for child in children {
@@ -180,7 +178,10 @@ fn every_key_the_call_does_not_own_nested_ones_too_comes_back_unchanged() {
 #[test]
 fn a_file_that_is_no_json_object_is_refused_by_path_line_and_column_and_left_as_it_was() {
     for (text, at) in [
-        ("{\n  \"a\": 1,\n  \"b\": ,\n}\n", Some("settings.json:3:")),
+        (
+            "{\n  \"a\": 1,\n  \"b\": ,\n}\n",
+            Some("settings.local.json:3:"),
+        ),
         ("[1, 2]\n", None),
     ] {
         let dir = tempfile::tempdir().unwrap();

@@ -18,6 +18,7 @@ use homma_org::surface_keys::{Guarded, KeyRow, Shown, SurfaceValue};
 use crate::cli::LineFormat;
 use crate::cmd::{Outcome, seat};
 
+mod place;
 #[cfg(test)]
 mod place_tests;
 
