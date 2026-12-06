@@ -60,3 +60,43 @@ row Some("seat") classes = Some(List([Row("nobody")]))
 - Mounted stores and the index the registry keeps: not tried.
 - Whether references to missing rows are refused by a later step of the registry (its resolver or the engine's checks); only the load was run.
 - A schema file form: none exists on this revision, so none was tried.
+
+## Extended the same day: three more runs
+
+The same crate, three runs added to `src/main.rs`, and every run now also prints the fields the fold gives `seat`. Run again with `cargo run --locked` from this directory; runs 1 to 4 print as above, with the line `seat fields: ["description", "classes"]` after each kind line.
+
+5. homma's layer folded alone, and homma's layer with the retyping layer of run 2, each of homma's fields compared by type and `required`:
+
+```
+== a retype found by comparing folds
+seat.classes: homma declares Type { scalar: Row("seat_class"), list: true } required true, the fold gives Type { scalar: String, list: false } required false
+```
+
+6. homma's layer, then a manifest's whole text as one layer: a `[workspace]` table and an `[[agent.hooks.PreToolUse]]` row beside one `[[registry.namespace]]` adding a field `note` to `seat`:
+
+```
+== homma's layer, then a manifest's whole text as the content repository's layer
+seat.classes: type Type { scalar: Row("seat_class"), list: true }, required true
+seat fields: ["description", "classes", "note"]
+row Some("seat") classes = Some(List([Row("coordinator")]))
+row Some("seat_class") classes = None
+```
+
+7. homma's layer over `fixture-subdir/registry/seats/coord.toml`, rows one directory below `registry/`:
+
+```
+== homma's layer, rows in a subdirectory of registry/
+seat.classes: type Type { scalar: Row("seat_class"), list: true }, required true
+seat fields: ["description", "classes"]
+row Some("seat") classes = Some(List([Row("coordinator")]))
+row Some("seat_class") classes = None
+```
+
+What these establish, beside the result above:
+
+- homma can find a retype without the registry's help: folding its own layer alone through `Kinds::from_layers` and comparing each of its fields' type and `required` with the fold of every layer names the field that changed (run 5).
+- A manifest's whole text can be handed as the content repository's declaration layer: the tables of other readers in it are passed over with no refusal, and its `[[registry.namespace]]` tables add to homma's kinds (run 6).
+- Rows in a subdirectory of `registry/` load (run 7).
+- A registry refusal carries the value as written (run 2's `WrongType` prints `written`), so a printer of homma's that prints a refusal must name its kind, key, field and place and leave the written value out.
+
+Still not established: mounted stores and the index; whether a later step of the registry refuses a reference to no row.
