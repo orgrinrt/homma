@@ -122,3 +122,86 @@ fn a_content_layer_adding_a_field_of_its_own_still_loads_homma_s_rows() {
     .unwrap();
     assert_eq!(rows.seats().len(), 1);
 }
+
+/// homma's kinds, and each of their fields with its spelled type and whether it
+/// is required, as homma's layer alone gives them.
+fn homma_fields() -> Vec<(String, String, String, bool)> {
+    let kinds = seats::kinds();
+    let mut out = Vec::new();
+    for kind in ["seat", "seat_class", "role"] {
+        for f in &kinds.get(kind).unwrap().fields {
+            out.push((
+                kind.to_string(),
+                f.name.clone(),
+                f.ty.to_string(),
+                f.required,
+            ));
+        }
+    }
+    assert!(out.len() >= 10, "every field of the three kinds: {out:?}");
+    out
+}
+
+/// The refusals of a load of an empty `registry/` under one more layer.
+fn refusals_under(layer: &str) -> Vec<String> {
+    let d = tempfile::tempdir().unwrap();
+    fs::create_dir_all(d.path().join("registry")).unwrap();
+    let content = Content::new(d.path(), vec![("homma.toml".into(), layer.into())]);
+    match seats::load(&content) {
+        Ok(_) => Vec::new(),
+        Err(refused) => refused.iter().map(|r| r.line().to_string()).collect(),
+    }
+}
+
+fn redeclare(kind: &str, field: &str, ty: &str, required: bool) -> String {
+    format!(
+        "[[registry.namespace]]\nkey = \"{kind}\"\n\n[[registry.namespace.field]]\nname = \
+         \"{field}\"\ntype = \"{ty}\"\nrequired = {required}\n"
+    )
+}
+
+#[test]
+fn a_higher_layer_retyping_any_field_of_homma_s_kinds_is_refused_naming_it() {
+    for (kind, field, ty, required) in homma_fields() {
+        let other = if ty == "string" { "integer" } else { "string" };
+        let refused = refusals_under(&redeclare(&kind, &field, other, required));
+        assert!(
+            refused.iter().any(|l| {
+                l.contains(&format!("`{kind}`"))
+                    && l.contains(&format!("`{field}`"))
+                    && l.contains("`homma.toml`")
+            }),
+            "{kind}.{field} retyped to {other}: {refused:?}"
+        );
+    }
+}
+
+#[test]
+fn a_higher_layer_un_requiring_a_required_field_of_homma_s_is_refused_naming_it() {
+    let required: Vec<_> = homma_fields().into_iter().filter(|f| f.3).collect();
+    assert!(!required.is_empty());
+    for (kind, field, ty, _) in required {
+        let refused = refusals_under(&redeclare(&kind, &field, &ty, false));
+        assert!(
+            refused
+                .iter()
+                .any(|l| l.contains(&format!("`{kind}`")) && l.contains(&format!("`{field}`"))),
+            "{kind}.{field} made optional: {refused:?}"
+        );
+    }
+}
+
+#[test]
+fn a_higher_layer_leaving_homma_s_fields_as_they_are_is_refused_nothing() {
+    // The control: every field declared again exactly as homma's layer has it,
+    // and a field of the content repository's own added, prints nothing.
+    for (kind, field, ty, required) in homma_fields() {
+        assert_eq!(
+            refusals_under(&redeclare(&kind, &field, &ty, required)),
+            Vec::<String>::new(),
+            "{kind}.{field} as homma has it"
+        );
+    }
+    assert!(refusals_under(&redeclare("seat", "note", "string", false)).is_empty());
+    assert!(refusals_under("[workspace]\nname = \"w\"\n").is_empty());
+}
