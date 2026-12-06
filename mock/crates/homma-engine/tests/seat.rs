@@ -1,0 +1,202 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma seat`: the binding a start makes and the record it keeps, the check,
+//! and which classes the bound seat may dispatch, run as the binary over a
+//! content repository committed from the fixture under `tests/fixtures/seats/`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+mod support;
+
+use support::{bin, git};
+
+const MANIFEST: &str = include_str!("fixtures/seats/homma.toml");
+const CLASSES: &str = include_str!("fixtures/seats/registry/classes.toml");
+const SEATS: &str = include_str!("fixtures/seats/registry/seats.toml");
+
+/// The variable the fixture's `[session] role_var` names.
+const VAR: &str = "HOMMA_SEAT_TEST_ROLE";
+
+fn put(root: &Path, rel: &str, text: &str) {
+    let path = root.join(rel);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn run_git(root: &Path, args: &[&str]) -> String {
+    let out = git()
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .arg("-C")
+        .arg(root)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// The content repository of the fixture, committed, with `homma.local.toml`
+/// ignored and holding `local`.
+fn content(local: Option<&str>) -> tempfile::TempDir {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "homma.toml", MANIFEST);
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), "registry/seats.toml", SEATS);
+    put(d.path(), ".gitignore", "homma.local.toml\n");
+    run_git(d.path(), &["init", "-q"]);
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-q", "-m", "rows"]);
+    if let Some(role) = local {
+        put(
+            d.path(),
+            "homma.local.toml",
+            &format!("[session]\nrole = \"{role}\"\n"),
+        );
+    }
+    d
+}
+
+/// `homma seat <args>` over the content repository at `root`, the variable set
+/// to `var` where it is given and removed where not.
+fn seat(root: &Path, var: Option<&str>, args: &[&str]) -> std::process::Output {
+    let mut cmd = bin();
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .arg("seat")
+        .args(args)
+        .env_remove(VAR);
+    if let Some(v) = var {
+        cmd.env(VAR, v);
+    }
+    cmd.output().unwrap()
+}
+
+fn text(out: &std::process::Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
+}
+
+/// The binding record of the clone at `root`, under its common git directory.
+fn record_path(root: &Path) -> PathBuf {
+    root.join(".git/homma/seat.toml")
+}
+
+fn record(root: &Path) -> Option<String> {
+    fs::read_to_string(record_path(root)).ok()
+}
+
+#[test]
+fn bind_writes_the_record_under_the_common_git_directory_with_the_seat_and_its_digest() {
+    let d = content(Some("coordinator"));
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("`coordinator`") && text(&out).contains("`coord`"),
+        "{}",
+        text(&out)
+    );
+    let r: toml::Table = record(d.path()).expect("a record").parse().unwrap();
+    assert_eq!(r["role"].as_str(), Some("coordinator"));
+    assert_eq!(r["seat"].as_str(), Some("coord"));
+    assert_eq!(r["digest"].as_str().map(str::len), Some(64));
+    let composed = r["composed"].as_table().expect("the composed seat whole");
+    assert_eq!(composed["identity"].as_str(), Some("pike"));
+    assert!(
+        composed["dispatches"]["allowed"]
+            .as_table()
+            .unwrap()
+            .contains_key("reviewer"),
+        "{composed:?}"
+    );
+    // Never tracked.
+    assert_eq!(run_git(d.path(), &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_formed_seat_is_recorded_as_formed_with_the_role_s_classes() {
+    let d = content(Some("review"));
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    let r: toml::Table = record(d.path()).unwrap().parse().unwrap();
+    assert_eq!(r["seat"].as_str(), Some("formed"));
+    assert_eq!(
+        r["classes"].as_array().unwrap().len(),
+        2,
+        "the role's classes: {r:?}"
+    );
+}
+
+#[test]
+fn a_bind_from_a_worktree_of_the_clone_writes_the_clone_s_one_record() {
+    let d = content(None);
+    let wt = d.path().join("wt");
+    run_git(d.path(), &["worktree", "add", "-q", wt.to_str().unwrap()]);
+    let out = seat(&wt, None, &["bind", "--role", "review"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        record(d.path()).is_some_and(|r| r.contains("review")),
+        "{:?}",
+        record(d.path())
+    );
+}
+
+#[test]
+fn the_variable_over_the_key_prints_both_and_takes_the_variable_s() {
+    let d = content(Some("coordinator"));
+    let out = seat(d.path(), Some("review"), &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = text(&out);
+    assert!(
+        said.contains(VAR) && said.contains("`review`") && said.contains("`coordinator`"),
+        "{said}"
+    );
+    assert!(record(d.path()).unwrap().contains("role = \"review\""));
+}
+
+#[test]
+fn a_set_and_empty_variable_is_refused_naming_it() {
+    let d = content(Some("coordinator"));
+    let out = seat(d.path(), Some(""), &["bind"]);
+    assert!(!out.status.success());
+    assert!(text(&out).contains(VAR), "{}", text(&out));
+    assert!(record(d.path()).is_none());
+}
+
+#[test]
+fn a_role_no_row_answers_is_refused_naming_the_roles_there_are() {
+    let d = content(None);
+    let out = seat(d.path(), None, &["bind", "--role", "nobody"]);
+    assert!(!out.status.success());
+    let said = text(&out);
+    assert!(
+        said.contains("`nobody`") && said.contains("`coordinator`") && said.contains("`review`"),
+        "{said}"
+    );
+    assert!(record(d.path()).is_none());
+}
+
+#[test]
+fn a_row_file_differing_from_the_head_binds_nothing() {
+    let d = content(Some("coordinator"));
+    put(
+        d.path(),
+        "registry/more.toml",
+        "[[seat_class]]\nid = \"extra\"\ndescription = \"New.\"\n",
+    );
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(!out.status.success());
+    assert!(
+        text(&out).contains("`registry/more.toml`"),
+        "{}",
+        text(&out)
+    );
+    assert!(record(d.path()).is_none());
+}
