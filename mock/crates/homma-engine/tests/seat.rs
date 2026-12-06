@@ -394,3 +394,57 @@ fn check_of_a_named_seat_composes_that_seat_alone() {
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
     assert_eq!(text(&out), "");
 }
+
+#[test]
+fn may_dispatch_passes_a_listed_class_naming_the_bound_seat_and_refuses_an_unlisted_one() {
+    let d = content(Some("coordinator"));
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    let before = record(d.path());
+    let listed = seat(d.path(), None, &["may-dispatch", "reviewer"]);
+    assert_eq!(listed.status.code(), Some(0), "{}", text(&listed));
+    assert!(
+        text(&listed).contains("`reviewer`") && text(&listed).contains("the seat `coord`"),
+        "{}",
+        text(&listed)
+    );
+    let unlisted = seat(d.path(), None, &["may-dispatch", "plain"]);
+    one_line(&unlisted, &["`coord`", "`plain`", "`reviewer`"]);
+    assert_eq!(record(d.path()), before, "the verb writes nothing");
+}
+
+#[test]
+fn may_dispatch_refuses_every_class_for_a_session_with_no_binding() {
+    let d = content(None);
+    for class in ["reviewer", "plain", "coordinator", "nothing"] {
+        let out = seat(d.path(), None, &["may-dispatch", class]);
+        one_line(&out, &["no seat is bound", "homma seat bind"]);
+    }
+    assert!(record(d.path()).is_none());
+}
+
+#[test]
+fn may_dispatch_for_a_formed_seat_names_the_role_and_the_word_formed() {
+    let d = content(None);
+    put(
+        d.path(),
+        "registry/lead.toml",
+        "[[role]]\nid = \"lead\"\ndescription = \"Forms a lead.\"\nclasses = [\"coordinator\", \
+         \"plain\"]\n",
+    );
+    run_git(d.path(), &["add", "registry/lead.toml"]);
+    run_git(d.path(), &["commit", "-q", "-m", "a formed role"]);
+    assert!(
+        seat(d.path(), None, &["bind", "--role", "lead"])
+            .status
+            .success()
+    );
+    let out = seat(d.path(), None, &["may-dispatch", "reviewer"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert!(
+        text(&out).contains("`lead`") && text(&out).contains("formed"),
+        "{}",
+        text(&out)
+    );
+    let refused = seat(d.path(), None, &["may-dispatch", "plain"]);
+    one_line(&refused, &["`lead`", "formed", "`plain`"]);
+}
