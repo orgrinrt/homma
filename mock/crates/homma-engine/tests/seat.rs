@@ -128,6 +128,66 @@ fn the_variable_over_the_key_prints_both_and_takes_the_variable_s() {
 }
 
 #[test]
+fn a_variable_that_is_not_valid_unicode_is_refused_naming_it_and_not_read_as_unset() {
+    use std::os::unix::ffi::OsStrExt;
+    let d = content(Some("coordinator"));
+    let out = support::bin()
+        .arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["seat", "bind"])
+        .env(VAR, std::ffi::OsStr::from_bytes(b"re\xffview"))
+        .output()
+        .unwrap();
+    one_line(&out, &[VAR, "not valid unicode"]);
+    assert!(record(d.path()).is_none());
+}
+
+#[test]
+fn the_option_over_a_differing_variable_says_the_option_is_taken() {
+    let d = content(Some("coordinator"));
+    let out = seat(d.path(), Some("review"), &["bind", "--role", "coordinator"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = text(&out);
+    assert!(
+        said.contains("`--role` names `coordinator`, and it is taken over both"),
+        "{said}"
+    );
+    assert!(!said.contains("the variable's is taken"), "{said}");
+    assert!(record(d.path()).unwrap().contains("role = \"coordinator\""));
+}
+
+#[test]
+fn binds_at_once_each_write_a_whole_record() {
+    let d = content(Some("coordinator"));
+    let runs: Vec<_> = (0 .. 8)
+        .map(|i| {
+            let role = if i % 2 == 0 { "coordinator" } else { "review" };
+            std::process::Command::new(assert_cmd::cargo::cargo_bin("homma-engine"))
+                .arg("--config")
+                .arg(d.path().join("homma.toml"))
+                .args(["seat", "bind", "--role", role])
+                .env_remove(VAR)
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    for run in runs {
+        let out = run.wait_with_output().unwrap();
+        assert!(out.status.success(), "{}", text(&out));
+    }
+    let r: toml::Table = record(d.path()).unwrap().parse().unwrap();
+    assert!(r.contains_key("composed"), "{r:?}");
+    let leftovers: Vec<_> = fs::read_dir(record_path(d.path()).parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .filter(|n| n != "seat.toml")
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+#[test]
 fn a_set_and_empty_variable_is_refused_naming_it() {
     let d = content(Some("coordinator"));
     let out = seat(d.path(), Some(""), &["bind"]);

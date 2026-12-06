@@ -61,7 +61,7 @@ classes = [\"reviewer\"]
 
 #[test]
 fn homma_s_layer_declares_its_three_kinds_with_the_fields_its_code_reads() {
-    let kinds = seats::kinds();
+    let kinds = seats::kinds().unwrap();
     let fields = |kind: &str| -> Vec<String> {
         let k = kinds
             .get(kind)
@@ -134,7 +134,7 @@ fn a_content_layer_adding_a_field_of_its_own_still_loads_homma_s_rows() {
 /// homma's kinds, and each of their fields with its spelled type and whether it
 /// is required, as homma's layer alone gives them.
 fn homma_fields() -> Vec<(String, String, String, bool)> {
-    let kinds = seats::kinds();
+    let kinds = seats::kinds().unwrap();
     let mut out = Vec::new();
     for kind in ["seat", "seat_class", "role"] {
         for f in &kinds.get(kind).unwrap().fields {
@@ -212,6 +212,29 @@ fn a_higher_layer_leaving_homma_s_fields_as_they_are_is_refused_nothing() {
     }
     assert!(refusals_under(&redeclare("seat", "note", "string", false)).is_empty());
     assert!(refusals_under("[workspace]\nname = \"w\"\n").is_empty());
+}
+
+#[test]
+fn homma_s_own_layer_folds_with_no_refusal() {
+    let lines: Vec<String> = match seats::kinds() {
+        Ok(_) => Vec::new(),
+        Err(refused) => refused.iter().map(ToString::to_string).collect(),
+    };
+    assert_eq!(lines, Vec::<String>::new());
+}
+
+#[test]
+fn a_content_layer_whose_declarations_do_not_fold_is_refused_naming_it() {
+    let refused = refusals_under(
+        "[[registry.namespace]]\nkey = \"note\"\n\n[[registry.namespace.field]]\nname = \
+         \"body\"\ntype = \"no such type\"\n",
+    );
+    assert!(
+        refused
+            .iter()
+            .any(|l| l.contains("`homma.toml`") && l.contains("no such type")),
+        "{refused:?}"
+    );
 }
 
 /// The refusals of a load of `CLASSES` and `SEATS` with `extra` beside them.
