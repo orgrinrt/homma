@@ -202,6 +202,29 @@ fn the_key_is_in_no_reason_even_where_the_api_or_the_address_echoes_it() {
 }
 
 #[test]
+fn a_redirect_is_not_followed_so_the_key_goes_to_no_other_host() {
+    let (elsewhere, seen) = stub("200 OK", &answer("- line 1: elsewhere"));
+    let (url, _) = stub(
+        &format!("307 Temporary Redirect\r\nLocation: {elsewhere}/v1/messages"),
+        "",
+    );
+    let got = ModelApi::new(&url, "m").ask(SENTINEL, "s", "c", 10);
+    assert!(
+        seen.lock().unwrap().is_empty(),
+        "the second host was sent a request: {:?}",
+        seen.lock().unwrap()
+    );
+    assert!(matches!(got, Err(ModelApiError::Fault(_))), "{got:?}");
+    // The control: asked directly, the second host answers.
+    assert!(
+        ModelApi::new(&elsewhere, "m")
+            .ask(SENTINEL, "s", "c", 10)
+            .is_ok()
+    );
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+#[test]
 fn scrub_takes_every_occurrence_and_an_empty_key_takes_nothing() {
     assert_eq!(scrub("a K b K", "K"), "a [key] b [key]");
     assert_eq!(scrub("a b", ""), "a b");
