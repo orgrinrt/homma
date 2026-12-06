@@ -68,19 +68,28 @@ impl Default for SearchConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct SummaryConfig {
     /// Whether the verbs that offer a summary make one.
-    pub enabled: bool,
+    pub enabled:     bool,
     /// The command run in print mode for each call.
-    pub command: String,
+    pub command:     String,
     /// The model the command is asked to use.
-    pub model:   String,
+    pub model:       String,
+    /// The name of the environment variable holding the API key: the name, never the key.
+    pub api_key_env: String,
+    /// The base address of the model API.
+    pub api_url:     String,
+    /// The API's name for the model.
+    pub api_model:   String,
 }
 
 impl Default for SummaryConfig {
     fn default() -> Self {
         Self {
-            enabled: false,
-            command: "claude".to_string(),
-            model:   "haiku".to_string(),
+            enabled:     false,
+            command:     "claude".to_string(),
+            model:       "haiku".to_string(),
+            api_key_env: String::new(),
+            api_url:     String::new(),
+            api_model:   String::new(),
         }
     }
 }

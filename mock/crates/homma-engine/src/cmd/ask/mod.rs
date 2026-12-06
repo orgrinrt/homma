@@ -20,7 +20,7 @@ use homma_api::AskConfig;
 use homma_core::Config;
 
 use crate::cmd::Outcome;
-use crate::cmd::summary::{self, Budget, OneShot, call, version_of};
+use crate::cmd::summary::{self, Budget, OneShot, version_of};
 
 pub mod cache;
 pub mod chunks;
@@ -339,7 +339,7 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
         Ok(c) => c,
         Err(why) => return refuse(format!("no place for the cache: {why}")),
     };
-    let model = call::Command::from(&settings);
+    let model = summary::api::from_settings(&settings);
     let asker = Asker {
         command: &settings.command,
         model:   &settings.model,

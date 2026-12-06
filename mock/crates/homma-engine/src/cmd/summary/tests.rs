@@ -47,6 +47,7 @@ fn the_pass_off_gives_the_output_whole_and_the_line_saying_so() {
     let on = SummaryConfig {
         enabled: true,
         command: "/nonexistent/homma-summary-command".into(),
+        api_key_env: "HOMMA_TEST_NO_SUCH_KEY".into(),
         ..SummaryConfig::default()
     };
     let failed = pass(&on, "brief", "a\n");

@@ -21,6 +21,7 @@ use serde::Serialize;
 
 use crate::cmd::Outcome;
 
+pub mod api;
 pub mod call;
 pub mod parts;
 
@@ -138,7 +139,7 @@ pub fn settings(cfg: &Config) -> Result<SummaryConfig> {
 /// The pass with the model `[summary]` names, or the reason there is none where it is off.
 #[must_use]
 pub fn pass(settings: &SummaryConfig, brief: &str, text: &str) -> Pass {
-    pass_with(settings, &call::Command::from(settings), brief, text)
+    pass_with(settings, &api::from_settings(settings), brief, text)
 }
 
 /// The pass through `model`, or the reason there is none where `settings` has it off.

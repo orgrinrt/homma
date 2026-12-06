@@ -25,7 +25,7 @@ fn the_verb_prints_the_summary_with_the_pass_on_and_the_text_whole_with_it_off()
     fs::write(
         &on,
         format!(
-            "{}\n[summary]\nenabled = true\ncommand = \"{}\"\n",
+            "{}\n[summary]\nenabled = true\ncommand = \"{}\"\napi_key_env = \"HOMMA_SMOKE_NO_SUCH_KEY\"\n",
             support::minimal_config_toml(),
             model.display()
         ),

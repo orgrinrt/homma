@@ -62,7 +62,7 @@ pub fn run(
     format: OutputFormat,
 ) -> Result<Outcome> {
     let places = discover::narrowed(places, &asked.only)?;
-    let model = summarise.map(summary::call::Command::from);
+    let model = summarise.map(summary::api::from_settings);
     let summarise = summarise.zip(model.as_ref());
     let out = answer(&places, asked, limit, summarise, SystemTime::now());
     emit(&out, format)?;

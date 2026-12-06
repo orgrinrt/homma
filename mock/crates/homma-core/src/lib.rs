@@ -23,6 +23,7 @@ pub mod layers;
 pub mod local;
 pub mod migrate;
 pub mod milestone;
+pub mod model;
 pub mod release;
 pub mod repo;
 pub mod resolve;

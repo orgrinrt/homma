@@ -28,7 +28,7 @@ fn the_verb_answers_from_a_stand_in_model_and_again_from_the_cache_and_refuses_w
     fs::write(
         &on,
         format!(
-            "{}\n[summary]\nenabled = true\ncommand = \"{}\"\n",
+            "{}\n[summary]\nenabled = true\ncommand = \"{}\"\napi_key_env = \"HOMMA_SMOKE_NO_SUCH_KEY\"\n",
             support::minimal_config_toml(),
             model.display()
         ),
