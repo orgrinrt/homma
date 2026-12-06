@@ -283,6 +283,36 @@ fn may_dispatch_passes_a_listed_class_naming_the_bound_seat_and_refuses_an_unlis
 }
 
 #[test]
+fn a_record_whose_composed_seat_is_not_of_its_shape_is_refused_by_name() {
+    let d = content(Some("coordinator"));
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    let mut r: toml::Table = record(d.path()).unwrap().parse().unwrap();
+    r["composed"].as_table_mut().unwrap().remove("dispatches");
+    fs::write(record_path(d.path()), toml::to_string(&r).unwrap()).unwrap();
+    let out = seat(d.path(), None, &["may-dispatch", "reviewer"]);
+    assert!(!out.status.success(), "{}", text(&out));
+    let said = text(&out);
+    assert!(
+        said.contains("reading the binding record") && said.contains("dispatches"),
+        "{said}"
+    );
+    assert!(!said.contains("may dispatch nothing"), "{said}");
+}
+
+#[test]
+fn a_role_option_that_is_no_role_name_is_refused_before_anything_is_read() {
+    let d = content(None);
+    let out = seat(d.path(), None, &["bind", "--role", "Review"]);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(
+        text(&out).contains("`Review` is no role name"),
+        "{}",
+        text(&out)
+    );
+    assert!(record(d.path()).is_none());
+}
+
+#[test]
 fn may_dispatch_refuses_every_class_for_a_session_with_no_binding() {
     let d = content(None);
     for class in ["reviewer", "plain", "coordinator", "nothing"] {
