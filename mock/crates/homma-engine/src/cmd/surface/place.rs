@@ -12,6 +12,7 @@
 //! as it was; and writes only where the result differs, by the replacing write
 //! of a root, so a second run on the same set renames nothing.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -19,6 +20,7 @@ use anyhow::{Context, Result, anyhow};
 use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, ContainedPath, Denied, Root};
 use homma_org::surface_keys::{Laid, Put, SurfaceValue};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::files::Lock;
@@ -26,21 +28,74 @@ use crate::files::Lock;
 /// How long a writer waits for another to finish with the place.
 const WAIT: Duration = Duration::from_secs(60);
 
-/// A settings file the generator reaches, under the root it is written in.
+/// The file of a record of the keys a place writer's last write set, in the
+/// directory `homma` beside what it describes.
+const RECORD: &str = "written.toml";
+
+/// A settings file the generator reaches, under the root it is written in,
+/// and the record of the keys homma's last write of it set.
 struct Place {
-    root: Root,
-    file: ContainedPath,
+    root:    Root,
+    file:    ContainedPath,
+    records: Root,
+    record:  ContainedPath,
+}
+
+/// A record of a place: the keys homma's last write set there.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    keys: BTreeSet<Vec<String>>,
 }
 
 impl Place {
-    fn new(dir: &AbsPath, file: &str, denied: Denied) -> Result<Self> {
-        let root = Root::new(dir, denied.permitting(dir))?;
+    /// The file `file` in `dir`, its record in `homma` under `beside`.
+    fn new(dir: &AbsPath, file: &str, beside: &AbsPath, denied: &Denied) -> Result<Self> {
+        let root = Root::new(dir, denied.clone().permitting(dir))?;
         let file = root.contain(&dir.join(file))?;
+        let at = beside.join("homma");
+        let records = Root::new(&at, denied.clone().permitting(&at))?;
+        let record = records.contain(&at.join(RECORD))?;
         Ok(Self {
             root,
             file,
+            records,
+            record,
         })
     }
+
+    /// The keys the record holds, none where there is no record.
+    fn recorded(&self) -> Result<BTreeSet<Vec<String>>> {
+        match std::fs::read_to_string(self.record.as_path()) {
+            Ok(text) => {
+                let written: Written = toml::from_str(&text)
+                    .map_err(|_| anyhow!("the record {} does not read", self.record))?;
+                Ok(written.keys)
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeSet::new()),
+            Err(e) => Err(e).with_context(|| format!("reading {}", self.record)),
+        }
+    }
+
+    /// Record `keys` as what the last write set.
+    fn record(&self, keys: BTreeSet<Vec<String>>) -> Result<()> {
+        let text = toml::to_string(&Written {
+            keys,
+        })?;
+        self.records
+            .write(&self.record, text)
+            .with_context(|| format!("writing {}", self.record))
+    }
+}
+
+/// The keys a set gives a place: every key it sets, a value or a list.
+fn given(set: &Owned) -> BTreeSet<Vec<String>> {
+    set.laid
+        .iter()
+        .filter(|l| matches!(l.put(), Put::Set(_)))
+        .map(|l| l.path().to_vec())
+        .chain(set.lists.iter().map(|(p, _)| p.clone()))
+        .collect()
 }
 
 /// What a call owns at a place.
@@ -51,6 +106,11 @@ pub(crate) struct Owned {
     pub(crate) lists: Vec<(Vec<String>, Value)>,
     /// homma's hook registrations, at the user settings only.
     pub(crate) hooks: Option<Hooks>,
+    /// Whether the call gives every key the rows give the place, as a write
+    /// of the whole seat does, so a key the record holds that it does not
+    /// give is taken away; a call that gives some, as `put` does, adds its
+    /// keys to the record and takes nothing away.
+    pub(crate) whole: bool,
 }
 
 /// The hook registrations of homma's at the user settings: a registration is
@@ -70,16 +130,32 @@ pub(crate) struct Writer {
 
 impl Writer {
     /// The writer of `settings.json` under the host's config directory
-    /// `config` and of `.claude/settings.local.json` of the clone `clone`.
-    pub(crate) fn new(config: &AbsPath, clone: &AbsPath, denied: &Denied) -> Result<Self> {
+    /// `config`, recorded there, and of `.claude/settings.local.json` of the
+    /// clone `clone`, recorded under its common git directory `git`.
+    pub(crate) fn new(
+        config: &AbsPath,
+        clone: &AbsPath,
+        git: &AbsPath,
+        denied: &Denied,
+    ) -> Result<Self> {
         Ok(Self {
-            user:    Place::new(config, "settings.json", denied.clone())?,
-            project: Place::new(
-                &clone.join(".claude"),
-                "settings.local.json",
-                denied.clone(),
-            )?,
+            user:    Place::new(config, "settings.json", config, denied)?,
+            project: Place::new(&clone.join(".claude"), "settings.local.json", git, denied)?,
         })
+    }
+
+    /// The keys the record of `place` holds that `set` no longer gives and
+    /// the file still holds: each is taken away by the next write, and is
+    /// `stale` until then. Sorted.
+    pub(crate) fn stale(&self, place: Reachable, set: &Owned) -> Result<Vec<Vec<String>>> {
+        let at = self.place(place);
+        let file = read(at.file.as_path())?;
+        let given = given(set);
+        Ok(at
+            .recorded()?
+            .into_iter()
+            .filter(|k| !given.contains(k) && held_at(&file, k))
+            .collect())
     }
 
     const fn place(&self, place: Reachable) -> &Place {
@@ -110,6 +186,15 @@ impl PlaceWriter for Writer {
         let _held = Lock::take(PathBuf::from(lock), WAIT, "the place writer")?;
         let old = read(file)?;
         let mut new = old.clone();
+        let recorded = at.recorded()?;
+        let given = if set.whole {
+            for gone in recorded.difference(&given(&set)) {
+                take_at(&mut new, gone);
+            }
+            given(&set)
+        } else {
+            recorded.union(&given(&set)).cloned().collect()
+        };
         for laid in &set.laid {
             match laid.put() {
                 Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
@@ -122,15 +207,33 @@ impl PlaceWriter for Writer {
         if let Some(hooks) = &set.hooks {
             sweep(&mut new, hooks);
         }
-        if new == old {
-            return Ok(());
+        if new != old {
+            let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
+            text.push('\n');
+            at.root
+                .write(&at.file, text)
+                .with_context(|| format!("writing {}", at.file))?;
         }
-        let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
-        text.push('\n');
-        at.root
-            .write(&at.file, text)
-            .with_context(|| format!("writing {}", at.file))
+        if given != recorded {
+            at.record(given)?;
+        }
+        Ok(())
     }
+}
+
+/// Whether `map` holds a key at `path`.
+fn held_at(map: &Map<String, Value>, path: &[String]) -> bool {
+    let Some((last, above)) = path.split_last() else {
+        return false;
+    };
+    let mut at = map;
+    for level in above {
+        let Some(Value::Object(next)) = at.get(level) else {
+            return false;
+        };
+        at = next;
+    }
+    at.contains_key(last)
 }
 
 /// The object a settings file holds, an empty one where there is no file, or
