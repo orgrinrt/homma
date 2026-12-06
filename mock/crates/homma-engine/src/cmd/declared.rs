@@ -25,11 +25,6 @@ use crate::cmd::aggregate::{self, HookEntry, LANDS_IN_SH, MANAGED_MARK, sh_singl
 /// and `--`.
 pub(crate) const DECLARED_PREFIX: &str = "_declared--";
 
-/// Whether a registration names a declared wrapper, a row's or the nudges'.
-pub(crate) fn is_declared_command(cmd: &str) -> bool {
-    aggregate::hook_file_named(cmd).is_some_and(|n| is_declared_name(&n))
-}
-
 /// Whether a file name under `.claude/hooks/` is a declared wrapper's.
 fn is_declared_name(name: &str) -> bool {
     name.starts_with(DECLARED_PREFIX) || name.starts_with(crate::cmd::nudge::NUDGES_PREFIX)

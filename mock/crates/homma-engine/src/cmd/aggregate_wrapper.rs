@@ -89,11 +89,6 @@ pub(crate) fn one_runner<'a>(
     Ok(runner.to_string())
 }
 
-/// The file a hook command runs, by its name under `.claude/hooks/`.
-pub(crate) fn hook_file_named(cmd: &str) -> Option<String> {
-    hook_call(cmd).map(|c| c.name)
-}
-
 /// Escape a string for embedding inside a bash single-quoted literal.
 /// Replaces each `'` with `'\''` so the generated script is safe for
 /// paths or names that happen to contain a single quote.

@@ -21,75 +21,6 @@ pub(crate) fn test_root(workspace: &Path) -> Root {
 }
 
 #[test]
-fn aggregated_command_detected_by_prefix() {
-    let cmd = ".claude/hooks/acre--no-alloc-guard.sh";
-    assert!(is_aggregated_command(cmd, &["acre", "hollowbridge"]));
-}
-
-#[test]
-fn non_aggregated_command_not_detected() {
-    let cmd = ".claude/hooks/workspace-only.sh";
-    assert!(!is_aggregated_command(cmd, &["acre"]));
-}
-
-#[test]
-fn legacy_imports_path_detected_as_aggregated() {
-    // Pre-homma bash aggregator wrote per-repo hooks under
-    // `imports/<repo>/<name>.sh` rather than the current flat
-    // `<repo>--<name>.sh` convention. Entries left over from that
-    // era must still get swept out on regen.
-    let cmd = ".claude/hooks/imports/acre/no-alloc-guard.sh";
-    assert!(is_retired_aggregated_command(cmd, &[
-        "acre",
-        "hollowbridge"
-    ]));
-    // and the current-shape check does not claim it, so the two are not
-    // silently the same predicate under two names
-    assert!(!is_aggregated_command(cmd, &["acre", "hollowbridge"]));
-}
-
-#[test]
-fn legacy_imports_at_path_start_detected_as_aggregated() {
-    // Relative path starting with `imports/<repo>/` (no leading
-    // separator). Must still match the legacy pattern.
-    let cmd = "imports/acre/no-alloc-guard.sh";
-    assert!(is_retired_aggregated_command(cmd, &["acre"]));
-}
-
-#[test]
-fn an_absolute_managed_command_is_retired_whatever_repo_it_names() {
-    let cmd = "/Users/someone/Dev/their-workspace/.claude/hooks/acre--no-alloc-guard.sh";
-    assert!(is_retired_aggregated_command(cmd, &["acre"]));
-}
-
-#[test]
-fn a_placeholder_command_for_an_unvisited_repo_is_not_retired() {
-    // The control that keeps the preservation rule alive. A predicate that
-    // swept both shapes would satisfy the test above and quietly undo it.
-    let cmd = "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/acre--no-alloc-guard.sh";
-    assert!(!is_retired_aggregated_command(cmd, &["acre"]));
-}
-
-#[test]
-fn an_unmanaged_absolute_command_is_left_alone() {
-    // The second control, and the worst thing this could get wrong: a
-    // hand-authored user-level hook is absolute too.
-    let cmd = "/Users/someone/.claude/hooks/self-compact-trigger.sh";
-    assert!(!is_retired_aggregated_command(cmd, &["acre"]));
-    assert!(!is_aggregated_command(cmd, &["acre"]));
-}
-
-#[test]
-fn imports_substring_not_at_path_boundary_not_detected() {
-    // A command that happens to contain the substring `imports/acre/`
-    // in the middle of a longer path component must NOT be flagged.
-    // Path-component anchoring prevents false positives on
-    // e.g. user-authored paths like `myimports/acre/foo.sh`.
-    let cmd = ".claude/hooks/myimports/acre/foo.sh";
-    assert!(!is_retired_aggregated_command(cmd, &["acre"]));
-}
-
-#[test]
 fn matcher_detection_from_hook_body_directive() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("hook.sh");
@@ -176,17 +107,5 @@ fn aggregate_repo_end_to_end_against_synthetic_workspace() {
         !settings[0].command.contains(workspace.to_str().unwrap()),
         "expected no generating-workspace path in the command, got: {}",
         settings[0].command,
-    );
-
-    merge_settings(&test_root(workspace), &["acre"], &["acre"], &settings, None).unwrap();
-    let written = fs::read_to_string(workspace.join(".claude/settings.local.json")).unwrap();
-    let v: serde_json::Value = serde_json::from_str(&written).unwrap();
-    let arr = v["hooks"]["PreToolUse"].as_array().unwrap();
-    assert_eq!(arr.len(), 1);
-    assert_eq!(arr[0]["matcher"], "Edit");
-    let cmd = arr[0]["hooks"][0]["command"].as_str().unwrap();
-    assert!(
-        cmd.ends_with("/.claude/hooks/acre--no-alloc.sh"),
-        "expected absolute path, got: {cmd}",
     );
 }

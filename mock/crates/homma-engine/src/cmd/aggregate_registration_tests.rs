@@ -26,7 +26,7 @@ fn a_hooks_file_is_read_off_every_spelling_of_its_path() {
         (".claude/hooks/", None),
         ("", None),
     ] {
-        assert_eq!(hook_file_named(cmd).as_deref(), want, "{cmd}");
+        assert_eq!(hook_call(cmd).map(|c| c.name).as_deref(), want, "{cmd}");
     }
 }
 

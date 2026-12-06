@@ -61,19 +61,28 @@ pub(crate) fn plant_repo(ws: &Path, hooks: &[(&str, &str)], settings: &str) -> P
     repo
 }
 
-/// The pass over the planted repo and the merge after it, returning what the
-/// pass reported and the workspace settings as written.
+/// The pass over the planted repo, returning what the pass reported and the
+/// registrations it handed back, in the shape the host reads.
 pub(crate) fn regen(ws: &Path, repo: &Path) -> (Aggregated, serde_json::Value) {
     let root = test_root(ws);
     let mut entries = Vec::new();
     let a = aggregate_repo(&root, "acre", repo, &mut entries).unwrap();
-    merge_settings(&root, &["acre"], &["acre"], &entries, None).unwrap();
-    (a, settings(ws))
-}
-
-fn settings(ws: &Path) -> serde_json::Value {
-    serde_json::from_str(&fs::read_to_string(ws.join(".claude/settings.local.json")).unwrap())
-        .unwrap()
+    let mut hooks = serde_json::Map::new();
+    for e in &entries {
+        let hook = serde_json::json!({ "type": "command", "command": e.command });
+        let entry = if e.matcher.is_empty() {
+            serde_json::json!({ "hooks": [hook] })
+        } else {
+            serde_json::json!({ "matcher": e.matcher, "hooks": [hook] })
+        };
+        hooks
+            .entry(e.event.clone())
+            .or_insert_with(|| serde_json::json!([]))
+            .as_array_mut()
+            .unwrap()
+            .push(entry);
+    }
+    (a, serde_json::json!({ "hooks": hooks }))
 }
 
 /// Every `(event, matcher, command)` a settings value registers, the matcher
@@ -110,11 +119,6 @@ pub(crate) fn reg(
         matcher.map(str::to_string),
         format!("\"${{CLAUDE_PROJECT_DIR}}\"/.claude/hooks/{file}"),
     )
-}
-
-fn workspace_settings(ws: &Path, body: &str) {
-    fs::create_dir_all(ws.join(".claude/hooks")).unwrap();
-    fs::write(ws.join(".claude/settings.local.json"), body).unwrap();
 }
 
 #[test]
@@ -264,13 +268,7 @@ fn the_arguments_a_registration_carries_reach_the_hook() {
 #[test]
 fn a_file_homma_did_not_write_is_neither_overwritten_nor_unregistered() {
     let ws = tempfile::tempdir().unwrap();
-    workspace_settings(
-        ws.path(),
-        r#"{"hooks":{"PreToolUse":[
-            {"matcher":"Bash","hooks":[{"type":"command","command":"\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/acre--guard.sh"}]},
-            {"matcher":"Bash","hooks":[{"type":"command","command":"\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/acre--gone.sh"}]}
-        ]}}"#,
-    );
+    fs::create_dir_all(ws.path().join(".claude/hooks")).unwrap();
     let mine = "#!/bin/sh\n# somebody's own guard\n";
     let theirs = ws.path().join(".claude/hooks/acre--guard.sh");
     fs::write(&theirs, mine).unwrap();
@@ -294,72 +292,9 @@ fn a_file_homma_did_not_write_is_neither_overwritten_nor_unregistered() {
     assert_eq!(a.problems.len(), 1, "{:?}", a.problems);
     assert!(a.problems[0].contains(".claude/hooks/acre--guard.sh"));
     assert!(a.problems[0].contains("not written by homma"));
-    // Its own registration is kept as it was, and none is added for the repo
-    // hook that could not be carried over it.
-    assert_eq!(registrations(&v), vec![reg(
-        "PreToolUse",
-        Some("Bash"),
-        "acre--guard.sh"
-    )]);
+    // None is handed back for the repo hook that could not be carried over it.
+    assert!(registrations(&v).is_empty(), "{v}");
     assert!(!gone.exists(), "a stale wrapper homma wrote survived");
-}
-
-#[test]
-fn a_file_under_a_repositorys_prefix_that_homma_did_not_write_survives_the_sweep() {
-    let ws = tempfile::tempdir().unwrap();
-    workspace_settings(
-        ws.path(),
-        r#"{"hooks":{"PostToolUse":[{"matcher":"Write","hooks":[{"type":"command","command":".claude/hooks/acre--mine.sh"}]}]}}"#,
-    );
-    let mine = ws.path().join(".claude/hooks/acre--mine.sh");
-    fs::write(&mine, "#!/bin/sh\n").unwrap();
-    let repo = plant_repo(ws.path(), &[], "{}");
-    let (a, v) = regen(ws.path(), &repo);
-    assert!(a.problems.is_empty(), "{:?}", a.problems);
-    assert!(mine.exists());
-    assert_eq!(registrations(&v), vec![(
-        "PostToolUse".to_string(),
-        Some("Write".to_string()),
-        ".claude/hooks/acre--mine.sh".to_string()
-    )]);
-}
-
-#[test]
-fn every_event_is_swept_of_homma_registrations_and_of_nothing_else() {
-    let ws = tempfile::tempdir().unwrap();
-    workspace_settings(
-        ws.path(),
-        r#"{"hooks":{
-            "PostToolUse":[{"matcher":"Write","hooks":[
-                {"type":"command","command":".claude/hooks/acre--old.sh"},
-                {"type":"command","command":".claude/hooks/hand.sh"}
-            ]}],
-            "Stop":[{"hooks":[{"type":"command","command":".claude/hooks/acre--old2.sh"}]}],
-            "Notification":[],
-            "SessionStart":[{"matcher":"startup"}]
-        }}"#,
-    );
-    merge_settings(&test_root(ws.path()), &["acre"], &["acre"], &[], None).unwrap();
-    let v = settings(ws.path());
-    assert_eq!(registrations(&v), vec![(
-        "PostToolUse".to_string(),
-        Some("Write".to_string()),
-        ".claude/hooks/hand.sh".to_string()
-    )]);
-    assert!(
-        v["hooks"].get("Stop").is_none(),
-        "an event this sweep emptied stayed: {v}"
-    );
-    assert_eq!(
-        v["hooks"]["Notification"],
-        serde_json::json!([]),
-        "an empty event somebody wrote was removed: {v}"
-    );
-    assert_eq!(
-        v["hooks"]["SessionStart"],
-        serde_json::json!([{"matcher":"startup"}]),
-        "an entry homma cannot read was removed: {v}"
-    );
 }
 
 #[test]

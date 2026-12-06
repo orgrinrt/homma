@@ -106,15 +106,6 @@ pub(crate) fn install_workspace_gate(
     })
 }
 
-/// True if a single hook command string points at the workspace-gate
-/// script. Used by `merge_settings` when filtering hooks individually
-/// within a multi-hook entry. Identification is by command-path
-/// basename so absolute and relative path forms both match cleanly
-/// across regens.
-pub(crate) fn is_workspace_gate_command(cmd: &str) -> bool {
-    cmd.rsplit('/').next().unwrap_or(cmd) == GATE_SCRIPT_NAME
-}
-
 /// Render the gate script body with the workspace's member-repo list
 /// baked in. The script is portable bash (>=3.2, the macOS default).
 fn gate_script(repos: &[(String, String)]) -> String {

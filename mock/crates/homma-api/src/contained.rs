@@ -171,20 +171,9 @@ impl Root {
         self.reprove(path)
     }
 
-    /// Write a file, then prove it is still inside.
-    ///
-    /// **These three doors exist because their absence was the eighth
-    /// relocation of this branch's defect.** The aggregation pass had no way to
-    /// write through this mechanism, so it wrote through `std::fs` with a bare
-    /// path built by `Path::join`, which resolves nothing; a symlink one
-    /// component below the directory somebody had checked carried every write
-    /// out of the workspace, deleting files in the operator's own `.claude` and
-    /// installing executables there.
-    ///
-    /// A guard near a write is not a guard on it. What has to be proven is the
-    /// path `std::fs` receives.
+    /// Write a file under the root, then prove it is still inside.
     pub fn write(&self, path: &ContainedPath, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
-        std::fs::write(path, contents)?;
+        std::fs::write(path.as_path(), contents.as_ref())?;
         self.reprove(path)
     }
 

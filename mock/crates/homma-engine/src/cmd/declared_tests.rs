@@ -159,7 +159,6 @@ fn a_row_becomes_a_marked_wrapper_registered_under_its_event_and_matcher() {
         command: "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/_declared--PreToolUse--scripts_guard.sh"
             .into(),
     }]);
-    assert!(is_declared_command(&d.entries[0].command));
     assert!(aggregate::carries_the_mark(&wrapper(
         ws.path(),
         "_declared--PreToolUse--scripts_guard.sh"
@@ -345,78 +344,6 @@ fn a_file_homma_did_not_write_under_a_rows_name_is_refused() {
     assert_eq!(d.problems.len(), 1, "{:?}", d.problems);
     assert!(d.problems[0].contains("not written by homma"));
     assert_eq!(fs::read_to_string(&theirs).unwrap(), "#!/bin/sh\n# mine\n");
-}
-
-#[test]
-fn a_row_reaches_settings_and_leaves_it_when_it_goes() {
-    let ws = tempfile::tempdir().unwrap();
-    plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
-    fs::create_dir_all(ws.path().join(".claude")).unwrap();
-    fs::write(
-        ws.path().join(".claude/settings.local.json"),
-        r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":".claude/hooks/hand.sh"}]}]}}"#,
-    )
-    .unwrap();
-    let root = test_root(ws.path());
-    let commands = || -> Vec<String> {
-        let v: serde_json::Value = serde_json::from_str(
-            &fs::read_to_string(ws.path().join(".claude/settings.local.json")).unwrap(),
-        )
-        .unwrap();
-        v["hooks"]["PreToolUse"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|e| e["hooks"][0]["command"].as_str().unwrap().to_string())
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-
-    let d = install_declared(
-        &root,
-        &table(&[("PreToolUse", "Bash", "scripts/guard", &[])]),
-        &repos(),
-        &Scope::everything(),
-    )
-    .unwrap();
-    aggregate::merge_settings(&root, &[], &[], &d.entries, None).unwrap();
-    assert_eq!(commands(), vec![
-        ".claude/hooks/hand.sh".to_string(),
-        "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/_declared--PreToolUse--scripts_guard.sh"
-            .to_string(),
-    ]);
-
-    let d = install_declared(
-        &root,
-        &AgentTable::default(),
-        &repos(),
-        &Scope::everything(),
-    )
-    .unwrap();
-    aggregate::merge_settings(&root, &[], &[], &d.entries, None).unwrap();
-    assert_eq!(commands(), vec![".claude/hooks/hand.sh".to_string()]);
-}
-
-#[test]
-fn a_registration_naming_a_declared_file_homma_did_not_write_is_kept() {
-    let ws = tempfile::tempdir().unwrap();
-    fs::create_dir_all(ws.path().join(".claude/hooks")).unwrap();
-    fs::write(
-        wrapper(ws.path(), "_declared--Stop--mine.sh"),
-        "#!/bin/sh\n",
-    )
-    .unwrap();
-    let body = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":".claude/hooks/_declared--Stop--mine.sh"}]}]}}"#;
-    fs::write(ws.path().join(".claude/settings.json"), body).unwrap();
-    aggregate::merge_settings(&test_root(ws.path()), &[], &[], &[], None).unwrap();
-    let v: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(ws.path().join(".claude/settings.json")).unwrap())
-            .unwrap();
-    assert_eq!(
-        v["hooks"]["Stop"][0]["hooks"][0]["command"],
-        ".claude/hooks/_declared--Stop--mine.sh"
-    );
 }
 
 #[test]

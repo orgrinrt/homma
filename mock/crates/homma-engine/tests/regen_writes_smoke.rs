@@ -309,8 +309,8 @@ workspace = "{}"
     );
     // and it wrote, rather than succeeding by finding nothing to do.
     assert!(
-        mine.join(".claude").join("settings.local.json").is_file(),
-        "the pass reported success and wrote no settings: {stderr}"
+        std::fs::read_dir(mine.join(".claude").join("hooks")).is_ok_and(|mut d| d.next().is_some()),
+        "the pass reported success and wrote no hook: {stderr}"
     );
 }
 
