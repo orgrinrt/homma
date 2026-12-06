@@ -338,6 +338,42 @@ impl Personas {
         }
         Ok(done)
     }
+
+    /// Generated personas in `dst` whose template is gone.
+    ///
+    /// Reported and never removed: on disk one is the same as a file somebody
+    /// put there, and a persona left in the directory is offered to every
+    /// session until somebody says so.
+    pub fn unclaimed(&self, dst: &Path) -> Result<Vec<String>, AgentsError> {
+        if !dst.is_dir() {
+            return Ok(Vec::new());
+        }
+        let unreadable = |cause| {
+            AgentsError::Unreadable {
+                path: dst.to_path_buf(),
+                cause,
+            }
+        };
+        let mut stray = Vec::new();
+        for entry in fs::read_dir(dst).map_err(unreadable)? {
+            let path = entry.map_err(unreadable)?.path();
+            if !path.is_file() {
+                continue;
+            }
+            let Some(name) = path
+                .file_name()
+                .and_then(|f| f.to_str())
+                .and_then(|f| f.strip_suffix(GENERATED_SUFFIX))
+            else {
+                continue;
+            };
+            if !self.personas.iter().any(|p| p.name == name) {
+                stray.push(name.to_string());
+            }
+        }
+        stray.sort();
+        Ok(stray)
+    }
 }
 
 /// The top-level `name` and `description` a persona's frontmatter declares.

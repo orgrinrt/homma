@@ -588,6 +588,10 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     agents::list::run(&cfg, cli.output)?;
                     Ok(Outcome::Ok)
                 },
+                AgentsOp::Render {} => {
+                    let cfg = load_config(&cli)?;
+                    agents::render::run(&cfg, &config_path(&cli), cli.output)
+                },
             }
         },
         Command::Seat {

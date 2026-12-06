@@ -817,6 +817,15 @@ pub enum SeatOp {
 pub enum AgentsOp {
     /// Every persona, and the sentence saying when to reach for it.
     List {},
+
+    /// Generate one agent file a class with an agent facet, from the template
+    /// the class names.
+    ///
+    /// Each generated file is rewritten whole, so editing one by hand loses the
+    /// edit on the next run. A template no class names is reported and not
+    /// generated; a generated file whose template is gone is named and left
+    /// where it is.
+    Render {},
 }
 
 /// `identity` subcommands.

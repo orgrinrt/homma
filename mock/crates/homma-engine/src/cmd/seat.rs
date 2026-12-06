@@ -57,9 +57,36 @@ fn git(root: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// The content repository with the manifest at `manifest` and every layer of
+/// it that is there, lowest first, each labelled by its path under the
+/// workspace's root, without asking git anything of them.
+pub(crate) fn content(cfg: &Config, manifest: &Path) -> Result<Content> {
+    Ok(source_layers(cfg, manifest)?.0)
+}
+
 /// The manifest at `manifest` and every layer of it that is there, lowest
 /// first, each labelled by its path under the workspace's root.
 pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
+    let root = &cfg.workspace.path;
+    let (content, key) = source_layers(cfg, manifest)?;
+    let labels: Vec<&str> = content.layers().iter().map(|(l, _)| l.as_str()).collect();
+    let mut args = vec!["ls-files", "-z", "--"];
+    args.extend(&labels);
+    let listed = git(root, &args)?;
+    let tracked: BTreeSet<&str> = listed.split('\0').filter(|s| !s.is_empty()).collect();
+    let untracked = labels
+        .iter()
+        .filter(|l| !tracked.contains(*l))
+        .map(|l| (*l).to_string())
+        .collect();
+    Ok(Source {
+        content,
+        untracked,
+        key,
+    })
+}
+
+fn source_layers(cfg: &Config, manifest: &Path) -> Result<(Content, Option<String>)> {
     let root = &cfg.workspace.path;
     let mut files = vec![manifest.to_path_buf()];
     files.extend(
@@ -88,21 +115,10 @@ pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
         }
         layers.push((label, text));
     }
-    let labels: Vec<&str> = layers.iter().map(|(l, _)| l.as_str()).collect();
-    let mut args = vec!["ls-files", "-z", "--"];
-    args.extend(&labels);
-    let listed = git(root, &args)?;
-    let tracked: BTreeSet<&str> = listed.split('\0').filter(|s| !s.is_empty()).collect();
-    let untracked = labels
-        .iter()
-        .filter(|l| !tracked.contains(*l))
-        .map(|l| (*l).to_string())
-        .collect();
-    Ok(Source {
-        content: Content::new(root, layers).named(cfg.workspace.name.as_str()),
-        untracked,
+    Ok((
+        Content::new(root, layers).named(cfg.workspace.name.as_str()),
         key,
-    })
+    ))
 }
 
 /// Print each refusal, one a line.
