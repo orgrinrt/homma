@@ -422,21 +422,24 @@ claims. The rules, the principles, the skills and the modes go through it, each 
 
 ### The surface keys
 
-The kind `surface_key` is declared in a layer of kinds homma ships, a TOML text
-in the crate's own data, and read through upstream mockspace's registry crate
-the way every space's kinds are: homma hands its layer to the registry as the
-lowest layer of the content repository's space, under whatever the content
-repository declares, and implements the registry's environment over the content
-repository, its name, its declarations and its sources, the files `[surface]
-rows` names. The kind is homma's and not upstream's, since a mockspace has no
-seat; the rows are the content repository's.
+The kinds `surface_key` and `surface_value` are declared in homma's one layer of
+kinds, `kinds.toml` of this crate's data, beside the seat's kinds, and read
+through the environment of the content repository the section on seats and
+classes describes; their rows lie in its `registry/`. They are homma's and not
+upstream's, since a mockspace has no seat; the rows are the content repository's.
 
 The checks that span a row's fields run here, once over the whole set, after
-the registry's own: one value field and only one, `item_field` only beside
-`items`, `miss = stop` only with a place in `by_hand`, `seen_read` only within
-the places the key lies in, and no key under a prefix of `[surface] guarded`.
-Each refusal names the row's file and line, and a set with any refusal gives no
-layout.
+the registry's own: at most one value field, read into `SurfaceValue`;
+`item_field` only beside `items`; no flag on a variable; `miss = stop` only with
+a place in `by_hand`, read into `Miss::Stop` with it; `seen_read` only within
+the places the key lies in; a secret with no value field and every place by
+hand; and no key the guard refuses. The guard matches a key's first levels
+against each entry exactly and a variable by its name, over homma's guarded list,
+a data file of this crate taken from the vendor's published list of settings and
+variables, and the entries `[surface] guarded` adds. Each refusal names the row's
+file and line, and a set with any refusal gives no layout. The guarded lists
+`[surface] lists` names are read here too, each a JSON object of guarded keys and
+their items, and a class's `lists` makes them a set family of the composition.
 
 The layout of a write is a function from the rows to the keys each place is
 given, and it reads and writes nothing: for each row the places the generator
@@ -448,8 +451,9 @@ the matrix of every row times every place is tested here without a file.
 
 The printer gives a row's key, form, the field its value is in, the value where
 it is a number, a flag, `absent` or `produced`, each place with its writer and
-whether a probe saw it read there, and the miss rule. It has no path by which a
-text value or an item of a list reaches its output.
+whether a probe saw it read there, and the miss rule, as lines of `Shown`. It
+has no path by which a text value, an item of a list or a secret reaches its
+output. A secret is written to no place by the layout.
 
 ## The identity index
 
@@ -534,32 +538,44 @@ workspace lives is compiled in.
 
 ## Seats and classes
 
-homma's layer of kinds is the schema files under `kinds/`, shipped with this
-crate and read by upstream mockspace's registry crate. `kinds/seats.schema.toml`
-declares `seat`, `seat_class` and `role`, with the fields the root design gives.
-The layer is handed to the registry first, below every declaration of the
-content repository.
+homma's layer of kinds is one declaration layer, `kinds.toml` of this crate's
+data, in the form upstream mockspace's registry crate takes a declaration in,
+`[[registry.namespace]]` with its fields. It declares `seat`, `seat_class` and
+`role`, and with the surface `surface_key` and `surface_value`, with the fields
+the root design gives, and only the kinds and fields homma's code reads.
 
 The rows are read through the registry's environment, which this crate
-implements over the content repository: its name, homma's layer and then the
-content repository's own declarations, and the sources `[registry] rows` names.
-Every kind homma reads goes through that one environment.
+implements over the content repository: its root as the repository root and as
+the directory rows are read under, its declarations homma's layer and then the
+content repository's own from its manifest's `[[registry.namespace]]` tables, no
+store, and the workspace's name as the space. The registry's shipped kinds lie
+below both layers. Every kind homma reads goes through that one environment, and
+the rows lie in the content repository's `registry/`.
 
-Over the whole set of rows, before anything is composed, the checks the registry
-cannot make: a seat with no class, a role with both or neither of `seat` and
-`classes`, a class dispatching a class with no agent facet, two classes naming
-one persona template. The identity of a seat is checked through `resolve` and
-the catalogue: it must answer to an entry, and not to the king's.
+After the registry's load, the checks it does not make, over the whole set of
+rows before anything is composed: each field of homma's kinds has the type and
+`required` homma's layer gives it, so a higher layer that changed either is
+refused; every reference to a `seat_class`, a `seat` or a `surface_key` answers
+to a row; a seat has a class; a role names exactly one of a seat and a non-empty
+list of classes; a seat's `agent` names a class it holds that carries a facet,
+and only where two or more do; a class dispatches only classes with a facet; no
+two classes name one persona template. The identity of a seat is checked through
+`resolve` and the catalogue: it must answer to an entry, and not to the king's.
+Past these checks a role is a `RoleTarget` and a seat's classes a non-empty list.
 
 Composition is the law of the root design, written once over the contracts of
-`homma-api` and implemented by each family. This crate brings two: the agent
-facet, keyed at the one key of the main thread, and `dispatches`, a set with no
-denying side. The check composes every seat and every role naming classes and
-gives each refusal as a line, or the composed seats.
+`homma-api` and implemented by each family, the families declared by one list.
+This crate brings the agent facet, keyed at the one key of the main thread, and
+`dispatches`, a set with no denying side, and with the surface the surface values
+and the guarded lists. The check composes every seat and every role naming
+classes and gives each refusal as a line, or the composed seats.
 
-The binding takes the role the config, the variable or the option names, and the
-rows, and gives the seat: the seat a role names, or the seat formed from the
-classes it names. It reads nothing else, so the same inputs give the same seat.
+The binding takes the role the config, the variable or the option names at a
+start, and the rows, and gives the seat: the seat a role names, or the seat
+formed from the classes it names. It reads nothing else, so the same inputs give
+the same seat. The start writes the binding record from it, the role, the seat
+or the word `formed` with the classes, and a digest of the composed seat, and
+every later question asked for the session reads that record.
 
 The agent files are generated by class: one file a class with an agent facet,
 rendered from the template it names through the same path the personas take; a
