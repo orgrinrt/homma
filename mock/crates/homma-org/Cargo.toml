@@ -15,9 +15,9 @@ homma-api = { path = "../homma-api" }
 # author writes the templating they already know and the language's planned
 # extensions arrive once for both.
 mockspace-template = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
-# The registry homma's kinds `seat`, `seat_class` and `role` are declared to and read through, at the
-# commit its trunk stood at when a kind of homma's was shown to load through it.
-mockspace-registry = { git = "https://github.com/hiisi-digital/mockspace.git", rev = "667a19686470ac6ba7a2af981f3a6b1404b392ca" }
+# The registry homma's kinds `seat`, `seat_class` and `role` are declared to and read through,
+# taken as its siblings are, so the lock pins all of them at one commit.
+mockspace-registry = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
 serde = { version = "1", features = ["derive"] }
 # The lease's times, read and written as RFC 3339 in its record.
 jiff = { version = "0.2", features = ["serde"] }
