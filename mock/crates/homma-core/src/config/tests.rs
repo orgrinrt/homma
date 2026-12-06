@@ -513,9 +513,12 @@ mod live_default_tests {
     #[test]
     fn a_manifest_that_sets_the_new_keys_is_read_by_them() {
         let c = Config::parse(
-            "[workspace]\nname = \"w\"\n[auth]\nservice_prefix = \"glade-release\"\n",
+            "[workspace]\nname = \"w\"\n[session]\ncloud_var = \"GLADE_CLOUD\"\nrole = \"helper\"\nrole_var = \"GLADE_ROLE\"\n[auth]\nservice_prefix = \"glade-release\"\n",
         )
         .unwrap();
+        assert_eq!(c.session.cloud_var, "GLADE_CLOUD");
+        assert_eq!(c.session.role.as_ref().map(|r| r.as_str()), Some("helper"));
+        assert_eq!(c.session.role_var.as_deref(), Some("GLADE_ROLE"));
         assert_eq!(c.auth.service_prefix(), "glade-release");
     }
 

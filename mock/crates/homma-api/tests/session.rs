@@ -85,3 +85,40 @@ fn a_place_word_round_trips() {
         assert_eq!(p.word().parse::<Place>(), Ok(p));
     }
 }
+
+fn table(text: &str) -> Result<homma_api::SessionConfig, toml::de::Error> {
+    toml::from_str(text)
+}
+
+#[test]
+fn a_session_table_reads_its_cloud_variable_role_and_role_variable() {
+    let t = table("cloud_var = \"GLADE_CLOUD\"\nrole = \"helper\"\nrole_var = \"GLADE_ROLE\"\n")
+        .unwrap();
+    assert_eq!(t.cloud_var, "GLADE_CLOUD");
+    assert_eq!(t.role.as_ref().map(|r| r.as_str()), Some("helper"));
+    assert_eq!(t.role_var.as_deref(), Some("GLADE_ROLE"));
+}
+
+#[test]
+fn a_session_table_with_neither_role_key_has_no_role_and_no_variable() {
+    let t = table("").unwrap();
+    assert_eq!(t.role, None);
+    // `role_var` has no default: unset, no variable is read at all.
+    assert_eq!(t.role_var, None);
+    assert_eq!(t, homma_api::SessionConfig::default());
+}
+
+#[test]
+fn a_session_table_refuses_a_key_it_does_not_know_naming_it() {
+    // `rows` among them: no key says where registry rows lie.
+    for key in ["rows", "cloud", "roles"] {
+        let err = table(&format!("{key} = \"x\"\n")).unwrap_err();
+        assert!(err.to_string().contains(key), "{key}: {err}");
+    }
+}
+
+#[test]
+fn a_session_role_that_is_no_role_name_is_refused() {
+    let err = table("role = \"2nd\"\n").unwrap_err();
+    assert!(err.to_string().contains("2nd"), "{err}");
+}
