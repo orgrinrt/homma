@@ -56,6 +56,7 @@ pub use config::Workspace;
 pub use config::identity::{Identity, Role, Staffing};
 pub use config::paths::Paths;
 pub use config::presets::Preset;
+pub use config::session::SessionConfig;
 pub use config::tables::{AskConfig, SearchConfig, SummaryConfig, WhatConfig};
 pub use config::unreadable::{UNREADABLE, Unreadable};
 pub use contained::{ContainedPath, Escapes, Root};

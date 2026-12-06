@@ -96,6 +96,10 @@ pub struct Config {
     #[serde(default)]
     pub auth: AuthConfig,
 
+    /// `[session]`: how a session is told apart, and the role a start binds.
+    #[serde(default)]
+    pub session: homma_api::SessionConfig,
+
     /// `[markers]`: the files that mark a repository root and what each
     /// signals, `cargo`, `deno` or `content`. The gate reads a repo's kind off
     /// these. `Cargo.toml` and `deno.json` are present whether or not the table
