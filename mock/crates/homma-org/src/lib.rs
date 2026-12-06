@@ -22,6 +22,7 @@ pub mod rules;
 pub mod seats;
 pub mod skills;
 pub mod surface;
+pub mod surface_keys;
 pub mod workspace;
 mod yaml;
 

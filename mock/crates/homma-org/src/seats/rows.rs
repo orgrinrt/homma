@@ -109,9 +109,15 @@ pub struct Rows {
     pub(crate) seats:   BTreeMap<String, SeatRow>,
     pub(crate) classes: BTreeMap<String, ClassRow>,
     pub(crate) roles:   BTreeMap<String, RoleRow>,
+    pub(crate) keys:    BTreeMap<String, crate::surface_keys::KeyRow>,
 }
 
 impl Rows {
+    /// The surface keys, by id.
+    pub const fn keys(&self) -> &BTreeMap<String, crate::surface_keys::KeyRow> {
+        &self.keys
+    }
+
     /// The seats, by id.
     pub const fn seats(&self) -> &BTreeMap<String, SeatRow> {
         &self.seats

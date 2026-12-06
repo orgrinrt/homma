@@ -11,6 +11,7 @@ use super::check::Refusal;
 use super::content::Content;
 use super::fields::HOMMA_KINDS;
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
+use crate::surface_keys::{KeyLevels, KeyRow, RowId, RowPlace};
 
 /// Every row of homma's kinds in the content repository.
 ///
@@ -79,6 +80,17 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
+            },
+            "surface_key" => {
+                let line = row.place().line();
+                rows.keys.insert(
+                    id.clone(),
+                    KeyRow::read(
+                        RowId::read(id),
+                        KeyLevels::read(list(&row, "key").unwrap_or_default()),
+                        RowPlace::read(file, line),
+                    ),
+                );
             },
             _ => {},
         }
