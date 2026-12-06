@@ -394,6 +394,25 @@ start. The binding is a function of the config, the variable, the option and the
 rows, so the same inputs give the same seat; a role naming both a seat and
 classes is refused rather than one of the two read.
 
+`bind` refuses while any layer of the config does not read, naming each layer's
+error: a layer that fails to read is dropped whole and the layers under it still
+apply, so the role would be taken from a lower layer with nothing said, which is
+the reason an empty variable is refused. A bind that finds no role, no option,
+no variable set and no key, removes any binding record there, prints one line
+saying that no seat is bound and how a start binds one, and exits 0, so a start
+in a content repository that sets no role goes on as a session with no binding.
+A bind that is refused, for any reason this section gives, removes the record it
+would have replaced, prints its lines and exits 1, so no later verb answers from
+the seat of an earlier start; the session has no binding until a start binds it.
+
+A verb answering from the record first takes the digest of the same files as
+they now are. Where it equals the record's, the seat would be composed from what
+it was composed from, and the verb composes nothing and prints nothing; where it
+differs, the verb composes again and prints its one line only where the seat it
+composes differs from the record's, since a changed description changes the
+digest and not the seat. The digest covers the row files of these kinds the rows
+were read from, and the list files once `[surface] lists` names any.
+
 A start composes from the checked-out head only. The rows of these kinds under
 `registry/` and the list files are read from the working tree, so `bind` refuses
 while any of them differs from `HEAD`, modified, staged, removed, or a new file
@@ -402,6 +421,26 @@ manifest that git does not track, `homma.local.toml` or an untracked file its
 `layers` key names, may not carry a hook row of the user place, `[surface]
 lists`, or a declaration of one of these kinds; each is refused by name when the
 layers are read. `[session] role` and an added guarded entry stay allowed there.
+
+A file under `registry/` is a row file of these kinds where it holds rows of
+them, as the registry reads its rows and folds a kind's name, at `HEAD` or in the
+working tree, so a file holding rows of other kinds only is never in a start's
+way, and a new file `bind` refuses is one holding rows of these kinds. A file git
+ignores is read by the registry all the same and is judged the same way, each
+file of an ignored directory on its own; a removed file is judged by the copy
+`HEAD` holds. A layer of the manifest that git tracks and that differs from
+`HEAD`, and one added to the index and not in `HEAD`, is refused by name, since
+either could name another list file or carry a hook row of the user place with
+no commit.
+
+homma runs inside git hooks, the content repository's commit hook among them,
+where git sets the variables that name the hook's repository, and every read of
+git these verbs make names its repository by its directory. So homma's reader of
+git, through which the head check and the record's directory are read, clears
+every variable git names as local to a repository, the list `git rev-parse
+--local-env-vars` prints with `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`
+among them, before each git it starts, and a read reaches the repository its
+caller names and no other.
 
 A session with no binding, one no start bound, has no seat. The rule corpus
 loads every role's cards for it; nothing is composed for it; `homma seat
@@ -434,7 +473,13 @@ For a keyed family, at each key, over the values the seat's classes give:
 - two give different values: the seat's own answer decides, and with no answer
   the seat has a clash and is refused;
 - an answer at a key where its classes do not clash is refused as an answer to
-  nothing, so no answer outlives the clash it was given for.
+  nothing, so no answer outlives the clash it was given for;
+- two answers of the seat at one key are refused, naming the seat and the key,
+  since taking one of them would decide which in silence;
+- an answer whose value none of the clashing classes gives is refused, naming
+  the seat and the key: the answer chooses among what the classes give and adds
+  nothing, so the classes a composed value records as its givers are never
+  empty, an answered value's included.
 
 For a set family: the allowed items of every class together, less the denied
 items of every class together, and a denied item is written as denied, so the
@@ -496,6 +541,10 @@ exits 1 on any, and prints nothing and exits 0 when all hold:
   template;
 - a role naming both a seat and classes, or neither, or an empty list of
   classes; a role whose classes clash;
+- two answers of a seat at one key, or an answer whose value none of the
+  clashing classes gives; a seat row or a role row whose id is `formed` or
+  `any`, the words the binding record and the report of what a session loads
+  write where an id stands;
 - two guarded lists of a seat giving one entry of a keyed guarded key different
   values.
 
@@ -611,8 +660,24 @@ Each law, and the test that holds it, over every member of its family:
   new, is refused by name at `bind`, and a clean tree binds; an untracked overlay
   carrying a hook row of the user place, `[surface] lists` or a declaration of
   one of these kinds is refused by name, and the same text tracked is read.
+- A tracked layer of the manifest differing from `HEAD`, and one added to the
+  index and not in it, is refused by name at `bind`; a file under `registry/`
+  holding rows of these kinds at `HEAD` or in the working tree, an ignored file
+  and each file of an ignored directory among them, is refused where it differs,
+  and a file holding none on either side is not.
 - A session with no binding: `may-dispatch` refuses every class, and a write
   takes away every key the records hold and nothing else.
+- A bind that finds no role exits 0 with its one line and leaves no record; each
+  refusal of `bind` over a standing record leaves none, and `may-dispatch` then
+  answers as for a session with no binding.
+- The digest: over unchanged files a verb prints nothing; a changed description
+  changes the digest and prints nothing; a changed value prints the one line; a
+  changed list file changes the digest.
+- A seat row or a role row whose id is `formed` or `any` is refused by name; two
+  answers at one key, and an answer whose value none of the clashing classes
+  gives, are refused, each in the matrix for every value type.
+- The reads of git, with the variables of another repository set, give what
+  they give with none set, and `bind` run so binds the clone it is run in.
 
 ## The command surface
 
