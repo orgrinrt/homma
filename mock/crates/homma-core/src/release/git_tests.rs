@@ -225,3 +225,56 @@ fn a_status_path_with_a_space_or_a_byte_outside_ascii_reads_as_named() {
     m.sort();
     assert_eq!(m, vec!["moved d", "ä"]);
 }
+
+#[test]
+fn a_rename_in_either_column_names_where_it_came_from() {
+    let d = repo();
+    let p = d.path();
+    std::fs::write(p.join("b"), "a fair amount of text, so a rename is found\n").unwrap();
+    commit_paths(p, &["b"], "feat: second").unwrap();
+    // In the index.
+    git(p, &["mv", "a", "a2"]).unwrap();
+    // In the working tree only: moved by hand and its new name intended.
+    std::fs::rename(p.join("b"), p.join("b2")).unwrap();
+    git(p, &["add", "--intent-to-add", "b2"]).unwrap();
+    let entries = status_entries(p, &[]).unwrap();
+    let staged = entries
+        .iter()
+        .find(|e| e.path == "a2")
+        .unwrap_or_else(|| panic!("{entries:?}"));
+    assert_eq!(
+        (staged.xy.as_str(), staged.from.as_deref()),
+        ("R ", Some("a"))
+    );
+    let moved = entries
+        .iter()
+        .find(|e| e.path == "b2")
+        .unwrap_or_else(|| panic!("{entries:?}"));
+    assert_eq!(
+        (moved.xy.as_str(), moved.from.as_deref()),
+        (" R", Some("b"))
+    );
+    // Neither source is read as an entry of its own.
+    assert!(
+        !entries.iter().any(|e| e.path == "a" || e.path == "b"),
+        "{entries:?}"
+    );
+}
+
+#[test]
+fn the_common_dir_of_a_worktree_is_its_clone_s_and_tracked_reads_the_index() {
+    let d = repo();
+    let p = d.path();
+    let wt = p.join("wt");
+    git(p, &["worktree", "add", "--quiet", "--detach", "wt"]).unwrap();
+    assert_eq!(
+        common_dir(&wt).unwrap().canonicalize().unwrap(),
+        p.join(".git").canonicalize().unwrap()
+    );
+    std::fs::write(p.join("loose"), "x").unwrap();
+    std::fs::write(p.join("added"), "x").unwrap();
+    git(p, &["add", "added"]).unwrap();
+    assert_eq!(tracked(p, &["a", "added", "loose", "absent"]).unwrap(), [
+        "a", "added"
+    ]);
+}
