@@ -234,3 +234,91 @@ fn a_nested_line_shaped_like_a_bad_value_is_not_read() {
     let corpus = Personas::load(&d.join("agents")).unwrap();
     assert_eq!(corpus.personas[0].description, "Reviews.");
 }
+
+/// The rows of `classes`, read through the registry from a content repository
+/// holding only them.
+fn classes(classes: &str) -> homma_org::seats::Rows {
+    let root = dir();
+    fs::create_dir_all(root.join("registry")).unwrap();
+    fs::write(root.join("registry/classes.toml"), classes).unwrap();
+    homma_org::seats::load(&homma_org::seats::Content::new(&root, Vec::new())).unwrap()
+}
+
+fn persona(name: &str) -> String {
+    format!("---\nname: {name}\ndescription: Does {name}.\n---\n\nI am {{{{ name }}}}.\n")
+}
+
+fn class(id: &str, agent: Option<&str>) -> String {
+    let agent = agent
+        .map(|a| format!("agent = \"{a}\"\n"))
+        .unwrap_or_default();
+    format!("[[seat_class]]\nid = \"{id}\"\ndescription = \"A class.\"\n{agent}\n")
+}
+
+#[test]
+fn a_template_a_class_names_is_generated_once_and_one_no_class_names_is_reported() {
+    let d = dir();
+    for name in ["reviewer", "builder", "orphan"] {
+        author(&d, &format!("{name}.md.tmpl"), &persona(name));
+    }
+    let rows = classes(&format!(
+        "{}{}{}",
+        class("review", Some("reviewer")),
+        class("build", Some("builder")),
+        class("plain", None)
+    ));
+    let dst = d.join("generated");
+    let out = Personas::load(&d.join("agents"))
+        .unwrap()
+        .render(&rows, &dst)
+        .unwrap();
+    let mut written: Vec<String> = fs::read_dir(&dst)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    written.sort();
+    assert_eq!(written, ["builder.md", "reviewer.md"]);
+    assert_eq!(out.written.len(), 2);
+    assert_eq!(out.unnamed, ["orphan"]);
+    assert_eq!(
+        fs::read_to_string(dst.join("reviewer.md")).unwrap(),
+        "---\nname: reviewer\ndescription: Does reviewer.\n---\n\nI am reviewer.\n"
+    );
+}
+
+#[test]
+fn two_classes_naming_one_template_are_refused_and_nothing_is_written() {
+    let d = dir();
+    author(&d, "reviewer.md.tmpl", &persona("reviewer"));
+    let rows = classes(&format!(
+        "{}{}",
+        class("review", Some("reviewer")),
+        class("audit", Some("reviewer"))
+    ));
+    let dst = d.join("generated");
+    let err = Personas::load(&d.join("agents"))
+        .unwrap()
+        .render(&rows, &dst)
+        .unwrap_err();
+    let line = err.to_string();
+    assert!(
+        line.contains("`audit`") && line.contains("`review`") && line.contains("`reviewer`"),
+        "{line}"
+    );
+    assert!(matches!(err, AgentsError::Shared { .. }));
+    assert!(!dst.exists());
+}
+
+#[test]
+fn a_class_naming_a_template_that_is_not_authored_is_refused() {
+    let d = dir();
+    let rows = classes(&class("review", Some("reviewer")));
+    let err = Personas::load(&d.join("agents"))
+        .unwrap()
+        .render(&rows, &d.join("generated"))
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("`review`") && err.to_string().contains("`reviewer`"),
+        "{err}"
+    );
+}
