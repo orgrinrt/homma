@@ -63,6 +63,15 @@ pub fn check(
 ) -> Result<Vec<ComposedSeat>, Vec<Refusal>> {
     let wanted = |id: &str| only.is_empty() || only.iter().any(|o| o == id);
     let mut refused = classes(rows);
+    for name in only {
+        if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
+            refused.push(Refusal::new(format!(
+                "no seat row and no role row is `{name}`; the seats there are {}, and the roles {}",
+                listed(rows.seats.keys()),
+                listed(rows.roles.keys())
+            )));
+        }
+    }
     let mut seats = Vec::new();
     for seat in rows.seats.values().filter(|s| wanted(&s.id)) {
         let identity = match identity(ws, seat) {
@@ -282,6 +291,12 @@ fn one_role(rows: &Rows, role: &RoleRow) -> Result<Option<ComposedSeat>, Refusal
         },
         RoleTarget::Seat(_) => Ok(None),
     }
+}
+
+/// Ids ticked and joined by commas, or `none`.
+fn listed<'a>(ids: impl Iterator<Item = &'a String>) -> String {
+    let ids: Vec<String> = ids.map(|i| format!("`{i}`")).collect();
+    if ids.is_empty() { "none".to_string() } else { ids.join(", ") }
 }
 
 fn ticked(names: &[&str]) -> String {
