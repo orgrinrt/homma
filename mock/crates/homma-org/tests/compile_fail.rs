@@ -10,12 +10,14 @@
 //! and a `From` of a text, is a case here, so a later impl that opens one of
 //! them fails this test rather than passing every other. So are a class list
 //! made outside the load and a role target of a bare list, which could be
-//! empty.
+//! empty. So are a key's levels, a row's place, a row's id, a printed line and
+//! a writable key, each made from a text, by default or by a read of any text.
 
 #[test]
 fn a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks() {
     let t = trybuild::TestCases::new();
     t.pass("tests/compile_pass/the_check_makes_a_composed_seat.rs");
     t.pass("tests/compile_pass/the_load_gives_a_role_target_and_a_class_list.rs");
+    t.pass("tests/compile_pass/a_row_read_gives_the_names_a_line_is_built_from.rs");
     t.compile_fail("tests/compile_fail/*.rs");
 }
