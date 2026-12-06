@@ -173,3 +173,21 @@ fn an_ask_sweeps_its_cache_before_it_answers_even_a_refused_one() {
     );
     assert!(!c.dir().join("partials/old").exists());
 }
+
+/// Failing control: with the refusal taken out the empty text is written and read back as a hit.
+#[test]
+fn an_empty_answer_or_partial_is_refused_and_a_filled_one_is_kept() {
+    let (_t, c) = cache();
+    assert!(c.keep_answer("a", "").is_err());
+    assert!(c.keep_answer("b", " \n\t").is_err());
+    assert!(c.keep_partial("p", "\n").is_err());
+    assert_eq!(c.answer("a"), None);
+    assert_eq!(c.answer("b"), None);
+    assert_eq!(c.partial("p"), None);
+    assert!(!c.dir().join("answers").join("a").exists());
+    // The control: text with a line is kept and read back.
+    c.keep_answer("c", "- line 1: x").unwrap();
+    c.keep_partial("q", "- line 1: x").unwrap();
+    assert_eq!(c.answer("c").as_deref(), Some("- line 1: x"));
+    assert_eq!(c.partial("q").as_deref(), Some("- line 1: x"));
+}
