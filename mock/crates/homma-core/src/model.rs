@@ -85,7 +85,7 @@ impl ModelApi {
             .set("x-api-key", key)
             .set("anthropic-version", VERSION)
             .send_json(body);
-        match sent {
+        let result = match sent {
             Ok(resp) => text_of(&resp.into_string().unwrap_or_default()),
             Err(ureq::Error::Status(code, resp)) => {
                 Err(classify(code, &resp.into_string().unwrap_or_default()))
@@ -95,7 +95,8 @@ impl ModelApi {
                     "the API could not be reached: {t}"
                 )))
             },
-        }
+        };
+        result.map_err(|e| e.without(key))
     }
 }
 
@@ -177,8 +178,23 @@ fn one_line(text: &str) -> String {
 
 /// `text` with every occurrence of `key` taken out, an empty key leaving it as it is.
 #[must_use]
-pub fn scrub(text: &str, _key: &str) -> String {
-    text.to_string()
+pub fn scrub(text: &str, key: &str) -> String {
+    if key.is_empty() {
+        return text.to_string();
+    }
+    text.replace(key, "[key]")
+}
+
+impl ModelApiError {
+    /// The error with the key's text taken out of its reason.
+    #[must_use]
+    pub fn without(self, key: &str) -> Self {
+        match self {
+            Self::CreditsOut(s) => Self::CreditsOut(scrub(&s, key)),
+            Self::Unreachable(s) => Self::Unreachable(scrub(&s, key)),
+            Self::Fault(s) => Self::Fault(scrub(&s, key)),
+        }
+    }
 }
 
 #[cfg(test)]
