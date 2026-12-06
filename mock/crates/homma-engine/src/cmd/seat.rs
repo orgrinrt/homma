@@ -287,6 +287,17 @@ pub fn bind(
     option: Option<&str>,
 ) -> Result<Outcome> {
     let root = &cfg.workspace.path;
+    // A layer that fails to read is dropped whole, its role with it, so the
+    // role taken would hide the broken layer.
+    if !cfg.layer_errors.is_empty() {
+        let mut refused = vec![
+            "a layer of the config does not read, so the role a start takes is not known: fix \
+             it and bind again"
+                .to_string(),
+        ];
+        refused.extend(cfg.layer_errors.iter().cloned());
+        return Ok(say(&refused));
+    }
     let src = source(cfg, manifest)?;
     let refused = seats::overlay_check(&src.content, &src.untracked);
     if !refused.is_empty() {

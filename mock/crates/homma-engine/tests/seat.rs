@@ -291,6 +291,31 @@ fn a_row_file_differing_from_the_head_binds_nothing() {
 }
 
 #[test]
+fn an_overlay_holding_a_role_that_is_no_role_name_binds_nothing_and_names_the_layer() {
+    let d = content(None);
+    put(
+        d.path(),
+        "homma.toml",
+        &MANIFEST.replace("[session]\n", "[session]\nrole = \"review\"\n"),
+    );
+    run_git(d.path(), &["commit", "-q", "-am", "the manifest's role"]);
+    // The control: the manifest's role binds while no layer fails to read.
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    put(
+        d.path(),
+        "homma.local.toml",
+        "[session]\nrole = \"Coordinator\"\n",
+    );
+    let before = record(d.path());
+    let out = seat(d.path(), None, &["bind"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(text(&out).contains("homma.local.toml"), "{}", text(&out));
+    assert!(!text(&out).contains("bound the role"), "{}", text(&out));
+    // A refused bind writes nothing, as its other refusals do.
+    assert_eq!(record(d.path()), before);
+}
+
+#[test]
 fn a_tracked_layer_of_the_manifest_differing_from_the_head_binds_nothing() {
     let d = content(None);
     put(
