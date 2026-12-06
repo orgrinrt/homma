@@ -26,7 +26,7 @@ pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, kinds};
 pub use families::{AgentFacet, Dispatches, MainThread};
-pub use head::{Change, Status, head_check};
+pub use head::{Change, Status, head_check, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
 pub use rows::{ClassRow, RoleRow, Rows, SeatRow};

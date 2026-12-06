@@ -84,6 +84,62 @@ impl Status {
     }
 }
 
+/// Refuse each layer of the manifest named in `untracked`, the layers git does
+/// not track, that carries a hook row of the user place, `[surface] lists`, or
+/// a `[[registry.namespace]]` table declaring one of homma's kinds, one line a
+/// table. A layer that is not TOML is the manifest reader's to refuse.
+pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
+    let mut refused = Vec::new();
+    for (label, text) in content.layers() {
+        if !untracked.contains(label) {
+            continue;
+        }
+        let Ok(table) = text.parse::<toml::Table>() else {
+            continue;
+        };
+        let refuse = |what: &str| {
+            Refusal::new(format!(
+                "`{label}` is not tracked and carries {what}, which only a tracked layer may \
+                 carry, since a change of it is a guarded one"
+            ))
+        };
+        let user_hook = table
+            .get("hooks")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|events| {
+                events.values().any(|rows| {
+                    rows.as_array().is_some_and(|rows| {
+                        rows.iter()
+                            .any(|r| r.get("place").and_then(toml::Value::as_str) == Some("user"))
+                    })
+                })
+            });
+        if user_hook {
+            refused.push(refuse("a hook row of the user place"));
+        }
+        if table.get("surface").and_then(|s| s.get("lists")).is_some() {
+            refused.push(refuse("`[surface] lists`"));
+        }
+        let declared = table
+            .get("registry")
+            .and_then(|r| r.get("namespace"))
+            .and_then(toml::Value::as_array)
+            .map(|ns| {
+                ns.iter()
+                    .filter_map(|n| n.get("key").and_then(toml::Value::as_str))
+                    .filter(|k| super::fields::HOMMA_KINDS.contains(k))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        for kind in declared {
+            refused.push(refuse(&format!(
+                "a declaration of `{kind}`, one of homma's kinds"
+            )));
+        }
+    }
+    refused
+}
+
 /// Refuse every row file of homma's kinds under `registry/`, every list file
 /// of `lists`, and every tracked layer of the manifest that differs from
 /// `HEAD`, and every new file under `registry/`, one line each.
