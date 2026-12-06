@@ -298,6 +298,78 @@ mod through_the_config {
     }
 
     #[test]
+    fn a_clones_own_session_role_is_read_through_the_layers_over_the_manifests() {
+        let d = tempfile::tempdir().unwrap();
+        write(
+            d.path(),
+            "homma.toml",
+            &format!("{MANIFEST}[session]\nrole = \"helper\"\nrole_var = \"V\"\n"),
+        );
+        let cfg = load(d.path());
+        assert_eq!(
+            cfg.session.role.as_ref().map(|r| r.as_str()),
+            Some("helper")
+        );
+        write(
+            d.path(),
+            "homma.local.toml",
+            "[instance]\nwork = \"x\"\n[session]\nrole = \"coordinator\"\n",
+        );
+        let cfg = load(d.path());
+        assert_eq!(cfg.layer_errors, Vec::<String>::new());
+        assert_eq!(
+            cfg.session.role.as_ref().map(|r| r.as_str()),
+            Some("coordinator")
+        );
+        assert_eq!(cfg.session.role_var.as_deref(), Some("V"));
+        assert!(
+            crate::local::Local::parse(
+                "[instance]\nwork = \"x\"\n[session]\nrole = \"coordinator\"\n"
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn a_later_overlay_s_session_role_is_taken_over_an_earlier_one_s() {
+        let d = tempfile::tempdir().unwrap();
+        write(
+            d.path(),
+            "homma.toml",
+            &format!("layers = [\"homma.team.toml\", \"homma.local.toml\"]\n{MANIFEST}"),
+        );
+        write(d.path(), "homma.team.toml", "[session]\nrole = \"team\"\n");
+        let cfg = load(d.path());
+        assert_eq!(cfg.session.role.as_ref().map(|r| r.as_str()), Some("team"));
+        write(
+            d.path(),
+            "homma.local.toml",
+            "[instance]\nwork = \"x\"\n[session]\nrole = \"mine\"\n",
+        );
+        let cfg = load(d.path());
+        assert_eq!(cfg.session.role.as_ref().map(|r| r.as_str()), Some("mine"));
+    }
+
+    #[test]
+    fn a_session_key_other_than_role_in_an_overlay_is_refused_naming_the_file() {
+        let d = tempfile::tempdir().unwrap();
+        write(
+            d.path(),
+            "homma.toml",
+            &format!("layers = [\"homma.team.toml\"]\n{MANIFEST}"),
+        );
+        write(d.path(), "homma.team.toml", "[session]\nrole_var = \"V\"\n");
+        let cfg = load(d.path());
+        assert_eq!(cfg.layer_errors.len(), 1, "{:?}", cfg.layer_errors);
+        assert!(
+            cfg.layer_errors[0].contains("homma.team.toml"),
+            "{:?}",
+            cfg.layer_errors
+        );
+        assert_eq!(cfg.session.role_var, None);
+    }
+
+    #[test]
     fn a_layer_name_that_is_a_path_is_refused_when_the_manifest_loads() {
         let err =
             Config::parse(&format!("layers = [\"../homma.x.toml\"]\n{MANIFEST}")).unwrap_err();
