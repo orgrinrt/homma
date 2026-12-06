@@ -157,6 +157,107 @@ fn a_regular_file_where_the_memory_link_goes_is_refused_by_what_it_is() {
 }
 
 #[test]
+fn a_persona_of_an_identitys_name_is_refused() {
+    let (dir, cfg) = workspace();
+    let personas = dir.path().join(".shared/agents");
+    fs::create_dir_all(&personas).unwrap();
+    fs::write(
+        personas.join("chair.md.tmpl"),
+        "---\nname: chair\ndescription: A persona.\n---\n\nBody.\n",
+    )
+    .unwrap();
+    run(&cfg, &["render"])
+        .failure()
+        .stderr(predicate::str::contains(
+            "both an authored persona and an identity",
+        ));
+    support::bin()
+        .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains(
+            "both an authored persona and an identity",
+        ));
+}
+
+/// A class row whose agent facet is the persona `reviewer`.
+fn reviewer_class(root: &Path) {
+    fs::create_dir_all(root.join("registry")).unwrap();
+    fs::write(
+        root.join("registry/classes.toml"),
+        "[[seat_class]]\nid = \"reviewer\"\ndescription = \"Reads a diff.\"\nagent = \"reviewer\"\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn an_identitys_definition_is_not_reported_as_stray_by_the_agents_pass() {
+    let (dir, cfg) = workspace();
+    run(&cfg, &["render"]).success();
+    let personas = dir.path().join(".shared/agents");
+    fs::create_dir_all(&personas).unwrap();
+    fs::write(
+        personas.join("reviewer.md.tmpl"),
+        "---\nname: reviewer\ndescription: A reviewer.\n---\n\nBody.\n",
+    )
+    .unwrap();
+    reviewer_class(dir.path());
+    support::bin()
+        .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("authored nowhere").not());
+}
+
+#[test]
+fn an_unrelated_broken_character_does_not_stop_the_agents_pass() {
+    let (dir, cfg) = workspace();
+    // Frontmatter that never closes: broken, and not the personas' business.
+    let broken = dir.path().join(".shared/hands/broken");
+    fs::create_dir_all(&broken).unwrap();
+    fs::write(broken.join("character.md"), "---\nname: broken\nrole: x\n").unwrap();
+    let personas = dir.path().join(".shared/agents");
+    fs::create_dir_all(&personas).unwrap();
+    fs::write(
+        personas.join("reviewer.md.tmpl"),
+        "---\nname: reviewer\ndescription: A reviewer.\n---\n\nBody.\n",
+    )
+    .unwrap();
+    reviewer_class(dir.path());
+    support::bin()
+        .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
+        .assert()
+        .success();
+    assert!(dir.path().join(".claude/agents/reviewer.md").exists());
+    // And the command about identities still says what is wrong.
+    run(&cfg, &["render"])
+        .failure()
+        .stderr(predicate::str::contains("broken/character.md"));
+}
+
+#[test]
+fn a_persona_of_a_broken_identitys_name_is_still_refused() {
+    let (dir, cfg) = workspace();
+    let broken = dir.path().join(".shared/hands/reviewer");
+    fs::create_dir_all(&broken).unwrap();
+    fs::write(broken.join("character.md"), "---\nname: reviewer\n").unwrap();
+    let personas = dir.path().join(".shared/agents");
+    fs::create_dir_all(&personas).unwrap();
+    fs::write(
+        personas.join("reviewer.md.tmpl"),
+        "---\nname: reviewer\ndescription: A reviewer.\n---\n\nBody.\n",
+    )
+    .unwrap();
+    support::bin()
+        .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains(
+            "both an authored persona and an identity",
+        ));
+}
+
+#[test]
 fn launch_starts_the_session_as_the_agent_in_the_workspace() {
     let (dir, cfg) = workspace();
     let out = dir.path().join("seen");

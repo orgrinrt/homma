@@ -96,6 +96,8 @@ fn every_group_hands_an_unknown_verb_on_with_its_flags_and_the_global_options_gi
 fn a_group_s_own_verb_and_a_leaf_command_stay_the_built_ins() {
     for argv in [
         vec!["homma", "rules", "about", "x"],
+        vec!["homma", "rules", "render"],
+        vec!["homma", "agents", "render"],
         vec!["homma", "repo", "config", "check"],
         vec!["homma", "status"],
         vec!["homma", "tools", "check"],
