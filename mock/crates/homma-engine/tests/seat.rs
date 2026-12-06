@@ -14,6 +14,7 @@ mod support;
 use support::seats::{
     CLASSES,
     MANIFEST,
+    SEATS,
     VAR,
     content,
     one_line,
@@ -63,6 +64,40 @@ fn a_formed_seat_is_recorded_as_formed_with_the_role_s_classes() {
         2,
         "the role's classes: {r:?}"
     );
+}
+
+/// The record without its digest, which reads the bytes of the row files.
+fn without_digest(root: &std::path::Path) -> toml::Table {
+    let mut r: toml::Table = record(root).unwrap().parse().unwrap();
+    r.remove("digest");
+    r
+}
+
+#[test]
+fn a_reordered_list_of_a_role_s_classes_gives_the_same_composed_seat_and_record() {
+    let d = content(None);
+    assert!(
+        seat(d.path(), None, &["bind", "--role", "review"])
+            .status
+            .success()
+    );
+    let before = without_digest(d.path());
+    put(
+        d.path(),
+        "registry/seats.toml",
+        &SEATS.replace(
+            "classes = [\"reviewer\", \"plain\"]",
+            "classes = [\"plain\", \"reviewer\", \"plain\"]",
+        ),
+    );
+    run_git(d.path(), &["commit", "-q", "-am", "the classes reordered"]);
+    let out = seat(d.path(), None, &["bind", "--role", "review"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(without_digest(d.path()), before);
+    assert_eq!(before["classes"].as_array().unwrap(), &[
+        toml::Value::from("plain"),
+        toml::Value::from("reviewer")
+    ]);
 }
 
 #[test]

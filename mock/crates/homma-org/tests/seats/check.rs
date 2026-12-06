@@ -186,6 +186,21 @@ fn a_role_or_a_seat_of_no_shape_the_types_hold_is_refused_by_the_load() {
 }
 
 #[test]
+fn the_composed_seat_is_the_same_for_every_order_of_its_classes_and_a_repeat() {
+    let rows = |classes: &str| {
+        format!(
+            "[[seat]]\nid = \"duo\"\ndescription = \"Two.\"\nclasses = {classes}\n\n[[role]]\nid \
+             = \"duo_formed\"\ndescription = \"Forms two.\"\nclasses = {classes}\n"
+        )
+    };
+    let first = checked(&rows("[\"reviewer\", \"plain\"]")).unwrap();
+    for other in ["[\"plain\", \"reviewer\"]", "[\"reviewer\", \"plain\", \"reviewer\"]"] {
+        assert_eq!(checked(&rows(other)).unwrap(), first, "{other}");
+    }
+    assert_eq!(first[0].classes().as_slice(), ["plain", "reviewer"]);
+}
+
+#[test]
 fn a_role_whose_classes_clash_is_refused() {
     one_line(include_str!("../fixtures/seats/role_clash.toml"), &[
         "`mixed`",
