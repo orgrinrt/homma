@@ -396,15 +396,44 @@ fn a_generated_persona_whose_template_is_gone_is_named_and_left_alone() {
     fs::write(d.join("out/retired.md"), "an old persona\n").unwrap();
     fs::write(d.join("out/notes.txt"), "not a persona\n").unwrap();
     let corpus = Personas::load(&d.join("agents")).unwrap();
-    corpus
-        .render(&naming(&["reviewer"]), &d.join("out"))
-        .unwrap();
-    assert_eq!(corpus.unclaimed(&d.join("out")).unwrap(), vec![
+    let rows = naming(&["reviewer"]);
+    corpus.render(&rows, &d.join("out")).unwrap();
+    assert_eq!(corpus.unclaimed(&rows, &d.join("out")).unwrap(), vec![
         "retired".to_string()
     ]);
+    // A class still naming it does not claim it while its template is gone.
+    assert_eq!(
+        corpus
+            .unclaimed(&naming(&["reviewer", "retired"]), &d.join("out"))
+            .unwrap(),
+        vec!["retired".to_string()]
+    );
     assert_eq!(
         fs::read_to_string(d.join("out/retired.md")).unwrap(),
         "an old persona\n"
+    );
+}
+
+#[test]
+fn a_generated_persona_no_class_names_is_named_and_left_alone_though_its_template_stands() {
+    let d = dir();
+    author(&d, "reviewer.md.tmpl", REVIEWER);
+    author(
+        &d,
+        "planner.md.tmpl",
+        "---\nname: planner\ndescription: Plans.\n---\n\nbody\n",
+    );
+    fs::create_dir_all(d.join("out")).unwrap();
+    fs::write(d.join("out/planner.md"), "written before any class\n").unwrap();
+    let corpus = Personas::load(&d.join("agents")).unwrap();
+    let rows = naming(&["reviewer"]);
+    corpus.render(&rows, &d.join("out")).unwrap();
+    assert_eq!(corpus.unclaimed(&rows, &d.join("out")).unwrap(), vec![
+        "planner".to_string()
+    ]);
+    assert_eq!(
+        fs::read_to_string(d.join("out/planner.md")).unwrap(),
+        "written before any class\n"
     );
 }
 
@@ -434,7 +463,12 @@ fn an_absent_corpus_is_unreadable_and_an_empty_one_renders_nothing() {
     let out = corpus.render(&naming(&[]), &d.join("out")).unwrap();
     assert!(out.written.is_empty() && out.unnamed.is_empty());
     assert!(!d.join("out").exists());
-    assert!(corpus.unclaimed(&d.join("absent")).unwrap().is_empty());
+    assert!(
+        corpus
+            .unclaimed(&naming(&[]), &d.join("absent"))
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

@@ -339,12 +339,13 @@ impl Personas {
         Ok(done)
     }
 
-    /// Generated personas in `dst` whose template is gone.
+    /// Generated personas in `dst` that no class of `rows` names, or whose
+    /// template is gone: what the generation would not write now.
     ///
     /// Reported and never removed: on disk one is the same as a file somebody
     /// put there, and a persona left in the directory is offered to every
     /// session until somebody says so.
-    pub fn unclaimed(&self, dst: &Path) -> Result<Vec<String>, AgentsError> {
+    pub fn unclaimed(&self, rows: &Rows, dst: &Path) -> Result<Vec<String>, AgentsError> {
         if !dst.is_dir() {
             return Ok(Vec::new());
         }
@@ -367,7 +368,11 @@ impl Personas {
             else {
                 continue;
             };
-            if !self.personas.iter().any(|p| p.name == name) {
+            let named = rows
+                .classes()
+                .values()
+                .any(|c| c.agent.as_deref() == Some(name));
+            if !named || !self.personas.iter().any(|p| p.name == name) {
                 stray.push(name.to_string());
             }
         }
