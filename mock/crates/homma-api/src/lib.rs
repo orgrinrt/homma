@@ -12,6 +12,7 @@
 pub mod agent_hooks;
 pub mod agent_nudges;
 pub mod catalogue;
+pub mod composition;
 pub mod config;
 pub mod contained;
 pub mod denied;
@@ -50,6 +51,7 @@ pub use agent_nudges::{
     ends_turn,
 };
 pub use catalogue::{LeaseConfig, Office};
+pub use composition::{Answer, Family, Keyed, Union};
 pub use config::Workspace;
 pub use config::identity::{Identity, Role, Staffing};
 pub use config::paths::Paths;

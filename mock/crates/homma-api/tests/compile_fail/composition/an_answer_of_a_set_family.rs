@@ -21,6 +21,6 @@ impl Union for Lines {
 }
 
 /// What would lift a deny, if it compiled.
-fn lift(_answer: Answer<Lines>) {}
+fn lift(_answer: &Answer<Lines>) {}
 
 fn main() {}
