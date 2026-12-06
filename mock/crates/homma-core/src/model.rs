@@ -17,6 +17,9 @@ use crate::tls::Agent;
 /// How long one call may take, the connection and the answer together.
 pub const TIMEOUT: Duration = Duration::from_secs(300);
 
+/// How many characters of the API's words a reason keeps.
+pub const REASON: usize = 200;
+
 /// Why a call has no answer, by what the caller does about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModelApiError {
