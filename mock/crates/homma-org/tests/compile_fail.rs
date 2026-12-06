@@ -1,0 +1,18 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! Cases that must not compile, each beside a control that does.
+//!
+//! A composed seat is a value only the check makes. Each way of making one
+//! without it, a constructor called from outside, a `Default`, a `Deserialize`
+//! and a `From` of a text, is a case here, so a later impl that opens one of
+//! them fails this test rather than passing every other.
+
+#[test]
+fn a_composed_seat_is_made_only_by_the_check() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/the_check_makes_a_composed_seat.rs");
+    t.compile_fail("tests/compile_fail/*.rs");
+}

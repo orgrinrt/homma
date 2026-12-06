@@ -1762,6 +1762,7 @@ dependencies = [
  "serde",
  "tempfile",
  "toml 0.8.23",
+ "trybuild",
 ]
 
 [[package]]

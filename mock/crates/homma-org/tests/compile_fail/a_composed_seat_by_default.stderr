@@ -1,0 +1,5 @@
+error[E0277]: the trait bound `ComposedSeat: Default` is not satisfied
+ --> tests/compile_fail/a_composed_seat_by_default.rs:8:33
+  |
+8 |     let _forged: ComposedSeat = Default::default();
+  |                                 ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `ComposedSeat`

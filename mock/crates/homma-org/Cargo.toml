@@ -22,6 +22,8 @@ toml = "0.8"
 
 [dev-dependencies]
 tempfile = "3"
+# The cases that must not compile: a composed seat made anywhere but by the check.
+trybuild = "1"
 # For the seam test only. U-3.1's exit test says "a commit made in a
 # **provisioned** workspace", and `provision` was exercised against a fake while
 # the real `Git` was exercised directly, so the join between them was tested by
