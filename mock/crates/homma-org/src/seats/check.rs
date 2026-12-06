@@ -23,6 +23,7 @@ use super::compose::{KeyedRefusal, compose_keyed, compose_union};
 use super::composed::{ComposedSeat, SeatOf};
 use super::families::{AgentFacet, Dispatches, MainThread};
 use super::rows::{ClassRow, RoleRow, Rows, SeatRow};
+use crate::catalogue::{is_agent, resolve};
 
 /// One refusal of the check, printed as one line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,12 +60,18 @@ pub fn check(
     ws: &Workspace,
     only: &[String],
 ) -> Result<Vec<ComposedSeat>, Vec<Refusal>> {
-    let _ = ws;
     let wanted = |id: &str| only.is_empty() || only.iter().any(|o| o == id);
     let mut refused = classes(rows);
     let mut seats = Vec::new();
     for seat in rows.seats.values().filter(|s| wanted(&s.id)) {
-        match one_seat(rows, seat) {
+        let identity = match identity(ws, seat) {
+            Ok(i) => i,
+            Err(r) => {
+                refused.push(r);
+                continue;
+            },
+        };
+        match one_seat(rows, seat, identity) {
             Ok(s) => seats.push(s),
             Err(mut r) => refused.append(&mut r),
         }
@@ -107,8 +114,37 @@ fn classes(rows: &Rows) -> Vec<Refusal> {
     refused
 }
 
+/// The handle of the entry a seat's identity answers to, through `resolve`:
+/// none for a seat with no identity, refused where no entry answers it and
+/// where the entry is the king's, since a session is an agent.
+fn identity(ws: &Workspace, seat: &SeatRow) -> Result<Option<String>, Refusal> {
+    let Some(name) = &seat.identity else {
+        return Ok(None);
+    };
+    match resolve(ws, name) {
+        None => {
+            Err(Refusal::new(format!(
+                "the seat `{}` works under `{name}`, and no entry of the catalogue answers it",
+                seat.id
+            )))
+        },
+        Some(entry) if !is_agent(entry.role) => {
+            Err(Refusal::new(format!(
+                "the seat `{}` works under `{name}`, the king's, and a seat's identity is an \
+                 agent's",
+                seat.id
+            )))
+        },
+        Some(entry) => Ok(Some(entry.handle.clone())),
+    }
+}
+
 /// One seat row composed, or its lines.
-fn one_seat(rows: &Rows, seat: &SeatRow) -> Result<ComposedSeat, Vec<Refusal>> {
+fn one_seat(
+    rows: &Rows,
+    seat: &SeatRow,
+    identity: Option<String>,
+) -> Result<ComposedSeat, Vec<Refusal>> {
     if seat.classes.is_empty() {
         return Err(vec![Refusal::new(format!(
             "the seat `{}` holds no class, and a seat is given everything by its classes",
@@ -137,7 +173,7 @@ fn one_seat(rows: &Rows, seat: &SeatRow) -> Result<ComposedSeat, Vec<Refusal>> {
         rows,
         SeatOf::Seat(seat.id.clone()),
         &seat.classes,
-        seat.identity.clone(),
+        identity,
         &answer,
     )
     .map_err(|refused| {
