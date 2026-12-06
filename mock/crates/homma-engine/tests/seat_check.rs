@@ -96,3 +96,13 @@ fn check_of_a_named_seat_composes_that_seat_alone() {
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
     assert_eq!(text(&out), "");
 }
+
+#[test]
+fn check_of_a_name_no_seat_or_role_row_answers_is_refused_in_one_line() {
+    let out = check_with("", None, &["coord", "cord"]);
+    one_line(&out, &[
+        "no seat row and no role row is `cord`",
+        "`coord`",
+        "`coordinator`",
+    ]);
+}
