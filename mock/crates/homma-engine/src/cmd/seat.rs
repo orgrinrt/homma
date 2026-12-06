@@ -13,9 +13,8 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use homma_api::Workspace;
 use homma_api::session::RoleName;
 use homma_core::Config;
@@ -33,28 +32,6 @@ const RECORD: &str = "homma/seat.toml";
 pub(crate) struct Source {
     pub(crate) content: Content,
     untracked:          Vec<String>,
-}
-
-/// Run git at `root`, with a caller's `GIT_DIR` and `GIT_WORK_TREE` removed.
-fn git(root: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env("LC_ALL", "C")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .output()
-        .context("git did not start")?;
-    if !out.status.success() {
-        bail!(
-            "git {} at {}: {}",
-            args.join(" "),
-            root.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// The content repository with the manifest at `manifest` and every layer of
@@ -90,13 +67,10 @@ pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
     let root = &cfg.workspace.path;
     let content = content(cfg, manifest)?;
     let labels: Vec<&str> = content.layers().iter().map(|(l, _)| l.as_str()).collect();
-    let mut args = vec!["ls-files", "-z", "--"];
-    args.extend(&labels);
-    let listed = git(root, &args)?;
-    let tracked: BTreeSet<&str> = listed.split('\0').filter(|s| !s.is_empty()).collect();
+    let tracked = git::tracked(root, &labels)?;
     let untracked = labels
         .iter()
-        .filter(|l| !tracked.contains(*l))
+        .filter(|l| !tracked.iter().any(|t| t == *l))
         .map(|l| (*l).to_string())
         .collect();
     Ok(Source {
@@ -146,10 +120,7 @@ pub(crate) struct Record {
 
 /// Where the binding record of the clone at `root` lies.
 pub(crate) fn record_path(root: &Path) -> Result<PathBuf> {
-    let common = git(root, &["rev-parse", "--git-common-dir"])?;
-    let common = PathBuf::from(common.trim());
-    let common = if common.is_absolute() { common } else { root.join(common) };
-    Ok(common.join(RECORD))
+    Ok(git::common_dir(root)?.join(RECORD))
 }
 
 /// A digest of the bytes of every row file the rows were read from, each
