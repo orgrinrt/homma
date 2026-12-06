@@ -329,6 +329,72 @@ fn the_law_holds_for_a_keyed_family_over_every_value_type_and_a_set_with_denies(
     fixture_families!(matrix);
 }
 
+/// The word of the value type a sample of a keyed family is.
+trait TypeWord {
+    fn type_word(&self) -> &'static str;
+}
+
+impl TypeWord for String {
+    fn type_word(&self) -> &'static str {
+        "text"
+    }
+}
+
+impl TypeWord for homma_org::surface_keys::SurfaceValue {
+    fn type_word(&self) -> &'static str {
+        self.field()
+    }
+}
+
+/// Each family the source declares, with the value types its samples cover
+/// for a keyed one and whether it has a denying side for a set.
+macro_rules! declared {
+    ($( $shape:ident $name:ident { $($body:tt)* } )*) => {{
+        let mut out: Vec<(&'static str, Vec<&'static str>, bool)> = Vec::new();
+        $( out.push(declared_one!($shape $name { $($body)* })); )*
+        out
+    }};
+}
+
+macro_rules! declared_one {
+    (keyed $name:ident {
+        name: $n:expr,
+        key: $k:ty,
+        value: $v:ty,
+        samples: [$( ($key:expr, $a:expr, $b:expr $(,)?) ),* $(,)?] $(,)?
+    }) => {{
+        let mut words: Vec<&'static str> = Vec::new();
+        $( words.push(TypeWord::type_word(&$a)); words.push(TypeWord::type_word(&$b)); )*
+        words.sort();
+        words.dedup();
+        ($n, words, false)
+    }};
+    (set $name:ident {
+        name: $n:expr,
+        item: $i:ty,
+        denies: $d:expr,
+        samples: ($x:expr, $y:expr, $z:expr $(,)?) $(,)?
+    }) => {
+        ($n, Vec::new(), $d)
+    };
+}
+
+#[test]
+fn the_source_declares_the_surface_values_over_every_value_type_and_the_guarded_lists_with_denies()
+{
+    let declared = homma_org::seat_families!(declared);
+    let values = declared
+        .iter()
+        .find(|(n, ..)| *n == "surface values")
+        .unwrap_or_else(|| panic!("no family of the surface values: {declared:?}"));
+    assert_eq!(values.1, ["absent", "flag", "items", "number", "text"]);
+    let lists = declared
+        .iter()
+        .find(|(n, ..)| *n == "guarded lists")
+        .unwrap_or_else(|| panic!("no family of the guarded lists: {declared:?}"));
+    assert!(lists.2, "the guarded lists have a denying side");
+}
+
 #[test]
 fn an_answer_whose_value_no_class_gives_is_taken_with_no_class_it_came_from() {
     use homma_org::seats::{AgentFacet, MainThread};
