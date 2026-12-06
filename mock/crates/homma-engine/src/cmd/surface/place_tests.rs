@@ -30,14 +30,17 @@ const PLACES: &str = "places";
 const RUNS: usize = 20;
 
 /// The places of a fixture: the user settings under `dir/config` and the
-/// project's local settings under `dir/clone/.claude`.
-fn writer(dir: &Path) -> Writer {
+/// project's local settings under `dir/clone/.claude`, the clone's common git
+/// directory `dir/clone/.git`.
+pub(super) fn writer(dir: &Path) -> Writer {
     std::fs::create_dir_all(dir.join("config")).unwrap();
     std::fs::create_dir_all(dir.join("clone/.claude")).unwrap();
+    std::fs::create_dir_all(dir.join("clone/.git")).unwrap();
     let home = AbsPath::new(dir.join("home")).unwrap();
     Writer::new(
         &AbsPath::new(dir.join("config")).unwrap(),
         &AbsPath::new(dir.join("clone")).unwrap(),
+        &AbsPath::new(dir.join("clone/.git")).unwrap(),
         &Denied::under_home(&home),
     )
     .unwrap()
@@ -45,7 +48,7 @@ fn writer(dir: &Path) -> Writer {
 
 /// The keys `probe_<letter><n>` for every letter and run, each a setting of
 /// a number, laid out by the generator.
-fn laid(letters: &[char]) -> Vec<Laid> {
+pub(super) fn laid(letters: &[char]) -> Vec<Laid> {
     let d = tempfile::tempdir().unwrap();
     let mut rows = String::new();
     for l in letters {
@@ -71,7 +74,7 @@ fn laid(letters: &[char]) -> Vec<Laid> {
     .to_vec()
 }
 
-fn owned(laid: Vec<Laid>) -> Owned {
+pub(super) fn owned(laid: Vec<Laid>) -> Owned {
     Owned {
         laid,
         lists: Vec::new(),
@@ -79,7 +82,7 @@ fn owned(laid: Vec<Laid>) -> Owned {
     }
 }
 
-fn read(path: &Path) -> Value {
+pub(super) fn read(path: &Path) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

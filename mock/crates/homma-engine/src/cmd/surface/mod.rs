@@ -21,6 +21,8 @@ use crate::cmd::{Outcome, seat};
 mod place;
 #[cfg(test)]
 mod place_tests;
+#[cfg(test)]
+mod record_tests;
 
 /// What a verb prints, gathered and printed once in the format asked for.
 pub struct Printer {
