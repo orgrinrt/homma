@@ -14,6 +14,8 @@ use homma_org::seats::{self, Content};
 
 #[path = "seats/check.rs"]
 mod check;
+#[path = "seats/schema.rs"]
+mod schema;
 
 /// Write `text` at `rel` under `root`, making its directories.
 fn put(root: &Path, rel: &str, text: &str) {
