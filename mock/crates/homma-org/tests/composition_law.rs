@@ -9,7 +9,8 @@
 //!
 //! Each case runs over one, two and three classes in every order of a seat's
 //! classes and asserts the composed value, the classes it came from and
-//! whether an answer decided it.
+//! whether an answer decided it. A set family's case also runs over every order
+//! of the items one class allows and, with a denying side, of those it denies.
 
 use std::collections::BTreeMap;
 
@@ -188,8 +189,41 @@ fn set_matrix<F: Union>(x: F::Item, y: F::Item, z: F::Item) {
             denied:  BTreeMap::new(),
         });
     }
+    // 12. the items one class gives, in every order: the same seat.
+    let all = [x.clone(), y.clone(), z.clone()];
+    let permuted = |order: &[String]| -> Vec<F::Item> {
+        order
+            .iter()
+            .map(|c| all[c[1 ..].parse::<usize>().unwrap() - 1].clone())
+            .collect()
+    };
+    let one = names(&["c1"]);
+    for order in orders(3) {
+        let gives = BTreeMap::from([("c1", (permuted(&order), vec![]))]);
+        assert_eq!(set::<F>(&one, &gives), Items {
+            allowed: items(&[(&x, &["c1"]), (&y, &["c1"]), (&z, &["c1"])]),
+            denied:  BTreeMap::new(),
+        });
+    }
     if !F::DENIES {
         return;
+    }
+    // 12, denied: what one class allows and another denies, each in every
+    // order, under every order of the two classes.
+    for allow in orders(3) {
+        for deny in orders(3) {
+            let d = permuted(&deny);
+            let gives = BTreeMap::from([
+                ("c1", (permuted(&allow), vec![])),
+                ("c2", (vec![], d[.. 2].to_vec())),
+            ]);
+            for order in orders(2) {
+                assert_eq!(set::<F>(&order, &gives), Items {
+                    allowed: items(&[(&d[2], &["c1"])]),
+                    denied:  items(&[(&d[0], &["c2"]), (&d[1], &["c2"])]),
+                });
+            }
+        }
     }
     // 10. one allows an item, another denies it: not given, written as denied.
     let contested =
@@ -293,27 +327,6 @@ fn the_law_holds_for_every_family_the_source_declares() {
 #[test]
 fn the_law_holds_for_a_keyed_family_over_every_value_type_and_a_set_with_denies() {
     fixture_families!(matrix);
-}
-
-#[test]
-fn the_items_a_class_gives_compose_the_same_in_every_order() {
-    use homma_org::seats::Dispatches;
-    let items = ["builder", "reviewer", "auditor"].map(String::from);
-    let first = compose_union::<Dispatches>(&[("c1", &items[..], &[])]);
-    for order in orders(3) {
-        let permuted: Vec<String> = order
-            .iter()
-            .map(|c| items[c[1 ..].parse::<usize>().unwrap() - 1].clone())
-            .collect();
-        assert_eq!(
-            compose_union::<Dispatches>(&[("c1", &permuted[..], &[])]),
-            first,
-            "{permuted:?}"
-        );
-    }
-    assert_eq!(first.allowed.keys().collect::<Vec<_>>(), [
-        "auditor", "builder", "reviewer"
-    ]);
 }
 
 #[test]
