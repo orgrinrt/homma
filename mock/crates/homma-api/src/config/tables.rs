@@ -87,9 +87,9 @@ impl Default for SummaryConfig {
             enabled:     false,
             command:     "claude".to_string(),
             model:       "haiku".to_string(),
-            api_key_env: String::new(),
-            api_url:     String::new(),
-            api_model:   String::new(),
+            api_key_env: "ANTHROPIC_API_KEY".to_string(),
+            api_url:     "https://api.anthropic.com".to_string(),
+            api_model:   "claude-haiku-4-5".to_string(),
         }
     }
 }
