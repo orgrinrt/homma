@@ -251,25 +251,29 @@ can lift a deny; a compile-fail test holds it, failing with E0277 beside an answ
 of a keyed family that builds. The composed seat is built only by the check, its
 constructor not public, so nothing that takes one can be handed a seat that did
 not pass; a call of the constructor from another crate fails with E0624, beside
-the check's own value that builds. The families are declared by one list, from
+the check's own value that builds. It has no `Default`, no `Deserialize` and no
+`From` of anything, each held by a compile-fail test of its own, since any of
+them would be a second constructor and the first test would hold nothing. The families are declared by one list, from
 which their impls and the test of the law are generated.
 
 ## The surface's types
 
-What the surface of a seat may write and print is kept by types, each held by a
-compile-fail test that pins its error beside a control that builds.
+What the surface of a seat may write is kept by types, each one that a type
+holds held by a compile-fail test that pins its error beside a control that
+builds.
 
-- `Shown` is the line type of the one printer every surface verb and `homma seat`
-  print through. It is built from a key's levels, a place, a form, a number, a
-  flag, a count, a file and a line, and fixed words, and has no constructor taking
-  a text value or an item of a list: a call of one fails with E0599.
 - The places the generator reaches and the places a person writes are two types,
   and the place writer takes only the first: a person's place handed to it fails
   with E0308.
 - A key the writer may write is a `Writable`, built only by the guard; one built
-  by hand fails with E0451, its field private.
-- A stop miss is `Miss::Stop` carrying the place a person sets the key in; one
-  written without it fails with E0061.
+  by hand fails with E0451, its field private. It has no `Default`, no
+  `Deserialize` and no `From` of anything, each held by a compile-fail test.
+- A stop miss is `Miss::Stop` carrying the place a person sets the key in. No
+  type test holds it; the read of a row refuses `miss = stop` with no place in
+  `by_hand`.
+
+The printer's line type and the name types it takes are `homma-org`'s, beside
+the read of a row, which is the only code that builds a name.
 
 ## Matching an address
 
