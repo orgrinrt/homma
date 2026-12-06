@@ -19,7 +19,8 @@ use anyhow::{Context, Result, bail};
 use homma_api::Workspace;
 use homma_api::session::RoleName;
 use homma_core::Config;
-use homma_org::seats::{self, ComposedSeat, Content, RoleTarget, Rows, SeatOf, Status};
+use homma_core::release::git;
+use homma_org::seats::{self, ComposedSeat, Content, RoleTarget, Rows, SeatOf};
 use serde::{Deserialize, Serialize};
 
 use crate::cmd::Outcome;
@@ -102,6 +103,24 @@ pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
         content,
         untracked,
     })
+}
+
+/// The head check over the content repository, git read through its one
+/// reader in `homma-core`.
+fn head_check(content: &Content, lists: &[String]) -> Result<Vec<seats::Refusal>> {
+    let root = content.root();
+    let paths = seats::head_paths(content, lists);
+    let mut args = vec!["--untracked-files=all", "--ignored=matching", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let status = git::status_entries(root, &args)?;
+    Ok(seats::head_check(
+        content,
+        lists,
+        status
+            .iter()
+            .map(|e| (e.xy.as_str(), e.path.as_str(), e.from.as_deref())),
+        |path| git::show(root, "HEAD", path),
+    )?)
 }
 
 /// Print each refusal, one a line.
@@ -205,13 +224,7 @@ pub fn bind(
         Ok(rows) => rows,
         Err(refused) => return Ok(say(&refused)),
     };
-    let status = Status::parse(&git(root, &[
-        "status",
-        "--porcelain=v1",
-        "-z",
-        "--untracked-files=all",
-    ])?);
-    let refused = seats::head_check(&src.content, &rows, &status, &[]);
+    let refused = head_check(&src.content, &[])?;
     if !refused.is_empty() {
         return Ok(say(&refused));
     }

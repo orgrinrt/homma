@@ -457,10 +457,21 @@ pub fn modified(cwd: &Path) -> Result<Vec<String>, GitError> {
         .collect())
 }
 
-/// Each entry of `git status --porcelain -z` as its two status columns and
-/// its path, as named and never quoted; a rename's or copy's source, the
-/// field after it, is passed over.
-fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError> {
+/// One entry of `git status --porcelain -z`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusEntry {
+    /// The two status columns, the index's and the working tree's, as git
+    /// prints them, a space included.
+    pub xy:   String,
+    /// The path, as named and never quoted.
+    pub path: String,
+    /// Where a rename or a copy, in either column, came from.
+    pub from: Option<String>,
+}
+
+/// Each entry of `git status --porcelain -z` with `extra` after it, in the
+/// order git gives them.
+pub fn status_entries(cwd: &Path, extra: &[&str]) -> Result<Vec<StatusEntry>, GitError> {
     let mut args = vec!["status", "--porcelain", "-z"];
     args.extend_from_slice(extra);
     let out = git(cwd, &args)?.stdout;
@@ -471,12 +482,46 @@ fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError>
         let (Some(xy), Some(path)) = (field.get(.. 2), field.get(3 ..)) else {
             continue;
         };
-        if xy.contains(['R', 'C']) {
-            fields.next();
-        }
-        entries.push((xy.to_string(), path.to_string()));
+        let from = if xy.contains(['R', 'C']) { fields.next().map(str::to_string) } else { None };
+        entries.push(StatusEntry {
+            xy: xy.to_string(),
+            path: path.to_string(),
+            from,
+        });
     }
     Ok(entries)
+}
+
+/// Each entry of `git status --porcelain -z` as its two status columns and
+/// its path; a rename's or copy's source is passed over.
+fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError> {
+    Ok(status_entries(cwd, extra)?
+        .into_iter()
+        .map(|e| (e.xy, e.path))
+        .collect())
+}
+
+/// The common git directory of the clone at `cwd`, absolute, which a linked
+/// worktree shares with the clone it hangs off.
+pub fn common_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
+    Ok(trimmed(cwd, &[
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    ])?
+    .into())
+}
+
+/// Which of `paths` the index tracks.
+pub fn tracked(cwd: &Path, paths: &[&str]) -> Result<Vec<String>, GitError> {
+    let mut args = vec!["ls-files", "-z", "--"];
+    args.extend_from_slice(paths);
+    Ok(git(cwd, &args)?
+        .stdout
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect())
 }
 
 /// Every tracked path at `rev`.

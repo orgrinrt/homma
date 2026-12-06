@@ -5,32 +5,39 @@
 
 //! Where the rows came from: a start composes from the checked-out head only.
 //!
-//! The rows of homma's kinds under `registry/`, the list files and the tracked
-//! layers of the manifest are read from the working tree, so a binding refuses
-//! while any of them differs from `HEAD`: modified, staged, removed, or a new
-//! file under `registry/` that `HEAD` does not hold, each named.
+//! The rows of homma's kinds under `registry/`, the list files and the layers
+//! of the manifest are read from the working tree, so a binding refuses while
+//! any of them differs from `HEAD`, each named. A file under `registry/` is
+//! judged by what it holds: it is refused where it holds rows of homma's kinds
+//! in the head or in the working tree and the two differ, so a file of other
+//! kinds' rows, which change all day, is never in the way. A file git ignores
+//! is read by the registry all the same, and is refused where it holds such
+//! rows. A layer of the manifest is refused where it is tracked and differs
+//! from the head, or is added to the index and not in the head; one git does
+//! not track at all is the overlay check's.
 //!
-//! This crate reaches no git of its own: the caller runs `git status
-//! --porcelain=v1 -z --untracked-files=all` at the content repository's root
-//! and hands its text to [`Status::parse`].
-
-use std::collections::BTreeSet;
+//! This crate reaches no git of its own: the caller hands in git's status and
+//! the head's copy of a file, read through its one reader of git.
 
 use super::check::Refusal;
 use super::content::Content;
-use super::rows::Rows;
+use super::fields::HOMMA_KINDS;
 
 /// How a path differs from `HEAD`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Change {
+enum Change {
     /// Changed in the working tree and not staged.
     Modified,
     /// Changed and staged.
     Staged,
     /// Gone from the working tree or the index.
     Removed,
-    /// Not held by `HEAD`: untracked, or added to the index.
-    New,
+    /// Added to the index, and not in `HEAD`.
+    Added,
+    /// Not tracked, and not in `HEAD`.
+    Untracked,
+    /// Ignored by git, and read all the same.
+    Ignored,
 }
 
 impl Change {
@@ -39,47 +46,24 @@ impl Change {
             Self::Modified => "modified",
             Self::Staged => "staged",
             Self::Removed => "removed",
-            Self::New => "new and not in the head",
+            Self::Added => "added to the index and not in the head",
+            Self::Untracked => "new and not in the head",
+            Self::Ignored => "ignored by git and read all the same, and not in the head",
         }
     }
-}
 
-/// What the working tree holds that differs from `HEAD`, by path relative to
-/// the repository's root.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Status {
-    entries: Vec<(String, Change)>,
-}
-
-impl Status {
-    /// Read the text of `git status --porcelain=v1 -z --untracked-files=all`.
-    ///
-    /// A rename names its new path, which `HEAD` does not hold, and its old
-    /// one, which the working tree no longer does.
-    pub fn parse(porcelain: &str) -> Self {
-        let mut entries = Vec::new();
-        let mut fields = porcelain.split('\0').filter(|f| !f.is_empty());
-        while let Some(field) = fields.next() {
-            let (Some(xy), Some(path)) = (field.get(.. 2), field.get(3 ..)) else {
-                continue;
-            };
-            let (x, y) = (xy.as_bytes()[0], xy.as_bytes()[1]);
-            let change = match (x, y) {
-                (b'?', b'?') | (b'A', _) => Change::New,
-                (b'D', _) | (_, b'D') => Change::Removed,
-                (b'R' | b'C', _) => {
-                    if let Some(old) = fields.next() {
-                        entries.push((old.to_string(), Change::Removed));
-                    }
-                    Change::New
-                },
-                (b' ', _) => Change::Modified,
-                _ => Change::Staged,
-            };
-            entries.push((path.to_string(), change));
-        }
-        Self {
-            entries,
+    /// The change of one side of a status entry: the path itself, or where a
+    /// rename or a copy came from.
+    fn of(xy: &str) -> Self {
+        let b = xy.as_bytes();
+        let (x, y) = (b[0], b[1]);
+        match (x, y) {
+            (b'?', b'?') => Self::Untracked,
+            (b'!', b'!') => Self::Ignored,
+            (b'A', _) | (b'R' | b'C', _) | (_, b'R' | b'C') => Self::Added,
+            (b'D', _) | (_, b'D') => Self::Removed,
+            (b' ', _) => Self::Modified,
+            _ => Self::Staged,
         }
     }
 }
@@ -127,7 +111,7 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
             .map(|ns| {
                 ns.iter()
                     .filter_map(|n| n.get("key").and_then(toml::Value::as_str))
-                    .filter(|k| super::fields::HOMMA_KINDS.contains(k))
+                    .filter(|k| HOMMA_KINDS.contains(k))
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
@@ -140,39 +124,81 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
     refused
 }
 
-/// Refuse every row file of homma's kinds under `registry/`, every list file
-/// of `lists`, and every tracked layer of the manifest that differs from
-/// `HEAD`, and every new file under `registry/`, one line each.
-pub fn head_check(
+/// Whether `text` holds a row of one of homma's kinds. A text that is not
+/// TOML holds none; the registry's load refuses it where it is read.
+fn holds_rows(text: Option<&str>) -> bool {
+    text.and_then(|t| t.parse::<toml::Table>().ok())
+        .is_some_and(|t| HOMMA_KINDS.iter().any(|k| t.contains_key(*k)))
+}
+
+/// The paths the head check asks git's status of: `registry/`, the list files
+/// of `lists` and every layer of the manifest.
+pub fn head_paths(content: &Content, lists: &[String]) -> Vec<String> {
+    let mut paths = vec!["registry/".to_string()];
+    paths.extend(lists.iter().cloned());
+    paths.extend(content.layers().iter().map(|(l, _)| l.clone()));
+    paths
+}
+
+/// Refuse every file under `registry/` that holds rows of homma's kinds and
+/// differs from `HEAD`, every list file of `lists` and every layer of the
+/// manifest that differs from it, one line each.
+///
+/// `status` is git's status of [`head_paths`] with untracked and ignored
+/// files listed one by one: each entry's two columns, its path, and where a
+/// rename or a copy came from. `head` gives a path's text in `HEAD`, or none
+/// where `HEAD` does not hold it. This crate reaches no git of its own.
+pub fn head_check<'a, E>(
     content: &Content,
-    rows: &Rows,
-    status: &Status,
     lists: &[String],
-) -> Vec<Refusal> {
-    let row_files: BTreeSet<&str> = rows
-        .seats
-        .values()
-        .map(|r| r.file.as_str())
-        .chain(rows.classes.values().map(|r| r.file.as_str()))
-        .chain(rows.roles.values().map(|r| r.file.as_str()))
-        .collect();
-    let layers: BTreeSet<&str> = content.layers().iter().map(|(l, _)| l.as_str()).collect();
-    status
-        .entries
-        .iter()
-        .filter(|(path, change)| {
-            let under = path.starts_with("registry/");
-            row_files.contains(path.as_str())
-                || (under && matches!(change, Change::New | Change::Removed))
-                || lists.iter().any(|l| l == path)
-                || (layers.contains(path.as_str()) && *change != Change::New)
-        })
-        .map(|(path, change)| {
-            Refusal::new(format!(
-                "`{path}` is {} against the checked-out head, and a start composes from the head \
-                 only: commit it or put it back",
-                change.word()
-            ))
-        })
-        .collect()
+    status: impl IntoIterator<Item = (&'a str, &'a str, Option<&'a str>)>,
+    head: impl Fn(&str) -> Result<Option<String>, E>,
+) -> Result<Vec<Refusal>, E> {
+    let root = content.root();
+    let layers: Vec<&str> = content.layers().iter().map(|(l, _)| l.as_str()).collect();
+    let mut refused = Vec::new();
+    for (xy, path, from) in status {
+        let mut sides = vec![(path, Change::of(xy))];
+        if let Some(old) = from {
+            sides.push((old, Change::Removed));
+        }
+        for (path, change) in sides {
+            if refuses(root, path, change, lists, &layers, &head)? {
+                refused.push(Refusal::new(format!(
+                    "`{path}` is {} against the checked-out head, and a start composes from the \
+                     head only: commit it or put it back",
+                    change.word()
+                )));
+            }
+        }
+    }
+    Ok(refused)
+}
+
+/// Whether `path`, changed by `change`, keeps a start from composing.
+fn refuses<E>(
+    root: &std::path::Path,
+    path: &str,
+    change: Change,
+    lists: &[String],
+    layers: &[&str],
+    head: &impl Fn(&str) -> Result<Option<String>, E>,
+) -> Result<bool, E> {
+    if lists.iter().any(|l| l == path) {
+        return Ok(true);
+    }
+    if layers.contains(&path) {
+        return Ok(!matches!(change, Change::Untracked | Change::Ignored));
+    }
+    if !path.starts_with("registry/") {
+        return Ok(false);
+    }
+    let tree = || std::fs::read_to_string(root.join(path)).ok();
+    Ok(match change {
+        Change::Untracked | Change::Ignored | Change::Added => holds_rows(tree().as_deref()),
+        Change::Removed => holds_rows(head(path)?.as_deref()),
+        Change::Modified | Change::Staged => {
+            holds_rows(tree().as_deref()) || holds_rows(head(path)?.as_deref())
+        },
+    })
 }

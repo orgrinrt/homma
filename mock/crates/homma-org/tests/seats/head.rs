@@ -10,6 +10,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use homma_core::release::git as git_reader;
 use homma_org::seats::{self, Content};
 
 use super::{CLASSES, SEATS, put};
@@ -65,11 +66,22 @@ fn refused_with(root: &Path, layers: &[&str], lists: &[&str]) -> Vec<String> {
     }
     let content = Content::new(root, texts);
     let lists: Vec<String> = lists.iter().map(|l| (*l).to_string()).collect();
-    seats::head_check(&content, &lists)
-        .expect("git reads the repository")
-        .iter()
-        .map(|r| r.line().to_string())
-        .collect()
+    let paths = seats::head_paths(&content, &lists);
+    let mut args = vec!["--untracked-files=all", "--ignored=matching", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let status = git_reader::status_entries(root, &args).unwrap();
+    seats::head_check(
+        &content,
+        &lists,
+        status
+            .iter()
+            .map(|e| (e.xy.as_str(), e.path.as_str(), e.from.as_deref())),
+        |path| git_reader::show(root, "HEAD", path),
+    )
+    .expect("git reads the repository")
+    .iter()
+    .map(|r| r.line().to_string())
+    .collect()
 }
 
 fn refused(root: &Path) -> Vec<String> {
