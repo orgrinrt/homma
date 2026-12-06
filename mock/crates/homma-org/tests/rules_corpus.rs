@@ -264,10 +264,8 @@ fn a_session_bound_to_a_role_loads_the_cards_naming_it_and_those_naming_none() {
         "test-gate.md",
         "writing-style.md"
     ]);
-    let withheld: Vec<&str> = c
-        .withheld(&session(Some("coordinator")))
-        .map(|r| r.name.as_str())
-        .collect();
+    let coordinator = session(Some("coordinator"));
+    let withheld: Vec<&str> = c.withheld(&coordinator).map(|r| r.name.as_str()).collect();
     assert_eq!(withheld, ["helps"]);
     let _ = fs::remove_dir_all(&d);
 }

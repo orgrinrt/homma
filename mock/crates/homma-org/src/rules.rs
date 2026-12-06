@@ -16,10 +16,11 @@
 //! `.claude/rules/` and never edited by hand; what `about` and a fetch return
 //! is the whole file.
 
-use std::io;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use homma_api::rule::{self, MetaError, RuleMeta};
+use homma_api::session::Session;
 use serde::Serialize;
 
 use crate::surface::{self, Kind, Shape, TMPL_SUFFIX as RULE_SUFFIX};
@@ -81,6 +82,12 @@ pub enum CorpusError {
         path:   PathBuf,
         reason: String,
     },
+    /// A rule's `roles` names a role no role row answers.
+    UnknownRole {
+        path:  PathBuf,
+        role:  String,
+        known: Vec<String>,
+    },
 }
 
 impl std::fmt::Display for CorpusError {
@@ -106,8 +113,34 @@ impl std::fmt::Display for CorpusError {
                 path,
                 cause,
             } => write!(f, "{}: {cause}", path.display()),
+            Self::UnknownRole {
+                path,
+                role,
+                known,
+            } => {
+                let known: Vec<String> = known.iter().map(|k| format!("`{k}`")).collect();
+                write!(
+                    f,
+                    "{}: `roles` names `{role}`, and no role row is `{role}`; the roles there are: \
+                     {}",
+                    path.display(),
+                    if known.is_empty() { "none".to_string() } else { known.join(", ") }
+                )
+            },
         }
     }
+}
+
+/// Whether `session` loads a card of a rule declaring `meta`.
+///
+/// A session no start bound takes every role; a rule naming no role binds
+/// every role; a rule naming no place binds both.
+pub fn admits(session: &Session, meta: &RuleMeta) -> bool {
+    let role = match &session.role {
+        None => true,
+        Some(r) => meta.roles.is_empty() || meta.roles.contains(r),
+    };
+    role && meta.place.is_none_or(|p| p == session.place)
 }
 
 impl std::error::Error for CorpusError {}
@@ -213,6 +246,74 @@ impl Corpus {
             .collect();
         hits.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.name.cmp(&b.0.name)));
         hits
+    }
+
+    /// Refuses a rule or a principle whose `roles` names a role that is not
+    /// among `known`, the ids of the role rows there are.
+    pub fn check_roles(&self, known: &[&str]) -> Result<(), CorpusError> {
+        for r in self.cards() {
+            if let Some(role) = r
+                .meta
+                .roles
+                .iter()
+                .find(|role| !known.contains(&role.as_str()))
+            {
+                return Err(CorpusError::UnknownRole {
+                    path:  r.source.clone(),
+                    role:  role.to_string(),
+                    known: known.iter().map(|k| (*k).to_string()).collect(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Render every card `session` loads into `dst`, returning the paths
+    /// written.
+    ///
+    /// A card in `dst` that no authored rule claims is left alone and reported
+    /// by [`Self::unclaimed`]. A card of a rule the session does not load that
+    /// an earlier pass wrote, for another role, is removed: the rule claims it,
+    /// so it is the pass's own file, and the stale copy would be injected into
+    /// a session the rule is not for.
+    pub fn render_cards(&self, dst: &Path, session: &Session) -> Result<Vec<PathBuf>, CorpusError> {
+        fs::create_dir_all(dst).map_err(|cause| {
+            CorpusError::Write {
+                path: dst.to_path_buf(),
+                cause,
+            }
+        })?;
+        let mut written = Vec::with_capacity(self.rules.len() + self.principles.len());
+        for r in self.cards() {
+            let path = dst.join(format!("{}.md", r.name));
+            if !admits(session, &r.meta) {
+                match fs::remove_file(&path) {
+                    Ok(()) => {},
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {},
+                    Err(cause) => {
+                        return Err(CorpusError::Write {
+                            path,
+                            cause,
+                        });
+                    },
+                }
+                continue;
+            }
+            let body = self.card_text(r)?;
+            surface::write(&path, &body).map_err(|cause| {
+                CorpusError::Write {
+                    path: path.clone(),
+                    cause,
+                }
+            })?;
+            written.push(path);
+        }
+        Ok(written)
+    }
+
+    /// The rules and principles `session` does not load.
+    pub fn withheld<'a>(&'a self, session: &'a Session) -> impl Iterator<Item = &'a Rule> {
+        self.cards().filter(move |r| !admits(session, &r.meta))
     }
 
     /// The generated card of a rule, exactly as it is written to disk.
