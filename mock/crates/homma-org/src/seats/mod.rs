@@ -27,7 +27,7 @@ pub use check::{Refusal, check};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, kinds};
-pub use families::{AgentFacet, Dispatches, MainThread};
+pub use families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
 pub use fields::homma_kinds;
 pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;

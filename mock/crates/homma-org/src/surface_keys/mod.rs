@@ -17,7 +17,7 @@ pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use names::{KeyLevels, RowId, RowPlace};
 pub use shown::{Shown, Word};
-pub use value::SurfaceValue;
+pub use value::{ListItem, SurfaceValue};
 
 /// A `surface_key` row as the read gives it, past the checks that span its
 /// fields.

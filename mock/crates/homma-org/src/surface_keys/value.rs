@@ -52,6 +52,16 @@ impl SurfaceValue {
     }
 }
 
+/// One item of a guarded list: the guarded key it is given at, by its
+/// levels, and the item, a permission line among them.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ListItem {
+    /// The guarded key's levels.
+    pub key:  Vec<String>,
+    /// The item.
+    pub item: String,
+}
+
 impl fmt::Debug for SurfaceValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

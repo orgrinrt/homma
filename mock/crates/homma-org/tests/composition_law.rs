@@ -4,8 +4,9 @@
 //--------------------------------------------------------------------------------------------------
 
 //! The law of composition, generated from the one list of families the source
-//! declares and from a list of fixture families beside it: a keyed family over
-//! every value type a class can give, and a set family with a denying side.
+//! declares: among them the surface values, a keyed family over every value
+//! type a class can give, and the guarded lists, a set family with a denying
+//! side.
 //!
 //! Each case runs over one, two and three classes in every order of a seat's
 //! classes and asserts the composed value, the classes it came from and
@@ -280,53 +281,10 @@ macro_rules! matrix_one {
     };
 }
 
-/// A value of every type a class can give.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Val {
-    Text(String),
-    Number(i64),
-    Flag(bool),
-    Items(Vec<String>),
-    Absent,
-}
-
-/// The fixture families, one list for their impls and their matrix.
-macro_rules! fixture_families {
-    ($($then:tt)+) => {
-        $($then)+ ! {
-            keyed Values {
-                name: "values",
-                key: String,
-                value: Val,
-                samples: [
-                    ("model".to_string(), Val::Text("a".into()), Val::Text("b".into())),
-                    ("turns".to_string(), Val::Number(1), Val::Number(2)),
-                    ("quiet".to_string(), Val::Flag(true), Val::Flag(false)),
-                    ("tools".to_string(), Val::Items(vec!["x".into()]), Val::Items(vec!["y".into()])),
-                    ("gone".to_string(), Val::Absent, Val::Text("a".into())),
-                ],
-            }
-            set Lines {
-                name: "lines",
-                item: String,
-                denies: true,
-                samples: ("Bash(ls)".to_string(), "Read".to_string(), "Write".to_string()),
-            }
-        }
-    };
-}
-
-fixture_families!(homma_org::declare_families);
-
 #[test]
 fn the_law_holds_for_every_family_the_source_declares() {
-    use homma_org::seats::{AgentFacet, Dispatches};
+    use homma_org::seats::{AgentFacet, Dispatches, GuardedLists, SurfaceValues};
     homma_org::seat_families!(matrix);
-}
-
-#[test]
-fn the_law_holds_for_a_keyed_family_over_every_value_type_and_a_set_with_denies() {
-    fixture_families!(matrix);
 }
 
 /// The word of the value type a sample of a keyed family is.

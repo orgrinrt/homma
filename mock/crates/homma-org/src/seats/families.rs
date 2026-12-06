@@ -44,6 +44,63 @@ macro_rules! seat_families {
                     ::std::string::String::from("planner"),
                 ),
             }
+            keyed SurfaceValues {
+                name: "surface values",
+                key: ::std::string::String,
+                value: $crate::surface_keys::SurfaceValue,
+                samples: [
+                    (
+                        ::std::string::String::from("model"),
+                        $crate::surface_keys::SurfaceValue::Text("a".into()),
+                        $crate::surface_keys::SurfaceValue::Text("b".into()),
+                    ),
+                    (
+                        ::std::string::String::from("turns"),
+                        $crate::surface_keys::SurfaceValue::Number(1),
+                        $crate::surface_keys::SurfaceValue::Number(2),
+                    ),
+                    (
+                        ::std::string::String::from("quiet"),
+                        $crate::surface_keys::SurfaceValue::Flag(true),
+                        $crate::surface_keys::SurfaceValue::Flag(false),
+                    ),
+                    (
+                        ::std::string::String::from("servers"),
+                        $crate::surface_keys::SurfaceValue::Items {
+                            items: ::std::vec!["x".into()],
+                            item_field: ::std::option::Option::Some("name".into()),
+                        },
+                        $crate::surface_keys::SurfaceValue::Items {
+                            items: ::std::vec!["y".into()],
+                            item_field: ::std::option::Option::Some("name".into()),
+                        },
+                    ),
+                    (
+                        ::std::string::String::from("gone"),
+                        $crate::surface_keys::SurfaceValue::Absent,
+                        $crate::surface_keys::SurfaceValue::Number(1),
+                    ),
+                ],
+            }
+            set GuardedLists {
+                name: "guarded lists",
+                item: $crate::surface_keys::ListItem,
+                denies: true,
+                samples: (
+                    $crate::surface_keys::ListItem {
+                        key: ::std::vec!["permissions".into()],
+                        item: "Bash(ls)".into(),
+                    },
+                    $crate::surface_keys::ListItem {
+                        key: ::std::vec!["permissions".into()],
+                        item: "Read".into(),
+                    },
+                    $crate::surface_keys::ListItem {
+                        key: ::std::vec!["enabledPlugins".into()],
+                        item: "a@b".into(),
+                    },
+                ),
+            }
         }
     };
 }
