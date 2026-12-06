@@ -11,7 +11,7 @@ use std::fmt;
 
 /// A key's levels, one item a level of the path the host spells, or a
 /// variable's one name. Made only from a row's `key`.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct KeyLevels(Vec<String>);
 
 impl KeyLevels {
@@ -39,7 +39,7 @@ impl fmt::Display for KeyLevels {
 
 /// Where the registry read a row: its file under the content repository and
 /// its line. Made only by the read of a row.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct RowPlace {
     file: String,
     line: u32,
@@ -73,7 +73,7 @@ impl fmt::Display for RowPlace {
 
 /// A row's id: a seat's, a class's, a role's, a list's. Made only by the read
 /// of a row.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct RowId(String);
 
 impl RowId {

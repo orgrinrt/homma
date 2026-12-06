@@ -87,6 +87,37 @@ impl KeyRow {
     pub fn places(&self) -> Vec<KeyPlace> {
         read::places_of(self.form, &self.by_hand)
     }
+
+    /// Whether the generator writes the key at the places it reaches: a key
+    /// with no place a person writes, or the copy of a variable of
+    /// `env_dialog` that is no secret. An account setting is reached nowhere.
+    pub fn reached(&self) -> bool {
+        if self.form.reached().is_empty() || matches!(self.value, Some(SurfaceValue::Secret)) {
+            return false;
+        }
+        self.by_hand.is_empty()
+            || (self.form == Form::Variable && self.by_hand.contains(&ByHand::EnvDialog))
+    }
+
+    /// Every place the key is written at, each with its writer: true where
+    /// the generator writes it, false where a person does. Worked out from
+    /// `form` and `by_hand`, never stored.
+    pub fn writers(&self) -> Vec<(KeyPlace, bool)> {
+        let mut out: Vec<(KeyPlace, bool)> = self
+            .places()
+            .into_iter()
+            .map(|p| (p, matches!(p, KeyPlace::Reachable(_))))
+            .collect();
+        if self.reached() && !self.by_hand.is_empty() {
+            out.extend(
+                self.form
+                    .reached()
+                    .iter()
+                    .map(|r| (KeyPlace::Reachable(*r), true)),
+            );
+        }
+        out
+    }
 }
 
 /// A `surface_value` row: a value a class gives at a key, or a seat's answer.

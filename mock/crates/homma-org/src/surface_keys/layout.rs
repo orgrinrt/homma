@@ -16,9 +16,9 @@
 
 use std::collections::BTreeMap;
 
-use homma_api::surface_keys::{ByHand, Form, Reachable};
+use homma_api::surface_keys::{Form, Reachable};
 
-use super::{Guarded, KeyRow, RowId, Shown, SurfaceValue, Writable, refused_by};
+use super::{Guarded, RowId, Shown, SurfaceValue, Writable, refused_by};
 use crate::seats::Rows;
 
 /// What a place is given at a key's path.
@@ -106,7 +106,7 @@ pub fn layout(
         let Some(put) = value.and_then(|v| spelled(row.form(), v)) else {
             continue;
         };
-        if !reached(row) {
+        if !row.reached() {
             continue;
         }
         let path = match row.form() {
@@ -128,17 +128,6 @@ pub fn layout(
         user:    laid.clone(),
         project: laid,
     })
-}
-
-/// Whether the generator writes the row at the places it reaches: a row with
-/// no place a person writes, and the copy of a variable of `env_dialog`. An
-/// account setting is reached nowhere.
-fn reached(row: &KeyRow) -> bool {
-    if row.form().reached().is_empty() {
-        return false;
-    }
-    row.by_hand().is_empty()
-        || (row.form() == Form::Variable && row.by_hand().contains(&ByHand::EnvDialog))
 }
 
 /// What a place of a row of `form` is given for `value`: a variable's number

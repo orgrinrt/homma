@@ -212,8 +212,12 @@ pub enum Command {
     /// The surface of a seat: the host's settings and variables a seat is
     /// given, each a row, and the guarded keys no row may write.
     Surface {
+        /// How the lines are printed: as text, or as JSON serialised from the
+        /// same lines and nothing else.
+        #[arg(long, value_enum, global = true, default_value_t = LineFormat::Text)]
+        format: LineFormat,
         #[command(subcommand)]
-        op: SurfaceOp,
+        op:     SurfaceOp,
     },
 
     /// The release: a gate run on the pushing machine, its record and commit
@@ -825,6 +829,26 @@ pub enum SurfaceOp {
     /// Print the guarded list whole: the host version homma's list was taken
     /// at, then every entry, homma's and those `[surface] guarded` adds.
     Guarded {},
+    /// Print each row, or the row of one id, a line, with each place it lies
+    /// in under it, its writer and whether a probe saw it read there, and its
+    /// miss rule.
+    Show {
+        /// The id of the one row to print.
+        key: Option<String>,
+    },
+    /// Print every place of every row that a person writes, with the key and
+    /// the value where it is not text.
+    ByHand {},
+}
+
+/// How the printer's lines are printed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+#[clap(rename_all = "lowercase")]
+pub enum LineFormat {
+    /// One line of text each.
+    Text,
+    /// One JSON array of the lines.
+    Json,
 }
 
 /// `agents` subcommands.

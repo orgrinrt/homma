@@ -25,11 +25,32 @@ pub(crate) fn line(r: &Registry, content: &Content) -> String {
         said.push_str(&format!(", its field `{field}`"));
     }
     if let Some(place) = r.place() {
-        let file = std::path::Path::new(place.file());
-        let file = file.strip_prefix(content.root()).unwrap_or(file);
-        said.push_str(&format!(", at {}:{}", file.display(), place.line()));
+        let path = std::path::Path::new(place.file());
+        let file = path.strip_prefix(content.root()).unwrap_or(path);
+        let unread = matches!(r, Registry::Unreadable { .. });
+        match unread
+            .then(|| fault_at(&content.root().join(path)))
+            .flatten()
+        {
+            Some((line, column)) => {
+                said.push_str(&format!(", at {}:{line}:{column}", file.display()))
+            },
+            None => said.push_str(&format!(", at {}:{}", file.display(), place.line())),
+        }
     }
     said
+}
+
+/// The line and column of the first fault of a row file that does not parse,
+/// from the span the parser gives and never from its message, which can quote
+/// the file.
+fn fault_at(file: &std::path::Path) -> Option<(usize, usize)> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let at = toml::from_str::<toml::Table>(&text).err()?.span()?.start;
+    let before = text.get(.. at)?;
+    let line = before.matches('\n').count() + 1;
+    let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
+    Some((line, column))
 }
 
 /// The row's kind, its key and the field a refusal names, where it names them.

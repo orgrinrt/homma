@@ -11,10 +11,15 @@
 
 use std::fmt;
 
+use homma_api::surface_keys::{Form, KeyPlace};
+use serde::Serialize;
+
 use super::names::{KeyLevels, RowId, RowPlace};
+use super::value::SurfaceValue;
 
 /// The fixed words a line may carry in place of a value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Word {
     /// A value of text, never shown.
     Text,
@@ -50,11 +55,14 @@ impl Word {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 enum Part {
     Levels(KeyLevels),
     Place(RowPlace),
     Id(RowId),
+    KeyPlace(KeyPlace),
+    Form(Form),
     Number(i64),
     Flag(bool),
     Count(usize),
@@ -67,8 +75,9 @@ enum Part {
 }
 
 /// One printed line. Built from nothing that can hold a text value: it has no
-/// `Default`, no `Deserialize` and no `From` of a text.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `Default`, no `Deserialize` and no `From` of a text. It serialises as its
+/// parts, which is what `--format json` prints.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Shown(Vec<Part>);
 
 impl Shown {
@@ -93,6 +102,36 @@ impl Shown {
     #[must_use]
     pub fn id(self, id: &RowId) -> Self {
         self.with(Part::Id(id.clone()))
+    }
+
+    /// The line with a place of the five after what it holds.
+    #[must_use]
+    pub fn key_place(self, place: KeyPlace) -> Self {
+        self.with(Part::KeyPlace(place))
+    }
+
+    /// The line with a key's form after what it holds.
+    #[must_use]
+    pub fn form(self, form: Form) -> Self {
+        self.with(Part::Form(form))
+    }
+
+    /// The line with a surface value after what it holds: a number or a flag
+    /// as itself, and every other value by the word of its field, so no text
+    /// and no item reaches the line.
+    #[must_use]
+    pub fn value(self, value: &SurfaceValue) -> Self {
+        match value {
+            SurfaceValue::Number(n) => self.number(*n),
+            SurfaceValue::Flag(b) => self.flag(*b),
+            SurfaceValue::Text(_) => self.word(Word::Text),
+            SurfaceValue::Items {
+                ..
+            } => self.word(Word::Items),
+            SurfaceValue::Absent => self.word(Word::Absent),
+            SurfaceValue::Produced => self.word(Word::Produced),
+            SurfaceValue::Secret => self.word(Word::Secret),
+        }
     }
 
     /// The line with a number after what it holds.
@@ -157,6 +196,8 @@ impl fmt::Display for Shown {
                 Part::Levels(l) => write!(f, "{l}")?,
                 Part::Place(p) => write!(f, "{p}")?,
                 Part::Id(id) => write!(f, "{id}")?,
+                Part::KeyPlace(p) => f.write_str(p.as_str())?,
+                Part::Form(form) => f.write_str(form.as_str())?,
                 Part::Number(n) => write!(f, "{n}")?,
                 Part::Flag(b) => write!(f, "{b}")?,
                 Part::Count(n) => write!(f, "{n}")?,

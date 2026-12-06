@@ -628,12 +628,21 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             }
         },
         Command::Surface {
+            format,
             op,
         } => {
             let cfg = load_config(&cli)?;
-            match op {
-                SurfaceOp::Guarded {} => surface::guarded(&cfg),
-            }
+            let manifest = config_path(&cli);
+            let mut out = surface::Printer::new(*format);
+            let outcome = match op {
+                SurfaceOp::Guarded {} => surface::guarded(&cfg, &mut out),
+                SurfaceOp::Show {
+                    key,
+                } => surface::show(&cfg, &manifest, key.as_deref(), &mut out),
+                SurfaceOp::ByHand {} => surface::by_hand(&cfg, &manifest, &mut out),
+            };
+            out.print()?;
+            outcome
         },
         Command::Identity {
             op,

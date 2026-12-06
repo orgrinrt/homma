@@ -18,10 +18,12 @@ mod cli;
 mod cmd;
 mod files;
 mod output;
+mod panicked;
 #[cfg(test)]
 mod panicked_tests;
 
 fn main() -> ExitCode {
+    panicked::install();
     let outcome = match parse() {
         Parsed::Cli(cli) => {
             init_logging(cli.verbosity);
