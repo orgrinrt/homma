@@ -1,0 +1,20 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! Seats and classes: homma's kinds `seat`, `seat_class` and `role`, read
+//! through the registry from the content repository's `registry/`, checked,
+//! and composed by the law of what classes give.
+//!
+//! A seat is what a session runs on: its classes, the identity it works under
+//! where it has one, its answers. A class is what is given, and a sub-agent
+//! type. A role is what a session is started with, and names a seat or classes.
+
+mod check;
+mod composed;
+mod rows;
+
+pub use check::{Refusal, check};
+pub use composed::{ComposedSeat, SeatOf};
+pub use rows::{ClassRow, RoleRow, Rows, SeatRow};

@@ -1,0 +1,52 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The composed seat: what a seat's classes add up to, made by the check alone.
+//!
+//! **Its constructor is not public**, and it has no `Default`, no `Deserialize`
+//! and no `From` of anything, since each would be a second constructor no check
+//! ran for. Everything generated from a seat takes one, so nothing is generated
+//! from a seat that did not pass. It serialises, for the binding record.
+
+use serde::Serialize;
+
+/// Which seat a composed seat is: a seat row's, or one formed from a role's
+/// classes, which has no row of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SeatOf {
+    /// The seat row of this id.
+    Seat(String),
+    /// Formed from the classes the role of this id names.
+    Formed(String),
+}
+
+/// What a seat's classes add up to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ComposedSeat {
+    of:      SeatOf,
+    classes: Vec<String>,
+}
+
+impl ComposedSeat {
+    /// The seat as the check composes it. Not public: the check is the only
+    /// maker.
+    pub(crate) const fn new(of: SeatOf, classes: Vec<String>) -> Self {
+        Self {
+            of,
+            classes,
+        }
+    }
+
+    /// Which seat this is.
+    pub const fn of(&self) -> &SeatOf {
+        &self.of
+    }
+
+    /// The classes it was composed from, never empty.
+    pub fn classes(&self) -> &[String] {
+        &self.classes
+    }
+}
