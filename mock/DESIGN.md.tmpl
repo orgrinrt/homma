@@ -434,13 +434,19 @@ either could name another list file or carry a hook row of the user place with
 no commit.
 
 homma runs inside git hooks, the content repository's commit hook among them,
-where git sets the variables that name the hook's repository, and every read of
-git these verbs make names its repository by its directory. So homma's reader of
-git, through which the head check and the record's directory are read, clears
-every variable git names as local to a repository, the list `git rev-parse
+where git sets the variables that name the hook's repository and, for a commit,
+the index the commit is made from, which under `git commit -a`, `git commit
+<paths>` and `--only` is not the repository's own. Two kinds of read follow from
+it. A read of what the commit being made holds, the staged paths a commit hook's
+entries are matched against and the change `homma surface changes --check` lists
+for that commit, is a read of the hook's own repository and keeps the variables
+git handed the hook, so it reads the index the commit is made from. Every other
+read of git, the head check and the record's directory among them, names its
+repository by its directory, and homma's reader of git clears for it every
+variable git names as local to a repository, the list `git rev-parse
 --local-env-vars` prints with `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`
-among them, before each git it starts, and a read reaches the repository its
-caller names and no other.
+among them, before each git it starts, so it reaches the repository its caller
+names and no other and never reads a hook's index file.
 
 A session with no binding, one no start bound, has no seat. The rule corpus
 loads every role's cards for it; nothing is composed for it; `homma seat
@@ -677,7 +683,11 @@ Each law, and the test that holds it, over every member of its family:
   answers at one key, and an answer whose value none of the clashing classes
   gives, are refused, each in the matrix for every value type.
 - The reads of git, with the variables of another repository set, give what
-  they give with none set, and `bind` run so binds the clone it is run in.
+  they give with none set, and `bind` run so binds the clone it is run in; in a
+  commit hook of a commit made with `git commit -a` and with `git commit
+  <paths>`, the staged paths the hook's entries are matched against and the
+  change `changes --check` lists are read from the index the commit is made
+  from.
 
 ## The command surface
 
