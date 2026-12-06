@@ -200,3 +200,53 @@ fn a_row_file_differing_from_the_head_binds_nothing() {
     );
     assert!(record(d.path()).is_none());
 }
+
+#[test]
+fn a_tracked_layer_of_the_manifest_differing_from_the_head_binds_nothing() {
+    let d = content(None);
+    put(
+        d.path(),
+        "homma.toml",
+        &format!("{MANIFEST}\n# an edit not committed\n"),
+    );
+    let out = seat(d.path(), None, &["bind", "--role", "coordinator"]);
+    assert!(!out.status.success());
+    assert!(text(&out).contains("`homma.toml`"), "{}", text(&out));
+    assert!(record(d.path()).is_none());
+}
+
+#[test]
+fn a_commit_changing_a_class_the_bound_seat_holds_leaves_dispatch_answering_from_the_record() {
+    let d = content(Some("coordinator"));
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    let before = record(d.path());
+    put(
+        d.path(),
+        "registry/classes.toml",
+        &CLASSES.replace("dispatches = [\"reviewer\"]\n", ""),
+    );
+    run_git(d.path(), &[
+        "commit",
+        "-q",
+        "-am",
+        "the coordinator dispatches nothing",
+    ]);
+    let out = seat(d.path(), None, &["may-dispatch", "reviewer"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = text(&out);
+    assert!(
+        said.contains("the rows now compose this seat otherwise"),
+        "{said}"
+    );
+    assert_eq!(
+        said.lines()
+            .filter(|l| l.contains("compose this seat otherwise"))
+            .count(),
+        1
+    );
+    assert_eq!(
+        record(d.path()),
+        before,
+        "no verb but a bind writes the record"
+    );
+}
