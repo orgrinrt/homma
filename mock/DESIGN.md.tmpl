@@ -530,6 +530,7 @@ homma what       which tool, script, verb, skill or rule does a thing, found by 
 homma search     one question across the indexes of the content repository and the members
 homma summarise  a large text read by one isolated call of a small model, and its summary
 homma ask        a question answered over a command's output, with none of the output
+homma surface    the surface keys of a seat: written to every place homma reaches, checked at a start, listed
 ```
 
 `homma --version` prints the revision the engine was built from where its build
@@ -1651,6 +1652,12 @@ and swept before either is written, so one that does not parse leaves both as
 they were, and the local file is written first, so a failure between the two
 writes leaves a registration twice rather than nowhere.
 
+The local file is also a place of the surface keys, and it has one writer: the
+place writer of the section on the surface of a seat. The regen hands its
+registrations to it, and `homma surface` hands it the surface keys, so either
+verb writes the file under the place writer's lock and by its replacing write,
+and neither takes away what the other wrote.
+
 The host runs every hook registered for an event, in parallel, and runs a
 handler named twice only once. So the dispatcher git needs, one program at an
 event fanning out to many, is not needed here, and one registration per hook is
@@ -1690,6 +1697,19 @@ own. Without it the hook sees every call. homma writes a wrapper for each row
 beside the aggregated ones, carrying the same line, so the rows are kept and
 removed by the same rule, and a guard a workspace wants in every session is a
 line in the manifest rather than a hand edit to a generated file.
+
+A row may say `place`, `project` unless set. A row of `place = "user"` is
+registered in the user settings under `CLAUDE_CONFIG_DIR`, else `~/.claude`,
+for a hook a session must run whichever repository it opens in, since a session
+opened in a member never loads the workspace's local file. It is written by the
+same place writer, with no wrapper: its command is `run` made absolute under the
+workspace root, followed by the row's `args`, a list of text, each quoted for
+the shell, and the host's own fields of a handler the row gives under `handler`
+(`async`, `timeout`, `asyncRewake`, `rewakeSummary`) are carried onto it as
+they are. `repos` narrows nothing there and is refused on such a row, as `args`
+and `handler` are on a row of the project. A hook that is a line of shell today
+is a script of the content repository before it is a row, since a row runs a
+path. The rows with no `place` stay where they are and run as they did.
 
 The table is read from the same layers as the git hooks: the manifest, then
 each overlay file its `layers` key names, `homma.local.toml` where the key is
@@ -1755,6 +1775,187 @@ a notice already said in the session within the time to live is not said again.
 The tool leaves the hook's status, its stderr and any block or deny alone, and a
 workspace without it runs the hook as before. There is no key for it: the
 file's presence is the switch.
+
+## The surface of a seat
+
+A seat is given the host's settings and variables the content repository takes
+a position on, and each such key is one row of the kind `surface_key`, which
+homma ships in its own layer of kinds and the content repository's rows are
+written against. Every value a seat is given comes from those rows or from a key
+of the configuration; none lives in code, in a setup script or in a second
+file beside them.
+
+### The row
+
+A row names its key by `key`, a list of text, one item a level of the path the
+host spells (`attribution`, `sessionUrl`), and a variable by its one name. A
+list and not a dotted text, so a level holding a dot or an at sign is one level.
+`form` is `setting`, `variable` or `account`: a key of a settings file, a
+variable of a session's environment, a setting of the account on the vendor's
+site. The value is exactly one of `text`, `number` (an integer), `flag` (a
+boolean), `items` (a list of text, each wrapped in an object of the one field
+`item_field` names where the host takes a list of objects), `absent` (the key is
+taken out of every place the generator writes) and `produced` (the value is
+worked out by the program that owns it and handed in with `homma surface put`).
+The field the value is in is its type: no spelling stands for a type. A variable
+is written as text whatever field holds it, a number in decimal. The registry's
+types hold no fraction, so a key with a fractional value has no row yet.
+
+`by_hand` lists the places of the key only a person writes, of `setup_env`,
+`env_dialog` and `account`. `seen_read` lists the places a probe has seen a
+session read the key, and `seen_in` references the probe records that saw it;
+empty is a result, not shown read, and stops nothing. `miss` is `stop` or
+`report`. `own` marks a variable of the content repository's own, which the
+comparison with the vendor's published list passes over. `reason` says why the
+position is taken.
+
+Before anything is written, every row is checked with the rest: a row holding
+no value field or two, `item_field` without `items`, `miss = stop` with nothing
+in `by_hand`, or a place in `seen_read` the key does not lie in, is refused.
+
+### The five places
+
+- `user_settings`, the seat's `settings.json` under `CLAUDE_CONFIG_DIR`, else
+  `~/.claude`: a setting at its path, a variable in its `env`.
+- `project_settings`, the `.claude/settings.local.json` of the clone a session
+  opens in. The shared `.claude/settings.json` is not a place: it stays written
+  by hand, and a key a row names that is found there is a drift.
+- `setup_env`, the script field of the cloud environment.
+- `env_dialog`, the variables set in the cloud environment's dialog.
+- `account`, the account's settings.
+
+The generator reaches the first two for a setting or a variable and nothing for
+an account setting, and it writes every place it reaches. A place in `by_hand`
+is the person's. So the writer of each place of a row is worked out from `form`
+and `by_hand` and is printed with the row, never stored. A variable whose place
+is `env_dialog` is written by the generator into the `env` of both places it
+reaches too, as the copy a session lacking it falls back on, whether or not the
+host reads it there; that copy is the one write of the generator's into a key
+whose place is the person's.
+
+A key the generator reaches nowhere, an account setting or a key whose every
+place is the person's and whose form has no copy, is listed: `homma surface
+by-hand` prints every place of every row that is the person's, with the key and
+with the value where it is not text.
+
+### What is refused
+
+A row whose `key` begins with a guarded prefix is refused, and the run writes
+nothing at all. The prefixes are `[surface] guarded`, by default the keys of the
+host that grant, deny or register: `permissions`, `sandbox`, `hooks`,
+`disableAllHooks`, `allowManagedHooksOnly`, `autoMode`,
+`enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers`
+and `apiKeyHelper`. A workspace adds to them. One line a row refused, and the
+run exits `1`:
+
+```text
+refused <key> (<file>:<line>): it lies under <prefix>; an allow line for a verb or a change blessed by hand writes there, a surface row does not
+```
+
+Those keys are written by the same generator, from their own routes: the
+permission lists `[surface] permissions` names, each a file of the content
+repository that changes only on a blessing given by hand, merged as one list of
+allows and one of denies, sorted and without repeats; the allow lines made for
+verbs; and the hook rows of `place = "user"` of the section on the agent hooks.
+
+### What is printable
+
+A key's name is always printed. A value is printed where it is a number, a flag,
+`absent` or `produced`; a text is printed as `text` and a list as `items` and its
+count. `homma surface show [<key>]` prints a row a line and its places under it,
+each with its writer and whether a probe saw it read there, and the miss rule;
+`--format json` carries the same and no more. Nothing of homma's prints a text
+value of a row, in any verb or format.
+
+### The verb
+
+`homma surface write` loads the rows, refuses, and writes both places the
+generator reaches. `check` compares every row with every place it lies in and
+names the drifts and the misses. `show` and `by-hand` print. `put <key>` takes
+the value of a `produced` row as JSON of its field's type on standard input and
+writes it, and refuses any other row and every guarded key. `changes
+<rev>..<rev>` lists the change of the rows between two commits of the content
+repository, and `--check <file>` refuses a commit message that does not carry
+that list.
+
+### One writer a place
+
+Each settings file homma writes is written by one function, the place writer,
+and by nothing else of homma's: `surface write` and `surface put` write both
+places through it, and `agent regen` writes its registrations into the local
+file through it. A run of it takes an exclusive lock on the place's directory,
+so two writers wait and neither loses the other's keys; reads the file and
+refuses one that is not a JSON object by name, leaving it as it is; sets every
+key the call owns and leaves every other key as it was, the host's own writes
+among them; and writes only where the result differs, by the replacing write of
+a root: a new file beside the old, flushed, renamed over it with its mode, so a
+reader sees one file or the other and never half. A second run on the same rows
+renames nothing. The user settings file lies outside the workspace root, so it is
+written under a root over the host's config directory, contained as the
+workspace's is.
+
+### Twice equal, and equal to today
+
+A fixture seat written twice from the same rows holds the same bytes in each
+place after the second run as after the first, and the second renamed nothing.
+The rows of the present tables, the overlay and the present script's literals,
+with its hook rows of `place = "user"` and the two permission lists of the role
+that is given both, give a seat equal key by key to the user settings file the
+present script writes for that role, captured with a neutral root and a neutral
+git identity: both parsed, every leaf path of either present in the other with
+an equal value, each differing path printed.
+
+A value that differs by role is a value that differs by the seat's class. Until
+a value can, the generator is proven on a seat of one role and does not take a
+live seat from the present script: `effortLevel`, `model` and the second
+permission list are written for that role only today.
+
+### When a value changes
+
+`homma surface changes` lists every row whose value, places or miss rule differs
+between two commits: the key, what changed, the old and new value where they are
+not text, `text changed` where they are, and last the words of the blessing the
+values are written under, `[surface] blessing`. The content repository's commit
+hook runs `--check` on the message, so a commit changing a row without that list
+is refused with the list it owes. Where no blessing is configured every such
+commit is refused, naming the key to set.
+
+### At a start
+
+`homma surface check` runs at every start, after `write`. A drift is a key whose
+value at a place differs from its row: in a file the generator writes, in the
+session's environment for `env_dialog`, or found in the shared project file. One
+line each, the key, the place, `differs` or `missing`, and the value where it is
+not text. A miss is a key of a place in `by_hand` the session's environment
+lacks: a row of `miss = stop` stops the start, exit `2`, one line, `set <key> in
+<place>`; a row of `miss = report` prints its line and exits `0`. A place that
+cannot be read from a session, `account` and `setup_env`, is listed once as not
+checked. Filing a reported miss for later, once, is the start's, which reads
+`--format json`.
+
+### The tests that hold it
+
+Each runs over every member of its family, never a chosen few:
+
+- A place a generator writes holds every row's value, and a place that is the
+  person's is never written but as the copy a row declares: for each row and
+  each place the generator writes, the file holds the value; for each place in
+  `by_hand`, nothing of the row is in any file but the `env` copy of a variable.
+- Every value written into a seat's files is a row or a key of the
+  configuration: in a fixture with empty files, every leaf of every file written
+  traces to a row, a hook row, a permission list or an allow line.
+- The generator writes each row to every place it can reach, and the drift check
+  names exactly the keys where a place differs: for every key and every place,
+  change that one value, and the check names that key and that place and
+  nothing else.
+- A key whose miss stops a session stops it with one line naming what to set and
+  where, and one whose miss is reported does not stop and is reported once: for
+  every key of each miss value, remove it and start.
+- An allow line is generated only for a verb, every generated change is listed
+  in its commit with the words of its blessing, and a permission, sandbox or
+  hook-registration key that is no verb's is refused: a row is tried under each
+  guarded prefix, and a commit changing each field of a row is tried with and
+  without its list.
 
 ## A nudge
 

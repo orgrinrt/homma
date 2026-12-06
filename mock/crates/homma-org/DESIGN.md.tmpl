@@ -420,6 +420,37 @@ and **`surface::unclaimed`** lists what sits in the generated place and no sourc
 claims. The rules, the principles, the skills and the modes go through it, each a
 `Kind`; the personas' corpus has the same shape and moves onto it later.
 
+### The surface keys
+
+The kind `surface_key` is declared in a layer of kinds homma ships, a TOML text
+in the crate's own data, and read through upstream mockspace's registry crate
+the way every space's kinds are: homma hands its layer to the registry as the
+lowest layer of the content repository's space, under whatever the content
+repository declares, and implements the registry's environment over the content
+repository, its name, its declarations and its sources, the files `[surface]
+rows` names. The kind is homma's and not upstream's, since a mockspace has no
+seat; the rows are the content repository's.
+
+The checks that span a row's fields run here, once over the whole set, after
+the registry's own: one value field and only one, `item_field` only beside
+`items`, `miss = stop` only with a place in `by_hand`, `seen_read` only within
+the places the key lies in, and no key under a prefix of `[surface] guarded`.
+Each refusal names the row's file and line, and a set with any refusal gives no
+layout.
+
+The layout of a write is a function from the rows to the keys each place is
+given, and it reads and writes nothing: for each row the places the generator
+reaches by its form, the key's path in each (a setting at its levels, a
+variable under `env`), and the value as the place spells it, a variable's as
+text; an `absent` row as a key to take out; a `produced` row only once its value
+has been handed in. The engine's place writer takes a layout and writes it, so
+the matrix of every row times every place is tested here without a file.
+
+The printer gives a row's key, form, the field its value is in, the value where
+it is a number, a flag, `absent` or `produced`, each place with its writer and
+whether a probe saw it read there, and the miss rule. It has no path by which a
+text value or an item of a list reaches its output.
+
 ## The identity index
 
 `homma identity index` writes every agent address of the catalogue, its handle
