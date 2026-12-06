@@ -1,0 +1,305 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The law of composition, generated from the one list of families the source
+//! declares and from a list of fixture families beside it: a keyed family over
+//! every value type a class can give, and a set family with a denying side.
+//!
+//! Each case runs over one, two and three classes in every order of a seat's
+//! classes and asserts the composed value, the classes it came from and
+//! whether an answer decided it.
+
+use std::collections::BTreeMap;
+
+use homma_org::seats::composition::{Answer, Keyed, Union};
+use homma_org::seats::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
+
+/// Every order of `n` classes, `c1` to `cn`.
+fn orders(n: usize) -> Vec<Vec<String>> {
+    fn go(left: Vec<String>, done: Vec<String>, out: &mut Vec<Vec<String>>) {
+        if left.is_empty() {
+            out.push(done);
+            return;
+        }
+        for i in 0 .. left.len() {
+            let mut l = left.clone();
+            let picked = l.remove(i);
+            let mut d = done.clone();
+            d.push(picked);
+            go(l, d, out);
+        }
+    }
+    let mut out = Vec::new();
+    go(
+        (1 ..= n).map(|i| format!("c{i}")).collect(),
+        Vec::new(),
+        &mut out,
+    );
+    out
+}
+
+fn names(n: &[&str]) -> Vec<String> {
+    n.iter().map(|s| (*s).to_string()).collect()
+}
+
+/// A keyed family's composition of `gives`, a class and its one value at
+/// `key` or none, in the order `order` lists the classes.
+fn keyed<F: Keyed>(
+    order: &[String],
+    gives: &BTreeMap<&str, Option<F::Value>>,
+    key: &F::Key,
+    answers: &[Answer<F>],
+) -> Result<BTreeMap<F::Key, Given<F::Value>>, Vec<KeyedRefusal<F::Key, F::Value>>> {
+    let gifts: Vec<(String, Vec<(F::Key, F::Value)>)> = order
+        .iter()
+        .map(|c| {
+            let v = gives[c.as_str()].clone();
+            (c.clone(), v.into_iter().map(|v| (key.clone(), v)).collect())
+        })
+        .collect();
+    let borrowed: Vec<(&str, &[(F::Key, F::Value)])> = gifts
+        .iter()
+        .map(|(c, g)| (c.as_str(), g.as_slice()))
+        .collect();
+    compose_keyed::<F>(&borrowed, answers)
+}
+
+fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value) {
+    assert_ne!(a, b, "a sample pair differs");
+    let given = |value: &F::Value, from: &[&str], answered| {
+        BTreeMap::from([(key.clone(), Given {
+            value: value.clone(),
+            from: names(from),
+            answered,
+        })])
+    };
+    let answer = |v: &F::Value| vec![Answer::<F>::new(key.clone(), v.clone())];
+
+    // 1. one class gives a value: the seat gets it.
+    let one = BTreeMap::from([("c1", Some(a.clone()))]);
+    for order in orders(1) {
+        assert_eq!(
+            keyed::<F>(&order, &one, &key, &[]),
+            Ok(given(&a, &["c1"], false))
+        );
+    }
+    // 2. two give the same value: the seat gets it, nothing refused.
+    let same = BTreeMap::from([("c1", Some(a.clone())), ("c2", Some(a.clone()))]);
+    // 3. and 4. two give different values, with the seat's answer and without.
+    let differ = BTreeMap::from([("c1", Some(a.clone())), ("c2", Some(b.clone()))]);
+    let clash = |gifts: &[(&str, &F::Value)]| {
+        Err(vec![KeyedRefusal::Clash {
+            key:   key.clone(),
+            gifts: gifts
+                .iter()
+                .map(|(c, v)| ((*c).to_string(), (*v).clone()))
+                .collect(),
+        }])
+    };
+    let nothing = || {
+        Err(vec![KeyedRefusal::AnswerToNothing {
+            key: key.clone(),
+        }])
+    };
+    for order in orders(2) {
+        assert_eq!(
+            keyed::<F>(&order, &same, &key, &[]),
+            Ok(given(&a, &["c1", "c2"], false))
+        );
+        assert_eq!(
+            keyed::<F>(&order, &differ, &key, &answer(&b)),
+            Ok(given(&b, &["c2"], true))
+        );
+        assert_eq!(
+            keyed::<F>(&order, &differ, &key, &[]),
+            clash(&[("c1", &a), ("c2", &b)])
+        );
+        // 6. an answer where the classes agree is an answer to nothing.
+        assert_eq!(keyed::<F>(&order, &same, &key, &answer(&a)), nothing());
+        // 7. a role naming the classes of 4 has no answers, and is refused.
+        assert!(keyed::<F>(&order, &differ, &key, &[]).is_err());
+    }
+    // 5. three, two agreeing and one not: as 3 and 4.
+    let three =
+        BTreeMap::from([("c1", Some(a.clone())), ("c2", Some(a.clone())), ("c3", Some(b.clone()))]);
+    // 6. and an answer where no class gives the key.
+    let none = BTreeMap::from([("c1", None), ("c2", None), ("c3", None)]);
+    for order in orders(3) {
+        assert_eq!(
+            keyed::<F>(&order, &three, &key, &answer(&a)),
+            Ok(given(&a, &["c1", "c2"], true))
+        );
+        assert_eq!(
+            keyed::<F>(&order, &three, &key, &[]),
+            clash(&[("c1", &a), ("c2", &a), ("c3", &b)])
+        );
+        assert_eq!(keyed::<F>(&order, &none, &key, &answer(&a)), nothing());
+        assert_eq!(keyed::<F>(&order, &none, &key, &[]), Ok(BTreeMap::new()));
+    }
+}
+
+/// A set family's composition of `gives`, a class with what it allows and what
+/// it denies, in the order `order` lists the classes.
+fn set<F: Union>(
+    order: &[String],
+    gives: &BTreeMap<&str, (Vec<F::Item>, Vec<F::Item>)>,
+) -> Items<F::Item> {
+    let borrowed: Vec<(&str, &[F::Item], &[F::Item])> = order
+        .iter()
+        .map(|c| {
+            let (allow, deny) = &gives[c.as_str()];
+            (c.as_str(), allow.as_slice(), deny.as_slice())
+        })
+        .collect();
+    compose_union::<F>(&borrowed)
+}
+
+fn set_matrix<F: Union>(x: F::Item, y: F::Item, z: F::Item) {
+    let items = |pairs: &[(&F::Item, &[&str])]| -> BTreeMap<F::Item, Vec<String>> {
+        pairs
+            .iter()
+            .map(|(i, from)| ((*i).clone(), names(from)))
+            .collect()
+    };
+    // 8. disjoint items: the seat gets both.
+    let disjoint =
+        BTreeMap::from([("c1", (vec![x.clone()], vec![])), ("c2", (vec![y.clone()], vec![]))]);
+    // 9. one item from two classes: once.
+    let shared =
+        BTreeMap::from([("c1", (vec![x.clone()], vec![])), ("c2", (vec![x.clone()], vec![]))]);
+    for order in orders(2) {
+        assert_eq!(set::<F>(&order, &disjoint), Items {
+            allowed: items(&[(&x, &["c1"]), (&y, &["c2"])]),
+            denied:  BTreeMap::new(),
+        });
+        assert_eq!(set::<F>(&order, &shared), Items {
+            allowed: items(&[(&x, &["c1", "c2"])]),
+            denied:  BTreeMap::new(),
+        });
+    }
+    let three = BTreeMap::from([
+        ("c1", (vec![x.clone(), y.clone()], vec![])),
+        ("c2", (vec![y.clone()], vec![])),
+        ("c3", (vec![z.clone()], vec![])),
+    ]);
+    for order in orders(3) {
+        assert_eq!(set::<F>(&order, &three), Items {
+            allowed: items(&[(&x, &["c1"]), (&y, &["c1", "c2"]), (&z, &["c3"])]),
+            denied:  BTreeMap::new(),
+        });
+    }
+    if !F::DENIES {
+        return;
+    }
+    // 10. one allows an item, another denies it: not given, written as denied.
+    let contested =
+        BTreeMap::from([("c1", (vec![x.clone()], vec![])), ("c2", (vec![], vec![x.clone()]))]);
+    // 11. denied and allowed by none: not given, written as denied.
+    let denied =
+        BTreeMap::from([("c1", (vec![y.clone()], vec![])), ("c2", (vec![], vec![z.clone()]))]);
+    for order in orders(2) {
+        assert_eq!(set::<F>(&order, &contested), Items {
+            allowed: BTreeMap::new(),
+            denied:  items(&[(&x, &["c2"])]),
+        });
+        assert_eq!(set::<F>(&order, &denied), Items {
+            allowed: items(&[(&y, &["c1"])]),
+            denied:  items(&[(&z, &["c2"])]),
+        });
+    }
+    let mixed = BTreeMap::from([
+        ("c1", (vec![x.clone(), y.clone()], vec![])),
+        ("c2", (vec![y.clone()], vec![z.clone()])),
+        ("c3", (vec![], vec![x.clone()])),
+    ]);
+    for order in orders(3) {
+        assert_eq!(set::<F>(&order, &mixed), Items {
+            allowed: items(&[(&y, &["c1", "c2"])]),
+            denied:  items(&[(&x, &["c3"]), (&z, &["c2"])]),
+        });
+    }
+}
+
+/// Runs the matrix of each family a list declares, by its shape.
+macro_rules! matrix {
+    ($( $shape:ident $name:ident { $($body:tt)* } )*) => {
+        $( matrix_one!($shape $name { $($body)* }); )*
+    };
+}
+
+macro_rules! matrix_one {
+    (keyed $name:ident {
+        name: $n:expr,
+        key: $k:ty,
+        value: $v:ty,
+        samples: [$( ($key:expr, $a:expr, $b:expr) ),* $(,)?] $(,)?
+    }) => {
+        $( keyed_matrix::<$name>($key, $a, $b); )*
+    };
+    (set $name:ident {
+        name: $n:expr,
+        item: $i:ty,
+        denies: $d:expr,
+        samples: ($x:expr, $y:expr, $z:expr) $(,)?
+    }) => {
+        set_matrix::<$name>($x, $y, $z);
+    };
+}
+
+/// A value of every type a class can give.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Val {
+    Text(String),
+    Number(i64),
+    Flag(bool),
+    Items(Vec<String>),
+    Absent,
+}
+
+/// The fixture families, one list for their impls and their matrix.
+macro_rules! fixture_families {
+    ($($then:tt)+) => {
+        $($then)+ ! {
+            keyed Values {
+                name: "values",
+                key: String,
+                value: Val,
+                samples: [
+                    ("model".to_string(), Val::Text("a".into()), Val::Text("b".into())),
+                    ("turns".to_string(), Val::Number(1), Val::Number(2)),
+                    ("quiet".to_string(), Val::Flag(true), Val::Flag(false)),
+                    ("tools".to_string(), Val::Items(vec!["x".into()]), Val::Items(vec!["y".into()])),
+                    ("gone".to_string(), Val::Absent, Val::Text("a".into())),
+                ],
+            }
+            set Lines {
+                name: "lines",
+                item: String,
+                denies: true,
+                samples: ("Bash(ls)".to_string(), "Read".to_string(), "Write".to_string()),
+            }
+        }
+    };
+}
+
+fixture_families!(homma_org::declare_families);
+
+#[test]
+fn the_law_holds_for_every_family_the_source_declares() {
+    use homma_org::seats::{AgentFacet, Dispatches, MainThread};
+    let _ = MainThread;
+    homma_org::seat_families!(matrix);
+    // The list holds the agent facet and `dispatches`, and nothing is left out.
+    assert_eq!(
+        <AgentFacet as homma_org::seats::composition::Family>::NAME,
+        "agent facet"
+    );
+    assert!(!<Dispatches as Union>::DENIES);
+}
+
+#[test]
+fn the_law_holds_for_a_keyed_family_over_every_value_type_and_a_set_with_denies() {
+    fixture_families!(matrix);
+}
