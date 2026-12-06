@@ -116,6 +116,9 @@ fn read(path: &Path) -> Option<String> {
 }
 
 fn write(dir: &Path, key: &str, text: &str) -> Result<(), String> {
+    if text.trim().is_empty() {
+        return Err("an empty answer is never kept".to_string());
+    }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     // Written beside and renamed over, so a reader never meets half a file.
     let tmp = dir.join(format!(".{key}.{}", std::process::id()));
