@@ -238,18 +238,9 @@ pub fn bind(
             if there.is_empty() { "none".to_string() } else { there.join(", ") }
         )]));
     };
-    let mut only = vec![row.id.clone()];
-    only.extend(row.seat.clone());
-    let wanted = match &row.seat {
-        Some(s) => SeatOf::Seat(s.clone()),
-        None => SeatOf::Formed(row.id.clone()),
-    };
-    let composed = match seats::check(&rows, ws, &only) {
-        Ok(seats) => seats.into_iter().find(|s| *s.of() == wanted),
+    let composed = match of_role(&rows, ws, &row.id) {
+        Ok(c) => c,
         Err(refused) => return Ok(say(&refused)),
-    };
-    let Some(composed) = composed else {
-        bail!("the role `{role}` composed no seat");
     };
     let record = Record {
         role:     row.id.clone(),
@@ -261,6 +252,101 @@ pub fn bind(
     write(&path, &record)?;
     println!("{}", bound(&record, &composed));
     Ok(Outcome::Ok)
+}
+
+/// The seat the role `role` gives, composed by the check, or the check's
+/// lines.
+fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<String>> {
+    let Some(row) = rows.roles().get(role) else {
+        return Err(vec![format!("no role row is `{role}`")]);
+    };
+    let mut only = vec![row.id.clone()];
+    only.extend(row.seat.clone());
+    let wanted = match &row.seat {
+        Some(s) => SeatOf::Seat(s.clone()),
+        None => SeatOf::Formed(row.id.clone()),
+    };
+    match seats::check(rows, ws, &only) {
+        Ok(seats) => {
+            seats
+                .into_iter()
+                .find(|s| *s.of() == wanted)
+                .ok_or_else(|| vec![format!("the role `{role}` composes no seat")])
+        },
+        Err(refused) => Err(refused.iter().map(ToString::to_string).collect()),
+    }
+}
+
+/// The binding record of the clone at `root`, where a start wrote one.
+pub(crate) fn bound_record(root: &Path) -> Result<Option<Record>> {
+    let path = record_path(root)?;
+    match std::fs::read_to_string(&path) {
+        Ok(text) => {
+            toml::from_str(&text)
+                .map(Some)
+                .with_context(|| format!("reading the binding record {}", path.display()))
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+    }
+}
+
+/// Whether the rows at the head now compose the bound seat as the record
+/// holds it. Rows that do not load or do not compose are otherwise too.
+fn composes_as_recorded(cfg: &Config, manifest: &Path, ws: &Workspace, record: &Record) -> bool {
+    source(cfg, manifest)
+        .ok()
+        .and_then(|src| seats::load(&src.content).ok())
+        .and_then(|rows| of_role(&rows, ws, &record.role).ok())
+        .and_then(|now| toml::Value::try_from(&now).ok())
+        .is_some_and(|now| now == record.composed)
+}
+
+/// The line a verb answering from the record prints where the rows now
+/// compose its seat otherwise.
+const OTHERWISE: &str = "the rows now compose this seat otherwise, and a new start takes it";
+
+/// The line a verb prints for a session no start bound.
+const UNBOUND: &str = "no seat is bound, so no class may be dispatched: a start binds one with \
+                       `homma seat bind`";
+
+/// How the record names the seat a session runs on.
+fn who(record: &Record) -> String {
+    if record.classes.is_empty() {
+        format!("the seat `{}`", record.seat)
+    } else {
+        format!("the role `{}`, formed", record.role)
+    }
+}
+
+/// `homma seat may-dispatch <class>`: answered from the binding record alone.
+pub fn may_dispatch(cfg: &Config, manifest: &Path, ws: &Workspace, class: &str) -> Result<Outcome> {
+    let Some(record) = bound_record(&cfg.workspace.path)? else {
+        return Ok(say(&[UNBOUND]));
+    };
+    if !composes_as_recorded(cfg, manifest, ws, &record) {
+        println!("{OTHERWISE}");
+    }
+    let may: Vec<&str> = record
+        .composed
+        .get("dispatches")
+        .and_then(|d| d.get("allowed"))
+        .and_then(toml::Value::as_table)
+        .map(|t| t.keys().map(String::as_str).collect())
+        .unwrap_or_default();
+    if may.contains(&class) {
+        println!(
+            "`{class}` may be dispatched, and runs under {}",
+            who(&record)
+        );
+        return Ok(Outcome::Ok);
+    }
+    let listed: Vec<String> = may.iter().map(|c| format!("`{c}`")).collect();
+    Ok(say(&[format!(
+        "{} may not dispatch `{class}`; it may dispatch {}",
+        who(&record),
+        if listed.is_empty() { "nothing".to_string() } else { listed.join(", ") }
+    )]))
 }
 
 /// The line a binding prints.

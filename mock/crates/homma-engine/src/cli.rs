@@ -751,6 +751,13 @@ pub enum SeatOp {
         #[arg(long)]
         role: Option<String>,
     },
+
+    /// Whether the bound seat may dispatch a class, answered from the binding
+    /// record: exit 0 naming the seat it runs under, or exit 1 and one line.
+    MayDispatch {
+        /// The class to dispatch.
+        class: String,
+    },
 }
 
 /// `agents` subcommands.

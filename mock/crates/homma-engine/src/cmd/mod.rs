@@ -578,6 +578,12 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     let ws = org::load(&manifest)?;
                     seat::bind(&cfg, &manifest, &ws, role.as_deref())
                 },
+                SeatOp::MayDispatch {
+                    class,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    seat::may_dispatch(&cfg, &manifest, &ws, class)
+                },
             }
         },
         Command::Identity {
