@@ -715,7 +715,7 @@ pub struct SessionArgs {
     /// A role row's id, over the role the binding record names, for this
     /// command.
     #[arg(long)]
-    pub role: Option<String>,
+    pub role: Option<homma_api::session::RoleName>,
 
     /// Where the session runs, `cloud` or `local`. Without it the variable
     /// `[session] cloud_var` names being `1` says cloud, and anything else local.
@@ -794,7 +794,7 @@ pub enum SeatOp {
     Bind {
         /// The role to bind, over the key and the variable.
         #[arg(long)]
-        role: Option<String>,
+        role: Option<homma_api::session::RoleName>,
     },
 
     /// Compose every seat and every role naming classes, or those named, and

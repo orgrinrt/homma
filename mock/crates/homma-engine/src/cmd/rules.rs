@@ -72,10 +72,6 @@ fn current_session(cfg: &Config, args: &SessionArgs) -> Result<Session> {
         Some(r) => Some(r.clone()),
         None => seat::bound_record(&cfg.workspace.path)?.map(|r| r.role),
     };
-    let role = role
-        .map(|r| RoleName::new(&r))
-        .transpose()
-        .context("the session's role")?;
     let cloud = std::env::var(&cfg.session.cloud_var).ok();
     Ok(Session {
         role,

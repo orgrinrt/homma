@@ -11,7 +11,7 @@
 //! session's record. Every verb that answers for a session after its start
 //! answers from that record.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -108,14 +108,98 @@ fn say<R: std::fmt::Display>(refused: &[R]) -> Outcome {
 /// The binding record: the role, the seat or the word `formed` with the
 /// role's classes, the composed seat whole and a digest of the bytes of every
 /// row file it was composed from.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Record {
-    pub(crate) role:     String,
-    pub(crate) seat:     String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) classes:  Vec<String>,
-    pub(crate) digest:   String,
-    pub(crate) composed: toml::Value,
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct Record {
+    role:     String,
+    seat:     String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    classes:  Vec<String>,
+    digest:   String,
+    composed: toml::Value,
+}
+
+/// The binding record as a later verb reads it back: a typed, read-only form of
+/// what `bind` wrote, never made but by reading one. A record of another shape
+/// is refused by name rather than read as a seat that may dispatch nothing.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Recorded {
+    pub(crate) role: RoleName,
+    seat:            String,
+    #[serde(default)]
+    classes:         Vec<String>,
+    /// Written for a reader the design has not named yet; nothing reads it.
+    #[serde(rename = "digest")]
+    _digest:         String,
+    composed:        RecordedSeat,
+}
+
+/// The composed seat as the record holds it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecordedSeat {
+    of:         RecordedOf,
+    classes:    Vec<String>,
+    #[serde(default)]
+    identity:   Option<String>,
+    #[serde(default)]
+    agent:      Option<RecordedGiven>,
+    dispatches: RecordedItems,
+}
+
+/// Which seat the record holds: a seat row's, or one formed by a role.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum RecordedOf {
+    Seat(String),
+    Formed(String),
+}
+
+/// A composed value as the record holds it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecordedGiven {
+    value:    String,
+    from:     Vec<String>,
+    answered: bool,
+}
+
+/// A set family as the record holds it, each item with the classes that gave
+/// it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecordedItems {
+    allowed: BTreeMap<String, Vec<String>>,
+    denied:  BTreeMap<String, Vec<String>>,
+}
+
+impl RecordedSeat {
+    /// The composed seat `seat` in the record's form.
+    fn of_seat(seat: &ComposedSeat) -> Result<Self> {
+        toml::Value::try_from(seat)
+            .context("the composed seat as a record")?
+            .try_into()
+            .context("the composed seat read back as a record")
+    }
+
+    /// Whether the two hold the same seat, value by value.
+    fn same_as(&self, other: &Self) -> bool {
+        let given = |a: &Option<RecordedGiven>, b: &Option<RecordedGiven>| {
+            match (a, b) {
+                (None, None) => true,
+                (Some(a), Some(b)) => {
+                    a.value == b.value && a.from == b.from && a.answered == b.answered
+                },
+                _ => false,
+            }
+        };
+        self.of == other.of
+            && self.classes == other.classes
+            && self.identity == other.identity
+            && given(&self.agent, &other.agent)
+            && self.dispatches.allowed == other.dispatches.allowed
+            && self.dispatches.denied == other.dispatches.denied
+    }
 }
 
 /// Where the binding record of the clone at `root` lies.
@@ -285,7 +369,7 @@ fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<
 }
 
 /// The binding record of the clone at `root`, where a start wrote one.
-pub(crate) fn bound_record(root: &Path) -> Result<Option<Record>> {
+pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
     let path = record_path(root)?;
     match std::fs::read_to_string(&path) {
         Ok(text) => {
@@ -300,13 +384,13 @@ pub(crate) fn bound_record(root: &Path) -> Result<Option<Record>> {
 
 /// Whether the rows at the head now compose the bound seat as the record
 /// holds it. Rows that do not load or do not compose are otherwise too.
-fn composes_as_recorded(cfg: &Config, manifest: &Path, ws: &Workspace, record: &Record) -> bool {
+fn composes_as_recorded(cfg: &Config, manifest: &Path, ws: &Workspace, record: &Recorded) -> bool {
     source(cfg, manifest)
         .ok()
         .and_then(|src| seats::load(&src.content).ok())
-        .and_then(|rows| of_role(&rows, ws, &record.role).ok())
-        .and_then(|now| toml::Value::try_from(&now).ok())
-        .is_some_and(|now| now == record.composed)
+        .and_then(|rows| of_role(&rows, ws, record.role.as_str()).ok())
+        .and_then(|now| RecordedSeat::of_seat(&now).ok())
+        .is_some_and(|now| now.same_as(&record.composed))
 }
 
 /// The line a verb answering from the record prints where the rows now
@@ -318,11 +402,13 @@ const UNBOUND: &str = "no seat is bound, so no class may be dispatched: a start 
                        `homma seat bind`";
 
 /// How the record names the seat a session runs on.
-fn who(record: &Record) -> String {
-    if record.classes.is_empty() {
-        format!("the seat `{}`", record.seat)
-    } else {
-        format!("the role `{}`, formed", record.role)
+fn who(record: &Recorded) -> String {
+    match &record.composed.of {
+        RecordedOf::Seat(_) => format!("the seat `{}`", record.seat),
+        RecordedOf::Formed(role) => {
+            let classes: Vec<String> = record.classes.iter().map(|c| format!("`{c}`")).collect();
+            format!("the role `{role}`, formed of {}", classes.join(", "))
+        },
     }
 }
 
@@ -336,11 +422,11 @@ pub fn may_dispatch(cfg: &Config, manifest: &Path, ws: &Workspace, class: &str) 
     }
     let may: Vec<&str> = record
         .composed
-        .get("dispatches")
-        .and_then(|d| d.get("allowed"))
-        .and_then(toml::Value::as_table)
-        .map(|t| t.keys().map(String::as_str).collect())
-        .unwrap_or_default();
+        .dispatches
+        .allowed
+        .keys()
+        .map(String::as_str)
+        .collect();
     if may.contains(&class) {
         println!(
             "`{class}` may be dispatched, and runs under {}",
