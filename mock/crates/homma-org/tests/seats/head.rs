@@ -167,6 +167,47 @@ fn a_new_file_under_the_registry_that_the_head_does_not_hold_is_refused_by_name(
     one_naming(&refused(d.path()), "registry/more/extra.toml", "new");
 }
 
+/// A kind's name the registry folds to one of homma's: a capital, a hyphen.
+const FOLDED: [&str; 3] = ["Seat_Class", "seat-class", "SEAT-CLASS"];
+
+#[test]
+fn a_new_file_writing_homma_s_kind_in_a_spelling_the_registry_folds_is_refused_by_name() {
+    for kind in FOLDED {
+        let d = committed();
+        put(
+            d.path(),
+            "registry/more/extra.toml",
+            &format!("[[{kind}]]\nid = \"extra\"\ndescription = \"New.\"\n"),
+        );
+        let lines = refused(d.path());
+        assert_eq!(lines.len(), 1, "{kind}: {lines:?}");
+        assert!(
+            lines[0].contains("`registry/more/extra.toml`"),
+            "{kind}: {lines:?}"
+        );
+    }
+}
+
+#[test]
+fn a_modified_file_writing_homma_s_kind_in_a_spelling_the_registry_folds_is_refused_by_name() {
+    for kind in FOLDED {
+        let d = committed();
+        put(d.path(), "registry/tickets.toml", TICKETS);
+        commit_all(d.path());
+        put(
+            d.path(),
+            "registry/tickets.toml",
+            &format!("{TICKETS}\n[[{kind}]]\nid = \"extra\"\ndescription = \"New.\"\n"),
+        );
+        let lines = refused(d.path());
+        assert_eq!(lines.len(), 1, "{kind}: {lines:?}");
+        assert!(
+            lines[0].contains("`registry/tickets.toml`") && lines[0].contains("modified"),
+            "{kind}: {lines:?}"
+        );
+    }
+}
+
 #[test]
 fn a_tracked_layer_of_the_manifest_differing_from_the_head_is_refused_by_name() {
     let d = committed();

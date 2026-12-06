@@ -19,9 +19,11 @@
 //! This crate reaches no git of its own: the caller hands in git's status and
 //! the head's copy of a file, read through its one reader of git.
 
+use mockspace_registry::{Carrier, Kinds, Table};
+
 use super::check::Refusal;
 use super::content::Content;
-use super::fields::HOMMA_KINDS;
+use super::fields::{homma_kind, own_kinds};
 
 /// How a path differs from `HEAD`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +75,7 @@ impl Change {
 /// a `[[registry.namespace]]` table declaring one of homma's kinds, one line a
 /// table. A layer that is not TOML is the manifest reader's to refuse.
 pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
+    let kinds = own_kinds();
     let mut refused = Vec::new();
     for (label, text) in content.layers() {
         if !untracked.contains(label) {
@@ -111,7 +114,7 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
             .map(|ns| {
                 ns.iter()
                     .filter_map(|n| n.get("key").and_then(toml::Value::as_str))
-                    .filter(|k| HOMMA_KINDS.contains(k))
+                    .filter(|k| homma_kind(&kinds, k).is_some())
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
@@ -124,11 +127,18 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
     refused
 }
 
-/// Whether `text` holds a row of one of homma's kinds. A text that is not
-/// TOML holds none; the registry's load refuses it where it is read.
-fn holds_rows(text: Option<&str>) -> bool {
-    text.and_then(|t| t.parse::<toml::Table>().ok())
-        .is_some_and(|t| HOMMA_KINDS.iter().any(|k| t.contains_key(*k)))
+/// Whether `text`, the file at `path`, holds a row of one of homma's kinds, as
+/// the registry's carrier of table files reads it and its kinds fold a kind's
+/// name. A text the carrier cannot read holds none; the registry's load
+/// refuses it where it is read.
+fn holds_rows(kinds: &Kinds, path: &str, text: Option<&str>) -> bool {
+    text.is_some_and(|t| {
+        Table
+            .read(path, t.as_bytes())
+            .rows
+            .iter()
+            .any(|r| homma_kind(kinds, &r.kind).is_some())
+    })
 }
 
 /// The paths the head check asks git's status of: `registry/`, the list files
@@ -155,6 +165,7 @@ pub fn head_check<'a, E>(
     head: impl Fn(&str) -> Result<Option<String>, E>,
 ) -> Result<Vec<Refusal>, E> {
     let root = content.root();
+    let kinds = own_kinds();
     let layers: Vec<&str> = content.layers().iter().map(|(l, _)| l.as_str()).collect();
     let mut refused = Vec::new();
     for (xy, path, from) in status {
@@ -163,7 +174,7 @@ pub fn head_check<'a, E>(
             sides.push((old, Change::Removed));
         }
         for (path, change) in sides {
-            if refuses(root, path, change, lists, &layers, &head)? {
+            if refuses(&kinds, root, path, change, lists, &layers, &head)? {
                 refused.push(Refusal::new(format!(
                     "`{path}` is {} against the checked-out head, and a start composes from the \
                      head only: commit it or put it back",
@@ -177,6 +188,7 @@ pub fn head_check<'a, E>(
 
 /// Whether `path`, changed by `change`, keeps a start from composing.
 fn refuses<E>(
+    kinds: &Kinds,
     root: &std::path::Path,
     path: &str,
     change: Change,
@@ -194,11 +206,10 @@ fn refuses<E>(
         return Ok(false);
     }
     let tree = || std::fs::read_to_string(root.join(path)).ok();
+    let holds = |text: Option<String>| holds_rows(kinds, path, text.as_deref());
     Ok(match change {
-        Change::Untracked | Change::Ignored | Change::Added => holds_rows(tree().as_deref()),
-        Change::Removed => holds_rows(head(path)?.as_deref()),
-        Change::Modified | Change::Staged => {
-            holds_rows(tree().as_deref()) || holds_rows(head(path)?.as_deref())
-        },
+        Change::Untracked | Change::Ignored | Change::Added => holds(tree()),
+        Change::Removed => holds(head(path)?),
+        Change::Modified | Change::Staged => holds(tree()) || holds(head(path)?),
     })
 }

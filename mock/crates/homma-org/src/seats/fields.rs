@@ -19,6 +19,25 @@ use super::content::{Content, KINDS, KINDS_LABEL};
 /// The kinds homma's layer declares.
 pub(crate) const HOMMA_KINDS: [&str; 3] = ["seat", "seat_class", "role"];
 
+/// homma's own layer of kinds read alone, as the registry reads it, so a name
+/// asked of it is folded as the registry folds a kind's name.
+pub(crate) fn own_kinds() -> Kinds {
+    Kinds::from_layers(&[Layer {
+        label: KINDS_LABEL,
+        text:  KINDS,
+    }])
+    .0
+}
+
+/// The kind of homma's that `name` names, a capital or a hyphen folded as the
+/// registry folds them, or none.
+pub(crate) fn homma_kind<'k>(kinds: &'k Kinds, name: &str) -> Option<&'k str> {
+    kinds
+        .get(name)
+        .map(|k| k.name.as_str())
+        .filter(|k| HOMMA_KINDS.contains(k))
+}
+
 /// Every field of homma's kinds that a layer of `content` retyped or changed
 /// the `required` of, one refusal each.
 pub(crate) fn retyped(content: &Content) -> Vec<Refusal> {

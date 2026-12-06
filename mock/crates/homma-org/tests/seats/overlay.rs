@@ -51,6 +51,19 @@ fn an_untracked_layer_carrying_a_guarded_table_is_refused_by_name_and_tracked_it
 }
 
 #[test]
+fn an_untracked_layer_declaring_homma_s_kind_in_a_spelling_the_registry_folds_is_refused() {
+    for key in ["Seat", "seat-class", "SEAT_CLASS", "Role"] {
+        let text = format!(
+            "[[registry.namespace]]\nkey = \"{key}\"\n\n[[registry.namespace.field]]\nname = \
+             \"note\"\ntype = \"string\"\n"
+        );
+        let lines = overlay(&text, false);
+        assert_eq!(lines.len(), 1, "{key}: {lines:?}");
+        assert!(lines[0].contains("`homma.local.toml`"), "{key}: {lines:?}");
+    }
+}
+
+#[test]
 fn an_untracked_layer_may_carry_the_role_a_hook_row_of_the_project_and_its_own_kinds() {
     for text in [
         "[session]\nrole = \"coordinator\"\n",
