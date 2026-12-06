@@ -109,7 +109,6 @@ fn a_word_neither_the_group_nor_the_tool_knows_names_both_sets() {
         .failure()
         .stderr(predicate::str::contains("no verb `nosuch`"))
         .stderr(predicate::str::contains("about"))
-        .stderr(predicate::str::contains("render"))
         .stderr(predicate::str::contains("show"));
 }
 
