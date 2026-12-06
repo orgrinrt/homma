@@ -16,11 +16,10 @@
 //! `.claude/rules/` and never edited by hand; what `about` and a fetch return
 //! is the whole file.
 
+use std::io;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 use homma_api::rule::{self, MetaError, RuleMeta};
-use homma_api::session::Session;
 use serde::Serialize;
 
 use crate::surface::{self, Kind, Shape, TMPL_SUFFIX as RULE_SUFFIX};
@@ -216,60 +215,6 @@ impl Corpus {
         hits
     }
 
-    /// Render every card into `dst`, returning the paths written.
-    ///
-    /// Every rule has a card by construction, since the card is the file's own
-    /// opening rather than a second document that could be missing.
-    ///
-    /// A card in `dst` that no authored rule claims is left alone and reported
-    /// by [`Self::unclaimed`], the way [`crate::skills`] treats a directory
-    /// nothing claims. `dst` is the always-loaded corpus, so such a card is
-    /// injected into every session for as long as it is there, which is why it
-    /// cannot go unreported; and on disk a card this pass wrote last time and a
-    /// document somebody put there on purpose are the same file, which is why
-    /// it cannot be deleted.
-    ///
-    /// **Only the cards the session binds are written.** A rule that excludes
-    /// the session's role or place has no card in its always-loaded set, and a
-    /// card of such a rule that an earlier pass wrote, for another role, is
-    /// removed: the rule claims it, so it is the pass's own file and the stale
-    /// copy would be injected into the session the rule says it is not for.
-    pub fn render_cards(&self, dst: &Path, session: &Session) -> Result<Vec<PathBuf>, CorpusError> {
-        fs::create_dir_all(dst).map_err(|cause| {
-            CorpusError::Write {
-                path: dst.to_path_buf(),
-                cause,
-            }
-        })?;
-
-        let mut written = Vec::with_capacity(self.rules.len() + self.principles.len());
-        for r in self.cards() {
-            let path = dst.join(format!("{}.md", r.name));
-            if !session.admits(&r.meta) {
-                match fs::remove_file(&path) {
-                    Ok(()) => {},
-                    Err(e) if e.kind() == io::ErrorKind::NotFound => {},
-                    Err(cause) => {
-                        return Err(CorpusError::Write {
-                            path,
-                            cause,
-                        });
-                    },
-                }
-                continue;
-            }
-            let body = self.card_text(r)?;
-            surface::write(&path, &body).map_err(|cause| {
-                CorpusError::Write {
-                    path: path.clone(),
-                    cause,
-                }
-            })?;
-            written.push(path);
-        }
-        Ok(written)
-    }
-
     /// The generated card of a rule, exactly as it is written to disk.
     ///
     /// One function for the writing and for [`Self::card_bytes`], so the size
@@ -284,11 +229,6 @@ impl Corpus {
     /// How many bytes a rule's card is in a session that loads it.
     pub fn card_bytes(&self, r: &Rule) -> Result<usize, CorpusError> {
         Ok(self.card_text(r)?.len())
-    }
-
-    /// The rules and principles the session does not load.
-    pub fn withheld<'a>(&'a self, session: &'a Session) -> impl Iterator<Item = &'a Rule> {
-        self.cards().filter(move |r| !session.admits(&r.meta))
     }
 
     /// Cards in `dst` that no authored rule or principle claims.

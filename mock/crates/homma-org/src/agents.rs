@@ -27,13 +27,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use mockspace_template::template::TemplateEnv;
-use serde::Serialize;
-
 /// Suffix of an authored persona.
 const SUFFIX: &str = ".md.tmpl";
-/// Suffix of a generated one.
-const GENERATED_SUFFIX: &str = ".md";
 
 /// One persona, as authored.
 #[derive(Debug, Clone)]
@@ -44,8 +39,6 @@ pub struct Persona {
     pub description: String,
     /// Where it is authored.
     pub path:        PathBuf,
-    /// The template, as read.
-    source:          String,
 }
 
 /// Everything under one `.shared/agents/` directory.
@@ -162,12 +155,6 @@ impl std::fmt::Display for AgentsError {
 
 impl std::error::Error for AgentsError {}
 
-/// What a persona's template renders against.
-#[derive(Debug, Serialize)]
-struct Ctx<'a> {
-    name: &'a str,
-}
-
 impl Personas {
     /// Read every persona under `dir`.
     pub fn load(dir: &Path) -> Result<Self, AgentsError> {
@@ -215,91 +202,11 @@ impl Personas {
                 name: file,
                 description,
                 path,
-                source,
             });
         }
         Ok(Self {
             personas,
         })
-    }
-
-    /// Render every persona into `dst`, returning the files written.
-    ///
-    /// Every template is rendered before anything is written, so one that
-    /// does not render leaves the generated directory as it was rather than
-    /// half rewritten.
-    pub fn render(&self, dst: &Path) -> Result<Vec<PathBuf>, AgentsError> {
-        let mut rendered = Vec::with_capacity(self.personas.len());
-        for p in &self.personas {
-            // A fresh environment per render, so a template cannot resolve a
-            // name another persona happened to define.
-            let out = TemplateEnv::new()
-                .render_str(&p.source, &Ctx {
-                    name: &p.name,
-                })
-                .map_err(|e| {
-                    AgentsError::Render {
-                        path:   p.path.clone(),
-                        reason: e.to_string(),
-                    }
-                })?;
-            rendered.push((dst.join(format!("{}{GENERATED_SUFFIX}", p.name)), out));
-        }
-
-        fs::create_dir_all(dst).map_err(|cause| {
-            AgentsError::Write {
-                path: dst.to_path_buf(),
-                cause,
-            }
-        })?;
-        let mut written = Vec::with_capacity(rendered.len());
-        for (target, out) in rendered {
-            // One trailing newline, whatever the template ended on.
-            fs::write(&target, format!("{}\n", out.trim_end())).map_err(|cause| {
-                AgentsError::Write {
-                    path: target.clone(),
-                    cause,
-                }
-            })?;
-            written.push(target);
-        }
-        Ok(written)
-    }
-
-    /// Generated personas in `dst` that no authored one claims.
-    ///
-    /// Reported and never removed: on disk one is the same as a file somebody
-    /// put there, and a persona left in the directory is offered to every
-    /// session until somebody says so.
-    pub fn unclaimed(&self, dst: &Path) -> Result<Vec<String>, AgentsError> {
-        if !dst.is_dir() {
-            return Ok(Vec::new());
-        }
-        let unreadable = |cause| {
-            AgentsError::Unreadable {
-                path: dst.to_path_buf(),
-                cause,
-            }
-        };
-        let mut stray = Vec::new();
-        for entry in fs::read_dir(dst).map_err(unreadable)? {
-            let path = entry.map_err(unreadable)?.path();
-            if !path.is_file() {
-                continue;
-            }
-            let Some(name) = path
-                .file_name()
-                .and_then(|f| f.to_str())
-                .and_then(|f| f.strip_suffix(GENERATED_SUFFIX))
-            else {
-                continue;
-            };
-            if !self.personas.iter().any(|p| p.name == name) {
-                stray.push(name.to_string());
-            }
-        }
-        stray.sort();
-        Ok(stray)
     }
 }
 

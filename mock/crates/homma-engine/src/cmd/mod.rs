@@ -421,23 +421,6 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     rules::about::run(&cfg, query, cli.output)?;
                     Ok(Outcome::Ok)
                 },
-                RulesOp::Render {
-                    session,
-                    principles,
-                } => {
-                    let cfg = load_config(&cli)?;
-                    rules::render::run(&cfg, session, principles, cli.output)?;
-                    Ok(Outcome::Ok)
-                },
-                RulesOp::Load {
-                    session,
-                    principles,
-                    all,
-                } => {
-                    let cfg = load_config(&cli)?;
-                    rules::load::run(&cfg, session, principles, *all, cli.output)?;
-                    Ok(Outcome::Ok)
-                },
             }
         },
         Command::Tools {
@@ -577,11 +560,6 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 AgentsOp::List {} => {
                     let cfg = load_config(&cli)?;
                     agents::list::run(&cfg, cli.output)?;
-                    Ok(Outcome::Ok)
-                },
-                AgentsOp::Render {} => {
-                    let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, cli.output)?;
                     Ok(Outcome::Ok)
                 },
             }

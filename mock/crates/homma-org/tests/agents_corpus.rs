@@ -34,19 +34,6 @@ fn author(dir: &Path, file: &str, body: &str) {
 }
 
 #[test]
-fn a_persona_arrives_byte_for_byte_nested_fields_included() {
-    let d = dir();
-    author(&d, "reviewer.md.tmpl", REVIEWER);
-    let corpus = Personas::load(&d.join("agents")).unwrap();
-    let written = corpus.render(&d.join("out")).unwrap();
-    assert_eq!(written, vec![d.join("out/reviewer.md")]);
-    assert_eq!(
-        fs::read_to_string(d.join("out/reviewer.md")).unwrap(),
-        REVIEWER
-    );
-}
-
-#[test]
 fn the_name_and_description_are_read_off_the_top_level() {
     let d = dir();
     author(&d, "reviewer.md.tmpl", REVIEWER);
@@ -56,22 +43,6 @@ fn the_name_and_description_are_read_off_the_top_level() {
     assert_eq!(
         corpus.personas[0].description,
         "Reviews a batch of pull requests."
-    );
-}
-
-#[test]
-fn a_template_renders_against_its_own_name() {
-    let d = dir();
-    author(
-        &d,
-        "echo.md.tmpl",
-        "---\nname: echo\ndescription: Says its name.\n---\n\nI am {{ name }}.\n",
-    );
-    let corpus = Personas::load(&d.join("agents")).unwrap();
-    corpus.render(&d.join("out")).unwrap();
-    assert_eq!(
-        fs::read_to_string(d.join("out/echo.md")).unwrap(),
-        "---\nname: echo\ndescription: Says its name.\n---\n\nI am echo.\n"
     );
 }
 
@@ -153,93 +124,6 @@ fn a_quoted_name_is_read_without_its_quotes() {
     let corpus = Personas::load(&d.join("agents")).unwrap();
     assert_eq!(corpus.personas[0].name, "quoted");
     assert_eq!(corpus.personas[0].description, "Quoted too.");
-}
-
-#[test]
-fn a_template_that_does_not_render_is_refused_and_nothing_is_written() {
-    let d = dir();
-    author(&d, "reviewer.md.tmpl", REVIEWER);
-    author(
-        &d,
-        "zz-broken.md.tmpl",
-        "---\nname: zz-broken\ndescription: Names a variable nobody defines.\n---\n\n{{ nobody }}\n",
-    );
-    let corpus = Personas::load(&d.join("agents")).unwrap();
-    // The good one renders first, so a pass writing each as it went would have
-    // written it before reaching the broken one; that is what the last
-    // assertion can catch.
-    let order: Vec<_> = corpus.personas.iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(order, vec!["reviewer", "zz-broken"]);
-    match corpus.render(&d.join("out")) {
-        Err(AgentsError::Render {
-            path,
-            ..
-        }) => assert!(path.ends_with("zz-broken.md.tmpl"), "{path:?}"),
-        other => panic!("expected a render refusal, got {other:?}"),
-    }
-    assert!(!d.join("out/reviewer.md").exists());
-    assert!(!d.join("out").exists(), "not even the directory is made");
-}
-
-#[test]
-fn a_file_without_the_template_suffix_is_not_a_persona() {
-    let d = dir();
-    author(&d, "reviewer.md.tmpl", REVIEWER);
-    author(
-        &d,
-        "README.md",
-        "---\nname: kebab-case-id\n---\n\nthe corpus's own readme\n",
-    );
-    fs::create_dir_all(d.join("agents/drafts")).unwrap();
-    let corpus = Personas::load(&d.join("agents")).unwrap();
-    let names: Vec<_> = corpus.personas.iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(names, vec!["reviewer"]);
-    corpus.render(&d.join("out")).unwrap();
-    assert!(!d.join("out/README.md").exists());
-}
-
-#[test]
-fn a_generated_persona_whose_template_is_gone_is_named_and_left_alone() {
-    let d = dir();
-    author(&d, "reviewer.md.tmpl", REVIEWER);
-    fs::create_dir_all(d.join("out")).unwrap();
-    fs::write(d.join("out/retired.md"), "an old persona\n").unwrap();
-    fs::write(d.join("out/notes.txt"), "not a persona\n").unwrap();
-    let corpus = Personas::load(&d.join("agents")).unwrap();
-    corpus.render(&d.join("out")).unwrap();
-    assert_eq!(corpus.unclaimed(&d.join("out")).unwrap(), vec![
-        "retired".to_string()
-    ]);
-    assert_eq!(
-        fs::read_to_string(d.join("out/retired.md")).unwrap(),
-        "an old persona\n"
-    );
-}
-
-#[test]
-fn a_hand_edit_to_a_generated_persona_is_rewritten() {
-    let d = dir();
-    author(&d, "reviewer.md.tmpl", REVIEWER);
-    let corpus = Personas::load(&d.join("agents")).unwrap();
-    corpus.render(&d.join("out")).unwrap();
-    fs::write(d.join("out/reviewer.md"), "edited by hand\n").unwrap();
-    corpus.render(&d.join("out")).unwrap();
-    assert_eq!(
-        fs::read_to_string(d.join("out/reviewer.md")).unwrap(),
-        REVIEWER
-    );
-}
-
-#[test]
-fn an_absent_corpus_is_unreadable_and_an_empty_one_renders_nothing() {
-    let d = dir();
-    assert!(matches!(
-        Personas::load(&d.join("nowhere")),
-        Err(AgentsError::Unreadable { .. })
-    ));
-    let corpus = Personas::load(&d.join("agents")).unwrap();
-    assert!(corpus.render(&d.join("out")).unwrap().is_empty());
-    assert!(corpus.unclaimed(&d.join("absent")).unwrap().is_empty());
 }
 
 /// A persona whose `key` line is `line` and whose other key is plain.
@@ -349,20 +233,4 @@ fn a_nested_line_shaped_like_a_bad_value_is_not_read() {
     );
     let corpus = Personas::load(&d.join("agents")).unwrap();
     assert_eq!(corpus.personas[0].description, "Reviews.");
-}
-
-#[test]
-fn a_generated_persona_ends_in_exactly_one_newline() {
-    for tail in ["", "\n", "\n\n\n", "  \n\t\n"] {
-        let d = dir();
-        author(
-            &d,
-            "reviewer.md.tmpl",
-            &format!("---\nname: reviewer\ndescription: Reviews.\n---\n\nbody{tail}"),
-        );
-        let corpus = Personas::load(&d.join("agents")).unwrap();
-        corpus.render(&d.join("out")).unwrap();
-        let out = fs::read_to_string(d.join("out/reviewer.md")).unwrap();
-        assert!(out.ends_with("body\n"), "{tail:?} gave {out:?}");
-    }
 }

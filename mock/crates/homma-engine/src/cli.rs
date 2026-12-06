@@ -14,7 +14,6 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use homma_api::session::{Place, SessionRole};
 
 /// The engine's version: the revision its build was handed as
 /// `RENKI_REVISION`, which renki sets from what the install names, or the
@@ -669,50 +668,6 @@ pub enum RulesOp {
         /// Subjects, separated by commas or spaces.
         query: String,
     },
-
-    /// Generate the cards a session loads, from the authored templates.
-    ///
-    /// Writes `.claude/rules/<name>.md` per rule. Those are generated output
-    /// and editing one by hand loses the edit on the next run. Only the cards
-    /// of the session's role and place are written, and a card an earlier run
-    /// wrote for another role is removed.
-    Render {
-        #[command(flatten)]
-        session: SessionArgs,
-
-        #[command(flatten)]
-        principles: PrinciplesArgs,
-    },
-
-    /// The cards a session loads, with their sizes.
-    ///
-    /// With `--all`, the count and bytes for each role and place instead.
-    Load {
-        #[command(flatten)]
-        session: SessionArgs,
-
-        #[command(flatten)]
-        principles: PrinciplesArgs,
-
-        /// Every role and place, one line each, rather than one session.
-        #[arg(long, conflicts_with_all = ["role", "place"])]
-        all: bool,
-    },
-}
-
-/// The session a set of cards is chosen for, when the environment is not to say.
-#[derive(Debug, Args)]
-pub struct SessionArgs {
-    /// The session role, `coordinator` or `helper`. Without it the role file
-    /// `~/.config/<workspace name>/role` says, and a session with none takes
-    /// every role.
-    #[arg(long)]
-    pub role: Option<SessionRole>,
-
-    /// Where the session runs, `cloud` or `local`. Without it the variable
-    /// `[session] cloud_var` names being `1` says cloud, and anything else local.
-    #[arg(long)]
-    pub place: Option<Place>,
 }
 
 /// Where the principles are and how their cards are named, all three or none.
@@ -779,13 +734,6 @@ pub enum SkillsOp {
 pub enum AgentsOp {
     /// Every persona, and the sentence saying when to reach for it.
     List {},
-
-    /// Generate the personas a session dispatches, from the authored templates.
-    ///
-    /// Each generated persona is rewritten whole, so editing one by hand loses
-    /// the edit on the next run. A generated persona whose template is gone is
-    /// named and left where it is.
-    Render {},
 }
 
 /// `identity` subcommands.

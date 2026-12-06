@@ -5,8 +5,7 @@
 
 //! `homma agents ...`: the workspace's own personas.
 //!
-//! `list` says what exists and what each one is for. `render` writes the
-//! personas a session dispatches, from the templates that are authored.
+//! `list` says what exists and what each one is for.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -21,8 +20,6 @@ use crate::output::{HumanRender, emit};
 
 /// Where the corpus is authored, relative to the workspace root.
 pub const AUTHORED: &str = ".shared/agents";
-/// Where the generated personas go, relative to the workspace root.
-pub const GENERATED: &str = ".claude/agents";
 
 /// The authored corpus of the workspace `cfg` resolved.
 pub fn authored_dir(cfg: &Config) -> PathBuf {
@@ -81,69 +78,6 @@ pub mod list {
                         }
                     })
                     .collect(),
-            },
-            format,
-        )?;
-        Ok(())
-    }
-}
-
-pub mod render {
-    use super::*;
-
-    /// What the generation pass wrote.
-    #[derive(Debug, Serialize)]
-    pub struct RenderReport {
-        pub authored:  String,
-        pub generated: String,
-        pub agents:    Vec<String>,
-        /// Generated personas no authored one claims.
-        pub unclaimed: Vec<String>,
-    }
-
-    impl HumanRender for RenderReport {
-        fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
-            write!(
-                out,
-                "{} personas, from {} into {}",
-                self.agents.len(),
-                self.authored,
-                self.generated
-            )?;
-            if !self.unclaimed.is_empty() {
-                // Named rather than removed: on disk one is the same as a file
-                // somebody put there.
-                write!(
-                    out,
-                    "\n\nin the generated directory and authored nowhere, left alone: {}",
-                    self.unclaimed.join(", ")
-                )?;
-            }
-            Ok(())
-        }
-    }
-
-    pub fn run(cfg: &Config, format: OutputFormat) -> Result<()> {
-        let src = authored_dir(cfg);
-        let dst = cfg.workspace.path.join(GENERATED);
-        let corpus = load(&src)?;
-        // An identity's definition sits in the same directory and is neither a
-        // persona's to overwrite nor stray.
-        let identities = crate::cmd::identity::with_layout(cfg, |layout| {
-            crate::cmd::identity::refuse_collisions(layout, &corpus)?;
-            Ok(homma_org::character::claimed_names(layout))
-        })?;
-        corpus
-            .render(&dst)
-            .with_context(|| format!("generating personas into {}", dst.display()))?;
-        let mut unclaimed = corpus.unclaimed(&dst)?;
-        unclaimed.retain(|name| !identities.contains(name));
-        emit(
-            &RenderReport {
-                authored: src.display().to_string(),
-                generated: dst.display().to_string(),
-                agents: corpus.personas.iter().map(|p| p.name.clone()).collect(),
-                unclaimed,
             },
             format,
         )?;
