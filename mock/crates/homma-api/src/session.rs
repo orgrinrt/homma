@@ -3,17 +3,131 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! Where a session runs, as far as the rules it loads are concerned.
+//! Who a session is, as far as the rules it loads are concerned.
 //!
-//! A rule card binds a session by its **place**, and a session is in one. This
-//! module reads nothing from the machine: it takes the value of the cloud
+//! A rule card binds a session by its **role** and by its **place**. The role is
+//! the session's own, the id of a role row of the content repository, and is
+//! not the standing a person has in the organisation, which [`crate::Role`]
+//! names. Whether a row answers a [`RoleName`] is asked where the rows are
+//! read, which is not here.
+//!
+//! This module reads nothing from the machine: it takes the value of the cloud
 //! variable as an argument, so the rule for what it means is testable without
 //! an environment, and the caller owns the read.
 
 use std::fmt;
 use std::str::FromStr;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+/// The id of a role row: a name of the reference standard, a lowercase letter
+/// and then lowercase letters, digits and `_`.
+///
+/// Refused when it is read: an empty one, one carrying a path separator, one
+/// opening on a digit, and any other character the standard does not take.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct RoleName(String);
+
+impl RoleName {
+    /// The name `text` is, or why it is none.
+    pub fn new(text: &str) -> Result<Self, NotARoleName> {
+        let refuse = |why: &'static str| {
+            Err(NotARoleName {
+                got: text.to_string(),
+                why,
+            })
+        };
+        let Some(first) = text.chars().next() else {
+            return refuse("is empty");
+        };
+        if text.contains(['/', '\\']) {
+            return refuse("carries a path separator");
+        }
+        if first.is_ascii_digit() {
+            return refuse("opens on a digit");
+        }
+        if !first.is_ascii_lowercase()
+            || !text
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
+            return refuse("is not a lowercase letter and then lowercase letters, digits and `_`");
+        }
+        Ok(Self(text.to_string()))
+    }
+
+    /// The name as written.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for RoleName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl FromStr for RoleName {
+    type Err = NotARoleName;
+
+    fn from_str(s: &str) -> Result<Self, NotARoleName> {
+        Self::new(s)
+    }
+}
+
+impl TryFrom<String> for RoleName {
+    type Error = NotARoleName;
+
+    fn try_from(s: String) -> Result<Self, NotARoleName> {
+        Self::new(&s)
+    }
+}
+
+impl From<RoleName> for String {
+    fn from(r: RoleName) -> String {
+        r.0
+    }
+}
+
+/// A text that is no role name, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotARoleName {
+    got: String,
+    why: &'static str,
+}
+
+impl fmt::Display for NotARoleName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.got.is_empty() {
+            return write!(f, "a role name {}", self.why);
+        }
+        write!(f, "`{}` is no role name: it {}", self.got, self.why)
+    }
+}
+
+impl std::error::Error for NotARoleName {}
+
+/// The session a set of cards is chosen for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Session {
+    /// The role its start bound, absent for a session no start bound, which
+    /// takes every role.
+    pub role:  Option<RoleName>,
+    /// Where it runs.
+    pub place: Place,
+}
+
+impl Session {
+    /// A session of no role: every card whose place fits it.
+    pub const fn every(place: Place) -> Self {
+        Self {
+            role: None,
+            place,
+        }
+    }
+}
 
 /// Where a session runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]

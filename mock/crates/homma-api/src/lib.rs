@@ -92,6 +92,6 @@ pub use release::{
     Version,
 };
 pub use rule::{MetaError, Parsed, RuleKind, RuleMeta};
-pub use session::Place;
+pub use session::{NotARoleName, Place, RoleName, Session};
 pub use skill::{SkillError, SkillMeta};
 pub use workspace_name::{NotAWorkspaceName, WorkspaceName};
