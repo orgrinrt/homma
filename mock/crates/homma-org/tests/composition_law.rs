@@ -234,7 +234,7 @@ macro_rules! matrix_one {
         name: $n:expr,
         key: $k:ty,
         value: $v:ty,
-        samples: [$( ($key:expr, $a:expr, $b:expr) ),* $(,)?] $(,)?
+        samples: [$( ($key:expr, $a:expr, $b:expr $(,)?) ),* $(,)?] $(,)?
     }) => {
         $( keyed_matrix::<$name>($key, $a, $b); )*
     };
@@ -242,7 +242,7 @@ macro_rules! matrix_one {
         name: $n:expr,
         item: $i:ty,
         denies: $d:expr,
-        samples: ($x:expr, $y:expr, $z:expr) $(,)?
+        samples: ($x:expr, $y:expr, $z:expr $(,)?) $(,)?
     }) => {
         set_matrix::<$name>($x, $y, $z);
     };
@@ -250,7 +250,7 @@ macro_rules! matrix_one {
 
 /// A value of every type a class can give.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Val {
+pub enum Val {
     Text(String),
     Number(i64),
     Flag(bool),

@@ -3,8 +3,14 @@
 //! call of it from another crate fails with E0624. The control is
 //! `tests/compile_pass/the_check_makes_a_composed_seat.rs`.
 
-use homma_org::seats::{ComposedSeat, SeatOf};
+use homma_org::seats::{ComposedSeat, Items, SeatOf};
 
 fn main() {
-    let _forged = ComposedSeat::new(SeatOf::Seat("coord".into()), vec!["coordinator".into()]);
+    let _forged = ComposedSeat::new(
+        SeatOf::Seat("coord".into()),
+        vec!["coordinator".into()],
+        None,
+        None,
+        Items::default(),
+    );
 }

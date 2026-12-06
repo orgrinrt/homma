@@ -12,6 +12,8 @@
 
 use serde::Serialize;
 
+use super::compose::{Given, Items};
+
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
 /// classes, which has no row of its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -26,17 +28,29 @@ pub enum SeatOf {
 /// What a seat's classes add up to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComposedSeat {
-    of:      SeatOf,
-    classes: Vec<String>,
+    of:         SeatOf,
+    classes:    Vec<String>,
+    identity:   Option<String>,
+    agent:      Option<Given<String>>,
+    dispatches: Items<String>,
 }
 
 impl ComposedSeat {
     /// The seat as the check composes it. Not public: the check is the only
     /// maker.
-    pub(crate) const fn new(of: SeatOf, classes: Vec<String>) -> Self {
+    pub(crate) const fn new(
+        of: SeatOf,
+        classes: Vec<String>,
+        identity: Option<String>,
+        agent: Option<Given<String>>,
+        dispatches: Items<String>,
+    ) -> Self {
         Self {
             of,
             classes,
+            identity,
+            agent,
+            dispatches,
         }
     }
 
@@ -48,5 +62,20 @@ impl ComposedSeat {
     /// The classes it was composed from, never empty.
     pub fn classes(&self) -> &[String] {
         &self.classes
+    }
+
+    /// The handle of the identity its sessions work under, where it has one.
+    pub fn identity(&self) -> Option<&str> {
+        self.identity.as_deref()
+    }
+
+    /// The agent facet its main thread runs, where a class gives one.
+    pub const fn agent(&self) -> Option<&Given<String>> {
+        self.agent.as_ref()
+    }
+
+    /// The classes it may dispatch.
+    pub const fn dispatches(&self) -> &Items<String> {
+        &self.dispatches
     }
 }

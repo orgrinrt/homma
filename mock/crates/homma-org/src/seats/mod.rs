@@ -12,14 +12,19 @@
 //! type. A role is what a session is started with, and names a seat or classes.
 
 mod check;
+mod compose;
 mod composed;
 mod content;
+mod families;
 mod fields;
 mod load;
 mod rows;
 
 pub use check::{Refusal, check};
+pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, kinds};
+pub use families::{AgentFacet, Dispatches, MainThread};
+pub use homma_api::composition;
 pub use load::load;
 pub use rows::{ClassRow, RoleRow, Rows, SeatRow};

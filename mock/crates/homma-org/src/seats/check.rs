@@ -17,9 +17,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use homma_api::Workspace;
+use homma_api::composition::{Answer, Family};
 
+use super::compose::{KeyedRefusal, compose_keyed, compose_union};
 use super::composed::{ComposedSeat, SeatOf};
-use super::rows::{RoleRow, Rows, SeatRow};
+use super::families::{AgentFacet, Dispatches, MainThread};
+use super::rows::{ClassRow, RoleRow, Rows, SeatRow};
 
 /// One refusal of the check, printed as one line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,46 +115,107 @@ fn one_seat(rows: &Rows, seat: &SeatRow) -> Result<ComposedSeat, Vec<Refusal>> {
             seat.id
         ))]);
     }
-    let facets = facets(rows, &seat.classes);
-    let mut refused = Vec::new();
-    match &seat.agent {
+    let answer = match &seat.agent {
+        None => Vec::new(),
         Some(a) if !seat.classes.contains(a) => {
-            refused.push(Refusal::new(format!(
+            return Err(vec![Refusal::new(format!(
                 "the seat `{}` names `{a}` in `agent`, a class it does not hold",
                 seat.id
-            )));
+            ))]);
         },
-        Some(a) if rows.classes.get(a).is_none_or(|c| c.agent.is_none()) => {
-            refused.push(Refusal::new(format!(
-                "the seat `{}` names `{a}` in `agent`, a class with no agent facet",
-                seat.id
-            )));
+        Some(a) => {
+            let Some(template) = rows.classes.get(a).and_then(|c| c.agent.clone()) else {
+                return Err(vec![Refusal::new(format!(
+                    "the seat `{}` names `{a}` in `agent`, a class with no agent facet",
+                    seat.id
+                ))]);
+            };
+            vec![Answer::<AgentFacet>::new(MainThread, template)]
         },
-        Some(_) if !clash(&facets) => {
-            refused.push(Refusal::new(format!(
-                "the seat `{}` answers the agent facet of the main thread in `agent` where its \
-                 classes do not clash, an answer to nothing",
-                seat.id
-            )));
-        },
-        None if clash(&facets) => {
-            refused.push(Refusal::new(format!(
-                "the seat `{}` clashes at the agent facet of the main thread: {}; its row \
-                 answers it in `agent`",
-                seat.id,
-                gifts(&facets)
-            )));
-        },
-        _ => {},
-    }
-    if refused.is_empty() {
-        Ok(ComposedSeat::new(
-            SeatOf::Seat(seat.id.clone()),
-            seat.classes.clone(),
-        ))
-    } else {
-        Err(refused)
-    }
+    };
+    compose(
+        rows,
+        SeatOf::Seat(seat.id.clone()),
+        &seat.classes,
+        seat.identity.clone(),
+        &answer,
+    )
+    .map_err(|refused| {
+        refused
+            .into_iter()
+            .map(|r| {
+                match r {
+                    KeyedRefusal::Clash {
+                        gifts,
+                        ..
+                    } => {
+                        Refusal::new(format!(
+                            "the seat `{}` clashes at the {} of the main thread: {}; its row \
+                                 answers it in `agent`",
+                            seat.id,
+                            AgentFacet::NAME,
+                            shown(&gifts)
+                        ))
+                    },
+                    KeyedRefusal::AnswerToNothing {
+                        ..
+                    } => {
+                        Refusal::new(format!(
+                            "the seat `{}` answers the {} of the main thread in `agent` where \
+                                 its classes do not clash, an answer to nothing",
+                            seat.id,
+                            AgentFacet::NAME
+                        ))
+                    },
+                }
+            })
+            .collect()
+    })
+}
+
+/// The seat `classes` compose to under `answer`, by the law, or its clashes.
+fn compose(
+    rows: &Rows,
+    of: SeatOf,
+    classes: &[String],
+    identity: Option<String>,
+    answer: &[Answer<AgentFacet>],
+) -> Result<ComposedSeat, Vec<KeyedRefusal<MainThread, String>>> {
+    let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
+    let facets: Vec<(String, Vec<(MainThread, String)>)> = held
+        .iter()
+        .map(|c| {
+            (
+                c.id.clone(),
+                c.agent.iter().map(|t| (MainThread, t.clone())).collect(),
+            )
+        })
+        .collect();
+    let facets: Vec<(&str, &[(MainThread, String)])> = facets
+        .iter()
+        .map(|(c, g)| (c.as_str(), g.as_slice()))
+        .collect();
+    let mut agent = compose_keyed::<AgentFacet>(&facets, answer)?;
+    let dispatches: Vec<(&str, &[String], &[String])> = held
+        .iter()
+        .map(|c| (c.id.as_str(), c.dispatches.as_slice(), &[][..]))
+        .collect();
+    Ok(ComposedSeat::new(
+        of,
+        classes.to_vec(),
+        identity,
+        agent.remove(&MainThread),
+        compose_union::<Dispatches>(&dispatches),
+    ))
+}
+
+/// What each class of a clash gives, a text printed as `text`.
+fn shown(gifts: &[(String, String)]) -> String {
+    gifts
+        .iter()
+        .map(|(c, _)| format!("`{c}` gives text"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// One role checked, and the seat it forms where it names classes.
@@ -176,49 +240,34 @@ fn one_role(rows: &Rows, role: &RoleRow) -> Result<Option<ComposedSeat>, Refusal
             )))
         },
         (None, Some(c)) => {
-            let facets = facets(rows, c);
-            if clash(&facets) {
-                return Err(Refusal::new(format!(
-                    "the role `{}` forms a seat that clashes at the agent facet of the main \
-                     thread: {}; a role has no answers, so a mix that needs one is a seat",
-                    role.id,
-                    gifts(&facets)
-                )));
-            }
-            Ok(Some(ComposedSeat::new(
-                SeatOf::Formed(role.id.clone()),
-                c.clone(),
-            )))
+            compose(rows, SeatOf::Formed(role.id.clone()), c, None, &[])
+                .map(Some)
+                .map_err(|refused| {
+                    let gifts = refused
+                        .into_iter()
+                        .find_map(|r| {
+                            match r {
+                                KeyedRefusal::Clash {
+                                    gifts,
+                                    ..
+                                } => Some(gifts),
+                                KeyedRefusal::AnswerToNothing {
+                                    ..
+                                } => None,
+                            }
+                        })
+                        .unwrap_or_default();
+                    Refusal::new(format!(
+                        "the role `{}` forms a seat that clashes at the {} of the main thread: \
+                         {}; a role has no answers, so a mix that needs one is a seat",
+                        role.id,
+                        AgentFacet::NAME,
+                        shown(&gifts)
+                    ))
+                })
         },
         (Some(_), None) => Ok(None),
     }
-}
-
-/// Each class of `classes` that carries an agent facet, with its template.
-fn facets<'a>(rows: &'a Rows, classes: &'a [String]) -> Vec<(&'a str, &'a str)> {
-    classes
-        .iter()
-        .filter_map(|c| {
-            rows.classes
-                .get(c)
-                .and_then(|r| r.agent.as_deref())
-                .map(|t| (c.as_str(), t))
-        })
-        .collect()
-}
-
-/// Whether two of the facets differ.
-fn clash(facets: &[(&str, &str)]) -> bool {
-    facets.windows(2).any(|w| w[0].1 != w[1].1)
-}
-
-/// What each class gives, a text printed as `text`.
-fn gifts(facets: &[(&str, &str)]) -> String {
-    facets
-        .iter()
-        .map(|(c, _)| format!("`{c}` gives text"))
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 fn ticked(names: &[&str]) -> String {

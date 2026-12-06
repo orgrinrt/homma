@@ -1,10 +1,16 @@
 error[E0624]: associated function `new` is private
  --> tests/compile_fail/a_composed_seat_made_outside_the_check.rs:9:33
   |
-9 |     let _forged = ComposedSeat::new(SeatOf::Seat("coord".into()), vec!["coordinator".into()]);
-  |                                 ^^^ private associated function
+9 |       let _forged = ComposedSeat::new(
+  |                                   ^^^ private associated function
   |
  ::: src/seats/composed.rs
   |
-  |     pub(crate) const fn new(of: SeatOf, classes: Vec<String>) -> Self {
-  |     ----------------------------------------------------------------- private associated function defined here
+  | /     pub(crate) const fn new(
+  | |         of: SeatOf,
+  | |         classes: Vec<String>,
+  | |         identity: Option<String>,
+  | |         agent: Option<Given<String>>,
+  | |         dispatches: Items<String>,
+  | |     ) -> Self {
+  | |_____________- private associated function defined here
