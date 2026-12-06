@@ -1,0 +1,124 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! homma's kinds `seat`, `seat_class` and `role`, read through the registry from
+//! the content repository's `registry/`, and the checks the registry does not
+//! make.
+
+use std::fs;
+use std::path::Path;
+
+use homma_org::seats::{self, Content};
+
+/// Write `text` at `rel` under `root`, making its directories.
+fn put(root: &Path, rel: &str, text: &str) {
+    let path = root.join(rel);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+const CLASSES: &str = "\
+[[seat_class]]
+id = \"coordinator\"
+description = \"Runs the helpers.\"
+agent = \"coordinating\"
+dispatches = [\"reviewer\"]
+
+[[seat_class]]
+id = \"reviewer\"
+description = \"Reads a diff.\"
+agent = \"reviewing\"
+";
+
+const SEATS: &str = "\
+[[seat]]
+id = \"coord\"
+description = \"The primary coordinator's seat.\"
+classes = [\"coordinator\"]
+identity = \"agent_one\"
+
+[[role]]
+id = \"coordinator\"
+description = \"Starts a coordinator.\"
+seat = \"coord\"
+
+[[role]]
+id = \"review\"
+description = \"Starts a reviewer.\"
+classes = [\"reviewer\"]
+";
+
+#[test]
+fn homma_s_layer_declares_its_three_kinds_with_the_fields_its_code_reads() {
+    let kinds = seats::kinds();
+    let fields = |kind: &str| -> Vec<String> {
+        let k = kinds
+            .get(kind)
+            .unwrap_or_else(|| panic!("`{kind}` is declared"));
+        let mut f: Vec<String> = k.fields.iter().map(|f| f.name.clone()).collect();
+        f.sort();
+        f
+    };
+    assert_eq!(fields("seat"), [
+        "agent",
+        "classes",
+        "description",
+        "identity"
+    ]);
+    assert_eq!(fields("seat_class"), ["agent", "description", "dispatches"]);
+    assert_eq!(fields("role"), ["classes", "description", "seat"]);
+}
+
+#[test]
+fn a_row_of_each_kind_loads_from_the_registry_of_the_content_repository() {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), "registry/seats.toml", SEATS);
+    let rows = seats::load(&Content::new(d.path(), Vec::new())).unwrap();
+
+    let coord = &rows.seats()["coord"];
+    assert_eq!(coord.classes, ["coordinator"]);
+    assert_eq!(coord.identity.as_deref(), Some("agent_one"));
+    assert_eq!(coord.agent, None);
+    assert_eq!(coord.file, "registry/seats.toml");
+
+    let c = &rows.classes()["coordinator"];
+    assert_eq!(c.agent.as_deref(), Some("coordinating"));
+    assert_eq!(c.dispatches, ["reviewer"]);
+    assert!(rows.classes()["reviewer"].dispatches.is_empty());
+
+    let role = &rows.roles()["coordinator"];
+    assert_eq!(role.seat.as_deref(), Some("coord"));
+    assert_eq!(role.classes, None);
+    assert_eq!(
+        rows.roles()["review"].classes.as_deref(),
+        Some(&["reviewer".to_string()][..])
+    );
+}
+
+#[test]
+fn rows_load_from_a_subdirectory_of_the_registry() {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/seats/classes.toml", CLASSES);
+    put(d.path(), "registry/seats/coord.toml", SEATS);
+    let rows = seats::load(&Content::new(d.path(), Vec::new())).unwrap();
+    assert_eq!(rows.seats()["coord"].file, "registry/seats/coord.toml");
+    assert_eq!(rows.classes().len(), 2);
+}
+
+#[test]
+fn a_content_layer_adding_a_field_of_its_own_still_loads_homma_s_rows() {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), "registry/seats.toml", SEATS);
+    let manifest = "[workspace]\nname = \"w\"\n\n[[registry.namespace]]\nkey = \"seat\"\n\n\
+                    [[registry.namespace.field]]\nname = \"note\"\ntype = \"string\"\n";
+    let rows = seats::load(&Content::new(d.path(), vec![(
+        "homma.toml".into(),
+        manifest.into(),
+    )]))
+    .unwrap();
+    assert_eq!(rows.seats().len(), 1);
+}
