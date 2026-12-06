@@ -19,6 +19,13 @@ fn an_answer_of_a_set_family_does_not_compile_and_one_of_a_keyed_family_does() {
 }
 
 #[test]
+fn the_place_writer_takes_a_reachable_place_and_not_a_persons() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/a_reachable_place_handed_to_the_writer.rs");
+    t.compile_fail("tests/compile_fail/places/a_persons_place_handed_to_the_writer.rs");
+}
+
+#[test]
 fn a_relative_path_cannot_reach_the_git_contract() {
     trybuild::TestCases::new().compile_fail("tests/compile_fail/*.rs");
 }
