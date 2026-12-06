@@ -273,21 +273,30 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_the_field_and_t
     );
     for (kind, field, ty, _) in refs {
         let list = ty.ends_with("[]");
+        let target_kind = ty.trim_end_matches("[]");
+        let line = |id: &str| {
+            format!(
+                "the {kind} `probe` in registry/probe.toml names `{id}` in `{field}`, and no \
+                 {target_kind} row is `{id}`"
+            )
+        };
         let refused = refusals_with(&probe(&kind, &field, list, "nowhere"));
         assert!(
-            refused.iter().any(|l| {
-                l.contains("`probe`")
-                    && l.contains(&format!("`{field}`"))
-                    && l.contains("`nowhere`")
-            }),
+            refused.contains(&line("nowhere")),
             "{kind}.{field}: {refused:?}"
         );
         // The control: the same field naming a row that is there is refused
         // nothing for its reference.
-        let target = if ty.trim_end_matches("[]") == "seat" { "coord" } else { "reviewer" };
+        let target = if target_kind == "seat" { "coord" } else { "reviewer" };
         let kept = refusals_with(&probe(&kind, &field, list, target));
         assert!(
-            !kept.iter().any(|l| l.contains("no row")),
+            !kept.contains(&line(target)),
+            "{kind}.{field} naming `{target}`: {kept:?}"
+        );
+        assert!(
+            !kept
+                .iter()
+                .any(|l| l.contains("`probe`") && l.contains(&format!("`{field}`"))),
             "{kind}.{field} naming `{target}`: {kept:?}"
         );
     }

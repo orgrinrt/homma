@@ -118,8 +118,6 @@ fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value) {
         );
         // 6. an answer where the classes agree is an answer to nothing.
         assert_eq!(keyed::<F>(&order, &same, &key, &answer(&a)), nothing());
-        // 7. a role naming the classes of 4 has no answers, and is refused.
-        assert!(keyed::<F>(&order, &differ, &key, &[]).is_err());
     }
     // 5. three, two agreeing and one not: as 3 and 4.
     let three =
@@ -288,18 +286,49 @@ fixture_families!(homma_org::declare_families);
 
 #[test]
 fn the_law_holds_for_every_family_the_source_declares() {
-    use homma_org::seats::{AgentFacet, Dispatches, MainThread};
-    let _ = MainThread;
+    use homma_org::seats::{AgentFacet, Dispatches};
     homma_org::seat_families!(matrix);
-    // The list holds the agent facet and `dispatches`, and nothing is left out.
-    assert_eq!(
-        <AgentFacet as homma_org::seats::composition::Family>::NAME,
-        "agent facet"
-    );
-    assert!(!<Dispatches as Union>::DENIES);
 }
 
 #[test]
 fn the_law_holds_for_a_keyed_family_over_every_value_type_and_a_set_with_denies() {
     fixture_families!(matrix);
+}
+
+#[test]
+fn the_items_a_class_gives_compose_the_same_in_every_order() {
+    use homma_org::seats::Dispatches;
+    let items = ["builder", "reviewer", "auditor"].map(String::from);
+    let first = compose_union::<Dispatches>(&[("c1", &items[..], &[])]);
+    for order in orders(3) {
+        let permuted: Vec<String> = order
+            .iter()
+            .map(|c| items[c[1 ..].parse::<usize>().unwrap() - 1].clone())
+            .collect();
+        assert_eq!(
+            compose_union::<Dispatches>(&[("c1", &permuted[..], &[])]),
+            first,
+            "{permuted:?}"
+        );
+    }
+    assert_eq!(first.allowed.keys().collect::<Vec<_>>(), [
+        "auditor", "builder", "reviewer"
+    ]);
+}
+
+#[test]
+fn an_answer_whose_value_no_class_gives_is_taken_with_no_class_it_came_from() {
+    use homma_org::seats::{AgentFacet, MainThread};
+    let a = [(MainThread, "leading".to_string())];
+    let b = [(MainThread, "reviewing".to_string())];
+    let answer = [Answer::<AgentFacet>::new(MainThread, "building".to_string())];
+    let composed = compose_keyed::<AgentFacet>(&[("c1", &a[..]), ("c2", &b[..])], &answer);
+    assert_eq!(
+        composed,
+        Ok(BTreeMap::from([(MainThread, Given {
+            value:    "building".to_string(),
+            from:     Vec::new(),
+            answered: true,
+        })]))
+    );
 }

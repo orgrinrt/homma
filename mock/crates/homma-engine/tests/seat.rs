@@ -66,6 +66,69 @@ fn a_formed_seat_is_recorded_as_formed_with_the_role_s_classes() {
     );
 }
 
+#[test]
+fn a_changed_row_file_changes_the_digest_and_an_unchanged_one_keeps_it() {
+    let d = content(Some("coordinator"));
+    let digest = |root: &std::path::Path| -> String {
+        let r: toml::Table = record(root).unwrap().parse().unwrap();
+        r["digest"].as_str().unwrap().to_string()
+    };
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    let first = digest(d.path());
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    assert_eq!(
+        digest(d.path()),
+        first,
+        "the same bytes give the same digest"
+    );
+    put(
+        d.path(),
+        "registry/classes.toml",
+        &CLASSES.replace("Reads a diff.", "Reads a diff closely."),
+    );
+    run_git(d.path(), &["commit", "-q", "-am", "a description changed"]);
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    assert_ne!(digest(d.path()), first);
+}
+
+#[test]
+fn may_dispatch_from_a_worktree_answers_from_the_clone_s_record() {
+    let d = content(Some("coordinator"));
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    let wt = d.path().join("wt");
+    run_git(d.path(), &["worktree", "add", "-q", wt.to_str().unwrap()]);
+    let out = seat(&wt, None, &["may-dispatch", "reviewer"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(
+        text(&out),
+        "`reviewer` may be dispatched, and runs under the seat `coord`\n"
+    );
+}
+
+#[test]
+fn a_second_bind_replaces_the_record_whole() {
+    let d = content(None);
+    assert!(
+        seat(d.path(), None, &["bind", "--role", "coordinator"])
+            .status
+            .success()
+    );
+    assert!(
+        seat(d.path(), None, &["bind", "--role", "review"])
+            .status
+            .success()
+    );
+    let r: toml::Table = record(d.path()).unwrap().parse().unwrap();
+    assert_eq!(r["role"].as_str(), Some("review"));
+    assert_eq!(r["seat"].as_str(), Some("formed"));
+    let composed = r["composed"].as_table().unwrap();
+    assert!(!composed.contains_key("identity"), "{composed:?}");
+    assert_eq!(
+        composed["of"].as_table().unwrap()["formed"].as_str(),
+        Some("review")
+    );
+}
+
 /// The record without its digest, which reads the bytes of the row files.
 fn without_digest(root: &std::path::Path) -> toml::Table {
     let mut r: toml::Table = record(root).unwrap().parse().unwrap();

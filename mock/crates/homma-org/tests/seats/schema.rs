@@ -131,19 +131,23 @@ fn a_row_of_a_mockspace_naming_a_seat_is_refused_when_read_alone() {
     );
     // The declaration naming a kind that does not exist is refused, and the
     // row of the kind it would have declared with it.
-    let declared = format!(
-        "{:?}",
-        Kinds::from_layers(&[Layer {
-            label: "member",
-            text:  layer,
-        }])
-        .1
-    );
-    assert!(declared.contains("seat"), "declaration: {declared}");
+    let declared: Vec<String> = Kinds::from_layers(&[Layer {
+        label: "member",
+        text:  layer,
+    }])
+    .1
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    assert_eq!(declared, [
+        "`task` declares its field `seat` as `seat`, which is neither a type of the fixed set nor \
+         a declared kind"
+    ]);
     let refused = refusals(&Alone::new(d.path(), &[layer]));
+    assert_eq!(refused.len(), 1, "{refused:?}");
     assert!(
-        refused.iter().any(|l| l.contains("task")),
-        "refused: {refused:?}"
+        refused[0].ends_with("/registry/tasks.toml:1: no layer declares the kind `task`"),
+        "{refused:?}"
     );
     // The control: the same member with no field naming a seat loads.
     let d = tempfile::tempdir().unwrap();

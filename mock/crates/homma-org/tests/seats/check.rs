@@ -201,6 +201,24 @@ fn the_composed_seat_is_the_same_for_every_order_of_its_classes_and_a_repeat() {
 }
 
 #[test]
+fn a_class_dispatching_itself_composes_a_seat_that_may_dispatch_it() {
+    let seats = checked(
+        "[[seat_class]]\nid = \"echo\"\ndescription = \"Dispatches itself.\"\nagent = \
+         \"echoing\"\ndispatches = [\"echo\"]\n\n[[seat]]\nid = \"loop\"\ndescription = \
+         \"Holds it.\"\nclasses = [\"echo\"]\n",
+    )
+    .unwrap();
+    let held = seats
+        .iter()
+        .find(|s| *s.of() == SeatOf::Seat("loop".into()))
+        .unwrap();
+    assert_eq!(held.dispatches().allowed.keys().collect::<Vec<_>>(), [
+        "echo"
+    ]);
+    assert_eq!(held.dispatches().allowed["echo"], ["echo"]);
+}
+
+#[test]
 fn a_role_whose_classes_clash_is_refused() {
     one_line(include_str!("../fixtures/seats/role_clash.toml"), &[
         "`mixed`",
@@ -241,6 +259,7 @@ fn an_alias_is_composed_as_the_entry_s_handle() {
         .collect::<Vec<_>>()
         .join("\n\n");
     let seats = checked(&rows).unwrap();
+    assert_eq!(seats.len(), 2, "{seats:?}");
     assert!(
         seats.iter().all(|s| s.identity() == Some("pike")),
         "{seats:?}"
