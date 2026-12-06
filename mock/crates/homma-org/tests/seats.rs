@@ -205,3 +205,59 @@ fn a_higher_layer_leaving_homma_s_fields_as_they_are_is_refused_nothing() {
     assert!(refusals_under(&redeclare("seat", "note", "string", false)).is_empty());
     assert!(refusals_under("[workspace]\nname = \"w\"\n").is_empty());
 }
+
+/// The refusals of a load of `CLASSES` and `SEATS` with `extra` beside them.
+fn refusals_with(extra: &str) -> Vec<String> {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), "registry/seats.toml", SEATS);
+    put(d.path(), "registry/probe.toml", extra);
+    match seats::load(&Content::new(d.path(), Vec::new())) {
+        Ok(_) => Vec::new(),
+        Err(refused) => refused.iter().map(|r| r.line().to_string()).collect(),
+    }
+}
+
+/// A row `probe` of `kind` with its required fields and `field` naming `id`.
+fn probe(kind: &str, field: &str, list: bool, id: &str) -> String {
+    let value = if list { format!("[\"{id}\"]") } else { format!("\"{id}\"") };
+    let mut row = format!("[[{kind}]]\nid = \"probe\"\ndescription = \"A probe.\"\n");
+    if kind == "seat" && field != "classes" {
+        row.push_str("classes = [\"coordinator\"]\n");
+    }
+    row.push_str(&format!("{field} = {value}\n"));
+    row
+}
+
+#[test]
+fn every_reference_field_naming_no_row_is_refused_naming_the_row_the_field_and_the_id() {
+    let refs: Vec<_> = homma_fields()
+        .into_iter()
+        .filter(|(_, _, ty, _)| ty.trim_end_matches("[]") != "string")
+        .collect();
+    assert_eq!(
+        refs.len(),
+        5,
+        "every reference field of the three kinds: {refs:?}"
+    );
+    for (kind, field, ty, _) in refs {
+        let list = ty.ends_with("[]");
+        let refused = refusals_with(&probe(&kind, &field, list, "nowhere"));
+        assert!(
+            refused.iter().any(|l| {
+                l.contains("`probe`")
+                    && l.contains(&format!("`{field}`"))
+                    && l.contains("`nowhere`")
+            }),
+            "{kind}.{field}: {refused:?}"
+        );
+        // The control: the same field naming a row that is there is refused
+        // nothing for its reference.
+        let target = if ty.trim_end_matches("[]") == "seat" { "coord" } else { "reviewer" };
+        let kept = refusals_with(&probe(&kind, &field, list, target));
+        assert!(
+            !kept.iter().any(|l| l.contains("no row")),
+            "{kind}.{field} naming `{target}`: {kept:?}"
+        );
+    }
+}
