@@ -171,9 +171,62 @@ impl Root {
         self.reprove(path)
     }
 
-    /// Write a file under the root, then prove it is still inside.
+    /// Replace a file under the root, so a reader sees the old file or the new
+    /// and never half of either.
+    ///
+    /// The path is resolved and proven again at the write, so a link planted
+    /// after the proof and leading out is refused; a link inside is written at
+    /// its target and stays a link. The new file is `<name>.homma-new` beside
+    /// the target, made after any leftover of that name is removed, flushed,
+    /// given the old file's mode and renamed over it, and the directory is
+    /// synced. A missing directory is made only where its own parent exists,
+    /// as a root makes its directories.
     pub fn write(&self, path: &ContainedPath, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
-        std::fs::write(path.as_path(), contents.as_ref())?;
+        use std::io::Write as _;
+        let target = path.as_abs().resolved()?;
+        self.contain(&target)
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let dir = target
+            .parent()
+            .ok_or_else(|| std::io::Error::other(format!("{target} has no directory")))?;
+        if !dir.as_path().exists() {
+            let made_under = dir.parent().is_some_and(|p| p.as_path().is_dir());
+            if !made_under {
+                return Err(std::io::Error::other(format!(
+                    "{dir} does not exist, and neither does the directory it would be made in"
+                )));
+            }
+            std::fs::create_dir(dir.as_path())?;
+            self.contain(&dir)
+                .map_err(|e| std::io::Error::other(e.to_string()))?;
+        }
+        let mut name = target
+            .as_path()
+            .file_name()
+            .ok_or_else(|| std::io::Error::other(format!("{target} names no file")))?
+            .to_os_string();
+        name.push(".homma-new");
+        let new = dir.as_path().join(name);
+        if std::fs::symlink_metadata(&new).is_ok() {
+            std::fs::remove_file(&new)?;
+        }
+        let mode = std::fs::metadata(target.as_path())
+            .ok()
+            .map(|m| m.permissions());
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&new)?;
+        let written = file
+            .write_all(contents.as_ref())
+            .and_then(|()| file.sync_all())
+            .and_then(|()| mode.map_or(Ok(()), |p| std::fs::set_permissions(&new, p)))
+            .and_then(|()| std::fs::rename(&new, target.as_path()));
+        if let Err(e) = written {
+            let _ = std::fs::remove_file(&new);
+            return Err(e);
+        }
+        std::fs::File::open(dir.as_path())?.sync_all()?;
         self.reprove(path)
     }
 
