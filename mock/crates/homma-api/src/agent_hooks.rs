@@ -57,19 +57,98 @@ pub const AGENT_EVENTS: &[&str] = &[
 /// tool, and ignores on an event that has no tools to match.
 pub const EVERY_TOOL: &str = "*";
 
-/// One row: which tools it fires for, the script it runs, and the
-/// repositories it is narrowed to. Built through [`AgentHook::new`] and
-/// nowhere else, so a row running nothing, or running something outside the
-/// workspace, does not exist.
+/// Where a row is registered.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum HookPlace {
+    /// The local settings of the clone, through a wrapper narrowed by
+    /// `repos`.
+    #[default]
+    Project,
+    /// The user settings, with no wrapper, for a hook every session of the
+    /// seat runs whichever repository it opens in.
+    User,
+}
+
+impl HookPlace {
+    /// The place's word.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::User => "user",
+        }
+    }
+}
+
+/// The host's own fields of a handler a row of the user place carries onto
+/// its registration as they are.
+pub const HANDLER_FIELDS: &[&str] = &["async", "timeout", "asyncRewake", "rewakeSummary"];
+
+/// The value of one handler field, as the row wrote it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum HandlerValue {
+    /// A flag.
+    Flag(bool),
+    /// An integer.
+    Number(i64),
+    /// A text.
+    Text(String),
+}
+
+/// One row: where it is registered, which tools it fires for, the script it
+/// runs, and the repositories it is narrowed to, or the arguments and handler
+/// fields of a row of the user place. Built through [`AgentHook::new`] and
+/// [`AgentHook::user`] and nowhere else, so a row running nothing, or running
+/// something outside the workspace, does not exist.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct AgentHook {
+    place:   HookPlace,
     matcher: String,
     run:     String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     repos:   Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    args:    Vec<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    handler: BTreeMap<String, HandlerValue>,
 }
 
 impl AgentHook {
+    /// A row of the user place, or why it cannot be one: `run` as for
+    /// [`AgentHook::new`], `args` the arguments after it, and `handler` only
+    /// the host's own fields of a handler.
+    pub fn user(
+        matcher: impl Into<String>,
+        run: impl Into<String>,
+        args: Vec<String>,
+        handler: BTreeMap<String, HandlerValue>,
+    ) -> Result<Self, InvalidAgentHooks> {
+        if let Some(f) = handler
+            .keys()
+            .find(|f| !HANDLER_FIELDS.contains(&f.as_str()))
+        {
+            return Err(InvalidAgentHooks::HandlerField(f.clone()));
+        }
+        let mut row = Self::new(matcher, run, Vec::new())?;
+        row.place = HookPlace::User;
+        row.args = args;
+        row.handler = handler;
+        Ok(row)
+    }
+
     /// A row, or why it cannot be one.
     ///
     /// `run` is a path under the workspace and not a command line: the host
@@ -101,10 +180,29 @@ impl AgentHook {
         let matcher = matcher.into();
         let matcher = if matcher.trim().is_empty() { EVERY_TOOL.to_string() } else { matcher };
         Ok(Self {
+            place: HookPlace::Project,
             matcher,
             run,
             repos,
+            args: Vec::new(),
+            handler: BTreeMap::new(),
         })
+    }
+
+    /// Where the row is registered.
+    pub const fn place(&self) -> HookPlace {
+        self.place
+    }
+
+    /// The arguments after the script, on a row of the user place.
+    pub fn args(&self) -> &[String] {
+        &self.args
+    }
+
+    /// The handler fields carried onto the registration, on a row of the user
+    /// place.
+    pub const fn handler(&self) -> &BTreeMap<String, HandlerValue> {
+        &self.handler
     }
 
     /// Which tools the row fires for.
@@ -128,16 +226,45 @@ impl AgentHook {
 #[serde(deny_unknown_fields)]
 struct Row {
     #[serde(default)]
+    place:   HookPlace,
+    #[serde(default)]
     matcher: String,
     run:     String,
-    #[serde(default)]
-    repos:   Vec<String>,
+    repos:   Option<Vec<String>>,
+    args:    Option<Vec<String>>,
+    handler: Option<BTreeMap<String, HandlerValue>>,
 }
 
 impl<'de> serde::Deserialize<'de> for AgentHook {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let row = Row::deserialize(d)?;
-        Self::new(row.matcher, row.run, row.repos).map_err(serde::de::Error::custom)
+        let made = match row.place {
+            HookPlace::Project => {
+                if row.args.is_some() {
+                    Err(InvalidAgentHooks::NotOnThePlace("args", HookPlace::Project))
+                } else if row.handler.is_some() {
+                    Err(InvalidAgentHooks::NotOnThePlace(
+                        "handler",
+                        HookPlace::Project,
+                    ))
+                } else {
+                    Self::new(row.matcher, row.run, row.repos.unwrap_or_default())
+                }
+            },
+            HookPlace::User => {
+                if row.repos.is_some() {
+                    Err(InvalidAgentHooks::NotOnThePlace("repos", HookPlace::User))
+                } else {
+                    Self::user(
+                        row.matcher,
+                        row.run,
+                        row.args.unwrap_or_default(),
+                        row.handler.unwrap_or_default(),
+                    )
+                }
+            },
+        };
+        made.map_err(serde::de::Error::custom)
     }
 }
 
@@ -213,6 +340,10 @@ pub enum InvalidAgentHooks {
     Escapes(String),
     /// A `repos` name that is blank or is a path rather than a name.
     Repo(String),
+    /// A field a row of that place does not take.
+    NotOnThePlace(&'static str, HookPlace),
+    /// A handler field the host does not have.
+    HandlerField(String),
 }
 
 impl fmt::Display for InvalidAgentHooks {
@@ -244,6 +375,22 @@ impl fmt::Display for InvalidAgentHooks {
                 write!(
                     f,
                     "an agent hook row is narrowed to `{r}`, which is not a repository name"
+                )
+            },
+            InvalidAgentHooks::NotOnThePlace(field, place) => {
+                write!(
+                    f,
+                    "an agent hook row of the {} place carries `{field}`, which a row of that \
+                     place does not take",
+                    place.as_str()
+                )
+            },
+            InvalidAgentHooks::HandlerField(field) => {
+                write!(
+                    f,
+                    "an agent hook row's handler carries `{field}`, which is no field of a \
+                     handler the host has; the fields are {}",
+                    HANDLER_FIELDS.join(", ")
                 )
             },
         }

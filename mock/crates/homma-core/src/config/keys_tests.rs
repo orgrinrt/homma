@@ -52,10 +52,17 @@ fn the_keys_left_opaque_are_the_named_values_of_two_spellings() {
     // it does not know. A new table held as a raw value, or another
     // type that reads any value, joins this set and fails here until the type that reads it is
     // grafted in or it is named here. Failing control: take one graft out of `keys` and its
-    // table's name is here.
+    // table's name is here. `agent.hooks.*.handler.*` is a field of the host's handler, carried
+    // onto a registration of the user place as it was written, a flag, a number or a text; the
+    // row refuses a field the host does not have.
     let keys = keys().expect("every manifest type reads the probe");
     let opaque: Vec<&str> = keys.opaque().iter().map(String::as_str).collect();
-    assert_eq!(opaque, ["deny", "search.presets.*.*", "status.inject.tool"]);
+    assert_eq!(opaque, [
+        "agent.hooks.*.handler.*",
+        "deny",
+        "search.presets.*.*",
+        "status.inject.tool"
+    ]);
 }
 
 #[test]

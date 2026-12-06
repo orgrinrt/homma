@@ -36,7 +36,16 @@ pub mod surface_keys;
 pub mod version;
 pub mod workspace_name;
 
-pub use agent_hooks::{AGENT_EVENTS, AgentHook, AgentHooks, AgentTable, InvalidAgentHooks};
+pub use agent_hooks::{
+    AGENT_EVENTS,
+    AgentHook,
+    AgentHooks,
+    AgentTable,
+    HANDLER_FIELDS,
+    HandlerValue,
+    HookPlace,
+    InvalidAgentHooks,
+};
 pub use agent_nudges::{
     Fault,
     InvalidNudge,

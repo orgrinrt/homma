@@ -62,6 +62,11 @@ pub(crate) fn install_declared(
     let mut taken: BTreeMap<String, usize> = BTreeMap::new();
 
     'rows: for (event, row) in table.hooks.iter() {
+        // A row of the user place has no wrapper; the place writer registers it
+        // in the user settings.
+        if row.place() == homma_api::HookPlace::User {
+            continue;
+        }
         let shown = format!("`[[agent.hooks.{event}]]` running `{}`", row.run());
         let script = root.as_abs().join(row.run());
         if !script.is_file() {
