@@ -31,7 +31,7 @@ fn git(root: &Path, args: &[&str]) -> String {
 const MANIFEST: &str = "[workspace]\nname = \"w\"\n";
 
 /// A content repository with the rows and the manifest committed.
-fn committed() -> tempfile::TempDir {
+pub(super) fn committed() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/seats.toml", SEATS);
@@ -83,7 +83,7 @@ fn refused_with(root: &Path, layers: &[&str], lists: &[&str]) -> Vec<String> {
     .collect()
 }
 
-fn refused(root: &Path) -> Vec<String> {
+pub(super) fn refused(root: &Path) -> Vec<String> {
     refused_with(root, &[], &[])
 }
 
@@ -105,7 +105,7 @@ fn commit_all(root: &Path) {
 /// Rows of a kind that is not homma's, which change all day.
 const TICKETS: &str = "[[ticket]]\nid = \"one\"\ntitle = \"A ticket.\"\n";
 
-fn one_naming(lines: &[String], file: &str, word: &str) {
+pub(super) fn one_naming(lines: &[String], file: &str, word: &str) {
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(
         lines[0].contains(&format!("`{file}`")) && lines[0].contains(word),

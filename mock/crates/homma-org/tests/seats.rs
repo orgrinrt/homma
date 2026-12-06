@@ -16,6 +16,8 @@ use homma_org::seats::{self, Content, RoleTarget};
 mod check;
 #[path = "seats/head.rs"]
 mod head;
+#[path = "seats/layer_kinds.rs"]
+mod layer_kinds;
 #[path = "seats/overlay.rs"]
 mod overlay;
 #[path = "seats/schema.rs"]
