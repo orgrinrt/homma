@@ -162,6 +162,44 @@ fn a_role_whose_classes_clash_is_refused() {
 }
 
 #[test]
+fn an_identity_answers_to_an_agent_s_entry_by_handle_or_alias_and_never_the_king_s() {
+    let refused = checked(include_str!("../fixtures/seats/identity.toml")).unwrap_err();
+    assert_eq!(refused.len(), 2, "{refused:?}");
+    assert!(
+        refused
+            .iter()
+            .any(|l| l.contains("`unknown`") && l.contains("`nobody`") && l.contains("no entry")),
+        "{refused:?}"
+    );
+    assert!(
+        refused
+            .iter()
+            .any(|l| l.contains("`crowned`") && l.contains("`oz`") && l.contains("king")),
+        "{refused:?}"
+    );
+    assert!(
+        !refused
+            .iter()
+            .any(|l| l.contains("`by_handle`") || l.contains("`by_alias`")),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn an_alias_is_composed_as_the_entry_s_handle() {
+    let rows = include_str!("../fixtures/seats/identity.toml")
+        .split("\n\n")
+        .take(2)
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let seats = checked(&rows).unwrap();
+    assert!(
+        seats.iter().all(|s| s.identity() == Some("pike")),
+        "{seats:?}"
+    );
+}
+
+#[test]
 fn naming_a_seat_checks_that_seat_alone() {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "registry/classes.toml", CLASSES);

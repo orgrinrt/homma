@@ -1,0 +1,23 @@
+[[seat]]
+id = "by_handle"
+description = "Works under a handle."
+classes = ["lead"]
+identity = "pike"
+
+[[seat]]
+id = "by_alias"
+description = "Works under an alias."
+classes = ["lead"]
+identity = "pk"
+
+[[seat]]
+id = "unknown"
+description = "Works under a name no entry answers."
+classes = ["lead"]
+identity = "nobody"
+
+[[seat]]
+id = "crowned"
+description = "Works under the king's identity."
+classes = ["lead"]
+identity = "oz"
