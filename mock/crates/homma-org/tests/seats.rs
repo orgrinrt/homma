@@ -14,6 +14,8 @@ use homma_org::seats::{self, Content};
 
 #[path = "seats/check.rs"]
 mod check;
+#[path = "seats/head.rs"]
+mod head;
 #[path = "seats/schema.rs"]
 mod schema;
 
