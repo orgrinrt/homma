@@ -18,6 +18,9 @@ use homma_org::surface_keys::{Guarded, KeyRow, Shown, SurfaceValue};
 use crate::cli::LineFormat;
 use crate::cmd::{Outcome, seat};
 
+#[cfg(test)]
+mod place_tests;
+
 /// What a verb prints, gathered and printed once in the format asked for.
 pub struct Printer {
     format:  LineFormat,
