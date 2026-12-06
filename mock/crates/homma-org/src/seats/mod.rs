@@ -14,6 +14,7 @@
 mod check;
 mod composed;
 mod content;
+mod fields;
 mod load;
 mod rows;
 

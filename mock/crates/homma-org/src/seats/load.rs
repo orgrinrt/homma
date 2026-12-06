@@ -16,13 +16,18 @@ use super::rows::{ClassRow, RoleRow, Rows, SeatRow};
 /// Refuses with each refusal of the registry, one a line, and with a store the
 /// registry could not read.
 pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
-    let registry = load_registry_for(content)
-        .map_err(|e| vec![Refusal::new(format!("the registry could not be read: {e}"))])?;
-    let refused: Vec<Refusal> = registry
-        .refusals()
-        .iter()
-        .map(|r| Refusal::new(r.to_string()))
-        .collect();
+    let mut refused = super::fields::retyped(content);
+    let registry = load_registry_for(content).map_err(|e| {
+        let mut all = refused.clone();
+        all.push(Refusal::new(format!("the registry could not be read: {e}")));
+        all
+    })?;
+    refused.extend(
+        registry
+            .refusals()
+            .iter()
+            .map(|r| Refusal::new(r.to_string())),
+    );
     if !refused.is_empty() {
         return Err(refused);
     }
