@@ -12,6 +12,13 @@
 //! test still passes, because none of them names it.
 
 #[test]
+fn an_answer_of_a_set_family_does_not_compile_and_one_of_a_keyed_family_does() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/an_answer_of_a_keyed_family.rs");
+    t.compile_fail("tests/compile_fail/composition/an_answer_of_a_set_family.rs");
+}
+
+#[test]
 fn a_relative_path_cannot_reach_the_git_contract() {
     trybuild::TestCases::new().compile_fail("tests/compile_fail/*.rs");
 }

@@ -1,0 +1,38 @@
+error[E0277]: the trait bound `Lines: Keyed` is not satisfied
+  --> tests/compile_fail/composition/an_answer_of_a_set_family.rs:24:18
+   |
+24 | fn lift(_answer: Answer<Lines>) {}
+   |                  ^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Keyed` is not implemented for `Lines`
+  --> tests/compile_fail/composition/an_answer_of_a_set_family.rs:11:1
+   |
+11 | struct Lines;
+   | ^^^^^^^^^^^^
+note: required by a bound in `homma_api::composition::Answer`
+  --> src/composition.rs
+   |
+   | pub struct Answer<F: Keyed> {
+   |                      ^^^^^ required by this bound in `Answer`
+
+error[E0277]: the trait bound `Lines: Keyed` is not satisfied in `homma_api::composition::Answer<Lines>`
+  --> tests/compile_fail/composition/an_answer_of_a_set_family.rs:24:18
+   |
+24 | fn lift(_answer: Answer<Lines>) {}
+   |                  ^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: within `homma_api::composition::Answer<Lines>`, the trait `Keyed` is not implemented for `Lines`
+  --> tests/compile_fail/composition/an_answer_of_a_set_family.rs:11:1
+   |
+11 | struct Lines;
+   | ^^^^^^^^^^^^
+note: required because it appears within the type `homma_api::composition::Answer<Lines>`
+  --> src/composition.rs
+   |
+   | pub struct Answer<F: Keyed> {
+   |            ^^^^^^
+   = help: unsized fn params are gated as an unstable feature
+help: function arguments must have a statically known size, borrowed types always have a known size
+   |
+24 | fn lift(_answer: &Answer<Lines>) {}
+   |                  +
