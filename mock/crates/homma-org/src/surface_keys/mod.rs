@@ -6,9 +6,11 @@
 //! The surface of a seat: the rows of `surface_key`, the names a printed line
 //! is built from, the printer's line type, and a key the guard passed.
 
+mod guard;
 mod names;
 mod shown;
 
+pub use guard::{GuardEntry, Guarded};
 pub use names::{KeyLevels, RowId, RowPlace};
 pub use shown::{Shown, Word};
 
