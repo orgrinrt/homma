@@ -168,3 +168,49 @@ fn load_counts_the_cards_of_the_bound_role() {
         text(&out)
     );
 }
+
+#[test]
+fn discovery_still_finds_a_rule_the_session_does_not_load() {
+    let d = content("review");
+    assert!(
+        homma(d.path(), &["seat", "bind", "--role", "coordinator"])
+            .status
+            .success()
+    );
+    let out = homma(d.path(), &["rules", "render"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!cards(d.path()).contains(&"helps.md".to_string()));
+    let out = homma(d.path(), &["rules", "about", "helps"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("helps"), "{}", text(&out));
+}
+
+/// The rows of `rules load --all` as json.
+fn load_all(root: &Path) -> Vec<serde_json::Value> {
+    let out = homma(root, &["--output", "json", "rules", "load", "--all"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let doc: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    doc["rows"].as_array().unwrap().clone()
+}
+
+#[test]
+fn a_gated_card_is_counted_apart_from_the_loaded_ones() {
+    let d = content("review");
+    put(
+        d.path(),
+        ".shared/rules/gated.md.tmpl",
+        "---\ntopics: [gated]\nfires: \"in rust\"\nkind: reflex\npaths: [\"**/*.rs\"]\n---\n\n# \
+         gated\n\nThe card.\n",
+    );
+    let rows = load_all(d.path());
+    assert!(!rows.is_empty());
+    for r in &rows {
+        assert_eq!(r["scoped_cards"], 1, "{r}");
+        assert!(r["scoped_bytes"].as_u64().unwrap() > 0, "{r}");
+    }
+    // The control: without the gated rule nothing is reported scoped.
+    fs::remove_file(d.path().join(".shared/rules/gated.md.tmpl")).unwrap();
+    let rows = load_all(d.path());
+    assert!(!rows.is_empty());
+    assert!(rows.iter().all(|r| r["scoped_cards"] == 0), "{rows:?}");
+}

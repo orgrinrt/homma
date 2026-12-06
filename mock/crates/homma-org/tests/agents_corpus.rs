@@ -322,3 +322,135 @@ fn a_class_naming_a_template_that_is_not_authored_is_refused() {
         "{err}"
     );
 }
+
+/// The rows of one class naming each of `templates` as its agent facet.
+fn naming(templates: &[&str]) -> homma_org::seats::Rows {
+    let rows: String = templates
+        .iter()
+        .map(|t| class(&format!("class_{}", t.replace('-', "_")), Some(t)))
+        .collect();
+    classes(&rows)
+}
+
+#[test]
+fn a_persona_arrives_byte_for_byte_nested_fields_included() {
+    let d = dir();
+    author(&d, "reviewer.md.tmpl", REVIEWER);
+    let corpus = Personas::load(&d.join("agents")).unwrap();
+    let out = corpus
+        .render(&naming(&["reviewer"]), &d.join("out"))
+        .unwrap();
+    assert_eq!(out.written, vec![d.join("out/reviewer.md")]);
+    assert_eq!(
+        fs::read_to_string(d.join("out/reviewer.md")).unwrap(),
+        REVIEWER
+    );
+}
+
+#[test]
+fn a_template_that_does_not_render_is_refused_and_nothing_is_written() {
+    let d = dir();
+    author(&d, "reviewer.md.tmpl", REVIEWER);
+    author(
+        &d,
+        "zz-broken.md.tmpl",
+        "---\nname: zz-broken\ndescription: Names a variable nobody defines.\n---\n\n{{ nobody }}\n",
+    );
+    let corpus = Personas::load(&d.join("agents")).unwrap();
+    // The good one renders first, so a pass writing each as it went would have
+    // written it before reaching the broken one.
+    match corpus.render(&naming(&["reviewer", "zz-broken"]), &d.join("out")) {
+        Err(AgentsError::Render {
+            path,
+            ..
+        }) => assert!(path.ends_with("zz-broken.md.tmpl"), "{path:?}"),
+        other => panic!("expected a render refusal, got {other:?}"),
+    }
+    assert!(!d.join("out").exists(), "not even the directory is made");
+}
+
+#[test]
+fn a_file_without_the_template_suffix_is_not_a_persona() {
+    let d = dir();
+    author(&d, "reviewer.md.tmpl", REVIEWER);
+    author(
+        &d,
+        "README.md",
+        "---\nname: kebab-case-id\n---\n\nthe corpus's own readme\n",
+    );
+    fs::create_dir_all(d.join("agents/drafts")).unwrap();
+    let corpus = Personas::load(&d.join("agents")).unwrap();
+    let names: Vec<_> = corpus.personas.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, vec!["reviewer"]);
+    corpus
+        .render(&naming(&["reviewer"]), &d.join("out"))
+        .unwrap();
+    assert!(!d.join("out/README.md").exists());
+}
+
+#[test]
+fn a_generated_persona_whose_template_is_gone_is_named_and_left_alone() {
+    let d = dir();
+    author(&d, "reviewer.md.tmpl", REVIEWER);
+    fs::create_dir_all(d.join("out")).unwrap();
+    fs::write(d.join("out/retired.md"), "an old persona\n").unwrap();
+    fs::write(d.join("out/notes.txt"), "not a persona\n").unwrap();
+    let corpus = Personas::load(&d.join("agents")).unwrap();
+    corpus
+        .render(&naming(&["reviewer"]), &d.join("out"))
+        .unwrap();
+    assert_eq!(corpus.unclaimed(&d.join("out")).unwrap(), vec![
+        "retired".to_string()
+    ]);
+    assert_eq!(
+        fs::read_to_string(d.join("out/retired.md")).unwrap(),
+        "an old persona\n"
+    );
+}
+
+#[test]
+fn a_hand_edit_to_a_generated_persona_is_rewritten() {
+    let d = dir();
+    author(&d, "reviewer.md.tmpl", REVIEWER);
+    let corpus = Personas::load(&d.join("agents")).unwrap();
+    let rows = naming(&["reviewer"]);
+    corpus.render(&rows, &d.join("out")).unwrap();
+    fs::write(d.join("out/reviewer.md"), "edited by hand\n").unwrap();
+    corpus.render(&rows, &d.join("out")).unwrap();
+    assert_eq!(
+        fs::read_to_string(d.join("out/reviewer.md")).unwrap(),
+        REVIEWER
+    );
+}
+
+#[test]
+fn an_absent_corpus_is_unreadable_and_an_empty_one_renders_nothing() {
+    let d = dir();
+    assert!(matches!(
+        Personas::load(&d.join("nowhere")),
+        Err(AgentsError::Unreadable { .. })
+    ));
+    let corpus = Personas::load(&d.join("agents")).unwrap();
+    let out = corpus.render(&naming(&[]), &d.join("out")).unwrap();
+    assert!(out.written.is_empty() && out.unnamed.is_empty());
+    assert!(!d.join("out").exists());
+    assert!(corpus.unclaimed(&d.join("absent")).unwrap().is_empty());
+}
+
+#[test]
+fn a_generated_persona_ends_in_exactly_one_newline() {
+    for tail in ["", "\n", "\n\n\n", "  \n\t\n"] {
+        let d = dir();
+        author(
+            &d,
+            "reviewer.md.tmpl",
+            &format!("---\nname: reviewer\ndescription: Reviews.\n---\n\nbody{tail}"),
+        );
+        let corpus = Personas::load(&d.join("agents")).unwrap();
+        corpus
+            .render(&naming(&["reviewer"]), &d.join("out"))
+            .unwrap();
+        let out = fs::read_to_string(d.join("out/reviewer.md")).unwrap();
+        assert!(out.ends_with("body\n"), "{tail:?} gave {out:?}");
+    }
+}
