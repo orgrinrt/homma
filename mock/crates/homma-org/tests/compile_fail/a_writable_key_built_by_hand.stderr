@@ -1,0 +1,5 @@
+error[E0451]: field `levels` of struct `Writable` is private
+ --> tests/compile_fail/a_writable_key_built_by_hand.rs:8:16
+  |
+8 |     Writable { levels: row.key().clone() }
+  |                ^^^^^^ private field
