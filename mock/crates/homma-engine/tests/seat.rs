@@ -250,3 +250,51 @@ fn a_commit_changing_a_class_the_bound_seat_holds_leaves_dispatch_answering_from
         "no verb but a bind writes the record"
     );
 }
+
+#[test]
+fn every_combination_of_the_key_the_variable_and_the_option_bound_twice_gives_equal_records() {
+    let keys = [None, Some("coordinator"), Some("review")];
+    let vars = [None, Some(""), Some("coordinator"), Some("review")];
+    let options = [None, Some("coordinator"), Some("review")];
+    for key in keys {
+        let d = content(key);
+        for var in vars {
+            for option in options {
+                let mut args = vec!["bind"];
+                if let Some(o) = option {
+                    args.extend(["--role", o]);
+                }
+                let mut twice = Vec::new();
+                for _ in 0 .. 2 {
+                    let _ = fs::remove_file(record_path(d.path()));
+                    let out = seat(d.path(), var, &args);
+                    twice.push((out.status.success(), record(d.path())));
+                }
+                let case = format!("key {key:?}, variable {var:?}, option {option:?}");
+                assert_eq!(twice[0], twice[1], "{case}");
+                let expected = if var == Some("") { None } else { option.or(var).or(key) };
+                match expected {
+                    None => assert_eq!(twice[0], (false, None), "{case}"),
+                    Some(role) => {
+                        let r: toml::Table = twice[0].1.as_deref().unwrap().parse().unwrap();
+                        assert_eq!(r["role"].as_str(), Some(role), "{case}");
+                    },
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_change_of_the_key_after_the_start_changes_nothing_a_verb_answers() {
+    let d = content(Some("coordinator"));
+    assert!(seat(d.path(), None, &["bind"]).status.success());
+    put(
+        d.path(),
+        "homma.local.toml",
+        "[session]\nrole = \"review\"\n",
+    );
+    let out = seat(d.path(), Some("review"), &["may-dispatch", "reviewer"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("`coord`"), "{}", text(&out));
+}
