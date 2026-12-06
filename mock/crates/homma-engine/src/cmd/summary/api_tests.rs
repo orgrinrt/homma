@@ -124,7 +124,7 @@ fn with_the_key_absent_the_call_falls_back_and_says_so_once() {
         Said::default(),
     );
     assert_eq!(
-        call(&api, &product, &said, Some("k"))
+        call(&api, &product, &said, Some("a-made-up-key"))
             .ask("s", "c")
             .unwrap(),
         GOOD
@@ -142,7 +142,7 @@ fn with_the_credits_out_the_call_falls_back_says_so_and_asks_the_api_no_more() {
         Product::answering(vec![Ok("- line 1: from the product".into()); 2]),
         Said::default(),
     );
-    let model = call(&api, &product, &said, Some("k"));
+    let model = call(&api, &product, &said, Some("a-made-up-key"));
     assert_eq!(model.ask("s", "c").unwrap(), "- line 1: from the product");
     assert_eq!(model.ask("s", "c").unwrap(), "- line 1: from the product");
     assert_eq!(api.calls.get(), 1, "the second call does not ask again");
@@ -162,7 +162,7 @@ fn with_the_api_unreachable_the_call_falls_back_and_says_so() {
         Product::answering(vec![Ok("- line 1: from the product".into())]),
         Said::default(),
     );
-    let model = call(&api, &product, &said, Some("k"));
+    let model = call(&api, &product, &said, Some("a-made-up-key"));
     assert_eq!(model.ask("s", "c").unwrap(), "- line 1: from the product");
     let said = said.0.borrow();
     assert!(said.len() == 1 && said[0].contains("no route"), "{said:?}");
@@ -177,7 +177,7 @@ fn a_fault_is_said_and_does_not_fall_back() {
         Product::answering(vec![Ok(GOOD.into())]),
         Said::default(),
     );
-    let got = call(&api, &product, &said, Some("k")).ask("s", "c");
+    let got = call(&api, &product, &said, Some("a-made-up-key")).ask("s", "c");
     let why = got.unwrap_err();
     assert!(why.contains("authentication_error"), "{why}");
     assert_eq!(product.runs.get(), 0, "a fault does not spend the plan");
@@ -213,7 +213,7 @@ fn a_call_over_the_size_goes_to_the_product_and_one_under_it_to_the_api() {
         Product::answering(vec![Ok("- line 1: from the product".into())]),
         Said::default(),
     );
-    let model = call(&api, &product, &said, Some("k"));
+    let model = call(&api, &product, &said, Some("a-made-up-key"));
     assert_eq!(model.ask("s", &over).unwrap(), "- line 1: from the product");
     assert_eq!(api.calls.get(), 0, "over the size, the API is not asked");
     assert!(said.0.borrow().is_empty(), "it is no fall back, so no line");
@@ -257,7 +257,7 @@ fn an_empty_answer_from_either_path_is_an_error_and_is_never_cached() {
         Product::default(),
         Said::default(),
     );
-    let model = call(&api, &product, &said, Some("k"));
+    let model = call(&api, &product, &said, Some("a-made-up-key"));
     assert!(answer(&model, ASKER, &Cache::at(dir.path().into()), "q", "alpha\n").is_err());
     assert!(
         files_under(dir.path()).is_empty(),
@@ -287,7 +287,7 @@ fn an_empty_answer_from_either_path_is_an_error_and_is_never_cached() {
         Product::default(),
         Said::default(),
     );
-    let model = call(&api, &product, &said, Some("k"));
+    let model = call(&api, &product, &said, Some("a-made-up-key"));
     answer(&model, ASKER, &Cache::at(dir.path().into()), "q", "alpha\n").unwrap();
     assert_eq!(files_under(dir.path()).len(), 2);
 }
@@ -312,7 +312,6 @@ fn the_key_is_in_no_output_error_note_or_cache_file() {
             Said::default(),
         );
         let model = call(&api, &product, &said, Some(SENTINEL));
-        seen.push(format!("{model:?}"));
         let got = answer(&model, ASKER, &Cache::at(dir.path().into()), "q", "alpha\n");
         seen.push(format!("{got:?}"));
         seen.extend(said.0.borrow().iter().cloned());
@@ -322,6 +321,13 @@ fn the_key_is_in_no_output_error_note_or_cache_file() {
         }
     }
     seen.push(format!("{:?}", Key(SENTINEL.to_string())));
+    let quiet = call(
+        &FakeApi::default(),
+        &Product::default(),
+        &Said::default(),
+        Some(SENTINEL),
+    );
+    seen.push(format!("{quiet:?}"));
     assert!(seen.len() > 8, "the walk saw something: {}", seen.len());
     for text in &seen {
         assert!(!text.contains(SENTINEL), "the key is in: {text}");

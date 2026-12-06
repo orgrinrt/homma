@@ -7,10 +7,10 @@
 //! a reason that comes back from the API has the key's text taken out before it is kept.
 
 use std::fmt;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use homma_api::SummaryConfig;
-use homma_core::model::{ModelApi, ModelApiError};
+use homma_core::model::{ModelApi, ModelApiError, scrub};
 
 use super::call::Command;
 use super::{BYTES_PER_TOKEN, Budget, OneShot};
@@ -108,19 +108,78 @@ impl<A: Api, F: OneShot, N: Notice> ApiFirst<A, F, N> {
     }
 }
 
+impl<A: Api, F: OneShot, N: Notice> ApiFirst<A, F, N> {
+    /// The run of the product, with the answer refused where it is empty. The first time in a run
+    /// that the call falls back for `reason`, it says so in one line; every later call of the run
+    /// comes here without asking the API.
+    fn fall_back(&self, reason: &str, system: &str, content: &str) -> Result<String, String> {
+        let first = !std::mem::replace(
+            &mut *self.fell.lock().unwrap_or_else(PoisonError::into_inner),
+            true,
+        );
+        if first {
+            self.notice.say(&format!(
+                "summary: fell back to the run of the product: {}",
+                one_line(reason)
+            ));
+        }
+        self.product(system, content)
+    }
+
+    fn product(&self, system: &str, content: &str) -> Result<String, String> {
+        filled(self.fallback.ask(system, content), "the command")
+    }
+}
+
 impl<A: Api, F: OneShot, N: Notice> OneShot for ApiFirst<A, F, N> {
     fn ask(&self, system: &str, content: &str) -> Result<String, String> {
-        let _ = (
-            &self.api,
-            &self.notice,
-            &self.key,
-            &self.key_env,
-            &self.fell,
-            BYTES_PER_TOKEN,
-            Budget::DEFAULT,
-        );
-        self.fallback.ask(system, content)
+        let over = system.len().saturating_add(content.len())
+            > Budget::DEFAULT.request.saturating_mul(BYTES_PER_TOKEN);
+        if over || *self.fell.lock().unwrap_or_else(PoisonError::into_inner) {
+            return self.product(system, content);
+        }
+        let Some(key) = &self.key else {
+            return self.fall_back(&format!("no key in `{}`", self.key_env), system, content);
+        };
+        let hide = |s: &str| scrub(s, key.expose());
+        match self.api.ask(key, system, content, max_tokens()) {
+            Ok(text) => filled(Ok(hide(&text)), "the API"),
+            Err(ModelApiError::CreditsOut(why)) => {
+                self.fall_back(
+                    &hide(&format!("the credits are out ({why})")),
+                    system,
+                    content,
+                )
+            },
+            Err(ModelApiError::Unreachable(why)) => {
+                self.fall_back(
+                    &hide(&format!("the API could not be reached ({why})")),
+                    system,
+                    content,
+                )
+            },
+            Err(ModelApiError::Fault(why)) => Err(format!("the API: {}", hide(&why))),
+        }
     }
+}
+
+/// How many tokens an answer may take: what a call keeps in reserve for it.
+fn max_tokens() -> u32 {
+    u32::try_from(Budget::DEFAULT.reserve).unwrap_or(u32::MAX)
+}
+
+/// `answer` where it holds something, and a refusal saying which `source` it came from where it
+/// is empty once trimmed.
+fn filled(answer: Result<String, String>, source: &str) -> Result<String, String> {
+    match answer {
+        Ok(a) if a.trim().is_empty() => Err(format!("{source} answered with nothing")),
+        other => other,
+    }
+}
+
+/// `text` as one line.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The call `settings` names: the API at `api_url` with the key in `api_key_env`, then the command.
