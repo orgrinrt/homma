@@ -229,8 +229,9 @@ fn digest(root: &Path, rows: &Rows) -> Result<String> {
 }
 
 /// The role a start binds: `--role`, else the variable where it is set, else
-/// the key. A set and empty variable is refused; a variable differing from the
-/// key is said, and taken.
+/// the key. A set and empty variable is refused, and so is one that is not
+/// valid unicode; a variable differing from the key is said, with which of the
+/// three is taken.
 fn role(cfg: &Config, key: Option<&str>, option: Option<&str>) -> Result<Option<String>, String> {
     let var = match &cfg.session.role_var {
         None => None,
@@ -243,18 +244,35 @@ fn role(cfg: &Config, key: Option<&str>, option: Option<&str>) -> Result<Option<
                     ));
                 },
                 Ok(v) => Some((name, v)),
-                Err(_) => None,
+                Err(std::env::VarError::NotPresent) => None,
+                Err(std::env::VarError::NotUnicode(_)) => {
+                    return Err(format!(
+                        "the variable `{name}` that `[session] role_var` names is set and is not \
+                         valid unicode, so it names no role; unset it or give it a role"
+                    ));
+                },
             }
         },
     };
-    if let (Some((name, v)), Some(k)) = (&var, key) {
-        if v == k {
-            return Ok(option.map(str::to_string).or(Some(k.to_string())));
+    let differing = match (&var, key) {
+        (Some((name, v)), Some(k)) if v != k => Some((name, v, k)),
+        _ => None,
+    };
+    if let Some((name, v, k)) = differing {
+        match option {
+            Some(o) => {
+                println!(
+                    "the variable `{name}` names the role `{v}` and `[session] role` names \
+                     `{k}`; `--role` names `{o}`, and it is taken over both"
+                );
+            },
+            None => {
+                println!(
+                    "the variable `{name}` names the role `{v}` and `[session] role` names \
+                     `{k}`; the variable's is taken"
+                );
+            },
         }
-        println!(
-            "the variable `{name}` names the role `{v}` and `[session] role` names `{k}`; the \
-             variable's is taken"
-        );
     }
     Ok(option
         .map(str::to_string)
@@ -470,7 +488,8 @@ fn write(path: &Path, record: &Record) -> Result<()> {
     let dir = path.parent().context("the record has a directory")?;
     std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
     let text = toml::to_string(record).context("the binding record")?;
-    let new = path.with_extension("toml.new");
+    // One a process, so two binds at once never rename each other's half.
+    let new = path.with_extension(format!("toml.{}.new", std::process::id()));
     std::fs::write(&new, text).with_context(|| format!("writing {}", new.display()))?;
     std::fs::rename(&new, path).with_context(|| format!("writing {}", path.display()))
 }

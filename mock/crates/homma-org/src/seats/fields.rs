@@ -26,10 +26,24 @@ pub(crate) fn retyped(content: &Content) -> Vec<Refusal> {
         label: KINDS_LABEL,
         text:  KINDS,
     }];
-    let (alone, _) = Kinds::from_layers(&own);
+    let (alone, own_refused) = Kinds::from_layers(&own);
     let layers = content.declarations();
-    let (folded, _) = Kinds::from_layers(&layers);
-    let mut refused = Vec::new();
+    let (folded, all_refused) = Kinds::from_layers(&layers);
+    let mut refused: Vec<Refusal> = own_refused
+        .iter()
+        .map(|r| Refusal::new(format!("homma's own layer of kinds does not fold: {r}")))
+        .collect();
+    let own_lines: Vec<String> = own_refused.iter().map(ToString::to_string).collect();
+    for r in all_refused {
+        let line = r.to_string();
+        if own_lines.contains(&line) {
+            continue;
+        }
+        refused.push(Refusal::new(format!(
+            "the declarations of {} do not fold: {line}",
+            refused_by(&layers, &line)
+        )));
+    }
     for kind in HOMMA_KINDS {
         let Some(ours) = alone.get(kind) else {
             continue;
@@ -68,6 +82,18 @@ fn spelled(field: Option<&Field>) -> String {
             )
         },
     }
+}
+
+/// The label of the first layer above homma's whose fold gives the refusal
+/// printed as `line`.
+fn refused_by(layers: &[Layer<'_>], line: &str) -> String {
+    for upto in 2 ..= layers.len() {
+        let (_, refused) = Kinds::from_layers(&layers[.. upto]);
+        if refused.iter().any(|r| r.to_string() == line) {
+            return format!("`{}`", layers[upto - 1].label);
+        }
+    }
+    "a layer".to_string()
 }
 
 /// The label of the first layer above homma's whose fold changes `field`.

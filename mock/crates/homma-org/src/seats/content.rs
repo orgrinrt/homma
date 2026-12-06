@@ -18,19 +18,28 @@ use std::path::{Path, PathBuf};
 
 use mockspace_registry::{Kinds, Layer, RefDecl, RegistryEnv};
 
+use super::check::Refusal;
+
 /// homma's one declaration layer: `seat`, `seat_class` and `role`.
 pub const KINDS: &str = include_str!("../../data/kinds.toml");
 
 /// The label homma's layer is handed to the registry under.
 pub const KINDS_LABEL: &str = "homma";
 
-/// The kinds of homma's layer alone, over the registry's shipped kinds.
-pub fn kinds() -> Kinds {
-    Kinds::from_layers(&[Layer {
+/// The kinds of homma's layer alone, over the registry's shipped kinds, or
+/// every refusal of its fold.
+pub fn kinds() -> Result<Kinds, Vec<Refusal>> {
+    let (kinds, refused) = Kinds::from_layers(&[Layer {
         label: KINDS_LABEL,
         text:  KINDS,
-    }])
-    .0
+    }]);
+    if refused.is_empty() {
+        return Ok(kinds);
+    }
+    Err(refused
+        .iter()
+        .map(|r| Refusal::new(format!("homma's own layer of kinds does not fold: {r}")))
+        .collect())
 }
 
 /// The content repository, as the registry reads it.
