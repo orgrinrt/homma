@@ -12,6 +12,9 @@ use std::path::Path;
 
 use homma_org::seats::{self, Content};
 
+#[path = "seats/check.rs"]
+mod check;
+
 /// Write `text` at `rel` under `root`, making its directories.
 fn put(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);

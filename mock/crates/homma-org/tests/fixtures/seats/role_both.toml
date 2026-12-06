@@ -1,0 +1,10 @@
+[[seat]]
+id = "coord"
+description = "A seat."
+classes = ["lead"]
+
+[[role]]
+id = "both"
+description = "Names a seat and classes."
+seat = "coord"
+classes = ["lead"]
