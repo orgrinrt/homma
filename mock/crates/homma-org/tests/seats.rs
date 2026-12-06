@@ -10,7 +10,7 @@
 use std::fs;
 use std::path::Path;
 
-use homma_org::seats::{self, Content};
+use homma_org::seats::{self, Content, RoleTarget};
 
 #[path = "seats/check.rs"]
 mod check;
@@ -88,7 +88,7 @@ fn a_row_of_each_kind_loads_from_the_registry_of_the_content_repository() {
     let rows = seats::load(&Content::new(d.path(), Vec::new())).unwrap();
 
     let coord = &rows.seats()["coord"];
-    assert_eq!(coord.classes, ["coordinator"]);
+    assert_eq!(coord.classes.as_slice(), ["coordinator"]);
     assert_eq!(coord.identity.as_deref(), Some("agent_one"));
     assert_eq!(coord.agent, None);
     assert_eq!(coord.file, "registry/seats.toml");
@@ -99,12 +99,11 @@ fn a_row_of_each_kind_loads_from_the_registry_of_the_content_repository() {
     assert!(rows.classes()["reviewer"].dispatches.is_empty());
 
     let role = &rows.roles()["coordinator"];
-    assert_eq!(role.seat.as_deref(), Some("coord"));
-    assert_eq!(role.classes, None);
-    assert_eq!(
-        rows.roles()["review"].classes.as_deref(),
-        Some(&["reviewer".to_string()][..])
-    );
+    assert_eq!(role.target, RoleTarget::Seat("coord".into()));
+    match &rows.roles()["review"].target {
+        RoleTarget::Classes(c) => assert_eq!(c.as_slice(), ["reviewer"]),
+        other => panic!("a role naming classes, got {other:?}"),
+    }
 }
 
 #[test]

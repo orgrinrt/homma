@@ -3,3 +3,8 @@ error[E0624]: associated function `new` is private
   |
 9 |     let _forged = ClassList::new(Vec::new());
   |                              ^^^ private associated function
+  |
+ ::: src/seats/rows.rs
+  |
+  |     pub(crate) fn new(ids: Vec<String>) -> Option<Self> {
+  |     --------------------------------------------------- private associated function defined here

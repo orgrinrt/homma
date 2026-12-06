@@ -19,7 +19,7 @@ use anyhow::{Context, Result, bail};
 use homma_api::Workspace;
 use homma_api::session::RoleName;
 use homma_core::Config;
-use homma_org::seats::{self, ComposedSeat, Content, Rows, SeatOf, Status};
+use homma_org::seats::{self, ComposedSeat, Content, RoleTarget, Rows, SeatOf, Status};
 use serde::{Deserialize, Serialize};
 
 use crate::cmd::Outcome;
@@ -260,8 +260,14 @@ pub fn bind(
     };
     let record = Record {
         role:     row.id.clone(),
-        seat:     row.seat.clone().unwrap_or_else(|| "formed".to_string()),
-        classes:  if row.seat.is_some() { Vec::new() } else { composed.classes().to_vec() },
+        seat:     match &row.target {
+            RoleTarget::Seat(s) => s.clone(),
+            RoleTarget::Classes(_) => "formed".to_string(),
+        },
+        classes:  match &row.target {
+            RoleTarget::Seat(_) => Vec::new(),
+            RoleTarget::Classes(_) => composed.classes().to_vec(),
+        },
         digest:   digest(root, &rows)?,
         composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
     };
@@ -292,10 +298,12 @@ fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<
         return Err(vec![format!("no role row is `{role}`")]);
     };
     let mut only = vec![row.id.clone()];
-    only.extend(row.seat.clone());
-    let wanted = match &row.seat {
-        Some(s) => SeatOf::Seat(s.clone()),
-        None => SeatOf::Formed(row.id.clone()),
+    let wanted = match &row.target {
+        RoleTarget::Seat(s) => {
+            only.push(s.clone());
+            SeatOf::Seat(s.clone())
+        },
+        RoleTarget::Classes(_) => SeatOf::Formed(row.id.clone()),
     };
     match seats::check(rows, ws, &only) {
         Ok(seats) => {

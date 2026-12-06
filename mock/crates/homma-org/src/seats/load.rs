@@ -10,7 +10,7 @@ use mockspace_registry::{Closed, Registry, RowRef, Scalar, Unresolved, Value, lo
 use super::check::Refusal;
 use super::content::Content;
 use super::fields::HOMMA_KINDS;
-use super::rows::{ClassRow, RoleRow, Rows, SeatRow};
+use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
 
 /// Every row of homma's kinds in the content repository.
 ///
@@ -39,9 +39,17 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
         let file = relative(content, row.place().file());
         match row.id().kind() {
             "seat" => {
+                let Some(classes) = ClassList::new(list(&row, "classes").unwrap_or_default())
+                else {
+                    refused.push(Refusal::new(format!(
+                        "the seat `{id}` holds no class, and a seat is given everything by its \
+                         classes"
+                    )));
+                    continue;
+                };
                 rows.seats.insert(id.clone(), SeatRow {
                     id,
-                    classes: list(&row, "classes").unwrap_or_default(),
+                    classes,
                     identity: text(&row, "identity"),
                     agent: text(&row, "agent"),
                     description: text(&row, "description").unwrap_or_default(),
@@ -58,10 +66,16 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                 });
             },
             "role" => {
+                let target = match target(&id, text(&row, "seat"), list(&row, "classes")) {
+                    Ok(t) => t,
+                    Err(r) => {
+                        refused.push(r);
+                        continue;
+                    },
+                };
                 rows.roles.insert(id.clone(), RoleRow {
                     id,
-                    seat: text(&row, "seat"),
-                    classes: list(&row, "classes"),
+                    target,
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
@@ -69,7 +83,34 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
             _ => {},
         }
     }
-    Ok(rows)
+    if refused.is_empty() { Ok(rows) } else { Err(refused) }
+}
+
+/// What the role `id` names, from its `seat` and its `classes` as written:
+/// exactly one of a seat and a non-empty list of classes, or its line.
+fn target(
+    id: &str,
+    seat: Option<String>,
+    classes: Option<Vec<String>>,
+) -> Result<RoleTarget, Refusal> {
+    match (seat, classes) {
+        (Some(s), None) => Ok(RoleTarget::Seat(s)),
+        (None, Some(c)) => {
+            ClassList::new(c).map(RoleTarget::Classes).ok_or_else(|| {
+                Refusal::new(format!("the role `{id}` names an empty list of classes"))
+            })
+        },
+        (Some(_), Some(_)) => {
+            Err(Refusal::new(format!(
+                "the role `{id}` names both a seat and classes, and names exactly one"
+            )))
+        },
+        (None, None) => {
+            Err(Refusal::new(format!(
+                "the role `{id}` names neither a seat nor classes, and names exactly one"
+            )))
+        },
+    }
 }
 
 /// Every reference of a row of homma's kinds to a row of homma's kinds that no

@@ -7,14 +7,57 @@
 //! file it was read from, so a refusal names where to look.
 
 use std::collections::BTreeMap;
+use std::ops::Deref;
+
+use serde::Serialize;
+
+/// A list of class ids that is never empty, made by the load alone.
+///
+/// Its constructor is not public and it has no `Default`, no `Deserialize` and
+/// no `From` of anything, so nothing past the load holds an empty list of
+/// classes. It reads as a slice of the ids.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct ClassList(Vec<String>);
+
+impl ClassList {
+    /// The list of `ids`, or nothing where it is empty.
+    pub(crate) fn new(ids: Vec<String>) -> Option<Self> {
+        if ids.is_empty() { None } else { Some(Self(ids)) }
+    }
+
+    /// The ids, as a slice.
+    pub fn as_slice(&self) -> &[String] {
+        &self.0
+    }
+}
+
+impl Deref for ClassList {
+    type Target = [String];
+
+    fn deref(&self) -> &[String] {
+        &self.0
+    }
+}
+
+/// What a role names past the load: a seat's id, or a non-empty list of class
+/// ids. A role naming both, neither or an empty list is refused by the load
+/// and never becomes one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RoleTarget {
+    /// The seat row of this id.
+    Seat(String),
+    /// The classes a seat is formed from.
+    Classes(ClassList),
+}
 
 /// A `seat` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeatRow {
     /// The row's id.
     pub id:          String,
-    /// The classes it holds, in the order the row lists them.
-    pub classes:     Vec<String>,
+    /// The classes it holds.
+    pub classes:     ClassList,
     /// The identity its sessions work under, a handle or an alias.
     pub identity:    Option<String>,
     /// The class whose agent facet its main thread runs.
@@ -40,16 +83,13 @@ pub struct ClassRow {
     pub file:        String,
 }
 
-/// A `role` row, as written: it may name a seat, classes, both or neither, which
-/// the check refuses all but one of.
+/// A `role` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoleRow {
     /// The row's id.
     pub id:          String,
-    /// The seat it names.
-    pub seat:        Option<String>,
-    /// The classes it names, `None` where the row has no `classes`.
-    pub classes:     Option<Vec<String>>,
+    /// The seat or the classes it names.
+    pub target:      RoleTarget,
     /// What it is for.
     pub description: String,
     /// The file the row was read from.
@@ -59,8 +99,8 @@ pub struct RoleRow {
 /// Every row of homma's kinds, by kind and id.
 ///
 /// Read through the registry's environment over the content repository and
-/// nothing else; past the check, a role is a [`super::RoleTarget`] and a seat's
-/// classes a non-empty list.
+/// nothing else; past the load's checks, a role is a [`RoleTarget`] and a
+/// seat's classes a [`ClassList`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Rows {
     pub(crate) seats:   BTreeMap<String, SeatRow>,

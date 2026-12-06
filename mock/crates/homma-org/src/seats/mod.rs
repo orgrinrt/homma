@@ -29,4 +29,4 @@ pub use families::{AgentFacet, Dispatches, MainThread};
 pub use head::{Change, Status, head_check, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
-pub use rows::{ClassRow, RoleRow, Rows, SeatRow};
+pub use rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};

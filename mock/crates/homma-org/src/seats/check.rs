@@ -6,12 +6,13 @@
 //! The check: every seat and every role naming classes composed, or those
 //! named, each refusal a line, or the composed seats. It writes nothing.
 //!
-//! The lines the registry's load does not give, over the whole set of rows
-//! before anything is composed: a seat with no class; a seat's `agent` naming a
-//! class it does not hold, one with no facet, or set where its classes do not
-//! clash; a class dispatching a class with no facet; two classes naming one
-//! template; a role naming both a seat and classes, neither, or an empty list;
-//! and a clash a seat leaves open or a role's classes make.
+//! The lines the load does not give, over the whole set of rows before
+//! anything is composed: a seat's `agent` naming a class it does not hold, one
+//! with no facet, or set where its classes do not clash; a class dispatching a
+//! class with no facet; two classes naming one template; and a clash a seat
+//! leaves open or a role's classes make. A seat with no class and a role naming
+//! both a seat and classes, neither, or an empty list are the load's, which
+//! hands over a [`RoleTarget`] and a [`ClassList`].
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -22,7 +23,7 @@ use homma_api::composition::{Answer, Family};
 use super::compose::{KeyedRefusal, compose_keyed, compose_union};
 use super::composed::{ComposedSeat, SeatOf};
 use super::families::{AgentFacet, Dispatches, MainThread};
-use super::rows::{ClassRow, RoleRow, Rows, SeatRow};
+use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
 use crate::catalogue::{is_agent, resolve};
 
 /// One refusal of the check, printed as one line.
@@ -145,12 +146,6 @@ fn one_seat(
     seat: &SeatRow,
     identity: Option<String>,
 ) -> Result<ComposedSeat, Vec<Refusal>> {
-    if seat.classes.is_empty() {
-        return Err(vec![Refusal::new(format!(
-            "the seat `{}` holds no class, and a seat is given everything by its classes",
-            seat.id
-        ))]);
-    }
     let answer = match &seat.agent {
         None => Vec::new(),
         Some(a) if !seat.classes.contains(a) => {
@@ -213,7 +208,7 @@ fn one_seat(
 fn compose(
     rows: &Rows,
     of: SeatOf,
-    classes: &[String],
+    classes: &ClassList,
     identity: Option<String>,
     answer: &[Answer<AgentFacet>],
 ) -> Result<ComposedSeat, Vec<KeyedRefusal<MainThread, String>>> {
@@ -238,7 +233,7 @@ fn compose(
         .collect();
     Ok(ComposedSeat::new(
         of,
-        classes.to_vec(),
+        classes.clone(),
         identity,
         agent.remove(&MainThread),
         compose_union::<Dispatches>(&dispatches),
@@ -254,28 +249,11 @@ fn shown(gifts: &[(String, String)]) -> String {
         .join(", ")
 }
 
-/// One role checked, and the seat it forms where it names classes.
+/// The seat a role naming classes forms, or its clash; nothing for a role
+/// naming a seat.
 fn one_role(rows: &Rows, role: &RoleRow) -> Result<Option<ComposedSeat>, Refusal> {
-    match (&role.seat, &role.classes) {
-        (Some(_), Some(_)) => {
-            Err(Refusal::new(format!(
-                "the role `{}` names both a seat and classes, and names exactly one",
-                role.id
-            )))
-        },
-        (None, None) => {
-            Err(Refusal::new(format!(
-                "the role `{}` names neither a seat nor classes, and names exactly one",
-                role.id
-            )))
-        },
-        (None, Some(c)) if c.is_empty() => {
-            Err(Refusal::new(format!(
-                "the role `{}` names an empty list of classes",
-                role.id
-            )))
-        },
-        (None, Some(c)) => {
+    match &role.target {
+        RoleTarget::Classes(c) => {
             compose(rows, SeatOf::Formed(role.id.clone()), c, None, &[])
                 .map(Some)
                 .map_err(|refused| {
@@ -302,7 +280,7 @@ fn one_role(rows: &Rows, role: &RoleRow) -> Result<Option<ComposedSeat>, Refusal
                     ))
                 })
         },
-        (Some(_), None) => Ok(None),
+        RoleTarget::Seat(_) => Ok(None),
     }
 }
 

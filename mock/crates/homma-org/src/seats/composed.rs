@@ -13,6 +13,7 @@
 use serde::Serialize;
 
 use super::compose::{Given, Items};
+use super::rows::ClassList;
 
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
 /// classes, which has no row of its own.
@@ -29,7 +30,7 @@ pub enum SeatOf {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComposedSeat {
     of:         SeatOf,
-    classes:    Vec<String>,
+    classes:    ClassList,
     identity:   Option<String>,
     agent:      Option<Given<String>>,
     dispatches: Items<String>,
@@ -40,7 +41,7 @@ impl ComposedSeat {
     /// maker.
     pub(crate) const fn new(
         of: SeatOf,
-        classes: Vec<String>,
+        classes: ClassList,
         identity: Option<String>,
         agent: Option<Given<String>>,
         dispatches: Items<String>,
@@ -60,7 +61,7 @@ impl ComposedSeat {
     }
 
     /// The classes it was composed from, never empty.
-    pub fn classes(&self) -> &[String] {
+    pub const fn classes(&self) -> &ClassList {
         &self.classes
     }
 
