@@ -139,20 +139,19 @@ somebody put there on purpose are the same file, and this is the case the skill
 corpus below already decides for a directory nothing claims.
 
 **A card is for a session, and not for every session.** Two more optional keys
-state whom a rule binds. `roles` is a list of `coordinator` and `helper`, and
-absent means every role, and so does an empty list; a role named twice is read
-as listed. `where` is `cloud` or `local`, and absent means both.
+state whom a rule binds. `roles` is a list of roles, each the id of a role row
+of the content repository, and absent means every role, and so does an empty
+list; a role named twice is read as listed, and a word no role row answers is
+refused by name. `where` is `cloud` or `local`, and absent means both.
 A role here is the session's own, which is not the standing a person has in the
-organisation. The session is the role found in the role file,
-`.config/<workspace name>/role` under the home directory with the name
-`[workspace] name` gives, which the workspace's own setup writes, and the place,
-which is cloud when the variable `[session] cloud_var` names is `1` and local
-otherwise; an explicit option on the command overrides each. A session with no role file takes every role, so
-nothing is withheld from it for want of a role, and its place is still read from
-the cloud variable. A home directory that is not set means there is no role file.
-A role file
-holding any other word is refused by name, since taking every role would hide a
-misspelt file behind a full load.
+organisation. The session is its role, as the section on a seat and its classes
+reads it, from `[session] role`, the variable `[session] role_var` names, or the
+command's option, and the place, which is cloud when the variable `[session]
+cloud_var` names is `1` and local otherwise; an explicit option on the command
+overrides each. A session with no role takes every role, so nothing is withheld
+from it for want of one, and its place is still read from the cloud variable.
+The report of what each kind of session loads lists the role rows there are,
+and a session of no role.
 
 A card the session excludes is not written. One that an earlier pass wrote for
 an authored rule and that this session excludes is removed, because the rule
@@ -259,6 +258,257 @@ is gone is reported and not deleted, for the reason the rule corpus gives: on
 disk it is the same as a file somebody put there, and a persona left in the
 listing is offered to every session until somebody says so.
 
+Which personas are generated is the classes' to say. A persona is generated
+when a class names it as its agent facet, and only then: a template no class
+names is reported, once a run, and not generated, and two classes naming one
+template are refused, since each would own the one file. So the files the host
+offers are exactly one a class with an agent facet, and the section on a seat
+and its classes says which of them a session may dispatch.
+
+## A seat and its classes
+
+Every session is or has a seat, and what its container, its files and its
+environment hold comes from the seat. A seat is a standing row, like a user
+account of a system: it is there whether a session runs on it or not, it does
+not close with any body of work, and a session binds to one. What a seat is given
+comes from its classes, and a class is a group: a seat lists one or several, and
+what each gives is added up.
+
+### Three kinds, and they are homma's
+
+The kinds are `seat`, `seat_class` and `role`, declared in a layer of kinds homma
+ships: schema files in `homma-org`'s `kinds/` directory, here `seats.schema.toml`,
+read by upstream mockspace's registry crate as every space's kinds are. homma
+hands the layer to the registry as the lowest layer of the content repository's
+space, below what the content repository declares, so the content repository may
+add a field to one of these kinds and never takes one away. Every kind homma
+ships is a file of its own in that directory.
+
+No upstream schema declares any of the three, and a mockspace has no seat. A
+seat may reference a mockspace's rows; a row of a mockspace cannot reference a
+seat, since read alone the kind does not exist there and the reference is refused
+as one to an unknown kind.
+
+The rows lie in the content repository, in the files `[registry] rows` names,
+globs relative to its root, default `["registry/**/*.toml"]`, schema files
+excluded. homma reads them by implementing the registry's environment over the
+content repository: its name, its declarations with homma's layer first, and
+those sources. Every kind homma reads takes its rows from the same sources.
+
+A `seat`:
+
+- `classes`, `seat_class[]`, required, and never empty.
+- `identity`, text, optional: a handle or an alias of the catalogue, the
+  identity the seat's sessions work and write under. Text while identities are
+  the catalogue's tables and not rows. It must resolve to an entry, and to an
+  agent's: a session is an agent, and the king's identity is never an agent's.
+- `agent`, `seat_class`, optional: which class's agent facet the seat's main
+  thread runs, where several of its classes carry one.
+- `answers`, `surface_value[]`, optional: the seat's answers to clashes of
+  surface values.
+- `description`, text, required.
+
+A `seat_class`:
+
+- `agent`, text, optional: the agent facet, the name of the persona template the
+  class's agent file is generated from. A class with it has an agent facet.
+- `dispatches`, `seat_class[]`, optional: the classes a seat holding this class
+  may dispatch, each one carrying an agent facet.
+- `values`, `surface_value[]`, optional: the surface values the class gives.
+- `permissions`, a list of text, optional: names of permission lists under
+  `[surface] permissions`.
+- `description`, text, required.
+
+A `role`: exactly one of `seat`, a `seat`, and `classes`, `seat_class[]`; and
+`description`, text, required.
+
+The fields of a class that give tools, hook rows, and rules and skills by
+audience are added to the kind by the layer that brings each of those kinds.
+
+### What a seat is beside the rest
+
+An identity is who: a person or an agent of the catalogue, with a git author and
+committer, a memory, a character, outliving every session. The organisational
+role is an identity's standing, the staffing says whether it owns a workspace on
+disk, and an office is a standing job pinged by name. None of these is a seat,
+and none of them changes.
+
+A seat is what a session runs on: its classes, the identity it works under where
+it has one, its answers. A class is what is given, and is also a sub-agent type. A
+role is what a session is started with, and names either a seat or classes. A
+role naming a seat runs every session of it on that seat. A role naming classes
+forms the session's seat from them; such a seat has no row of its own and so
+nowhere to answer a clash, and a role whose classes clash is refused. A mix that
+needs an answer is a seat, named by a role.
+
+A workspace's roles are its own rows. homma names none.
+
+### A session's role
+
+A session's role is read from the config. `[session] role` is a role's id, read
+through the manifest's layers, so a clone's own value goes in its local overlay.
+`[session] role_var` names an environment variable, and has no default; where it
+names one and the variable is set, its value is the role and overrides the key,
+and where the two differ the binding says so in one line. A command's `--role`
+overrides both for that command. A role no row answers is refused, naming the
+roles there are. With none of the three, the session has no role and no seat:
+the rule corpus loads every role's cards, and nothing is composed.
+
+The binding is a function of the config, the variable, the option and the rows,
+and of nothing else, so the same inputs give the same seat. A role naming both a
+seat and classes is the one place a binding could choose between two, and it is
+refused rather than read.
+
+### What classes give, and how it is added up
+
+What a class gives comes in families, and a family has one of two shapes:
+
+- Keyed, a value at a key, a seat getting at most one value a key: the agent
+  facet, one key, the main thread; the surface values, a key a `surface_key` row.
+- A set, items given on an allowing side and, where the family has one, on a
+  denying side: `dispatches`; the permission lines; and, as their kinds land, the
+  tools offered, the hook rows, the rules and skills by audience.
+
+For a keyed family, at each key, over the values the seat's classes give:
+
+- none gives one: nothing is given, and the key keeps what lies under the seat,
+  the key row's own value for a surface key, the host's own main thread for the
+  agent facet;
+- every class that gives one gives the same value: that value, compared as the
+  family's value type compares;
+- two give different values: the seat's own answer decides, and with no answer
+  the seat has a clash and is refused;
+- an answer at a key where its classes do not clash is refused as an answer to
+  nothing, so no answer outlives the clash it was given for.
+
+For a set family: the allowed items of every class together, less the denied
+items of every class together, and a denied item is written as denied, so the
+host keeps it denied whatever else allows it. Nothing on a seat or a role names
+an item of a set: an answer exists for a keyed family only, in the rows and in
+the types. So no answer lifts a deny; what is denied changes only with a class's
+lists, which for the permission lines are files changed on a blessing by hand.
+
+The result is the same for every order of a seat's classes and of the items a
+class gives. A role naming classes is composed by the same law with no answers.
+
+### How a class gives a surface value
+
+A `surface_value` row has `key`, a `surface_key`, and its value in exactly one of
+the value fields of a surface key row, read into the same value type with the
+same checks; `produced` is not among them, since a produced value is handed in by
+its program for every seat alike. A class gives values by `values` and a seat
+answers by `answers`. A surface key row's own value is what a seat gets where
+none of its classes gives one, and a surface key row may hold no value at all,
+so that its key is written only for a seat whose classes give it. A surface value
+whose key is guarded is refused as its key row is, so an answer never reaches a
+permission, a sandbox or a hook registration key. The permission lines are the
+allow lines of every list a seat's classes name, together, and the deny lines of
+every one, together, each list sorted and without repeats.
+
+A value that differs by role is a value that differs by class: a class every seat
+holds gives what every seat gets, and a class of the coordinating role gives its
+effort, its model and its second permission list.
+
+### The check
+
+`homma seat check [<seat or role>...]` composes every seat and every role naming
+classes, or those named, and writes nothing. It prints one line a refusal and
+exits 1 on any, and prints nothing and exits 0 when all hold:
+
+- a clash: the seat, the key, each class and what it gives, a text value printed
+  as `text`, and that the seat's row answers it;
+- an answer to nothing; a seat with no class; an identity no entry answers, or
+  the king's;
+- a class dispatching a class with no agent facet; two classes naming one
+  template;
+- a role naming both a seat and classes, or neither; a role whose classes clash.
+
+It runs at every start on the seat bound, before work is let through, and in the
+content repository's commit hook when a row of these kinds or a row a family
+reads changes, so a clash is refused when it is written and before any session
+starts on the seat. The composed seat is a value only the check makes, and
+everything generated from a seat takes it, so nothing is generated from a seat
+that did not pass. It carries, for every value and item, the classes that gave it
+and whether an answer decided it.
+
+### Sub-agents and dispatch
+
+A class with an agent facet has one agent file, generated from the template it
+names; the agent corpus generates nothing else. A seat may dispatch the union of
+its classes' `dispatches`. `homma seat may-dispatch <class>` answers for the
+seat of the calling session: exit 0, or exit 1 and one line naming the class
+refused and the classes the seat may dispatch. The content repository runs it
+from a hook row on the host's dispatch call. A run of a dispatched class works
+under its session's seat: the verb names that seat and writes nothing, and no
+seat row exists or is made for the class. A seat's main thread runs the facet of
+its one class that carries one, or of the class its `agent` names.
+
+### The identity side
+
+A seat names its identity, and the intent is one generation: the seat's main
+thread and its identity from the same rows. This is designed up to the row the
+prompts and the identities are to be generated from, and no further: the seat
+holds the identity by handle and the check holds that it is an agent's. Until
+that row exists, an identity's definition and a class's agent file are two
+renders. `homma identity` stays the family of the identities. A session on a
+seat that names an identity takes that identity's lease at its start, so such a
+seat runs one session at a time and a seat many sessions share names none. A
+sub-agent run commits under its seat's identity with its own tag on the address,
+which the catalogue strips back to its launcher.
+
+No field of the three kinds names a body of work, and their rows lie at the root
+of the sources, in none.
+
+### What is left open
+
+- The row the prompts, the identities and the rules and skills by audience are
+  generated from, and so how a facet's template and an identity compose.
+- One quantity in two kinds: the model and the effort of a main thread are
+  surface keys and lines of a facet's template. The lean is one row, the surface
+  value, and the template's line generated from it.
+- How many seats a container holds.
+- Where two scopes speak to one thing: what a seat gets from its classes against
+  what a rule says of whom it binds.
+- What a session with no seat does beyond loading every role's cards.
+
+### The tests that hold it
+
+Each law, and the test that holds it, over every member of its family:
+
+- A seat's classes sum without silent loss: two classes giving different values
+  for one key and no seat answer fail before any session starts; with the seat's
+  answer the start passes and the generated value is the seat's. The check over
+  a fixture of rows exits 1 on the first and 0 on the second.
+- Composition: equal values pass; unequal with an answer take the answer;
+  unequal with none fail before the session starts; lists are a union; a deny
+  wins; an answer cannot remove a deny. The whole matrix, generated for each
+  family of its shape, over one, two and three classes in every order: for a
+  keyed family, one class giving a value, two giving the same, two differing
+  with an answer, two differing without, three of which two agree, an answer
+  where they agree or where none gives the key, and a role naming classes that
+  differ; for a set, two classes giving disjoint items, two giving one item, an
+  item one allows and another denies, an item denied and allowed by none, and an
+  answer naming an item of a set, which a row cannot carry and which does not
+  compile.
+- A sub-agent type is a class with no seat row: no seat row exists for a class
+  with an agent facet and no seat binding; a dispatch of a class not in the
+  seat's dispatches is refused.
+- A class with an agent facet has exactly one generated agent file and a file
+  exists for no other class; a run of a sub-agent class has no seat row; a seat
+  may dispatch only the classes its classes list.
+- The seat schema is homma's: a mockspace built with only the shared upstream's
+  schemas passes with no seat kind declared; a workspace without the seat schema
+  fails. The registry crate's own kinds name none of these, and a binding asked
+  of an environment without homma's file is refused naming the kind.
+- The seat kind lies in homma's schema set only; a mockspace has no seat kind; a
+  workspace seat may reference a mockspace's contributors rows and nothing in a
+  mockspace references a seat. A member's row referencing a seat is refused when
+  the member is read alone; the half on contributors rows waits on those rows.
+- Seat binding is deterministic: the same inputs give the same seat. Every
+  combination of the key, the variable and the option, each absent or naming one
+  of two roles, bound twice with the rows read afresh. Two sources naming two
+  seats do not fail here: the variable overrides the key, and is said.
+
 ## The command surface
 
 ```
@@ -268,6 +518,7 @@ homma rules      the corpus: what governs a subject, generating the cards of a s
 homma skills     what is authored, and generating the tree a session finds
 homma agents     the personas: what is authored, and generating the ones a session dispatches
 homma identity   the identities: generating a character's agent definition, and starting a session as it
+homma seat       the seats: every seat's classes summed with no clash left open, and what a seat may dispatch
 homma sauna      correspondence and work
 homma serve      the daemon and its surfaces
 homma release    the gate, the run record, and dev onto main as a release
