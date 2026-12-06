@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use homma_api::session::{Place, RoleName, Session};
 use homma_org::rules::{Corpus, CorpusError};
 
 /// A corpus of three rules on disjoint subjects.
@@ -212,5 +213,88 @@ fn a_missing_directory_is_refused_rather_than_read_as_an_empty_corpus() {
         }) => {},
         other => panic!("expected a refusal, got {other:?}"),
     }
+    let _ = fs::remove_dir_all(&d);
+}
+
+/// The fixture with one rule for the role `coordinator` and one for `helper`.
+fn by_role() -> PathBuf {
+    let d = fixture();
+    for (name, role) in [("leads", "coordinator"), ("helps", "helper")] {
+        fs::write(
+            d.join("rules").join(format!("{name}.md.tmpl")),
+            format!(
+                "---\ntopics: [{name}]\nfires: \"when it fires\"\nkind: reflex\nroles: \
+                 [{role}]\n---\n\n# {name}\n\nThe card.\n"
+            ),
+        )
+        .unwrap();
+    }
+    d
+}
+
+fn cards(dst: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dst)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+fn session(role: Option<&str>) -> Session {
+    Session {
+        role:  role.map(|r| RoleName::new(r).unwrap()),
+        place: Place::Local,
+    }
+}
+
+#[test]
+fn a_session_bound_to_a_role_loads_the_cards_naming_it_and_those_naming_none() {
+    let d = by_role();
+    let c = Corpus::load(&d.join("rules")).unwrap();
+    c.check_roles(&["coordinator", "helper"]).unwrap();
+    let dst = d.join("out");
+    // A card an earlier pass wrote for another role is the pass's own, and goes.
+    fs::create_dir_all(&dst).unwrap();
+    fs::write(dst.join("helps.md"), "stale").unwrap();
+    c.render_cards(&dst, &session(Some("coordinator"))).unwrap();
+    assert_eq!(cards(&dst), [
+        "branch-flow.md",
+        "leads.md",
+        "test-gate.md",
+        "writing-style.md"
+    ]);
+    let withheld: Vec<&str> = c
+        .withheld(&session(Some("coordinator")))
+        .map(|r| r.name.as_str())
+        .collect();
+    assert_eq!(withheld, ["helps"]);
+    let _ = fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_session_of_no_role_takes_every_card() {
+    let d = by_role();
+    let c = Corpus::load(&d.join("rules")).unwrap();
+    let dst = d.join("out");
+    c.render_cards(&dst, &session(None)).unwrap();
+    assert_eq!(cards(&dst).len(), 5);
+    assert_eq!(c.withheld(&session(None)).count(), 0);
+    let _ = fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_rule_naming_a_role_no_row_answers_is_refused_by_name() {
+    let d = by_role();
+    let c = Corpus::load(&d.join("rules")).unwrap();
+    let err = c.check_roles(&["coordinator"]).unwrap_err();
+    let line = err.to_string();
+    assert!(
+        line.contains("helps.md.tmpl")
+            && line.contains("`helper`")
+            && line.contains("`coordinator`"),
+        "{line}"
+    );
+    assert!(matches!(err, CorpusError::UnknownRole { .. }));
     let _ = fs::remove_dir_all(&d);
 }
