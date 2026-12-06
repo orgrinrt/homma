@@ -33,7 +33,8 @@ fn a_hook_declared_only_in_an_overlay_reaches_the_table() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -68,7 +69,8 @@ fn overlays_append_in_the_order_the_list_gives() {
             d.path(),
             &layers(&["homma.b.toml", "homma.a.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -80,7 +82,8 @@ fn overlays_append_in_the_order_the_list_gives() {
             d.path(),
             &layers(&["homma.a.toml", "homma.b.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -97,7 +100,8 @@ fn a_named_overlay_that_is_absent_is_skipped() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -187,7 +191,8 @@ fn the_survey_names_what_is_read_what_is_absent_and_what_is_never_read() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -398,7 +403,8 @@ fn a_clones_own_hook_list_replaces_the_projects_for_that_event() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -423,6 +429,7 @@ fn a_project_the_store_lacks_fails_the_layer_naming_it() {
         &layers(&["homma.local.toml"]),
         &mut hooks,
         &mut agent,
+        &mut SessionConfig::default(),
     );
     assert_eq!(failed.len(), 1);
     assert!(
@@ -453,7 +460,8 @@ fn a_hook_declared_only_in_the_stored_config_reaches_a_clone_that_names_it() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -480,6 +488,7 @@ fn an_overlays_nudges_come_after_the_ones_read_before_it() {
         &layers(&["homma.a.toml", "homma.b.toml"]),
         &mut hooks,
         &mut agent,
+        &mut SessionConfig::default(),
     );
     assert!(failed.is_empty(), "{failed:?}");
     assert_eq!(names(&agent), ["base", "from-a", "from-b"]);
@@ -504,6 +513,7 @@ fn an_overlay_reusing_a_nudge_name_is_refused_whole_and_the_others_still_apply()
         &layers(&["homma.a.toml", "homma.b.toml"]),
         &mut hooks,
         &mut agent,
+        &mut SessionConfig::default(),
     );
     assert_eq!(failed.len(), 1, "{failed:?}");
     let said = failed[0].report();
@@ -532,7 +542,8 @@ fn an_overlay_reusing_a_nudge_name_is_refused_whole_and_the_others_still_apply()
             d.path(),
             &layers(&["homma.a.toml", "homma.b.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );

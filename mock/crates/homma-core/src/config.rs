@@ -265,7 +265,13 @@ impl Config {
         cfg.settle_token_commands(beside);
         cfg.settle_deny(beside);
         // beside the manifest, since the overlays are files next to it
-        let failed = crate::layers::apply(beside, &cfg.layers, &mut cfg.hooks, &mut cfg.agent);
+        let failed = crate::layers::apply(
+            beside,
+            &cfg.layers,
+            &mut cfg.hooks,
+            &mut cfg.agent,
+            &mut cfg.session,
+        );
         cfg.layer_errors = failed
             .iter()
             .map(crate::layers::LayerError::report)

@@ -28,11 +28,10 @@ use crate::cmd::Outcome;
 const RECORD: &str = "homma/seat.toml";
 
 /// The content repository as the registry reads it, with what git says of its
-/// layers and the role its layers name.
+/// layers.
 pub(crate) struct Source {
     pub(crate) content: Content,
     untracked:          Vec<String>,
-    key:                Option<String>,
 }
 
 /// Run git at `root`, with a caller's `GIT_DIR` and `GIT_WORK_TREE` removed.
@@ -61,14 +60,34 @@ fn git(root: &Path, args: &[&str]) -> Result<String> {
 /// it that is there, lowest first, each labelled by its path under the
 /// workspace's root, without asking git anything of them.
 pub(crate) fn content(cfg: &Config, manifest: &Path) -> Result<Content> {
-    Ok(source_layers(cfg, manifest)?.0)
+    let root = &cfg.workspace.path;
+    let mut files = vec![manifest.to_path_buf()];
+    files.extend(
+        cfg.layers
+            .names()
+            .iter()
+            .map(|n| cfg.layers_dir.join(n))
+            .filter(|p| p.is_file()),
+    );
+    let mut layers = Vec::new();
+    for file in files {
+        let text = std::fs::read_to_string(&file)
+            .with_context(|| format!("reading {}", file.display()))?;
+        let label = file
+            .strip_prefix(root)
+            .unwrap_or(&file)
+            .to_string_lossy()
+            .into_owned();
+        layers.push((label, text));
+    }
+    Ok(Content::new(root, layers).named(cfg.workspace.name.as_str()))
 }
 
 /// The manifest at `manifest` and every layer of it that is there, lowest
 /// first, each labelled by its path under the workspace's root.
 pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
     let root = &cfg.workspace.path;
-    let (content, key) = source_layers(cfg, manifest)?;
+    let content = content(cfg, manifest)?;
     let labels: Vec<&str> = content.layers().iter().map(|(l, _)| l.as_str()).collect();
     let mut args = vec!["ls-files", "-z", "--"];
     args.extend(&labels);
@@ -82,43 +101,7 @@ pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
     Ok(Source {
         content,
         untracked,
-        key,
     })
-}
-
-fn source_layers(cfg: &Config, manifest: &Path) -> Result<(Content, Option<String>)> {
-    let root = &cfg.workspace.path;
-    let mut files = vec![manifest.to_path_buf()];
-    files.extend(
-        cfg.layers
-            .names()
-            .iter()
-            .map(|n| cfg.layers_dir.join(n))
-            .filter(|p| p.is_file()),
-    );
-    let mut layers = Vec::new();
-    let mut key = None;
-    for file in files {
-        let text = std::fs::read_to_string(&file)
-            .with_context(|| format!("reading {}", file.display()))?;
-        let label = file
-            .strip_prefix(root)
-            .unwrap_or(&file)
-            .to_string_lossy()
-            .into_owned();
-        if let Some(role) = text
-            .parse::<toml::Table>()
-            .ok()
-            .and_then(|t| t.get("session")?.get("role")?.as_str().map(str::to_string))
-        {
-            key = Some(role);
-        }
-        layers.push((label, text));
-    }
-    Ok((
-        Content::new(root, layers).named(cfg.workspace.name.as_str()),
-        key,
-    ))
 }
 
 /// Print each refusal, one a line.
@@ -233,7 +216,8 @@ pub fn bind(
         return Ok(say(&refused));
     }
     let path = record_path(root)?;
-    let role = match role(cfg, src.key.as_deref(), option) {
+    let key = cfg.session.role.as_ref().map(RoleName::as_str);
+    let role = match role(cfg, key, option) {
         Ok(Some(r)) => r,
         Ok(None) => {
             remove(&path)?;
