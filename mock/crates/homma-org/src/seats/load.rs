@@ -11,7 +11,7 @@ use super::check::Refusal;
 use super::content::Content;
 use super::fields::is_homma_kind;
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
-use crate::surface_keys::{KeyLevels, KeyRow, RowId, RowPlace};
+use crate::surface_keys::{RowId, RowPlace, read};
 
 /// Every row of homma's kinds in the content repository.
 ///
@@ -54,6 +54,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     classes,
                     identity: text(&row, "identity"),
                     agent: text(&row, "agent"),
+                    answers: list(&row, "answers").unwrap_or_default(),
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
@@ -63,6 +64,8 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     id,
                     agent: text(&row, "agent"),
                     dispatches: list(&row, "dispatches").unwrap_or_default(),
+                    values: list(&row, "values").unwrap_or_default(),
+                    lists: list(&row, "lists").unwrap_or_default(),
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
@@ -83,17 +86,29 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                 });
             },
             "surface_key" => {
-                let line = row.place().line();
-                rows.keys.insert(
-                    id.clone(),
-                    KeyRow::read(
-                        RowId::read(id),
-                        KeyLevels::read(list(&row, "key").unwrap_or_default()),
-                        RowPlace::read(file, line),
-                    ),
-                );
+                let place = RowPlace::read(file, row.place().line());
+                match read::key_row(&row, RowId::read(id.clone()), place) {
+                    Ok(key) => {
+                        rows.keys.insert(id, key);
+                    },
+                    Err(r) => refused.extend(r),
+                }
+            },
+            "surface_value" => {
+                let place = RowPlace::read(file, row.place().line());
+                match read::value_row(&row, RowId::read(id.clone()), place) {
+                    Ok(value) => {
+                        rows.values.insert(id, value);
+                    },
+                    Err(r) => refused.push(r),
+                }
             },
             _ => {},
+        }
+    }
+    for value in rows.values.values() {
+        if let Some(key) = rows.keys.get(value.key().as_str()) {
+            refused.extend(read::value_at(value, key));
         }
     }
     if refused.is_empty() { Ok(rows) } else { Err(refused) }
@@ -178,14 +193,14 @@ fn relative(content: &Content, file: &str) -> String {
 }
 
 /// A field holding one text or row key.
-fn text(row: &RowRef<'_>, field: &str) -> Option<String> {
+pub(crate) fn text(row: &RowRef<'_>, field: &str) -> Option<String> {
     row.field(field)
         .and_then(Value::<Unresolved>::as_str)
         .map(str::to_string)
 }
 
 /// A field holding a list of texts or row keys, `None` where the row has none.
-fn list(row: &RowRef<'_>, field: &str) -> Option<Vec<String>> {
+pub(crate) fn list(row: &RowRef<'_>, field: &str) -> Option<Vec<String>> {
     row.field(field)
         .and_then(Value::<Unresolved>::as_list)
         .map(|items| {

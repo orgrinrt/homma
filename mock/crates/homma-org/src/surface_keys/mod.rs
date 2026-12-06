@@ -3,36 +3,38 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The surface of a seat: the rows of `surface_key`, the names a printed line
-//! is built from, the printer's line type, and a key the guard passed.
+//! The surface of a seat: the rows of `surface_key` and `surface_value` read
+//! into their types, the names a printed line is built from, the printer's
+//! line type, and a key the guard passed.
 
 mod guard;
 mod names;
+pub(crate) mod read;
 mod shown;
+mod value;
 
 pub use guard::{GuardEntry, Guarded};
+use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use names::{KeyLevels, RowId, RowPlace};
 pub use shown::{Shown, Word};
+pub use value::SurfaceValue;
 
-/// A `surface_key` row as the read gives it: its id, its key's levels and
-/// where the registry read it.
+/// A `surface_key` row as the read gives it, past the checks that span its
+/// fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyRow {
-    id:    RowId,
-    key:   KeyLevels,
-    place: RowPlace,
+    id:        RowId,
+    key:       KeyLevels,
+    place:     RowPlace,
+    form:      Form,
+    value:     Option<SurfaceValue>,
+    by_hand:   Vec<ByHand>,
+    seen_read: Vec<KeyPlace>,
+    miss:      Option<Miss>,
+    own:       bool,
 }
 
 impl KeyRow {
-    /// The row read from the registry's fields.
-    pub(crate) const fn read(id: RowId, key: KeyLevels, place: RowPlace) -> Self {
-        Self {
-            id,
-            key,
-            place,
-        }
-    }
-
     /// The row's id.
     pub const fn id(&self) -> &RowId {
         &self.id
@@ -46,6 +48,73 @@ impl KeyRow {
     /// Where the registry read the row.
     pub const fn place(&self) -> &RowPlace {
         &self.place
+    }
+
+    /// What the key is: a setting, a variable or an account's setting.
+    pub const fn form(&self) -> Form {
+        self.form
+    }
+
+    /// The row's own value, none where only classes give the key.
+    pub const fn value(&self) -> Option<&SurfaceValue> {
+        self.value.as_ref()
+    }
+
+    /// The places of the key only a person writes.
+    pub fn by_hand(&self) -> &[ByHand] {
+        &self.by_hand
+    }
+
+    /// The places a probe has seen a session read the key.
+    pub fn seen_read(&self) -> &[KeyPlace] {
+        &self.seen_read
+    }
+
+    /// What a session lacking the key of a place a person writes does.
+    pub const fn miss(&self) -> Option<Miss> {
+        self.miss
+    }
+
+    /// Whether the key is a variable of the content repository's own.
+    pub const fn own(&self) -> bool {
+        self.own
+    }
+
+    /// The places the key lies in: its places in `by_hand` where it names
+    /// any, else those the generator reaches for its form.
+    pub fn places(&self) -> Vec<KeyPlace> {
+        read::places_of(self.form, &self.by_hand)
+    }
+}
+
+/// A `surface_value` row: a value a class gives at a key, or a seat's answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ValueRow {
+    id:    RowId,
+    key:   RowId,
+    place: RowPlace,
+    value: SurfaceValue,
+}
+
+impl ValueRow {
+    /// The row's id.
+    pub const fn id(&self) -> &RowId {
+        &self.id
+    }
+
+    /// The id of the `surface_key` row the value is given at.
+    pub const fn key(&self) -> &RowId {
+        &self.key
+    }
+
+    /// Where the registry read the row.
+    pub const fn place(&self) -> &RowPlace {
+        &self.place
+    }
+
+    /// The value.
+    pub const fn value(&self) -> &SurfaceValue {
+        &self.value
     }
 }
 

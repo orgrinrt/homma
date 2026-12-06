@@ -87,6 +87,82 @@ impl KeyPlace {
     }
 }
 
+impl Reachable {
+    /// The place a word names, or none.
+    pub fn named(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.as_str() == word)
+    }
+}
+
+impl ByHand {
+    /// The place a word names, or none.
+    pub fn named(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.as_str() == word)
+    }
+}
+
+impl KeyPlace {
+    /// The place of the five a word names, or none.
+    pub fn named(word: &str) -> Option<Self> {
+        Reachable::named(word)
+            .map(Self::Reachable)
+            .or_else(|| ByHand::named(word).map(Self::ByHand))
+    }
+}
+
+/// What a key is: a key of a settings file, a variable of a session's
+/// environment, or a setting of the account on the vendor's site.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    /// A key of a settings file.
+    Setting,
+    /// A variable of a session's environment.
+    Variable,
+    /// A setting of the account.
+    Account,
+}
+
+impl Form {
+    /// All three.
+    pub const ALL: [Self; 3] = [Self::Setting, Self::Variable, Self::Account];
+
+    /// The form's word.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Setting => "setting",
+            Self::Variable => "variable",
+            Self::Account => "account",
+        }
+    }
+
+    /// The form a word names, or none.
+    pub fn named(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.as_str() == word)
+    }
+
+    /// The places the generator reaches for a key of this form: both for a
+    /// setting or a variable, none for an account setting.
+    pub const fn reached(self) -> &'static [Reachable] {
+        match self {
+            Self::Setting | Self::Variable => &Reachable::ALL,
+            Self::Account => &[],
+        }
+    }
+}
+
+/// What a session lacking a key of a place a person writes does: a stop,
+/// carrying the place a person sets the key in, or a report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Miss {
+    /// The start stops, naming what to set and in which place.
+    Stop(ByHand),
+    /// The start reports it and goes on.
+    Report,
+}
+
 /// The one writer of a settings file. It takes a place the generator reaches
 /// and the set the call owns there, and nothing else of homma's writes one.
 pub trait PlaceWriter {

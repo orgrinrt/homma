@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! Seats and classes: homma's kinds `seat`, `seat_class` and `role`, read
+//! Seats and classes: homma's kinds `seat`, `seat_class` and `role`, with the
+//! surface's `surface_key` and `surface_value`, read
 //! through the registry from the content repository's `registry/`, checked,
 //! and composed by the law of what classes give.
 //!
@@ -18,7 +19,7 @@ mod content;
 mod families;
 mod fields;
 mod head;
-mod load;
+pub(crate) mod load;
 mod refused;
 mod rows;
 

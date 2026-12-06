@@ -1,4 +1,5 @@
-# homma's one declaration layer of kinds, in the form the registry takes a declaration in.
+# homma's one declaration layer of kinds, `seat`, `seat_class`, `role`, `surface_key` and
+# `surface_value`, in the form the registry takes a declaration in.
 #
 # It lies above the registry's shipped kinds and below the content repository's own declarations,
 # and declares only the kinds and fields homma's code reads.
@@ -16,6 +17,16 @@ description = "The agent facet: the persona template the class's agent file is g
 name = "dispatches"
 type = "seat_class[]"
 description = "The classes a seat holding this class may dispatch, each carrying an agent facet."
+
+[[registry.namespace.field]]
+name = "values"
+type = "surface_value[]"
+description = "The surface values the class gives."
+
+[[registry.namespace.field]]
+name = "lists"
+type = "string[]"
+description = "Names of guarded lists under `[surface] lists` the class gives."
 
 [[registry.namespace.field]]
 name = "description"
@@ -43,6 +54,11 @@ type = "seat_class"
 description = "The class whose agent facet the main thread runs, where two or more carry one."
 
 [[registry.namespace.field]]
+name = "answers"
+type = "surface_value[]"
+description = "The seat's answers to clashes of surface values."
+
+[[registry.namespace.field]]
 name = "description"
 type = "string"
 required = true
@@ -65,3 +81,133 @@ description = "The classes the role forms its sessions' seat from."
 name = "description"
 type = "string"
 required = true
+
+[[registry.namespace]]
+key = "surface_key"
+description = "A key of the host's settings or a variable a seat is given, one row a key."
+
+[[registry.namespace.field]]
+name = "key"
+type = "string[]"
+required = true
+description = "The key's path as the host spells it, one item a level, or a variable's one name."
+
+[[registry.namespace.field]]
+name = "form"
+type = "string"
+required = true
+values = ["setting", "variable", "account"]
+description = "A key of a settings file, a variable of a session's environment, or an account's setting."
+
+[[registry.namespace.field]]
+name = "text"
+type = "string"
+description = "The value, a text."
+
+[[registry.namespace.field]]
+name = "number"
+type = "integer"
+description = "The value, an integer."
+
+[[registry.namespace.field]]
+name = "flag"
+type = "boolean"
+description = "The value, a boolean."
+
+[[registry.namespace.field]]
+name = "items"
+type = "string[]"
+description = "The value, a list of text."
+
+[[registry.namespace.field]]
+name = "item_field"
+type = "string"
+description = "The one field each item is wrapped in, where the host takes a list of objects."
+
+[[registry.namespace.field]]
+name = "absent"
+type = "boolean"
+description = "The key is taken out of every place the generator writes."
+
+[[registry.namespace.field]]
+name = "produced"
+type = "boolean"
+description = "The value is handed in by the program that works it out."
+
+[[registry.namespace.field]]
+name = "secret"
+type = "boolean"
+description = "A credential or a key, whose value is never held."
+
+[[registry.namespace.field]]
+name = "by_hand"
+type = "string[]"
+values = ["setup_env", "env_dialog", "account"]
+description = "The places of the key only a person writes."
+
+[[registry.namespace.field]]
+name = "seen_read"
+type = "string[]"
+values = ["user_settings", "project_settings", "setup_env", "env_dialog", "account"]
+description = "The places a probe has seen a session read the key."
+
+[[registry.namespace.field]]
+name = "seen_in"
+type = "ref[]"
+description = "The probe records that saw it read."
+
+[[registry.namespace.field]]
+name = "miss"
+type = "string"
+values = ["stop", "report"]
+description = "Whether a session lacking the key of a place a person writes stops or is reported."
+
+[[registry.namespace.field]]
+name = "own"
+type = "boolean"
+description = "A variable of the content repository's own, which the vendor's list does not hold."
+
+[[registry.namespace.field]]
+name = "reason"
+type = "string"
+description = "Why the position is taken."
+
+[[registry.namespace]]
+key = "surface_value"
+description = "A value a class gives at a surface key, or a seat's answer to a clash."
+
+[[registry.namespace.field]]
+name = "key"
+type = "surface_key"
+required = true
+description = "The surface key the value is given at."
+
+[[registry.namespace.field]]
+name = "text"
+type = "string"
+description = "The value, a text."
+
+[[registry.namespace.field]]
+name = "number"
+type = "integer"
+description = "The value, an integer."
+
+[[registry.namespace.field]]
+name = "flag"
+type = "boolean"
+description = "The value, a boolean."
+
+[[registry.namespace.field]]
+name = "items"
+type = "string[]"
+description = "The value, a list of text."
+
+[[registry.namespace.field]]
+name = "item_field"
+type = "string"
+description = "The one field each item is wrapped in, where the host takes a list of objects."
+
+[[registry.namespace.field]]
+name = "absent"
+type = "boolean"
+description = "The key is taken out of every place the generator writes."

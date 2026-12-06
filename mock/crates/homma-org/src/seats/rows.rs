@@ -65,6 +65,8 @@ pub struct SeatRow {
     pub identity:    Option<String>,
     /// The class whose agent facet its main thread runs.
     pub agent:       Option<String>,
+    /// Its answers to clashes of surface values, ids of `surface_value` rows.
+    pub answers:     Vec<String>,
     /// What it is.
     pub description: String,
     /// The file the row was read from.
@@ -80,6 +82,10 @@ pub struct ClassRow {
     pub agent:       Option<String>,
     /// The classes a seat holding it may dispatch.
     pub dispatches:  Vec<String>,
+    /// The surface values it gives, ids of `surface_value` rows.
+    pub values:      Vec<String>,
+    /// The guarded lists it gives, names under `[surface] lists`.
+    pub lists:       Vec<String>,
     /// What it gives.
     pub description: String,
     /// The file the row was read from.
@@ -110,9 +116,15 @@ pub struct Rows {
     pub(crate) classes: BTreeMap<String, ClassRow>,
     pub(crate) roles:   BTreeMap<String, RoleRow>,
     pub(crate) keys:    BTreeMap<String, crate::surface_keys::KeyRow>,
+    pub(crate) values:  BTreeMap<String, crate::surface_keys::ValueRow>,
 }
 
 impl Rows {
+    /// The surface values, by id.
+    pub const fn values(&self) -> &BTreeMap<String, crate::surface_keys::ValueRow> {
+        &self.values
+    }
+
     /// The surface keys, by id.
     pub const fn keys(&self) -> &BTreeMap<String, crate::surface_keys::KeyRow> {
         &self.keys

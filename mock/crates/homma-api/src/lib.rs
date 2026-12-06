@@ -106,5 +106,5 @@ pub use release::{
 pub use rule::{MetaError, Parsed, RuleKind, RuleMeta};
 pub use session::{NotARoleName, Place, RoleName, Session};
 pub use skill::{SkillError, SkillMeta};
-pub use surface_keys::{ByHand, KeyPlace, PlaceWriter, Reachable};
+pub use surface_keys::{ByHand, Form, KeyPlace, Miss, PlaceWriter, Reachable};
 pub use workspace_name::{NotAWorkspaceName, WorkspaceName};

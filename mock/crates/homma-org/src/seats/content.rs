@@ -20,7 +20,8 @@ use mockspace_registry::{Kinds, Layer, RefDecl, RegistryEnv};
 
 use super::check::Refusal;
 
-/// homma's one declaration layer: `seat`, `seat_class` and `role`.
+/// homma's one declaration layer: `seat`, `seat_class`, `role`, `surface_key`
+/// and `surface_value`.
 pub const KINDS: &str = include_str!("../../data/kinds.toml");
 
 /// The label homma's layer is handed to the registry under.
