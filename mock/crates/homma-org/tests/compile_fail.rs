@@ -8,11 +8,14 @@
 //! A composed seat is a value only the check makes. Each way of making one
 //! without it, a constructor called from outside, a `Default`, a `Deserialize`
 //! and a `From` of a text, is a case here, so a later impl that opens one of
-//! them fails this test rather than passing every other.
+//! them fails this test rather than passing every other. So are a class list
+//! made outside the load and a role target of a bare list, which could be
+//! empty.
 
 #[test]
-fn a_composed_seat_is_made_only_by_the_check() {
+fn a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks() {
     let t = trybuild::TestCases::new();
     t.pass("tests/compile_pass/the_check_makes_a_composed_seat.rs");
+    t.pass("tests/compile_pass/the_load_gives_a_role_target_and_a_class_list.rs");
     t.compile_fail("tests/compile_fail/*.rs");
 }

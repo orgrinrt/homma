@@ -1,0 +1,5 @@
+error[E0624]: associated function `new` is private
+ --> tests/compile_fail/an_empty_class_list_made_outside_the_load.rs:9:30
+  |
+9 |     let _forged = ClassList::new(Vec::new());
+  |                              ^^^ private associated function

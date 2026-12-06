@@ -35,10 +35,11 @@ pub(super) fn checked(rows: &str) -> Result<Vec<ComposedSeat>, Vec<String>> {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/rows.toml", rows);
-    let loaded = seats::load(&Content::new(d.path(), Vec::new()))
-        .unwrap_or_else(|r| panic!("the fixture loads: {r:?}"));
-    seats::check(&loaded, &ws(), &[])
-        .map_err(|refused| refused.iter().map(|r| r.line().to_string()).collect())
+    let lines = |refused: Vec<seats::Refusal>| -> Vec<String> {
+        refused.iter().map(|r| r.line().to_string()).collect()
+    };
+    let loaded = seats::load(&Content::new(d.path(), Vec::new())).map_err(lines)?;
+    seats::check(&loaded, &ws(), &[]).map_err(lines)
 }
 
 /// The one line `rows` is refused with, which carries every word of `words`.
@@ -150,6 +151,38 @@ fn a_role_naming_an_empty_list_of_classes_is_refused() {
         "`empty`",
         "empty list",
     ]);
+}
+
+#[test]
+fn a_role_or_a_seat_of_no_shape_the_types_hold_is_refused_by_the_load() {
+    for (rows, line) in [
+        (
+            include_str!("../fixtures/seats/role_both.toml"),
+            "the role `both` names both a seat and classes, and names exactly one",
+        ),
+        (
+            include_str!("../fixtures/seats/role_neither.toml"),
+            "the role `neither` names neither a seat nor classes, and names exactly one",
+        ),
+        (
+            include_str!("../fixtures/seats/role_empty.toml"),
+            "the role `empty` names an empty list of classes",
+        ),
+        (
+            include_str!("../fixtures/seats/no_class.toml"),
+            "the seat `empty` holds no class, and a seat is given everything by its classes",
+        ),
+    ] {
+        let d = tempfile::tempdir().unwrap();
+        put(d.path(), "registry/classes.toml", CLASSES);
+        put(d.path(), "registry/rows.toml", rows);
+        let refused: Vec<String> = seats::load(&Content::new(d.path(), Vec::new()))
+            .expect_err("refused by the load")
+            .iter()
+            .map(|r| r.line().to_string())
+            .collect();
+        assert_eq!(refused, [line]);
+    }
 }
 
 #[test]
