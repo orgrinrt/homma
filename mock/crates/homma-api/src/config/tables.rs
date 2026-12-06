@@ -138,6 +138,18 @@ mod tests {
 
     /// Failing control: without `deny_unknown_fields` the misspelt key reads.
     #[test]
+    fn the_summary_table_names_the_api_by_default_and_refuses_an_unknown_key() {
+        let d = SummaryConfig::default();
+        assert_eq!(d.api_key_env, "ANTHROPIC_API_KEY");
+        assert_eq!(d.api_url, "https://api.anthropic.com");
+        assert_eq!(d.api_model, "claude-haiku-4-5");
+        let s: SummaryConfig = toml::from_str("api_key_env = \"MY_KEY\"\n").unwrap();
+        assert_eq!(s.api_key_env, "MY_KEY");
+        assert_eq!(s.api_url, d.api_url, "a key not given keeps its default");
+        assert!(toml::from_str::<SummaryConfig>("api_key = \"x\"\n").is_err());
+    }
+
+    #[test]
     fn the_what_table_reads_groups_of_words_and_refuses_an_unknown_key() {
         let w: WhatConfig = toml::from_str("synonyms = [[\"a\", \"b\"], [\"c\"]]\n").unwrap();
         assert_eq!(w.synonyms, [vec!["a", "b"], vec!["c"]]);
