@@ -126,7 +126,8 @@ fn a_reference_of_any_kind_of_the_layer_to_a_kind_of_the_layer_naming_no_row_is_
             let mut row = format!("[[{kind}]]\nid = \"probe\"\n{} = {named}\n", field.name);
             for other in &declared.fields {
                 if other.required && other.name != field.name {
-                    row.push_str(&format!("{} = \"x\"\n", other.name));
+                    let x = if other.ty.to_string().ends_with("[]") { "[\"x\"]" } else { "\"x\"" };
+                    row.push_str(&format!("{} = {x}\n", other.name));
                 }
             }
             let d = tempfile::tempdir().unwrap();

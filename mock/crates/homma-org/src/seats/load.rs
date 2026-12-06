@@ -9,14 +9,15 @@ use mockspace_registry::{Closed, Registry, RowRef, Scalar, Unresolved, Value, lo
 
 use super::check::Refusal;
 use super::content::Content;
-use super::fields::HOMMA_KINDS;
+use super::fields::is_homma_kind;
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
 use crate::surface_keys::{KeyLevels, KeyRow, RowId, RowPlace};
 
 /// Every row of homma's kinds in the content repository.
 ///
-/// Refuses with each refusal of the registry, one a line, and with a store the
-/// registry could not read.
+/// Refuses with each refusal of the registry, one a line printed by what it
+/// names and never by a value written, and with a store the registry could not
+/// read.
 pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
     let mut refused = super::fields::retyped(content);
     let registry = load_registry_for(content).map_err(|e| {
@@ -28,7 +29,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
         registry
             .refusals()
             .iter()
-            .map(|r| Refusal::new(r.to_string())),
+            .map(|r| Refusal::new(super::refused::line(r, content))),
     );
     refused.extend(unanswered(content, &registry));
     if !refused.is_empty() {
@@ -134,7 +135,7 @@ fn unanswered(content: &Content, registry: &Registry<Closed>) -> Vec<Refusal> {
     let mut refused = Vec::new();
     for row in registry.rows() {
         let kind = row.id().kind();
-        if !HOMMA_KINDS.contains(&kind) {
+        if !is_homma_kind(kind) {
             continue;
         }
         let Some(declared) = row.kind() else {
@@ -144,7 +145,7 @@ fn unanswered(content: &Content, registry: &Registry<Closed>) -> Vec<Refusal> {
             let Scalar::Row(target) = &field.ty.scalar else {
                 continue;
             };
-            if !HOMMA_KINDS.contains(&target.as_str()) {
+            if !is_homma_kind(target) {
                 continue;
             }
             let named = match row.field(&field.name) {

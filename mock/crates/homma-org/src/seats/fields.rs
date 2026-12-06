@@ -16,8 +16,27 @@ use mockspace_registry::{Field, Kinds, Layer, RegistryEnv};
 use super::check::Refusal;
 use super::content::{Content, KINDS, KINDS_LABEL};
 
-/// The kinds homma's layer declares.
-pub(crate) const HOMMA_KINDS: [&str; 3] = ["seat", "seat_class", "role"];
+/// The kinds homma's layer declares, read from the layer, so every check over
+/// homma's kinds runs over a kind the moment it joins the layer.
+static HOMMA_KINDS: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+    let shipped = Kinds::from_layers(&[]).0;
+    own_kinds()
+        .iter()
+        .filter(|k| shipped.get(&k.name).is_none())
+        .map(|k| k.name.clone())
+        .collect()
+});
+
+/// The kinds homma's layer declares, by name, as every check over homma's
+/// kinds reads them.
+pub fn homma_kinds() -> &'static [String] {
+    &HOMMA_KINDS
+}
+
+/// Whether `name` is one of the kinds homma's layer declares, as folded.
+pub(crate) fn is_homma_kind(name: &str) -> bool {
+    HOMMA_KINDS.iter().any(|k| k == name)
+}
 
 /// homma's own layer of kinds read alone, as the registry reads it, so a name
 /// asked of it is folded as the registry folds a kind's name.
@@ -35,7 +54,7 @@ pub(crate) fn homma_kind<'k>(kinds: &'k Kinds, name: &str) -> Option<&'k str> {
     kinds
         .get(name)
         .map(|k| k.name.as_str())
-        .filter(|k| HOMMA_KINDS.contains(k))
+        .filter(|k| is_homma_kind(k))
 }
 
 /// Every field of homma's kinds that a layer of `content` retyped or changed
@@ -63,7 +82,8 @@ pub(crate) fn retyped(content: &Content) -> Vec<Refusal> {
             refused_by(&layers, &line)
         )));
     }
-    for kind in HOMMA_KINDS {
+    for kind in homma_kinds() {
+        let kind = kind.as_str();
         let Some(ours) = alone.get(kind) else {
             continue;
         };
