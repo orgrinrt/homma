@@ -27,6 +27,7 @@ use crate::cli::{
     OrgOp,
     RepoOp,
     RulesOp,
+    SeatOp,
     SkillsOp,
     ToolsOp,
 };
@@ -62,6 +63,7 @@ pub mod repo;
 pub mod rules;
 #[cfg(feature = "search")]
 pub mod search;
+pub mod seat;
 pub mod skills;
 pub mod stand;
 pub mod status;
@@ -561,6 +563,20 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     let cfg = load_config(&cli)?;
                     agents::list::run(&cfg, cli.output)?;
                     Ok(Outcome::Ok)
+                },
+            }
+        },
+        Command::Seat {
+            op,
+        } => {
+            let cfg = load_config(&cli)?;
+            let manifest = config_path(&cli);
+            match op {
+                SeatOp::Bind {
+                    role,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    seat::bind(&cfg, &manifest, &ws, role.as_deref())
                 },
             }
         },

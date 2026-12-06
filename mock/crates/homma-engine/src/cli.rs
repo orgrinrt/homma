@@ -201,6 +201,14 @@ pub enum Command {
         op: AgentsOp,
     },
 
+    /// The seat a session runs on: binding it at a start, checking that every
+    /// seat's classes sum with no clash left open, and which classes the bound
+    /// seat may dispatch.
+    Seat {
+        #[command(subcommand)]
+        op: SeatOp,
+    },
+
     /// The release: a gate run on the pushing machine, its record and commit
     /// status, and the merge, tag, changelog, forge release and registry
     /// publish that carry the working trunk onto the release line.
@@ -726,6 +734,22 @@ pub enum SkillsOp {
         /// Take every `effort` key out and leave no mode skill.
         #[arg(long)]
         no_effort: bool,
+    },
+}
+
+/// `seat` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum SeatOp {
+    /// Bind the session to the seat its role gives, and write the binding
+    /// record under the clone's common git directory.
+    ///
+    /// The role is `[session] role`, read through the manifest's layers, the
+    /// variable `[session] role_var` names over it where that is set, and
+    /// `--role` over both. The seat is composed from the checked-out head only.
+    Bind {
+        /// The role to bind, over the key and the variable.
+        #[arg(long)]
+        role: Option<String>,
     },
 }
 

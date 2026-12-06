@@ -1,0 +1,297 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma seat ...`: the seat a session runs on.
+//!
+//! `bind` reads the role, composes the seat from the checked-out head and
+//! writes the binding record, `homma/seat.toml` under the clone's common git
+//! directory, so a sub-agent working in a worktree of the same clone finds its
+//! session's record. Every verb that answers for a session after its start
+//! answers from that record.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+use homma_api::Workspace;
+use homma_api::session::RoleName;
+use homma_core::Config;
+use homma_org::seats::{self, ComposedSeat, Content, Rows, SeatOf, Status};
+use serde::{Deserialize, Serialize};
+
+use crate::cmd::Outcome;
+
+/// Where the binding record lies under the common git directory.
+const RECORD: &str = "homma/seat.toml";
+
+/// The content repository as the registry reads it, with what git says of its
+/// layers and the role its layers name.
+pub(crate) struct Source {
+    pub(crate) content: Content,
+    untracked:          Vec<String>,
+    key:                Option<String>,
+}
+
+/// Run git at `root`, with a caller's `GIT_DIR` and `GIT_WORK_TREE` removed.
+fn git(root: &Path, args: &[&str]) -> Result<String> {
+    let out = Command::new("git")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env("LC_ALL", "C")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .context("git did not start")?;
+    if !out.status.success() {
+        bail!(
+            "git {} at {}: {}",
+            args.join(" "),
+            root.display(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// The manifest at `manifest` and every layer of it that is there, lowest
+/// first, each labelled by its path under the workspace's root.
+pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
+    let root = &cfg.workspace.path;
+    let mut files = vec![manifest.to_path_buf()];
+    files.extend(
+        cfg.layers
+            .names()
+            .iter()
+            .map(|n| cfg.layers_dir.join(n))
+            .filter(|p| p.is_file()),
+    );
+    let mut layers = Vec::new();
+    let mut key = None;
+    for file in files {
+        let text = std::fs::read_to_string(&file)
+            .with_context(|| format!("reading {}", file.display()))?;
+        let label = file
+            .strip_prefix(root)
+            .unwrap_or(&file)
+            .to_string_lossy()
+            .into_owned();
+        if let Some(role) = text
+            .parse::<toml::Table>()
+            .ok()
+            .and_then(|t| t.get("session")?.get("role")?.as_str().map(str::to_string))
+        {
+            key = Some(role);
+        }
+        layers.push((label, text));
+    }
+    let labels: Vec<&str> = layers.iter().map(|(l, _)| l.as_str()).collect();
+    let mut args = vec!["ls-files", "-z", "--"];
+    args.extend(&labels);
+    let listed = git(root, &args)?;
+    let tracked: BTreeSet<&str> = listed.split('\0').filter(|s| !s.is_empty()).collect();
+    let untracked = labels
+        .iter()
+        .filter(|l| !tracked.contains(*l))
+        .map(|l| (*l).to_string())
+        .collect();
+    Ok(Source {
+        content: Content::new(root, layers).named(cfg.workspace.name.as_str()),
+        untracked,
+        key,
+    })
+}
+
+/// Print each refusal, one a line.
+fn say<R: std::fmt::Display>(refused: &[R]) -> Outcome {
+    for r in refused {
+        println!("{r}");
+    }
+    Outcome::Exit(1)
+}
+
+/// The binding record: the role, the seat or the word `formed` with the
+/// role's classes, the composed seat whole and a digest of the bytes of every
+/// row file it was composed from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Record {
+    pub(crate) role:     String,
+    pub(crate) seat:     String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) classes:  Vec<String>,
+    pub(crate) digest:   String,
+    pub(crate) composed: toml::Value,
+}
+
+/// Where the binding record of the clone at `root` lies.
+pub(crate) fn record_path(root: &Path) -> Result<PathBuf> {
+    let common = git(root, &["rev-parse", "--git-common-dir"])?;
+    let common = PathBuf::from(common.trim());
+    let common = if common.is_absolute() { common } else { root.join(common) };
+    Ok(common.join(RECORD))
+}
+
+/// A digest of the bytes of every row file the rows were read from, each
+/// with its path, in the order of their paths.
+fn digest(root: &Path, rows: &Rows) -> Result<String> {
+    let files: BTreeSet<&str> = rows
+        .seats()
+        .values()
+        .map(|r| r.file.as_str())
+        .chain(rows.classes().values().map(|r| r.file.as_str()))
+        .chain(rows.roles().values().map(|r| r.file.as_str()))
+        .collect();
+    let mut hash = blake3::Hasher::new();
+    for f in files {
+        let bytes = std::fs::read(root.join(f)).with_context(|| format!("reading {f}"))?;
+        hash.update(f.as_bytes());
+        hash.update(&[0]);
+        hash.update(&bytes);
+        hash.update(&[0]);
+    }
+    Ok(hash.finalize().to_hex().to_string())
+}
+
+/// The role a start binds: `--role`, else the variable where it is set, else
+/// the key. A set and empty variable is refused; a variable differing from the
+/// key is said, and taken.
+fn role(cfg: &Config, key: Option<&str>, option: Option<&str>) -> Result<Option<String>, String> {
+    let var = match &cfg.session.role_var {
+        None => None,
+        Some(name) => {
+            match std::env::var(name) {
+                Ok(v) if v.is_empty() => {
+                    return Err(format!(
+                        "the variable `{name}` that `[session] role_var` names is set and empty; \
+                         unset it or give it a role"
+                    ));
+                },
+                Ok(v) => Some((name, v)),
+                Err(_) => None,
+            }
+        },
+    };
+    if let (Some((name, v)), Some(k)) = (&var, key) {
+        if v == k {
+            return Ok(option.map(str::to_string).or(Some(k.to_string())));
+        }
+        println!(
+            "the variable `{name}` names the role `{v}` and `[session] role` names `{k}`; the \
+             variable's is taken"
+        );
+    }
+    Ok(option
+        .map(str::to_string)
+        .or(var.map(|(_, v)| v))
+        .or(key.map(str::to_string)))
+}
+
+/// `homma seat bind`.
+pub fn bind(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    option: Option<&str>,
+) -> Result<Outcome> {
+    let root = &cfg.workspace.path;
+    let src = source(cfg, manifest)?;
+    let refused = seats::overlay_check(&src.content, &src.untracked);
+    if !refused.is_empty() {
+        return Ok(say(&refused));
+    }
+    let rows = match seats::load(&src.content) {
+        Ok(rows) => rows,
+        Err(refused) => return Ok(say(&refused)),
+    };
+    let status = Status::parse(&git(root, &[
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+    ])?);
+    let refused = seats::head_check(&src.content, &rows, &status, &[]);
+    if !refused.is_empty() {
+        return Ok(say(&refused));
+    }
+    let path = record_path(root)?;
+    let role = match role(cfg, src.key.as_deref(), option) {
+        Ok(Some(r)) => r,
+        Ok(None) => {
+            remove(&path)?;
+            return Ok(say(&[
+                "no role is set, so no seat is bound: set `[session] role`, the variable \
+                 `[session] role_var` names, or `--role`",
+            ]));
+        },
+        Err(r) => return Ok(say(&[r])),
+    };
+    let Some(row) = RoleName::new(&role)
+        .ok()
+        .and_then(|r| rows.roles().get(r.as_str()))
+    else {
+        let there: Vec<String> = rows.roles().keys().map(|k| format!("`{k}`")).collect();
+        return Ok(say(&[format!(
+            "no role row is `{role}`; the roles there are: {}",
+            if there.is_empty() { "none".to_string() } else { there.join(", ") }
+        )]));
+    };
+    let mut only = vec![row.id.clone()];
+    only.extend(row.seat.clone());
+    let wanted = match &row.seat {
+        Some(s) => SeatOf::Seat(s.clone()),
+        None => SeatOf::Formed(row.id.clone()),
+    };
+    let composed = match seats::check(&rows, ws, &only) {
+        Ok(seats) => seats.into_iter().find(|s| *s.of() == wanted),
+        Err(refused) => return Ok(say(&refused)),
+    };
+    let Some(composed) = composed else {
+        bail!("the role `{role}` composed no seat");
+    };
+    let record = Record {
+        role:     row.id.clone(),
+        seat:     row.seat.clone().unwrap_or_else(|| "formed".to_string()),
+        classes:  if row.seat.is_some() { Vec::new() } else { composed.classes().to_vec() },
+        digest:   digest(root, &rows)?,
+        composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
+    };
+    write(&path, &record)?;
+    println!("{}", bound(&record, &composed));
+    Ok(Outcome::Ok)
+}
+
+/// The line a binding prints.
+fn bound(record: &Record, composed: &ComposedSeat) -> String {
+    match composed.of() {
+        SeatOf::Seat(s) => format!("bound the role `{}` to the seat `{s}`", record.role),
+        SeatOf::Formed(_) => {
+            let classes: Vec<String> = record.classes.iter().map(|c| format!("`{c}`")).collect();
+            format!(
+                "bound the role `{}` to a seat formed of {}",
+                record.role,
+                classes.join(", ")
+            )
+        },
+    }
+}
+
+fn remove(path: &Path) -> Result<()> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e).with_context(|| format!("removing {}", path.display())),
+    }
+}
+
+/// Write the record whole: a new file beside it, renamed over it.
+fn write(path: &Path, record: &Record) -> Result<()> {
+    let dir = path.parent().context("the record has a directory")?;
+    std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
+    let text = toml::to_string(record).context("the binding record")?;
+    let new = path.with_extension("toml.new");
+    std::fs::write(&new, text).with_context(|| format!("writing {}", new.display()))?;
+    std::fs::rename(&new, path).with_context(|| format!("writing {}", path.display()))
+}
