@@ -83,9 +83,8 @@ pub(crate) fn source(cfg: &Config, manifest: &Path) -> Result<Source> {
 /// reader in `homma-core`.
 fn head_check(content: &Content, lists: &[String]) -> Result<Vec<seats::Refusal>> {
     let root = content.root();
-    let paths = seats::head_paths(content, lists);
-    let mut args = vec!["--untracked-files=all", "--ignored=matching", "--"];
-    args.extend(paths.iter().map(String::as_str));
+    let args = seats::head_status_args(content, lists);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let status = git::status_entries(root, &args)?;
     Ok(seats::head_check(
         content,

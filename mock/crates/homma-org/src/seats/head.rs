@@ -141,10 +141,15 @@ fn holds_rows(kinds: &Kinds, path: &str, text: Option<&str>) -> bool {
     })
 }
 
-/// The paths the head check asks git's status of: `registry/`, the list files
-/// of `lists` and every layer of the manifest.
-pub fn head_paths(content: &Content, lists: &[String]) -> Vec<String> {
-    let mut paths = vec!["registry/".to_string()];
+/// The arguments of `git status` the head check reads: untracked and ignored
+/// files listed one by one, every file of an ignored directory among them, and
+/// the paths `registry/`, the list files of
+/// `lists` and every layer of the manifest.
+pub fn head_status_args(content: &Content, lists: &[String]) -> Vec<String> {
+    let mut paths: Vec<String> = ["--untracked-files=all", "--ignored=traditional", "--"]
+        .map(String::from)
+        .to_vec();
+    paths.push("registry/".to_string());
     paths.extend(lists.iter().cloned());
     paths.extend(content.layers().iter().map(|(l, _)| l.clone()));
     paths
@@ -154,8 +159,7 @@ pub fn head_paths(content: &Content, lists: &[String]) -> Vec<String> {
 /// differs from `HEAD`, every list file of `lists` and every layer of the
 /// manifest that differs from it, one line each.
 ///
-/// `status` is git's status of [`head_paths`] with untracked and ignored
-/// files listed one by one: each entry's two columns, its path, and where a
+/// `status` is git's status asked with [`head_status_args`]: each entry's two columns, its path, and where a
 /// rename or a copy came from. `head` gives a path's text in `HEAD`, or none
 /// where `HEAD` does not hold it. This crate reaches no git of its own.
 pub fn head_check<'a, E>(

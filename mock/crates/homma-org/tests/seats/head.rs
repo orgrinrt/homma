@@ -66,9 +66,8 @@ fn refused_with(root: &Path, layers: &[&str], lists: &[&str]) -> Vec<String> {
     }
     let content = Content::new(root, texts);
     let lists: Vec<String> = lists.iter().map(|l| (*l).to_string()).collect();
-    let paths = seats::head_paths(&content, &lists);
-    let mut args = vec!["--untracked-files=all", "--ignored=matching", "--"];
-    args.extend(paths.iter().map(String::as_str));
+    let args = seats::head_status_args(&content, &lists);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let status = git_reader::status_entries(root, &args).unwrap();
     seats::head_check(
         &content,
@@ -275,6 +274,25 @@ fn an_ignored_file_under_the_registry_holding_rows_of_homma_s_kinds_is_refused_b
         "[[seat_class]]\nid = \"hidden\"\ndescription = \"Ignored.\"\n",
     );
     one_naming(&refused(d.path()), "registry/private.toml", "ignored");
+}
+
+#[test]
+fn a_file_in_an_ignored_directory_under_the_registry_holding_rows_of_homma_s_kinds_is_refused() {
+    let d = committed();
+    put(d.path(), ".gitignore", "registry/private/\n");
+    commit_all(d.path());
+    put(d.path(), "registry/private/notes.toml", TICKETS);
+    assert_eq!(refused(d.path()), Vec::<String>::new());
+    put(
+        d.path(),
+        "registry/private/deep/hidden.toml",
+        "[[seat_class]]\nid = \"hidden\"\ndescription = \"Ignored.\"\n",
+    );
+    one_naming(
+        &refused(d.path()),
+        "registry/private/deep/hidden.toml",
+        "ignored",
+    );
 }
 
 #[test]
