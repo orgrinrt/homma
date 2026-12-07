@@ -17,7 +17,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use homma_api::surface_keys::{Form, PlaceWriter, Reachable};
 use homma_core::Config;
-use homma_org::surface_keys::{Shown, SurfaceValue, layout, refused_by};
+use homma_org::surface_keys::{Said, Shown, SurfaceValue, layout, refused_by};
 use serde_json::Value;
 
 use super::place::Owned;
@@ -31,7 +31,7 @@ pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result
         return Ok(Outcome::Exit(1));
     };
     let Some(row) = rows.keys().values().find(|r| r.id().as_str() == id) else {
-        out.line(Shown::line().said("no surface row has that id"));
+        out.line(Shown::line().said(Said::NO_ROW_OF_THAT_ID));
         return Ok(Outcome::Exit(1));
     };
     let guarded = guard(cfg);
@@ -42,11 +42,7 @@ pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result
         return Ok(Outcome::Exit(1));
     }
     if row.value() != Some(&SurfaceValue::Produced) {
-        out.line(
-            Shown::line()
-                .levels(row.key())
-                .said("is not a produced row, and only a produced row's value is put"),
-        );
+        out.line(Shown::line().levels(row.key()).said(Said::NOT_PRODUCED));
         return Ok(Outcome::Exit(1));
     }
     let mut text = String::new();
@@ -60,7 +56,7 @@ pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result
         out.line(
             Shown::line()
                 .levels(row.key())
-                .said("is given no value of a type its form takes, so nothing is written"),
+                .said(Said::NO_VALUE_OF_ITS_TYPE),
         );
         return Ok(Outcome::Exit(1));
     };

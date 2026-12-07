@@ -16,7 +16,7 @@ use homma_api::AddedEntry;
 use homma_api::surface_keys::Form;
 use serde::Deserialize;
 
-use super::{KeyLevels, KeyRow, Shown, Writable};
+use super::{KeyLevels, KeyRow, Mark, Said, Shown, Writable};
 use crate::seats::Rows;
 
 /// homma's guarded list, as its data file is written.
@@ -148,18 +148,15 @@ pub fn refused_by(guarded: &Guarded, rows: &Rows) -> Vec<Shown> {
             let entry = guarded.pass(row).err()?;
             Some(
                 Shown::line()
-                    .said("refused")
+                    .said(Said::REFUSED)
                     .levels(row.key())
-                    .open("(")
+                    .open(Mark::OPEN_PAREN)
                     .place(row.place())
-                    .close("):")
-                    .said("it lies under")
+                    .close(Mark::CLOSE_PAREN_COLON)
+                    .said(Said::IT_LIES_UNDER)
                     .levels(entry.levels())
-                    .close(";")
-                    .said(
-                        "an allow line for a verb or a change blessed by hand writes there, a \
-                         surface row does not",
-                    ),
+                    .close(Mark::SEMICOLON)
+                    .said(Said::GUARDED_IS_WRITTEN_ELSEWHERE),
             )
         })
         .collect()

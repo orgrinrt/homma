@@ -7,8 +7,8 @@ use homma_org::surface_keys::{Mark, Said, Shown};
 fn line() -> Shown {
     Shown::line()
         .said(Said::REFUSED)
-        .open(Mark::OPEN)
-        .close(Mark::CLOSE_COLON)
+        .open(Mark::OPEN_PAREN)
+        .close(Mark::CLOSE_PAREN_COLON)
 }
 
 fn main() {

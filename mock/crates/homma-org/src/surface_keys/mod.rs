@@ -20,7 +20,7 @@ use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use layout::{Laid, Layout, Put, layout};
 pub use lists::{GuardedList, ListShape};
 pub use names::{KeyLevels, RowId, RowPlace};
-pub use shown::{Shown, Word};
+pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};
 
 /// A `surface_key` row as the read gives it, past the checks that span its

@@ -25,7 +25,7 @@ use std::path::Path;
 use anyhow::Result;
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss, Reachable};
 use homma_core::Config;
-use homma_org::surface_keys::{GuardEntry, Guarded, KeyRow, Put, Shown, SurfaceValue, Word};
+use homma_org::surface_keys::{GuardEntry, Guarded, KeyRow, Put, Said, Shown, SurfaceValue, Word};
 use serde_json::{Map, Value};
 
 use super::place::{Ours, Owned, json, read, value_at};
@@ -47,10 +47,7 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     let writer = writer(cfg)?;
     if let (Some(record), Some(by)) = (&given.record, writer.home()?) {
         if by.seat != record.seat() {
-            out.line(Shown::line().said(
-                "the home's user settings are now another seat's, written from another clone, \
-                 and a new start here takes them back",
-            ));
+            out.line(Shown::line().said(Said::HOME_IS_ANOTHER_SEAT_S));
         }
     }
     let guarded = guard(cfg);
@@ -150,7 +147,7 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
         out.line(
             Shown::line()
                 .key_place(KeyPlace::ByHand(place))
-                .said("is not checked, since no session reads it"),
+                .said(Said::NOT_CHECKED),
         );
     }
     let user = writer.held(Reachable::UserSettings)?;
@@ -191,9 +188,9 @@ fn misses(
                 stops = true;
                 out.line(
                     Shown::line()
-                        .said("set")
+                        .said(Said::SET)
                         .levels(row.key())
-                        .said("in")
+                        .said(Said::IN)
                         .key_place(KeyPlace::ByHand(place)),
                 );
             },
@@ -258,7 +255,7 @@ fn shared(cfg: &Config, rows: &BTreeMap<&str, &KeyRow>, out: &mut Printer) -> Re
             out.line(
                 Shown::line()
                     .levels(row.key())
-                    .said("is found in the shared project settings")
+                    .said(Said::IN_THE_SHARED_SETTINGS)
                     .word(Word::Differs),
             );
         }

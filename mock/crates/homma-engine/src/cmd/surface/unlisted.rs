@@ -15,7 +15,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use homma_core::Config;
-use homma_org::surface_keys::Shown;
+use homma_org::surface_keys::{Said, Shown};
 
 use super::{Printer, guard, rows};
 use crate::cmd::Outcome;
@@ -51,17 +51,13 @@ pub fn unlisted(cfg: &Config, manifest: &Path, list: &Path, out: &mut Printer) -
         })
         .count();
     if new > 0 {
-        out.line(
-            Shown::line()
-                .count(new)
-                .said("keys of the list are named by no row and covered by no guarded entry"),
-        );
+        out.line(Shown::line().count(new).said(Said::UNNAMED_AND_UNCOVERED));
     }
     for row in rows.keys().values() {
         if row.own() || listed.contains(row.key().as_slice().join(".").as_str()) {
             continue;
         }
-        out.line(Shown::line().levels(row.key()).said("is not in the list"));
+        out.line(Shown::line().levels(row.key()).said(Said::NOT_IN_THE_LIST));
     }
     Ok(Outcome::Ok)
 }

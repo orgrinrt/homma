@@ -55,6 +55,105 @@ impl Word {
     }
 }
 
+/// A fixed sentence of homma's own a line may carry. The set is closed: each
+/// is a constant here, and none is made from a text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Said(&'static str);
+
+impl Said {
+    /// Ahead of a place a row lies in.
+    pub const AT: Self = Self("at");
+    /// A row with no value of its own.
+    pub const GIVEN_BY_CLASSES: Self = Self("given by classes");
+    /// Why a guarded key is no surface row's.
+    pub const GUARDED_IS_WRITTEN_ELSEWHERE: Self = Self(
+        "an allow line for a verb or a change blessed by hand writes there, a surface row does not",
+    );
+    /// The home's user settings were last written for another seat.
+    pub const HOME_IS_ANOTHER_SEAT_S: Self = Self(
+        "the home's user settings are now another seat's, written from another clone, and a new \
+         start here takes them back",
+    );
+    /// Ahead of the place a stop names.
+    pub const IN: Self = Self("in");
+    /// A key a row names, found in the shared project settings.
+    pub const IN_THE_SHARED_SETTINGS: Self = Self("is found in the shared project settings");
+    /// Ahead of the guarded entry a refused key lies under.
+    pub const IT_LIES_UNDER: Self = Self("it lies under");
+    /// A row whose miss is reported.
+    pub const MISS_REPORT: Self = Self("miss report");
+    /// A row whose miss stops a start, ahead of the place to set it in.
+    pub const MISS_STOP: Self = Self("miss stop");
+    /// A place no session reads, so the check passes over it.
+    pub const NOT_CHECKED: Self = Self("is not checked, since no session reads it");
+    /// A row whose key the vendor's list does not hold.
+    pub const NOT_IN_THE_LIST: Self = Self("is not in the list");
+    /// `put` asked of a row that is not produced.
+    pub const NOT_PRODUCED: Self =
+        Self("is not a produced row, and only a produced row's value is put");
+    /// A place no probe saw a session read the key in.
+    pub const NOT_SEEN_READ: Self = Self("not seen read");
+    /// No row has the id asked for.
+    pub const NO_ROW_OF_THAT_ID: Self = Self("no surface row has that id");
+    /// `put` handed a value of no type the row's form takes.
+    pub const NO_VALUE_OF_ITS_TYPE: Self =
+        Self("is given no value of a type its form takes, so nothing is written");
+    /// A line about a key the guard refuses, ahead of the key.
+    pub const REFUSED: Self = Self("refused");
+    /// A place a probe saw a session read the key in.
+    pub const SEEN_READ: Self = Self("seen read");
+    /// Ahead of a key a stop names.
+    pub const SET: Self = Self("set");
+    /// Ahead of the host version homma's guarded list was taken at.
+    pub const TAKEN_AT_HOST_VERSION: Self =
+        Self("taken from the vendor's published list at host version");
+    /// After the count of the vendor's keys nothing names or covers.
+    pub const UNNAMED_AND_UNCOVERED: Self =
+        Self("keys of the list are named by no row and covered by no guarded entry");
+    /// A place a person writes.
+    pub const WRITTEN_BY_HAND: Self = Self("written by hand");
+    /// A place the generator writes.
+    pub const WRITTEN_BY_HOMMA: Self = Self("written by homma");
+
+    /// The word of the field `value` is in.
+    pub const fn field(value: &SurfaceValue) -> Self {
+        Self(value.field())
+    }
+
+    /// The host version homma's own guarded list was taken at.
+    pub fn host_version() -> Self {
+        Self(super::Guarded::shipped().host_version())
+    }
+
+    /// The sentence as printed.
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// A mark of punctuation of homma's own a line may carry. The set is closed:
+/// each is a constant here, and none is made from a text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Mark(&'static str);
+
+impl Mark {
+    /// A closing parenthesis and a colon.
+    pub const CLOSE_PAREN_COLON: Self = Self("):");
+    /// A comma.
+    pub const COMMA: Self = Self(",");
+    /// An opening parenthesis.
+    pub const OPEN_PAREN: Self = Self("(");
+    /// A semicolon.
+    pub const SEMICOLON: Self = Self(";");
+
+    /// The mark as printed.
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Part {
@@ -67,11 +166,11 @@ enum Part {
     Flag(bool),
     Count(usize),
     Word(Word),
-    Said(&'static str),
+    Said(Said),
     /// Punctuation the next part follows with no space.
-    Open(&'static str),
+    Open(Mark),
     /// Punctuation that follows the part before it with no space.
-    Close(&'static str),
+    Close(Mark),
 }
 
 /// One printed line. Built from nothing that can hold a text value: it has no
@@ -160,21 +259,21 @@ impl Shown {
 
     /// The line with a fixed sentence of homma's own after what it holds.
     #[must_use]
-    pub fn said(self, words: &'static str) -> Self {
+    pub fn said(self, words: Said) -> Self {
         self.with(Part::Said(words))
     }
 
     /// The line with punctuation of homma's own that the next part follows
     /// with no space between.
     #[must_use]
-    pub fn open(self, mark: &'static str) -> Self {
+    pub fn open(self, mark: Mark) -> Self {
         self.with(Part::Open(mark))
     }
 
     /// The line with punctuation of homma's own put straight after what it
     /// holds.
     #[must_use]
-    pub fn close(self, mark: &'static str) -> Self {
+    pub fn close(self, mark: Mark) -> Self {
         self.with(Part::Close(mark))
     }
 
@@ -202,7 +301,8 @@ impl fmt::Display for Shown {
                 Part::Flag(b) => write!(f, "{b}")?,
                 Part::Count(n) => write!(f, "{n}")?,
                 Part::Word(w) => f.write_str(w.as_str())?,
-                Part::Said(s) | Part::Open(s) | Part::Close(s) => f.write_str(s)?,
+                Part::Said(s) => f.write_str(s.as_str())?,
+                Part::Open(m) | Part::Close(m) => f.write_str(m.as_str())?,
             }
         }
         Ok(())

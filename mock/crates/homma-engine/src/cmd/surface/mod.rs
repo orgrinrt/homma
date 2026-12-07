@@ -13,7 +13,7 @@ use anyhow::Result;
 use homma_api::surface_keys::KeyPlace;
 use homma_core::Config;
 use homma_org::seats::{self, Rows};
-use homma_org::surface_keys::{Guarded, KeyRow, Shown, SurfaceValue};
+use homma_org::surface_keys::{Guarded, KeyRow, Mark, Said, Shown, SurfaceValue};
 
 use crate::cli::LineFormat;
 use crate::cmd::{Outcome, seat};
@@ -113,8 +113,8 @@ pub fn guarded(cfg: &Config, out: &mut Printer) -> Result<Outcome> {
     let guarded = guard(cfg);
     out.line(
         Shown::line()
-            .said("taken from the vendor's published list at host version")
-            .said(guarded.host_version()),
+            .said(Said::TAKEN_AT_HOST_VERSION)
+            .said(Said::host_version()),
     );
     for entry in guarded.entries() {
         out.line(Shown::line().levels(entry.levels()));
@@ -135,45 +135,45 @@ pub fn show(cfg: &Config, manifest: &Path, id: Option<&str>, out: &mut Printer) 
         .filter(|r| id.is_none_or(|id| r.id().as_str() == id))
         .collect();
     if shown.is_empty() && id.is_some() {
-        out.line(Shown::line().said("no surface row has that id"));
+        out.line(Shown::line().said(Said::NO_ROW_OF_THAT_ID));
         return Ok(Outcome::Exit(1));
     }
     for row in shown {
         let line = Shown::line()
             .levels(row.key())
-            .open("(")
+            .open(Mark::OPEN_PAREN)
             .place(row.place())
-            .close("):")
+            .close(Mark::CLOSE_PAREN_COLON)
             .form(row.form());
         out.line(match row.value() {
             Some(v @ (SurfaceValue::Number(_) | SurfaceValue::Flag(_))) => {
-                line.said(v.field()).value(v)
+                line.said(Said::field(v)).value(v)
             },
             Some(v) => line.value(v),
-            None => line.said("given by classes"),
+            None => line.said(Said::GIVEN_BY_CLASSES),
         });
         for (place, homma) in row.writers() {
             let line = Shown::line()
-                .said("at")
+                .said(Said::AT)
                 .key_place(place)
-                .said(if homma { "written by homma" } else { "written by hand" })
-                .close(",");
+                .said(if homma { Said::WRITTEN_BY_HOMMA } else { Said::WRITTEN_BY_HAND })
+                .close(Mark::COMMA);
             out.line(if row.seen_read().contains(&place) {
-                line.said("seen read")
+                line.said(Said::SEEN_READ)
             } else {
-                line.said("not seen read")
+                line.said(Said::NOT_SEEN_READ)
             });
         }
         match row.miss() {
             Some(homma_api::surface_keys::Miss::Stop(place)) => {
                 out.line(
                     Shown::line()
-                        .said("miss stop")
+                        .said(Said::MISS_STOP)
                         .key_place(KeyPlace::ByHand(place)),
                 );
             },
             Some(homma_api::surface_keys::Miss::Report) => {
-                out.line(Shown::line().said("miss report"));
+                out.line(Shown::line().said(Said::MISS_REPORT));
             },
             None => {},
         }
@@ -195,7 +195,7 @@ pub fn by_hand(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outco
             let line = Shown::line().levels(row.key()).key_place(place);
             out.line(match row.value() {
                 Some(v) => line.value(v),
-                None => line.said("given by classes"),
+                None => line.said(Said::GIVEN_BY_CLASSES),
             });
         }
     }
