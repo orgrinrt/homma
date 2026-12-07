@@ -12,7 +12,7 @@ mod support;
 use std::path::Path;
 
 use support::bin;
-use support::seats::{run_git, seat, text};
+use support::seats::{put, run_git, seat, text};
 use support::surface::{VARIABLES, present};
 
 /// The line a clone's verb prints when the home's settings are another
@@ -162,19 +162,50 @@ fn two_seats_formed_of_two_roles_are_two_seats_to_the_home() {
     assert_eq!(said.matches(MOVED).count(), 1, "{said}");
 }
 
+/// The verbs that are a clone's next verb after a start: each prints the
+/// home's line, on whichever stream it prints. `put` is asked of a row that is
+/// not produced, so it writes nothing and the home stays the other seat's.
+const NEXT_VERBS: [&[&str]; 4] = [
+    &["surface", "check"],
+    &["surface", "put", "greeting"],
+    &["seat", "may-dispatch", "building"],
+    &["rules", "render"],
+];
+
 #[test]
 fn the_other_clone_s_next_verb_says_so_whichever_verb_it_is() {
     let home = tempfile::tempdir().unwrap();
     let first = present();
+    put(
+        first.path(),
+        ".shared/rules/everyone.md.tmpl",
+        "---\ntopics: [everyone]\nfires: \"when it fires\"\nkind: reflex\n---\n\n# everyone\n\nThe \
+         card.\n",
+    );
+    run_git(first.path(), &["add", ".shared"]);
+    run_git(first.path(), &["commit", "-qm", "a card"]);
     let second = reader();
     start(first.path(), home.path());
     start(second.path(), home.path());
-    let out = bin()
-        .arg("--config")
-        .arg(first.path().join("homma.toml"))
-        .args(["seat", "may-dispatch", "building"])
-        .env("CLAUDE_CONFIG_DIR", home.path())
-        .output()
-        .unwrap();
-    assert_eq!(text(&out).matches(MOVED).count(), 1, "{}", text(&out));
+    for verb in NEXT_VERBS {
+        let out = bin()
+            .arg("--config")
+            .arg(first.path().join("homma.toml"))
+            .args(verb)
+            .env("CLAUDE_CONFIG_DIR", home.path())
+            .env("FIXTURE_REGION", "north")
+            .env("FIXTURE_TOKEN", "x")
+            .write_stdin("\"later\"")
+            .output()
+            .unwrap();
+        assert_eq!(
+            text(&out).matches(MOVED).count(),
+            1,
+            "{verb:?}: {}",
+            text(&out)
+        );
+    }
+    let out = over(first.path(), home.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains(MOVED), "{}", text(&out));
 }
