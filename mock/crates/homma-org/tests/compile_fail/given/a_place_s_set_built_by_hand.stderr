@@ -3,13 +3,13 @@ error[E0451]: fields `laid`, `lists`, `hooks`, `wrappers` and `whole` of struct 
    |
  8 |     let _by_hand = PlaceGiven {
    |                    ---------- in this type
- 9 |         laid:  Vec::new(),
+ 9 |         laid:     Vec::new(),
    |         ^^^^ private field
-10 |         lists: Vec::new(),
+10 |         lists:    Vec::new(),
    |         ^^^^^ private field
-11 |         hooks: None,
+11 |         hooks:    None,
    |         ^^^^^ private field
 12 |         wrappers: None,
    |         ^^^^^^^^ private field
-13 |         whole: true,
+13 |         whole:    true,
    |         ^^^^^ private field
