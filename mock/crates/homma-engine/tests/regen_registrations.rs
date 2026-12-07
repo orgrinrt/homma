@@ -7,7 +7,9 @@
 //! rewrite while that repository's wrapper is there: a run over one repository
 //! and a run that failed on one leave the others running. A registration whose
 //! wrapper is gone is removed, and a failed read of the manifest's own rows
-//! leaves the settings as they were.
+//! leaves the settings as they were. A wrapper that would land on a file homma
+//! did not write is refused by path and the regen exits 1; a member's
+//! registration running no hook file of its own is carried nowhere.
 
 mod support;
 
@@ -339,6 +341,67 @@ fn a_row_reaches_the_settings_and_leaves_them_when_it_goes() {
         commands(d.path())
     );
     assert!(registers(d.path(), "acre--"), "{:?}", commands(d.path()));
+}
+
+#[test]
+fn a_wrapper_over_a_file_homma_did_not_write_is_refused_by_path_and_the_regen_exits_one() {
+    // A member's hook, the manifest's own row and the workspace's gate: each
+    // wrapper the regen writes, by its name.
+    for name in [
+        "acre--guard.sh",
+        "_declared--PreToolUse--scripts_guard.sh",
+        "_workspace--mockspace-gate.sh",
+    ] {
+        let d = regenerated();
+        let mut before = commands(d.path());
+        before.sort();
+        assert!(registers(d.path(), name), "{name}: {before:?}");
+        let file = d.path().join(".claude/hooks").join(name);
+        let mine = "#!/bin/sh\n# somebody's own\n";
+        std::fs::write(&file, mine).unwrap();
+        let out = regen(d.path(), None, None);
+        let said = text(&out);
+        assert_eq!(out.status.code(), Some(1), "{name}: {said}");
+        assert!(
+            said.contains(&format!(".claude/hooks/{name}"))
+                && said.contains("not written by homma"),
+            "{name}: {said}"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), mine, "{name}");
+        // The file it names no longer carries homma's line, so the
+        // registration is no longer homma's and is kept as it is, as every
+        // other one is.
+        let mut after = commands(d.path());
+        after.sort();
+        assert_eq!(after, before, "{name}");
+    }
+}
+
+#[test]
+fn a_member_s_registration_running_no_hook_file_of_its_own_registers_nothing_and_fails_nothing() {
+    let d = workspace();
+    // One command names a hook file the member does not hold, the other runs
+    // nothing under the member's hooks.
+    put(
+        &d.path().join("acre"),
+        ".claude/settings.json",
+        r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":".claude/hooks/guard.sh"},{"type":"command","command":".claude/hooks/absent.sh"},{"type":"command","command":"scripts/elsewhere --flag"}]}]}}"#,
+    );
+    let out = regen(d.path(), None, None);
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(0), "{said}");
+    assert!(
+        !said.contains("absent") && !said.contains("elsewhere"),
+        "{said}"
+    );
+    let registered = commands(d.path());
+    assert!(
+        registered
+            .iter()
+            .all(|c| !c.contains("absent") && !c.contains("elsewhere")),
+        "{registered:?}"
+    );
+    assert!(registers(d.path(), "acre--guard.sh"), "{registered:?}");
 }
 
 #[test]
