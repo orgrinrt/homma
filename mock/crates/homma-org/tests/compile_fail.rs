@@ -26,3 +26,17 @@ fn a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks(
     t.pass("tests/compile_pass/a_line_takes_homma_s_own_sentences_and_marks.rs");
     t.compile_fail("tests/compile_fail/*.rs");
 }
+
+#[test]
+fn a_writable_key_of_one_route_is_not_taken_where_another_route_s_is() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/routes/each_route_s_key_is_taken_where_its_route_is.rs");
+    t.compile_fail("tests/compile_fail/routes/*.rs");
+}
+
+#[test]
+fn the_set_a_place_is_given_is_built_only_by_the_reads_of_this_crate() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/given/the_layout_gives_a_place_its_set.rs");
+    t.compile_fail("tests/compile_fail/given/*.rs");
+}

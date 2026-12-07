@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "flavour": "--test compile_fail",
+  "member": "homma-org",
+  "green": null,
+  "tests": {
+    "homma-org::compile_fail": {
+      "a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks": {
+        "secs": 14.9,
+        "passed": true,
+        "passed_at": "bdafc88c5351d9493081725fc9fc66c53bdc1cbbcf7cb5eacc6742603607091c"
+      },
+      "a_writable_key_of_one_route_is_not_taken_where_another_route_s_is": {
+        "secs": 16.9,
+        "passed": false,
+        "passed_at": null
+      }
+    }
+  },
+  "bins": {},
+  "red": {
+    "homma-org::compile_fail": {
+      "at": "bdafc88c5351d9493081725fc9fc66c53bdc1cbbcf7cb5eacc6742603607091c",
+      "names": [
+        "a_writable_key_of_one_route_is_not_taken_where_another_route_s_is",
+        "the_set_a_place_is_given_is_built_only_by_the_reads_of_this_crate"
+      ],
+      "listed": "2e96318f47379544"
+    }
+  }
+}
