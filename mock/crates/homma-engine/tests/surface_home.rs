@@ -1,0 +1,129 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! Two clones on one home bound to two seats: the home's user settings are
+//! one seat's at a time, the last start's, and the other clone's next verb
+//! says so in one line until a start there takes them back.
+
+mod support;
+
+use std::path::Path;
+
+use support::bin;
+use support::seats::{run_git, seat, text};
+use support::surface::{VARIABLES, present};
+
+/// The line a clone's verb prints when the home's settings are another
+/// seat's.
+const MOVED: &str = "another seat's";
+
+/// The keys the builder's seat gives the user settings that the reader's
+/// does not, each a path.
+const BUILDER_ONLY: [&[&str]; 5] =
+    [&["effort"], &["voice", "tone"], &["env", "FIXTURE_TURNS"], &["shownTools"], &[
+        "enabledPlugins",
+    ]];
+
+/// `homma surface <args>` over the clone at `root`, the host's config
+/// directory `home` shared by both clones.
+fn over(root: &Path, home: &Path, args: &[&str]) -> std::process::Output {
+    let mut cmd = bin();
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .arg("surface")
+        .args(args)
+        .env("CLAUDE_CONFIG_DIR", home)
+        .env("FIXTURE_REGION", "north")
+        .env("FIXTURE_TOKEN", "x");
+    for name in VARIABLES {
+        if name != "FIXTURE_REGION" && name != "FIXTURE_TOKEN" {
+            cmd.env_remove(name);
+        }
+    }
+    cmd.output().unwrap()
+}
+
+/// The fixture with the role `reader` bound, on a seat of the class
+/// `reading` alone.
+fn reader() -> tempfile::TempDir {
+    let d = present();
+    let manifest = d.path().join("homma.toml");
+    let text_of = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("role = \"builder\"", "role = \"reader\"");
+    std::fs::write(&manifest, text_of).unwrap();
+    let classes = d.path().join("registry/classes.toml");
+    let mut rows = std::fs::read_to_string(&classes).unwrap();
+    rows.push_str(
+        "\n[[seat]]\nid = \"reader_seat\"\ndescription = \"The reader's \
+         seat.\"\nclasses = [\"reading\"]\n\n[[role]]\nid = \"reader\"\ndescription = \"Starts \
+         on the seat `reader_seat`.\"\nseat = \"reader_seat\"\n",
+    );
+    std::fs::write(&classes, rows).unwrap();
+    run_git(d.path(), &["commit", "-qam", "a reader"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    d
+}
+
+/// The user settings of the shared home, parsed.
+fn user(home: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(home.join("settings.json")).unwrap()).unwrap()
+}
+
+/// Whether `v` holds a key at `path`.
+fn holds(v: &serde_json::Value, path: &[&str]) -> bool {
+    let mut at = v;
+    for level in path {
+        match at.get(level) {
+            Some(next) => at = next,
+            None => return false,
+        }
+    }
+    true
+}
+
+/// A start in the clone at `root`: `write`, then `check`, both run; the
+/// lines `check` printed.
+fn start(root: &Path, home: &Path) -> String {
+    let out = over(root, home, &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = over(root, home, &["check"]);
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn the_last_start_wins_the_home_and_the_other_clone_says_so_until_it_starts_again() {
+    let home = tempfile::tempdir().unwrap();
+    let first = present();
+    let second = reader();
+    let said = start(first.path(), home.path());
+    assert!(!said.contains(MOVED), "{said}");
+    let held = user(home.path());
+    for path in BUILDER_ONLY {
+        assert!(holds(&held, path), "{path:?} in {held}");
+    }
+
+    let said = start(second.path(), home.path());
+    assert!(!said.contains(MOVED), "{said}");
+    let held = user(home.path());
+    for path in BUILDER_ONLY {
+        assert!(!holds(&held, path), "{path:?} kept in {held}");
+    }
+    for path in [&["greeting"][..], &["fixtureModel"], &["permissions", "allow"]] {
+        assert!(holds(&held, path), "{path:?} taken from {held}");
+    }
+
+    let out = over(first.path(), home.path(), &["check"]);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(said.matches(MOVED).count(), 1, "{said}");
+
+    let said = start(first.path(), home.path());
+    assert!(!said.contains(MOVED), "{said}");
+    let held = user(home.path());
+    for path in BUILDER_ONLY {
+        assert!(holds(&held, path), "{path:?} not restored in {held}");
+    }
+}
