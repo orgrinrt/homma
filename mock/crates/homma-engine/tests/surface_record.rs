@@ -183,6 +183,39 @@ const HAND_EDITED: &str = "\n[[composed.lists]]\nkey = [\"fixtureNote\"]\nshape 
                            [\"building\"]\n\n[composed.lists.denied]\n";
 
 #[test]
+fn a_binding_record_holding_no_key_rows_field_is_refused_and_a_new_start_writes_it_again() {
+    let d = present();
+    written(d.path());
+    let places = [
+        config(d.path()).join("settings.json"),
+        d.path().join(".claude/settings.local.json"),
+        config(d.path()).join("homma/written.toml"),
+    ];
+    let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+    // A record of a build that wrote no key rows into it.
+    let record = support::seats::record_path(d.path());
+    let mut held: toml::Table = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    assert!(
+        held.remove("keys").is_some(),
+        "the start recorded its key rows"
+    );
+    std::fs::write(&record, toml::to_string(&held).unwrap()).unwrap();
+    let out = over(d.path(), &["write"]);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("binding record"),
+        "the refusal names the record: {}",
+        text(&out)
+    );
+    let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+    assert_eq!(after, before, "nothing is written");
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
+}
+
+#[test]
 fn a_list_key_read_back_from_the_binding_record_that_the_guard_refuses_reaches_no_place() {
     let d = present();
     written(d.path());
