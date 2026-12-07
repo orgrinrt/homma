@@ -147,6 +147,10 @@ fn a_key_homma_set_that_no_row_gives_now_is_named_stale_at_its_place() {
         lines[0].contains("user_settings") && lines[0].contains("stale"),
         "{lines:?}"
     );
+    assert!(
+        lines[0].starts_with("oldKey "),
+        "a stale key whose row is gone is named by the levels the record holds: {lines:?}"
+    );
 }
 
 #[test]
