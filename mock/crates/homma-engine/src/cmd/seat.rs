@@ -349,10 +349,26 @@ fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<
 pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
     let path = record_path(root)?;
     match std::fs::read_to_string(&path) {
+        // Refused by its path and the line and column of the first fault, never
+        // by the reader's message, which quotes the record's text.
         Ok(text) => {
-            toml::from_str(&text)
-                .map(Some)
-                .with_context(|| format!("reading the binding record {}", path.display()))
+            toml::from_str(&text).map(Some).map_err(|fault| {
+                match seats::fault_in(&text, &fault) {
+                    Some((line, column)) => {
+                        anyhow::anyhow!(
+                            "the binding record {}:{line}:{column} does not read; a new start \
+                             writes it again",
+                            path.display()
+                        )
+                    },
+                    None => {
+                        anyhow::anyhow!(
+                            "the binding record {} does not read; a new start writes it again",
+                            path.display()
+                        )
+                    },
+                }
+            })
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),

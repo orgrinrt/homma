@@ -33,4 +33,5 @@ pub use fields::homma_kinds;
 pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
+pub use refused::fault_in;
 pub use rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};

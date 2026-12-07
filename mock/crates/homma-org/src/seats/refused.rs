@@ -46,8 +46,15 @@ pub(crate) fn line(r: &Registry, content: &Content) -> String {
 /// the file.
 fn fault_at(file: &std::path::Path) -> Option<(usize, usize)> {
     let text = std::fs::read_to_string(file).ok()?;
-    let at = toml::from_str::<toml::Table>(&text).err()?.span()?.start;
-    let before = text.get(.. at)?;
+    let fault = toml::from_str::<toml::Table>(&text).err()?;
+    fault_in(&text, &fault)
+}
+
+/// The line and column in `text` where the TOML reader's `fault` lies, from
+/// the span it gives and never from its message, which can quote the text;
+/// none where it gives no span.
+pub fn fault_in(text: &str, fault: &toml::de::Error) -> Option<(usize, usize)> {
+    let before = text.get(.. fault.span()?.start)?;
     let line = before.matches('\n').count() + 1;
     let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
     Some((line, column))

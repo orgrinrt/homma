@@ -443,7 +443,7 @@ fn a_record_whose_composed_seat_is_not_of_its_shape_is_refused_by_name() {
     assert!(!out.status.success(), "{}", text(&out));
     let said = text(&out);
     assert!(
-        said.contains("reading the binding record") && said.contains("dispatches"),
+        said.contains("the binding record") && said.contains("seat.toml:"),
         "{said}"
     );
     assert!(!said.contains("may dispatch nothing"), "{said}");
