@@ -172,8 +172,13 @@ fn guarded_prints_the_host_version_and_every_entry_and_every_added_one() {
         .collect();
     entries.push("myTool.grants".into());
     assert_eq!(
-        lines[1 ..],
+        lines[1 .. lines.len() - 1],
         entries.iter().map(String::as_str).collect::<Vec<_>>()[..]
+    );
+    assert_eq!(
+        lines[lines.len() - 1],
+        "every setting under env is refused, since a variable is a row of its own form",
+        "the refusal under `env` is printed with the list: {text}"
     );
 }
 
