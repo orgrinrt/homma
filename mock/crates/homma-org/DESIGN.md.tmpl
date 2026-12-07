@@ -451,9 +451,9 @@ registrations and of the wrappers homma wrote, each read here, which the
 engine's place writer takes and nothing else; the engine writes the wrappers and
 runs the regen; a key or a registration read back from the binding
 record goes through the guard again. The write record is this crate's, read and
-written here: per place, each key a write set by its levels and each
-registration of the user settings by its event, its matcher and its command;
-the engine's place writer calls it.
+written here: per place, each key the last `write` and each `put` after it set,
+by its levels, and each registration of the user settings by its event, its
+matcher and its command; the engine's place writer calls it.
 
 The layout of a write is a function from the rows to the keys each place is
 given, and it reads and writes nothing: for each row the places the generator
