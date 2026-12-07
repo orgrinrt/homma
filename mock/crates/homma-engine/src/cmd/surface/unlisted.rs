@@ -11,7 +11,9 @@
 //! marked `own` passed over. A key is matched by its levels joined by a dot,
 //! so a level holding a dot matches the two the list's line gives. With
 //! `--host`, a host newer than the version homma's guarded list was taken at
-//! is said once.
+//! is said once, the two compared number by number at their dots, and a host
+//! version with a part that is no number is refused in one line that does
+//! not print it.
 
 use std::path::Path;
 
@@ -31,6 +33,14 @@ pub fn unlisted(
     host: Option<&str>,
     out: &mut Printer,
 ) -> Result<Outcome> {
+    let host = match host.map(version) {
+        Some(None) => {
+            out.line(Shown::line().said(Said::HOST_VERSION_IS_NO_VERSION));
+            return Ok(Outcome::Exit(1));
+        },
+        Some(Some(v)) => Some(v),
+        None => None,
+    };
     let Some(rows) = rows(cfg, manifest, out)? else {
         return Ok(Outcome::Exit(1));
     };
@@ -41,7 +51,8 @@ pub fn unlisted(
         .with_context(|| format!("the list {} lies outside the workspace", list.display()))?;
     let listed = VendorList::read(&file).map_err(anyhow::Error::msg)?;
     let guarded = guard(cfg);
-    if host.is_some_and(|h| newer(h, guarded.host_version())) {
+    let taken = version(guarded.host_version()).unwrap_or_default();
+    if host.is_some_and(|h| h > taken) {
         out.line(
             Shown::line()
                 .said(Said::HOST_IS_NEWER)
@@ -72,9 +83,16 @@ pub fn unlisted(
     Ok(Outcome::Ok)
 }
 
-/// Whether the version `host` is newer than `taken`, each compared number by
-/// number at its dots; a part that is no number compares as none.
-fn newer(host: &str, taken: &str) -> bool {
-    let parts = |v: &str| -> Vec<u64> { v.split('.').map(|p| p.parse().unwrap_or(0)).collect() };
-    parts(host) > parts(taken)
+/// The version `v` as its numbers at its dots, compared number by number, with
+/// its trailing zero parts dropped so `2.0` and `2.0.0` are one version; none
+/// where a part is no number.
+fn version(v: &str) -> Option<Vec<u64>> {
+    let mut parts = v
+        .split('.')
+        .map(|p| p.parse::<u64>().ok())
+        .collect::<Option<Vec<u64>>>()?;
+    while parts.last() == Some(&0) {
+        parts.pop();
+    }
+    Some(parts)
 }
