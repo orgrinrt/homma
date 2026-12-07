@@ -21,8 +21,10 @@ use crate::cmd::{Outcome, seat};
 mod place;
 #[cfg(test)]
 mod place_tests;
+mod put;
 mod write;
 
+pub use put::put;
 pub use write::write;
 
 /// What a verb prints, gathered and printed once in the format asked for.

@@ -843,6 +843,14 @@ pub enum SurfaceOp {
     /// places the generator reaches, the user settings first. With no seat
     /// bound, read no row, write nothing and say so in one line.
     Write {},
+    /// Write the value of a `produced` row of the bound seat, read as JSON of
+    /// a value's type on standard input, to both places the generator
+    /// reaches. With no seat bound, read nothing, write nothing and say so in
+    /// one line.
+    Put {
+        /// The id of the produced row.
+        key: String,
+    },
 }
 
 /// How the printer's lines are printed.
