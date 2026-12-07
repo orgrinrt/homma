@@ -137,6 +137,45 @@ fn the_record_of_the_user_settings_holds_each_registration_and_a_write_takes_one
     assert!(held.iter().all(|(e, ..)| e == "PreToolUse"), "{held:?}");
 }
 
+#[test]
+fn a_person_s_registration_under_the_workspace_root_the_record_does_not_hold_is_kept() {
+    let d = present();
+    written(d.path());
+    let mine = d.path().join("scripts/mine").display().to_string();
+    let file = config(d.path()).join("settings.json");
+    let mut v = user(d.path());
+    v["hooks"]["Notification"] =
+        serde_json::json!([{ "hooks": [{ "type": "command", "command": mine }] }]);
+    std::fs::write(&file, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+    written(d.path());
+    assert_eq!(registered(d.path(), "Notification"), [mine.clone()]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    assert_eq!(registered(d.path(), "Notification"), [mine.clone()]);
+    assert!(
+        recorded(d.path()).iter().all(|(_, _, c)| *c != mine),
+        "{:?}",
+        recorded(d.path())
+    );
+}
+
+#[test]
+fn a_user_hook_row_with_no_matcher_is_registered_with_none_and_one_with_a_matcher_with_it() {
+    let d = present();
+    written(d.path());
+    let v = user(d.path());
+    let start = &v["hooks"]["SessionStart"][0];
+    assert!(start.get("matcher").is_none(), "{v}");
+    assert_eq!(v["hooks"]["PreToolUse"][0]["matcher"], "Bash", "{v}");
+    let held = recorded(d.path());
+    assert!(
+        held.iter()
+            .any(|(e, m, _)| e == "SessionStart" && m.is_none()),
+        "{held:?}"
+    );
+}
+
 /// A guarded list's key added to the binding record by hand that lies under
 /// no setting entry of the guard, with an item carrying a sentinel.
 const HAND_EDITED: &str = "\n[[composed.lists]]\nkey = [\"fixtureNote\"]\nshape = \

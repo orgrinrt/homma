@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "flavour": "--test agent_hook_place",
+  "member": "homma-api",
+  "green": null,
+  "tests": {},
+  "bins": {},
+  "red": {
+    "homma-api::agent_hook_place": {
+      "at": "5e650ad68fa6bb6d7babb7308dfc740b4f26f7df5c90c853d0af6cf865aa2946",
+      "names": [
+        "a_row_of_the_user_place_with_no_matcher_has_none_and_one_with_a_matcher_has_it"
+      ],
+      "listed": "025a0be25fbe67a3"
+    }
+  }
+}
