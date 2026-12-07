@@ -1,0 +1,50 @@
+cdba0c6 chore: lock src changelist 202612071136-kkuw
+80d3258 fix: read every file and form of a write the test code reaches
+ef246f5 src: name what the lint reads and refuses beyond a plain call
+bd770a1 feat: refuse a test's own write of its process's shared state
+db52ff8 test: write a test's process state only through its `OwnProcess`
+bc3ecf7 src: list the witness, the mark and the lint for the source
+8e81eae chore: lock doc changelist 202612071136-kkuw
+5aa4932 doc: hold a test's own process by a witness, a mark and a lint
+f169bbe chore: unlock design round, deprecate src and unlock doc
+317e56e test: keep a test's variables and panic hook out of the test process
+bf9797a test: run a test in a process of its own with `own_process`
+a5b8587 src: list the tests that move into a process of their own
+511be9e chore: lock doc changelist 202612071136-kkuw
+a78c6a7 doc: say which tests keep calling alone and passed themselves
+05ce2df doc: regenerate the fixture document
+25b5300 doc: a test changing its process's state runs in its own process
+96306f2 doc: list the fixture design's gain for a test's own process
+877dace topic: no test changes what the other tests of its binary share
+3192388 chore: update serde_json and pin-project-lite in both locks
+6250c7e chore: update serde_json and pin-project-lite in both locks
+a112ad0 feat: a seat and its surface are rows of homma's own kinds
+d8f5262 chore: close design round 202612062124-cfkg
+2c5365e chore: lock src changelist 202612062124-cfkg
+0fdda11 chore: record the test history of the deny item case
+6fb43b0 doc: say the role retarget and the hook rows' config in the changelist
+64782fc test: hold a deny item of a list file changed alone
+cc8e522 chore: record the test history of the seat lines and the first commit
+5f7a05e doc: bring the source changelist in line with the seat and its lines
+757a3c0 doc: say the safety of the hook variables helper rests on nextest
+35b5c09 fix: compare a first commit with no rows and name the registry once
+33abfa7 test: hold `changes` and its check on a first commit
+433f541 fix: check a list key against the setting entries of the guard only
+8366da6 test: refuse a list key named as a guarded variable
+6347491 feat: print the refusal under `env` last on the guarded list
+fe11d1e test: print the refusal under `env` with the guarded list
+b10b685 test: run every next verb of the other clone for the home line
+d3eca67 feat: list each seat whose guarded lines change and the user hooks
+9f1c55a test: list and check each route by which a seat is allowed otherwise
+628bb43 fix: read the rows of `put` as a start checked them and say the digest
+a23ca3a test: hold `put` to the rows a start checked and the digest line
+4d8fff7 chore: record the test history of the changes verb and the checks
+72eab64 test: run `changes` among the verbs that print no text value
+27b8423 doc: bring the source changelist in line with the readers and changes
+1cb0a12 feat: list the rows a commit changes and check its message by them
+7f62826 test: list the rows a commit changes and check its message
+1705936 chore: record the test history of the readers and the printer
+2ba125b fix: serialise only the printer's lines under `--format json`
+a64c962 test: keep the json of a refused run to the printer's lines
+9f25dec fix: read the role before the rows and the head in a bind
+a27cf52 test: let a bind that finds no role pass a row file off the head
