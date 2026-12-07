@@ -27,6 +27,7 @@ mod record_tests;
 mod write;
 
 pub use check::check;
+pub(crate) use write::register;
 pub use write::write;
 
 /// What a verb prints, gathered and printed once in the format asked for.

@@ -18,7 +18,7 @@ use homma_core::release::git;
 use homma_org::seats::Rows;
 use homma_org::surface_keys::{Layout, layout};
 
-use super::place::{Hooks, Owned, Writer};
+use super::place::{Hooks, Ours, Owned, Place, Writer};
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, agent, seat};
 
@@ -103,7 +103,7 @@ impl Given {
                     } else {
                         Vec::new()
                     },
-                    under: self.root.clone(),
+                    ours:  Ours::Under(self.root.clone()),
                 }
             }),
             whole: true,
@@ -123,6 +123,44 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
     Ok(Outcome::Ok)
+}
+
+/// The regen's registrations written into the project's local settings of
+/// the clone `clone` through the place writer: every registration of homma's
+/// wrappers the file holds taken away and `entries` added, each its event,
+/// its matcher where it names one and its command, and every other key left
+/// as it was. The record of the place is read where the clone has a common
+/// git directory, and left as it is.
+pub(crate) fn register(
+    clone: &AbsPath,
+    denied: &homma_api::Denied,
+    entries: &[(String, String, String)],
+) -> Result<()> {
+    let git = git::common_dir(clone.as_path())
+        .ok()
+        .and_then(|g| std::path::absolute(g).ok())
+        .and_then(|g| AbsPath::new(g).ok());
+    let given = entries
+        .iter()
+        .map(|(event, matcher, command)| {
+            let handler = serde_json::json!({ "type": "command", "command": command });
+            let group = if matcher.is_empty() {
+                serde_json::json!({ "hooks": [handler] })
+            } else {
+                serde_json::json!({ "matcher": matcher, "hooks": [handler] })
+            };
+            (event.clone(), group)
+        })
+        .collect();
+    Place::project(clone, git.as_ref(), denied)?.write(Owned {
+        laid:  Vec::new(),
+        lists: Vec::new(),
+        hooks: Some(Hooks {
+            ours: Ours::Wrappers(clone.as_path().join(".claude/hooks")),
+            given,
+        }),
+        whole: false,
+    })
 }
 
 /// The registrations the hook rows of the user place give, each its event

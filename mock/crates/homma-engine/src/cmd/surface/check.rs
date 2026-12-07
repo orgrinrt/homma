@@ -28,7 +28,7 @@ use homma_core::Config;
 use homma_org::surface_keys::{GuardEntry, Guarded, KeyRow, Put, Shown, SurfaceValue, Word};
 use serde_json::{Map, Value};
 
-use super::place::{Owned, is_homma_s, json, read, value_at};
+use super::place::{Ours, Owned, json, read, value_at};
 use super::write::{Given, writer};
 use super::{Printer, guard};
 use crate::cmd::Outcome;
@@ -294,7 +294,7 @@ fn guarded_drift(
         }
     }
     if let Some(hooks) = &owned.hooks {
-        let held = held_hooks(held, &hooks.under);
+        let held = held_hooks(held, &hooks.ours);
         let hooks_at = ["hooks".to_string()];
         if hooks.given.iter().any(|g| !held.contains(g)) {
             drift(&hooks_at, Word::Missing);
@@ -325,9 +325,8 @@ fn same_set(a: &Value, b: &Value) -> bool {
 }
 
 /// homma's hook registrations `held` holds, each its event and its matcher
-/// group holding only homma's handlers: a handler is homma's where its
-/// command runs a path under `under`.
-fn held_hooks(held: &Map<String, Value>, under: &Path) -> Vec<(String, Value)> {
+/// group holding only the handlers `ours` claims.
+fn held_hooks(held: &Map<String, Value>, ours: &Ours) -> Vec<(String, Value)> {
     let Some(Value::Object(events)) = held.get("hooks") else {
         return Vec::new();
     };
@@ -342,7 +341,7 @@ fn held_hooks(held: &Map<String, Value>, under: &Path) -> Vec<(String, Value)> {
                 .filter(|h| {
                     h.get("command")
                         .and_then(Value::as_str)
-                        .is_some_and(|c| is_homma_s(c, under))
+                        .is_some_and(|c| ours.claims(c))
                 })
                 .cloned()
                 .collect();

@@ -20,7 +20,7 @@ use homma_org::seats::{self, Content};
 use homma_org::surface_keys::{Guarded, Laid, layout};
 use serde_json::{Value, json};
 
-use super::place::{Hooks, Owned, Writer};
+use super::place::{Hooks, Ours, Owned, Writer};
 
 /// The file in a child's directory that makes the first test below a writer
 /// there; it holds the letter of the keys the child writes.
@@ -261,7 +261,7 @@ fn a_user_hook_registration_of_homma_s_no_row_gives_is_taken_away_and_every_othe
     let given = json!({"matcher": "Bash", "hooks": [{"type": "command", "command": mine("kept"), "timeout": 5}]});
     let mut set = owned(Vec::new());
     set.hooks = Some(Hooks {
-        under: ws.clone(),
+        ours:  Ours::Under(ws.clone()),
         given: vec![("PreToolUse".into(), given.clone())],
     });
     w.write(Reachable::UserSettings, set).unwrap();

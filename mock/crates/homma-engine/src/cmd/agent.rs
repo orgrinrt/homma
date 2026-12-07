@@ -599,6 +599,25 @@ pub mod regen {
                     });
                 },
             }
+
+            // The registrations go to the clone's local settings through the
+            // place writer, its one writer, which leaves the surface keys
+            // `homma surface` wrote there.
+            let entries: Vec<(String, String, String)> = settings_entries
+                .iter()
+                .map(|e| (e.event.clone(), e.matcher.clone(), e.command.clone()))
+                .collect();
+            let denied = denied_for_aggregating(cfg, &ws_abs)?;
+            if let Err(e) = crate::cmd::surface::register(&ws_abs, &denied, &entries) {
+                had_failure = true;
+                results.push(RegenResult {
+                    repo:             "(registrations)".into(),
+                    cargo_mock:       StageStatus::Skipped("not a repo".into()),
+                    configs:          Vec::new(),
+                    aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
+                    aggregated_hooks: 0,
+                });
+            }
         }
 
         if let Some(e) = templates_err {

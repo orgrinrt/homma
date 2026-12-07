@@ -23,6 +23,7 @@ use homma_org::surface_keys::{Laid, Put, SurfaceValue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::cmd::aggregate::carries_the_mark;
 use crate::files::Lock;
 
 /// How long a writer waits for another to finish with the place.
@@ -33,12 +34,12 @@ const WAIT: Duration = Duration::from_secs(60);
 const RECORD: &str = "written.toml";
 
 /// A settings file the generator reaches, under the root it is written in,
-/// and the record of the keys homma's last write of it set.
-struct Place {
-    root:    Root,
-    file:    ContainedPath,
-    records: Root,
-    record:  ContainedPath,
+/// and the record of the keys homma's last write of it set, where there is a
+/// directory for one.
+pub(crate) struct Place {
+    root:   Root,
+    file:   ContainedPath,
+    record: Option<(Root, ContainedPath)>,
 }
 
 /// A record of a place: the keys homma's last write set there.
@@ -49,42 +50,116 @@ struct Written {
 }
 
 impl Place {
-    /// The file `file` in `dir`, its record in `homma` under `beside`.
-    fn new(dir: &AbsPath, file: &str, beside: &AbsPath, denied: &Denied) -> Result<Self> {
+    /// The file `file` in `dir`, its record in `homma` under `beside` where
+    /// there is one.
+    fn new(dir: &AbsPath, file: &str, beside: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
         let root = Root::new(dir, denied.clone().permitting(dir))?;
         let file = root.contain(&dir.join(file))?;
-        let at = beside.join("homma");
-        let records = Root::new(&at, denied.clone().permitting(&at))?;
-        let record = records.contain(&at.join(RECORD))?;
+        let record = match beside {
+            Some(beside) => {
+                let at = beside.join("homma");
+                let records = Root::new(&at, denied.clone().permitting(&at))?;
+                let record = records.contain(&at.join(RECORD))?;
+                Some((records, record))
+            },
+            None => None,
+        };
         Ok(Self {
             root,
             file,
-            records,
             record,
         })
     }
 
+    /// The project's local settings of the clone `clone`, recorded under its
+    /// common git directory `git` where it has one.
+    pub(crate) fn project(clone: &AbsPath, git: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
+        Self::new(&clone.join(".claude"), "settings.local.json", git, denied)
+    }
+
     /// The keys the record holds, none where there is no record.
     fn recorded(&self) -> Result<BTreeSet<Vec<String>>> {
-        match std::fs::read_to_string(self.record.as_path()) {
+        let Some((_, record)) = &self.record else {
+            return Ok(BTreeSet::new());
+        };
+        match std::fs::read_to_string(record.as_path()) {
             Ok(text) => {
                 let written: Written = toml::from_str(&text)
-                    .map_err(|_| anyhow!("the record {} does not read", self.record))?;
+                    .map_err(|_| anyhow!("the record {record} does not read"))?;
                 Ok(written.keys)
             },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeSet::new()),
-            Err(e) => Err(e).with_context(|| format!("reading {}", self.record)),
+            Err(e) => Err(e).with_context(|| format!("reading {record}")),
         }
     }
 
     /// Record `keys` as what the last write set.
     fn record(&self, keys: BTreeSet<Vec<String>>) -> Result<()> {
+        let Some((records, record)) = &self.record else {
+            return Err(anyhow!(
+                "{} has no directory to record its keys in",
+                self.file
+            ));
+        };
         let text = toml::to_string(&Written {
             keys,
         })?;
-        self.records
-            .write(&self.record, text)
-            .with_context(|| format!("writing {}", self.record))
+        records
+            .write(record, text)
+            .with_context(|| format!("writing {record}"))
+    }
+
+    /// The one write of the place: under its lock, every key `set` owns set,
+    /// every key the record holds that a whole set no longer gives taken
+    /// away, every other key left as it was, the file replaced only where it
+    /// differs, and the record written only where it changed.
+    pub(crate) fn write(&self, set: Owned) -> Result<()> {
+        let file = self.file.as_path();
+        let dir = self
+            .file
+            .as_abs()
+            .parent()
+            .ok_or_else(|| anyhow!("{} has no directory", self.file))?;
+        if !dir.as_path().is_dir() {
+            self.root.create_dir_all(&self.root.contain(&dir)?)?;
+        }
+        let mut lock = file.as_os_str().to_owned();
+        lock.push(".homma-lock");
+        let _held = Lock::take(PathBuf::from(lock), WAIT, "the place writer")?;
+        let old = read(file)?;
+        let mut new = old.clone();
+        let recorded = self.recorded()?;
+        let given = if set.whole {
+            for gone in recorded.difference(&given(&set)) {
+                take_at(&mut new, gone);
+            }
+            given(&set)
+        } else {
+            recorded.union(&given(&set)).cloned().collect()
+        };
+        for laid in &set.laid {
+            match laid.put() {
+                Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
+                Put::Take => take_at(&mut new, laid.path()),
+            }
+        }
+        for (path, items) in &set.lists {
+            set_at(&mut new, path, items.clone());
+        }
+        if let Some(hooks) = &set.hooks {
+            sweep(&mut new, hooks);
+        }
+        if new != old {
+            let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
+            text.push('\n');
+            self.root
+                .write(&self.file, text)
+                .with_context(|| format!("writing {}", self.file))?;
+        }
+        if given != recorded {
+            self.record(given)?;
+        }
+        Ok(())
     }
 }
 
@@ -113,13 +188,54 @@ pub(crate) struct Owned {
     pub(crate) whole: bool,
 }
 
-/// The hook registrations of homma's at the user settings: a registration is
-/// homma's where its command runs a path under `under`, the workspace root.
+/// homma's hook registrations at a place: each handler of homma's swept and
+/// the registrations given added.
 pub(crate) struct Hooks {
-    /// The workspace root the commands of homma's rows run under.
-    pub(crate) under: PathBuf,
-    /// The registrations the rows give, each its event and its matcher group.
+    /// Which handlers are homma's.
+    pub(crate) ours:  Ours,
+    /// The registrations given, each its event and its matcher group.
     pub(crate) given: Vec<(String, Value)>,
+}
+
+/// Which handlers of a place are homma's.
+pub(crate) enum Ours {
+    /// At the user settings: a handler whose command runs a path under the
+    /// workspace root, as homma writes one for a hook row of the user place.
+    Under(PathBuf),
+    /// At the project's local settings: a handler whose command runs a file
+    /// under `.claude/hooks/` named `<repo>--<rest>`, something on both
+    /// sides, where that file, in this directory, is absent or carries the
+    /// line homma writes into each of its wrappers.
+    Wrappers(PathBuf),
+}
+
+impl Ours {
+    /// Whether the handler running `command` is homma's.
+    pub(crate) fn claims(&self, command: &str) -> bool {
+        match self {
+            Ours::Under(under) => is_homma_s(command, under),
+            Ours::Wrappers(dir) => {
+                wrapper_named(command).is_some_and(|name| {
+                    let in_namespace = name
+                        .split_once("--")
+                        .is_some_and(|(repo, rest)| !repo.is_empty() && !rest.is_empty());
+                    let file = dir.join(name);
+                    in_namespace && (!file.exists() || carries_the_mark(&file))
+                })
+            },
+        }
+    }
+}
+
+/// The file name `command` runs under `.claude/hooks/`, where it runs one.
+fn wrapper_named(command: &str) -> Option<&str> {
+    const DIR: &str = ".claude/hooks/";
+    let at = command.find(DIR)? + DIR.len();
+    let rest = &command[at ..];
+    let end = rest
+        .find(|c: char| c.is_whitespace() || c == '"' || c == '\'')
+        .unwrap_or(rest.len());
+    Some(&rest[.. end]).filter(|n| !n.is_empty() && !n.contains('/'))
 }
 
 /// The writer of the two places the generator reaches.
@@ -139,8 +255,8 @@ impl Writer {
         denied: &Denied,
     ) -> Result<Self> {
         Ok(Self {
-            user:    Place::new(config, "settings.json", config, denied)?,
-            project: Place::new(&clone.join(".claude"), "settings.local.json", git, denied)?,
+            user:    Place::new(config, "settings.json", Some(config), denied)?,
+            project: Place::project(clone, Some(git), denied)?,
         })
     }
 
@@ -177,53 +293,7 @@ impl PlaceWriter for Writer {
     type Set = Owned;
 
     fn write(&self, place: Reachable, set: Owned) -> Result<()> {
-        let at = self.place(place);
-        let file = at.file.as_path();
-        let dir = at
-            .file
-            .as_abs()
-            .parent()
-            .ok_or_else(|| anyhow!("{} has no directory", at.file))?;
-        if !dir.as_path().is_dir() {
-            at.root.create_dir_all(&at.root.contain(&dir)?)?;
-        }
-        let mut lock = file.as_os_str().to_owned();
-        lock.push(".homma-lock");
-        let _held = Lock::take(PathBuf::from(lock), WAIT, "the place writer")?;
-        let old = read(file)?;
-        let mut new = old.clone();
-        let recorded = at.recorded()?;
-        let given = if set.whole {
-            for gone in recorded.difference(&given(&set)) {
-                take_at(&mut new, gone);
-            }
-            given(&set)
-        } else {
-            recorded.union(&given(&set)).cloned().collect()
-        };
-        for laid in &set.laid {
-            match laid.put() {
-                Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
-                Put::Take => take_at(&mut new, laid.path()),
-            }
-        }
-        for (path, items) in &set.lists {
-            set_at(&mut new, path, items.clone());
-        }
-        if let Some(hooks) = &set.hooks {
-            sweep(&mut new, hooks);
-        }
-        if new != old {
-            let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
-            text.push('\n');
-            at.root
-                .write(&at.file, text)
-                .with_context(|| format!("writing {}", at.file))?;
-        }
-        if given != recorded {
-            at.record(given)?;
-        }
-        Ok(())
+        self.place(place).write(set)
     }
 }
 
@@ -336,7 +406,7 @@ fn take_at(map: &mut Map<String, Value>, path: &[String]) {
 }
 
 /// Whether `command` runs a path under `under`: its first word does.
-pub(super) fn is_homma_s(command: &str, under: &std::path::Path) -> bool {
+fn is_homma_s(command: &str, under: &std::path::Path) -> bool {
     command
         .split_whitespace()
         .next()
@@ -356,7 +426,7 @@ fn sweep(map: &mut Map<String, Value>, hooks: &Hooks) {
                     handlers.retain(|h| {
                         !h.get("command")
                             .and_then(Value::as_str)
-                            .is_some_and(|c| is_homma_s(c, &hooks.under))
+                            .is_some_and(|c| hooks.ours.claims(c))
                     });
                 }
             }
