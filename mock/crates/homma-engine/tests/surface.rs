@@ -334,6 +334,56 @@ fn the_fixture_seat_of_a_role_is_equal_to_the_seat_the_present_chain_wrote() {
     }
 }
 
+/// Keys the present chain wrote into a seat that no row of the fixture gives:
+/// one at the top, one beside a row's key under its object, and a variable.
+const CHAIN_ONLY: [(&[&str], &str); 3] = [
+    (&["fixtureSeenTips"], "3"),
+    (&["view", "zoom"], "2"),
+    (&["env", "FIXTURE_LEGACY"], r#""1""#),
+];
+
+#[test]
+fn a_seat_the_present_chain_wrote_is_written_over_to_the_generator_s_seat_with_its_own_keys_kept() {
+    let d = present();
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let mut want = user(d.path());
+
+    std::fs::remove_dir_all(config(d.path())).unwrap();
+    std::fs::create_dir_all(config(d.path())).unwrap();
+    let mut wrote = chain(d.path());
+    for (path, value) in CHAIN_ONLY {
+        let value: serde_json::Value = serde_json::from_str(value).unwrap();
+        set(&mut wrote, path, value.clone());
+        set(&mut want, path, value);
+    }
+    std::fs::write(
+        config(d.path()).join("settings.json"),
+        serde_json::to_string_pretty(&wrote).unwrap(),
+    )
+    .unwrap();
+
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let got = user(d.path());
+    assert_eq!(
+        got,
+        want,
+        "the paths that differ: {:?}",
+        differing(&got, &want)
+    );
+}
+
+/// Set `value` at `path` in `v`.
+fn set(v: &mut serde_json::Value, path: &[&str], value: serde_json::Value) {
+    let (last, above) = path.split_last().unwrap();
+    let mut at = v;
+    for k in above {
+        at = &mut at[*k];
+    }
+    at[*last] = value;
+}
+
 /// `homma surface <args>` over a manifest holding `extra` after the smallest
 /// one.
 fn surface(extra: &str, args: &[&str]) -> std::process::Output {
