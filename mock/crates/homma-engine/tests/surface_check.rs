@@ -166,7 +166,11 @@ fn a_key_a_class_taken_off_gave_is_named_stale_by_its_row_or_its_guarded_entry()
     let mut want: Vec<String> = ["effort", "voice.tone", "FIXTURE_TURNS", "shownTools"]
         .iter()
         .flat_map(|k| [format!("{k} project_settings stale"), format!("{k} user_settings stale")])
-        .chain(["enabledPlugins user_settings stale".to_string()])
+        .chain([
+            "enabledPlugins user_settings stale".to_string(),
+            // The lines the class gave are still held until the next write.
+            "permissions user_settings differs".to_string(),
+        ])
         .collect();
     want.sort();
     assert_eq!(lines, want);

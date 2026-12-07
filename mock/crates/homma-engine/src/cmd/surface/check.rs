@@ -9,8 +9,11 @@
 //! it: in a file the generator writes, in the session's environment for
 //! `env_dialog`, or found in the shared project file. One line each, the key,
 //! the place, `differs` or `missing`, and the value where it is a number or a
-//! flag. A key the record holds that the seat no longer gives is `stale`
-//! until the next write. A place no session can read is listed once as not
+//! flag. A guarded key of the seat's lists and homma's hook registrations are
+//! named by the guarded entry they lie under, the lines of a list compared as
+//! a set. A key the record holds that the seat no longer gives is `stale`
+//! until the next write, named by a row of its key or by its guarded entry,
+//! and counted where neither names it. A place no session can read is listed once as not
 //! checked. A drift stops nothing. A miss is a key of `env_dialog` the
 //! session lacks, a secret by its name alone, or a produced row no `put` wrote:
 //! one of `miss = stop` stops the start, exit `2`, and any other prints its
@@ -22,11 +25,12 @@ use std::path::Path;
 use anyhow::Result;
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss, Reachable};
 use homma_core::Config;
-use homma_org::surface_keys::{KeyRow, Put, Shown, SurfaceValue, Word};
+use homma_org::surface_keys::{GuardEntry, Guarded, KeyRow, Put, Shown, SurfaceValue, Word};
+use serde_json::{Map, Value};
 
-use super::Printer;
-use super::place::{json, read, value_at};
+use super::place::{Owned, is_homma_s, json, read, value_at};
 use super::write::{Given, writer};
+use super::{Printer, guard};
 use crate::cmd::Outcome;
 
 /// `homma surface check`.
@@ -41,6 +45,7 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
         .map(|r| (r.id().as_str(), r))
         .collect();
     let writer = writer(cfg)?;
+    let guarded = guard(cfg);
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         let held = writer.held(place)?;
         let owned = given.owned(cfg, place);
@@ -62,13 +67,37 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
                 _ => {},
             }
         }
+        guarded_drift(&guarded, place, &held, &owned, out);
         let stale = writer.stale(place, &owned)?;
-        if !stale.is_empty() {
+        let mut named = BTreeSet::new();
+        let mut unnamed = 0;
+        for key in &stale {
+            if let Some(row) = rows.values().find(|r| path(r).as_ref() == Some(key)) {
+                out.line(
+                    Shown::line()
+                        .levels(row.key())
+                        .key_place(KeyPlace::Reachable(place))
+                        .word(Word::Stale),
+                );
+            } else if let Some(entry) = entry_of(&guarded, key) {
+                if named.insert(entry.as_slice().to_vec()) {
+                    out.line(
+                        Shown::line()
+                            .levels(entry.levels())
+                            .key_place(KeyPlace::Reachable(place))
+                            .word(Word::Stale),
+                    );
+                }
+            } else {
+                unnamed += 1;
+            }
+        }
+        if unnamed > 0 {
             out.line(
                 Shown::line()
                     .key_place(KeyPlace::Reachable(place))
                     .word(Word::Stale)
-                    .count(stale.len()),
+                    .count(unnamed),
             );
         }
     }
@@ -227,4 +256,103 @@ fn shared(cfg: &Config, rows: &BTreeMap<&str, &KeyRow>, out: &mut Printer) -> Re
         }
     }
     Ok(())
+}
+
+/// The guarded entry `path` lies under, whose levels name a key no row
+/// names: a key of a guarded list, or the hooks.
+fn entry_of<'g>(guarded: &'g Guarded, path: &[String]) -> Option<&'g GuardEntry> {
+    guarded
+        .entries()
+        .iter()
+        .find(|e| path.starts_with(e.as_slice()))
+}
+
+/// Each guarded key of the seat's lists, and homma's hook registrations, that
+/// `held` holds otherwise than `owned` gives them at `place`: a line each
+/// guarded entry and word, naming the entry. The lines of a list are
+/// compared as a set.
+fn guarded_drift(
+    guarded: &Guarded,
+    place: Reachable,
+    held: &Map<String, Value>,
+    owned: &Owned,
+    out: &mut Printer,
+) {
+    let mut drifts: Vec<(&GuardEntry, Word)> = Vec::new();
+    let mut drift = |path: &[String], word: Word| {
+        if let Some(entry) = entry_of(guarded, path) {
+            if !drifts.contains(&(entry, word)) {
+                drifts.push((entry, word));
+            }
+        }
+    };
+    for (path, want) in &owned.lists {
+        match value_at(held, path) {
+            None => drift(path, Word::Missing),
+            Some(now) if !same_set(now, want) => drift(path, Word::Differs),
+            Some(_) => {},
+        }
+    }
+    if let Some(hooks) = &owned.hooks {
+        let held = held_hooks(held, &hooks.under);
+        let hooks_at = ["hooks".to_string()];
+        if hooks.given.iter().any(|g| !held.contains(g)) {
+            drift(&hooks_at, Word::Missing);
+        }
+        if held.iter().any(|h| !hooks.given.contains(h)) {
+            drift(&hooks_at, Word::Differs);
+        }
+    }
+    for (entry, word) in drifts {
+        out.line(
+            Shown::line()
+                .levels(entry.levels())
+                .key_place(KeyPlace::Reachable(place))
+                .word(word),
+        );
+    }
+}
+
+/// Whether two values are equal, an array of text compared as a set.
+fn same_set(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Array(a), Value::Array(b)) => {
+            let set = |v: &Vec<Value>| v.iter().map(Value::to_string).collect::<BTreeSet<_>>();
+            set(a) == set(b)
+        },
+        _ => a == b,
+    }
+}
+
+/// homma's hook registrations `held` holds, each its event and its matcher
+/// group holding only homma's handlers: a handler is homma's where its
+/// command runs a path under `under`.
+fn held_hooks(held: &Map<String, Value>, under: &Path) -> Vec<(String, Value)> {
+    let Some(Value::Object(events)) = held.get("hooks") else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for (event, groups) in events {
+        for group in groups.as_array().into_iter().flatten() {
+            let Some(handlers) = group.get("hooks").and_then(Value::as_array) else {
+                continue;
+            };
+            let homma: Vec<Value> = handlers
+                .iter()
+                .filter(|h| {
+                    h.get("command")
+                        .and_then(Value::as_str)
+                        .is_some_and(|c| is_homma_s(c, under))
+                })
+                .cloned()
+                .collect();
+            if homma.is_empty() {
+                continue;
+            }
+            let mut group = group.clone();
+            group["hooks"] = Value::Array(homma);
+            found.push((event.clone(), group));
+        }
+    }
+    found
 }

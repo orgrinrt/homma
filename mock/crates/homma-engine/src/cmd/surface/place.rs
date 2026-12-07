@@ -336,7 +336,7 @@ fn take_at(map: &mut Map<String, Value>, path: &[String]) {
 }
 
 /// Whether `command` runs a path under `under`: its first word does.
-fn is_homma_s(command: &str, under: &std::path::Path) -> bool {
+pub(super) fn is_homma_s(command: &str, under: &std::path::Path) -> bool {
     command
         .split_whitespace()
         .next()
