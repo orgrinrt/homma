@@ -258,6 +258,23 @@ fn a_registry_refusal_of_a_written_value_is_printed_by_its_kind_key_field_and_pl
 }
 
 #[test]
+fn the_json_of_a_refused_run_holds_the_printer_s_lines_alone_and_the_refusal_goes_beside_it() {
+    let d = content(None);
+    put(
+        d.path(),
+        "registry/keys.toml",
+        "[[surface_key]]\nid = \"turns\"\nkey = [\"maxTurns\"]\nform = \"setting\"\nnumber = \
+         \"x\"\n",
+    );
+    let out = surface(d.path(), &["show", "--format", "json"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(json, serde_json::json!([]), "{}", text(&out));
+    let beside = String::from_utf8(out.stderr).unwrap();
+    assert!(beside.contains("`surface_key::turns`"), "{beside}");
+}
+
+#[test]
 fn a_row_file_that_does_not_parse_is_refused_by_its_path_line_and_column() {
     let d = content(None);
     put(
