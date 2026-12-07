@@ -52,6 +52,10 @@ impl fmt::Display for Refusal {
     }
 }
 
+/// The words the binding record and the report of what a session loads write
+/// where an id stands.
+const RESERVED: [&str; 2] = ["formed", "any"];
+
 /// Compose every seat and every role naming classes, or only those `only`
 /// names, a seat's or a role's id.
 ///
@@ -73,8 +77,27 @@ pub fn check(
             )));
         }
     }
+    // The binding record and the report of what a session loads write these
+    // words where an id stands, so no seat or role row takes one as its id.
+    for (kind, id) in rows
+        .seats
+        .keys()
+        .map(|id| ("seat", id))
+        .chain(rows.roles.keys().map(|id| ("role", id)))
+    {
+        if RESERVED.contains(&id.as_str()) && wanted(id) {
+            refused.push(Refusal::new(format!(
+                "the {kind} row `{id}` takes a word the binding record writes where an id \
+                 stands, and no {kind} row may be `formed` or `any`"
+            )));
+        }
+    }
     let mut seats = Vec::new();
-    for seat in rows.seats.values().filter(|s| wanted(&s.id)) {
+    for seat in rows
+        .seats
+        .values()
+        .filter(|s| wanted(&s.id) && !RESERVED.contains(&s.id.as_str()))
+    {
         let identity = match identity(ws, seat) {
             Ok(i) => i,
             Err(r) => {
@@ -87,7 +110,11 @@ pub fn check(
             Err(mut r) => refused.append(&mut r),
         }
     }
-    for role in rows.roles.values().filter(|r| wanted(&r.id)) {
+    for role in rows
+        .roles
+        .values()
+        .filter(|r| wanted(&r.id) && !RESERVED.contains(&r.id.as_str()))
+    {
         match one_role(rows, role) {
             Ok(Some(s)) => seats.push(s),
             Ok(None) => {},
