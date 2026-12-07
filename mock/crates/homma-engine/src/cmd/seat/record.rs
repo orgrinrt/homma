@@ -25,11 +25,11 @@ pub(super) struct Record {
     pub(super) classes:  Vec<String>,
     pub(super) digest:   String,
     pub(super) composed: toml::Value,
-    /// The hook rows of the user place as the bind read them.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// The hook rows of the user place as the bind read them, written where
+    /// there are none too, so a record that lacks them is of another shape.
     pub(super) hooks:    Vec<RecordedHook>,
-    /// The surface key rows the bind read, in their row form.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// The surface key rows the bind read, in their row form, written where
+    /// there are none too.
     pub(super) keys:     Vec<KeyRowForm>,
 }
 
@@ -80,9 +80,10 @@ pub(crate) struct Recorded {
     /// verb answering from the record.
     pub(super) digest:   String,
     pub(super) composed: RecordedSeat,
-    #[serde(default)]
+    /// Read with no default: a record holding no field of hook rows, or of
+    /// key rows, is one an earlier build wrote, and is refused rather than
+    /// read as a seat given none.
     hooks:               Vec<RecordedHook>,
-    #[serde(default)]
     keys:                Vec<KeyRowForm>,
 }
 
