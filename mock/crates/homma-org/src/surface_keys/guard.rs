@@ -12,6 +12,7 @@
 
 use std::sync::LazyLock;
 
+use homma_api::surface_keys::Form;
 use serde::Deserialize;
 
 use super::{KeyLevels, KeyRow, Shown, Writable};
@@ -43,11 +44,19 @@ impl GuardEntry {
 }
 
 /// The guarded entries, and the host version homma's list was taken at.
+///
+/// Beside the entries, a setting under `env` is refused: the `env` of a
+/// settings file is where a variable is written, and a variable is a row of
+/// its own form, guarded by its exact name and written from one source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Guarded {
     entries:      Vec<GuardEntry>,
+    env:          GuardEntry,
     host_version: &'static str,
 }
+
+/// The level of a settings file every variable is written under.
+const ENV: &str = "env";
 
 /// The data file's fields.
 #[derive(Deserialize)]
@@ -65,6 +74,7 @@ static SHIPPED: LazyLock<Guarded> = LazyLock::new(|| {
     entries.extend(data.variables.into_iter().map(|v| GuardEntry::new(vec![v])));
     Guarded {
         entries,
+        env: GuardEntry::new(vec![ENV.to_string()]),
         host_version: String::leak(data.host_version),
     }
 });
@@ -82,6 +92,7 @@ impl Guarded {
         entries.extend(added.iter().cloned().map(GuardEntry::new));
         Self {
             entries,
+            env: self.env.clone(),
             host_version: self.host_version,
         }
     }
@@ -96,9 +107,13 @@ impl Guarded {
         &self.entries
     }
 
-    /// The row's key as a key the writer takes, or the entry it lies under.
+    /// The row's key as a key the writer takes, or the entry it lies under:
+    /// for a setting under `env`, `env` itself.
     pub fn pass(&self, row: &KeyRow) -> Result<Writable, &GuardEntry> {
         let levels = row.key().as_slice();
+        if row.form() == Form::Setting && levels.starts_with(self.env.as_slice()) {
+            return Err(&self.env);
+        }
         match self
             .entries
             .iter()
