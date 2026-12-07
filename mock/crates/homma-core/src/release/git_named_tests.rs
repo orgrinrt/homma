@@ -25,7 +25,8 @@ fn other() -> tempfile::TempDir {
 }
 
 fn handed(other: &Path) {
-    // SAFETY: each test runs in a process of its own and has started no thread.
+    // SAFETY: under nextest, which `cargo mock test` runs, each test has a
+    // process of its own, and none has started a thread.
     unsafe { hand_a_hook_s_variables(other) }
 }
 

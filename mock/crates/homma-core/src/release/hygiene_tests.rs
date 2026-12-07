@@ -260,7 +260,8 @@ fn the_rows_read_the_repository_named_whatever_a_hook_was_handed() {
     std::fs::write(other.path().join("README.md"), "changed\n").unwrap();
     sh(other.path(), &["stash", "-q"]);
     let before = run(ours.path(), &Published::default());
-    // SAFETY: the test runs in a process of its own and has started no thread.
+    // SAFETY: under nextest, which `cargo mock test` runs, the test has a
+    // process of its own, and it has started no thread.
     unsafe { crate::testing::hand_a_hook_s_variables(other.path()) };
     assert_eq!(run(ours.path(), &Published::default()), before);
 }

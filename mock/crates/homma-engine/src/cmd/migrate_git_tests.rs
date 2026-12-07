@@ -36,7 +36,8 @@ fn the_mirror_pushed_is_the_repository_named() {
     let src = t.path().join("src");
     let dest = t.path().join("dest.git");
     let head = git::head(&src).unwrap();
-    // SAFETY: the test runs in a process of its own and has started no thread.
+    // SAFETY: under nextest, which `cargo mock test` runs, the test has a
+    // process of its own, and it has started no thread.
     unsafe { homma_core::testing::hand_a_hook_s_variables(&t.path().join("other")) };
     let url = format!("file://{}", dest.display());
     push_mirror(&src, &url, ForgeKind::Forgejo, None).unwrap();
