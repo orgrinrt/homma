@@ -1,0 +1,23 @@
+# The rows of the fixture's overlay.
+
+[[surface_key]]
+id = "pane"
+key = ["view", "pane"]
+form = "setting"
+text = "split"
+
+[[surface_key]]
+id = "region"
+key = ["FIXTURE_REGION"]
+form = "variable"
+text = "north"
+by_hand = ["env_dialog"]
+miss = "report"
+
+[[surface_key]]
+id = "token"
+key = ["FIXTURE_TOKEN"]
+form = "variable"
+secret = true
+by_hand = ["env_dialog"]
+miss = "stop"

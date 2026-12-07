@@ -498,7 +498,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1050,7 +1050,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c91d8cffac8849493a82233811bd02b2b183b8cf39bf704de0fa0841b737595"
 dependencies = [
  "bstr",
- "hashbrown 0.17.1",
+ "hashbrown 0.16.1",
 ]
 
 [[package]]
@@ -1758,10 +1758,13 @@ dependencies = [
  "homma-api",
  "homma-core",
  "jiff",
+ "mockspace-registry",
  "mockspace-template",
  "serde",
+ "serde_json",
  "tempfile",
  "toml 0.8.23",
+ "trybuild",
 ]
 
 [[package]]
@@ -2159,6 +2162,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
+name = "letkajenkka"
+version = "0.0.1-rc.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b97cff48a021385c8c902dfadd26cb3fb334cc82a8c3460c37da2f5180dd2aee"
+
+[[package]]
 name = "libc"
 version = "0.2.186"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2268,21 +2277,70 @@ dependencies = [
 [[package]]
 name = "mockspace-config"
 version = "0.1.0"
-source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#385773c44a7ac215d45e6332f1f9907f7a8fbb7d"
+source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#b5c3c8121ab6470df88e315a04f01f63f8d0c23d"
+dependencies = [
+ "letkajenkka",
+ "mockspace-refnames",
+ "serde",
+ "toml 0.8.23",
+]
+
+[[package]]
+name = "mockspace-manifest"
+version = "0.0.2"
+source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#b5c3c8121ab6470df88e315a04f01f63f8d0c23d"
 dependencies = [
  "serde",
  "toml 0.8.23",
 ]
 
 [[package]]
+name = "mockspace-refnames"
+version = "0.1.0"
+source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#b5c3c8121ab6470df88e315a04f01f63f8d0c23d"
+dependencies = [
+ "letkajenkka",
+]
+
+[[package]]
+name = "mockspace-registry"
+version = "0.1.0"
+source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#b5c3c8121ab6470df88e315a04f01f63f8d0c23d"
+dependencies = [
+ "letkajenkka",
+ "mockspace-refnames",
+ "mockspace-store",
+ "mockspace-verdicts",
+ "notko",
+ "regex",
+ "renki-config",
+ "serde",
+ "toml_edit",
+ "tomlfuse-parse",
+]
+
+[[package]]
+name = "mockspace-store"
+version = "0.1.0"
+source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#b5c3c8121ab6470df88e315a04f01f63f8d0c23d"
+dependencies = [
+ "mockspace-manifest",
+]
+
+[[package]]
 name = "mockspace-template"
 version = "0.1.0"
-source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#385773c44a7ac215d45e6332f1f9907f7a8fbb7d"
+source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#b5c3c8121ab6470df88e315a04f01f63f8d0c23d"
 dependencies = [
  "minijinja",
  "serde",
  "tempfile",
 ]
+
+[[package]]
+name = "mockspace-verdicts"
+version = "0.0.0"
+source = "git+https://github.com/hiisi-digital/mockspace.git?branch=dev#b5c3c8121ab6470df88e315a04f01f63f8d0c23d"
 
 [[package]]
 name = "muisti"
@@ -2788,7 +2846,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2847,7 +2905,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3142,10 +3200,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3735,7 +3793,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

@@ -179,7 +179,7 @@ const MATCH: glob::MatchOptions = glob::MatchOptions {
 
 /// Single quotes for the shell, with an embedded single quote spelled the one
 /// way the shell accepts it.
-fn quote(s: &str) -> String {
+pub(crate) fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 

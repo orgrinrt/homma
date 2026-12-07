@@ -27,7 +27,9 @@ use crate::cli::{
     OrgOp,
     RepoOp,
     RulesOp,
+    SeatOp,
     SkillsOp,
+    SurfaceOp,
     ToolsOp,
 };
 
@@ -62,11 +64,13 @@ pub mod repo;
 pub mod rules;
 #[cfg(feature = "search")]
 pub mod search;
+pub mod seat;
 pub mod skills;
 pub mod stand;
 pub mod status;
 pub mod stray_targets;
 pub mod summary;
+pub mod surface;
 pub mod tools;
 pub(crate) mod util;
 pub mod verify;
@@ -426,7 +430,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     principles,
                 } => {
                     let cfg = load_config(&cli)?;
-                    rules::render::run(&cfg, session, principles, cli.output)?;
+                    rules::render::run(&cfg, &config_path(&cli), session, principles, cli.output)?;
                     Ok(Outcome::Ok)
                 },
                 RulesOp::Load {
@@ -435,7 +439,14 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     all,
                 } => {
                     let cfg = load_config(&cli)?;
-                    rules::load::run(&cfg, session, principles, *all, cli.output)?;
+                    rules::load::run(
+                        &cfg,
+                        &config_path(&cli),
+                        session,
+                        principles,
+                        *all,
+                        cli.output,
+                    )?;
                     Ok(Outcome::Ok)
                 },
             }
@@ -581,10 +592,77 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 },
                 AgentsOp::Render {} => {
                     let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, cli.output)?;
-                    Ok(Outcome::Ok)
+                    agents::render::run(&cfg, &config_path(&cli), cli.output)
                 },
             }
+        },
+        Command::Seat {
+            op,
+        } => {
+            let cfg = load_config(&cli)?;
+            let manifest = config_path(&cli);
+            match op {
+                SeatOp::Bind {
+                    role,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    seat::bind(
+                        &cfg,
+                        &manifest,
+                        &ws,
+                        role.as_ref().map(homma_api::session::RoleName::as_str),
+                    )
+                },
+                SeatOp::Check {
+                    names,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    seat::check(&cfg, &manifest, &ws, names)
+                },
+                SeatOp::MayDispatch {
+                    class,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    seat::may_dispatch(&cfg, &manifest, &ws, class)
+                },
+            }
+        },
+        Command::Surface {
+            format,
+            op,
+        } => {
+            let cfg = load_config(&cli)?;
+            let manifest = config_path(&cli);
+            let mut out = surface::Printer::new(*format);
+            let outcome = match op {
+                SurfaceOp::Guarded {} => surface::guarded(&cfg, &mut out),
+                SurfaceOp::Show {
+                    key,
+                } => surface::show(&cfg, &manifest, key.as_deref(), &mut out),
+                SurfaceOp::ByHand {} => surface::by_hand(&cfg, &manifest, &mut out),
+                SurfaceOp::Write {} => surface::write(&cfg, &manifest, &mut out),
+                SurfaceOp::Check {} => surface::check(&cfg, &manifest, &mut out),
+                SurfaceOp::Put {
+                    key,
+                } => surface::put(&cfg, &manifest, key, &mut out),
+                SurfaceOp::Unlisted {
+                    list,
+                } => surface::unlisted(&cfg, &manifest, list, &mut out),
+                SurfaceOp::Changes {
+                    range,
+                    check,
+                } => {
+                    surface::changes(
+                        &cfg,
+                        &manifest,
+                        range.as_deref(),
+                        check.as_deref(),
+                        &mut out,
+                    )
+                },
+            };
+            out.print()?;
+            outcome
         },
         Command::Identity {
             op,

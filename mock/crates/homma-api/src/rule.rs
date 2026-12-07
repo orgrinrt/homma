@@ -25,7 +25,7 @@ use std::fmt;
 use serde::Serialize;
 
 use crate::frontmatter::{self, FrontmatterError};
-use crate::session::{Place, SessionRole};
+use crate::session::{Place, RoleName};
 
 /// Every field a rule may declare.
 const KNOWN: &[&str] = &["topics", "fires", "kind", "paths", "roles", "where"];
@@ -46,9 +46,10 @@ pub struct RuleMeta {
     /// Path globs the rule is gated on, when it has a file signature. Absent
     /// for the rules that have none, which is most of them.
     pub paths:  Vec<String>,
-    /// The session roles the rule binds. Empty for the rules that bind every
-    /// role, which is most of them.
-    pub roles:  Vec<SessionRole>,
+    /// The roles the rule binds, each the id of a role row. Empty for the rules
+    /// that bind every role, which is most of them; a role named twice is read
+    /// as listed.
+    pub roles:  Vec<RoleName>,
     /// The one place the rule binds, `None` for the rules that bind both.
     pub place:  Option<Place>,
 }
@@ -195,7 +196,7 @@ pub fn parse(source: &str) -> Result<Parsed, MetaError> {
         .list("roles")?
         .iter()
         .map(|word| {
-            word.parse::<SessionRole>().map_err(|e| {
+            RoleName::new(word).map_err(|e| {
                 MetaError::BadValue {
                     key:    "roles".into(),
                     reason: e.to_string(),

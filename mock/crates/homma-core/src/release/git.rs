@@ -59,8 +59,42 @@ pub struct Subject {
     pub pr:      Option<u64>,
 }
 
+/// Every variable git names as local to a repository, `GIT_DIR`,
+/// `GIT_WORK_TREE` and `GIT_INDEX_FILE` among them, as `git rev-parse
+/// --local-env-vars` prints them, read once.
+fn local_vars() -> &'static [String] {
+    static VARS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    VARS.get_or_init(|| {
+        sh::run(&std::env::temp_dir(), "git", &[
+            "rev-parse",
+            "--local-env-vars",
+        ])
+        .map(|out| out.stdout.lines().map(str::to_string).collect())
+        .unwrap_or_default()
+    })
+}
+
+/// git in `cwd`, the repository `cwd` names and no other: every variable git
+/// names as local to a repository is cleared before it starts, then `env` is
+/// set, so a variable git handed a hook of another repository, or the index a
+/// commit is made from, never reaches it. This is homma's reader of git, and
+/// every git homma starts goes through it but the two reads of what a commit
+/// being made holds, which keep the variables. An exit other than zero is an
+/// `Ok` output whose `ok()` is false.
+///
+/// # Errors
+/// git could not be started.
+pub fn named(
+    cwd: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+    stdin: Option<&str>,
+) -> Result<sh::Output, sh::Spawn> {
+    sh::run_clearing(cwd, "git", args, local_vars(), env, stdin)
+}
+
 fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
-    let out = sh::run(cwd, "git", args)?;
+    let out = named(cwd, args, &[], None)?;
     if out.ok() {
         Ok(out)
     } else {
@@ -129,12 +163,12 @@ pub fn tag_is_annotated(cwd: &Path, tag: &str) -> Result<bool, GitError> {
 
 /// Whether `ancestor` is reachable from `descendant`.
 pub fn is_ancestor(cwd: &Path, ancestor: &str, descendant: &str) -> Result<bool, GitError> {
-    let out = sh::run(cwd, "git", &[
-        "merge-base",
-        "--is-ancestor",
-        ancestor,
-        descendant,
-    ])?;
+    let out = named(
+        cwd,
+        &["merge-base", "--is-ancestor", ancestor, descendant],
+        &[],
+        None,
+    )?;
     match out.status {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
@@ -345,7 +379,7 @@ pub fn write_orphan_branch(
 ) -> Result<String, GitError> {
     let mut entries = String::new();
     for (path, content) in files {
-        let blob = sh::run_stdin(cwd, "git", &["hash-object", "-w", "--stdin"], content)?;
+        let blob = named(cwd, &["hash-object", "-w", "--stdin"], &[], Some(content))?;
         if !blob.ok() {
             return Err(GitError::Failed {
                 command: blob.command_line(),
@@ -354,7 +388,7 @@ pub fn write_orphan_branch(
         }
         entries.push_str(&format!("100644 blob {}\t{}\n", blob.stdout.trim(), path));
     }
-    let tree = sh::run_stdin(cwd, "git", &["mktree"], &entries)?;
+    let tree = named(cwd, &["mktree"], &[], Some(&entries))?;
     if !tree.ok() {
         return Err(GitError::Failed {
             command: tree.command_line(),
@@ -397,11 +431,16 @@ pub fn remote_tags(cwd: &Path, remote: &str) -> Result<Vec<(String, String)>, Gi
     let ssh = std::env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| {
         "ssh -o ConnectTimeout=15 -o ServerAliveInterval=5 -o ServerAliveCountMax=3".into()
     });
-    let out = sh::run_with_env(cwd, "git", &["ls-remote", "--tags", remote], &[
-        ("GIT_HTTP_LOW_SPEED_LIMIT", "1000"),
-        ("GIT_HTTP_LOW_SPEED_TIME", "15"),
-        ("GIT_SSH_COMMAND", ssh.as_str()),
-    ])?;
+    let out = named(
+        cwd,
+        &["ls-remote", "--tags", remote],
+        &[
+            ("GIT_HTTP_LOW_SPEED_LIMIT", "1000"),
+            ("GIT_HTTP_LOW_SPEED_TIME", "15"),
+            ("GIT_SSH_COMMAND", ssh.as_str()),
+        ],
+        None,
+    )?;
     if !out.ok() {
         return Err(GitError::Failed {
             command: out.command_line(),
@@ -457,10 +496,21 @@ pub fn modified(cwd: &Path) -> Result<Vec<String>, GitError> {
         .collect())
 }
 
-/// Each entry of `git status --porcelain -z` as its two status columns and
-/// its path, as named and never quoted; a rename's or copy's source, the
-/// field after it, is passed over.
-fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError> {
+/// One entry of `git status --porcelain -z`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusEntry {
+    /// The two status columns, the index's and the working tree's, as git
+    /// prints them, a space included.
+    pub xy:   String,
+    /// The path, as named and never quoted.
+    pub path: String,
+    /// Where a rename or a copy, in either column, came from.
+    pub from: Option<String>,
+}
+
+/// Each entry of `git status --porcelain -z` with `extra` after it, in the
+/// order git gives them.
+pub fn status_entries(cwd: &Path, extra: &[&str]) -> Result<Vec<StatusEntry>, GitError> {
     let mut args = vec!["status", "--porcelain", "-z"];
     args.extend_from_slice(extra);
     let out = git(cwd, &args)?.stdout;
@@ -471,12 +521,46 @@ fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError>
         let (Some(xy), Some(path)) = (field.get(.. 2), field.get(3 ..)) else {
             continue;
         };
-        if xy.contains(['R', 'C']) {
-            fields.next();
-        }
-        entries.push((xy.to_string(), path.to_string()));
+        let from = if xy.contains(['R', 'C']) { fields.next().map(str::to_string) } else { None };
+        entries.push(StatusEntry {
+            xy: xy.to_string(),
+            path: path.to_string(),
+            from,
+        });
     }
     Ok(entries)
+}
+
+/// Each entry of `git status --porcelain -z` as its two status columns and
+/// its path; a rename's or copy's source is passed over.
+fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError> {
+    Ok(status_entries(cwd, extra)?
+        .into_iter()
+        .map(|e| (e.xy, e.path))
+        .collect())
+}
+
+/// The common git directory of the clone at `cwd`, absolute, which a linked
+/// worktree shares with the clone it hangs off.
+pub fn common_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
+    Ok(trimmed(cwd, &[
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    ])?
+    .into())
+}
+
+/// Which of `paths` the index tracks.
+pub fn tracked(cwd: &Path, paths: &[&str]) -> Result<Vec<String>, GitError> {
+    let mut args = vec!["ls-files", "-z", "--"];
+    args.extend_from_slice(paths);
+    Ok(git(cwd, &args)?
+        .stdout
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect())
 }
 
 /// Every tracked path at `rev`.
@@ -491,7 +575,34 @@ pub fn tracked_at(cwd: &Path, rev: &str) -> Result<Vec<String>, GitError> {
 
 /// The content of `path` at `rev`, or none when it is not there.
 pub fn show(cwd: &Path, rev: &str, path: &str) -> Result<Option<String>, GitError> {
-    let out = sh::run(cwd, "git", &["show", &format!("{rev}:{path}")])?;
+    let out = named(cwd, &["show", &format!("{rev}:{path}")], &[], None)?;
+    Ok(out.ok().then_some(out.stdout))
+}
+
+/// Every path the commit being made holds. A read of what a commit being made
+/// holds, of the hook's own repository: it keeps the variables git handed the
+/// hook, so it reads the index the commit is made from.
+pub fn made_paths(cwd: &Path) -> Result<Vec<String>, GitError> {
+    let out = sh::run(cwd, "git", &["ls-files", "-z"])?;
+    if !out.ok() {
+        return Err(GitError::Failed {
+            command: out.command_line(),
+            stderr:  out.stderr,
+        });
+    }
+    Ok(out
+        .stdout
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
+/// The content of `path` in the commit being made, or none when it holds no
+/// such path, read as [`made_paths`] reads, from the index the commit is made
+/// from.
+pub fn made_show(cwd: &Path, path: &str) -> Result<Option<String>, GitError> {
+    let out = sh::run(cwd, "git", &["show", &format!(":{path}")])?;
     Ok(out.ok().then_some(out.stdout))
 }
 
@@ -573,3 +684,7 @@ pub fn merge_of(cwd: &Path, line: &str, second: &str) -> Result<Option<String>, 
 #[cfg(test)]
 #[path = "git_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "git_named_tests.rs"]
+mod named_tests;

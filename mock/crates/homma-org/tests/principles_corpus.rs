@@ -57,25 +57,6 @@ fn load(d: &Path) -> Result<Corpus, CorpusError> {
     Ok(c)
 }
 
-/// Failing control: without `load_principles` no `principle-reuse.md` is written.
-#[test]
-fn a_principle_card_is_written_beside_the_rules_under_its_prefix() {
-    let d = tree();
-    let c = load(d.path()).unwrap();
-    let out = d.path().join("cards");
-    c.render_cards(&out, &Session::every(Place::Local)).unwrap();
-    let card = fs::read_to_string(out.join("principle-reuse.md")).unwrap();
-    assert_eq!(
-        card,
-        "# Principle: reuse\n\nUse what exists. Fires before writing.\n"
-    );
-    assert!(out.join("a-rule.md").is_file());
-    assert!(
-        c.unclaimed(&out).unwrap().is_empty(),
-        "the principle's card is claimed"
-    );
-}
-
 #[test]
 fn a_principle_is_kept_apart_from_the_rules_and_about_answers_with_rules_only() {
     let d = tree();
@@ -152,8 +133,24 @@ fn a_principle_whose_card_a_rule_already_writes_is_refused() {
     }
 }
 
-/// Failing control: with the error built from the card's name it names
-/// `principle-reuse.md.tmpl`, which does not exist.
+#[test]
+fn a_principle_card_is_written_beside_the_rules_under_its_prefix() {
+    let d = tree();
+    let c = load(d.path()).unwrap();
+    let out = d.path().join("cards");
+    c.render_cards(&out, &Session::every(Place::Local)).unwrap();
+    let card = fs::read_to_string(out.join("principle-reuse.md")).unwrap();
+    assert_eq!(
+        card,
+        "# Principle: reuse\n\nUse what exists. Fires before writing.\n"
+    );
+    assert!(out.join("a-rule.md").is_file());
+    assert!(
+        c.unclaimed(&out).unwrap().is_empty(),
+        "the principle's card is claimed"
+    );
+}
+
 #[test]
 fn a_principle_that_does_not_render_is_refused_naming_its_template() {
     let d = tree();

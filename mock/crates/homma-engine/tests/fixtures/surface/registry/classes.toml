@@ -1,0 +1,20 @@
+[[seat_class]]
+id = "building"
+description = "Builds."
+values = ["building_effort", "building_tone", "building_turns", "building_tools"]
+lists = ["base", "building"]
+
+[[seat_class]]
+id = "reading"
+description = "Reads."
+lists = ["base"]
+
+[[seat]]
+id = "builder_seat"
+description = "The builder's seat."
+classes = ["building", "reading"]
+
+[[role]]
+id = "builder"
+description = "Starts on the seat `builder_seat`."
+seat = "builder_seat"

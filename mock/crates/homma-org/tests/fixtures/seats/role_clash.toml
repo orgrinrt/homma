@@ -1,0 +1,4 @@
+[[role]]
+id = "mixed"
+description = "Forms a seat whose classes clash."
+classes = ["lead", "reviewer"]

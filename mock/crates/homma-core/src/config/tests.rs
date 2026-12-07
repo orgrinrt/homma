@@ -498,32 +498,27 @@ mod live_default_tests {
 
     #[test]
     fn a_manifest_without_the_new_keys_reads_the_values_in_use() {
-        // The values a running workspace reads today, given as configuration
-        // rather than compiled in: `HOMMA_TEST_CLOUD_VAR` and
-        // `HOMMA_TEST_SERVICE_PREFIX`. Without both, the test says so and returns.
-        // Failing control: with either default changed, a manifest that sets
-        // nothing moves where the cloud mark or the credential is found.
-        let (Ok(cloud), Ok(prefix)) = (
-            std::env::var("HOMMA_TEST_CLOUD_VAR"),
-            std::env::var("HOMMA_TEST_SERVICE_PREFIX"),
-        ) else {
-            eprintln!(
-                "skipped: HOMMA_TEST_CLOUD_VAR and HOMMA_TEST_SERVICE_PREFIX are not both set"
-            );
+        // The value a running workspace reads today, given as configuration
+        // rather than compiled in: `HOMMA_TEST_SERVICE_PREFIX`. Without it, the
+        // test says so and returns. Failing control: with the default changed, a
+        // manifest that sets nothing moves where the credential is found.
+        let Ok(prefix) = std::env::var("HOMMA_TEST_SERVICE_PREFIX") else {
+            eprintln!("skipped: HOMMA_TEST_SERVICE_PREFIX is not set");
             return;
         };
         let c = Config::parse("[workspace]\nname = \"w\"\n").unwrap();
-        assert_eq!(c.session.cloud_var, cloud);
         assert_eq!(c.auth.service_prefix(), prefix);
     }
 
     #[test]
     fn a_manifest_that_sets_the_new_keys_is_read_by_them() {
         let c = Config::parse(
-            "[workspace]\nname = \"w\"\n[session]\ncloud_var = \"GLADE_CLOUD\"\n[auth]\nservice_prefix = \"glade-release\"\n",
+            "[workspace]\nname = \"w\"\n[session]\ncloud_var = \"GLADE_CLOUD\"\nrole = \"helper\"\nrole_var = \"GLADE_ROLE\"\n[auth]\nservice_prefix = \"glade-release\"\n",
         )
         .unwrap();
         assert_eq!(c.session.cloud_var, "GLADE_CLOUD");
+        assert_eq!(c.session.role.as_ref().map(|r| r.as_str()), Some("helper"));
+        assert_eq!(c.session.role_var.as_deref(), Some("GLADE_ROLE"));
         assert_eq!(c.auth.service_prefix(), "glade-release");
     }
 

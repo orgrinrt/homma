@@ -1,0 +1,37 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! Seats and classes: homma's kinds `seat`, `seat_class` and `role`, with the
+//! surface's `surface_key` and `surface_value`, read
+//! through the registry from the content repository's `registry/`, checked,
+//! and composed by the law of what classes give.
+//!
+//! A seat is what a session runs on: its classes, the identity it works under
+//! where it has one, its answers. A class is what is given, and a sub-agent
+//! type. A role is what a session is started with, and names a seat or classes.
+
+mod check;
+mod clash;
+mod compose;
+mod composed;
+mod content;
+mod families;
+mod fields;
+mod head;
+pub(crate) mod load;
+mod refused;
+mod rows;
+
+pub use check::{Refusal, check};
+pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
+pub use composed::{ComposedList, ComposedSeat, SeatOf};
+pub use content::{Content, KINDS, KINDS_LABEL, REGISTRY_DIR, kinds};
+pub use families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
+pub use fields::homma_kinds;
+pub use head::{head_check, head_status_args, overlay_check};
+pub use homma_api::composition;
+pub use load::load;
+pub use refused::fault_in;
+pub use rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};

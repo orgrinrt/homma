@@ -3,141 +3,122 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! What a session is, and which rules bind it.
-//!
-//! The refusals matter more than the reads: a role file that is merely
-//! misspelt must not be read as "no role", which would load every card.
+//! What a session is: the role row its start bound, by name, and where it runs.
 
-use homma_api::rule;
-use homma_api::session::{Place, Session, SessionRole};
-
-/// A rule with the given meta lines, parsed.
-fn meta(extra: &str) -> homma_api::RuleMeta {
-    let src = format!("---\ntopics: [a]\nfires: \"x\"\nkind: reflex\n{extra}\n---\n\nBody.");
-    rule::parse(&src).unwrap().meta
-}
+use homma_api::session::{Place, RoleName, Session};
 
 #[test]
-fn the_role_file_is_read_for_each_role() {
-    for (text, role) in [
-        ("coordinator", SessionRole::Coordinator),
-        ("helper", SessionRole::Helper),
-        ("helper\n", SessionRole::Helper),
-        ("  coordinator  \n", SessionRole::Coordinator),
-    ] {
-        let s = Session::from_parts(Some(text), None).unwrap();
-        assert_eq!(s.role, Some(role), "{text:?}");
+fn a_role_name_of_the_reference_standard_is_taken() {
+    for name in ["coordinator", "helper", "a", "seat_two", "r2d2"] {
+        let r = RoleName::new(name).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(r.as_str(), name);
+        assert_eq!(r.to_string(), name);
+        assert_eq!(name.parse::<RoleName>().unwrap(), r);
     }
 }
 
 #[test]
-fn no_role_file_is_no_role() {
-    assert_eq!(Session::from_parts(None, None).unwrap().role, None);
+fn an_empty_role_name_is_refused() {
+    let err = RoleName::new("").unwrap_err();
+    assert!(err.to_string().contains("empty"), "{err}");
 }
 
 #[test]
-fn a_role_file_that_holds_anything_else_is_refused_by_name() {
-    for text in ["", "\n", "helpr", "Coordinator", "coordinator helper", "kiosk"] {
-        let err = Session::from_parts(Some(text), None).unwrap_err();
-        assert_eq!(err.got(), text.trim(), "{text:?}");
+fn a_role_name_with_a_path_separator_is_refused_naming_it() {
+    for name in ["a/b", "a\\b", "/helper", "helper/"] {
+        let err = RoleName::new(name).unwrap_err();
         assert!(
-            err.to_string().contains("coordinator"),
-            "lists what is expected: {err}"
+            err.to_string().contains(&format!("`{name}`")),
+            "{name}: {err}"
         );
     }
 }
 
 #[test]
-fn the_cloud_variable_is_cloud_only_when_exactly_one() {
-    let place = |v| Session::from_parts(None, v).unwrap().place;
-    assert_eq!(place(Some("1")), Place::Cloud);
-    // The control: `0` is written on purpose to say it is not a cloud container.
-    assert_eq!(place(Some("0")), Place::Local);
-    assert_eq!(place(Some("")), Place::Local);
-    assert_eq!(place(Some("true")), Place::Local);
-    assert_eq!(place(None), Place::Local);
+fn a_role_name_opening_on_a_digit_is_refused_naming_it() {
+    for name in ["2nd", "0", "9helper"] {
+        let err = RoleName::new(name).unwrap_err();
+        assert!(
+            err.to_string().contains(&format!("`{name}`")),
+            "{name}: {err}"
+        );
+    }
 }
 
 #[test]
-fn words_round_trip() {
-    for r in SessionRole::ALL {
-        assert_eq!(r.word().parse::<SessionRole>(), Ok(r));
+fn a_role_name_reads_from_a_text_in_a_manifest() {
+    #[derive(serde::Deserialize)]
+    struct T {
+        role: RoleName,
     }
+    let t: T = toml::from_str("role = \"helper\"\n").unwrap();
+    assert_eq!(t.role.as_str(), "helper");
+    // The control: the same read refuses a name the standard refuses.
+    assert!(toml::from_str::<T>("role = \"2nd\"\n").is_err());
+}
+
+#[test]
+fn a_session_holds_its_role_or_none_and_its_place() {
+    let bound = Session {
+        role:  Some(RoleName::new("helper").unwrap()),
+        place: Place::Cloud,
+    };
+    assert_eq!(bound.role.as_ref().map(RoleName::as_str), Some("helper"));
+    let none = Session::every(Place::Local);
+    assert_eq!(none.role, None);
+    assert_eq!(none.place, Place::Local);
+}
+
+#[test]
+fn the_cloud_variable_is_cloud_only_when_exactly_one() {
+    assert_eq!(Place::from_cloud_var(Some("1")), Place::Cloud);
+    // The control: `0` is written on purpose to say it is not a cloud container.
+    assert_eq!(Place::from_cloud_var(Some("0")), Place::Local);
+    assert_eq!(Place::from_cloud_var(Some("")), Place::Local);
+    assert_eq!(Place::from_cloud_var(Some("true")), Place::Local);
+    assert_eq!(Place::from_cloud_var(None), Place::Local);
+}
+
+#[test]
+fn a_place_word_round_trips() {
     for p in Place::ALL {
         assert_eq!(p.word().parse::<Place>(), Ok(p));
     }
 }
 
-/// The whole space, written out by hand: four role tags by three place tags,
-/// each with the answer for a session of no role, a coordinator and a helper,
-/// in the cloud and then locally.
-///
-/// A literal table rather than a loop computing the answer a second way, since
-/// a second `admits` would agree with the first one's mistakes.
+fn table(text: &str) -> Result<homma_api::SessionConfig, toml::de::Error> {
+    toml::from_str(text)
+}
+
 #[test]
-fn every_cell_of_roles_by_place_is_what_the_table_says() {
-    const T: bool = true;
-    const F: bool = false;
-    // Rows: no role, coordinator, helper. Columns: cloud, local.
-    let table: [(&str, [[bool; 2]; 3]); 12] = [
-        ("", [[T, T], [T, T], [T, T]]),
-        ("where: cloud", [[T, F], [T, F], [T, F]]),
-        ("where: local", [[F, T], [F, T], [F, T]]),
-        ("roles: [coordinator]", [[T, T], [T, T], [F, F]]),
-        ("roles: [coordinator]\nwhere: cloud", [[T, F], [T, F], [
-            F, F,
-        ]]),
-        ("roles: [coordinator]\nwhere: local", [[F, T], [F, T], [
-            F, F,
-        ]]),
-        ("roles: [helper]", [[T, T], [F, F], [T, T]]),
-        ("roles: [helper]\nwhere: cloud", [[T, F], [F, F], [T, F]]),
-        ("roles: [helper]\nwhere: local", [[F, T], [F, F], [F, T]]),
-        ("roles: [coordinator, helper]", [[T, T], [T, T], [T, T]]),
-        ("roles: [coordinator, helper]\nwhere: cloud", [
-            [T, F],
-            [T, F],
-            [T, F],
-        ]),
-        ("roles: [coordinator, helper]\nwhere: local", [
-            [F, T],
-            [F, T],
-            [F, T],
-        ]),
-    ];
-    let roles = [None, Some(SessionRole::Coordinator), Some(SessionRole::Helper)];
-    for (tags, expected) in table {
-        let rule = meta(tags);
-        for (r, role) in roles.into_iter().enumerate() {
-            for (p, place) in Place::ALL.into_iter().enumerate() {
-                assert_eq!(
-                    Session {
-                        role,
-                        place
-                    }
-                    .admits(&rule),
-                    expected[r][p],
-                    "{tags:?} for {role:?} in {place:?}"
-                );
-            }
-        }
+fn a_session_table_reads_its_cloud_variable_role_and_role_variable() {
+    let t = table("cloud_var = \"GLADE_CLOUD\"\nrole = \"helper\"\nrole_var = \"GLADE_ROLE\"\n")
+        .unwrap();
+    assert_eq!(t.cloud_var, "GLADE_CLOUD");
+    assert_eq!(t.role.as_ref().map(|r| r.as_str()), Some("helper"));
+    assert_eq!(t.role_var.as_deref(), Some("GLADE_ROLE"));
+}
+
+#[test]
+fn a_session_table_with_neither_role_key_has_no_role_and_no_variable() {
+    let t = table("").unwrap();
+    assert_eq!(t.role, None);
+    // `role_var` has no default: unset, no variable is read at all.
+    assert_eq!(t.role_var, None);
+    assert_eq!(t, homma_api::SessionConfig::default());
+}
+
+#[test]
+fn a_session_table_refuses_a_key_it_does_not_know_naming_it() {
+    // `rows` among them: no key says where registry rows lie.
+    for key in ["rows", "cloud", "roles"] {
+        let err = table(&format!("{key} = \"x\"\n")).unwrap_err();
+        assert!(err.to_string().contains(key), "{key}: {err}");
     }
 }
 
 #[test]
-fn the_role_file_is_under_a_directory_named_for_the_workspace() {
-    let name = homma_api::WorkspaceName::new("glade-root").unwrap();
-    assert_eq!(
-        homma_api::role_file(&name),
-        std::path::PathBuf::from(".config/glade-root/role")
-    );
-}
-
-#[test]
-fn a_session_table_names_its_cloud_variable_and_refuses_any_other_key() {
-    let set: homma_api::SessionConfig = toml::from_str("cloud_var = \"GLADE_CLOUD\"\n").unwrap();
-    assert_eq!(set.cloud_var, "GLADE_CLOUD");
-    let unset: homma_api::SessionConfig = toml::from_str("").unwrap();
-    assert_eq!(unset, homma_api::SessionConfig::default());
-    assert!(toml::from_str::<homma_api::SessionConfig>("cloud = \"X\"\n").is_err());
+fn a_session_role_that_is_no_role_name_is_refused() {
+    let err = table("role = \"2nd\"\n").unwrap_err();
+    assert!(err.to_string().contains("2nd"), "{err}");
 }

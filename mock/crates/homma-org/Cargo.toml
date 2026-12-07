@@ -15,13 +15,20 @@ homma-api = { path = "../homma-api" }
 # author writes the templating they already know and the language's planned
 # extensions arrive once for both.
 mockspace-template = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
+# The registry homma's kinds `seat`, `seat_class` and `role` are declared to and read through,
+# taken as its siblings are, so the lock pins all of them at one commit.
+mockspace-registry = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
 serde = { version = "1", features = ["derive"] }
+# The guarded lists `[surface] lists` names, each a JSON object of guarded keys and their items.
+serde_json = "1"
 # The lease's times, read and written as RFC 3339 in its record.
 jiff = { version = "0.2", features = ["serde"] }
 toml = "0.8"
 
 [dev-dependencies]
 tempfile = "3"
+# The cases that must not compile: a composed seat made anywhere but by the check.
+trybuild = "1"
 # For the seam test only. U-3.1's exit test says "a commit made in a
 # **provisioned** workspace", and `provision` was exercised against a fake while
 # the real `Git` was exercised directly, so the join between them was tested by

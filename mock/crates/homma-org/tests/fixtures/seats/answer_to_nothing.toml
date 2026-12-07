@@ -1,0 +1,5 @@
+[[seat]]
+id = "solo"
+description = "One facet, and an answer anyway."
+classes = ["lead", "plain"]
+agent = "lead"

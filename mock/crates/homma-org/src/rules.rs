@@ -82,6 +82,12 @@ pub enum CorpusError {
         path:   PathBuf,
         reason: String,
     },
+    /// A rule's `roles` names a role no role row answers.
+    UnknownRole {
+        path:  PathBuf,
+        role:  String,
+        known: Vec<String>,
+    },
 }
 
 impl std::fmt::Display for CorpusError {
@@ -107,8 +113,34 @@ impl std::fmt::Display for CorpusError {
                 path,
                 cause,
             } => write!(f, "{}: {cause}", path.display()),
+            Self::UnknownRole {
+                path,
+                role,
+                known,
+            } => {
+                let known: Vec<String> = known.iter().map(|k| format!("`{k}`")).collect();
+                write!(
+                    f,
+                    "{}: `roles` names `{role}`, and no role row is `{role}`; the roles there are: \
+                     {}",
+                    path.display(),
+                    if known.is_empty() { "none".to_string() } else { known.join(", ") }
+                )
+            },
         }
     }
+}
+
+/// Whether `session` loads a card of a rule declaring `meta`.
+///
+/// A session no start bound takes every role; a rule naming no role binds
+/// every role; a rule naming no place binds both.
+pub fn admits(session: &Session, meta: &RuleMeta) -> bool {
+    let role = match &session.role {
+        None => true,
+        Some(r) => meta.roles.is_empty() || meta.roles.contains(r),
+    };
+    role && meta.place.is_none_or(|p| p == session.place)
 }
 
 impl std::error::Error for CorpusError {}
@@ -216,24 +248,34 @@ impl Corpus {
         hits
     }
 
-    /// Render every card into `dst`, returning the paths written.
-    ///
-    /// Every rule has a card by construction, since the card is the file's own
-    /// opening rather than a second document that could be missing.
+    /// Refuses a rule or a principle whose `roles` names a role that is not
+    /// among `known`, the ids of the role rows there are.
+    pub fn check_roles(&self, known: &[&str]) -> Result<(), CorpusError> {
+        for r in self.cards() {
+            if let Some(role) = r
+                .meta
+                .roles
+                .iter()
+                .find(|role| !known.contains(&role.as_str()))
+            {
+                return Err(CorpusError::UnknownRole {
+                    path:  r.source.clone(),
+                    role:  role.to_string(),
+                    known: known.iter().map(|k| (*k).to_string()).collect(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Render every card `session` loads into `dst`, returning the paths
+    /// written.
     ///
     /// A card in `dst` that no authored rule claims is left alone and reported
-    /// by [`Self::unclaimed`], the way [`crate::skills`] treats a directory
-    /// nothing claims. `dst` is the always-loaded corpus, so such a card is
-    /// injected into every session for as long as it is there, which is why it
-    /// cannot go unreported; and on disk a card this pass wrote last time and a
-    /// document somebody put there on purpose are the same file, which is why
-    /// it cannot be deleted.
-    ///
-    /// **Only the cards the session binds are written.** A rule that excludes
-    /// the session's role or place has no card in its always-loaded set, and a
-    /// card of such a rule that an earlier pass wrote, for another role, is
-    /// removed: the rule claims it, so it is the pass's own file and the stale
-    /// copy would be injected into the session the rule says it is not for.
+    /// by [`Self::unclaimed`]. A card of a rule the session does not load that
+    /// an earlier pass wrote, for another role, is removed: the rule claims it,
+    /// so it is the pass's own file, and the stale copy would be injected into
+    /// a session the rule is not for.
     pub fn render_cards(&self, dst: &Path, session: &Session) -> Result<Vec<PathBuf>, CorpusError> {
         fs::create_dir_all(dst).map_err(|cause| {
             CorpusError::Write {
@@ -241,11 +283,10 @@ impl Corpus {
                 cause,
             }
         })?;
-
         let mut written = Vec::with_capacity(self.rules.len() + self.principles.len());
         for r in self.cards() {
             let path = dst.join(format!("{}.md", r.name));
-            if !session.admits(&r.meta) {
+            if !admits(session, &r.meta) {
                 match fs::remove_file(&path) {
                     Ok(()) => {},
                     Err(e) if e.kind() == io::ErrorKind::NotFound => {},
@@ -270,6 +311,11 @@ impl Corpus {
         Ok(written)
     }
 
+    /// The rules and principles `session` does not load.
+    pub fn withheld<'a>(&'a self, session: &'a Session) -> impl Iterator<Item = &'a Rule> {
+        self.cards().filter(move |r| !admits(session, &r.meta))
+    }
+
     /// The generated card of a rule, exactly as it is written to disk.
     ///
     /// One function for the writing and for [`Self::card_bytes`], so the size
@@ -284,11 +330,6 @@ impl Corpus {
     /// How many bytes a rule's card is in a session that loads it.
     pub fn card_bytes(&self, r: &Rule) -> Result<usize, CorpusError> {
         Ok(self.card_text(r)?.len())
-    }
-
-    /// The rules and principles the session does not load.
-    pub fn withheld<'a>(&'a self, session: &'a Session) -> impl Iterator<Item = &'a Rule> {
-        self.cards().filter(move |r| !session.admits(&r.meta))
     }
 
     /// Cards in `dst` that no authored rule or principle claims.

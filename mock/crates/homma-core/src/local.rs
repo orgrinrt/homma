@@ -53,6 +53,11 @@ pub struct Local {
     pub hooks:      Option<toml::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent:      Option<toml::Value>,
+    /// `[session]`, the clone's own `role`. Read by [`crate::layers`] the same
+    /// way as the two hooks tables, and carried here untyped for the same
+    /// reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session:    Option<toml::Value>,
     /// Where each value came from, set by [`Local::load`] when the file names a
     /// project and `None` for a file as written.
     #[serde(skip)]

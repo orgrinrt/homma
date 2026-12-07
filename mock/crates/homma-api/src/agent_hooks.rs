@@ -57,19 +57,98 @@ pub const AGENT_EVENTS: &[&str] = &[
 /// tool, and ignores on an event that has no tools to match.
 pub const EVERY_TOOL: &str = "*";
 
-/// One row: which tools it fires for, the script it runs, and the
-/// repositories it is narrowed to. Built through [`AgentHook::new`] and
-/// nowhere else, so a row running nothing, or running something outside the
-/// workspace, does not exist.
+/// Where a row is registered.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum HookPlace {
+    /// The local settings of the clone, through a wrapper narrowed by
+    /// `repos`.
+    #[default]
+    Project,
+    /// The user settings, with no wrapper, for a hook every session of the
+    /// seat runs whichever repository it opens in.
+    User,
+}
+
+impl HookPlace {
+    /// The place's word.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::User => "user",
+        }
+    }
+}
+
+/// The host's own fields of a handler a row of the user place carries onto
+/// its registration as they are.
+pub const HANDLER_FIELDS: &[&str] = &["async", "timeout", "asyncRewake", "rewakeSummary"];
+
+/// The value of one handler field, as the row wrote it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum HandlerValue {
+    /// A flag.
+    Flag(bool),
+    /// An integer.
+    Number(i64),
+    /// A text.
+    Text(String),
+}
+
+/// One row: where it is registered, which tools it fires for, the script it
+/// runs, and the repositories it is narrowed to, or the arguments and handler
+/// fields of a row of the user place. Built through [`AgentHook::new`] and
+/// [`AgentHook::user`] and nowhere else, so a row running nothing, or running
+/// something outside the workspace, does not exist.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct AgentHook {
+    place:   HookPlace,
     matcher: String,
     run:     String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     repos:   Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    args:    Vec<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    handler: BTreeMap<String, HandlerValue>,
 }
 
 impl AgentHook {
+    /// A row of the user place, or why it cannot be one: `run` as for
+    /// [`AgentHook::new`], `args` the arguments after it, and `handler` only
+    /// the host's own fields of a handler.
+    pub fn user(
+        matcher: impl Into<String>,
+        run: impl Into<String>,
+        args: Vec<String>,
+        handler: BTreeMap<String, HandlerValue>,
+    ) -> Result<Self, InvalidAgentHooks> {
+        if let Some(f) = handler
+            .keys()
+            .find(|f| !HANDLER_FIELDS.contains(&f.as_str()))
+        {
+            return Err(InvalidAgentHooks::HandlerField(f.clone()));
+        }
+        let mut row = Self::new(matcher, run, Vec::new())?;
+        row.place = HookPlace::User;
+        row.args = args;
+        row.handler = handler;
+        Ok(row)
+    }
+
     /// A row, or why it cannot be one.
     ///
     /// `run` is a path under the workspace and not a command line: the host
@@ -101,10 +180,41 @@ impl AgentHook {
         let matcher = matcher.into();
         let matcher = if matcher.trim().is_empty() { EVERY_TOOL.to_string() } else { matcher };
         Ok(Self {
+            place: HookPlace::Project,
             matcher,
             run,
             repos,
+            args: Vec::new(),
+            handler: BTreeMap::new(),
         })
+    }
+
+    /// Where the row is registered.
+    pub const fn place(&self) -> HookPlace {
+        self.place
+    }
+
+    /// The arguments after the script, on a row of the user place.
+    pub fn args(&self) -> &[String] {
+        &self.args
+    }
+
+    /// The command a row of the user place is registered with: its script
+    /// made absolute under the workspace root `root`, followed by its
+    /// arguments, each quoted for the shell.
+    pub fn command(&self, root: &Path) -> String {
+        let mut command = root.join(&self.run).display().to_string();
+        for a in &self.args {
+            command.push(' ');
+            command.push_str(&crate::hooks::quote(a));
+        }
+        command
+    }
+
+    /// The handler fields carried onto the registration, on a row of the user
+    /// place.
+    pub const fn handler(&self) -> &BTreeMap<String, HandlerValue> {
+        &self.handler
     }
 
     /// Which tools the row fires for.
@@ -128,16 +238,45 @@ impl AgentHook {
 #[serde(deny_unknown_fields)]
 struct Row {
     #[serde(default)]
+    place:   HookPlace,
+    #[serde(default)]
     matcher: String,
     run:     String,
-    #[serde(default)]
-    repos:   Vec<String>,
+    repos:   Option<Vec<String>>,
+    args:    Option<Vec<String>>,
+    handler: Option<BTreeMap<String, HandlerValue>>,
 }
 
 impl<'de> serde::Deserialize<'de> for AgentHook {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let row = Row::deserialize(d)?;
-        Self::new(row.matcher, row.run, row.repos).map_err(serde::de::Error::custom)
+        let made = match row.place {
+            HookPlace::Project => {
+                if row.args.is_some() {
+                    Err(InvalidAgentHooks::NotOnThePlace("args", HookPlace::Project))
+                } else if row.handler.is_some() {
+                    Err(InvalidAgentHooks::NotOnThePlace(
+                        "handler",
+                        HookPlace::Project,
+                    ))
+                } else {
+                    Self::new(row.matcher, row.run, row.repos.unwrap_or_default())
+                }
+            },
+            HookPlace::User => {
+                if row.repos.is_some() {
+                    Err(InvalidAgentHooks::NotOnThePlace("repos", HookPlace::User))
+                } else {
+                    Self::user(
+                        row.matcher,
+                        row.run,
+                        row.args.unwrap_or_default(),
+                        row.handler.unwrap_or_default(),
+                    )
+                }
+            },
+        };
+        made.map_err(serde::de::Error::custom)
     }
 }
 
@@ -213,6 +352,10 @@ pub enum InvalidAgentHooks {
     Escapes(String),
     /// A `repos` name that is blank or is a path rather than a name.
     Repo(String),
+    /// A field a row of that place does not take.
+    NotOnThePlace(&'static str, HookPlace),
+    /// A handler field the host does not have.
+    HandlerField(String),
 }
 
 impl fmt::Display for InvalidAgentHooks {
@@ -246,165 +389,24 @@ impl fmt::Display for InvalidAgentHooks {
                     "an agent hook row is narrowed to `{r}`, which is not a repository name"
                 )
             },
+            InvalidAgentHooks::NotOnThePlace(field, place) => {
+                write!(
+                    f,
+                    "an agent hook row of the {} place carries `{field}`, which a row of that \
+                     place does not take",
+                    place.as_str()
+                )
+            },
+            InvalidAgentHooks::HandlerField(field) => {
+                write!(
+                    f,
+                    "an agent hook row's handler carries `{field}`, which is no field of a \
+                     handler the host has; the fields are {}",
+                    HANDLER_FIELDS.join(", ")
+                )
+            },
         }
     }
 }
 
 impl std::error::Error for InvalidAgentHooks {}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(text: &str) -> Result<AgentTable, String> {
-        toml::from_str::<AgentTable>(text).map_err(|e| e.to_string())
-    }
-
-    #[test]
-    fn an_empty_table_declares_nothing() {
-        let t = parse("").unwrap();
-        assert!(t.hooks.is_empty());
-        assert_eq!(t.hooks.iter().count(), 0);
-    }
-
-    #[test]
-    fn a_row_carries_its_event_matcher_run_and_repos() {
-        let t = parse(
-            "[[hooks.PreToolUse]]\nmatcher = \"Bash\"\nrun = \"scripts/guard\"\nrepos = \
-             [\"engine\"]\n",
-        )
-        .unwrap();
-        let rows: Vec<_> = t.hooks.iter().collect();
-        assert_eq!(rows.len(), 1);
-        let (event, row) = rows[0];
-        assert_eq!(event, "PreToolUse");
-        assert_eq!(row.matcher(), "Bash");
-        assert_eq!(row.run(), "scripts/guard");
-        assert_eq!(row.repos(), &["engine".to_string()]);
-    }
-
-    #[test]
-    fn a_row_naming_no_matcher_fires_for_every_tool() {
-        let t = parse("[[hooks.Stop]]\nrun = \"scripts/at-the-end\"\n").unwrap();
-        let (_, row) = t.hooks.iter().next().unwrap();
-        assert_eq!(row.matcher(), EVERY_TOOL);
-        // the control: a named matcher is kept as written
-        let t = parse("[[hooks.Stop]]\nmatcher = \"Edit\"\nrun = \"x\"\n").unwrap();
-        assert_eq!(t.hooks.iter().next().unwrap().1.matcher(), "Edit");
-    }
-
-    #[test]
-    fn rows_keep_the_order_they_were_written_in_under_one_event() {
-        let t = parse(
-            "[[hooks.PreToolUse]]\nrun = \"b\"\n[[hooks.PreToolUse]]\nrun = \"a\"\n\
-             [[hooks.PostToolUse]]\nrun = \"c\"\n",
-        )
-        .unwrap();
-        let runs: Vec<(&str, &str)> = t.hooks.iter().map(|(e, r)| (e, r.run())).collect();
-        assert_eq!(runs, vec![
-            ("PostToolUse", "c"),
-            ("PreToolUse", "b"),
-            ("PreToolUse", "a")
-        ]);
-    }
-
-    #[test]
-    fn an_event_the_host_does_not_have_is_refused_and_named() {
-        let err = parse("[[hooks.pre-commit]]\nrun = \"x\"\n").unwrap_err();
-        assert!(err.contains("pre-commit"), "the event is named: {err}");
-        assert!(err.contains("PreToolUse"), "the events are listed: {err}");
-        // every event the host documents loads
-        for e in AGENT_EVENTS {
-            assert!(
-                parse(&format!("[[hooks.{e}]]\nrun = \"x\"\n")).is_ok(),
-                "{e}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_run_that_is_not_a_path_under_the_workspace_is_refused() {
-        for (run, why) in [
-            ("/usr/local/bin/guard", "not under the workspace"),
-            ("../elsewhere/guard", "not under the workspace"),
-            ("scripts/../../guard", "not under the workspace"),
-            ("guard --strict", "command line"),
-            ("", "nothing to run"),
-            ("   ", "nothing to run"),
-        ] {
-            let err = parse(&format!("[[hooks.PreToolUse]]\nrun = \"{run}\"\n")).unwrap_err();
-            assert!(
-                err.contains(why),
-                "`{run}` refused for the wrong reason: {err}"
-            );
-        }
-        // the control: a relative path inside the workspace, however deep
-        assert!(parse("[[hooks.PreToolUse]]\nrun = \".shared/scripts/x/guard\"\n").is_ok());
-        assert!(parse("[[hooks.PreToolUse]]\nrun = \"./guard\"\n").is_ok());
-    }
-
-    #[test]
-    fn a_repos_entry_that_is_not_a_name_is_refused() {
-        for bad in ["", "a/b", "two words"] {
-            let err = parse(&format!(
-                "[[hooks.PreToolUse]]\nrun = \"x\"\nrepos = [\"{bad}\"]\n"
-            ))
-            .unwrap_err();
-            assert!(err.contains("not a repository name"), "`{bad}`: {err}");
-        }
-        assert!(parse("[[hooks.PreToolUse]]\nrun = \"x\"\nrepos = [\"a-b_c\"]\n").is_ok());
-    }
-
-    #[test]
-    fn a_field_the_row_does_not_have_is_refused() {
-        let err = parse("[[hooks.PreToolUse]]\nrun = \"x\"\nwhen = \"always\"\n").unwrap_err();
-        assert!(err.contains("when"), "{err}");
-        // and so is one on the table above it
-        let err = parse("rules = []\n").unwrap_err();
-        assert!(err.contains("rules"), "{err}");
-    }
-
-    #[test]
-    fn a_row_is_built_through_new_or_not_at_all() {
-        assert_eq!(
-            AgentHook::new("Bash", "", vec![]).unwrap_err(),
-            InvalidAgentHooks::Empty
-        );
-        let row = AgentHook::new("", "x", vec![]).unwrap();
-        assert_eq!(row.matcher(), EVERY_TOOL);
-    }
-}
-
-#[cfg(test)]
-mod layer_tests {
-    use super::*;
-
-    fn parse(text: &str) -> AgentHooks {
-        toml::from_str::<AgentTable>(text).unwrap().hooks
-    }
-
-    #[test]
-    fn a_layers_rows_follow_the_bases_for_each_event_and_replace_none() {
-        let mut base =
-            parse("[[hooks.PreToolUse]]\nrun = \"base\"\n[[hooks.Stop]]\nrun = \"stop\"\n");
-        let local = parse(
-            "[[hooks.PreToolUse]]\nrun = \"local\"\n[[hooks.SessionStart]]\nrun = \"start\"\n",
-        );
-        base.append(&local);
-        let rows: Vec<(&str, &str)> = base.iter().map(|(e, r)| (e, r.run())).collect();
-        assert_eq!(rows, vec![
-            ("PreToolUse", "base"),
-            ("PreToolUse", "local"),
-            ("SessionStart", "start"),
-            ("Stop", "stop"),
-        ]);
-    }
-
-    #[test]
-    fn an_empty_layer_changes_nothing() {
-        let mut base = parse("[[hooks.Stop]]\nrun = \"stop\"\n");
-        let before = base.clone();
-        base.append(&AgentHooks::default());
-        assert_eq!(base, before);
-    }
-}

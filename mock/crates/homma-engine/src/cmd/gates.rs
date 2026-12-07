@@ -38,7 +38,7 @@ use anyhow::{Context, Result};
 use crate::cmd::aggregate::HookEntry;
 
 /// File name for the generated workspace gate script.
-const GATE_SCRIPT_NAME: &str = "_workspace--mockspace-gate.sh";
+pub(crate) const GATE_SCRIPT_NAME: &str = "_workspace--mockspace-gate.sh";
 
 /// Generate the workspace mockspace gate script and return the
 /// `settings.local.json` entry registering it.
@@ -104,15 +104,6 @@ pub(crate) fn install_workspace_gate(
         matcher: "Bash".to_string(),
         command: format!("\"${{CLAUDE_PROJECT_DIR}}\"/.claude/hooks/{GATE_SCRIPT_NAME}"),
     })
-}
-
-/// True if a single hook command string points at the workspace-gate
-/// script. Used by `merge_settings` when filtering hooks individually
-/// within a multi-hook entry. Identification is by command-path
-/// basename so absolute and relative path forms both match cleanly
-/// across regens.
-pub(crate) fn is_workspace_gate_command(cmd: &str) -> bool {
-    cmd.rsplit('/').next().unwrap_or(cmd) == GATE_SCRIPT_NAME
 }
 
 /// Render the gate script body with the workspace's member-repo list

@@ -19,8 +19,10 @@ pub mod modes;
 pub mod provision;
 pub mod remote;
 pub mod rules;
+pub mod seats;
 pub mod skills;
 pub mod surface;
+pub mod surface_keys;
 pub mod workspace;
 mod yaml;
 

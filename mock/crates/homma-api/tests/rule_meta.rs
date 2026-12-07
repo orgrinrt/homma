@@ -384,42 +384,11 @@ fn with(extra: &str) -> String {
 }
 
 #[test]
-fn roles_and_where_are_read() {
-    use homma_api::session::{Place, SessionRole};
-
-    let p = rule::parse(&with("roles: [coordinator, helper]\nwhere: cloud")).unwrap();
-    assert_eq!(p.meta.roles, vec![
-        SessionRole::Coordinator,
-        SessionRole::Helper
-    ]);
-    assert_eq!(p.meta.place, Some(Place::Cloud));
-
-    let p = rule::parse(&with("roles: [helper]\nwhere: local")).unwrap();
-    assert_eq!(p.meta.roles, vec![SessionRole::Helper]);
-    assert_eq!(p.meta.place, Some(Place::Local));
-}
-
-#[test]
 fn absent_roles_and_where_bind_every_session() {
     // The control: a rule that says neither binds everywhere, so a card nobody
     // tagged is still written for every session.
     let p = rule::parse(&sound()).unwrap();
-    assert!(p.meta.roles.is_empty());
     assert_eq!(p.meta.place, None);
-}
-
-#[test]
-fn a_word_that_is_neither_role_is_refused_naming_the_key_and_the_word() {
-    match rule::parse(&with("roles: [coordinator, helpr]")).unwrap_err() {
-        MetaError::BadValue {
-            key,
-            reason,
-        } => {
-            assert_eq!(key, "roles");
-            assert!(reason.contains("helpr"), "the word is named: {reason}");
-        },
-        other => panic!("wrong refusal: {other:?}"),
-    }
 }
 
 #[test]
@@ -447,6 +416,57 @@ fn a_duplicated_where_is_refused() {
     }
 }
 
+/// The names a rule's `roles` read, as text.
+fn roles(extra: &str) -> Vec<String> {
+    rule::parse(&with(extra))
+        .unwrap()
+        .meta
+        .roles
+        .iter()
+        .map(|r| r.as_str().to_string())
+        .collect()
+}
+
+#[test]
+fn roles_are_read_as_role_names_of_any_role_row() {
+    assert_eq!(roles("roles: [coordinator, helper]"), [
+        "coordinator",
+        "helper"
+    ]);
+    // Not two words: any name of the standard is read, whether a row answers
+    // it is asked where the rows are read.
+    assert_eq!(roles("roles: [reviewer, seat_two]"), [
+        "reviewer", "seat_two"
+    ]);
+}
+
+#[test]
+fn absent_or_empty_roles_list_no_role() {
+    assert!(rule::parse(&sound()).unwrap().meta.roles.is_empty());
+    assert!(roles("roles: []").is_empty());
+}
+
+#[test]
+fn a_role_named_twice_is_read_as_listed() {
+    assert_eq!(roles("roles: [helper, helper]"), ["helper", "helper"]);
+}
+
+#[test]
+fn a_role_that_is_no_name_is_refused_naming_the_key_and_the_word() {
+    for bad in ["2nd", "a/b"] {
+        match rule::parse(&with(&format!("roles: [helper, {bad}]"))).unwrap_err() {
+            MetaError::BadValue {
+                key,
+                reason,
+            } => {
+                assert_eq!(key, "roles");
+                assert!(reason.contains(bad), "the word is named: {reason}");
+            },
+            other => panic!("wrong refusal: {other:?}"),
+        }
+    }
+}
+
 #[test]
 fn a_duplicated_roles_key_is_refused() {
     match rule::parse(&with("roles: [helper]\nroles: [coordinator]")).unwrap_err() {
@@ -456,20 +476,4 @@ fn a_duplicated_roles_key_is_refused() {
         } => assert_eq!(key, "roles"),
         other => panic!("wrong refusal: {other:?}"),
     }
-}
-
-#[test]
-fn an_empty_roles_list_is_read_as_listing_no_role() {
-    // An empty list parses to no roles; `admits` reads that as every role
-    // (see the session table), never as a rule for no one.
-    let p = rule::parse(&with("roles: []")).unwrap();
-    assert!(p.meta.roles.is_empty());
-}
-
-#[test]
-fn a_role_named_twice_is_read_as_listed() {
-    use homma_api::session::SessionRole;
-
-    let p = rule::parse(&with("roles: [helper, helper]")).unwrap();
-    assert_eq!(p.meta.roles, vec![SessionRole::Helper, SessionRole::Helper]);
 }

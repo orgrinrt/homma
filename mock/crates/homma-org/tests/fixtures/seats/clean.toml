@@ -1,0 +1,20 @@
+[[seat]]
+id = "coord"
+description = "One class with a facet, one with none."
+classes = ["lead", "plain"]
+
+[[seat]]
+id = "pair"
+description = "Two facets, answered."
+classes = ["lead", "reviewer"]
+agent = "lead"
+
+[[role]]
+id = "coordinator"
+description = "Starts on the seat `coord`."
+seat = "coord"
+
+[[role]]
+id = "review"
+description = "Forms a seat of its classes."
+classes = ["reviewer", "plain"]

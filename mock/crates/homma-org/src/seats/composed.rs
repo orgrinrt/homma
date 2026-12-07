@@ -1,0 +1,154 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The composed seat: what a seat's classes add up to, made by the check alone.
+//!
+//! **Its constructor is not public**, and it has no `Default`, no `Deserialize`
+//! and no `From` of anything, since each would be a second constructor no check
+//! ran for. Everything generated from a seat takes one, so nothing is generated
+//! from a seat that did not pass. It serialises, for the binding record.
+
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+
+use super::compose::{Given, Items};
+use super::rows::ClassList;
+use crate::surface_keys::{ListShape, RowId, SurfaceValue};
+
+/// Which seat a composed seat is: a seat row's, or one formed from a role's
+/// classes, which has no row of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SeatOf {
+    /// The seat row of this id.
+    Seat(String),
+    /// Formed from the classes the role of this id names.
+    Formed(String),
+}
+
+/// What a seat's classes add up to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ComposedSeat {
+    of:         SeatOf,
+    classes:    ClassList,
+    identity:   Option<String>,
+    agent:      Option<Given<String>>,
+    dispatches: Items<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    values:     BTreeMap<String, Given<SurfaceValue>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    lists:      Vec<ComposedList>,
+}
+
+/// One guarded key of a seat's composed guarded lists: how it is spelled, the
+/// items given and the items written as denied, each with the classes that
+/// gave it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ComposedList {
+    /// The guarded key's levels.
+    pub key:     Vec<String>,
+    /// How its items are spelled.
+    pub shape:   ListShape,
+    /// The items given.
+    pub allowed: BTreeMap<String, Vec<String>>,
+    /// The items written as denied.
+    pub denied:  BTreeMap<String, Vec<String>>,
+}
+
+impl ComposedSeat {
+    /// The seat as the check composes it. Not public: the check is the only
+    /// maker.
+    pub(crate) const fn new(
+        of: SeatOf,
+        classes: ClassList,
+        identity: Option<String>,
+        agent: Option<Given<String>>,
+        dispatches: Items<String>,
+        values: BTreeMap<String, Given<SurfaceValue>>,
+    ) -> Self {
+        Self {
+            of,
+            classes,
+            identity,
+            agent,
+            dispatches,
+            values,
+            lists: Vec::new(),
+        }
+    }
+
+    /// The same seat with its composed guarded lists. Not public, as `new`.
+    pub(crate) fn with_lists(mut self, lists: Vec<ComposedList>) -> Self {
+        self.lists = lists;
+        self
+    }
+
+    /// Its guarded lists, composed, one guarded key an entry, sorted by key.
+    pub fn lists(&self) -> &[ComposedList] {
+        &self.lists
+    }
+
+    /// Whether its guarded lists spell the same lines as `other`'s: each
+    /// guarded key, how its items are spelled, and the items given and
+    /// denied, whichever classes gave them.
+    pub fn allows_as(&self, other: &Self) -> bool {
+        fn spelled(
+            seat: &ComposedSeat,
+        ) -> Vec<(&[String], &ListShape, Vec<&String>, Vec<&String>)> {
+            seat.lists
+                .iter()
+                .map(|l| {
+                    (
+                        l.key.as_slice(),
+                        &l.shape,
+                        l.allowed.keys().collect(),
+                        l.denied.keys().collect(),
+                    )
+                })
+                .collect()
+        }
+        spelled(self) == spelled(other)
+    }
+
+    /// The id of the row it is of: the seat row's, or the role's that forms
+    /// it.
+    pub fn row_id(&self) -> RowId {
+        match &self.of {
+            SeatOf::Seat(id) | SeatOf::Formed(id) => RowId::read(id.clone()),
+        }
+    }
+
+    /// The surface values its classes give, by the id of the key row, each
+    /// with the classes that gave it and whether an answer decided it.
+    pub const fn values(&self) -> &BTreeMap<String, Given<SurfaceValue>> {
+        &self.values
+    }
+
+    /// Which seat this is.
+    pub const fn of(&self) -> &SeatOf {
+        &self.of
+    }
+
+    /// The classes it was composed from, never empty.
+    pub const fn classes(&self) -> &ClassList {
+        &self.classes
+    }
+
+    /// The handle of the identity its sessions work under, where it has one.
+    pub fn identity(&self) -> Option<&str> {
+        self.identity.as_deref()
+    }
+
+    /// The agent facet its main thread runs, where a class gives one.
+    pub const fn agent(&self) -> Option<&Given<String>> {
+        self.agent.as_ref()
+    }
+
+    /// The classes it may dispatch.
+    pub const fn dispatches(&self) -> &Items<String> {
+        &self.dispatches
+    }
+}

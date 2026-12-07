@@ -11,6 +11,7 @@ use anyhow::{Result, anyhow};
 use homma_api::AbsPath;
 use homma_core::RepoConfig;
 use homma_core::config::Config;
+use homma_core::release::sh;
 
 pub(crate) mod bounded;
 
@@ -225,13 +226,15 @@ pub(crate) fn out_of_scope_clone(cfg: &Config, dir: &Path) -> Option<PathBuf> {
 /// working directory; the clone it hangs off is the parent of the common git directory. This
 /// holds for a plain clone too, whose common directory is its own `.git`.
 pub(crate) fn clone_of(dir: &Path) -> Option<PathBuf> {
-    let common = std::process::Command::new("git")
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .current_dir(dir)
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))?;
+    let common = homma_core::release::git::named(
+        dir,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        &[],
+        None,
+    )
+    .ok()
+    .filter(sh::Output::ok)
+    .map(|o| PathBuf::from(o.stdout.trim()))?;
     let clone = common.parent()?;
     Some(clone.canonicalize().unwrap_or_else(|_| clone.to_path_buf()))
 }
@@ -298,35 +301,26 @@ pub(crate) fn branches_for<'a>(cfg: &'a Config, root: &Path) -> (&'a str, &'a st
     if here || there { (working, public) } else { (public, public) }
 }
 
-/// The question for the git directory of `root`, asked with `GIT_DIR` and
-/// `GIT_WORK_TREE` removed, since a caller's would answer for another
-/// repository, and in the C locale, so [`no_repository`] reads its answer in
-/// any language.
-pub(crate) fn git_dir_query(root: &Path) -> std::process::Command {
-    let mut git = std::process::Command::new("git");
-    git.env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env("LC_ALL", "C")
-        .arg("-C")
-        .arg(root)
-        .args(["rev-parse", "--absolute-git-dir"]);
-    git
-}
-
 /// `homma/<name>` under the git directory of the repository at `root`, where a
-/// verb keeps what belongs to the clone and is never tracked.
+/// verb keeps what belongs to the clone and is never tracked. The git directory
+/// is asked through homma's reader of git, so a caller's variables never answer
+/// for another repository, and in the C locale, so [`no_repository`] reads its
+/// answer in any language.
 ///
 /// # Errors
 /// Git's words where `root` is not in a repository.
 pub(crate) fn homma_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
-    let out = git_dir_query(root)
-        .output()
-        .map_err(|e| format!("git did not start: {e}"))?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    let out = homma_core::release::git::named(
+        root,
+        &["rev-parse", "--absolute-git-dir"],
+        &[("LC_ALL", "C")],
+        None,
+    )
+    .map_err(|e| format!("git did not start: {e}"))?;
+    if !out.ok() {
+        return Err(out.stderr.trim().to_string());
     }
-    let git = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    Ok(Path::new(&git).join("homma").join(name))
+    Ok(Path::new(out.stdout.trim()).join("homma").join(name))
 }
 
 /// Whether `why`, what [`homma_dir`] refused with, is git saying the root is in
@@ -337,3 +331,7 @@ pub(crate) fn homma_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
 pub(crate) fn no_repository(why: &str) -> bool {
     why.contains("not a git repository (or any")
 }
+
+#[cfg(test)]
+#[path = "util_git_tests.rs"]
+mod git_tests;

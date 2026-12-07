@@ -1,0 +1,27 @@
+content_repo = "git@example.invalid:someone/content.git"
+
+[workspace]
+name = "surface-ws"
+path = "."
+
+[forges.github]
+kind = "github"
+base_url = "https://github.com"
+api_url = "https://api.github.com"
+
+[session]
+role = "builder"
+
+[surface]
+lists = { base = "lists/base.json", building = "lists/building.json" }
+
+[[agent.hooks.SessionStart]]
+place = "user"
+run = "scripts/greet"
+args = ["--quiet", "it's here"]
+handler = { timeout = 30 }
+
+[[agent.hooks.PreToolUse]]
+place = "user"
+matcher = "Bash"
+run = "scripts/watch"

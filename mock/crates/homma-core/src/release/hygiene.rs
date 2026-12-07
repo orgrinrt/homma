@@ -14,7 +14,7 @@ use homma_api::{CheckSeverity, Finding, Version};
 use super::check::{Published, tag_version};
 use super::git::{self, GitError};
 use super::held::Held;
-use super::{history, sequence, sh};
+use super::{history, sequence};
 
 /// What the rows read beyond the tree itself.
 pub struct Seen<'a> {
@@ -42,7 +42,7 @@ pub struct Seen<'a> {
 /// A git call's trimmed stdout, or `None` where git exits non-zero, which a
 /// read like `config --get` uses to say "unset".
 fn maybe(root: &Path, args: &[&str]) -> Result<Option<String>, GitError> {
-    let out = sh::run(root, "git", args)?;
+    let out = git::named(root, args, &[], None)?;
     Ok(out.ok().then(|| out.stdout.trim().to_string()))
 }
 

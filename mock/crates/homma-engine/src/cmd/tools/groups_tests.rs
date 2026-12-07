@@ -38,7 +38,7 @@ fn the_root_is_the_manifests_directory_made_absolute() {
 
 /// The groups the design names. A command that gains verbs is a group the moment it does, and this list
 /// is what says so out loud: the design's paragraph on the built-ins and this must agree.
-const THE_DESIGNS_GROUPS: [&str; 14] = [
+const THE_DESIGNS_GROUPS: [&str; 16] = [
     "org",
     "repo",
     "forge",
@@ -48,6 +48,8 @@ const THE_DESIGNS_GROUPS: [&str; 14] = [
     "rules",
     "skills",
     "agents",
+    "seat",
+    "surface",
     "release",
     "milestone",
     "hook",
@@ -96,6 +98,7 @@ fn a_group_s_own_verb_and_a_leaf_command_stay_the_built_ins() {
     for argv in [
         vec!["homma", "rules", "about", "x"],
         vec!["homma", "rules", "render"],
+        vec!["homma", "agents", "render"],
         vec!["homma", "repo", "config", "check"],
         vec!["homma", "status"],
         vec!["homma", "tools", "check"],

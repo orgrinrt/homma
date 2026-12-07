@@ -30,6 +30,8 @@ use std::{fs, io};
 use mockspace_template::template::TemplateEnv;
 use serde::Serialize;
 
+use crate::seats::Rows;
+
 /// Suffix of an authored persona.
 const SUFFIX: &str = ".md.tmpl";
 /// Suffix of a generated one.
@@ -46,6 +48,21 @@ pub struct Persona {
     pub path:        PathBuf,
     /// The template, as read.
     source:          String,
+}
+
+/// What generating the agent files by class did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Rendered {
+    /// The files written, one a class with an agent facet.
+    pub written: Vec<PathBuf>,
+    /// The templates no class names, reported and not written.
+    pub unnamed: Vec<String>,
+}
+
+/// What a persona's template renders against.
+#[derive(Debug, Serialize)]
+struct Ctx<'a> {
+    name: &'a str,
 }
 
 /// Everything under one `.shared/agents/` directory.
@@ -94,6 +111,16 @@ pub enum AgentsError {
     Write {
         path:  PathBuf,
         cause: io::Error,
+    },
+    /// Two or more classes name one template, and each would own its file.
+    Shared {
+        template: String,
+        classes:  Vec<String>,
+    },
+    /// A class names a template that is not authored.
+    NoTemplate {
+        class:    String,
+        template: String,
     },
 }
 
@@ -156,17 +183,33 @@ impl std::fmt::Display for AgentsError {
                 path,
                 cause,
             } => write!(f, "{}: {cause}", path.display()),
+            Self::Shared {
+                template,
+                classes,
+            } => {
+                let named: Vec<String> = classes.iter().map(|c| format!("`{c}`")).collect();
+                write!(
+                    f,
+                    "the classes {} all name the template `{template}`, and each would own its \
+                     one file",
+                    named.join(" and ")
+                )
+            },
+            Self::NoTemplate {
+                class,
+                template,
+            } => {
+                write!(
+                    f,
+                    "the class `{class}` names the template `{template}`, and no persona of that \
+                     name is authored"
+                )
+            },
         }
     }
 }
 
 impl std::error::Error for AgentsError {}
-
-/// What a persona's template renders against.
-#[derive(Debug, Serialize)]
-struct Ctx<'a> {
-    name: &'a str,
-}
 
 impl Personas {
     /// Read every persona under `dir`.
@@ -223,14 +266,34 @@ impl Personas {
         })
     }
 
-    /// Render every persona into `dst`, returning the files written.
+    /// Generate one agent file a class with an agent facet into `dst`, from
+    /// the template the class names, and report every template no class
+    /// names without writing it.
     ///
-    /// Every template is rendered before anything is written, so one that
-    /// does not render leaves the generated directory as it was rather than
-    /// half rewritten.
-    pub fn render(&self, dst: &Path) -> Result<Vec<PathBuf>, AgentsError> {
-        let mut rendered = Vec::with_capacity(self.personas.len());
-        for p in &self.personas {
+    /// Two classes naming one template are refused, and so is a class naming
+    /// a template that is not authored. Every file is rendered before any is
+    /// written, so a refusal leaves `dst` as it was.
+    pub fn render(&self, rows: &Rows, dst: &Path) -> Result<Rendered, AgentsError> {
+        let mut named: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for class in rows.classes().values() {
+            if let Some(t) = &class.agent {
+                named.entry(t).or_default().push(class.id.clone());
+            }
+        }
+        let mut rendered = Vec::new();
+        for (template, classes) in &named {
+            if classes.len() > 1 {
+                return Err(AgentsError::Shared {
+                    template: (*template).to_string(),
+                    classes:  classes.clone(),
+                });
+            }
+            let Some(p) = self.personas.iter().find(|p| p.name == *template) else {
+                return Err(AgentsError::NoTemplate {
+                    class:    classes[0].clone(),
+                    template: (*template).to_string(),
+                });
+            };
             // A fresh environment per render, so a template cannot resolve a
             // name another persona happened to define.
             let out = TemplateEnv::new()
@@ -245,14 +308,24 @@ impl Personas {
                 })?;
             rendered.push((dst.join(format!("{}{GENERATED_SUFFIX}", p.name)), out));
         }
-
+        let mut done = Rendered {
+            written: Vec::with_capacity(rendered.len()),
+            unnamed: self
+                .personas
+                .iter()
+                .filter(|p| !named.contains_key(p.name.as_str()))
+                .map(|p| p.name.clone())
+                .collect(),
+        };
+        if rendered.is_empty() {
+            return Ok(done);
+        }
         fs::create_dir_all(dst).map_err(|cause| {
             AgentsError::Write {
                 path: dst.to_path_buf(),
                 cause,
             }
         })?;
-        let mut written = Vec::with_capacity(rendered.len());
         for (target, out) in rendered {
             // One trailing newline, whatever the template ended on.
             fs::write(&target, format!("{}\n", out.trim_end())).map_err(|cause| {
@@ -261,17 +334,18 @@ impl Personas {
                     cause,
                 }
             })?;
-            written.push(target);
+            done.written.push(target);
         }
-        Ok(written)
+        Ok(done)
     }
 
-    /// Generated personas in `dst` that no authored one claims.
+    /// Generated personas in `dst` that no class of `rows` names, or whose
+    /// template is gone: what the generation would not write now.
     ///
     /// Reported and never removed: on disk one is the same as a file somebody
     /// put there, and a persona left in the directory is offered to every
     /// session until somebody says so.
-    pub fn unclaimed(&self, dst: &Path) -> Result<Vec<String>, AgentsError> {
+    pub fn unclaimed(&self, rows: &Rows, dst: &Path) -> Result<Vec<String>, AgentsError> {
         if !dst.is_dir() {
             return Ok(Vec::new());
         }
@@ -294,7 +368,11 @@ impl Personas {
             else {
                 continue;
             };
-            if !self.personas.iter().any(|p| p.name == name) {
+            let named = rows
+                .classes()
+                .values()
+                .any(|c| c.agent.as_deref() == Some(name));
+            if !named || !self.personas.iter().any(|p| p.name == name) {
                 stray.push(name.to_string());
             }
         }

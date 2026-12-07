@@ -8,7 +8,7 @@ use std::io::Write as _;
 
 use super::*;
 use crate::cmd::aggregate::tests::test_root;
-use crate::cmd::declared::{install_declared, is_declared_command};
+use crate::cmd::declared::install_declared;
 
 fn install(ws: &Path, rows: &str) -> crate::cmd::declared::Declared {
     let table: AgentTable = toml::from_str(rows).unwrap();
@@ -39,7 +39,6 @@ fn one_wrapper_per_event_the_rows_name_with_their_tools_joined() {
         ("PreToolUse", "Bash|Grep|AskUserQuestion"),
         ("Stop", "*")
     ]);
-    assert!(d.entries.iter().all(|e| is_declared_command(&e.command)));
     let text =
         std::fs::read_to_string(ws.path().join(".claude/hooks/_nudges--PreToolUse.sh")).unwrap();
     assert!(

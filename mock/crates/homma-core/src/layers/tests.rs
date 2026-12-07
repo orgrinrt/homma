@@ -33,7 +33,8 @@ fn a_hook_declared_only_in_an_overlay_reaches_the_table() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -68,7 +69,8 @@ fn overlays_append_in_the_order_the_list_gives() {
             d.path(),
             &layers(&["homma.b.toml", "homma.a.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -80,7 +82,8 @@ fn overlays_append_in_the_order_the_list_gives() {
             d.path(),
             &layers(&["homma.a.toml", "homma.b.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -97,7 +100,8 @@ fn a_named_overlay_that_is_absent_is_skipped() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -187,7 +191,8 @@ fn the_survey_names_what_is_read_what_is_absent_and_what_is_never_read() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -207,103 +212,7 @@ fn the_clones_own_file_is_unlisted_and_never_a_stray() {
     assert_eq!(s.read, vec!["homma.local.toml"]);
 }
 
-mod through_the_config {
-    use super::*;
-    use crate::Config;
-
-    const MANIFEST: &str = "[workspace]\nname = \"w\"\n";
-
-    fn load(dir: &Path) -> Config {
-        Config::from_path(&dir.join("homma.toml")).unwrap()
-    }
-
-    #[test]
-    fn a_loaded_config_carries_the_merged_tables() {
-        let d = tempfile::tempdir().unwrap();
-        write(
-            d.path(),
-            "homma.toml",
-            &format!(
-                "{MANIFEST}[[hooks.pre-commit]]\nrun = \"base\"\n[[agent.hooks.Stop]]\nrun = \"scripts/base-stop\"\n"
-            ),
-        );
-        write(
-            d.path(),
-            "homma.local.toml",
-            "[instance]\nwork = \"x\"\n[[hooks.pre-commit]]\nrun = \"local\"\n[[agent.hooks.Stop]]\nrun = \"scripts/local-stop\"\n",
-        );
-        let cfg = load(d.path());
-        assert_eq!(runs(&cfg.hooks, "pre-commit"), vec!["base", "local"]);
-        let stops: Vec<&str> = cfg.agent.hooks.iter().map(|(_, r)| r.run()).collect();
-        assert_eq!(stops, vec!["scripts/base-stop", "scripts/local-stop"]);
-    }
-
-    #[test]
-    fn the_default_list_is_the_clones_own_file_alone() {
-        let d = tempfile::tempdir().unwrap();
-        write(d.path(), "homma.toml", MANIFEST);
-        write(
-            d.path(),
-            "homma.team.toml",
-            "[[hooks.pre-commit]]\nrun = \"team\"\n",
-        );
-        let cfg = load(d.path());
-        assert!(
-            cfg.hooks.entries("pre-commit").is_empty(),
-            "a file nobody named is not read, however it is spelled"
-        );
-        write(
-            d.path(),
-            "homma.toml",
-            &format!("layers = [\"homma.team.toml\"]\n{MANIFEST}"),
-        );
-        let cfg = load(d.path());
-        assert_eq!(runs(&cfg.hooks, "pre-commit"), vec!["team"]);
-    }
-
-    #[test]
-    fn a_broken_overlay_is_carried_on_the_config_naming_the_file_and_the_others_still_apply() {
-        let d = tempfile::tempdir().unwrap();
-        write(
-            d.path(),
-            "homma.toml",
-            &format!("layers = [\"homma.a.toml\", \"homma.b.toml\"]\n{MANIFEST}"),
-        );
-        write(d.path(), "homma.a.toml", "[[hooks.pre-commit]]\nrun = \n");
-        write(
-            d.path(),
-            "homma.b.toml",
-            "[[hooks.pre-commit]]\nrun = \"b\"\n",
-        );
-        let cfg = load(d.path());
-        assert_eq!(cfg.layer_errors.len(), 1, "{:?}", cfg.layer_errors);
-        assert!(
-            cfg.layer_errors[0].contains("homma.a.toml"),
-            "{:?}",
-            cfg.layer_errors
-        );
-        assert!(
-            cfg.layer_errors[0].contains("line 2"),
-            "the cause reaches the config: {:?}",
-            cfg.layer_errors
-        );
-        assert_eq!(runs(&cfg.hooks, "pre-commit"), vec!["b"]);
-        // and a clean load carries none, which is the control
-        write(
-            d.path(),
-            "homma.a.toml",
-            "[[hooks.pre-commit]]\nrun = \"a\"\n",
-        );
-        assert!(load(d.path()).layer_errors.is_empty());
-    }
-
-    #[test]
-    fn a_layer_name_that_is_a_path_is_refused_when_the_manifest_loads() {
-        let err =
-            Config::parse(&format!("layers = [\"../homma.x.toml\"]\n{MANIFEST}")).unwrap_err();
-        assert!(err.to_string().contains("does not parse"), "{err}");
-    }
-}
+mod through_the_config;
 
 #[test]
 fn a_clones_own_hook_list_replaces_the_projects_for_that_event() {
@@ -326,7 +235,8 @@ fn a_clones_own_hook_list_replaces_the_projects_for_that_event() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -351,6 +261,7 @@ fn a_project_the_store_lacks_fails_the_layer_naming_it() {
         &layers(&["homma.local.toml"]),
         &mut hooks,
         &mut agent,
+        &mut SessionConfig::default(),
     );
     assert_eq!(failed.len(), 1);
     assert!(
@@ -381,7 +292,8 @@ fn a_hook_declared_only_in_the_stored_config_reaches_a_clone_that_names_it() {
             d.path(),
             &layers(&["homma.local.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );
@@ -408,6 +320,7 @@ fn an_overlays_nudges_come_after_the_ones_read_before_it() {
         &layers(&["homma.a.toml", "homma.b.toml"]),
         &mut hooks,
         &mut agent,
+        &mut SessionConfig::default(),
     );
     assert!(failed.is_empty(), "{failed:?}");
     assert_eq!(names(&agent), ["base", "from-a", "from-b"]);
@@ -432,6 +345,7 @@ fn an_overlay_reusing_a_nudge_name_is_refused_whole_and_the_others_still_apply()
         &layers(&["homma.a.toml", "homma.b.toml"]),
         &mut hooks,
         &mut agent,
+        &mut SessionConfig::default(),
     );
     assert_eq!(failed.len(), 1, "{failed:?}");
     let said = failed[0].report();
@@ -460,7 +374,8 @@ fn an_overlay_reusing_a_nudge_name_is_refused_whole_and_the_others_still_apply()
             d.path(),
             &layers(&["homma.a.toml", "homma.b.toml"]),
             &mut hooks,
-            &mut agent
+            &mut agent,
+            &mut SessionConfig::default()
         )
         .is_empty()
     );

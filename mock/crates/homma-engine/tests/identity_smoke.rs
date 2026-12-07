@@ -180,6 +180,16 @@ fn a_persona_of_an_identitys_name_is_refused() {
         ));
 }
 
+/// A class row whose agent facet is the persona `reviewer`.
+fn reviewer_class(root: &Path) {
+    fs::create_dir_all(root.join("registry")).unwrap();
+    fs::write(
+        root.join("registry/classes.toml"),
+        "[[seat_class]]\nid = \"reviewer\"\ndescription = \"Reads a diff.\"\nagent = \"reviewer\"\n",
+    )
+    .unwrap();
+}
+
 #[test]
 fn an_identitys_definition_is_not_reported_as_stray_by_the_agents_pass() {
     let (dir, cfg) = workspace();
@@ -191,6 +201,7 @@ fn an_identitys_definition_is_not_reported_as_stray_by_the_agents_pass() {
         "---\nname: reviewer\ndescription: A reviewer.\n---\n\nBody.\n",
     )
     .unwrap();
+    reviewer_class(dir.path());
     support::bin()
         .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
         .assert()
@@ -212,6 +223,7 @@ fn an_unrelated_broken_character_does_not_stop_the_agents_pass() {
         "---\nname: reviewer\ndescription: A reviewer.\n---\n\nBody.\n",
     )
     .unwrap();
+    reviewer_class(dir.path());
     support::bin()
         .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
         .assert()

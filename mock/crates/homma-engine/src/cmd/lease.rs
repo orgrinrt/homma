@@ -13,7 +13,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use homma_api::{Identity, Workspace};
-use homma_core::release::{git, sh};
+use homma_core::release::git;
 use homma_core::swap::{Swapped, swap_file};
 use homma_org::catalogue::{is_agent, resolve};
 use homma_org::lease::{Ask, Lease, Outcome, decide};
@@ -53,7 +53,12 @@ pub fn read(root: &Path, ws: &Workspace, handle: &str) -> Result<(Option<Lease>,
     let tip = git::fetch_branch(root, &ws.lease.remote, &ws.lease.branch)
         .with_context(|| format!("fetching `{}` from `{}`", ws.lease.branch, ws.lease.remote))?;
     let path = record_path(ws, handle);
-    let listed = sh::run(root, "git", &["ls-tree", "--name-only", &tip, "--", &path])?;
+    let listed = git::named(
+        root,
+        &["ls-tree", "--name-only", &tip, "--", &path],
+        &[],
+        None,
+    )?;
     anyhow::ensure!(
         listed.ok(),
         "listing `{path}` at {tip}: {}",

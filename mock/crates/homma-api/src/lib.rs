@@ -12,6 +12,7 @@
 pub mod agent_hooks;
 pub mod agent_nudges;
 pub mod catalogue;
+pub mod composition;
 pub mod config;
 pub mod contained;
 pub mod denied;
@@ -31,10 +32,20 @@ pub mod release;
 pub mod rule;
 pub mod session;
 pub mod skill;
+pub mod surface_keys;
 pub mod version;
 pub mod workspace_name;
 
-pub use agent_hooks::{AGENT_EVENTS, AgentHook, AgentHooks, AgentTable, InvalidAgentHooks};
+pub use agent_hooks::{
+    AGENT_EVENTS,
+    AgentHook,
+    AgentHooks,
+    AgentTable,
+    HANDLER_FIELDS,
+    HandlerValue,
+    HookPlace,
+    InvalidAgentHooks,
+};
 pub use agent_nudges::{
     Fault,
     InvalidNudge,
@@ -50,10 +61,13 @@ pub use agent_nudges::{
     ends_turn,
 };
 pub use catalogue::{LeaseConfig, Office};
+pub use composition::{Answer, Family, Keyed, Union};
 pub use config::Workspace;
 pub use config::identity::{Identity, Role, Staffing};
 pub use config::paths::Paths;
 pub use config::presets::Preset;
+pub use config::session::SessionConfig;
+pub use config::surface::{AddedEntry, SurfaceConfig};
 pub use config::tables::{AskConfig, SearchConfig, SummaryConfig, WhatConfig};
 pub use config::unreadable::{UNREADABLE, Unreadable};
 pub use contained::{ContainedPath, Escapes, Root};
@@ -90,6 +104,7 @@ pub use release::{
     Version,
 };
 pub use rule::{MetaError, Parsed, RuleKind, RuleMeta};
-pub use session::{Place, Session, SessionConfig, SessionRole, UnknownWord, role_file};
+pub use session::{NotARoleName, Place, RoleName, Session};
 pub use skill::{SkillError, SkillMeta};
+pub use surface_keys::{ByHand, Form, KeyPlace, Miss, PlaceWriter, Reachable};
 pub use workspace_name::{NotAWorkspaceName, WorkspaceName};

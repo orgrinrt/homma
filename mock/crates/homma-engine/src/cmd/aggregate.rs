@@ -17,13 +17,10 @@
 //!    wrapper is a thin scope check, and the substantive logic still lives in
 //!    the repo. The wrapper itself is in `aggregate_wrapper.rs`.
 //!
-//! 2. Merges per-repo `settings.json` hook registrations into the clone's
-//!    `.claude/settings.local.json`, under every event and matcher the repo gave
-//!    each hook, with each command rewritten to the workspace wrapper.
-//!    Registrations homma wrote before are swept first, so regens are
-//!    idempotent. What is homma's is decided by the mark in the file a
-//!    registration names, never by its name alone, so a hand-written hook
-//!    and its registration are kept whatever they are called.
+//! 2. Hands back the per-repo `settings.json` hook registrations, under every
+//!    event and matcher the repo gave each hook, with each command rewritten to
+//!    the workspace wrapper. What is homma's is decided by the mark in the file
+//!    a registration names, never by its name alone.
 //!
 //! A hook nothing registers, or one the host could not run, is reported by
 //! path rather than written as a wrapper nobody calls.
@@ -57,18 +54,6 @@ pub(crate) struct HookEntry {
     /// and which is how a registration that named none is carried.
     pub matcher: String,
     pub command: String,
-}
-
-impl HookEntry {
-    /// The entry as the host reads it.
-    fn to_json(&self) -> serde_json::Value {
-        let hook = serde_json::json!({ "type": "command", "command": self.command });
-        if self.matcher.is_empty() {
-            serde_json::json!({ "hooks": [hook] })
-        } else {
-            serde_json::json!({ "matcher": self.matcher, "hooks": [hook] })
-        }
-    }
 }
 
 /// The words every file homma writes under `.claude/hooks/` carries in a
@@ -119,9 +104,7 @@ pub(crate) struct Aggregated {
 /// `<workspace>/.claude/rules/<repo>--*.md` get cleaned on every regen
 /// so upgrades from older homma versions converge automatically.
 ///
-/// `settings_entries` accumulates per-hook registrations that
-/// [`merge_settings`] writes into the clone's `settings.local.json` after
-/// the per-repo loop completes.
+/// `settings_entries` accumulates the per-hook registrations of the run.
 pub(crate) fn aggregate_repo(
     root: &Root,
     repo_name: &str,
@@ -470,17 +453,10 @@ pub(in crate::cmd) mod wrapper;
 pub(crate) use wrapper::{
     LANDS_IN_SH,
     hook_call,
-    hook_file_named,
     one_runner,
     sh_single_quote_escape,
     wrapper_script,
 };
-
-#[path = "aggregate_settings.rs"]
-mod settings;
-pub(crate) use settings::merge_settings;
-#[cfg(test)]
-use settings::{is_aggregated_command, is_retired_aggregated_command};
 
 #[cfg(test)]
 #[path = "aggregate_chains_tests.rs"]

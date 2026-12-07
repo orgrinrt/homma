@@ -1,0 +1,14 @@
+[[seat_class]]
+id = "coordinator"
+description = "Runs the helpers."
+agent = "coordinating"
+dispatches = ["reviewer"]
+
+[[seat_class]]
+id = "reviewer"
+description = "Reads a diff."
+agent = "reviewing"
+
+[[seat_class]]
+id = "plain"
+description = "Gives nothing of an agent."

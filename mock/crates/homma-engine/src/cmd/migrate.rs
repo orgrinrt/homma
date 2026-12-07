@@ -39,7 +39,6 @@
 
 use std::io::Write;
 use std::path::Path;
-use std::process::Command;
 
 use anyhow::{Context, Result, anyhow, bail};
 use homma_core::forge::url as forge_url;
@@ -264,24 +263,32 @@ fn push_mirror(
     kind: ForgeKind,
     token: Option<&str>,
 ) -> Result<()> {
-    let mut cmd = Command::new("git");
-    cmd.current_dir(mirror_dir);
-    if let Some(t) = token {
-        let header = match kind {
+    let header = token.map(|t| {
+        match kind {
             ForgeKind::Github => format!("AUTHORIZATION: bearer {t}"),
             ForgeKind::Forgejo => format!("Authorization: token {t}"),
-        };
-        cmd.env("GIT_CONFIG_COUNT", "1");
-        cmd.env("GIT_CONFIG_KEY_0", "http.extraheader");
-        cmd.env("GIT_CONFIG_VALUE_0", header);
-    }
-    cmd.arg("push").arg("--mirror").arg(dest_url);
-    let output = cmd.output().context("invoking git push")?;
-    if !output.status.success() {
-        let stderr = scrub_token(&String::from_utf8_lossy(&output.stderr), token);
+        }
+    });
+    let env: Vec<(&str, &str)> = match &header {
+        Some(h) => {
+            vec![
+                ("GIT_CONFIG_COUNT", "1"),
+                ("GIT_CONFIG_KEY_0", "http.extraheader"),
+                ("GIT_CONFIG_VALUE_0", h.as_str()),
+            ]
+        },
+        None => vec![],
+    };
+    let output =
+        homma_core::release::git::named(mirror_dir, &["push", "--mirror", dest_url], &env, None)
+            .context("invoking git push")?;
+    if !output.ok() {
+        let stderr = scrub_token(&output.stderr, token);
         bail!(
             "git push --mirror failed (exit {}): {}",
-            output.status,
+            output
+                .status
+                .map_or_else(|| "by a signal".to_string(), |c| c.to_string()),
             stderr.trim()
         );
     }
@@ -344,6 +351,8 @@ impl HumanRender for MigrateReport {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use homma_core::forge::OwnerKind;
 
     use super::*;
@@ -536,3 +545,7 @@ mod tests {
         assert!(msg.contains("git push --mirror failed"), "msg: {msg}");
     }
 }
+
+#[cfg(test)]
+#[path = "migrate_git_tests.rs"]
+mod git_tests;

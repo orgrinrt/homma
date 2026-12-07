@@ -57,12 +57,18 @@ configuration's own directory, which homma initialises if it is not a repository
 yet; a git URI names one elsewhere. Every path likewise has a default homma will
 create and an override for a workspace whose convention differs, so a directory
 holding an empty registry is already a workspace.
-`[workspace] name` is one plain path component, refused otherwise, since the
-role file of a session lives in a directory of that name.
+`[workspace] name` is one plain path component, refused otherwise, since
+directories are named by it.
 `[session]` says how a session is told apart: `cloud_var`, the environment
 variable that is `1` in a cloud session. Unset, it keeps the variable homma has
 read until now, as `[auth] service_prefix` keeps its keychain prefix, until the
 manifests that rely on the old values set them and both defaults become neutral.
+`role`, a role's id, is the role a start binds, and its value usually lies in a
+clone's local overlay; `role_var` names an environment variable whose value,
+where it is set, is the role in its place, and which a start refuses where it is
+set and empty. `role_var` has no default. A key `[session]` does not know is
+refused. No key says where registry rows lie: they lie where the registry reads
+them.
 `keys_of` lists every key a deserialisable type reads, with no manifest: it
 deserialises the type from a probe that records the field names serde asks for
 and descends into each field's value, writing a map's keys `*` and an array's
@@ -78,7 +84,10 @@ keys there parses and goes on working while they move them out; a later release
 refuses such a key as every other table does.
 `[agent]` holds two tables and nothing else that this engine reads, an entry a
 newer engine reads being taken out before `AgentTable` sees it, as the design's
-section on a manifest entry an engine does not know says: `hooks`, read as `AgentHooks`, and
+section on a manifest entry an engine does not know says: `hooks`, read as `AgentHooks`, whose
+every row reads `place` as well, `project` unless set and `user` the only other,
+with `args` and `handler` read on a row of `user` alone and `repos` on a row of
+`project` alone, any other place or pairing refused as the row loads; and
 `nudges`, read as `Nudges`, a list of `Nudge` rows each checked whole when it
 loads. A `Nudge` is built through `Nudge::new` from a `NudgeRow` and nowhere
 else, so a row whose regular expressions do not compile, whose program climbs
@@ -94,6 +103,13 @@ expression `Nudge::takes_text` matches with and the parsed one
 row could act on holds, as the root design's nudge section states them, or none
 where the row could act on a call holding none; the engine writes the nudge
 wrapper's screen from them.
+`[surface]` configures the surface keys of a seat, as the root design's section
+on the surface of a seat states them: `guarded`, entries added to homma's
+guarded list, never taking one away, an entry a key's levels matched exactly or
+a variable's exact name; `lists`, the guarded lists by name, each a file of the
+content repository, none unless set; and `blessing`, the words a change list
+ends on, unset unless set. It refuses a key it does not know, `rows` and
+`permissions` among them.
 Identities are blocks: a role, a handle, and whatever that role needs. A person
 needs a git identity and a workspace; a consultant needs neither.
 
@@ -216,6 +232,49 @@ construction; the check refuses one handle holding two offices, a holder the
 catalogue does not hold, and an office named like a handle or an alias, since both
 are addressed by name on the channel.
 
+## A session's role and the composition of a seat
+
+A session's role is a `RoleName`: the id of a role row, a name of the reference
+standard, so an empty one, one carrying a path separator and one opening on a
+digit are refused when it is read. Whether a row answers it is asked where the
+rows are read, which is not here. `Session` holds the role, absent for a session
+of none, and its `Place`; a rule's `roles` is a list of `RoleName`.
+
+The contracts of composition are here, so that every crate that brings a family
+of gifts implements them and the law is written once. `Family` is one family of
+what a class gives. `Keyed` is a family whose gifts are a value at a key, with
+the key and the value as associated types; `Union` is a family whose gifts are
+items, allowed and, where the family has a denying side, denied. An `Answer` is
+the value a seat gives at a key where its classes clash, and it is bounded on
+`Keyed` alone: an answer of a set family does not compile, which is how no answer
+can lift a deny; a compile-fail test holds it, failing with E0277 beside an answer
+of a keyed family that builds. The composed seat is built only by the check, its
+constructor not public, so nothing that takes one can be handed a seat that did
+not pass; a call of the constructor from another crate fails with E0624, beside
+the check's own value that builds. It has no `Default`, no `Deserialize` and no
+`From` of anything, each held by a compile-fail test of its own, since any of
+them would be a second constructor and the first test would hold nothing. The families are declared by one list, from
+which their impls and the test of the law are generated.
+
+## The surface's types
+
+What the surface of a seat may write is kept by types, each one that a type
+holds held by a compile-fail test that pins its error beside a control that
+builds.
+
+- The places the generator reaches and the places a person writes are two types,
+  and the place writer takes only the first: a person's place handed to it fails
+  with E0308.
+- A key the writer may write is a `Writable`, built only by the guard; one built
+  by hand fails with E0451, its field private. It has no `Default`, no
+  `Deserialize` and no `From` of anything, each held by a compile-fail test.
+- A stop miss is `Miss::Stop` carrying the place a person sets the key in. No
+  type test holds it; the read of a row refuses `miss = stop` with no place in
+  `by_hand`.
+
+The printer's line type and the name types it takes are `homma-org`'s, beside
+the read of a row, which is the only code that builds a name.
+
 ## Matching an address
 
 An address is an agent's when an entry other than the king's carries it as its
@@ -262,3 +321,19 @@ table. It refuses a key it does not know.
 `LeaseConfig`, the `[lease]` table, names the remote and the branch the records
 live on and how many minutes a lease lasts before it lapses: `origin`, `main` and
 120 unless set.
+
+## Writing under a root
+
+`Root` is the one way homma writes a file: a path is contained under the root
+before the write and proven still inside after it. `Root::write` replaces the
+file whole: it writes a new file in the same directory, flushes it, gives it the
+mode the old file had or the default mode where there was none, and renames it
+over the old one, so a reader opening the file meanwhile reads the old bytes or
+the new and never part of either, and a write that fails leaves the old bytes as
+they were. The new file is `<name>.homma-new`, made after any leftover of that
+name is removed, and the directory is synced after the rename. A file reached
+through a symbolic link is written at the link's resolved path where the root
+contains it and refused where it does not; a missing directory is made only
+where its parent exists. A root is made over the workspace, and over the host's
+config directory, `CLAUDE_CONFIG_DIR` else `~/.claude`, for the user settings a
+seat is given; both are contained the same way.

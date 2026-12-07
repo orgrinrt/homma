@@ -1,0 +1,41 @@
+error[E0308]: mismatched types
+  --> tests/compile_fail/a_printed_sentence_made_from_a_text.rs:10:36
+   |
+10 |     let _said = Shown::line().said(held);
+   |                               ---- ^^^^ expected `Said`, found `&str`
+   |                               |
+   |                               arguments to this method are incorrect
+   |
+note: method defined here
+  --> src/surface_keys/shown.rs
+   |
+   |     pub fn said(self, words: Said) -> Self {
+   |            ^^^^
+
+error[E0308]: mismatched types
+  --> tests/compile_fail/a_printed_sentence_made_from_a_text.rs:11:36
+   |
+11 |     let _open = Shown::line().open(held);
+   |                               ---- ^^^^ expected `Mark`, found `&str`
+   |                               |
+   |                               arguments to this method are incorrect
+   |
+note: method defined here
+  --> src/surface_keys/shown.rs
+   |
+   |     pub fn open(self, mark: Mark) -> Self {
+   |            ^^^^
+
+error[E0308]: mismatched types
+  --> tests/compile_fail/a_printed_sentence_made_from_a_text.rs:12:38
+   |
+12 |     let _close = Shown::line().close(held);
+   |                                ----- ^^^^ expected `Mark`, found `&str`
+   |                                |
+   |                                arguments to this method are incorrect
+   |
+note: method defined here
+  --> src/surface_keys/shown.rs
+   |
+   |     pub fn close(self, mark: Mark) -> Self {
+   |            ^^^^^

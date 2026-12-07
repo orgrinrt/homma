@@ -1,0 +1,353 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The printer's line type. Every output of a surface verb and of `homma
+//! seat` is a run of these, so what a line can hold is what its builders take:
+//! a key's levels, a row's place, a row's id, a number, a flag, a count, the
+//! fixed words, and the fixed sentences of homma's own source. None takes a
+//! text value or an item of a list.
+
+use std::fmt;
+
+use homma_api::surface_keys::{Form, KeyPlace};
+use serde::Serialize;
+
+use super::names::{KeyLevels, RowId, RowPlace};
+use super::value::SurfaceValue;
+
+/// The fixed words a line may carry in place of a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Word {
+    /// A value of text, never shown.
+    Text,
+    /// A list of items, never shown.
+    Items,
+    /// A secret, never held.
+    Secret,
+    /// A key taken out of every place.
+    Absent,
+    /// A value handed in by the program that works it out.
+    Produced,
+    /// A place holding another value than its row.
+    Differs,
+    /// A place lacking its row's key.
+    Missing,
+    /// A key homma set that no row gives any more.
+    Stale,
+}
+
+impl Word {
+    /// The word as printed.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Word::Text => "text",
+            Word::Items => "items",
+            Word::Secret => "secret",
+            Word::Absent => "absent",
+            Word::Produced => "produced",
+            Word::Differs => "differs",
+            Word::Missing => "missing",
+            Word::Stale => "stale",
+        }
+    }
+}
+
+/// A fixed sentence of homma's own a line may carry. The set is closed: each
+/// is a constant here, and none is made from a text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Said(&'static str);
+
+impl Said {
+    /// A row the later commit holds and the earlier does not.
+    pub const ADDED: Self = Self("added");
+    /// Ahead of a place a row lies in.
+    pub const AT: Self = Self("at");
+    /// The key of the words a commit changing a row ends on.
+    pub const BLESSING_KEY: Self = Self("[surface] blessing");
+    /// Ahead of the level under which every setting is refused.
+    pub const EVERY_SETTING_UNDER: Self = Self("every setting under");
+    /// A row with no value of its own.
+    pub const GIVEN_BY_CLASSES: Self = Self("given by classes");
+    /// Why a guarded key is no surface row's.
+    pub const GUARDED_IS_WRITTEN_ELSEWHERE: Self = Self(
+        "an allow line for a verb or a change blessed by hand writes there, a surface row does not",
+    );
+    /// The home's user settings were last written for another seat.
+    pub const HOME_IS_ANOTHER_SEAT_S: Self = Self(
+        "the home's user settings are now another seat's, written from another clone, and a new \
+         start here takes them back",
+    );
+    /// Ahead of the place a stop names.
+    pub const IN: Self = Self("in");
+    /// A key a row names, found in the shared project settings.
+    pub const IN_THE_SHARED_SETTINGS: Self = Self("is found in the shared project settings");
+    /// After the level under which every setting is refused.
+    pub const IS_REFUSED_FOR_A_VARIABLE_S_ROW: Self =
+        Self("is refused, since a variable is a row of its own form");
+    /// A list of items that changed, none of them shown.
+    pub const ITEMS_CHANGED: Self = Self("items changed");
+    /// Ahead of the guarded entry a refused key lies under.
+    pub const IT_LIES_UNDER: Self = Self("it lies under");
+    /// A commit changing a row whose message lacks the list or the blessing.
+    pub const MESSAGE_LACKS_THE_LIST: Self = Self(
+        "the commit changes the rows listed, and its message does not carry each line of the list \
+         and end on the words of the blessing",
+    );
+    /// A row whose miss is reported.
+    pub const MISS_REPORT: Self = Self("miss report");
+    /// Ahead of a row's old and new miss rule.
+    pub const MISS_RULE: Self = Self("miss rule");
+    /// A row whose miss stops a start, ahead of the place to set it in.
+    pub const MISS_STOP: Self = Self("miss stop");
+    /// A place no session reads, so the check passes over it.
+    pub const NOT_CHECKED: Self = Self("is not checked, since no session reads it");
+    /// A row whose key the vendor's list does not hold.
+    pub const NOT_IN_THE_LIST: Self = Self("is not in the list");
+    /// `put` asked of a row that is not produced.
+    pub const NOT_PRODUCED: Self =
+        Self("is not a produced row, and only a produced row's value is put");
+    /// A place no probe saw a session read the key in.
+    pub const NOT_SEEN_READ: Self = Self("not seen read");
+    /// A commit changing a row where no blessing is configured.
+    pub const NO_BLESSING: Self = Self(
+        "the commit changes the rows listed, and no blessing is configured, so every such commit \
+         is refused until it is",
+    );
+    /// A row with no miss rule.
+    pub const NO_MISS_RULE: Self = Self("no miss rule");
+    /// No row has the id asked for.
+    pub const NO_ROW_OF_THAT_ID: Self = Self("no surface row has that id");
+    /// `put` handed a value of no type the row's form takes.
+    pub const NO_VALUE_OF_ITS_TYPE: Self =
+        Self("is given no value of a type its form takes, so nothing is written");
+    /// After a seat's id and the word for items: the lines its guarded lists
+    /// spell differ between two commits, none of them shown.
+    pub const OF_ITS_GUARDED_LISTS_CHANGED: Self = Self("of its guarded lists changed");
+    /// Ahead of a row's old and new places.
+    pub const PLACES: Self = Self("places");
+    /// A line about a key the guard refuses, ahead of the key.
+    pub const REFUSED: Self = Self("refused");
+    /// The rows now compose the bound seat otherwise than its record holds.
+    pub const ROWS_COMPOSE_OTHERWISE: Self =
+        Self("the rows now compose this seat otherwise, and a new start takes it");
+    /// A place a probe saw a session read the key in.
+    pub const SEEN_READ: Self = Self("seen read");
+    /// Ahead of a key a stop names.
+    pub const SET: Self = Self("set");
+    /// Ahead of the host version homma's guarded list was taken at.
+    pub const TAKEN_AT_HOST_VERSION: Self =
+        Self("taken from the vendor's published list at host version");
+    /// A row the earlier commit holds and the later does not.
+    pub const TAKEN_OUT: Self = Self("taken out");
+    /// A value that is text on either side, neither shown.
+    pub const TEXT_CHANGED: Self = Self("text changed");
+    /// Between an old value and a new one.
+    pub const TO: Self = Self("to");
+    /// After the count of the vendor's keys nothing names or covers.
+    pub const UNNAMED_AND_UNCOVERED: Self =
+        Self("keys of the list are named by no row and covered by no guarded entry");
+    /// The hook registrations of the user settings differ between two commits.
+    pub const USER_HOOK_REGISTRATIONS_CHANGED: Self = Self("user hook registrations changed");
+    /// Ahead of a row's old and new value.
+    pub const VALUE: Self = Self("value");
+    /// A place a person writes.
+    pub const WRITTEN_BY_HAND: Self = Self("written by hand");
+    /// A place the generator writes.
+    pub const WRITTEN_BY_HOMMA: Self = Self("written by homma");
+
+    /// The word of the field `value` is in.
+    pub const fn field(value: &SurfaceValue) -> Self {
+        Self(value.field())
+    }
+
+    /// The host version homma's own guarded list was taken at.
+    pub fn host_version() -> Self {
+        Self(super::Guarded::shipped().host_version())
+    }
+
+    /// The sentence as printed.
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+/// A mark of punctuation of homma's own a line may carry. The set is closed:
+/// each is a constant here, and none is made from a text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Mark(&'static str);
+
+impl Mark {
+    /// A closing parenthesis and a colon.
+    pub const CLOSE_PAREN_COLON: Self = Self("):");
+    /// A comma.
+    pub const COMMA: Self = Self(",");
+    /// An opening parenthesis.
+    pub const OPEN_PAREN: Self = Self("(");
+    /// A semicolon.
+    pub const SEMICOLON: Self = Self(";");
+
+    /// The mark as printed.
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Part {
+    Levels(KeyLevels),
+    Place(RowPlace),
+    Id(RowId),
+    KeyPlace(KeyPlace),
+    Form(Form),
+    Number(i64),
+    Flag(bool),
+    Count(usize),
+    Word(Word),
+    Said(Said),
+    /// Punctuation the next part follows with no space.
+    Open(Mark),
+    /// Punctuation that follows the part before it with no space.
+    Close(Mark),
+}
+
+/// One printed line. Built from nothing that can hold a text value: it has no
+/// `Default`, no `Deserialize` and no `From` of a text. It serialises as its
+/// parts, which is what `--format json` prints.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Shown(Vec<Part>);
+
+impl Shown {
+    /// A line with nothing on it yet.
+    pub const fn line() -> Self {
+        Self(Vec::new())
+    }
+
+    /// The line with a key's levels after what it holds.
+    #[must_use]
+    pub fn levels(self, levels: &KeyLevels) -> Self {
+        self.with(Part::Levels(levels.clone()))
+    }
+
+    /// The line with a row's place after what it holds.
+    #[must_use]
+    pub fn place(self, place: &RowPlace) -> Self {
+        self.with(Part::Place(place.clone()))
+    }
+
+    /// The line with a row's id after what it holds.
+    #[must_use]
+    pub fn id(self, id: &RowId) -> Self {
+        self.with(Part::Id(id.clone()))
+    }
+
+    /// The line with a place of the five after what it holds.
+    #[must_use]
+    pub fn key_place(self, place: KeyPlace) -> Self {
+        self.with(Part::KeyPlace(place))
+    }
+
+    /// The line with a key's form after what it holds.
+    #[must_use]
+    pub fn form(self, form: Form) -> Self {
+        self.with(Part::Form(form))
+    }
+
+    /// The line with a surface value after what it holds: a number or a flag
+    /// as itself, and every other value by the word of its field, so no text
+    /// and no item reaches the line.
+    #[must_use]
+    pub fn value(self, value: &SurfaceValue) -> Self {
+        match value {
+            SurfaceValue::Number(n) => self.number(*n),
+            SurfaceValue::Flag(b) => self.flag(*b),
+            SurfaceValue::Text(_) => self.word(Word::Text),
+            SurfaceValue::Items {
+                ..
+            } => self.word(Word::Items),
+            SurfaceValue::Absent => self.word(Word::Absent),
+            SurfaceValue::Produced => self.word(Word::Produced),
+            SurfaceValue::Secret => self.word(Word::Secret),
+        }
+    }
+
+    /// The line with a number after what it holds.
+    #[must_use]
+    pub fn number(self, n: i64) -> Self {
+        self.with(Part::Number(n))
+    }
+
+    /// The line with a flag after what it holds.
+    #[must_use]
+    pub fn flag(self, b: bool) -> Self {
+        self.with(Part::Flag(b))
+    }
+
+    /// The line with a count after what it holds.
+    #[must_use]
+    pub fn count(self, n: usize) -> Self {
+        self.with(Part::Count(n))
+    }
+
+    /// The line with a fixed word after what it holds.
+    #[must_use]
+    pub fn word(self, w: Word) -> Self {
+        self.with(Part::Word(w))
+    }
+
+    /// The line with a fixed sentence of homma's own after what it holds.
+    #[must_use]
+    pub fn said(self, words: Said) -> Self {
+        self.with(Part::Said(words))
+    }
+
+    /// The line with punctuation of homma's own that the next part follows
+    /// with no space between.
+    #[must_use]
+    pub fn open(self, mark: Mark) -> Self {
+        self.with(Part::Open(mark))
+    }
+
+    /// The line with punctuation of homma's own put straight after what it
+    /// holds.
+    #[must_use]
+    pub fn close(self, mark: Mark) -> Self {
+        self.with(Part::Close(mark))
+    }
+
+    fn with(mut self, part: Part) -> Self {
+        self.0.push(part);
+        self
+    }
+}
+
+impl fmt::Display for Shown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut glued = true;
+        for part in &self.0 {
+            if !glued && !matches!(part, Part::Close(_)) {
+                f.write_str(" ")?;
+            }
+            glued = matches!(part, Part::Open(_));
+            match part {
+                Part::Levels(l) => write!(f, "{l}")?,
+                Part::Place(p) => write!(f, "{p}")?,
+                Part::Id(id) => write!(f, "{id}")?,
+                Part::KeyPlace(p) => f.write_str(p.as_str())?,
+                Part::Form(form) => f.write_str(form.as_str())?,
+                Part::Number(n) => write!(f, "{n}")?,
+                Part::Flag(b) => write!(f, "{b}")?,
+                Part::Count(n) => write!(f, "{n}")?,
+                Part::Word(w) => f.write_str(w.as_str())?,
+                Part::Said(s) => f.write_str(s.as_str())?,
+                Part::Open(m) | Part::Close(m) => f.write_str(m.as_str())?,
+            }
+        }
+        Ok(())
+    }
+}

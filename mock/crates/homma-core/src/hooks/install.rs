@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use homma_api::Hooks;
 
 pub use super::reach_kind::Reach;
-use crate::release::git::GitError;
+use crate::release::git::{self, GitError};
 use crate::release::sh;
 
 /// The entrypoint for one event.
@@ -104,7 +104,7 @@ impl From<std::io::Error> for HookError {
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<sh::Output, HookError> {
-    let out = sh::run(root, "git", args).map_err(GitError::from)?;
+    let out = git::named(root, args, &[], None).map_err(GitError::from)?;
     if !out.ok() {
         return Err(GitError::Failed {
             command: out.command_line(),
@@ -130,8 +130,8 @@ pub fn hooks_dir(root: &Path) -> Result<PathBuf, HookError> {
 /// The `core.hooksPath` in effect at `root`, made absolute against it, or
 /// `None` where git reads its own directory.
 pub fn hooks_path(root: &Path) -> Result<Option<PathBuf>, HookError> {
-    let out =
-        sh::run(root, "git", &["config", "--get", "core.hooksPath"]).map_err(GitError::from)?;
+    let out = git::named(root, &["config", "--get", "core.hooksPath"], &[], None)
+        .map_err(GitError::from)?;
     let configured = out.stdout.trim();
     if !out.ok() || configured.is_empty() {
         return Ok(None);

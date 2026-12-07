@@ -1,0 +1,158 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma surface put <id>`: the value of a `produced` row, read as JSON of
+//! a value's type on standard input, written to both places the generator
+//! reaches and kept by a later write; any other row and a guarded key
+//! refused; the value never echoed.
+
+mod support;
+
+use std::path::Path;
+
+use support::seats::{put as put_file, run_git, seat, text};
+use support::surface::{config, over, present, user};
+
+/// Two produced rows of the fixture, a variable and a setting.
+const PRODUCED: &str = "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform \
+                        = \"variable\"\nproduced = true\nmiss = \"report\"\n\n[[surface_key]]\nid \
+                        = \"exclusions\"\nkey = [\"ruleExclusions\"]\nform = \
+                        \"setting\"\nproduced = true\nmiss = \"report\"\n";
+
+/// The fixture written, with the produced rows beside its own, committed and
+/// bound.
+fn written() -> tempfile::TempDir {
+    let d = present();
+    put_file(d.path(), "registry/produced.toml", PRODUCED);
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-q", "-m", "produced rows"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    d
+}
+
+/// `homma surface put <id>` with `value` on standard input: its exit code
+/// and everything it printed, which carries no sentinel.
+fn put(root: &Path, id: &str, value: &str) -> (Option<i32>, String) {
+    let out = support::surface::put_value(root, id, value);
+    let said = text(&out);
+    assert!(!said.contains("SENTINEL"), "{said}");
+    assert!(!said.contains("4321"), "{said}");
+    (out.status.code(), said)
+}
+
+/// The project's local settings, parsed.
+fn local(root: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(root.join(".claude/settings.local.json")).unwrap())
+        .unwrap()
+}
+
+#[test]
+fn a_produced_variable_is_written_to_both_places_and_kept_by_a_write() {
+    let d = written();
+    let (code, said) = put(d.path(), "threshold", "4321");
+    assert_eq!(code, Some(0), "{said}");
+    for held in [user(d.path()), local(d.path())] {
+        assert_eq!(held["env"]["FIXTURE_THRESHOLD"], "4321", "{held}");
+    }
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    for held in [user(d.path()), local(d.path())] {
+        assert_eq!(held["env"]["FIXTURE_THRESHOLD"], "4321", "{held}");
+    }
+    let out = support::surface::over_in(d.path(), &["check"], &[
+        ("FIXTURE_REGION", "north"),
+        ("FIXTURE_TOKEN", "x"),
+    ]);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        !said.contains("threshold") && !said.contains("FIXTURE_THRESHOLD"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_produced_setting_takes_text_and_items_and_neither_is_echoed() {
+    let d = written();
+    for (value, want) in [
+        (
+            "\"SENTINEL_produced\"",
+            serde_json::json!("SENTINEL_produced"),
+        ),
+        (
+            "[\"SENTINEL_a\", \"SENTINEL_b\"]",
+            serde_json::json!(["SENTINEL_a", "SENTINEL_b"]),
+        ),
+    ] {
+        let (code, said) = put(d.path(), "exclusions", value);
+        assert_eq!(code, Some(0), "{said}");
+        assert_eq!(user(d.path())["ruleExclusions"], want);
+        assert_eq!(local(d.path())["ruleExclusions"], want);
+    }
+}
+
+#[test]
+fn a_row_that_is_not_produced_is_refused_and_nothing_is_written() {
+    let d = written();
+    let before = std::fs::read(config(d.path()).join("settings.json")).unwrap();
+    let (code, said) = put(d.path(), "greeting", "\"SENTINEL_greeting\"");
+    assert_eq!(code, Some(1), "{said}");
+    assert!(said.contains("greeting"), "{said}");
+    assert_eq!(
+        std::fs::read(config(d.path()).join("settings.json")).unwrap(),
+        before
+    );
+}
+
+#[test]
+fn a_value_that_does_not_parse_or_is_not_of_a_row_s_type_is_refused_unechoed() {
+    let d = written();
+    let before = std::fs::read(config(d.path()).join("settings.json")).unwrap();
+    for (id, value) in [
+        ("threshold", "SENTINEL{"),
+        ("threshold", "true"),
+        ("threshold", "[\"SENTINEL_item\"]"),
+        ("exclusions", "{\"SENTINEL_key\": 1}"),
+        ("exclusions", "4321.5"),
+    ] {
+        let (code, said) = put(d.path(), id, value);
+        assert_eq!(code, Some(1), "{id} {value}: {said}");
+        assert_eq!(
+            std::fs::read(config(d.path()).join("settings.json")).unwrap(),
+            before,
+            "{id} {value}"
+        );
+    }
+}
+
+#[test]
+fn a_produced_row_whose_key_is_guarded_is_refused_and_nothing_is_written() {
+    let d = written();
+    let before = std::fs::read(config(d.path()).join("settings.json")).unwrap();
+    put_file(
+        d.path(),
+        "registry/guarded.toml",
+        "[[surface_key]]\nid = \"loader\"\nkey = [\"hooks\", \"Produced\"]\nform = \
+         \"setting\"\nproduced = true\nmiss = \"report\"\n",
+    );
+    run_git(d.path(), &["add", "registry/guarded.toml"]);
+    run_git(d.path(), &["commit", "-q", "-m", "a guarded row"]);
+    let (code, said) = put(d.path(), "loader", "\"SENTINEL_hook\"");
+    assert_eq!(code, Some(1), "{said}");
+    assert!(said.contains("it lies under hooks"), "{said}");
+    assert_eq!(
+        std::fs::read(config(d.path()).join("settings.json")).unwrap(),
+        before
+    );
+}
+
+#[test]
+fn an_id_no_row_has_is_refused() {
+    let d = written();
+    let (code, said) = put(d.path(), "nothing_here", "1");
+    assert_eq!(code, Some(1), "{said}");
+}

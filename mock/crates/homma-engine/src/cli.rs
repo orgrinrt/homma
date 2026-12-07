@@ -14,7 +14,6 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use homma_api::session::{Place, SessionRole};
 
 /// The engine's version: the revision its build was handed as
 /// `RENKI_REVISION`, which renki sets from what the install names, or the
@@ -200,6 +199,25 @@ pub enum Command {
     Agents {
         #[command(subcommand)]
         op: AgentsOp,
+    },
+
+    /// The seat a session runs on: binding it at a start, checking that every
+    /// seat's classes sum with no clash left open, and which classes the bound
+    /// seat may dispatch.
+    Seat {
+        #[command(subcommand)]
+        op: SeatOp,
+    },
+
+    /// The surface of a seat: the host's settings and variables a seat is
+    /// given, each a row, and the guarded keys no row may write.
+    Surface {
+        /// How the lines are printed: as text, or as JSON serialised from the
+        /// same lines and nothing else.
+        #[arg(long, value_enum, global = true, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+        #[command(subcommand)]
+        op:     SurfaceOp,
     },
 
     /// The release: a gate run on the pushing machine, its record and commit
@@ -672,10 +690,10 @@ pub enum RulesOp {
 
     /// Generate the cards a session loads, from the authored templates.
     ///
-    /// Writes `.claude/rules/<name>.md` per rule. Those are generated output
-    /// and editing one by hand loses the edit on the next run. Only the cards
-    /// of the session's role and place are written, and a card an earlier run
-    /// wrote for another role is removed.
+    /// Writes `.claude/rules/<name>.md` per rule the session loads, and removes
+    /// a card an earlier run wrote for a rule this session does not load. The
+    /// role is the one the binding record names; a session no start bound
+    /// takes every role.
     Render {
         #[command(flatten)]
         session: SessionArgs,
@@ -686,7 +704,8 @@ pub enum RulesOp {
 
     /// The cards a session loads, with their sizes.
     ///
-    /// With `--all`, the count and bytes for each role and place instead.
+    /// With `--all`, the count and bytes for each role row and a session of no
+    /// role, at each place, instead.
     Load {
         #[command(flatten)]
         session: SessionArgs,
@@ -694,25 +713,25 @@ pub enum RulesOp {
         #[command(flatten)]
         principles: PrinciplesArgs,
 
-        /// Every role and place, one line each, rather than one session.
+        /// Every role row and a session of no role, at each place, one line
+        /// each.
         #[arg(long, conflicts_with_all = ["role", "place"])]
         all: bool,
     },
 }
 
-/// The session a set of cards is chosen for, when the environment is not to say.
+/// The session a set of cards is chosen for, where the binding is not to say.
 #[derive(Debug, Args)]
 pub struct SessionArgs {
-    /// The session role, `coordinator` or `helper`. Without it the role file
-    /// `~/.config/<workspace name>/role` says, and a session with none takes
-    /// every role.
+    /// A role row's id, over the role the binding record names, for this
+    /// command.
     #[arg(long)]
-    pub role: Option<SessionRole>,
+    pub role: Option<homma_api::session::RoleName>,
 
     /// Where the session runs, `cloud` or `local`. Without it the variable
     /// `[session] cloud_var` names being `1` says cloud, and anything else local.
     #[arg(long)]
-    pub place: Option<Place>,
+    pub place: Option<homma_api::session::Place>,
 }
 
 /// Where the principles are and how their cards are named, all three or none.
@@ -774,17 +793,114 @@ pub enum SkillsOp {
     },
 }
 
+/// `seat` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum SeatOp {
+    /// Bind the session to the seat its role gives, and write the binding
+    /// record under the clone's common git directory.
+    ///
+    /// The role is `[session] role`, read through the manifest's layers, the
+    /// variable `[session] role_var` names over it where that is set, and
+    /// `--role` over both. The seat is composed from the checked-out head only.
+    Bind {
+        /// The role to bind, over the key and the variable.
+        #[arg(long)]
+        role: Option<homma_api::session::RoleName>,
+    },
+
+    /// Compose every seat and every role naming classes, or those named, and
+    /// print one line a refusal and exit 1; nothing, and exit 0, when all hold.
+    Check {
+        /// Seats or roles, by id; none means every one.
+        names: Vec<String>,
+    },
+
+    /// Whether the bound seat may dispatch a class, answered from the binding
+    /// record: exit 0 naming the seat it runs under, or exit 1 and one line.
+    MayDispatch {
+        /// The class to dispatch.
+        class: String,
+    },
+}
+
+/// `surface` subcommands.
+#[derive(Debug, Subcommand)]
+pub enum SurfaceOp {
+    /// Print the guarded list whole: the host version homma's list was taken
+    /// at, then every entry, homma's and those `[surface] guarded` adds.
+    Guarded {},
+    /// Print each row, or the row of one id, a line, with each place it lies
+    /// in under it, its writer and whether a probe saw it read there, and its
+    /// miss rule.
+    Show {
+        /// The id of the one row to print.
+        key: Option<String>,
+    },
+    /// Print every place of every row that a person writes, with the key and
+    /// the value where it is not text.
+    ByHand {},
+    /// Write the rows and the values the bound seat's classes give to both
+    /// places the generator reaches, the user settings first, or refuse every
+    /// guarded row and write nothing. With no seat bound, take away every key
+    /// homma's last write set.
+    Write {},
+    /// Compare every row with every place it lies in, and name each key whose
+    /// value at a place differs from what the bound seat gives it, each key
+    /// homma set that the seat no longer gives, and each place no session
+    /// reads.
+    Check {},
+    /// Write the value of a `produced` row, read as JSON of a value's type on
+    /// standard input, to both places the generator reaches; refuse any other
+    /// row, a guarded key and a value of no row's type, never echoing it.
+    Put {
+        /// The id of the produced row.
+        key: String,
+    },
+    /// Read the vendor's published list of keys, one a line, and count the
+    /// keys it holds that no row names and no guarded entry covers, then name
+    /// every row whose key it lacks, passing over a row marked `own`.
+    Unlisted {
+        /// The list, a file of the content repository.
+        list: std::path::PathBuf,
+    },
+    /// List every row whose value, places or miss rule differs between two
+    /// commits, by its key and what changed, the old and new value where they
+    /// are not text and `text changed` where they are; with `--check`, refuse
+    /// a commit message that does not carry that list and end on the words of
+    /// `[surface] blessing`, and every such commit where none is configured.
+    Changes {
+        /// Two commits, `<rev>..<rev>`; none means the head and the commit
+        /// being made, read from the index it is made from.
+        range: Option<String>,
+        /// The commit message to check.
+        #[arg(long)]
+        check: Option<std::path::PathBuf>,
+    },
+}
+
+/// How the printer's lines are printed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+#[clap(rename_all = "lowercase")]
+pub enum LineFormat {
+    /// One line of text each.
+    Text,
+    /// One JSON array of the lines.
+    Json,
+}
+
 /// `agents` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum AgentsOp {
     /// Every persona, and the sentence saying when to reach for it.
     List {},
 
-    /// Generate the personas a session dispatches, from the authored templates.
+    /// Generate one agent file a class with an agent facet, from the template
+    /// the class names.
     ///
-    /// Each generated persona is rewritten whole, so editing one by hand loses
-    /// the edit on the next run. A generated persona whose template is gone is
-    /// named and left where it is.
+    /// Each generated file is rewritten whole, so editing one by hand loses the
+    /// edit on the next run. A template no class names is reported and not
+    /// generated; a generated file whose template is gone is named and left
+    /// where it is.
     Render {},
 }
 

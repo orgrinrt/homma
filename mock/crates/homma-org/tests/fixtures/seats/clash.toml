@@ -1,0 +1,4 @@
+[[seat]]
+id = "pair"
+description = "Two facets, unanswered."
+classes = ["lead", "reviewer"]

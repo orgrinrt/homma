@@ -1,0 +1,274 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma agent regen` keeps every registration of a repository it did not
+//! rewrite while that repository's wrapper is there: a run over one repository
+//! and a run that failed on one leave the others running. A registration whose
+//! wrapper is gone is removed, and a failed read of the manifest's own rows
+//! leaves the settings as they were.
+
+mod support;
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use support::bin;
+use support::seats::{put, run_git, text};
+
+/// A member's own registration of its hook, which the regen carries up.
+const MEMBER_SETTINGS: &str = r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":".claude/hooks/guard.sh"}]}]}}"#;
+
+/// A hook row of the manifest's own, run from `scripts/guard`.
+const ROW: &str = "\n[[agent.hooks.PreToolUse]]\nmatcher = \"Edit\"\nrun = \"scripts/guard\"\n";
+
+/// Make `path` executable.
+fn executable(path: &Path) {
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A workspace of two members, `acre` and `bran`, each with one hook its own
+/// settings register, and a manifest carrying one row of its own.
+fn workspace() -> tempfile::TempDir {
+    let d = tempfile::tempdir().unwrap();
+    put(
+        d.path(),
+        "homma.toml",
+        &(support::minimal_config_toml() + ROW),
+    );
+    put(d.path(), "scripts/guard", "#!/bin/sh\nexit 0\n");
+    executable(&d.path().join("scripts/guard"));
+    for name in ["acre", "bran"] {
+        let repo = d.path().join(name);
+        std::fs::create_dir_all(&repo).unwrap();
+        run_git(&repo, &["init", "-q"]);
+        put(&repo, ".claude/hooks/guard.sh", "#!/bin/sh\nexit 0\n");
+        executable(&repo.join(".claude/hooks/guard.sh"));
+        put(&repo, ".claude/settings.json", MEMBER_SETTINGS);
+    }
+    d
+}
+
+/// `homma agent regen [<repo>]` over the workspace at `root`, with `cargo`
+/// found first in `path` where it is given.
+fn regen(root: &Path, repo: Option<&str>, cargo: Option<&Path>) -> std::process::Output {
+    let mut cmd = bin();
+    cmd.arg("--config").arg(root.join("homma.toml")).args([
+        "agent",
+        "regen",
+        "--skip-configs",
+        "--skip-surfaces",
+    ]);
+    if cargo.is_none() {
+        cmd.arg("--skip-cargo-mock");
+    }
+    if let Some(r) = repo {
+        cmd.args(["--repo", r]);
+    }
+    if let Some(dir) = cargo {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let mut joined = dir.as_os_str().to_owned();
+        joined.push(":");
+        joined.push(path);
+        cmd.env("PATH", joined);
+    }
+    cmd.env("CLAUDE_CONFIG_DIR", root.join("host-config"));
+    cmd.output().unwrap()
+}
+
+fn local_file(root: &Path) -> PathBuf {
+    root.join(".claude/settings.local.json")
+}
+
+/// Every command the local settings register.
+fn commands(root: &Path) -> Vec<String> {
+    let v: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(local_file(root)).unwrap()).unwrap();
+    v["hooks"]
+        .as_object()
+        .into_iter()
+        .flat_map(|events| events.values())
+        .flat_map(|groups| groups.as_array().into_iter().flatten())
+        .flat_map(|g| g["hooks"].as_array().into_iter().flatten())
+        .filter_map(|h| h["command"].as_str().map(str::to_string))
+        .collect()
+}
+
+/// Whether the local settings register a wrapper whose name starts `prefix`.
+fn registers(root: &Path, prefix: &str) -> bool {
+    commands(root)
+        .iter()
+        .any(|c| c.contains(&format!(".claude/hooks/{prefix}")))
+}
+
+/// The workspace with both members regenerated, each registered.
+fn regenerated() -> tempfile::TempDir {
+    let d = workspace();
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    for prefix in ["acre--", "bran--", "_declared--"] {
+        assert!(
+            registers(d.path(), prefix),
+            "{prefix}: {:?}",
+            commands(d.path())
+        );
+    }
+    d
+}
+
+#[test]
+fn a_regen_of_one_repository_keeps_the_registrations_of_every_other() {
+    let d = regenerated();
+    let out = regen(d.path(), Some("acre"), None);
+    assert!(out.status.success(), "{}", text(&out));
+    for prefix in ["acre--", "bran--", "_declared--"] {
+        assert!(
+            registers(d.path(), prefix),
+            "{prefix}: {:?}",
+            commands(d.path())
+        );
+    }
+}
+
+#[test]
+fn a_repository_the_regen_failed_on_keeps_its_registrations() {
+    let d = regenerated();
+    put(&d.path().join("bran"), "mockspace.toml", "");
+    let bin_dir = tempfile::tempdir().unwrap();
+    put(bin_dir.path(), "cargo", "#!/bin/sh\nexit 1\n");
+    executable(&bin_dir.path().join("cargo"));
+    let out = regen(d.path(), None, Some(bin_dir.path()));
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("bran"),
+        "the failure is named: {}",
+        text(&out)
+    );
+    for prefix in ["acre--", "bran--", "_declared--"] {
+        assert!(
+            registers(d.path(), prefix),
+            "{prefix}: {:?}",
+            commands(d.path())
+        );
+    }
+}
+
+#[test]
+fn a_registration_whose_wrapper_is_gone_is_removed_by_a_regen_of_another_repository() {
+    let d = regenerated();
+    let wrappers: Vec<PathBuf> = std::fs::read_dir(d.path().join(".claude/hooks"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("bran--"))
+        })
+        .collect();
+    assert!(!wrappers.is_empty());
+    for w in wrappers {
+        std::fs::remove_file(w).unwrap();
+    }
+    let out = regen(d.path(), Some("acre"), None);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!registers(d.path(), "bran--"), "{:?}", commands(d.path()));
+    assert!(registers(d.path(), "acre--"), "{:?}", commands(d.path()));
+}
+
+#[test]
+fn a_registration_naming_a_file_homma_did_not_write_is_kept() {
+    let d = workspace();
+    put(d.path(), ".claude/hooks/acre--mine.sh", "#!/bin/sh\n");
+    executable(&d.path().join(".claude/hooks/acre--mine.sh"));
+    put(
+        d.path(),
+        ".claude/settings.local.json",
+        r#"{"hooks":{"PostToolUse":[{"matcher":"Write","hooks":[{"type":"command","command":".claude/hooks/acre--mine.sh"}]}]}}"#,
+    );
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(d.path().join(".claude/hooks/acre--mine.sh").exists());
+    assert!(
+        commands(d.path()).contains(&".claude/hooks/acre--mine.sh".to_string()),
+        "{:?}",
+        commands(d.path())
+    );
+}
+
+#[test]
+fn every_event_is_swept_of_homma_s_registrations_and_of_nothing_else() {
+    let d = workspace();
+    put(
+        d.path(),
+        ".claude/settings.local.json",
+        r#"{"hooks":{
+            "PostToolUse":[{"matcher":"Write","hooks":[
+                {"type":"command","command":".claude/hooks/acre--old.sh"},
+                {"type":"command","command":".claude/hooks/hand.sh"}
+            ]}],
+            "Stop":[{"hooks":[{"type":"command","command":".claude/hooks/acre--old2.sh"}]}],
+            "Notification":[],
+            "SessionStart":[{"matcher":"startup"}]
+        }}"#,
+    );
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    let v: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(local_file(d.path())).unwrap()).unwrap();
+    assert_eq!(
+        v["hooks"]["PostToolUse"],
+        serde_json::json!([{"matcher":"Write","hooks":[{"type":"command","command":".claude/hooks/hand.sh"}]}]),
+        "{v}"
+    );
+    assert!(
+        v["hooks"].get("Stop").is_none(),
+        "an event this sweep emptied stayed: {v}"
+    );
+    assert_eq!(
+        v["hooks"]["Notification"],
+        serde_json::json!([]),
+        "an empty event somebody wrote was removed: {v}"
+    );
+    assert_eq!(
+        v["hooks"]["SessionStart"],
+        serde_json::json!([{"matcher":"startup"}]),
+        "an entry homma cannot read was removed: {v}"
+    );
+}
+
+#[test]
+fn a_row_reaches_the_settings_and_leaves_them_when_it_goes() {
+    let d = regenerated();
+    put(d.path(), "homma.toml", &support::minimal_config_toml());
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        !registers(d.path(), "_declared--"),
+        "{:?}",
+        commands(d.path())
+    );
+    assert!(registers(d.path(), "acre--"), "{:?}", commands(d.path()));
+}
+
+#[test]
+fn a_failed_read_of_the_manifest_s_own_rows_leaves_the_settings_as_they_were() {
+    let d = regenerated();
+    let before = std::fs::read(local_file(d.path())).unwrap();
+    let wrapper = d
+        .path()
+        .join(".claude/hooks/_declared--PreToolUse--scripts_guard.sh");
+    std::fs::remove_file(&wrapper).unwrap();
+    // A wrapper's name that leads out of the workspace: writing the row's
+    // wrapper there is refused, so the rows are not read whole.
+    let outside = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(outside.path().join("at-all"), &wrapper).unwrap();
+    let out = regen(d.path(), None, None);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert_eq!(
+        std::fs::read(local_file(d.path())).unwrap(),
+        before,
+        "{}",
+        text(&out)
+    );
+}

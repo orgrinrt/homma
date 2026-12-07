@@ -14,7 +14,6 @@ use homma_api::Version;
 
 use super::git::{self, GitError};
 use super::packages::{self, tag_version};
-use super::sh;
 
 /// One change of the version, as a commit made it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -456,15 +455,12 @@ pub fn retarget(root: &Path, orphan: &Orphan, now: &str) -> Result<String, Refus
     } else {
         msg
     };
-    let out = sh::run(root, "git", &[
-        "tag",
-        "-f",
-        "-a",
-        &orphan.tag,
-        &target,
-        "-m",
-        &msg,
-    ])
+    let out = git::named(
+        root,
+        &["tag", "-f", "-a", &orphan.tag, &target, "-m", &msg],
+        &[],
+        None,
+    )
     .map_err(|e| Refused::Git(e.into()))?;
     if !out.ok() {
         return Err(Refused::Git(GitError::Failed {

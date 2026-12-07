@@ -14,11 +14,23 @@ use std::process::{Command, Stdio};
 use homma_api::Hooks;
 
 use super::install::HookError;
-use crate::release::git::GitError;
+use crate::release::git::{self, GitError};
 use crate::release::sh;
 
+/// git in the repository `root` names, through homma's reader of git.
 fn git(root: &Path, args: &[&str]) -> Result<sh::Output, HookError> {
-    let out = sh::run(root, "git", args).map_err(GitError::from)?;
+    checked(git::named(root, args, &[], None))
+}
+
+/// The paths staged for the commit being made: a read of the hook's own
+/// repository, which keeps the variables git handed the hook, so it reads the
+/// index the commit is made from.
+fn staged(root: &Path) -> Result<sh::Output, HookError> {
+    checked(sh::run(root, "git", &["diff", "--cached", "--name-only"]))
+}
+
+fn checked(out: Result<sh::Output, sh::Spawn>) -> Result<sh::Output, HookError> {
+    let out = out.map_err(GitError::from)?;
     if !out.ok() {
         return Err(GitError::Failed {
             command: out.command_line(),
@@ -59,7 +71,7 @@ pub fn touched(root: &Path, event: &str, stdin: &str) -> Result<Vec<String>, Hoo
         // the two the design names; `post-commit` would read an empty index
         // and `pre-merge-commit` is not a commit anybody staged
         "pre-commit" | "commit-msg" => {
-            push(lines(&git(root, &["diff", "--cached", "--name-only"])?));
+            push(lines(&staged(root)?));
         },
         "pre-push" => {
             for line in stdin.lines() {
@@ -73,7 +85,7 @@ pub fn touched(root: &Path, event: &str, stdin: &str) -> Result<Vec<String>, Hoo
                     continue;
                 }
                 let known = remote != ZERO
-                    && sh::run(root, "git", &["cat-file", "-e", remote])
+                    && git::named(root, &["cat-file", "-e", remote], &[], None)
                         .map(|o| o.ok())
                         .unwrap_or(false);
                 if known {
@@ -309,6 +321,74 @@ mod tests {
         assert!(!ran.ok);
         assert_eq!(ran.lines, vec!["pre-commit: refused by `exit 3`, exit 3"]);
         assert!(!log.exists(), "nothing ran past the refusal");
+    }
+
+    /// A commit made with `args` over the repo of [`repo`] with `a.md` changed
+    /// in its working tree, stopped by a pre-commit hook that keeps a copy of
+    /// the index the commit is made from and the paths git lists as staged in
+    /// the hook: the repo, the copy and those paths.
+    fn index_of_a_commit(args: &[&str]) -> (tempfile::TempDir, std::path::PathBuf, Vec<String>) {
+        use std::os::unix::fs::PermissionsExt;
+        let (d, _) = repo();
+        std::fs::write(d.path().join("a.md"), "changed").unwrap();
+        let hooks = d.path().join(".git/hooks");
+        let keep = d.path().join(".git/kept");
+        std::fs::create_dir_all(&hooks).unwrap();
+        std::fs::create_dir_all(&keep).unwrap();
+        let hook = hooks.join("pre-commit");
+        std::fs::write(
+            &hook,
+            format!(
+                "#!/bin/sh\ncp \"$GIT_INDEX_FILE\" '{k}/index'\ngit diff --cached --name-only > \
+                 '{k}/staged'\nexit 1\n",
+                k = keep.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let hooks_path = format!("core.hooksPath={}", hooks.display());
+        let commit = [
+            &["-c", &hooks_path, "-c", "user.name=t", "-c", "user.email=t@t"][..],
+            &["commit", "-q", "-m", "kept"][..],
+            args,
+        ]
+        .concat();
+        let out = sh::run(d.path(), "git", &commit).unwrap();
+        assert!(!out.ok(), "the hook stops the commit: {}", out.log());
+        let staged = std::fs::read_to_string(keep.join("staged"))
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect();
+        (d, keep.join("index"), staged)
+    }
+
+    #[test]
+    fn a_commit_hook_matches_the_staged_paths_of_the_index_the_commit_is_made_from() {
+        for (args, expected) in
+            [(&["-a"][..], vec!["a.md", "c.md", "d.rs"]), (&["--", "a.md"][..], vec!["a.md"])]
+        {
+            unsafe { std::env::remove_var("GIT_INDEX_FILE") };
+            let (d, index, staged) = index_of_a_commit(args);
+            assert_eq!(staged, expected, "{args:?}");
+            // The repo's own index stages `c.md` and `d.rs` alone.
+            assert_eq!(touched(d.path(), "pre-commit", "").unwrap(), vec![
+                "c.md", "d.rs"
+            ]);
+            // In the hook git names the index the commit is made from.
+            unsafe { std::env::set_var("GIT_INDEX_FILE", &index) };
+            assert_eq!(
+                touched(d.path(), "pre-commit", "").unwrap(),
+                staged,
+                "{args:?}"
+            );
+            assert_eq!(
+                touched(d.path(), "commit-msg", "").unwrap(),
+                staged,
+                "{args:?}"
+            );
+        }
+        unsafe { std::env::remove_var("GIT_INDEX_FILE") };
     }
 
     #[test]

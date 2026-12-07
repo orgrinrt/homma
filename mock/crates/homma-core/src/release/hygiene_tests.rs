@@ -252,3 +252,16 @@ fn a_url_without_credentials_is_left_as_it_is() {
     );
     assert_eq!(masked("https://t@h/x"), "https://***@h/x");
 }
+
+#[test]
+fn the_rows_read_the_repository_named_whatever_a_hook_was_handed() {
+    let ours = clean();
+    let other = clean();
+    std::fs::write(other.path().join("README.md"), "changed\n").unwrap();
+    sh(other.path(), &["stash", "-q"]);
+    let before = run(ours.path(), &Published::default());
+    // SAFETY: under nextest, which `cargo mock test` runs, the test has a
+    // process of its own, and it has started no thread.
+    unsafe { crate::testing::hand_a_hook_s_variables(other.path()) };
+    assert_eq!(run(ours.path(), &Published::default()), before);
+}

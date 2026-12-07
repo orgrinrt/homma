@@ -305,9 +305,8 @@ pub mod regen {
     /// Full pipeline runner. Stage 1 runs `cargo mock` in each member
     /// repo; stage 2 compares and places the shared tool configs; stage 3
     /// aggregates per-repo rules and hooks into the workspace `.claude/`.
-    /// After the per-repo loop it writes the workspace gate and merges the hook
-    /// entries into the clone's `settings.local.json`, sweeping its own out of
-    /// `settings.json`.
+    /// After the per-repo loop it writes the workspace gate and the manifest's
+    /// own rows.
     pub fn run_with(
         cfg: &Config,
         repo: Option<&str>,
@@ -416,10 +415,11 @@ pub mod regen {
         };
 
         let mut settings_entries: Vec<aggregate::HookEntry> = Vec::new();
-        // The repos whose hooks this run actually aggregated. A repo the
-        // manifest declares but this workspace has not cloned is absent, and
-        // its existing registrations are left alone rather than swept.
-        let mut visited: Vec<String> = Vec::new();
+        // The `<repo>` side of every wrapper name this run writes again. A
+        // registration of a wrapper under any other name, a repository this
+        // run did not visit or failed on, keeps running while its file is
+        // there.
+        let mut rewritten: Vec<String> = Vec::new();
         let mut results = Vec::new();
         let mut had_failure = false;
         let mut needs_a_human: Vec<String> = Vec::new();
@@ -517,7 +517,7 @@ pub mod regen {
             } else {
                 match aggregate::aggregate_repo(&root, name, &local, &mut settings_entries) {
                     Ok(a) => {
-                        visited.push(name.clone());
+                        rewritten.push(name.clone());
                         // Failed, and still not a reason to stop: the hooks
                         // that could be carried were, and stopping would leave
                         // the next repository's uncarried as well.
@@ -556,12 +556,9 @@ pub mod regen {
             }
         }
 
-        // After the loop: write the workspace-level mockspace gate hook and
-        // merge all entries (per-repo aggregated + workspace gate) into
-        // settings.local.json.
+        // After the loop: write the workspace-level mockspace gate hook and the
+        // manifest's own rows.
         if !opts.skip_aggregate {
-            let known_repos: Vec<&str> = cfg.repos.keys().map(String::as_str).collect();
-            let visited_repos: Vec<&str> = visited.iter().map(String::as_str).collect();
             // The manifest's own `local_path`, workspace-relative, rather than
             // the absolute form this run resolved. An absolute path in the
             // gate script names where the clone sat when it generated, and
@@ -571,8 +568,11 @@ pub mod regen {
                 .iter()
                 .map(|(name, rc)| (name.clone(), rc.local_path.to_string_lossy().to_string()))
                 .collect();
-            let gate_entry = match crate::cmd::gates::install_workspace_gate(&root, &repo_paths) {
-                Ok(e) => Some(e),
+            match crate::cmd::gates::install_workspace_gate(&root, &repo_paths) {
+                Ok(e) => {
+                    settings_entries.push(e);
+                    rewritten.push(side_of(crate::cmd::gates::GATE_SCRIPT_NAME));
+                },
                 Err(e) => {
                     had_failure = true;
                     results.push(RegenResult {
@@ -582,17 +582,16 @@ pub mod regen {
                         aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
                         aggregated_hooks: 0,
                     });
-                    None
                 },
-            };
+            }
 
             // The manifest's own rows, under the same mark as everything above,
             // so they are kept and removed by the same rule. Installed on every
-            // run, a one-repository run included, since the merge below sweeps
-            // their registrations and writes back only what it is handed.
+            // run, a one-repository run included.
             //
-            // **A failure here leaves both settings files as they were**: the merge
-            // would sweep the rows' registrations and have none to write back.
+            // A failure here leaves the settings as they were: the rows were not
+            // read whole, so writing the registrations would take theirs away
+            // with nothing to put back.
             let declared_ok = match crate::cmd::declared::install_declared(
                 &root,
                 &cfg.agent,
@@ -605,6 +604,8 @@ pub mod regen {
                     }
                     hooks_not_carried.extend(d.problems);
                     settings_entries.extend(d.entries);
+                    rewritten.push(side_of(crate::cmd::declared::DECLARED_PREFIX));
+                    rewritten.push(side_of(crate::cmd::nudge::NUDGES_PREFIX));
                     true
                 },
                 Err(e) => {
@@ -620,21 +621,23 @@ pub mod regen {
                 },
             };
 
-            let merged = if declared_ok {
-                aggregate::merge_settings(
-                    &root,
-                    &known_repos,
-                    &visited_repos,
-                    &settings_entries,
-                    gate_entry.as_ref(),
-                )
+            // The registrations go to the clone's local settings through the
+            // place writer, its one writer, which leaves the surface keys
+            // `homma surface` wrote there.
+            let entries: Vec<(String, String, String)> = settings_entries
+                .iter()
+                .map(|e| (e.event.clone(), e.matcher.clone(), e.command.clone()))
+                .collect();
+            let denied = denied_for_aggregating(cfg, &ws_abs)?;
+            let registered = if declared_ok {
+                crate::cmd::surface::register(&ws_abs, &denied, &entries, &rewritten)
             } else {
                 Ok(())
             };
-            if let Err(e) = merged {
+            if let Err(e) = registered {
                 had_failure = true;
                 results.push(RegenResult {
-                    repo:             "(settings)".into(),
+                    repo:             "(registrations)".into(),
                     cargo_mock:       StageStatus::Skipped("not a repo".into()),
                     configs:          Vec::new(),
                     aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
@@ -670,6 +673,14 @@ pub mod regen {
             hooks_not_carried,
             surfaces,
         })
+    }
+
+    /// The `<repo>` side of a wrapper name or of a prefix of one, the part
+    /// before its first `--`.
+    fn side_of(name: &str) -> String {
+        name.split_once("--")
+            .map_or(name, |(side, _)| side)
+            .to_string()
     }
 
     /// The surfaces stage: skipped under `--skip-surfaces` or where

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 //! The layers: the overlay files `layers` in `homma.toml` names, read for the
-//! two hooks tables and the nudges, and nothing else. `homma.toml` is the base, each overlay
+//! two hooks tables, the nudges and `[session] role`, and nothing else. `homma.toml` is the base, each overlay
 //! appends to it in list order, and no layer replaces another's entries.
 //!
 //! An overlay is `homma.<name>.toml` beside the manifest. `homma.local.toml`
@@ -17,7 +17,9 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use homma_api::layers::{DEFAULT_LAYER, MANIFEST};
-use homma_api::{AgentHooks, AgentTable, Hooks, InvalidNudge, Layers, Nudges};
+use homma_api::session::RoleName;
+use homma_api::{AgentHooks, AgentTable, Hooks, InvalidNudge, Layers, Nudges, SessionConfig};
+use serde::Deserialize;
 
 use crate::local::{Local, LocalError};
 
@@ -26,6 +28,16 @@ use crate::local::{Local, LocalError};
 pub struct Overlay {
     pub hooks: Hooks,
     pub agent: AgentTable,
+    /// `[session] role`, where the overlay sets it.
+    pub role:  Option<RoleName>,
+}
+
+/// What an overlay may carry of `[session]`: the role a start binds, and
+/// nothing else.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SessionLayer {
+    role: Option<RoleName>,
 }
 
 /// Why an overlay was not read.
@@ -92,7 +104,8 @@ impl fmt::Display for LayerError {
                 write!(
                     f,
                     "the layer {} carries `[{table}]`, which nothing reads from an overlay; an \
-                     overlay holds `[hooks]`, `[agent.hooks]` and `[agent.nudges]`",
+                     overlay holds `[hooks]`, `[agent.hooks]`, `[agent.nudges]` and `[session] \
+                     role`",
                     path.display()
                 )
             },
@@ -205,6 +218,10 @@ pub fn parse(path: &Path, text: &str, own_tables: bool) -> Result<Overlay, Layer
         },
         None => AgentTable::default(),
     };
+    let role = match table.remove("session") {
+        Some(v) => v.try_into::<SessionLayer>().map_err(parse_err)?.role,
+        None => None,
+    };
     if !own_tables {
         if let Some(table) = table.keys().next() {
             return Err(LayerError::Table {
@@ -216,6 +233,7 @@ pub fn parse(path: &Path, text: &str, own_tables: bool) -> Result<Overlay, Layer
     Ok(Overlay {
         hooks,
         agent,
+        role,
     })
 }
 
@@ -276,7 +294,8 @@ pub fn read(dir: &Path, name: &str) -> Result<Option<Overlay>, LayerError> {
     parse(&path, &text, name == DEFAULT_LAYER).map(Some)
 }
 
-/// Append every named overlay in `dir` to the two tables, in list order, and
+/// Append every named overlay in `dir` to the two tables, in list order, take
+/// the `[session] role` of the last overlay that sets one over `session`'s, and
 /// return the ones that could not be read, in the same order.
 ///
 /// An overlay that fails contributes nothing and does not stop the others. The
@@ -290,6 +309,7 @@ pub fn apply(
     layers: &Layers,
     hooks: &mut Hooks,
     agent: &mut AgentTable,
+    session: &mut SessionConfig,
 ) -> Vec<LayerError> {
     let mut failed = Vec::new();
     for name in layers.names() {
@@ -306,6 +326,9 @@ pub fn apply(
                 }
                 hooks.append(&overlay.hooks);
                 agent.hooks.append(&overlay.agent.hooks);
+                if overlay.role.is_some() {
+                    session.role = overlay.role;
+                }
             },
             Ok(None) => {},
             Err(e) => failed.push(e),

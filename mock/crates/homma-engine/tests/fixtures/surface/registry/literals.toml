@@ -1,0 +1,28 @@
+# The rows of the present writer's literals. The last four are given by the
+# seat's classes, each a value other than the literal the writer held.
+
+[[surface_key]]
+id = "greeting"
+key = ["greeting"]
+form = "setting"
+text = "hello"
+
+[[surface_key]]
+id = "effort"
+key = ["effort"]
+form = "setting"
+
+[[surface_key]]
+id = "tone"
+key = ["voice", "tone"]
+form = "setting"
+
+[[surface_key]]
+id = "turns"
+key = ["FIXTURE_TURNS"]
+form = "variable"
+
+[[surface_key]]
+id = "shown_tools"
+key = ["shownTools"]
+form = "setting"

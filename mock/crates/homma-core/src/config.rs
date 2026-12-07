@@ -96,9 +96,14 @@ pub struct Config {
     #[serde(default)]
     pub auth: AuthConfig,
 
-    /// `[session]`: how a session is told apart.
+    /// `[session]`: how a session is told apart, and the role a start binds.
     #[serde(default)]
     pub session: homma_api::SessionConfig,
+
+    /// `[surface]`: the entries a workspace adds to the guarded list, the
+    /// guarded lists by name, and the words of the blessing.
+    #[serde(default)]
+    pub surface: homma_api::SurfaceConfig,
 
     /// `[markers]`: the files that mark a repository root and what each
     /// signals, `cargo`, `deno` or `content`. The gate reads a repo's kind off
@@ -149,7 +154,7 @@ pub struct Config {
 
     /// `[agent]`: the hooks a workspace declares for the agent host, one array
     /// per host event under `[agent.hooks]`. `homma agent regen` writes a
-    /// wrapper for each row and registers it; see `homma_api::AgentHooks`. The
+    /// wrapper for each row; see `homma_api::AgentHooks`. The
     /// nudges under `[agent.nudges]`, run by `homma agent nudge`; see
     /// `homma_api::Nudges`.
     #[serde(default)]
@@ -265,7 +270,13 @@ impl Config {
         cfg.settle_token_commands(beside);
         cfg.settle_deny(beside);
         // beside the manifest, since the overlays are files next to it
-        let failed = crate::layers::apply(beside, &cfg.layers, &mut cfg.hooks, &mut cfg.agent);
+        let failed = crate::layers::apply(
+            beside,
+            &cfg.layers,
+            &mut cfg.hooks,
+            &mut cfg.agent,
+            &mut cfg.session,
+        );
         cfg.layer_errors = failed
             .iter()
             .map(crate::layers::LayerError::report)
