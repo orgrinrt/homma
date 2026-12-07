@@ -136,3 +136,32 @@ fn the_record_of_the_user_settings_holds_each_registration_and_a_write_takes_one
     let held = recorded(d.path());
     assert!(held.iter().all(|(e, ..)| e == "PreToolUse"), "{held:?}");
 }
+
+/// A guarded list's key added to the binding record by hand that lies under
+/// no setting entry of the guard, with an item carrying a sentinel.
+const HAND_EDITED: &str = "\n[[composed.lists]]\nkey = [\"fixtureNote\"]\nshape = \
+                           \"items\"\n\n[composed.lists.allowed]\nSENTINEL_item = \
+                           [\"building\"]\n\n[composed.lists.denied]\n";
+
+#[test]
+fn a_list_key_read_back_from_the_binding_record_that_the_guard_refuses_reaches_no_place() {
+    let d = present();
+    written(d.path());
+    let places = [
+        config(d.path()).join("settings.json"),
+        d.path().join(".claude/settings.local.json"),
+        config(d.path()).join("homma/written.toml"),
+    ];
+    let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+    let record = support::seats::record_path(d.path());
+    let mut held = std::fs::read_to_string(&record).unwrap();
+    held.push_str(HAND_EDITED);
+    std::fs::write(&record, held).unwrap();
+    let out = over(d.path(), &["write"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let said = text(&out);
+    assert!(said.contains("fixtureNote"), "refused by name: {said}");
+    assert!(!said.contains("SENTINEL"), "{said}");
+    let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+    assert_eq!(after, before, "nothing is written");
+}
