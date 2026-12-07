@@ -413,6 +413,22 @@ fn a_surface_value_flag_at_a_variable_is_refused_as_its_key_row_is() {
 }
 
 #[test]
+fn a_surface_value_holding_produced_or_secret_is_refused_by_name() {
+    for field in ["produced", "secret"] {
+        let keys = format!(
+            "[[surface_value]]\nid = \"probe\"\nkey = \"effort\"\n{field} = true\n{}",
+            key_row("setting", "")
+        );
+        let lines = load(&keys).expect_err("refused");
+        assert_eq!(lines.len(), 1, "{field}: {lines:?}");
+        let line = &lines[0];
+        for named in ["`surface_value::probe`", &format!("`{field}`"), "registry/keys.toml:1"] {
+            assert!(line.contains(named), "{field}: {named} in {line}");
+        }
+    }
+}
+
+#[test]
 fn a_class_reads_its_values_and_lists_and_a_seat_its_answers() {
     let d = tempfile::tempdir().unwrap();
     put(
