@@ -104,6 +104,11 @@ impl Guarded {
         self.host_version
     }
 
+    /// The level under which every setting is refused, beside the entries.
+    pub const fn env(&self) -> &GuardEntry {
+        &self.env
+    }
+
     /// The entries, homma's first and then the added ones, in the order given.
     pub fn entries(&self) -> &[GuardEntry] {
         &self.entries

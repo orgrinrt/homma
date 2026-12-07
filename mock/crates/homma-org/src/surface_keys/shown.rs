@@ -68,6 +68,8 @@ impl Said {
     pub const AT: Self = Self("at");
     /// The key of the words a commit changing a row ends on.
     pub const BLESSING_KEY: Self = Self("[surface] blessing");
+    /// Ahead of the level under which every setting is refused.
+    pub const EVERY_SETTING_UNDER: Self = Self("every setting under");
     /// A row with no value of its own.
     pub const GIVEN_BY_CLASSES: Self = Self("given by classes");
     /// Why a guarded key is no surface row's.
@@ -83,6 +85,9 @@ impl Said {
     pub const IN: Self = Self("in");
     /// A key a row names, found in the shared project settings.
     pub const IN_THE_SHARED_SETTINGS: Self = Self("is found in the shared project settings");
+    /// After the level under which every setting is refused.
+    pub const IS_REFUSED_FOR_A_VARIABLE_S_ROW: Self =
+        Self("is refused, since a variable is a row of its own form");
     /// A list of items that changed, none of them shown.
     pub const ITEMS_CHANGED: Self = Self("items changed");
     /// Ahead of the guarded entry a refused key lies under.

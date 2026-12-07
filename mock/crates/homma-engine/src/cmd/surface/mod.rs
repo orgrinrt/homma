@@ -134,7 +134,8 @@ pub(crate) fn bound_rows(
 }
 
 /// `homma surface guarded`: the host version homma's list was taken at, then
-/// every entry, one a line, homma's first and the added ones after.
+/// every entry, one a line, homma's first and the added ones after, and last
+/// the level under which every setting is refused.
 pub fn guarded(cfg: &Config, out: &mut Printer) -> Result<Outcome> {
     let guarded = guard(cfg);
     out.line(
@@ -145,6 +146,12 @@ pub fn guarded(cfg: &Config, out: &mut Printer) -> Result<Outcome> {
     for entry in guarded.entries() {
         out.line(Shown::line().levels(entry.levels()));
     }
+    out.line(
+        Shown::line()
+            .said(Said::EVERY_SETTING_UNDER)
+            .levels(guarded.env().levels())
+            .said(Said::IS_REFUSED_FOR_A_VARIABLE_S_ROW),
+    );
     Ok(Outcome::Ok)
 }
 
