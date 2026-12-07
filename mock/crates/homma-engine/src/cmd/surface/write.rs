@@ -16,7 +16,7 @@ use homma_api::{AbsPath, AgentHook, HandlerValue, HookPlace};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::Rows;
-use homma_org::surface_keys::{Layout, SurfaceValue, layout};
+use homma_org::surface_keys::{Layout, Said, Shown, SurfaceValue, layout};
 
 use super::check::path;
 use super::place::{Hooks, Ours, Owned, Place, Writer, WrittenBy, value_at};
@@ -78,6 +78,13 @@ impl Given {
         let Some(rows) = rows else {
             return Ok(None);
         };
+        // The verb answers from the record, and says so where the rows now
+        // compose the bound seat otherwise.
+        if let Some(r) = &record {
+            if seat::otherwise(cfg, manifest, r)? {
+                out.line(Shown::line().said(Said::ROWS_COMPOSE_OTHERWISE));
+            }
+        }
         let root = std::path::absolute(&cfg.workspace.path)?;
         // The hook rows of the user place as the bind read them, and none
         // where no seat is bound.

@@ -67,10 +67,24 @@ fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corp
 
 /// The session of this command: `--role`, else the role the binding record
 /// names, else none; `--place`, else the cloud variable.
-fn current_session(cfg: &Config, args: &SessionArgs) -> Result<Session> {
+///
+/// A role read from the record is answered from it, and the one line is said
+/// on the error stream, beside the report, where the rows now compose the bound
+/// seat otherwise.
+fn current_session(cfg: &Config, manifest: &Path, args: &SessionArgs) -> Result<Session> {
     let role = match &args.role {
         Some(r) => Some(r.clone()),
-        None => seat::bound_record(&cfg.workspace.path)?.map(|r| r.role),
+        None => {
+            match seat::bound_record(&cfg.workspace.path)? {
+                Some(r) => {
+                    if seat::otherwise(cfg, manifest, &r)? {
+                        eprintln!("{}", seat::OTHERWISE);
+                    }
+                    Some(r.role)
+                },
+                None => None,
+            }
+        },
     };
     let cloud = std::env::var(&cfg.session.cloud_var).ok();
     Ok(Session {
@@ -164,7 +178,7 @@ pub mod render {
         format: OutputFormat,
     ) -> Result<()> {
         let (corpus, roles) = load_cards(cfg, manifest, principles)?;
-        let session = current_session(cfg, args)?;
+        let session = current_session(cfg, manifest, args)?;
         known_role(&session, &roles)?;
         let src = authored_dir(cfg);
         let dst = cfg.workspace.path.join(GENERATED);
@@ -321,7 +335,7 @@ pub mod load {
             }
             rows
         } else {
-            let session = current_session(cfg, args)?;
+            let session = current_session(cfg, manifest, args)?;
             known_role(&session, &roles)?;
             vec![row(&corpus, &session, true)?]
         };

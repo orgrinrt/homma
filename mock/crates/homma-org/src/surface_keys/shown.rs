@@ -101,6 +101,9 @@ impl Said {
         Self("is given no value of a type its form takes, so nothing is written");
     /// A line about a key the guard refuses, ahead of the key.
     pub const REFUSED: Self = Self("refused");
+    /// The rows now compose the bound seat otherwise than its record holds.
+    pub const ROWS_COMPOSE_OTHERWISE: Self =
+        Self("the rows now compose this seat otherwise, and a new start takes it");
     /// A place a probe saw a session read the key in.
     pub const SEEN_READ: Self = Self("seen read");
     /// Ahead of a key a stop names.

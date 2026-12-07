@@ -396,9 +396,21 @@ fn composes_as_recorded(cfg: &Config, manifest: &Path, ws: &Workspace, record: &
         .is_some_and(|now| now.same_as(&record.composed))
 }
 
+/// Whether a verb answering from `record` prints its one line: the digest of
+/// the files as they now are taken first, and the seat composed again only
+/// where it differs, so the line is printed only where the rows now compose
+/// the bound seat otherwise.
+///
+/// # Errors
+/// The manifest's catalogue does not read.
+pub(crate) fn otherwise(cfg: &Config, manifest: &Path, record: &Recorded) -> Result<bool> {
+    let ws = crate::cmd::org::load(manifest)?;
+    Ok(!composes_as_recorded(cfg, manifest, &ws, record))
+}
+
 /// The line a verb answering from the record prints where the rows now
 /// compose its seat otherwise.
-const OTHERWISE: &str = "the rows now compose this seat otherwise, and a new start takes it";
+pub(crate) const OTHERWISE: &str = homma_org::surface_keys::Said::ROWS_COMPOSE_OTHERWISE.as_str();
 
 /// The line a verb prints for a session no start bound.
 const UNBOUND: &str = "no seat is bound, so no class may be dispatched: a start binds one with \
