@@ -120,6 +120,34 @@ fn a_first_write_with_no_record_and_no_binding_writes_nothing_and_makes_no_recor
     );
 }
 
+/// A produced row of a variable and one of a setting.
+const PRODUCED: &str = "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform \
+                        = \"variable\"\nproduced = true\nmiss = \"report\"\n\n[[surface_key]]\nid \
+                        = \"exclusions\"\nkey = [\"ruleExclusions\"]\nform = \
+                        \"setting\"\nproduced = true\nmiss = \"report\"\n";
+
+/// The fixture with [`PRODUCED`] committed.
+fn with_produced() -> tempfile::TempDir {
+    let d = present();
+    put(d.path(), "registry/produced.toml", PRODUCED);
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-qm", "produced rows"]);
+    d
+}
+
+#[test]
+fn a_put_with_no_binding_writes_nothing_and_says_so() {
+    let d = with_produced();
+    unbound(&d);
+    for file in &places_and_records(d.path())[.. 2] {
+        add_nobody_s(file);
+    }
+    let before = held(d.path());
+    refused_unbound(&put_value(d.path(), "threshold", "40"));
+    refused_unbound(&put_value(d.path(), "exclusions", "[\"a\"]"));
+    assert_eq!(held(d.path()), before, "nothing is written");
+}
+
 /// Each case a session with no binding passes over unread: a row file
 /// differing from the head, a guarded row, and a row file that does not parse.
 const PASSED_OVER: [(&str, &str); 3] = [
