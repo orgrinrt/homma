@@ -57,7 +57,27 @@ pub(crate) struct HookEntry {
 
 /// The mark every file homma writes under `.claude/hooks/` carries, and its
 /// read: `homma-org`'s, which decides from it which registrations are homma's.
-pub(crate) use homma_org::surface_keys::{MANAGED_MARK, carries_the_mark};
+pub(crate) use homma_org::surface_keys::{MANAGED_MARK, carries_the_mark, wrapper_command};
+
+/// The wrapper `script` carrying the line of each way it is registered in
+/// `registered`, its event, its matcher and the arguments after its path, so
+/// the read of the wrappers homma wrote, `homma-org`'s, builds its
+/// registrations from the file alone.
+pub(crate) fn carrying<'a>(
+    mut script: String,
+    registered: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>,
+) -> String {
+    if !script.ends_with('\n') {
+        script.push('\n');
+    }
+    for (event, matcher, args) in registered {
+        script.push_str(&homma_org::surface_keys::registered_line(
+            event, matcher, args,
+        ));
+        script.push('\n');
+    }
+    script
+}
 
 /// Whether the host could run the file: a regular file with an execute bit on
 /// unix, and any regular file elsewhere, where there is no bit to read.
@@ -317,7 +337,12 @@ fn aggregate_hooks(
         }
 
         let stem_path = format!(".claude/hooks/{name}");
-        let wrapper = wrapper_script(repo_name, repo_rel_path, &stem_path, &runner);
+        let wrapper = carrying(
+            wrapper_script(repo_name, repo_rel_path, &stem_path, &runner),
+            registrations
+                .iter()
+                .map(|r| (r.event.as_str(), r.matcher.as_str(), r.args.as_str())),
+        );
         root.write(&target_path, wrapper)
             .with_context(|| format!("write {}", target_path.as_path().display()))?;
         #[cfg(unix)]
@@ -330,7 +355,7 @@ fn aggregate_hooks(
         // replaces named the workspace that
         // generated the file, so every other clone either could not find the
         // command at all or, on the same machine, ran somebody else's copy.
-        let command = format!("\"${{CLAUDE_PROJECT_DIR}}\"/.claude/hooks/{target_name}");
+        let command = wrapper_command(&target_name);
         for r in registrations {
             let command = if r.args.is_empty() {
                 command.clone()

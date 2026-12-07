@@ -1,0 +1,5 @@
+error[E0599]: no method named `registration` found for struct `Wrappers` in the current scope
+  --> tests/compile_fail/wrappers/a_wrapper_s_registration_built_from_a_text.rs:11:18
+   |
+11 |     let _ = read.registration(
+   |             -----^^^^^^^^^^^^ method not found in `Wrappers`

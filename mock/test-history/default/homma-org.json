@@ -22,6 +22,11 @@
         "passed": true,
         "passed_at": "01ce3ae19bf2b6ca78f3b1ed721ef96683713fdea0060b7c5203afafb68d6a3e"
       },
+      "a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrote": {
+        "secs": 11.0,
+        "passed": true,
+        "passed_at": "5b7822f91e5b27e2edf1cb3db6888a3d6ded91c2f347261ff3fd7c29fd8438c2"
+      },
       "a_writable_key_of_one_route_is_not_taken_where_another_route_s_is": {
         "secs": 34.0,
         "passed": true,

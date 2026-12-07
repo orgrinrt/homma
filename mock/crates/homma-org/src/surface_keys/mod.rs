@@ -49,7 +49,16 @@ pub use record::{
     register,
     user_registrations,
 };
-pub use registrations::{MANAGED_MARK, SharedSweep, WrapperSet, Wrappers, carries_the_mark};
+pub use registrations::{
+    MANAGED_MARK,
+    REGISTERED,
+    SharedSweep,
+    WrapperSet,
+    Wrappers,
+    carries_the_mark,
+    registered_line,
+    wrapper_command,
+};
 pub use route::Writable;
 pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};

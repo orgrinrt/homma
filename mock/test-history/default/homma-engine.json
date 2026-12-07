@@ -17,9 +17,16 @@
   "tests": {
     "homma-engine::surface_changes_allowed": {
       "every_field_of_a_user_hook_row_changed_alone_is_listed_and_refused_without_the_list": {
-        "secs": 5.4,
+        "secs": 12.0,
         "passed": true,
-        "passed_at": "6e27a2053090f2cca0927a358191b57bf2a3dc85c5ab2214d21bd484f1259c88"
+        "passed_at": "b3552ab38b7d3be4b38be8723ceaa10e5abe5d91a08bd84abbac7aaf0e5d63a1"
+      }
+    },
+    "homma-engine::surface_check": {
+      "each_key_changed_or_taken_out_at_each_place_is_named_there_and_nothing_else": {
+        "secs": 7.7,
+        "passed": true,
+        "passed_at": "6592afe699299d946833168ace74504a659367a32683dce74d70e384fd965d93"
       }
     }
   },

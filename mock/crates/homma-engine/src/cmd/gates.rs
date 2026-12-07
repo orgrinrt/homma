@@ -90,7 +90,7 @@ pub(crate) fn install_workspace_gate(
              is not written over it; move that file aside or rename it"
         ));
     }
-    let body = gate_script(&repos);
+    let body = crate::cmd::aggregate::carrying(gate_script(&repos), [("PreToolUse", "Bash", "")]);
     root.write(&target, body)
         .with_context(|| format!("writing {}", target.as_path().display()))?;
     #[cfg(unix)]
@@ -102,7 +102,7 @@ pub(crate) fn install_workspace_gate(
     Ok(HookEntry {
         event:   "PreToolUse".to_string(),
         matcher: "Bash".to_string(),
-        command: format!("\"${{CLAUDE_PROJECT_DIR}}\"/.claude/hooks/{GATE_SCRIPT_NAME}"),
+        command: crate::cmd::aggregate::wrapper_command(GATE_SCRIPT_NAME),
     })
 }
 

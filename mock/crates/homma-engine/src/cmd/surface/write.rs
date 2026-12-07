@@ -181,19 +181,13 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     Ok(Outcome::Ok)
 }
 
-/// The regen's registrations: each of `entries`, a registration of a wrapper
-/// this run wrote, given to the clone's local file as a writable key of the
-/// wrapper's route by the read of the wrappers homma wrote, each of homma's of
-/// a `<repo>` side in `rewritten` or whose wrapper is gone taken away there
-/// first, and every one of homma's swept out of the shared file. Written
-/// whether or not a seat is bound, and leaving the record of the local file as
-/// it is. An entry whose file carries no mark of homma's is named and not
-/// registered.
-pub(crate) fn register(
-    cfg: &Config,
-    entries: &[(String, String, String)],
-    rewritten: Vec<String>,
-) -> Result<Vec<String>> {
+/// The regen's registrations: the read of the wrappers homma wrote gives the
+/// clone's local file every registration the wrappers of each `<repo>` side
+/// in `rewritten` carry, each a writable key of the wrapper's route, with each
+/// of homma's of such a side or whose wrapper is gone taken away there first,
+/// and every one of homma's is swept out of the shared file. Written whether
+/// or not a seat is bound, and leaving the record of the local file as it is.
+pub(crate) fn register(cfg: &Config, rewritten: Vec<String>) -> Result<()> {
     // The regen leaves the record of the local file as it is and reads no
     // record, so a workspace that is no git repository is regenerated all
     // the same. The user settings are no file of the regen's.
@@ -201,21 +195,7 @@ pub(crate) fn register(
     let denied = agent::denied_for_aggregating(cfg, &clone)?;
     let writer = ClonePlaces::new(&clone, None, &denied)?;
     let wrappers = Wrappers::read(&writer.hooks()?);
-    let mut given = Vec::new();
-    let mut unregistered = Vec::new();
-    for (event, matcher, command) in entries {
-        match wrappers.registration(event, matcher, command) {
-            Some(w) => given.push(w),
-            None => {
-                unregistered.push(format!(
-                    "`{command}` runs no wrapper homma wrote under `.claude/hooks/`; not \
-                     registered"
-                ));
-            },
-        }
-    }
-    writer.regen(wrappers.local(given, rewritten), &wrappers.shared())?;
-    Ok(unregistered)
+    writer.regen(wrappers.local(rewritten), &wrappers.shared())
 }
 
 /// Whether the home's user settings were last written for another seat than

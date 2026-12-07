@@ -625,23 +625,13 @@ pub mod regen {
             // place writer, its one writer, which leaves the surface keys
             // `homma surface` wrote there and the record of the file as they
             // are, and homma's are swept out of the shared file by a run of the
-            // same writer. Written whether or not a seat is bound.
-            let entries: Vec<(String, String, String)> = settings_entries
-                .iter()
-                .map(|e| (e.event.clone(), e.matcher.clone(), e.command.clone()))
-                .collect();
-            let registered = if declared_ok {
-                crate::cmd::surface::register(cfg, &entries, rewritten)
-            } else {
-                Ok(Vec::new())
-            };
+            // same writer. Written whether or not a seat is bound. What is
+            // registered is read from the wrappers this run wrote, each
+            // carrying the ways it is registered, and from nothing handed in.
+            let registered =
+                if declared_ok { crate::cmd::surface::register(cfg, rewritten) } else { Ok(()) };
             match registered {
-                Ok(unregistered) => {
-                    if !unregistered.is_empty() {
-                        had_failure = true;
-                    }
-                    hooks_not_carried.extend(unregistered);
-                },
+                Ok(()) => {},
                 Err(e) => {
                     had_failure = true;
                     results.push(RegenResult {
