@@ -129,7 +129,8 @@ pub struct AgentHook {
 impl AgentHook {
     /// A row of the user place, or why it cannot be one: `run` as for
     /// [`AgentHook::new`], `args` the arguments after it, and `handler` only
-    /// the host's own fields of a handler.
+    /// the host's own fields of a handler. A row naming no matcher has none,
+    /// and is registered with none, which the host reads as every call.
     pub fn user(
         matcher: impl Into<String>,
         run: impl Into<String>,
@@ -142,7 +143,12 @@ impl AgentHook {
         {
             return Err(InvalidAgentHooks::HandlerField(f.clone()));
         }
+        let matcher = matcher.into();
+        let named = !matcher.trim().is_empty();
         let mut row = Self::new(matcher, run, Vec::new())?;
+        if !named {
+            row.matcher = String::new();
+        }
         row.place = HookPlace::User;
         row.args = args;
         row.handler = handler;
@@ -217,7 +223,8 @@ impl AgentHook {
         &self.handler
     }
 
-    /// Which tools the row fires for.
+    /// Which tools the row fires for: [`EVERY_TOOL`] on a row of the project
+    /// naming none, and empty on a row of the user place naming none.
     pub fn matcher(&self) -> &str {
         &self.matcher
     }
