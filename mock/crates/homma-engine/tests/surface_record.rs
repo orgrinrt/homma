@@ -1,0 +1,138 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The binding record holds the key rows and the hook rows the start read, and
+//! the record of a place holds the keys and the registrations of the user
+//! settings a write set.
+
+mod support;
+
+use std::path::Path;
+
+use support::seats::{run_git, seat, text};
+use support::surface::{config, edit, over, present, user};
+
+/// The project's local settings a run over `root` wrote, parsed.
+fn local(root: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(root.join(".claude/settings.local.json")).unwrap())
+        .unwrap()
+}
+
+/// `homma surface write` over `root`, which passes.
+fn written(root: &Path) {
+    let out = over(root, &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+#[test]
+fn a_key_row_s_value_committed_after_the_start_is_written_only_after_a_new_start() {
+    let d = present();
+    written(d.path());
+    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
+    assert_eq!(local(d.path())["fixtureModel"], "fixture-model");
+    edit(
+        d.path(),
+        "registry/tables.toml",
+        "\"fixture-model\"",
+        "\"edited-model\"",
+    );
+    run_git(d.path(), &["commit", "-qam", "a value changed"]);
+    written(d.path());
+    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
+    assert_eq!(local(d.path())["fixtureModel"], "fixture-model");
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    assert_eq!(user(d.path())["fixtureModel"], "edited-model");
+    assert_eq!(local(d.path())["fixtureModel"], "edited-model");
+}
+
+/// The registrations the record of the user settings holds, each its event,
+/// its matcher where it holds one, and its command.
+fn recorded(root: &Path) -> Vec<(String, Option<String>, String)> {
+    let text = std::fs::read_to_string(config(root).join("homma/written.toml")).unwrap();
+    let held: toml::Table = toml::from_str(&text).unwrap();
+    held.get("registrations")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|r| {
+            let field = |f: &str| r.get(f).and_then(toml::Value::as_str).map(str::to_string);
+            (
+                field("event").unwrap(),
+                field("matcher"),
+                field("command").unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// Every command the user settings register on `event`.
+fn registered(root: &Path, event: &str) -> Vec<String> {
+    user(root)["hooks"][event]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|g| g["hooks"].as_array().into_iter().flatten())
+        .filter_map(|h| h["command"].as_str().map(str::to_string))
+        .collect()
+}
+
+/// A registration of nobody's on `Stop`, its command outside the workspace.
+const NOBODY_S: &str = "/elsewhere/own";
+
+#[test]
+fn the_record_of_the_user_settings_holds_each_registration_and_a_write_takes_one_no_row_gives() {
+    let d = present();
+    written(d.path());
+    let greet = d.path().join("scripts/greet").display().to_string();
+    let watch = d.path().join("scripts/watch").display().to_string();
+    let held = recorded(d.path());
+    assert!(
+        held.iter()
+            .any(|(e, m, c)| e == "SessionStart" && m.is_none() && c.starts_with(&greet)),
+        "{held:?}"
+    );
+    assert!(
+        held.iter().any(|(e, m, c)| {
+            e == "PreToolUse" && m.as_deref() == Some("Bash") && c.starts_with(&watch)
+        }),
+        "{held:?}"
+    );
+    assert_eq!(held.len(), 2, "{held:?}");
+
+    let file = config(d.path()).join("settings.json");
+    let mut v = user(d.path());
+    v["hooks"]["Stop"] =
+        serde_json::json!([{ "hooks": [{ "type": "command", "command": NOBODY_S }] }]);
+    v["nobodysKey"] = serde_json::json!(1);
+    std::fs::write(&file, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+
+    edit(
+        d.path(),
+        "homma.toml",
+        "[[agent.hooks.SessionStart]]\nplace = \"user\"\nrun = \"scripts/greet\"\nargs = \
+         [\"--quiet\", \"it's here\"]\nhandler = { timeout = 30 }\n",
+        "",
+    );
+    run_git(d.path(), &["commit", "-qam", "the greeting taken out"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    assert!(
+        registered(d.path(), "SessionStart").is_empty(),
+        "{}",
+        user(d.path())
+    );
+    assert!(
+        registered(d.path(), "PreToolUse")
+            .iter()
+            .any(|c| c.starts_with(&watch))
+    );
+    assert_eq!(registered(d.path(), "Stop"), [NOBODY_S]);
+    assert_eq!(user(d.path())["nobodysKey"], 1);
+    let held = recorded(d.path());
+    assert!(held.iter().all(|(e, ..)| e == "PreToolUse"), "{held:?}");
+}
