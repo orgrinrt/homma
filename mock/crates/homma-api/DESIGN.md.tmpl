@@ -265,7 +265,9 @@ builds.
 - The places the generator reaches and the places a person writes are two types,
   and the place writer takes only the first: a person's place handed to it fails
   with E0308.
-- A key the writer may write is a `Writable`, built only by the guard; one built
+- A key the writer may write is a `Writable`, built only by the guard, which
+  answers by route: a row's key that lies under no entry, a guarded list's key
+  that lies under a setting entry, and a user hook registration; one built
   by hand fails with E0451, its field private. It has no `Default`, no
   `Deserialize` and no `From` of anything, each held by a compile-fail test.
 - A stop miss is `Miss::Stop` carrying the place a person sets the key in. No
