@@ -237,6 +237,96 @@ fn every_event_is_swept_of_homma_s_registrations_and_of_nothing_else() {
     );
 }
 
+/// The shared settings a clone tracks, parsed.
+fn shared(root: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(root.join(".claude/settings.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn the_regen_sweeps_homma_s_registrations_out_of_the_shared_file_and_sets_nothing_there() {
+    use std::os::unix::fs::MetadataExt;
+    let d = workspace();
+    // A file under a wrapper's name homma did not write, so it is somebody's.
+    put(d.path(), ".claude/hooks/bran--mine.sh", "#!/bin/sh\n");
+    executable(&d.path().join(".claude/hooks/bran--mine.sh"));
+    put(
+        d.path(),
+        ".claude/settings.json",
+        r#"{"theirs": 1, "hooks": {
+            "PostToolUse": [{"matcher": "Write", "hooks": [
+                {"type": "command", "command": ".claude/hooks/zed--old.sh"},
+                {"type": "command", "command": ".claude/hooks/hand.sh"},
+                {"type": "command", "command": ".claude/hooks/bran--mine.sh"}
+            ]}],
+            "Stop": [{"hooks": [
+                {"type": "command", "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/acre--guard.sh"}
+            ]}]
+        }}"#,
+    );
+    let file = d.path().join(".claude/settings.json");
+    let before = std::fs::metadata(&file).unwrap().ino();
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    let v = shared(d.path());
+    assert_eq!(v["theirs"], 1, "{v}");
+    assert_eq!(
+        v["hooks"]["PostToolUse"],
+        serde_json::json!([{"matcher": "Write", "hooks": [
+            {"type": "command", "command": ".claude/hooks/hand.sh"},
+            {"type": "command", "command": ".claude/hooks/bran--mine.sh"}
+        ]}]),
+        "{v}"
+    );
+    assert!(v["hooks"].get("Stop").is_none(), "{v}");
+    let held = v.to_string();
+    for prefix in ["acre--", "_declared--"] {
+        assert!(!held.contains(prefix), "the regen set {prefix} there: {v}");
+    }
+    assert_ne!(
+        std::fs::metadata(&file).unwrap().ino(),
+        before,
+        "not written by the replacing write"
+    );
+    assert!(registers(d.path(), "acre--"), "{:?}", commands(d.path()));
+    let beside: Vec<String> = std::fs::read_dir(d.path().join(".claude"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with("settings"))
+        .collect();
+    let mut beside = beside;
+    beside.sort();
+    assert_eq!(
+        beside,
+        ["settings.json", "settings.local.json"],
+        "{beside:?}"
+    );
+
+    let swept = std::fs::metadata(&file).unwrap().ino();
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().ino(),
+        swept,
+        "a second sweep renamed the shared file"
+    );
+}
+
+#[test]
+fn a_shared_file_that_does_not_parse_leaves_both_files_as_they_were() {
+    let d = regenerated();
+    let local = std::fs::read(local_file(d.path())).unwrap();
+    put(d.path(), ".claude/settings.json", "{\"hooks\": ,}\n");
+    std::fs::remove_file(d.path().join(".claude/hooks/acre--guard.sh")).unwrap();
+    let out = regen(d.path(), Some("bran"), None);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("settings.json"), "{}", text(&out));
+    assert_eq!(std::fs::read(local_file(d.path())).unwrap(), local);
+    assert_eq!(
+        std::fs::read_to_string(d.path().join(".claude/settings.json")).unwrap(),
+        "{\"hooks\": ,}\n"
+    );
+}
+
 #[test]
 fn a_row_reaches_the_settings_and_leaves_them_when_it_goes() {
     let d = regenerated();

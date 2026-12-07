@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "flavour": "--test regen_registrations",
+  "member": "homma-engine",
+  "green": null,
+  "tests": {},
+  "bins": {},
+  "red": {
+    "homma-engine::regen_registrations": {
+      "at": "3d1b1d00ec871535ba589f7a3afc152fb66ada79d863ed1f7b30e9ccf5ea0297",
+      "names": [
+        "a_failed_read_of_the_manifest_s_own_rows_leaves_the_settings_as_they_were",
+        "a_regen_of_one_repository_keeps_the_registrations_of_every_other",
+        "a_registration_whose_wrapper_is_gone_is_removed_by_a_regen_of_another_repository",
+        "a_repository_the_regen_failed_on_keeps_its_registrations",
+        "a_row_reaches_the_settings_and_leaves_them_when_it_goes",
+        "a_shared_file_that_does_not_parse_leaves_both_files_as_they_were",
+        "every_event_is_swept_of_homma_s_registrations_and_of_nothing_else",
+        "the_regen_sweeps_homma_s_registrations_out_of_the_shared_file_and_sets_nothing_there"
+      ],
+      "listed": "db50e900cb68d5ef"
+    }
+  }
+}
