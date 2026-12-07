@@ -182,6 +182,13 @@ fn a_list_key_that_lies_under_no_guarded_entry_is_refused_by_the_file_and_its_le
             r#"{ "permissions": { "allow": ["Read"] }, "theme": ["SENTINEL_item"] }"#,
             "theme",
         ),
+        // A list holds settings keys, and a variable's entry guards a variable
+        // by its name and no setting of that name.
+        (r#"{ "HTTPS_PROXY": ["SENTINEL_item"] }"#, "HTTPS_PROXY"),
+        (
+            r#"{ "ANTHROPIC_API_KEY": { "a": true } }"#,
+            "ANTHROPIC_API_KEY",
+        ),
     ] {
         let lines = load(
             &[("lists/first.json", text), ("lists/second.json", "{}")],
