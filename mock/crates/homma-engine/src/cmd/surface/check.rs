@@ -45,6 +45,14 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
         .map(|r| (r.id().as_str(), r))
         .collect();
     let writer = writer(cfg)?;
+    if let (Some(record), Some(by)) = (&given.record, writer.home()?) {
+        if by.seat != record.seat() {
+            out.line(Shown::line().said(
+                "the home's user settings are now another seat's, written from another clone, \
+                 and a new start here takes them back",
+            ));
+        }
+    }
     let guarded = guard(cfg);
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         let held = writer.held(place)?;

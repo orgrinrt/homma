@@ -47,6 +47,19 @@ pub(crate) struct Place {
 #[serde(deny_unknown_fields)]
 struct Written {
     keys: BTreeSet<Vec<String>>,
+    /// The clone and the seat of the last whole write, held by the home's
+    /// record of the user settings only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    by:   Option<WrittenBy>,
+}
+
+/// The clone a whole write of the user settings ran in, by its directory,
+/// and the seat it wrote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WrittenBy {
+    pub(crate) clone: String,
+    pub(crate) seat:  String,
 }
 
 impl Place {
@@ -77,36 +90,47 @@ impl Place {
         Self::new(&clone.join(".claude"), "settings.local.json", git, denied)
     }
 
-    /// The keys the record holds, none where there is no record.
-    fn recorded(&self) -> Result<BTreeSet<Vec<String>>> {
+    /// The record, an empty one where there is none.
+    fn written(&self) -> Result<Written> {
         let Some((_, record)) = &self.record else {
-            return Ok(BTreeSet::new());
+            return Ok(Written::default());
         };
         match std::fs::read_to_string(record.as_path()) {
             Ok(text) => {
-                let written: Written = toml::from_str(&text)
-                    .map_err(|_| anyhow!("the record {record} does not read"))?;
-                Ok(written.keys)
+                toml::from_str(&text).map_err(|_| anyhow!("the record {record} does not read"))
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeSet::new()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Written::default()),
             Err(e) => Err(e).with_context(|| format!("reading {record}")),
         }
     }
 
-    /// Record `keys` as what the last write set.
-    fn record(&self, keys: BTreeSet<Vec<String>>) -> Result<()> {
+    /// The keys the record holds, none where there is no record.
+    fn recorded(&self) -> Result<BTreeSet<Vec<String>>> {
+        Ok(self.written()?.keys)
+    }
+
+    /// Write `written` as the record, where it differs from the one held.
+    fn rewrite(&self, written: &Written) -> Result<()> {
+        if self.written()? == *written {
+            return Ok(());
+        }
         let Some((records, record)) = &self.record else {
             return Err(anyhow!(
                 "{} has no directory to record its keys in",
                 self.file
             ));
         };
-        let text = toml::to_string(&Written {
-            keys,
-        })?;
+        let text = toml::to_string(written)?;
         records
             .write(record, text)
             .with_context(|| format!("writing {record}"))
+    }
+
+    /// Record `keys` as what the last write set, keeping who wrote it.
+    fn record(&self, keys: BTreeSet<Vec<String>>) -> Result<()> {
+        let mut written = self.written()?;
+        written.keys = keys;
+        self.rewrite(&written)
     }
 
     /// The one write of the place: under its lock, every key `set` owns set,
@@ -272,6 +296,20 @@ impl Writer {
             .into_iter()
             .filter(|k| !given.contains(k) && held_at(&file, k))
             .collect())
+    }
+
+    /// The clone and the seat the home's record names as the last whole
+    /// write of the user settings, where it names one.
+    pub(crate) fn home(&self) -> Result<Option<WrittenBy>> {
+        Ok(self.user.written()?.by)
+    }
+
+    /// Name `by` in the home's record as the last whole write of the user
+    /// settings, or name none.
+    pub(crate) fn set_home(&self, by: Option<WrittenBy>) -> Result<()> {
+        let mut written = self.user.written()?;
+        written.by = by;
+        self.user.rewrite(&written)
     }
 
     /// The object the file of `place` holds now, an empty one where there is

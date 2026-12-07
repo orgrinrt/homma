@@ -79,6 +79,11 @@ struct RecordedValue {
 }
 
 impl Recorded {
+    /// The seat's id, or the word `formed` for a seat a role's classes form.
+    pub(crate) fn seat(&self) -> &str {
+        &self.seat
+    }
+
     /// The surface values the bound seat's classes give, by the id of the key
     /// row.
     pub(crate) fn values(&self) -> BTreeMap<String, SurfaceValue> {

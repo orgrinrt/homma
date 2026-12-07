@@ -19,7 +19,7 @@ use homma_org::seats::Rows;
 use homma_org::surface_keys::{Layout, SurfaceValue, layout};
 
 use super::check::path;
-use super::place::{Hooks, Ours, Owned, Place, Writer, value_at};
+use super::place::{Hooks, Ours, Owned, Place, Writer, WrittenBy, value_at};
 use super::put::value_of;
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, agent, seat};
@@ -136,6 +136,14 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
             .write(place, given.owned(cfg, place))
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
+    // The home's user settings are this clone's seat's now, and the record
+    // says so for the other clones on the home.
+    writer.set_home(given.record.as_ref().map(|r| {
+        WrittenBy {
+            clone: given.root.display().to_string(),
+            seat:  r.seat().to_string(),
+        }
+    }))?;
     Ok(Outcome::Ok)
 }
 
