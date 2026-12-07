@@ -3,76 +3,81 @@
   "flavour": "",
   "member": "homma-engine",
   "green": null,
-  "tests": {},
+  "tests": {
+    "homma-engine::seat": {
+      "every_combination_of_the_key_the_variable_and_the_option_bound_twice_gives_equal_records": {
+        "secs": 10.1,
+        "passed": true,
+        "passed_at": "61b2b48707a04f75e983d65c531d05a08aecadaf2887289a78c973a507a3db7b"
+      }
+    },
+    "homma-engine::surface_check": {
+      "each_key_changed_or_taken_out_at_each_place_is_named_there_and_nothing_else": {
+        "secs": 7.1,
+        "passed": true,
+        "passed_at": "2600d4cf0d19ce6cf621faa420ae84c9456f4cd1cb03a583241040c5b390110b"
+      }
+    }
+  },
   "bins": {
-    "homma-engine::agents_render": "85bb72e066aa0ab7460498c69f21022e90ea10bca481e65a6e7fd5248c7559a8",
-    "homma-engine::answers_smoke": "d045e99de76cca6b50e7634d67cf5ad6841c7ffe789c242733df9e68e7edb460",
-    "homma-engine::ask_smoke": "2c30bd66c5ce6e2660dfe9e3e928f2b129b2828bb6db6e61df69361020847d01",
-    "homma-engine::bin/homma-engine": "4c736d1e3a6ae8ef6f9f1e09c0add4ba03bfc48812a39d42ea31166bf5d9c129",
-    "homma-engine::capture_smoke": "0b5b08e9af4e262b63039154f5b4d4d1d5c46b90bbf4fd89389d3e609a29db71",
-    "homma-engine::catalogue_smoke": "65b849038cb99fcaf17ce4e8d34f00445172b7c21cb7da78b012233828bcdd9a",
-    "homma-engine::cli_milestone": "3d97b93bd26d596362b8ba04ec795b84d848fffc48e16d772c2735604c41370c",
-    "homma-engine::cli_release": "053e11321c05a0f029cca7dab82065f1955f51c03521b139171de2cd20e607c1",
-    "homma-engine::cli_release_history": "21e24c80b55f30082a33c8a97ce1644490990f55fcd174d282098385bf9a0c00",
-    "homma-engine::cli_release_nut": "ca9e314357a802cb029dac0966921a10fbda323919c26c6157113aa008cb1f66",
-    "homma-engine::cli_smoke": "b114c0da85ff4c8f02e64fa698d4f28e3013f86ee61e0af798801c44fd918331",
-    "homma-engine::config_exit_code_smoke": "7d42453fcfa95bcf64e28af1437a016934c81c38e7a8b9dac08e7a55c7ac9ef5",
-    "homma-engine::containment_smoke": "1733c1e725b1543a647a166af053ddbafc47f9f1b84c5e3b9efc240accc3dea7",
-    "homma-engine::derived_paths_smoke": "956f7ebed5eb1f74d77c619e2d043b2d12541b0667e5b66d1232074258974f13",
-    "homma-engine::generated_paths_are_ignored": "671b2430a1c952b3ba45d40f888ca6520515c5890cb933de22d816462f12bfe4",
-    "homma-engine::hook_layers_smoke": "416b046dfcc78a62becebd6d8e3d088f65394f33732ebddc2cdf4de706d607ef",
-    "homma-engine::identity_smoke": "47926fc91a1e2eda62c3883593698d98f3aed0a95309b6fab4cba0a11b37337f",
-    "homma-engine::local_install_smoke": "5aeb2b8664150a8f236e3f080f539c99be7113bd093537411c34aae57a9066fc",
-    "homma-engine::local_smoke": "dbd0c7f84647b72bc745a905ef189260044d83f697e9a831a032f7c5a4cdb844",
-    "homma-engine::nudge_smoke": "3cbed4f2c8527b708c030c292fab566a7cd1825918c249e3874d0cac07094e23",
-    "homma-engine::one_renki": "237359ffadf77c1bc590070aa6cec4333df6fa666075e06d82302056931575b3",
-    "homma-engine::org_smoke": "f907f3a024afccff20e79ff6d2d16ab3bd5c0c74dae86c0d5b18a1014eccd147",
-    "homma-engine::regen_writes_smoke": "d631448098cf42abed59adfd6d44e3821a2e1baa715ad7247a8c192d4ad972ac",
-    "homma-engine::registry_writes_smoke": "e41e5070263d7e9f5bb1802103b8b3f7ab6c8956de992c48b02bc47b2ac93ef0",
-    "homma-engine::renki_is_unix_only": "fb95323cc66cd3faefef9d5370276f6726940e5ecb70ad023cb0bee2fe591130",
-    "homma-engine::rules_session_smoke": "92440e687240ed91e2b85e2b0175f0dad0b9f5c23ab101e26ec2dd80b14f1972",
-    "homma-engine::runs_from_anywhere": "95cba92da34c97e3fb066d7d4fcb353a43f2a97a24fcc618609acde23e25d698",
-    "homma-engine::scope_hooks_smoke": "0df620972b12dbb0423b743dc1200df810338dab80c3c8ac8acf498ac5699d0d",
-    "homma-engine::seat": "9e421d2246c073b6e7d1b371f519bcf2a4cedd49539f03cf3aed56c27da717e9",
-    "homma-engine::seat_check": "017b1717816ce5b39a5bba97c0b81d525c0af806a3ae21d1d7a1df023f852f3c",
-    "homma-engine::seat_digest": "8f22a129798fc999a3587f81406a7564898c2059fea94895a6b9e91e57fa19b2",
-    "homma-engine::seat_git": "689a5726b806d5f81102dca99c212eb36f5323852f5b900dbc317a435c8387a3",
-    "homma-engine::seat_record": "6e296dd3fbecae135f6d8f616ac940c75f346132c6789297cc5449e5282752e2",
-    "homma-engine::seat_refused": "9d2a9e37f1b60962e370df5f1018a7a2ee12789ee2a2aa428d0309bb9dc531fa",
-    "homma-engine::status_carries_injected_tools": "9dbaa59a5683599450c957569b6f07993c4df014eadcad44cfd44f7332137742",
-    "homma-engine::status_lists_stray_targets": "f2e0d3b1dc9d050cab28cbac1b39b693abb55c006e1f8ffd24fa58316d6757b0",
-    "homma-engine::summarise_smoke": "8abb854457b171cca6754025f0622c198fbba6550f2f9605d6d200a17aef0bc5",
-    "homma-engine::surface": "2940b139f05986a49f1831245f5d6acc1ef9daecd3817281b4c1f0c57a47b1a7",
-    "homma-engine::surface_bound": "e43dc01b8db8b64782c0be759d890904de743192fdfe9ed5f76bcc56a7a101f0",
-    "homma-engine::surface_check": "0bc56a1bb6a47d54f11257a8fc980af2fee648bbd34fe05d2a06e5487d7d3fca",
-    "homma-engine::surface_digest": "4457f92e41c557da680b8a4bb47d3617da12eb7d55f46597cba2eb475ae76f0c",
-    "homma-engine::surface_home": "8464a1bbd0006b6e1c6f7e98c1d36c4a7992a8b6778778fdb5afef7bc907f40c",
-    "homma-engine::surface_lock": "c868b493805616d6b6a0fb79d81546e136981f8c6bb1f6d795ec3465a6de863c",
-    "homma-engine::surface_present": "8dc756124476a0b9dd19c2cd4faf29b96995c08122a608c258ad06e1abe4a2e0",
-    "homma-engine::surface_printed": "a5e0f37a7ef6ed6b58d343c3fa4913a70638af2f0c8d9cc8ff25708cdeb6973c",
-    "homma-engine::surface_put": "95eefa930803ad40ba98c6c94427065d9685846a8c6dc954cca3f6dbef3d095f",
-    "homma-engine::surface_record": "402ebce4bb66bd66523ed46770c7e944ce2966d83ed9651e6ca8d33ccfa5cf14",
-    "homma-engine::the_readme_examples_are_real": "9270a5d50d8f415af769f5cde2646bd79d1c121e6344100122c8422d59e41d63",
-    "homma-engine::tools_dispatch": "3c679c1eef52a6bc6c8fe9516f1d4951dfe921591bfc25fa03f6ad73b6779e98",
-    "homma-engine::unread_said_smoke": "4585daba7dc0613fe92d15f9e9653c2fa112e03f54f7a905f993e761e051aaaa",
-    "homma-engine::version_smoke": "dda528c3b9eb73f0eca08d890c3e94d964cb3a9ff07462f462880834895b57a6",
-    "homma-engine::what_smoke": "32b59b739b565bee7bd331d84681c58972bf6e2a6196c044d2f9fdbc0888741f"
+    "homma-engine::agents_render": "f936ba67b32eb919b55eea724615f64a89c157af1a7eeec26b82e8839b207849",
+    "homma-engine::answers_smoke": "8b8d275c5c430ab088f83afee5d2c0b19b8f38226bb1e169e13a86001501cd7a",
+    "homma-engine::ask_smoke": "d09efd1b9008e66e34783671114af8a8720073999d184503e1982d27f46b1dba",
+    "homma-engine::bin/homma-engine": "21a43755c7f1ed829803a6f971d48df7240950276cb8352fa89e9a63bd5ac08a",
+    "homma-engine::capture_smoke": "abf32bac0515783018df45d0acf5b9b56d0b3a6eb29e18dc536d18dacb135368",
+    "homma-engine::catalogue_smoke": "8ed944b96a6b1c4a6170c9fdfb75febeeea07bcb8127306d648dc250b27969bc",
+    "homma-engine::cli_milestone": "fb21b5572b239415ed0ffcd8c270126cf647989a883a71618a9fe7b8652d0a5b",
+    "homma-engine::cli_release": "df5d044fc5bfa96966c4c5ff6e28c16dcccaa0902767e80f25b51ae9d7569903",
+    "homma-engine::cli_release_history": "35b517c7bec0785d5ad8ba2d228c7766301ef244c9d64727278dada4262d1196",
+    "homma-engine::cli_release_nut": "66d79ca0306ad524949444fb2ec37297ac4edb34faf8ae9f721ac69adf2b5e97",
+    "homma-engine::cli_smoke": "69459a25b85cba59defcd4986f96a7631f4484cff27462599e56a739905e8ffd",
+    "homma-engine::config_exit_code_smoke": "56c8c64eeeb71f3030ec6624c5e2396f1aaff85069a7697edbc7fd1bdea050c7",
+    "homma-engine::containment_smoke": "e6687ff7eea9ea18a25e80b7cc90b11cd03f9a359faf17802115f30945dc5d07",
+    "homma-engine::derived_paths_smoke": "4a55d554e5ecbc0607ec1bc3eab350a799aa537bbda7f4b6bb5ad6e83c8a7205",
+    "homma-engine::generated_paths_are_ignored": "675bf01aec185c458de06a7282923c49a970b2e27434e5777435cab6c37cf945",
+    "homma-engine::hook_layers_smoke": "920ba36fb73c80e9d6c0cc47449f0f4579cd2006c909250cfaaa5ddf69d28a41",
+    "homma-engine::identity_smoke": "2e649e2024625b07b057265fe699c0f3f3afbd5ada55cd9d9cf89616a0929aeb",
+    "homma-engine::local_install_smoke": "e8da84e6965a81483c2f2bf115af75093e5c03d55d02a43e87c0cdf4f697b38a",
+    "homma-engine::local_smoke": "6da2a2b982b51eb94c6f786d2cf05885e3888236615b275e725469a97f8564ee",
+    "homma-engine::nudge_smoke": "ff8ebaae724ce7b9772c32fb578e45e88637e24c861efbfb1ed69774d3052925",
+    "homma-engine::one_renki": "58283c335dbd462c6d572d1db9c24eef05f39fd2c1f98751a7d9d7ca51092337",
+    "homma-engine::org_smoke": "46f8b7f832af545953b86f3b0857954fde6f85247aa1e114765922d35dc963c7",
+    "homma-engine::regen_registrations": "876360a1f366da0de410e1a81f2d10bd785a6930c923ce4b7552ed1879060373",
+    "homma-engine::regen_writes_smoke": "b9d7595e319dff2c96d6947dd1dc0f2b72c563e7ea0b206e35f58199e817cd27",
+    "homma-engine::registry_writes_smoke": "ab3e98dfefb6ca52b826ea990acc32fb613c63186696d85c5c6106bb9098a415",
+    "homma-engine::renki_is_unix_only": "ca1b88463d394cb7c31e3e67dd5d31176f01601052c8068821cc87b3c6650d88",
+    "homma-engine::rules_session_smoke": "3921d3a53f85f49bb012ad31176d338377124dd7a49fedf02498414570ee36d4",
+    "homma-engine::runs_from_anywhere": "9e00fb4b6b11c13c0cae9aa504ada84145222aac956187d538cbf29511df92e3",
+    "homma-engine::scope_hooks_smoke": "027232355efabc195899289e6ad56adbed290c9374b29a179af4670c93a59f4a",
+    "homma-engine::seat": "61b2b48707a04f75e983d65c531d05a08aecadaf2887289a78c973a507a3db7b",
+    "homma-engine::seat_check": "6284c7f5a2d59de49b16c5c6c57b4defb76b3f49e065434ecf396276c9859772",
+    "homma-engine::seat_digest": "a2dd1e2e3b82f462545302c01373f623b58479f2f54f0ff006a72f00a7979808",
+    "homma-engine::seat_git": "48d456ca2682e1a95ae1f8da69c33c4d7c641d5b890cdd342054eea28cdfb1ce",
+    "homma-engine::seat_record": "a812cab47d7ee5c4c6a183976400afcc1c31ce5953e2c0c565a1d4128a479da5",
+    "homma-engine::seat_refused": "01cef6049ab021bcf652a8665bfca6dbf8f8afb95c3c470264b000c676438f6c",
+    "homma-engine::status_carries_injected_tools": "7c22b2c321e378e89acfc596fb38c8568048dfd5dd652c2b7f8f329631c30123",
+    "homma-engine::status_lists_stray_targets": "0168953da364c28e38fe7f881d6f06d6f63f52cad8c6e835c98f3f71b7a0f550",
+    "homma-engine::summarise_smoke": "e298c8cdf3ba518a3e69bee0288500f421d45efae16edd9e60e1213325276ce7",
+    "homma-engine::surface": "b2d56598cf71b045ef11bdc2179238ba229dd3c62c39b09bbf2d2735ac07d097",
+    "homma-engine::surface_bound": "8ed2d4d62971ac7b189b1e3373a801d800f450f9d3cdd56d90fce7aece7b97f3",
+    "homma-engine::surface_check": "2600d4cf0d19ce6cf621faa420ae84c9456f4cd1cb03a583241040c5b390110b",
+    "homma-engine::surface_digest": "7c283c4e1783617355721125b3aa6bd776065fe22d0f21e27d14817c701acdfd",
+    "homma-engine::surface_home": "054db7cfee0332405dc100855d4b99de6bab0f289d483e36bfdc66b29c05384b",
+    "homma-engine::surface_lock": "87c759040bfb13e53cef1eba7c9fea34a837ccdb7cac2c72128e3233a5d2b23c",
+    "homma-engine::surface_printed": "59579673e9b579a3d9b1ff4f9e4d59006a6c06a8c8c008be66bcc47df780177e",
+    "homma-engine::surface_put": "8316f135a530881e167e1b86d6c2d264d7650c1870226ec2f8dc37f630427514",
+    "homma-engine::surface_record": "6b977b72dc7f05a1a51a283bfb915e297c6283b49504e824c82e5ba3006ff4bf",
+    "homma-engine::surface_regen": "11dfe56ae7cfb988cecda28465186e016575cf63688e52b455f70e06fb1a52cc",
+    "homma-engine::surface_unbound": "07d27462b25a8f454ee0d933657e436a2a457ff37d77993a7faa524eb7df61ec",
+    "homma-engine::the_readme_examples_are_real": "e3f511486b6146f0b7946a9de98df94427d5df3a60cc6028d83d575dff5c9329",
+    "homma-engine::tools_dispatch": "f9776c0f69c4740ed0b0825e3dde9ec8511bb7563a816ba9e01c864e7fd4ceef",
+    "homma-engine::unread_said_smoke": "2c7252debd7d64960fd2f53bcd52fe8fd72d6d40c3282ff7641120dcc5fc1922",
+    "homma-engine::version_smoke": "b8d33b38c8f222f001537929f1565b2bcc8917e80ab97cd9ce9a102b9422c948",
+    "homma-engine::what_smoke": "a47967f1fc1f223087449a8452387140d6f3b5505968f2ca528b5781077452be"
   },
   "red": {
-    "homma-engine::regen_registrations": {
-      "at": "62770a8fd54de1e5d8edcc54b585ec79ac741c51be6a1dcd09266c798a07e089",
-      "names": [
-        "a_failed_read_of_the_manifest_s_own_rows_leaves_the_settings_as_they_were",
-        "a_regen_of_one_repository_keeps_the_registrations_of_every_other",
-        "a_registration_whose_wrapper_is_gone_is_removed_by_a_regen_of_another_repository",
-        "a_repository_the_regen_failed_on_keeps_its_registrations",
-        "a_row_reaches_the_settings_and_leaves_them_when_it_goes",
-        "every_event_is_swept_of_homma_s_registrations_and_of_nothing_else"
-      ],
-      "listed": "13d8f9e7564478ce"
-    },
     "homma-engine::surface_changes": {
-      "at": "729cf75be196ba91c13ebc1571e5a291c714b2d44bda1c5e8b3567c7dd5f7719",
+      "at": "2d6d100092509623b1a01b87fd3fe0d20a66aec039e112cecc6701d16c46479f",
       "names": [
         "a_changed_list_of_items_is_listed_without_an_item",
         "a_changed_miss_rule_is_listed_old_and_new",
@@ -95,7 +100,7 @@
       "listed": "00f843e94a5bebd0"
     },
     "homma-engine::surface_changes_allowed": {
-      "at": "fcf9ba1c6af40455818171f002dcb61bbb426eb2d8296d1d631ea6a9be04a0e5",
+      "at": "88da76b875c3d19ed7ba5719dac69f4ab01fbc4ed938c0d23f25797ff1501c9d",
       "names": [
         "a_class_s_lists_changed_are_listed_and_refused_without_the_list",
         "a_deny_item_of_a_list_file_is_listed_by_each_seat_it_reaches_and_refused_without_the_list",
@@ -109,29 +114,23 @@
       "listed": "c8823160f86265d9"
     },
     "homma-engine::surface_changes_first": {
-      "at": "6087ade24baf8080ac39fff0d2152227c3f6dad869f83551fecff55f43f13ee1",
+      "at": "77fbeefb0117f088bd28b1d4ac6285a16853654f009c6336fa5bedbd155fb007",
       "names": [
         "a_first_commit_is_refused_without_the_list_and_passes_with_it_and_the_words",
         "a_first_commit_lists_every_row_and_seat_it_adds"
       ],
       "listed": "fc9c778fe4f7a469"
     },
-    "homma-engine::surface_regen": {
-      "at": "d6b39f1e12c980f8ffa973587f2b47371977d937cf1be9653f03c87e19ba1f2e",
+    "homma-engine::surface_present": {
+      "at": "df5d8b9b7bcf68464ce7836dcc844510a662f5151340d5ed37c36eb6d0ff51d5",
       "names": [
-        "the_regen_and_a_surface_write_in_either_order_leave_both"
+        "a_seat_the_present_chain_wrote_is_written_over_to_the_generator_s_seat_with_its_own_keys_kept",
+        "the_fixture_seat_of_a_role_is_equal_to_the_seat_the_present_chain_wrote"
       ],
-      "listed": "94836b7c8ac0e70c"
-    },
-    "homma-engine::surface_unbound": {
-      "at": "a6f8191ed714eeec20dfe66e3ccc6e8f7e1cba7fbdfb907a7bdb2e085ef073df",
-      "names": [
-        "a_regen_with_no_binding_writes_its_registrations_and_leaves_the_local_record"
-      ],
-      "listed": "18ec08fbd70d19e1"
+      "listed": "94be731cf300cea9"
     },
     "homma-engine::surface_unlisted": {
-      "at": "e611e95b8c19a0988a3b58f4cd0e17828d376e75c766ffc9e56beec6bfbd6052",
+      "at": "f08321e27e6ffc40273f5e54191fa8a74eb3b227e81fbaf33f8689636afc6122",
       "names": [
         "a_list_naming_every_key_prints_nothing",
         "every_row_whose_key_the_list_lacks_is_named_and_the_new_keys_are_counted"
