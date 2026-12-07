@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AgentHook, AgentHooks, HandlerValue, HookPlace};
 use homma_org::seats::{ComposedSeat, Rows};
-use homma_org::surface_keys::{Guarded, KeyRowForm, ListShape, SurfaceValue};
+use homma_org::surface_keys::{KeyRowForm, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
@@ -103,16 +103,6 @@ pub(super) struct RecordedSeat {
     lists:                 Vec<RecordedList>,
 }
 
-/// One guarded key of the composed guarded lists as the record holds it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RecordedList {
-    key:     Vec<String>,
-    shape:   ListShape,
-    allowed: BTreeMap<String, Vec<String>>,
-    denied:  BTreeMap<String, Vec<String>>,
-}
-
 /// A composed surface value as the record holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -174,65 +164,10 @@ impl Recorded {
         })
     }
 
-    /// The guarded keys the bound seat's lists set in the user settings,
-    /// each with its items as a settings file spells them: an array of the
-    /// items given; the `allow` and the `deny` beneath the key, each an array;
-    /// or an object of each item and whether it is given. Each key goes
-    /// through `guarded` again as it is read back: a guarded list's key passes
-    /// where it lies under a setting entry, and one that lies under none, a
-    /// hand edit of the record, is refused by name, a line each, and nothing
-    /// is given.
-    pub(crate) fn lists(
-        &self,
-        guarded: &Guarded,
-    ) -> Result<Vec<(Vec<String>, serde_json::Value)>, Vec<String>> {
-        let refused: Vec<String> = self
-            .composed
-            .lists
-            .iter()
-            .filter(|l| !guarded.covers_setting(&l.key))
-            .map(|l| {
-                format!(
-                    "refused `{}` (the binding record): a guarded list's key lies under a setting \
-                     entry of the guard and this lies under none; a new start writes the record \
-                     again",
-                    l.key.join(".")
-                )
-            })
-            .collect();
-        if !refused.is_empty() {
-            return Err(refused);
-        }
-        let items = |m: &BTreeMap<String, Vec<String>>| {
-            serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
-        };
-        let mut set = Vec::new();
-        for l in &self.composed.lists {
-            match l.shape {
-                ListShape::Items => set.push((l.key.clone(), items(&l.allowed))),
-                ListShape::Sides => {
-                    for (side, m) in [("allow", &l.allowed), ("deny", &l.denied)] {
-                        let mut key = l.key.clone();
-                        key.push(side.to_string());
-                        set.push((key, items(m)));
-                    }
-                },
-                ListShape::Switches => {
-                    let switched = l
-                        .allowed
-                        .keys()
-                        .map(|i| (i.clone(), serde_json::Value::Bool(true)))
-                        .chain(
-                            l.denied
-                                .keys()
-                                .map(|i| (i.clone(), serde_json::Value::Bool(false))),
-                        )
-                        .collect();
-                    set.push((l.key.clone(), serde_json::Value::Object(switched)));
-                },
-            }
-        }
-        Ok(set)
+    /// The guarded keys of the composed lists as the record holds them, each
+    /// handed to the guard again where it is read back.
+    pub(crate) fn lists(&self) -> &[RecordedList] {
+        &self.composed.lists
     }
 }
 

@@ -1,0 +1,184 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! What a place is given: the one set the engine's place writer takes, built
+//! here and nowhere else, by the layout, the guard and the read of a hook row.
+//!
+//! A guarded list's key reaches the set read back from the binding record,
+//! which holds the composed lists of the seat a start bound, and goes through
+//! the guard again as it is read: one that lies under no setting entry, a hand
+//! edit of the record, is refused by name and nothing is given.
+
+use std::collections::BTreeMap;
+
+use homma_api::surface_keys::Reachable;
+use serde::Deserialize;
+
+use super::route::{List, UserHook};
+use super::{Guarded, KeyLevels, Laid, Layout, ListShape, Writable};
+
+/// One guarded key of the composed guarded lists as the binding record holds
+/// it, read back from the record and never made but by that read.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordedList {
+    key:     Vec<String>,
+    shape:   ListShape,
+    allowed: BTreeMap<String, Vec<String>>,
+    denied:  BTreeMap<String, Vec<String>>,
+}
+
+/// One guarded key of the seat's lists the guard passed, with its items as a
+/// settings file spells them, set whole.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListGiven {
+    key:   Writable<List>,
+    items: serde_json::Value,
+}
+
+impl ListGiven {
+    /// The key, as the guard passed it.
+    pub const fn key(&self) -> &Writable<List> {
+        &self.key
+    }
+
+    /// The items, as a settings file spells them.
+    pub const fn items(&self) -> &serde_json::Value {
+        &self.items
+    }
+}
+
+impl Guarded {
+    /// The guarded keys `recorded` sets in the user settings, each with its
+    /// items as a settings file spells them: an array of the items given; the
+    /// `allow` and the `deny` beneath the key, each an array; or an object of
+    /// each item and whether it is given. A guarded list's key passes where it
+    /// lies under a setting entry, and one that lies under none is refused by
+    /// name, a line each, and nothing is given.
+    pub fn lists(&self, recorded: &[RecordedList]) -> Result<Vec<ListGiven>, Vec<String>> {
+        let refused: Vec<String> = recorded
+            .iter()
+            .filter(|l| !self.covers_setting(&l.key))
+            .map(|l| {
+                format!(
+                    "refused `{}` (the binding record): a guarded list's key lies under a setting \
+                     entry of the guard and this lies under none; a new start writes the record \
+                     again",
+                    l.key.join(".")
+                )
+            })
+            .collect();
+        if !refused.is_empty() {
+            return Err(refused);
+        }
+        let items = |m: &BTreeMap<String, Vec<String>>| {
+            serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
+        };
+        let passed = |levels: Vec<String>, items: serde_json::Value| {
+            ListGiven {
+                key: Writable::passed(KeyLevels::read(levels)),
+                items,
+            }
+        };
+        let mut set = Vec::new();
+        for l in recorded {
+            match l.shape {
+                ListShape::Items => set.push(passed(l.key.clone(), items(&l.allowed))),
+                ListShape::Sides => {
+                    for (side, m) in [("allow", &l.allowed), ("deny", &l.denied)] {
+                        let mut key = l.key.clone();
+                        key.push(side.to_string());
+                        set.push(passed(key, items(m)));
+                    }
+                },
+                ListShape::Switches => {
+                    let switched = l
+                        .allowed
+                        .keys()
+                        .map(|i| (i.clone(), serde_json::Value::Bool(true)))
+                        .chain(
+                            l.denied
+                                .keys()
+                                .map(|i| (i.clone(), serde_json::Value::Bool(false))),
+                        )
+                        .collect();
+                    set.push(passed(l.key.clone(), serde_json::Value::Object(switched)));
+                },
+            }
+        }
+        Ok(set)
+    }
+}
+
+/// What a place is given by one run of the place writer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaceGiven {
+    laid:  Vec<Laid>,
+    lists: Vec<ListGiven>,
+    hooks: Option<Vec<Writable<UserHook>>>,
+    whole: bool,
+}
+
+impl PlaceGiven {
+    /// The rows' keys, as the layout lays them at the place.
+    pub fn laid(&self) -> &[Laid] {
+        &self.laid
+    }
+
+    /// The guarded keys of the seat's lists, each set whole.
+    pub fn lists(&self) -> &[ListGiven] {
+        &self.lists
+    }
+
+    /// The registrations the hook rows of the user place give, at the user
+    /// settings only.
+    pub fn hooks(&self) -> Option<&[Writable<UserHook>]> {
+        self.hooks.as_deref()
+    }
+
+    /// Whether the set is every key the rows give the place, as a write of
+    /// the whole seat is, so a key or a registration the record holds that it
+    /// does not give is taken away; a set of some, as `put` gives, adds what
+    /// it sets to the record and takes nothing away.
+    pub const fn whole(&self) -> bool {
+        self.whole
+    }
+}
+
+impl Layout {
+    /// The whole set a write of the seat gives `place`: every key laid there,
+    /// and at the user settings the guarded keys `lists` and the registrations
+    /// `hooks`.
+    pub fn given(
+        &self,
+        place: Reachable,
+        lists: Vec<ListGiven>,
+        hooks: Vec<Writable<UserHook>>,
+    ) -> PlaceGiven {
+        let user = place == Reachable::UserSettings;
+        PlaceGiven {
+            laid:  self.at(place).to_vec(),
+            lists: if user { lists } else { Vec::new() },
+            hooks: user.then_some(hooks),
+            whole: true,
+        }
+    }
+
+    /// The set a `put` of the row `id` gives `place`: its key alone, added to
+    /// what the record holds.
+    pub fn one(&self, place: Reachable, id: &str) -> PlaceGiven {
+        PlaceGiven {
+            laid:  self
+                .at(place)
+                .iter()
+                .filter(|l| l.row().as_str() == id)
+                .cloned()
+                .collect(),
+            lists: Vec::new(),
+            hooks: None,
+            whole: false,
+        }
+    }
+}

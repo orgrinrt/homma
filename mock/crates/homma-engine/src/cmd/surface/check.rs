@@ -21,10 +21,20 @@ use anyhow::Result;
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss, Reachable};
 use homma_core::Config;
 use homma_org::seats::Rows;
-use homma_org::surface_keys::{GuardEntry, Guarded, KeyRow, Put, Said, Shown, SurfaceValue, Word};
+use homma_org::surface_keys::{
+    GuardEntry,
+    Guarded,
+    KeyRow,
+    PlaceGiven,
+    Put,
+    Said,
+    Shown,
+    SurfaceValue,
+    Word,
+};
 use serde_json::{Map, Value};
 
-use super::place::{Owned, json, read, value_at};
+use super::place::{json, read, value_at};
 use super::write::{Given, home_moved, path, writer};
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, seat};
@@ -65,7 +75,7 @@ fn bound(
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         let held = writer.held(place)?;
         let owned = given.owned(place);
-        for laid in &owned.laid {
+        for laid in owned.laid() {
             let Some(row) = given.rows.keys().get(laid.row().as_str()) else {
                 continue;
             };
@@ -159,7 +169,7 @@ fn guarded_drift(
     guarded: &Guarded,
     place: Reachable,
     held: &Map<String, Value>,
-    owned: &Owned,
+    owned: &PlaceGiven,
     writer: &super::place::Writer,
     out: &mut Printer,
 ) -> Result<()> {
@@ -171,23 +181,27 @@ fn guarded_drift(
             }
         }
     };
-    for (path, want) in &owned.lists {
+    for list in owned.lists() {
+        let path = list.key().levels().as_slice();
         match value_at(held, path) {
             None => drift(path, Word::Missing),
-            Some(now) if !same_set(now, want) => drift(path, Word::Differs),
+            Some(now) if !same_set(now, list.items()) => drift(path, Word::Differs),
             Some(_) => {},
         }
     }
-    if let Some(given) = &owned.hooks {
+    if let Some(given) = owned.hooks() {
         let hooks_at = ["hooks".to_string()];
-        if given.iter().any(|g| !g.registration().held_in(held)) {
+        if given
+            .iter()
+            .any(|g| !g.registered().registration().held_in(held))
+        {
             drift(&hooks_at, Word::Missing);
         }
         let record = writer.registered()?;
         if record
             .registrations()
             .iter()
-            .filter(|r| !given.iter().any(|g| g.registration() == *r))
+            .filter(|r| !given.iter().any(|g| g.registered().registration() == *r))
             .any(|r| r.held_in(held))
         {
             drift(&hooks_at, Word::Differs);

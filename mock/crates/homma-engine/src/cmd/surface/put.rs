@@ -22,7 +22,6 @@ use homma_core::Config;
 use homma_org::surface_keys::{Said, Shown, SurfaceValue, layout, refused_by};
 use serde_json::Value;
 
-use super::place::Owned;
 use super::write::{home_moved, writer};
 use super::{Printer, bound, guard};
 use crate::cmd::{Outcome, seat};
@@ -83,19 +82,8 @@ pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result
     };
     let writer = writer(cfg)?;
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
-        let set = Owned {
-            laid:  laid
-                .at(place)
-                .iter()
-                .filter(|l| l.row().as_str() == id)
-                .cloned()
-                .collect(),
-            lists: Vec::new(),
-            hooks: None,
-            whole: false,
-        };
         writer
-            .write(place, set)
+            .write(place, laid.one(place, id))
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
     Ok(Outcome::Ok)

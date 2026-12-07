@@ -13,7 +13,8 @@
 //! and the line and column of the first fault, leaving it as it is; sets every
 //! key the call owns and leaves every other key as it was; and writes only
 //! where the result differs, by the replacing write of a root, so a second run
-//! on the same set renames nothing. Each place has its write record,
+//! on the same set renames nothing. A run takes one set, what a place is
+//! given, which only `homma-org`'s reads build. Each place has its write record,
 //! `homma-org`'s, which the run reads and writes: a write of the whole seat
 //! takes away every key and registration the record holds that it no longer
 //! gives, and a `put` adds what it set to what the record holds.
@@ -25,9 +26,8 @@ use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, ContainedPath, Denied, Root};
 use homma_org::surface_keys::{
     KeyLevels,
-    Laid,
+    PlaceGiven,
     Put,
-    Registered,
     SurfaceValue,
     WriteRecord,
     WrittenBy,
@@ -95,7 +95,7 @@ impl Place {
     /// registration the record holds that a whole set no longer gives taken
     /// away, every other key left as it was, the file replaced only where it
     /// differs, and the record written only where it changed.
-    pub(crate) fn write(&self, set: Owned) -> Result<()> {
+    pub(crate) fn write(&self, set: PlaceGiven) -> Result<()> {
         let file = self.file.as_path();
         let dir = self
             .file
@@ -110,12 +110,8 @@ impl Place {
         let mut new = old.clone();
         let record = self.written()?;
         let keys = given(&set);
-        let registrations = set
-            .hooks
-            .as_deref()
-            .map(registrations_of)
-            .unwrap_or_default();
-        let (keys, registrations) = if set.whole {
+        let registrations = set.hooks().map(registrations_of).unwrap_or_default();
+        let (keys, registrations) = if set.whole() {
             for gone in record.keys().difference(&keys) {
                 take_at(&mut new, gone);
             }
@@ -130,17 +126,21 @@ impl Place {
                     .collect(),
             )
         };
-        for laid in &set.laid {
+        for laid in set.laid() {
             match laid.put() {
                 Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
                 Put::Take => take_at(&mut new, laid.path()),
             }
         }
-        for (path, items) in &set.lists {
-            set_at(&mut new, path, items.clone());
+        for list in set.lists() {
+            set_at(
+                &mut new,
+                list.key().levels().as_slice(),
+                list.items().clone(),
+            );
         }
-        if let Some(given) = &set.hooks {
-            let held = if set.whole { record.registrations().clone() } else { BTreeSet::new() };
+        if let Some(given) = set.hooks() {
+            let held = if set.whole() { record.registrations().clone() } else { BTreeSet::new() };
             register(&mut new, &held, given);
         }
         // The record first holds what it held and what this write sets, then
@@ -168,29 +168,17 @@ impl Place {
 }
 
 /// The keys a set gives a place: every key it sets, a value or a list.
-fn given(set: &Owned) -> BTreeSet<Vec<String>> {
-    set.laid
+fn given(set: &PlaceGiven) -> BTreeSet<Vec<String>> {
+    set.laid()
         .iter()
         .filter(|l| matches!(l.put(), Put::Set(_)))
         .map(|l| l.path().to_vec())
-        .chain(set.lists.iter().map(|(p, _)| p.clone()))
+        .chain(
+            set.lists()
+                .iter()
+                .map(|l| l.key().levels().as_slice().to_vec()),
+        )
         .collect()
-}
-
-/// What a call owns at a place.
-pub(crate) struct Owned {
-    /// The rows' keys, as the layout lays them at the place.
-    pub(crate) laid:  Vec<Laid>,
-    /// The guarded keys of the seat's lists, each set whole.
-    pub(crate) lists: Vec<(Vec<String>, Value)>,
-    /// The registrations the hook rows of the user place give, at the user
-    /// settings only.
-    pub(crate) hooks: Option<Vec<Registered>>,
-    /// Whether the call gives every key the rows give the place, as a write
-    /// of the whole seat does, so a key or a registration the record holds
-    /// that it does not give is taken away; a call that gives some, as `put`
-    /// does, adds what it set to the record and takes nothing away.
-    pub(crate) whole: bool,
 }
 
 /// The writer of the two places the generator reaches.
@@ -218,7 +206,7 @@ impl Writer {
     /// The keys the record of `place` holds that `set` no longer gives and
     /// the file still holds, each with its levels as the record's read gives
     /// them: each is taken away by the next write, and is `stale` until then.
-    pub(crate) fn stale(&self, place: Reachable, set: &Owned) -> Result<Vec<KeyLevels>> {
+    pub(crate) fn stale(&self, place: Reachable, set: &PlaceGiven) -> Result<Vec<KeyLevels>> {
         let at = self.place(place);
         let file = read(at.file.as_path())?;
         let given = given(set);
@@ -265,9 +253,9 @@ impl Writer {
 
 impl PlaceWriter for Writer {
     type Error = anyhow::Error;
-    type Set = Owned;
+    type Set = PlaceGiven;
 
-    fn write(&self, place: Reachable, set: Owned) -> Result<()> {
+    fn write(&self, place: Reachable, set: PlaceGiven) -> Result<()> {
         self.place(place).write(set)
     }
 }

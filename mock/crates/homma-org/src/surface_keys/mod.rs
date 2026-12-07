@@ -5,17 +5,21 @@
 
 //! The surface of a seat: the rows of `surface_key` and `surface_value` read
 //! into their types, the names a printed line is built from, the printer's
-//! line type, and a key the guard passed.
+//! line type, a key the guard passed for its route, and the set a place is
+//! given.
 
+mod given;
 mod guard;
 mod layout;
 mod lists;
 mod names;
 pub(crate) mod read;
 mod record;
+pub mod route;
 mod shown;
 mod value;
 
+pub use given::{ListGiven, PlaceGiven, RecordedList};
 pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use layout::{Laid, Layout, Put, layout};
@@ -31,6 +35,7 @@ pub use record::{
     registrations_of,
     user_registrations,
 };
+pub use route::Writable;
 pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};
 
@@ -162,20 +167,5 @@ impl ValueRow {
     /// The value.
     pub const fn value(&self) -> &SurfaceValue {
         &self.value
-    }
-}
-
-/// A key the guard passed, which is the only key the place writer takes. Its
-/// field is private and only the guard makes one; it has no `Default`, no
-/// `Deserialize` and no `From` of a text.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Writable {
-    levels: KeyLevels,
-}
-
-impl Writable {
-    /// The key's levels.
-    pub const fn levels(&self) -> &KeyLevels {
-        &self.levels
     }
 }

@@ -15,10 +15,10 @@ use std::time::{Duration, Instant};
 use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, Denied};
 use homma_org::seats::{self, Content};
-use homma_org::surface_keys::{Guarded, Laid, layout};
+use homma_org::surface_keys::{Guarded, Layout, PlaceGiven, RecordedList, layout};
 use serde_json::{Value, json};
 
-use super::place::{Owned, Writer};
+use super::place::Writer;
 
 /// The file in a child's directory that makes the first test below a writer
 /// there; it holds the letter of the keys the child writes.
@@ -43,13 +43,13 @@ pub(super) fn writer(dir: &Path) -> Writer {
     .unwrap()
 }
 
-/// The keys `probe_<letter><n>` for every letter and run, each a setting of
-/// a number, laid out by the generator.
-pub(super) fn laid(letters: &[char]) -> Vec<Laid> {
+/// The keys `probe_<letter><n>` for every letter and each of `runs`, each a
+/// setting of a number, laid out by the generator.
+pub(super) fn laid(letters: &[char], runs: usize) -> Layout {
     let d = tempfile::tempdir().unwrap();
     let mut rows = String::new();
     for l in letters {
-        for n in 0 .. RUNS {
+        for n in 0 .. runs {
             rows.push_str(&format!(
                 "[[surface_key]]\nid = \"{l}{n}\"\nkey = [\"probe_{l}{n}\"]\nform = \"setting\"\nnumber \
                  = {n}\n\n"
@@ -67,17 +67,28 @@ pub(super) fn laid(letters: &[char]) -> Vec<Laid> {
         &BTreeMap::new(),
     )
     .unwrap()
-    .at(Reachable::UserSettings)
-    .to_vec()
 }
 
-pub(super) fn owned(laid: Vec<Laid>) -> Owned {
-    Owned {
-        laid,
-        lists: Vec::new(),
-        hooks: None,
-        whole: true,
-    }
+/// The whole set `laid` gives `place`, with the guarded keys of `lists` at
+/// the user settings.
+pub(super) fn owned(laid: &Layout, place: Reachable, lists: &[RecordedList]) -> PlaceGiven {
+    laid.given(place, Guarded::shipped().lists(lists).unwrap(), Vec::new())
+}
+
+/// The guarded key `key`, spelled in `shape`, with the items `allowed` and
+/// `denied`, as the binding record holds it.
+fn recorded(key: &[&str], shape: &str, allowed: &[&str], denied: &[&str]) -> RecordedList {
+    let items = |i: &[&str]| {
+        i.iter()
+            .map(|i| format!("{i:?} = [\"fixture\"]\n"))
+            .collect::<String>()
+    };
+    toml::from_str(&format!(
+        "key = {key:?}\nshape = {shape:?}\n[allowed]\n{}[denied]\n{}",
+        items(allowed),
+        items(denied)
+    ))
+    .unwrap()
 }
 
 pub(super) fn read(path: &Path) -> Value {
@@ -99,10 +110,10 @@ fn two_writers_run_at_once_over_one_place_both_land() {
             .unwrap();
         let places = std::fs::read_to_string(PLACES).unwrap();
         let w = writer(Path::new(places.trim()));
-        for one in laid(&[letter]) {
-            let mut some = owned(vec![one]);
-            some.whole = false;
-            w.write(Reachable::UserSettings, some).unwrap();
+        let laid = laid(&[letter], RUNS);
+        for n in 0 .. RUNS {
+            let one = laid.one(Reachable::UserSettings, &format!("{letter}{n}"));
+            w.write(Reachable::UserSettings, one).unwrap();
         }
         return;
     }
@@ -162,12 +173,17 @@ fn every_key_the_call_does_not_own_nested_ones_too_comes_back_unchanged() {
     });
     let file = dir.path().join("config/settings.json");
     std::fs::write(&file, serde_json::to_string_pretty(&theirs).unwrap()).unwrap();
-    let mut set = owned(laid(&['a']).into_iter().take(1).collect());
-    set.lists = vec![(vec!["permissions".into(), "allow".into()], json!(["Read"]))];
+    let set = owned(&laid(&['a'], 1), Reachable::UserSettings, &[recorded(
+        &["permissions"],
+        "sides",
+        &["Read"],
+        &[],
+    )]);
     w.write(Reachable::UserSettings, set).unwrap();
     let after = read(&file);
     assert_eq!(after["probe_a0"], json!(0));
     assert_eq!(after["permissions"]["allow"], json!(["Read"]));
+    assert_eq!(after["permissions"]["deny"], json!([]));
     assert_eq!(after["nested"], theirs["nested"]);
     assert_eq!(after["env"], theirs["env"]);
     assert_eq!(after["permissions"]["ask"], theirs["permissions"]["ask"]);
@@ -194,7 +210,7 @@ fn a_file_that_is_no_json_object_is_refused_by_path_line_and_column_and_left_as_
         let err = w
             .write(
                 Reachable::ProjectSettings,
-                owned(laid(&['a']).into_iter().take(1).collect()),
+                owned(&laid(&['a'], 1), Reachable::ProjectSettings, &[]),
             )
             .expect_err("refused");
         let said = format!("{err:#}");
@@ -221,14 +237,12 @@ fn the_lists_are_owned_whole_and_a_withdrawn_line_is_gone() {
         r#"{"permissions": {"allow": ["Withdrawn", "Kept"], "deny": ["Old"]}}"#,
     )
     .unwrap();
-    let mut set = owned(Vec::new());
-    set.lists = vec![
-        (
-            vec!["permissions".into(), "allow".into()],
-            json!(["Kept", "New"]),
-        ),
-        (vec!["permissions".into(), "deny".into()], json!([])),
-    ];
+    let set = owned(&laid(&[], 0), Reachable::UserSettings, &[recorded(
+        &["permissions"],
+        "sides",
+        &["Kept", "New"],
+        &[],
+    )]);
     w.write(Reachable::UserSettings, set).unwrap();
     let after = read(&file);
     assert_eq!(after["permissions"]["allow"], json!(["Kept", "New"]));
@@ -241,13 +255,20 @@ fn a_second_run_over_the_same_set_renames_nothing() {
     let w = writer(dir.path());
     let file = dir.path().join("config/settings.json");
     std::fs::write(&file, "{\"theirs\": [1, 2]}").unwrap();
-    let laid = laid(&['a']);
-    w.write(Reachable::UserSettings, owned(laid.clone()))
-        .unwrap();
+    let laid = laid(&['a'], RUNS);
+    w.write(
+        Reachable::UserSettings,
+        owned(&laid, Reachable::UserSettings, &[]),
+    )
+    .unwrap();
     let first = std::fs::metadata(&file).unwrap();
     let bytes = std::fs::read(&file).unwrap();
     std::thread::sleep(Duration::from_millis(20));
-    w.write(Reachable::UserSettings, owned(laid)).unwrap();
+    w.write(
+        Reachable::UserSettings,
+        owned(&laid, Reachable::UserSettings, &[]),
+    )
+    .unwrap();
     let second = std::fs::metadata(&file).unwrap();
     assert_eq!(first.ino(), second.ino(), "renamed again");
     assert_eq!(first.mtime_nsec(), second.mtime_nsec());

@@ -16,6 +16,7 @@ use homma_api::AddedEntry;
 use homma_api::surface_keys::Form;
 use serde::Deserialize;
 
+use super::route::Row;
 use super::{KeyLevels, KeyRow, Mark, Said, Shown, Writable};
 use crate::seats::Rows;
 
@@ -142,9 +143,9 @@ impl Guarded {
             .any(|e| levels.starts_with(e.as_slice()))
     }
 
-    /// The row's key as a key the writer takes, or the entry it lies under:
-    /// for a setting under `env`, `env` itself.
-    pub fn pass(&self, row: &KeyRow) -> Result<Writable, &GuardEntry> {
+    /// The row's key as a key of the row's route the writer takes, or the
+    /// entry it lies under: for a setting under `env`, `env` itself.
+    pub fn pass(&self, row: &KeyRow) -> Result<Writable<Row>, &GuardEntry> {
         let levels = row.key().as_slice();
         if row.form() == Form::Setting && levels.starts_with(self.env.as_slice()) {
             return Err(&self.env);
@@ -155,11 +156,7 @@ impl Guarded {
             .find(|e| levels.starts_with(e.as_slice()))
         {
             Some(entry) => Err(entry),
-            None => {
-                Ok(Writable {
-                    levels: row.key().clone(),
-                })
-            },
+            None => Ok(Writable::passed(row.key().clone())),
         }
     }
 }

@@ -16,7 +16,8 @@ use std::path::Path;
 use homma_api::{AgentHook, ContainedPath, HandlerValue, HookPlace, Root};
 use serde::{Deserialize, Serialize};
 
-use super::KeyLevels;
+use super::route::{Route, UserHook};
+use super::{KeyLevels, Writable};
 
 /// A registration of the user settings, by its event, its matcher where it
 /// has one, and its command.
@@ -92,7 +93,10 @@ impl Registered {
 /// and its handler: the command made absolute under the workspace root `root`
 /// with the row's arguments quoted after it, and the host's own handler fields
 /// the row gives.
-pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Registered> {
+///
+/// Each lies under `hooks`, so each is a writable key of the route of a user
+/// hook registration.
+pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Writable<UserHook>> {
     rows.iter()
         .filter(|(_, row)| row.place() == HookPlace::User)
         .map(|(event, row)| {
@@ -116,14 +120,14 @@ pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Regi
                 "hooks".into(),
                 serde_json::Value::Array(vec![serde_json::Value::Object(handler)]),
             );
-            Registered {
+            Writable::passed(Registered {
                 registration: Registration {
                     event: event.clone(),
                     matcher,
                     command,
                 },
                 group:        serde_json::Value::Object(group),
-            }
+            })
         })
         .collect()
 }
@@ -262,20 +266,23 @@ impl WriteRecord {
 }
 
 /// The registrations `given` holds, by their registration.
-pub fn registrations_of(given: &[Registered]) -> BTreeSet<Registration> {
-    given.iter().map(|g| g.registration.clone()).collect()
+pub fn registrations_of<R: Route<Key = Registered>>(
+    given: &[Writable<R>],
+) -> BTreeSet<Registration> {
+    given.iter().map(|g| g.key().registration.clone()).collect()
 }
 
 /// The handlers of the hooks of `map` whose registration `held` names taken
 /// away, a group and an event dropped only where taking them left it empty,
 /// then each of `given` added. A group or an event somebody wrote empty, and a
 /// handler no registration of `held` or `given` names, is kept as it is.
-pub fn register(
+pub fn register<R: Route<Key = Registered>>(
     map: &mut serde_json::Map<String, serde_json::Value>,
     held: &BTreeSet<Registration>,
-    given: &[Registered],
+    given: &[Writable<R>],
 ) {
     use serde_json::Value;
+    let given: Vec<&Registered> = given.iter().map(Writable::key).collect();
     let taken: BTreeSet<&Registration> = held
         .iter()
         .chain(given.iter().map(|g| &g.registration))

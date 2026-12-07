@@ -1,0 +1,13 @@
+error[E0451]: fields `laid`, `lists`, `hooks` and `whole` of struct `PlaceGiven` are private
+  --> tests/compile_fail/given/a_place_s_set_built_by_hand.rs:9:9
+   |
+ 8 |     let _by_hand = PlaceGiven {
+   |                    ---------- in this type
+ 9 |         laid:  Vec::new(),
+   |         ^^^^ private field
+10 |         lists: Vec::new(),
+   |         ^^^^^ private field
+11 |         hooks: None,
+   |         ^^^^^ private field
+12 |         whole: true,
+   |         ^^^^^ private field

@@ -20,19 +20,22 @@ use homma_api::surface_keys::{Form, PlaceWriter, Reachable};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::Rows;
+use homma_org::surface_keys::route::UserHook;
 use homma_org::surface_keys::{
     KeyRow,
     Layout,
-    Registered,
+    ListGiven,
+    PlaceGiven,
     Said,
     Shown,
     SurfaceValue,
+    Writable,
     WrittenBy,
     layout,
     user_registrations,
 };
 
-use super::place::{Owned, Writer, value_at};
+use super::place::{Writer, value_at};
 use super::put::value_of;
 use super::{Printer, bound, guard};
 use crate::cmd::{Outcome, agent, seat};
@@ -80,8 +83,8 @@ pub(crate) struct Given {
     pub(crate) laid:   Layout,
     /// The guarded keys of the seat's lists, each passed by the guard again
     /// as the record was read.
-    lists:             Vec<(Vec<String>, serde_json::Value)>,
-    pub(crate) hooks:  Vec<Registered>,
+    lists:             Vec<ListGiven>,
+    pub(crate) hooks:  Vec<Writable<UserHook>>,
     pub(crate) root:   PathBuf,
 }
 
@@ -123,7 +126,7 @@ impl Given {
                 return Ok(None);
             },
         };
-        let lists = match record.lists(&guarded) {
+        let lists = match guarded.lists(record.lists()) {
             Ok(l) => l,
             Err(refused) => {
                 for line in refused {
@@ -143,14 +146,9 @@ impl Given {
     }
 
     /// The whole set the seat gives `place`.
-    pub(crate) fn owned(&self, place: Reachable) -> Owned {
-        let user = place == Reachable::UserSettings;
-        Owned {
-            laid:  self.laid.at(place).to_vec(),
-            lists: if user { self.lists.clone() } else { Vec::new() },
-            hooks: user.then(|| self.hooks.clone()),
-            whole: true,
-        }
+    pub(crate) fn owned(&self, place: Reachable) -> PlaceGiven {
+        self.laid
+            .given(place, self.lists.clone(), self.hooks.clone())
     }
 
     /// What the home's record names of this write.

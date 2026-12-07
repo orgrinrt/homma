@@ -12,12 +12,15 @@
 //! the place spells it, a variable's as text; an `absent` row as a key to take
 //! out; a `produced` row only once its value has been handed in. A variable
 //! whose place is `env_dialog` and that is no secret is laid in the `env` of
-//! both places as its copy. A secret is laid nowhere.
+//! both places as its copy. A secret is laid nowhere. The layout builds the
+//! set a place is given, `PlaceGiven`, which the writer takes and nothing
+//! else.
 
 use std::collections::BTreeMap;
 
 use homma_api::surface_keys::{Form, Reachable};
 
+use super::route::Row;
 use super::{Guarded, RowId, Shown, SurfaceValue, Writable, refused_by};
 use crate::seats::Rows;
 
@@ -35,7 +38,7 @@ pub enum Put {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Laid {
     row:  RowId,
-    key:  Writable,
+    key:  Writable<Row>,
     path: Vec<String>,
     put:  Put,
 }
@@ -47,7 +50,7 @@ impl Laid {
     }
 
     /// The key, as the guard passed it.
-    pub const fn key(&self) -> &Writable {
+    pub const fn key(&self) -> &Writable<Row> {
         &self.key
     }
 
