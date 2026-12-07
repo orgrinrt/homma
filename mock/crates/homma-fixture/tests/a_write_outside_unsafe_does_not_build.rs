@@ -12,3 +12,10 @@ fn a_write_of_the_environment_builds_only_inside_unsafe() {
     t.pass("tests/refused/set_var_inside_unsafe.rs");
     t.compile_fail("tests/refused/set_var_outside_unsafe.rs");
 }
+
+#[test]
+fn a_removal_from_the_environment_builds_only_inside_unsafe() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/refused/remove_var_inside_unsafe.rs");
+    t.compile_fail("tests/refused/remove_var_outside_unsafe.rs");
+}

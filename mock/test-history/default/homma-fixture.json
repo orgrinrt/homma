@@ -3,15 +3,15 @@
   "flavour": "",
   "member": "homma-fixture",
   "green": {
-    "full": "9afc4bc73a4c088af8947a0577bb8358395def8c4ced2e6d2fdb3b044a17a34c",
+    "full": "2ef285c860959e33ab0bf49579bc2a32fe2018de3785dc6124dc836a8deec143",
     "own": {
-      "homma-fixture": "d52a80642cdac2488b0775cecae437123b6a899f6ab4a70b930317547dcdba19"
+      "homma-fixture": "0c10001637498896a541d8f6a45846dea70cd775499ec90a09b01b3005f1b2a4"
     }
   },
   "tests": {},
   "bins": {
-    "homma-fixture": "d81e996ec6ef35a362908d34a1d962ac0d56c5c4791abc3d857248db9173c176",
-    "homma-fixture::a_write_outside_unsafe_does_not_build": "1e6422e611070d74ce111cac5e471be57c3c1258154cf801c5fce99b0577bf51",
-    "homma-fixture::alone_at_the_root": "0373ab70b4931a8b3561e7cab5b78a8761218d8a638bb1fa1bf77837871c9919"
+    "homma-fixture": "42d39c2c923b16f08bb61e08005453108a278fe891809d45401eee9660992f11",
+    "homma-fixture::a_write_outside_unsafe_does_not_build": "a373903ad46110dbc6b5a68efc26485894d923bd7e4d8b104a3330fa0a127e16",
+    "homma-fixture::alone_at_the_root": "0e2c06cae30e1b5f772feb8b81c9b3af58663b4bd054ddc955372051a3793242"
   }
 }
