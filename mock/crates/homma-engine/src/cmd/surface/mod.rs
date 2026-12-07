@@ -105,6 +105,34 @@ fn rows(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Option<Rows>
     }
 }
 
+/// The rows a verb that writes a place reads, and the binding record where a
+/// start wrote one, or the refusals of the read printed. A bound seat's rows
+/// are read as its start read them, so a row an untracked layer or an
+/// uncommitted edit gives reaches no place, and where the rows now compose the
+/// bound seat otherwise the one line says so; with no binding the rows are
+/// read as they are.
+pub(crate) fn bound_rows(
+    cfg: &Config,
+    manifest: &Path,
+    out: &mut Printer,
+) -> Result<Option<(Rows, Option<seat::Recorded>)>> {
+    let record = seat::bound_record(&cfg.workspace.path)?;
+    let Some(r) = &record else {
+        return Ok(rows(cfg, manifest, out)?.map(|rows| (rows, None)));
+    };
+    let rows = match seat::checked_rows(cfg, manifest)? {
+        Ok(rows) => rows,
+        Err(refused) => {
+            out.refused(&refused);
+            return Ok(None);
+        },
+    };
+    if seat::otherwise(cfg, manifest, r)? {
+        out.line(Shown::line().said(Said::ROWS_COMPOSE_OTHERWISE));
+    }
+    Ok(Some((rows, record)))
+}
+
 /// `homma surface guarded`: the host version homma's list was taken at, then
 /// every entry, one a line, homma's first and the added ones after.
 pub fn guarded(cfg: &Config, out: &mut Printer) -> Result<Outcome> {

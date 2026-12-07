@@ -16,12 +16,12 @@ use homma_api::{AbsPath, AgentHook, HandlerValue, HookPlace};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::Rows;
-use homma_org::surface_keys::{Layout, Said, Shown, SurfaceValue, layout};
+use homma_org::surface_keys::{Layout, SurfaceValue, layout};
 
 use super::check::path;
 use super::place::{Hooks, Ours, Owned, Place, Writer, WrittenBy, value_at};
 use super::put::value_of;
-use super::{Printer, guard, rows};
+use super::{Printer, bound_rows, guard};
 use crate::cmd::{Outcome, agent, seat};
 
 /// The host's config directory: `CLAUDE_CONFIG_DIR`, else `.claude` in the
@@ -61,30 +61,9 @@ impl Given {
     pub(crate) fn read(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Option<Self>> {
         // A session with no binding keeps nothing a seat gave: no value is
         // given, and every key the records hold is taken away.
-        let record = seat::bound_record(&cfg.workspace.path)?;
-        // A bound seat's rows are read as its start read them, so a row an
-        // untracked layer or an uncommitted edit gives reaches no place.
-        let rows = if record.is_some() {
-            match seat::checked_rows(cfg, manifest)? {
-                Ok(rows) => Some(rows),
-                Err(refused) => {
-                    out.refused(&refused);
-                    None
-                },
-            }
-        } else {
-            rows(cfg, manifest, out)?
-        };
-        let Some(rows) = rows else {
+        let Some((rows, record)) = bound_rows(cfg, manifest, out)? else {
             return Ok(None);
         };
-        // The verb answers from the record, and says so where the rows now
-        // compose the bound seat otherwise.
-        if let Some(r) = &record {
-            if seat::otherwise(cfg, manifest, r)? {
-                out.line(Shown::line().said(Said::ROWS_COMPOSE_OTHERWISE));
-            }
-        }
         let root = std::path::absolute(&cfg.workspace.path)?;
         // The hook rows of the user place as the bind read them, and none
         // where no seat is bound.

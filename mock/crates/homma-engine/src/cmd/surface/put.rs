@@ -22,7 +22,7 @@ use serde_json::Value;
 
 use super::place::Owned;
 use super::write::writer;
-use super::{Printer, guard, rows};
+use super::{Printer, bound_rows, guard};
 use crate::cmd::Outcome;
 
 /// `homma surface put <id>`.
@@ -30,7 +30,9 @@ pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result
     if super::home_moved(cfg)? {
         out.line(Shown::line().said(Said::HOME_IS_ANOTHER_SEAT_S));
     }
-    let Some(rows) = rows(cfg, manifest, out)? else {
+    // A bound seat's rows as its start read them, so a produced row no
+    // commit carries is put into no place.
+    let Some((rows, _)) = bound_rows(cfg, manifest, out)? else {
         return Ok(Outcome::Exit(1));
     };
     let Some(row) = rows.keys().values().find(|r| r.id().as_str() == id) else {
