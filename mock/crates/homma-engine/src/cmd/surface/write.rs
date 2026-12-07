@@ -28,7 +28,6 @@ use homma_org::surface_keys::{
     PlaceGiven,
     Said,
     Shown,
-    SurfaceValue,
     Wrappers,
     Writable,
     WrittenBy,
@@ -36,8 +35,7 @@ use homma_org::surface_keys::{
     user_registrations,
 };
 
-use super::place::{ClonePlaces, Writer, value_at};
-use super::put::value_of;
+use super::place::{ClonePlaces, Writer};
 use super::{Printer, bound, guard};
 use crate::cmd::{Outcome, agent, seat};
 
@@ -105,20 +103,11 @@ impl Given {
         let rows = record.rows(cfg)?;
         let root = std::path::absolute(&cfg.workspace.path)?;
         let hooks = user_registrations(&record.user_hooks()?, &root);
-        // A produced value is kept as `put` wrote it into the user settings,
-        // so a whole write lays it again rather than taking it away.
-        let held = writer(cfg)?.held(Reachable::UserSettings)?;
-        let produced: BTreeMap<String, SurfaceValue> = rows
-            .keys()
-            .iter()
-            .filter(|(_, r)| r.value() == Some(&SurfaceValue::Produced))
-            .filter_map(|(id, r)| {
-                let at = value_at(&held, &path(r)?)?;
-                Some((id.clone(), value_of(r.form(), at)?))
-            })
-            .collect();
+        // A produced value is kept as `put` wrote it: the layout lays its key
+        // to be kept, and the place writer reads it under its lock, so no
+        // value is read here, outside the lock.
         let guarded = guard(cfg);
-        let laid = match layout(&guarded, &rows, &record.values(), &produced) {
+        let laid = match layout(&guarded, &rows, &record.values(), &BTreeMap::new()) {
             Ok(l) => l,
             Err(refused) => {
                 for line in refused {

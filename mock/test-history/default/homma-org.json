@@ -18,9 +18,9 @@
         "passed_at": "a4d7c48aebd9a7c0d07bad76e10f9c0b0fd1ddb4e09917b9b786c691e58b2f80"
       },
       "the_set_a_place_is_given_is_built_only_by_the_reads_of_this_crate": {
-        "secs": 106.3,
+        "secs": 9.6,
         "passed": true,
-        "passed_at": "a4d7c48aebd9a7c0d07bad76e10f9c0b0fd1ddb4e09917b9b786c691e58b2f80"
+        "passed_at": "e7c78b6eeb52b3a6c2507f49f05a30aa8ce5aa536699318099f95b866b9f89fa"
       },
       "what_changes_alone_takes_is_built_only_by_the_read_of_its_committed_source": {
         "secs": 131.1,

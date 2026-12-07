@@ -12,5 +12,6 @@ fn main() {
         wrappers: None,
         whole:    true,
         by:       None,
+        kept:     Vec::new(),
     };
 }

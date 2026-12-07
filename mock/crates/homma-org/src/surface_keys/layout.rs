@@ -10,7 +10,8 @@
 //! For each row, the places the generator reaches by its form, the key's path
 //! in each (a setting at its levels, a variable under `env`), and the value as
 //! the place spells it, a variable's as text; an `absent` row as a key to take
-//! out; a `produced` row only once its value has been handed in. A variable
+//! out; a `produced` row only once its value has been handed in, the key of
+//! one with no value handed in kept as the place's file holds it. A variable
 //! whose place is `env_dialog` and that is no secret is laid in the `env` of
 //! both places as its copy. A secret is laid nowhere. The layout builds the
 //! set a place is given, `PlaceGiven`, which the writer takes and nothing
@@ -70,6 +71,7 @@ impl Laid {
 pub struct Layout {
     user:    Vec<Laid>,
     project: Vec<Laid>,
+    kept:    Vec<Vec<String>>,
 }
 
 impl Layout {
@@ -79,6 +81,13 @@ impl Layout {
             Reachable::UserSettings => &self.user,
             Reachable::ProjectSettings => &self.project,
         }
+    }
+
+    /// The paths of the keys of the `produced` rows no value was handed for,
+    /// at both places: each laid nowhere, still a key the rows give, and so
+    /// left as the place holds it rather than taken away.
+    pub(crate) fn kept(&self) -> &[Vec<String>] {
+        &self.kept
     }
 }
 
@@ -97,21 +106,11 @@ pub fn layout(
         return Err(refused);
     }
     let mut laid = Vec::new();
+    let mut kept = Vec::new();
     for (id, row) in rows.keys() {
         let Ok(key) = guarded.pass(row) else {
             continue;
         };
-        let value = match row.value() {
-            Some(SurfaceValue::Produced) => produced.get(id),
-            Some(v) => Some(v),
-            None => given.get(id),
-        };
-        let Some(put) = value.and_then(|v| spelled(row.form(), v)) else {
-            continue;
-        };
-        if !row.reached() {
-            continue;
-        }
         let path = match row.form() {
             Form::Variable => {
                 let mut p = vec!["env".to_string()];
@@ -120,6 +119,22 @@ pub fn layout(
             },
             _ => row.key().as_slice().to_vec(),
         };
+        let value = match row.value() {
+            Some(SurfaceValue::Produced) => produced.get(id),
+            Some(v) => Some(v),
+            None => given.get(id),
+        };
+        let Some(put) = value.and_then(|v| spelled(row.form(), v)) else {
+            // A produced row no value was handed for still gives its key:
+            // it is laid nowhere and kept as the place holds it.
+            if row.value() == Some(&SurfaceValue::Produced) && row.reached() {
+                kept.push(path);
+            }
+            continue;
+        };
+        if !row.reached() {
+            continue;
+        }
         laid.push(Laid {
             row: row.id().clone(),
             key,
@@ -128,8 +143,9 @@ pub fn layout(
         });
     }
     Ok(Layout {
-        user:    laid.clone(),
+        user: laid.clone(),
         project: laid,
+        kept,
     })
 }
 

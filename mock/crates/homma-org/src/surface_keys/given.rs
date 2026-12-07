@@ -147,6 +147,7 @@ pub struct PlaceGiven {
     wrappers: Option<WrapperSet>,
     whole:    bool,
     by:       Option<WrittenBy>,
+    kept:     Vec<Vec<String>>,
 }
 
 impl PlaceGiven {
@@ -159,6 +160,7 @@ impl PlaceGiven {
             wrappers: Some(wrappers),
             whole:    false,
             by:       None,
+            kept:     Vec::new(),
         }
     }
 
@@ -199,7 +201,9 @@ impl PlaceGiven {
     }
 
     /// The keys the set gives the place, each by its path in the place's
-    /// file: every key it sets, a value or a list.
+    /// file: every key it sets, a value or a list, and the key of every
+    /// produced row no value was handed for, which the run leaves as the file
+    /// holds it, so a whole write does not take away what a `put` wrote.
     pub(crate) fn keys(&self) -> BTreeSet<Vec<String>> {
         self.laid
             .iter()
@@ -210,6 +214,7 @@ impl PlaceGiven {
                     .iter()
                     .map(|l| l.key().path().as_slice().to_vec()),
             )
+            .chain(self.kept.iter().cloned())
             .collect()
     }
 
@@ -241,6 +246,7 @@ impl Layout {
             wrappers: None,
             whole:    true,
             by:       user.then_some(by),
+            kept:     self.kept().to_vec(),
         }
     }
 
@@ -259,6 +265,7 @@ impl Layout {
             wrappers: None,
             whole:    false,
             by:       None,
+            kept:     Vec::new(),
         }
     }
 }
