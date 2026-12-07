@@ -188,8 +188,23 @@ fn role(cfg: &Config, key: Option<&str>, option: Option<&str>) -> Result<Option<
         .or(key.map(str::to_string)))
 }
 
-/// `homma seat bind`.
+/// `homma seat bind`. A bind that is refused removes the record it would
+/// have replaced, so no later verb answers from the seat of an earlier start.
 pub fn bind(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    option: Option<&str>,
+) -> Result<Outcome> {
+    let outcome = bind_or_refuse(cfg, manifest, ws, option)?;
+    if matches!(outcome, Outcome::Exit(_)) {
+        remove(&record_path(&cfg.workspace.path)?)?;
+    }
+    Ok(outcome)
+}
+
+/// The bind, or its refusal printed.
+fn bind_or_refuse(
     cfg: &Config,
     manifest: &Path,
     ws: &Workspace,
@@ -226,11 +241,13 @@ pub fn bind(
     let role = match role(cfg, key, option) {
         Ok(Some(r)) => r,
         Ok(None) => {
+            // A session with no binding: nothing is refused.
             remove(&path)?;
-            return Ok(say(&[
-                "no role is set, so no seat is bound: set `[session] role`, the variable \
-                 `[session] role_var` names, or `--role`",
-            ]));
+            println!(
+                "no role is set, so no seat is bound: a start binds one where `[session] \
+                 role`, the variable `[session] role_var` names, or `--role` gives a role"
+            );
+            return Ok(Outcome::Ok);
         },
         Err(r) => return Ok(say(&[r])),
     };

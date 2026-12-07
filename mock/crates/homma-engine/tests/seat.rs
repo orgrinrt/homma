@@ -311,8 +311,9 @@ fn an_overlay_holding_a_role_that_is_no_role_name_binds_nothing_and_names_the_la
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     assert!(text(&out).contains("homma.local.toml"), "{}", text(&out));
     assert!(!text(&out).contains("bound the role"), "{}", text(&out));
-    // A refused bind writes nothing, as its other refusals do.
-    assert_eq!(record(d.path()), before);
+    // A refused bind removes the record it would have replaced.
+    assert!(before.is_some());
+    assert_eq!(record(d.path()), None);
 }
 
 #[test]
@@ -388,7 +389,8 @@ fn every_combination_of_the_key_the_variable_and_the_option_bound_twice_gives_eq
                 assert_eq!(twice[0], twice[1], "{case}");
                 let expected = if var == Some("") { None } else { option.or(var).or(key) };
                 match expected {
-                    None => assert_eq!(twice[0], (false, None), "{case}"),
+                    // An empty variable is refused; no role at all passes.
+                    None => assert_eq!(twice[0], (var != Some(""), None), "{case}"),
                     Some(role) => {
                         let r: toml::Table = twice[0].1.as_deref().unwrap().parse().unwrap();
                         assert_eq!(r["role"].as_str(), Some(role), "{case}");
