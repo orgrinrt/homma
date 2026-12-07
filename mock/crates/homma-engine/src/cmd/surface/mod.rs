@@ -92,7 +92,7 @@ impl Printer {
 
 /// The guard of `cfg`: homma's guarded list and the entries `[surface]
 /// guarded` adds.
-fn guard(cfg: &Config) -> Guarded {
+pub(crate) fn guard(cfg: &Config) -> Guarded {
     Guarded::shipped().with_added(&cfg.surface.guarded)
 }
 

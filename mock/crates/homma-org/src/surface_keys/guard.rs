@@ -107,6 +107,14 @@ impl Guarded {
         &self.entries
     }
 
+    /// Whether a key at `levels` lies under an entry, its first levels equal
+    /// to the entry's, compared exactly.
+    pub fn covers(&self, levels: &[String]) -> bool {
+        self.entries
+            .iter()
+            .any(|e| levels.starts_with(e.as_slice()))
+    }
+
     /// The row's key as a key the writer takes, or the entry it lies under:
     /// for a setting under `env`, `env` itself.
     pub fn pass(&self, row: &KeyRow) -> Result<Writable, &GuardEntry> {

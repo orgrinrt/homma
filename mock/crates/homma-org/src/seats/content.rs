@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use mockspace_registry::{Kinds, Layer, RefDecl, RegistryEnv};
 
 use super::check::Refusal;
+use crate::surface_keys::Guarded;
 
 /// homma's one declaration layer: `seat`, `seat_class`, `role`, `surface_key`
 /// and `surface_value`.
@@ -56,6 +57,8 @@ pub struct Content {
     /// The guarded lists `[surface] lists` names: each name and its file
     /// under the root.
     lists:    BTreeMap<String, String>,
+    /// The guard a list's keys are read under.
+    guarded:  Guarded,
 }
 
 impl Content {
@@ -70,6 +73,7 @@ impl Content {
             none: BTreeMap::new(),
             no_names: BTreeSet::new(),
             lists: BTreeMap::new(),
+            guarded: Guarded::shipped().clone(),
         }
     }
 
@@ -101,6 +105,19 @@ impl Content {
     /// The guarded lists, each a name and its file under the root.
     pub const fn list_files(&self) -> &BTreeMap<String, String> {
         &self.lists
+    }
+
+    /// The same, with the guard a list's keys are read under: homma's
+    /// guarded list where none is given.
+    #[must_use]
+    pub fn guarded(mut self, guarded: Guarded) -> Self {
+        self.guarded = guarded;
+        self
+    }
+
+    /// The guard a list's keys are read under.
+    pub const fn guard(&self) -> &Guarded {
+        &self.guarded
     }
 }
 

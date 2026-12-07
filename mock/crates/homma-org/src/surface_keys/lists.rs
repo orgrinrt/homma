@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::ListItem;
+use super::{Guarded, ListItem};
 
 /// How a guarded key's items are spelled in a settings file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -42,10 +42,11 @@ pub struct GuardedList {
 }
 
 impl GuardedList {
-    /// The list in `text`, the file `file`, or its refusal: by the file's
-    /// line and column where it does not parse, and by the key's levels where
-    /// a key's items are spelled no way a list spells them.
-    pub fn read(file: &str, text: &str) -> Result<Self, String> {
+    /// The list in `text`, the file `file`, read under `guarded`, or its
+    /// refusal: by the file's line and column where it does not parse, and by
+    /// the key's levels where a key's items are spelled no way a list spells
+    /// them or a key lies under no guarded entry.
+    pub fn read(file: &str, text: &str, guarded: &Guarded) -> Result<Self, String> {
         let value: Value = serde_json::from_str(text).map_err(|e| {
             format!(
                 "{file}:{}:{} does not parse as JSON, so the guarded list is not read",
@@ -67,6 +68,13 @@ impl GuardedList {
                     levels.join(".")
                 )
             })?;
+        }
+        if let Some(key) = list.shapes.keys().find(|k| !guarded.covers(k)) {
+            return Err(format!(
+                "{file} names `{}`, which lies under no guarded entry, and a guarded list holds \
+                 guarded keys only",
+                key.join(".")
+            ));
         }
         Ok(list)
     }

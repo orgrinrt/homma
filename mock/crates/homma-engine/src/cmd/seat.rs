@@ -64,7 +64,8 @@ pub(crate) fn content(cfg: &Config, manifest: &Path) -> Result<Content> {
     }
     Ok(Content::new(root, layers)
         .named(cfg.workspace.name.as_str())
-        .lists(cfg.surface.lists.clone()))
+        .lists(cfg.surface.lists.clone())
+        .guarded(crate::cmd::surface::guard(cfg)))
 }
 
 /// The manifest at `manifest` and every layer of it that is there, lowest

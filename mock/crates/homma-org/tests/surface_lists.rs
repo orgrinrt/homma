@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use homma_org::seats::{self, Content};
-use homma_org::surface_keys::{GuardedList, ListItem, ListShape};
+use homma_org::surface_keys::{Guarded, GuardedList, ListItem, ListShape};
 
 fn item(key: &[&str], item: &str) -> ListItem {
     ListItem {
@@ -30,6 +30,7 @@ fn each_spelling_of_a_key_s_items_is_read_with_its_shape() {
             "enabledPlugins": { "on@m": true, "off@m": false },
             "sandbox": { "inner": ["x"] }
         }"#,
+        Guarded::shipped(),
     )
     .unwrap();
     let shapes: Vec<(Vec<String>, ListShape)> =
@@ -65,7 +66,7 @@ fn a_key_spelled_no_way_a_list_spells_it_is_refused_by_its_levels_and_no_item() 
         (r#"{ "sandbox": {} }"#, "sandbox"),
         (r#"{ "sandbox": 3 }"#, "sandbox"),
     ] {
-        let line = GuardedList::read("lists/a.json", text).expect_err(text);
+        let line = GuardedList::read("lists/a.json", text, Guarded::shipped()).expect_err(text);
         assert!(line.contains("lists/a.json"), "{line}");
         assert!(line.contains(&format!("`{levels}`")), "{line}");
         assert!(!line.contains("SENTINEL"), "{line}");
@@ -74,10 +75,16 @@ fn a_key_spelled_no_way_a_list_spells_it_is_refused_by_its_levels_and_no_item() 
 
 #[test]
 fn a_list_that_does_not_parse_or_is_no_object_is_refused_by_its_place() {
-    let line = GuardedList::read("lists/a.json", "{\n  \"a\": [\"SENTINEL_item\",\n").unwrap_err();
+    let line = GuardedList::read(
+        "lists/a.json",
+        "{\n  \"a\": [\"SENTINEL_item\",\n",
+        Guarded::shipped(),
+    )
+    .unwrap_err();
     assert!(line.starts_with("lists/a.json:"), "{line}");
     assert!(!line.contains("SENTINEL"), "{line}");
-    let line = GuardedList::read("lists/a.json", r#"["SENTINEL_item"]"#).unwrap_err();
+    let line =
+        GuardedList::read("lists/a.json", r#"["SENTINEL_item"]"#, Guarded::shipped()).unwrap_err();
     assert!(line.contains("holds no JSON object"), "{line}");
     assert!(!line.contains("SENTINEL"), "{line}");
 }
@@ -186,6 +193,31 @@ fn a_list_key_that_lies_under_no_guarded_entry_is_refused_by_the_file_and_its_le
         assert!(lines[0].contains("no guarded entry"), "{lines:?}");
         assert!(!lines[0].contains("SENTINEL"), "{lines:?}");
     }
+}
+
+#[test]
+fn a_list_key_under_an_entry_the_workspace_adds_is_read() {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(
+        d.path(),
+        "lists/first.json",
+        r#"{ "myTool": { "grants": ["a"] } }"#,
+    );
+    put(d.path(), "lists/second.json", "{}");
+    let lists: BTreeMap<String, String> = [
+        ("first".to_string(), "lists/first.json".to_string()),
+        ("second".to_string(), "lists/second.json".to_string()),
+    ]
+    .into();
+    let content = Content::new(d.path(), Vec::new()).lists(lists);
+    assert!(seats::load(&content).is_err());
+    let added = Guarded::shipped().with_added(&[vec!["myTool".to_string()]]);
+    let rows = seats::load(&content.guarded(added)).unwrap();
+    assert_eq!(rows.lists()["first"].allow(), [item(
+        &["myTool", "grants"],
+        "a"
+    )]);
 }
 
 #[test]

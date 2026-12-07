@@ -136,7 +136,7 @@ fn lists(content: &Content, rows: &Rows) -> Result<BTreeMap<String, GuardedList>
                 continue;
             },
         };
-        match GuardedList::read(file, &text) {
+        match GuardedList::read(file, &text, content.guard()) {
             Ok(l) => {
                 read.insert(name.clone(), l);
             },
