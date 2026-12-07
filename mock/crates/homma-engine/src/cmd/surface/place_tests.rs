@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, Denied};
 use homma_org::seats::{self, Content};
-use homma_org::surface_keys::{Guarded, Layout, PlaceGiven, RecordedList, layout};
+use homma_org::surface_keys::{Guarded, Layout, PlaceGiven, RecordedList, WrittenBy, layout};
 use serde_json::{Value, json};
 
 use super::place::Writer;
@@ -72,7 +72,13 @@ pub(super) fn laid(letters: &[char], runs: usize) -> Layout {
 /// The whole set `laid` gives `place`, with the guarded keys of `lists` at
 /// the user settings.
 pub(super) fn owned(laid: &Layout, place: Reachable, lists: &[RecordedList]) -> PlaceGiven {
-    laid.given(place, Guarded::shipped().lists(lists).unwrap(), Vec::new())
+    let by = WrittenBy::new("clone".to_string(), "seat".to_string(), None);
+    laid.given(
+        place,
+        Guarded::shipped().lists(lists).unwrap(),
+        Vec::new(),
+        by,
+    )
 }
 
 /// The guarded key `key`, spelled in `shape`, with the items `allowed` and

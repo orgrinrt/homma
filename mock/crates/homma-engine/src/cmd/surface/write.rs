@@ -144,15 +144,12 @@ impl Given {
         }))
     }
 
-    /// The whole set the seat gives `place`.
+    /// The whole set the seat gives `place`, the user settings' naming this
+    /// clone and this seat in the home's record.
     pub(crate) fn owned(&self, place: Reachable) -> PlaceGiven {
+        let by = written_by(&self.record, self.root.display().to_string());
         self.laid
-            .given(place, self.lists.clone(), self.hooks.clone())
-    }
-
-    /// What the home's record names of this write.
-    fn by(&self) -> WrittenBy {
-        written_by(&self.record, self.root.display().to_string())
+            .given(place, self.lists.clone(), self.hooks.clone(), by)
     }
 }
 
@@ -173,15 +170,14 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     let Some(given) = Given::read(cfg, manifest, record, out)? else {
         return Ok(Outcome::Exit(1));
     };
+    // The run of the user settings names this clone's seat in the home's
+    // record for the other clones on the home, under the same lock.
     let writer = writer(cfg)?;
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         writer
             .write(place, given.owned(place))
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
-    // The home's user settings are this clone's seat's now, and the record
-    // says so for the other clones on the home.
-    writer.set_home(given.by())?;
     Ok(Outcome::Ok)
 }
 

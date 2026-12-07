@@ -21,7 +21,7 @@ use serde::Deserialize;
 
 use super::registrations::WrapperSet;
 use super::route::{List, UserHook};
-use super::{Guarded, Laid, Layout, ListShape, Put, Said, Shown, Writable};
+use super::{Guarded, Laid, Layout, ListShape, Put, Said, Shown, Writable, WrittenBy};
 
 /// A guarded list's key as the binding record holds it, past the guard: the
 /// path in the user settings its items are set at. It is no key's levels, and
@@ -131,6 +131,7 @@ pub struct PlaceGiven {
     hooks:    Option<Vec<Writable<UserHook>>>,
     wrappers: Option<WrapperSet>,
     whole:    bool,
+    by:       Option<WrittenBy>,
 }
 
 impl PlaceGiven {
@@ -142,7 +143,15 @@ impl PlaceGiven {
             hooks:    None,
             wrappers: Some(wrappers),
             whole:    false,
+            by:       None,
         }
+    }
+
+    /// The clone and the seat a whole write of the user settings names in
+    /// the home's record, in the same run that writes them; none for every
+    /// other set, which leaves the home's record naming what it named.
+    pub(crate) const fn by(&self) -> Option<&WrittenBy> {
+        self.by.as_ref()
     }
 
     /// The regen's registrations of the wrappers it wrote, at the local file
@@ -200,13 +209,14 @@ impl PlaceGiven {
 
 impl Layout {
     /// The whole set a write of the seat gives `place`: every key laid there,
-    /// and at the user settings the guarded keys `lists` and the registrations
-    /// `hooks`.
+    /// and at the user settings the guarded keys `lists`, the registrations
+    /// `hooks` and the clone and the seat `by` the home's record names.
     pub fn given(
         &self,
         place: Reachable,
         lists: Vec<ListGiven>,
         hooks: Vec<Writable<UserHook>>,
+        by: WrittenBy,
     ) -> PlaceGiven {
         let user = place == Reachable::UserSettings;
         PlaceGiven {
@@ -215,6 +225,7 @@ impl Layout {
             hooks:    user.then_some(hooks),
             wrappers: None,
             whole:    true,
+            by:       user.then_some(by),
         }
     }
 
@@ -232,6 +243,7 @@ impl Layout {
             hooks:    None,
             wrappers: None,
             whole:    false,
+            by:       None,
         }
     }
 }

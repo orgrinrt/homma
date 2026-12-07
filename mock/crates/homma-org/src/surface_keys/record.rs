@@ -287,13 +287,19 @@ impl WriteRecord {
         self.written.by.as_ref()
     }
 
-    /// This record holding `keys` and `registrations` in place of its own.
-    fn holding(&self, keys: BTreeSet<Vec<String>>, registrations: BTreeSet<Registration>) -> Self {
+    /// This record holding `keys` and `registrations` in place of its own,
+    /// and naming `by` as the last write where it is given.
+    fn holding(
+        &self,
+        keys: BTreeSet<Vec<String>>,
+        registrations: BTreeSet<Registration>,
+        by: Option<&WrittenBy>,
+    ) -> Self {
         Self {
             written: Written {
                 keys,
                 registrations,
-                by: self.written.by.clone(),
+                by: by.or(self.written.by.as_ref()).cloned(),
             },
         }
     }
@@ -302,7 +308,8 @@ impl WriteRecord {
     /// the run read it: a whole set takes away every key and registration
     /// the record holds that it no longer gives and records what it gives; a
     /// `put` takes nothing away and records what it sets beside what the
-    /// record held.
+    /// record held. A whole write of the user settings names its clone and
+    /// its seat in the home's record in the same run, under the same lock.
     pub fn update(&self, set: &PlaceGiven) -> Update {
         let keys = set.keys();
         let registrations = set.hooks().map(registrations_of).unwrap_or_default();
@@ -312,13 +319,14 @@ impl WriteRecord {
                 .union(&registrations)
                 .cloned()
                 .collect(),
+            set.by(),
         );
         if set.whole() {
             Update {
                 gone: self.keys().difference(&keys).cloned().collect(),
                 taken: self.registrations().clone(),
                 widened,
-                narrowed: self.holding(keys, registrations),
+                narrowed: self.holding(keys, registrations, set.by()),
             }
         } else {
             Update {
@@ -341,16 +349,6 @@ impl WriteRecord {
             .filter(|k| !given.contains(*k) && held(k))
             .filter_map(|k| self.levels(k))
             .collect()
-    }
-
-    /// This record naming `by` as the last write.
-    #[must_use]
-    pub fn naming(&self, by: WrittenBy) -> Self {
-        let mut written = self.written.clone();
-        written.by = Some(by);
-        Self {
-            written,
-        }
     }
 }
 

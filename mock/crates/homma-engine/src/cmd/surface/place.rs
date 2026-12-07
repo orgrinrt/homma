@@ -266,13 +266,6 @@ impl Writer {
         Ok(self.user.written()?.by().cloned())
     }
 
-    /// Name `by` in the home's record as the last whole write of the user
-    /// settings.
-    pub(crate) fn set_home(&self, by: WrittenBy) -> Result<()> {
-        let record = self.user.written()?;
-        self.user.rewrite(&record.naming(by))
-    }
-
     /// The object the file of `place` holds now, an empty one where there is
     /// no file, or its refusal by path, line and column.
     pub(crate) fn held(&self, place: Reachable) -> Result<Map<String, Value>> {

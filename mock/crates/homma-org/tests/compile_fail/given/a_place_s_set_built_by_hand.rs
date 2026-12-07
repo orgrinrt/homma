@@ -11,5 +11,6 @@ fn main() {
         hooks:    None,
         wrappers: None,
         whole:    true,
+        by:       None,
     };
 }
