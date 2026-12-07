@@ -278,3 +278,50 @@ fn the_common_dir_of_a_worktree_is_its_clone_s_and_tracked_reads_the_index() {
         "a", "added"
     ]);
 }
+
+/// What the reads that name their repository by its directory give for
+/// `ours`: its status, its common directory, its head, a file at its head and
+/// the paths its index tracks.
+fn read_by_directory(
+    ours: &Path,
+) -> (
+    Vec<StatusEntry>,
+    std::path::PathBuf,
+    String,
+    Option<String>,
+    Vec<String>,
+) {
+    (
+        status_entries(ours, &[]).unwrap(),
+        common_dir(ours).unwrap(),
+        head(ours).unwrap(),
+        show(ours, "HEAD", "b").unwrap(),
+        tracked(ours, &["a", "b", "c"]).unwrap(),
+    )
+}
+
+#[test]
+fn a_read_naming_its_repository_by_its_directory_gives_the_same_with_another_s_variables_set() {
+    let ours = repo();
+    let other = repo();
+    let o = other.path();
+    std::fs::write(o.join("b"), "b").unwrap();
+    commit_paths(o, &["b"], "feat: second").unwrap();
+    std::fs::write(o.join("c"), "c").unwrap();
+    git(o, &["add", "c"]).unwrap();
+    let unset = read_by_directory(ours.path());
+    let other_git = o.join(".git");
+    // The variables git hands a hook of the other repository, the index a
+    // commit there is made from among them.
+    unsafe {
+        std::env::set_var("GIT_DIR", &other_git);
+        std::env::set_var("GIT_WORK_TREE", o);
+        std::env::set_var("GIT_INDEX_FILE", other_git.join("index"));
+    }
+    assert_eq!(read_by_directory(ours.path()), unset);
+    // The control: a git started with the variables reaches the other
+    // repository, so the reads above are not equal by chance.
+    let reached = sh::run(ours.path(), "git", &["rev-parse", "HEAD"]).unwrap();
+    assert_eq!(reached.stdout.trim(), sha(o, "HEAD").unwrap());
+    assert_ne!(reached.stdout.trim(), unset.2);
+}
