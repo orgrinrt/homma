@@ -213,6 +213,83 @@ fn check_with_no_binding_still_names_a_row_s_key_in_the_shared_project_file() {
     ]);
 }
 
+/// `homma agent regen` over the fixture, its manifest's own rows only.
+fn regen(root: &Path) -> std::process::Output {
+    support::bin()
+        .arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(["agent", "regen", "--skip-cargo-mock", "--skip-configs", "--skip-surfaces"])
+        .env("CLAUDE_CONFIG_DIR", config(root))
+        .output()
+        .unwrap()
+}
+
+/// Whether the project's local settings register the wrapper of a hook row
+/// of the project place on `PreToolUse`.
+fn registers_the_project_row(root: &Path) -> bool {
+    let local: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(root.join(".claude/settings.local.json")).unwrap())
+            .unwrap();
+    local["hooks"]["PreToolUse"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|g| g["hooks"].as_array().into_iter().flatten())
+        .any(|h| {
+            h["command"]
+                .as_str()
+                .is_some_and(|c| c.contains(".claude/hooks/_declared--PreToolUse--"))
+        })
+}
+
+#[test]
+fn a_regen_with_no_binding_writes_its_registrations_and_leaves_the_local_record() {
+    let d = present();
+    let manifest = d.path().join("homma.toml");
+    let mut text_of = std::fs::read_to_string(&manifest).unwrap();
+    text_of.push_str(
+        "\n[[agent.hooks.PreToolUse]]\nplace = \"project\"\nmatcher = \"Edit\"\nrun = \
+         \"scripts/guard\"\n",
+    );
+    std::fs::write(&manifest, text_of).unwrap();
+    put(d.path(), "scripts/guard", "#!/bin/sh\nexit 0\n");
+    std::fs::set_permissions(
+        d.path().join("scripts/guard"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-qm", "a project row"]);
+    let local_record = d.path().join(".git/homma/written.toml");
+
+    unbound(&d);
+    let out = regen(d.path());
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        registers_the_project_row(d.path()),
+        "no record and no binding"
+    );
+    assert!(!local_record.exists(), "the regen makes no record");
+
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "the bound write: {}", text(&out));
+    unbound(&d);
+    let record = std::fs::read(&local_record).unwrap();
+    let out = regen(d.path());
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        registers_the_project_row(d.path()),
+        "over a bound seat's write"
+    );
+    assert_eq!(
+        std::fs::read(&local_record).unwrap(),
+        record,
+        "the record of the local settings, byte for byte"
+    );
+}
+
 /// Each case a session with no binding passes over unread: a row file
 /// differing from the head, a guarded row, and a row file that does not parse.
 const PASSED_OVER: [(&str, &str); 3] = [
