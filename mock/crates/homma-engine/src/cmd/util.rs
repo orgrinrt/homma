@@ -337,3 +337,7 @@ pub(crate) fn homma_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
 pub(crate) fn no_repository(why: &str) -> bool {
     why.contains("not a git repository (or any")
 }
+
+#[cfg(test)]
+#[path = "util_git_tests.rs"]
+mod git_tests;

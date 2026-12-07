@@ -141,3 +141,33 @@ pub fn hostile_git_identity_env(cmd: &mut std::process::Command) -> &mut std::pr
     }
     cmd
 }
+
+/// Set, in this test's process, the variables git hands a hook of the
+/// repository at `other`: its git directory, work tree, index, common
+/// directory and object store, and a key given on git's command line. A read
+/// that names its repository by its directory answers the same after this as
+/// before it.
+///
+/// A read of git is made first, so the list of variables homma clears is read
+/// before any of them is set.
+///
+/// # Safety
+/// It changes the process's environment, so only a test that runs in a
+/// process of its own calls it, before it starts any thread.
+pub unsafe fn hand_a_hook_s_variables(other: &Path) {
+    let _ = crate::release::git::common_dir(other);
+    let git = other.join(".git");
+    let set: [(&str, PathBuf); 8] = [
+        ("GIT_DIR", git.clone()),
+        ("GIT_WORK_TREE", other.to_path_buf()),
+        ("GIT_COMMON_DIR", git.clone()),
+        ("GIT_INDEX_FILE", git.join("index")),
+        ("GIT_OBJECT_DIRECTORY", git.join("objects")),
+        ("GIT_CONFIG_COUNT", PathBuf::from("1")),
+        ("GIT_CONFIG_KEY_0", PathBuf::from("core.hooksPath")),
+        ("GIT_CONFIG_VALUE_0", PathBuf::from("handed-hooks")),
+    ];
+    for (k, v) in set {
+        unsafe { std::env::set_var(k, v) };
+    }
+}

@@ -536,3 +536,7 @@ mod tests {
         assert!(msg.contains("git push --mirror failed"), "msg: {msg}");
     }
 }
+
+#[cfg(test)]
+#[path = "migrate_git_tests.rs"]
+mod git_tests;

@@ -233,3 +233,7 @@ pub fn content_name(content_repo: Option<&str>, root: &Path) -> String {
         },
     }
 }
+
+#[cfg(test)]
+#[path = "discover_git_tests.rs"]
+mod git_tests;

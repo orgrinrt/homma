@@ -652,3 +652,7 @@ pub fn merge_of(cwd: &Path, line: &str, second: &str) -> Result<Option<String>, 
 #[cfg(test)]
 #[path = "git_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "git_named_tests.rs"]
+mod named_tests;

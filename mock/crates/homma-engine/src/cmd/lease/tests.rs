@@ -276,3 +276,16 @@ fn a_record_that_cannot_be_read_or_names_another_handle_is_refused_not_free() {
     let err = format!("{:#}", read(&t.b, &t.ws, "inge").unwrap_err());
     assert!(err.contains("names `kent`"), "{err}");
 }
+
+#[test]
+fn a_lease_is_read_from_the_clone_named_whatever_a_hook_was_handed() {
+    let t = two();
+    let now = at("2026-11-23T12:00:00Z");
+    run(&t.a, &t.ws, "inge", take("s1", None), None, now).unwrap();
+    git(t._tmp.path(), &["init", "--quiet", "-b", "main", "other"]);
+    let other = t._tmp.path().join("other");
+    // SAFETY: the test runs in a process of its own and has started no thread.
+    unsafe { homma_core::testing::hand_a_hook_s_variables(&other) };
+    let (seen, _) = read(&t.b, &t.ws, "inge").unwrap();
+    assert_eq!(seen.unwrap().session, "s1");
+}
