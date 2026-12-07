@@ -38,3 +38,9 @@ it with `passed`, and answers false, and the test returns having run nothing of 
 the test process; a child whose test fails fails the test that started it. The variable
 holds the test's path rather than a mark, so a test that starts a child of its own for
 another purpose is not taken for the child.
+
+A test that changes nothing of its own process and needs the child for something else
+still calls `alone` and `passed` itself: one that hands the child a variable on the
+child's command alone, or needs the child as a second process beside it, a holder of a
+lock it kills, two writers at once, a file written and moded there and run here. Such a
+test leaves its process as it found it, so `own_process` is not its way.

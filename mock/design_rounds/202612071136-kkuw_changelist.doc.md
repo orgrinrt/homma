@@ -17,6 +17,15 @@ topic. No other flat topic is in `design_rounds/`.
   starts that child, checks it with `passed`, answers false, and the test returns; a child whose
   test fails fails the test that started it; the variable holds the path so a test starting a
   child of its own for another purpose is not taken for the child.
+- ADD after it, one paragraph: a test that changes nothing of its own process and needs the
+  child for something else still calls `alone` and `passed` itself, and `own_process` is not
+  its way. The five that do so now stay as they are, as none writes its own process's state:
+  in `homma-core`, the end-to-end test of a layer-only hook in `hooks/shook/tests.rs` installs
+  the hook's entrypoints in the child, which then runs them on a commit; in `homma-engine`,
+  `cmd/answers/tests/mod.rs` places and modes the answers hook in the child and runs it here,
+  `cmd/ask/cache_tests.rs` hands `GIT_DIR` to the child on its command alone,
+  `cmd/surface/place_tests.rs` runs two children at once as two writers, each in a directory
+  of its own, and `files_tests.rs` has the child hold a lock that the test then kills.
 - KEEP the section's existing paragraph as it is: it already says an environment variable the
   code reads belongs to one test, that it leaks to every other test thread when set in the test
   process, what `alone` and `passed` do, and that a variable only the child is given tells the
