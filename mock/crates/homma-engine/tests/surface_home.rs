@@ -68,6 +68,27 @@ fn reader() -> tempfile::TempDir {
     d
 }
 
+/// The fixture with the role `role` bound, a role naming `classes`, so its
+/// seat is formed of them and recorded as `formed`.
+fn formed(role: &str, classes: &str) -> tempfile::TempDir {
+    let d = present();
+    let manifest = d.path().join("homma.toml");
+    let text_of = std::fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("role = \"builder\"", &format!("role = \"{role}\""));
+    std::fs::write(&manifest, text_of).unwrap();
+    let rows = d.path().join("registry/classes.toml");
+    let mut text_of = std::fs::read_to_string(&rows).unwrap();
+    text_of.push_str(&format!(
+        "\n[[role]]\nid = \"{role}\"\ndescription = \"Formed.\"\nclasses = [{classes}]\n"
+    ));
+    std::fs::write(&rows, text_of).unwrap();
+    run_git(d.path(), &["commit", "-qam", "a formed role"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    d
+}
+
 /// The user settings of the shared home, parsed.
 fn user(home: &Path) -> serde_json::Value {
     serde_json::from_slice(&std::fs::read(home.join("settings.json")).unwrap()).unwrap()
@@ -126,4 +147,34 @@ fn the_last_start_wins_the_home_and_the_other_clone_says_so_until_it_starts_agai
     for path in BUILDER_ONLY {
         assert!(holds(&held, path), "{path:?} not restored in {held}");
     }
+}
+
+#[test]
+fn two_seats_formed_of_two_roles_are_two_seats_to_the_home() {
+    let home = tempfile::tempdir().unwrap();
+    let first = formed("maker", "\"building\", \"reading\"");
+    let second = formed("viewer", "\"reading\"");
+    start(first.path(), home.path());
+    let said = start(second.path(), home.path());
+    assert!(!said.contains(MOVED), "{said}");
+    let out = over(first.path(), home.path(), &["check"]);
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(said.matches(MOVED).count(), 1, "{said}");
+}
+
+#[test]
+fn the_other_clone_s_next_verb_says_so_whichever_verb_it_is() {
+    let home = tempfile::tempdir().unwrap();
+    let first = present();
+    let second = reader();
+    start(first.path(), home.path());
+    start(second.path(), home.path());
+    let out = bin()
+        .arg("--config")
+        .arg(first.path().join("homma.toml"))
+        .args(["seat", "may-dispatch", "building"])
+        .env("CLAUDE_CONFIG_DIR", home.path())
+        .output()
+        .unwrap();
+    assert_eq!(text(&out).matches(MOVED).count(), 1, "{}", text(&out));
 }
