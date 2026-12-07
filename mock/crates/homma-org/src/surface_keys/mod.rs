@@ -13,6 +13,7 @@ mod given;
 mod guard;
 mod layout;
 mod lists;
+mod members;
 mod names;
 pub(crate) mod read;
 mod record;
@@ -28,6 +29,14 @@ pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use layout::{Laid, Layout, Put, layout};
 pub use lists::{GuardedList, ListShape};
+pub use members::{
+    HookCall,
+    MemberRegistration,
+    hook_call,
+    matchers_named_in,
+    member_registrations,
+    settings_registrations,
+};
 pub use names::{KeyLevels, RowId, RowPlace};
 pub use read::KeyRowForm;
 use record::registration_of;

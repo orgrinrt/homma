@@ -8,9 +8,9 @@
 
 use std::fs;
 
+use homma_org::surface_keys::{HookCall, hook_call};
+
 use super::chains_tests::{QUIET, plant_repo, reg, regen, registrations, run_with_payload};
-use super::wrapper::HookCall;
-use super::*;
 
 #[test]
 fn a_hooks_file_is_read_off_every_spelling_of_its_path() {

@@ -37,7 +37,6 @@
 //! get cleaned on every regen via [`clean_stale`] so upgrades from
 //! older homma versions converge to the current shape automatically.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -224,7 +223,7 @@ fn aggregate_hooks(
         return Ok(0);
     }
 
-    let per_repo_settings = read_settings_hooks(&repo_claude_dir.join("settings.json"));
+    let per_repo_settings = member_registrations(&repo_claude_dir.join("settings.json"));
 
     // Every file rather than every `.sh`, since a hook is whatever the host can
     // run, in any language. A hidden file is an editor's or a filesystem's, and
@@ -266,11 +265,11 @@ fn aggregate_hooks(
         let registrations = match given {
             Some(r) => r.clone(),
             None => {
-                match detect_matchers_from_hook_body(&path) {
+                match matchers_named_in(&path) {
                     Some(ms) => {
                         ms.into_iter()
                             .map(|matcher| {
-                                Registration {
+                                MemberRegistration {
                                     event: "PreToolUse".into(),
                                     matcher,
                                     args: String::new(),
@@ -350,102 +349,14 @@ fn aggregate_hooks(
     Ok(count)
 }
 
-/// One place a repository's `settings.json` calls a hook from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Registration {
-    event:   String,
-    /// Empty where the registration named none.
-    matcher: String,
-    /// Whatever followed the hook's path on its command line, carried onto the
-    /// wrapper's command so the hook still receives it.
-    args:    String,
-    /// Whatever preceded it, the program the host runs the hook with, which
-    /// the wrapper runs it with in turn. Empty where the host runs the file.
-    runner:  String,
-}
-
-/// Map each hook file a repository's `settings.json` calls, by its name under
-/// `.claude/hooks/`, to every event, matcher and argument list it is called
-/// with: every event, and a registration naming no matcher as much as one
-/// naming one. A command running nothing under `.claude/hooks/` is not about a
-/// file this pass carries and is left out.
-fn read_settings_hooks(path: &Path) -> BTreeMap<String, Vec<Registration>> {
-    let mut out: BTreeMap<String, Vec<Registration>> = BTreeMap::new();
-    let Ok(content) = fs::read_to_string(path) else {
-        return out;
-    };
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(&content) else {
-        return out;
-    };
-    for (event, matcher, cmd) in registrations(&v) {
-        let Some(call) = hook_call(cmd) else {
-            continue;
-        };
-        let r = Registration {
-            event:   event.to_string(),
-            matcher: matcher.to_string(),
-            args:    call.args,
-            runner:  call.runner,
-        };
-        let regs = out.entry(call.name).or_default();
-        if !regs.contains(&r) {
-            regs.push(r);
-        }
-    }
-    out
-}
-
-/// Every hook a settings document registers, as its event, its matcher (empty where the entry
-/// names none) and its command line, in the order the document gives them. The one walk of a
-/// settings file's `hooks` table.
-pub(crate) fn registrations(v: &serde_json::Value) -> Vec<(&str, &str, &str)> {
-    let mut out = Vec::new();
-    let Some(events) = v.get("hooks").and_then(|h| h.as_object()) else {
-        return out;
-    };
-    for (event, entries) in events {
-        for entry in entries.as_array().into_iter().flatten() {
-            let matcher = entry.get("matcher").and_then(|m| m.as_str()).unwrap_or("");
-            let hooks = entry.get("hooks").and_then(|h| h.as_array());
-            for h in hooks.into_iter().flatten() {
-                if let Some(cmd) = h.get("command").and_then(|c| c.as_str()) {
-                    out.push((event.as_str(), matcher, cmd));
-                }
-            }
-        }
-    }
-    out
-}
-
-/// Fallback: parse the hook script's `# @matchers: ...` directive line.
-/// Mockspace-emitted hooks carry this header for tooling consumption.
-fn detect_matchers_from_hook_body(path: &Path) -> Option<Vec<String>> {
-    let content = fs::read_to_string(path).ok()?;
-    for line in content.lines().take(20) {
-        let l = line.trim_start_matches(|c: char| c == '#' || c.is_whitespace());
-        if let Some(rest) = l.strip_prefix("@matchers:") {
-            let names: Vec<String> = rest
-                .split(',')
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .collect();
-            if !names.is_empty() {
-                return Some(names);
-            }
-        }
-    }
-    None
-}
+/// The read of a member's own registrations, `homma-org`'s: the hooks its
+/// `settings.json` runs, the walk of a settings file's `hooks` table, what a
+/// command runs, and the matchers a hook's body names.
+use homma_org::surface_keys::{MemberRegistration, matchers_named_in, member_registrations};
 
 #[path = "aggregate_wrapper.rs"]
 pub(in crate::cmd) mod wrapper;
-pub(crate) use wrapper::{
-    LANDS_IN_SH,
-    hook_call,
-    one_runner,
-    sh_single_quote_escape,
-    wrapper_script,
-};
+pub(crate) use wrapper::{LANDS_IN_SH, one_runner, sh_single_quote_escape, wrapper_script};
 
 #[cfg(test)]
 #[path = "aggregate_chains_tests.rs"]
