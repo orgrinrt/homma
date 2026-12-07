@@ -55,6 +55,15 @@ pub(crate) fn key_row(
         refused.push(named.refuse("names no `form` of `setting`, `variable` and `account`"));
         return Err(refused);
     };
+    let key = list(row, "key").unwrap_or_default();
+    if key.is_empty() {
+        refused.push(named.refuse("names no level in `key`, and a key names one at least"));
+    } else if form == Form::Variable && key.len() > 1 {
+        refused.push(named.refuse(
+            "is a variable and names more than one level in `key`, and a variable is named by \
+             its one name",
+        ));
+    }
     let by_hand = words(row, "by_hand", ByHand::named, &named, &mut refused);
     let seen_read = words(row, "seen_read", KeyPlace::named, &named, &mut refused);
     let places = places_of(form, &by_hand);
@@ -110,7 +119,7 @@ pub(crate) fn key_row(
         return Err(refused);
     }
     Ok(KeyRow {
-        key: KeyLevels::read(list(row, "key").unwrap_or_default()),
+        key: KeyLevels::read(key),
         id,
         place,
         form,
