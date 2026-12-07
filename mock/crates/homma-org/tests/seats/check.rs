@@ -306,3 +306,89 @@ fn a_seat_or_a_role_whose_id_is_formed_or_any_is_refused_by_name_in_its_own_line
         }
     }
 }
+
+/// Every value type a class can give, as the fields of three surface values
+/// of it, every two of them different: a flag has two values, so its third is
+/// of another type.
+const VALUE_TYPES: [(&str, [&str; 3]); 5] = [
+    ("text", [
+        "text = \"SENTINEL_left\"",
+        "text = \"SENTINEL_right\"",
+        "text = \"SENTINEL_third\"",
+    ]),
+    ("number", ["number = 1", "number = 2", "number = 3"]),
+    ("flag", ["flag = true", "flag = false", "absent = true"]),
+    ("items", [
+        "items = [\"SENTINEL_left\"]\nitem_field = \"name\"",
+        "items = [\"SENTINEL_right\"]\nitem_field = \"name\"",
+        "items = [\"SENTINEL_third\"]\nitem_field = \"name\"",
+    ]),
+    ("absent", ["absent = true", "number = 1", "number = 2"]),
+];
+
+/// The rows of a key `probe` and its three values `v0` to `v2`, the class
+/// `left` giving `v0` and `right` giving `v1`, and the seat `duo` holding both
+/// and answering with the values `answers` numbers.
+fn answered(values: [&str; 3], answers: &[usize]) -> String {
+    let mut rows = String::from(
+        "[[surface_key]]\nid = \"probe\"\nkey = [\"probeLevel\"]\nform = \"setting\"\n\n",
+    );
+    for (i, v) in values.iter().enumerate() {
+        rows.push_str(&format!(
+            "[[surface_value]]\nid = \"v{i}\"\nkey = \"probe\"\n{v}\n\n"
+        ));
+    }
+    let answers: Vec<String> = answers.iter().map(|i| format!("\"v{i}\"")).collect();
+    rows.push_str(&format!(
+        "[[seat_class]]\nid = \"left\"\ndescription = \"Gives one.\"\nvalues = [\"v0\"]\n\n\
+         [[seat_class]]\nid = \"right\"\ndescription = \"Gives the other.\"\nvalues = [\"v1\"]\n\n\
+         [[seat]]\nid = \"duo\"\ndescription = \"Two that clash.\"\nclasses = [\"left\", \
+         \"right\"]\nanswers = [{}]\n",
+        answers.join(", ")
+    ));
+    rows
+}
+
+/// The one line the seat `duo` is refused with under `answers`, naming the
+/// seat and the key and printing no value.
+fn refused_naming_the_seat_and_the_key(ty: &str, values: [&str; 3], answers: &[usize]) -> String {
+    let mut refused = checked(&answered(values, answers))
+        .expect_err(&format!("{ty} answered by {answers:?}: refused"));
+    assert_eq!(
+        refused.len(),
+        1,
+        "{ty} answered by {answers:?}: {refused:?}"
+    );
+    for w in ["`duo`", "`probe`"] {
+        assert!(refused[0].contains(w), "{ty}: `{w}` in {refused:?}");
+    }
+    assert!(!refused[0].contains("SENTINEL"), "{ty}: {refused:?}");
+    refused.remove(0)
+}
+
+#[test]
+fn two_answers_of_a_seat_at_one_key_are_refused_naming_the_seat_and_the_key_for_every_value_type() {
+    for (ty, values) in VALUE_TYPES {
+        for answers in [[0, 1], [1, 0], [1, 2]] {
+            let line = refused_naming_the_seat_and_the_key(ty, values, &answers);
+            assert!(line.contains("two answers"), "{ty}: {line}");
+        }
+        // The control: one answer of what a class gives is taken.
+        assert!(
+            checked(&answered(values, &[1])).is_ok(),
+            "{ty} answered once"
+        );
+    }
+}
+
+#[test]
+fn an_answer_whose_value_no_clashing_class_gives_is_refused_naming_the_seat_and_the_key() {
+    for (ty, values) in VALUE_TYPES {
+        let line = refused_naming_the_seat_and_the_key(ty, values, &[2]);
+        assert!(line.contains("none of"), "{ty}: {line}");
+        assert!(
+            checked(&answered(values, &[0])).is_ok(),
+            "{ty} answered by `left`"
+        );
+    }
+}

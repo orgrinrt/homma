@@ -68,8 +68,8 @@ fn keyed<F: Keyed>(
     compose_keyed::<F>(&borrowed, answers)
 }
 
-fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value) {
-    assert_ne!(a, b, "a sample pair differs");
+fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value, c: F::Value) {
+    assert!(a != b && a != c && b != c, "the three samples differ");
     let given = |value: &F::Value, from: &[&str], answered| {
         BTreeMap::from([(key.clone(), Given {
             value: value.clone(),
@@ -105,6 +105,21 @@ fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value) {
             key: key.clone(),
         }])
     };
+    let answers = |vs: &[&F::Value]| -> Vec<Answer<F>> {
+        vs.iter()
+            .map(|v| Answer::<F>::new(key.clone(), (*v).clone()))
+            .collect()
+    };
+    let twice = || {
+        Err(vec![KeyedRefusal::TwoAnswers {
+            key: key.clone(),
+        }])
+    };
+    let by_none = || {
+        Err(vec![KeyedRefusal::AnswerNoClassGives {
+            key: key.clone(),
+        }])
+    };
     for order in orders(2) {
         assert_eq!(
             keyed::<F>(&order, &same, &key, &[]),
@@ -120,6 +135,16 @@ fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value) {
         );
         // 6. an answer where the classes agree is an answer to nothing.
         assert_eq!(keyed::<F>(&order, &same, &key, &answer(&a)), nothing());
+        // 7. two answers of the seat at one key, in either order and whatever
+        // the classes give: refused, and neither is taken.
+        for gives in [&differ, &same] {
+            for two in [[&a, &b], [&b, &a], [&b, &c]] {
+                assert_eq!(keyed::<F>(&order, gives, &key, &answers(&two)), twice());
+            }
+        }
+        // 8. an answer whose value none of the clashing classes gives:
+        // refused, so a composed value never records an empty list of givers.
+        assert_eq!(keyed::<F>(&order, &differ, &key, &answer(&c)), by_none());
     }
     // 5. three, two agreeing and one not: as 3 and 4.
     let three =
@@ -137,6 +162,17 @@ fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value) {
         );
         assert_eq!(keyed::<F>(&order, &none, &key, &answer(&a)), nothing());
         assert_eq!(keyed::<F>(&order, &none, &key, &[]), Ok(BTreeMap::new()));
+        // 7. and 8. over three classes, and two answers where none gives the
+        // key.
+        assert_eq!(keyed::<F>(&order, &three, &key, &answer(&c)), by_none());
+        assert_eq!(
+            keyed::<F>(&order, &three, &key, &answers(&[&a, &b])),
+            twice()
+        );
+        assert_eq!(
+            keyed::<F>(&order, &none, &key, &answers(&[&a, &b])),
+            twice()
+        );
     }
 }
 
@@ -267,9 +303,9 @@ macro_rules! matrix_one {
         name: $n:expr,
         key: $k:ty,
         value: $v:ty,
-        samples: [$( ($key:expr, $a:expr, $b:expr $(,)?) ),* $(,)?] $(,)?
+        samples: [$( ($key:expr, $a:expr, $b:expr, $c:expr $(,)?) ),* $(,)?] $(,)?
     }) => {
-        $( keyed_matrix::<$name>($key, $a, $b); )*
+        $( keyed_matrix::<$name>($key, $a, $b, $c); )*
     };
     (set $name:ident {
         name: $n:expr,
@@ -319,10 +355,14 @@ macro_rules! declared_one {
         name: $n:expr,
         key: $k:ty,
         value: $v:ty,
-        samples: [$( ($key:expr, $a:expr, $b:expr $(,)?) ),* $(,)?] $(,)?
+        samples: [$( ($key:expr, $a:expr, $b:expr, $c:expr $(,)?) ),* $(,)?] $(,)?
     }) => {{
         let mut words: Vec<&'static str> = Vec::new();
-        $( words.push(TypeWord::type_word(&$a)); words.push(TypeWord::type_word(&$b)); )*
+        $(
+            words.push(TypeWord::type_word(&$a));
+            words.push(TypeWord::type_word(&$b));
+            words.push(TypeWord::type_word(&$c));
+        )*
         words.sort();
         words.dedup();
         ($n, words, false)
@@ -351,21 +391,4 @@ fn the_source_declares_the_surface_values_over_every_value_type_and_the_guarded_
         .find(|(n, ..)| *n == "guarded lists")
         .unwrap_or_else(|| panic!("no family of the guarded lists: {declared:?}"));
     assert!(lists.2, "the guarded lists have a denying side");
-}
-
-#[test]
-fn an_answer_whose_value_no_class_gives_is_taken_with_no_class_it_came_from() {
-    use homma_org::seats::{AgentFacet, MainThread};
-    let a = [(MainThread, "leading".to_string())];
-    let b = [(MainThread, "reviewing".to_string())];
-    let answer = [Answer::<AgentFacet>::new(MainThread, "building".to_string())];
-    let composed = compose_keyed::<AgentFacet>(&[("c1", &a[..]), ("c2", &b[..])], &answer);
-    assert_eq!(
-        composed,
-        Ok(BTreeMap::from([(MainThread, Given {
-            value:    "building".to_string(),
-            from:     Vec::new(),
-            answered: true,
-        })]))
-    );
 }

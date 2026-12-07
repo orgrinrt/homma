@@ -9,7 +9,10 @@
 //! given: [`declare_families!`](crate::declare_families) makes each family's
 //! type and its impls of the contracts from it, and the test of the law makes
 //! its matrix from the same list, so no family exists that the test does not
-//! run over. Each entry carries the samples its matrix runs on.
+//! run over. Each entry carries the samples its matrix runs on: for a keyed
+//! family a key with three values, every two of them different, so that two
+//! classes may clash and an answer may give what neither gives; a flag has two
+//! values, so its third is of another type.
 
 use serde::Serialize;
 
@@ -32,6 +35,7 @@ macro_rules! seat_families {
                     $crate::seats::MainThread,
                     ::std::string::String::from("leading"),
                     ::std::string::String::from("reviewing"),
+                    ::std::string::String::from("building"),
                 )],
             }
             set Dispatches {
@@ -53,16 +57,19 @@ macro_rules! seat_families {
                         ::std::string::String::from("model"),
                         $crate::surface_keys::SurfaceValue::Text("a".into()),
                         $crate::surface_keys::SurfaceValue::Text("b".into()),
+                        $crate::surface_keys::SurfaceValue::Text("c".into()),
                     ),
                     (
                         ::std::string::String::from("turns"),
                         $crate::surface_keys::SurfaceValue::Number(1),
                         $crate::surface_keys::SurfaceValue::Number(2),
+                        $crate::surface_keys::SurfaceValue::Number(3),
                     ),
                     (
                         ::std::string::String::from("quiet"),
                         $crate::surface_keys::SurfaceValue::Flag(true),
                         $crate::surface_keys::SurfaceValue::Flag(false),
+                        $crate::surface_keys::SurfaceValue::Absent,
                     ),
                     (
                         ::std::string::String::from("servers"),
@@ -74,11 +81,16 @@ macro_rules! seat_families {
                             items: ::std::vec!["y".into()],
                             item_field: ::std::option::Option::Some("name".into()),
                         },
+                        $crate::surface_keys::SurfaceValue::Items {
+                            items: ::std::vec!["z".into()],
+                            item_field: ::std::option::Option::Some("name".into()),
+                        },
                     ),
                     (
                         ::std::string::String::from("gone"),
                         $crate::surface_keys::SurfaceValue::Absent,
                         $crate::surface_keys::SurfaceValue::Number(1),
+                        $crate::surface_keys::SurfaceValue::Number(2),
                     ),
                 ],
             }
