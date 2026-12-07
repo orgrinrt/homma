@@ -843,6 +843,11 @@ pub enum SurfaceOp {
     /// places the generator reaches, the user settings first. With no seat
     /// bound, read no row, write nothing and say so in one line.
     Write {},
+    /// Compare every row with every place it lies in and name each drift and
+    /// each miss. With no seat bound, compare no place with a seat and name
+    /// only what the rows alone give: a row's key in the shared project file,
+    /// the places no session reads and each by-hand miss.
+    Check {},
     /// Write the value of a `produced` row of the bound seat, read as JSON of
     /// a value's type on standard input, to both places the generator
     /// reaches. With no seat bound, read nothing, write nothing and say so in

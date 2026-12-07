@@ -18,12 +18,14 @@ use homma_org::surface_keys::{Guarded, KeyRow, Mark, Said, Shown, SurfaceValue};
 use crate::cli::LineFormat;
 use crate::cmd::{Outcome, seat};
 
+mod check;
 mod place;
 #[cfg(test)]
 mod place_tests;
 mod put;
 mod write;
 
+pub use check::check;
 pub use put::put;
 pub use write::write;
 
