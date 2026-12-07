@@ -72,24 +72,9 @@ impl std::error::Error for Spawn {
 
 /// Run `program` with `args` in `cwd`, capturing everything. A non-zero exit
 /// is an `Ok` output whose `ok()` is false; only failing to start is an error.
+/// The program inherits the caller's environment whole.
 pub fn run(cwd: &Path, program: &str, args: &[&str]) -> Result<Output, Spawn> {
-    let out = Command::new(program)
-        .args(args)
-        .current_dir(cwd)
-        .output()
-        .map_err(|source| {
-            Spawn {
-                program: program.to_string(),
-                source,
-            }
-        })?;
-    Ok(Output {
-        program: program.to_string(),
-        args:    args.iter().map(|a| a.to_string()).collect(),
-        status:  out.status.code(),
-        stdout:  String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr:  String::from_utf8_lossy(&out.stderr).into_owned(),
-    })
+    captured(command(cwd, program, args), program, args, None)
 }
 
 /// Run `program` with `args` in `cwd` and an environment variable set for
@@ -101,58 +86,74 @@ pub fn run_with_env(
     args: &[&str],
     env: &[(&str, &str)],
 ) -> Result<Output, Spawn> {
-    let mut cmd = Command::new(program);
-    cmd.args(args).current_dir(cwd);
-    for (k, v) in env {
-        cmd.env(k, v);
-    }
-    let out = cmd.output().map_err(|source| {
-        Spawn {
-            program: program.to_string(),
-            source,
-        }
-    })?;
-    Ok(Output {
-        program: program.to_string(),
-        args:    args.iter().map(|a| a.to_string()).collect(),
-        status:  out.status.code(),
-        stdout:  String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr:  String::from_utf8_lossy(&out.stderr).into_owned(),
-    })
+    let mut cmd = command(cwd, program, args);
+    cmd.envs(env.iter().copied());
+    captured(cmd, program, args, None)
 }
 
 /// Run `program` with `args` in `cwd`, feeding `stdin` to it, for the git
 /// plumbing that reads an object or a tree listing from its input.
 pub fn run_stdin(cwd: &Path, program: &str, args: &[&str], stdin: &str) -> Result<Output, Spawn> {
+    captured(command(cwd, program, args), program, args, Some(stdin))
+}
+
+/// Run `program` with `args` in `cwd` with every variable of `cleared` taken
+/// out of the environment it inherits, then `env` set, feeding it `stdin`
+/// where there is one: for a call that must reach what `cwd` names and
+/// nothing an inherited variable points at.
+pub fn run_clearing(
+    cwd: &Path,
+    program: &str,
+    args: &[&str],
+    cleared: &[String],
+    env: &[(&str, &str)],
+    stdin: Option<&str>,
+) -> Result<Output, Spawn> {
+    let mut cmd = command(cwd, program, args);
+    for k in cleared {
+        cmd.env_remove(k);
+    }
+    cmd.envs(env.iter().copied());
+    captured(cmd, program, args, stdin)
+}
+
+fn command(cwd: &Path, program: &str, args: &[&str]) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.args(args).current_dir(cwd);
+    cmd
+}
+
+/// `cmd` run to its end, `stdin` fed to it where there is one, with what it
+/// produced.
+fn captured(
+    mut cmd: Command,
+    program: &str,
+    args: &[&str],
+    stdin: Option<&str>,
+) -> Result<Output, Spawn> {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = Command::new(program)
-        .args(args)
-        .current_dir(cwd)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|source| {
-            Spawn {
-                program: program.to_string(),
-                source,
-            }
-        })?;
-    if let Some(mut pipe) = child.stdin.take() {
-        pipe.write_all(stdin.as_bytes()).map_err(|source| {
-            Spawn {
-                program: program.to_string(),
-                source,
-            }
-        })?;
-    }
-    let out = child.wait_with_output().map_err(|source| {
+    let spawn = |source| {
         Spawn {
             program: program.to_string(),
             source,
         }
-    })?;
+    };
+    let out = match stdin {
+        None => cmd.output().map_err(spawn)?,
+        Some(input) => {
+            let mut child = cmd
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .map_err(spawn)?;
+            if let Some(mut pipe) = child.stdin.take() {
+                pipe.write_all(input.as_bytes()).map_err(spawn)?;
+            }
+            child.wait_with_output().map_err(spawn)?
+        },
+    };
     Ok(Output {
         program: program.to_string(),
         args:    args.iter().map(|a| a.to_string()).collect(),

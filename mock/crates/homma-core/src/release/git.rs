@@ -59,8 +59,37 @@ pub struct Subject {
     pub pr:      Option<u64>,
 }
 
+/// Every variable git names as local to a repository, `GIT_DIR`,
+/// `GIT_WORK_TREE` and `GIT_INDEX_FILE` among them, as `git rev-parse
+/// --local-env-vars` prints them, read once.
+fn local_vars() -> &'static [String] {
+    static VARS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    VARS.get_or_init(|| {
+        sh::run(&std::env::temp_dir(), "git", &[
+            "rev-parse",
+            "--local-env-vars",
+        ])
+        .map(|out| out.stdout.lines().map(str::to_string).collect())
+        .unwrap_or_default()
+    })
+}
+
+/// git in `cwd`, the repository `cwd` names and no other: every variable git
+/// names as local to a repository is cleared before it starts, so a variable
+/// git handed a hook of another repository, or the index a commit is made
+/// from, never reaches it. The read of what a commit being made holds is not
+/// made here and keeps them.
+fn named(
+    cwd: &Path,
+    args: &[&str],
+    env: &[(&str, &str)],
+    stdin: Option<&str>,
+) -> Result<sh::Output, sh::Spawn> {
+    sh::run_clearing(cwd, "git", args, local_vars(), env, stdin)
+}
+
 fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
-    let out = sh::run(cwd, "git", args)?;
+    let out = named(cwd, args, &[], None)?;
     if out.ok() {
         Ok(out)
     } else {
@@ -129,12 +158,12 @@ pub fn tag_is_annotated(cwd: &Path, tag: &str) -> Result<bool, GitError> {
 
 /// Whether `ancestor` is reachable from `descendant`.
 pub fn is_ancestor(cwd: &Path, ancestor: &str, descendant: &str) -> Result<bool, GitError> {
-    let out = sh::run(cwd, "git", &[
-        "merge-base",
-        "--is-ancestor",
-        ancestor,
-        descendant,
-    ])?;
+    let out = named(
+        cwd,
+        &["merge-base", "--is-ancestor", ancestor, descendant],
+        &[],
+        None,
+    )?;
     match out.status {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
@@ -345,7 +374,7 @@ pub fn write_orphan_branch(
 ) -> Result<String, GitError> {
     let mut entries = String::new();
     for (path, content) in files {
-        let blob = sh::run_stdin(cwd, "git", &["hash-object", "-w", "--stdin"], content)?;
+        let blob = named(cwd, &["hash-object", "-w", "--stdin"], &[], Some(content))?;
         if !blob.ok() {
             return Err(GitError::Failed {
                 command: blob.command_line(),
@@ -354,7 +383,7 @@ pub fn write_orphan_branch(
         }
         entries.push_str(&format!("100644 blob {}\t{}\n", blob.stdout.trim(), path));
     }
-    let tree = sh::run_stdin(cwd, "git", &["mktree"], &entries)?;
+    let tree = named(cwd, &["mktree"], &[], Some(&entries))?;
     if !tree.ok() {
         return Err(GitError::Failed {
             command: tree.command_line(),
@@ -397,11 +426,16 @@ pub fn remote_tags(cwd: &Path, remote: &str) -> Result<Vec<(String, String)>, Gi
     let ssh = std::env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| {
         "ssh -o ConnectTimeout=15 -o ServerAliveInterval=5 -o ServerAliveCountMax=3".into()
     });
-    let out = sh::run_with_env(cwd, "git", &["ls-remote", "--tags", remote], &[
-        ("GIT_HTTP_LOW_SPEED_LIMIT", "1000"),
-        ("GIT_HTTP_LOW_SPEED_TIME", "15"),
-        ("GIT_SSH_COMMAND", ssh.as_str()),
-    ])?;
+    let out = named(
+        cwd,
+        &["ls-remote", "--tags", remote],
+        &[
+            ("GIT_HTTP_LOW_SPEED_LIMIT", "1000"),
+            ("GIT_HTTP_LOW_SPEED_TIME", "15"),
+            ("GIT_SSH_COMMAND", ssh.as_str()),
+        ],
+        None,
+    )?;
     if !out.ok() {
         return Err(GitError::Failed {
             command: out.command_line(),
@@ -536,7 +570,7 @@ pub fn tracked_at(cwd: &Path, rev: &str) -> Result<Vec<String>, GitError> {
 
 /// The content of `path` at `rev`, or none when it is not there.
 pub fn show(cwd: &Path, rev: &str, path: &str) -> Result<Option<String>, GitError> {
-    let out = sh::run(cwd, "git", &["show", &format!("{rev}:{path}")])?;
+    let out = named(cwd, &["show", &format!("{rev}:{path}")], &[], None)?;
     Ok(out.ok().then_some(out.stdout))
 }
 
