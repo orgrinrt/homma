@@ -43,19 +43,34 @@ impl Lock {
         Self::held(file, &path, wait, who)
     }
 
-    /// Lock the directory `dir` through a handle of it, retrying until `wait`
-    /// is spent, so nothing is made beside what the holder writes. Where the
-    /// platform opens no directory as a file, there is no such lock, and the
-    /// refusal names the platform.
+    /// Lock the directory `dir` through a handle of it, made first by `make`
+    /// where it is not there, retrying until `wait` is spent, so nothing is
+    /// made beside what the holder writes. Where the platform opens no
+    /// directory as a file, there is no such lock, and the refusal names the
+    /// platform before anything is made.
     #[cfg(unix)]
-    pub fn on_dir(dir: &Path, wait: Duration, who: &str) -> Result<Self> {
+    pub fn on_dir(
+        dir: &Path,
+        wait: Duration,
+        who: &str,
+        make: impl FnOnce() -> Result<()>,
+    ) -> Result<Self> {
+        if !dir.is_dir() {
+            make()?;
+        }
         let handle = File::open(dir).with_context(|| format!("opening {}", dir.display()))?;
         Self::held(handle, dir, wait, who)
     }
 
-    /// The refusal of a platform that gives no lock on a directory.
+    /// The refusal of a platform that gives no lock on a directory, made
+    /// before anything is.
     #[cfg(not(unix))]
-    pub fn on_dir(dir: &Path, _wait: Duration, who: &str) -> Result<Self> {
+    pub fn on_dir(
+        dir: &Path,
+        _wait: Duration,
+        who: &str,
+        _make: impl FnOnce() -> Result<()>,
+    ) -> Result<Self> {
         bail!(
             "{} is not written: the {who} locks a place's directory, and {} gives no lock on a \
              directory",

@@ -151,10 +151,10 @@ impl Place {
             .as_abs()
             .parent()
             .ok_or_else(|| anyhow!("{} has no directory", self.file))?;
-        if !dir.as_path().is_dir() {
+        Lock::on_dir(dir.as_path(), WAIT, "place writer", || {
             self.root.create_dir_all(&self.root.contain(&dir)?)?;
-        }
-        Lock::on_dir(dir.as_path(), WAIT, "place writer")
+            Ok(())
+        })
     }
 
     /// Replace the file by the replacing write of its root with `new`, where
