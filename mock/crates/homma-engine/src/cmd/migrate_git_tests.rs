@@ -40,7 +40,8 @@ fn the_mirror_pushed_is_the_repository_named() {
     let dest = t.path().join("dest.git");
     let head = git::head(&src).unwrap();
     for (key, value) in homma_core::testing::a_hook_s_variables(&t.path().join("other")) {
-        own.set_var(key, value);
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
     }
     let url = format!("file://{}", dest.display());
     push_mirror(&src, &url, ForgeKind::Forgejo, None).unwrap();

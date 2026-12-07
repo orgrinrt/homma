@@ -264,7 +264,8 @@ fn the_rows_read_the_repository_named_whatever_a_hook_was_handed() {
     sh(other.path(), &["stash", "-q"]);
     let before = run(ours.path(), &Published::default());
     for (key, value) in crate::testing::a_hook_s_variables(other.path()) {
-        own.set_var(key, value);
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
     }
     assert_eq!(run(ours.path(), &Published::default()), before);
 }

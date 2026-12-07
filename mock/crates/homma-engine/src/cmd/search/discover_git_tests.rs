@@ -22,7 +22,8 @@ fn a_member_s_git_directory_is_asked_of_the_member_named() {
     let ours = t.path().join("ours");
     let before = git(&ours, &["rev-parse", "--absolute-git-dir"]).unwrap();
     for (key, value) in homma_core::testing::a_hook_s_variables(&t.path().join("other")) {
-        own.set_var(key, value);
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
     }
     assert_eq!(
         git(&ours, &["rev-parse", "--absolute-git-dir"]).unwrap(),

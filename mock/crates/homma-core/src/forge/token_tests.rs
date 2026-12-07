@@ -26,14 +26,16 @@ fn the_variable_wins_over_the_command() {
         return;
     };
     let var = "HOMMA_TEST_TOKEN_ENV_WINS";
-    own.set_var(var, "from-the-environment");
+    // SAFETY, here and below: this test's own process, and the test has
+    // started no thread.
+    unsafe { own.set_var(var, "from-the-environment") };
     let f = forge(Some(var), Some(&["echo", "from-the-command"]));
     assert_eq!(resolve(&f).as_deref(), Some("from-the-environment"));
 
     // the control: with the variable gone the same config takes the command,
     // so the assertion above is about precedence rather than about the command
     // never having worked
-    own.remove_var(var);
+    unsafe { own.remove_var(var) };
     assert_eq!(resolve(&f).as_deref(), Some("from-the-command"));
 }
 
@@ -47,7 +49,8 @@ fn an_empty_variable_is_not_a_credential_and_falls_through() {
     // literally sends an empty bearer token, which a forge answers exactly as
     // it answers no credential, so the failure is invisible.
     let var = "HOMMA_TEST_TOKEN_ENV_EMPTY";
-    own.set_var(var, "");
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { own.set_var(var, "") };
     let f = forge(Some(var), Some(&["echo", "from-the-command"]));
     assert_eq!(resolve(&f).as_deref(), Some("from-the-command"));
 }
@@ -138,20 +141,22 @@ fn a_registry_resolves_the_same_way_a_forge_does() {
         return;
     };
     let var = "HOMMA_TEST_REGISTRY_TOKEN_A";
-    own.set_var(var, "from-env");
+    // SAFETY, here and below: this test's own process, and the test has
+    // started no thread.
+    unsafe { own.set_var(var, "from-env") };
     let reg = RegistryConfig {
         token_env: Some(var.into()),
         token_cmd: Some(vec!["echo".into(), "from-cmd".into()]),
         scope:     None,
     };
     assert_eq!(resolve_registry(&reg).as_deref(), Some("from-env"));
-    own.set_var(var, "");
+    unsafe { own.set_var(var, "") };
     assert_eq!(
         resolve_registry(&reg).as_deref(),
         Some("from-cmd"),
         "an empty variable falls through"
     );
-    own.remove_var(var);
+    unsafe { own.remove_var(var) };
     let none = RegistryConfig::default();
     assert_eq!(resolve_registry(&none), None);
 }

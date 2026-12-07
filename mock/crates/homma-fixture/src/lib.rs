@@ -96,15 +96,22 @@ type PanicHook = Box<dyn Fn(&PanicHookInfo<'_>) + Sync + Send + 'static>;
 
 impl OwnProcess {
     /// Set the variable `key` of this process to `value`.
-    pub fn set_var(&self, key: impl AsRef<OsStr>, value: impl AsRef<OsStr>) {
-        // SAFETY: an `OwnProcess` exists only in the child `own_process` starts
-        // for one test, which runs that test alone, and only on its thread.
+    ///
+    /// # Safety
+    /// No other thread of this process reads or writes the environment while
+    /// this runs. The child `own_process` starts runs one test alone, so a test
+    /// that has started no thread of its own keeps this.
+    pub unsafe fn set_var(&self, key: impl AsRef<OsStr>, value: impl AsRef<OsStr>) {
+        // SAFETY: the caller's promise above.
         unsafe { std::env::set_var(key, value) }
     }
 
     /// Take the variable `key` out of this process.
-    pub fn remove_var(&self, key: impl AsRef<OsStr>) {
-        // SAFETY: as in `set_var`.
+    ///
+    /// # Safety
+    /// As for [`OwnProcess::set_var`].
+    pub unsafe fn remove_var(&self, key: impl AsRef<OsStr>) {
+        // SAFETY: the caller's promise above.
         unsafe { std::env::remove_var(key) }
     }
 

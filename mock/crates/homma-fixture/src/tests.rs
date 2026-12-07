@@ -119,7 +119,8 @@ fn a_variable_set_in_its_own_process_stays_out_of_the_test_process() {
         Ok(SETS_IN_THE_CHILD),
         "the body runs only in the child started for it"
     );
-    own.set_var(SET_IN_THE_CHILD, "1");
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { own.set_var(SET_IN_THE_CHILD, "1") };
     assert!(std::env::var_os(SET_IN_THE_CHILD).is_some());
     std::fs::write(left_for(std::os::unix::process::parent_id()), "").unwrap();
 }

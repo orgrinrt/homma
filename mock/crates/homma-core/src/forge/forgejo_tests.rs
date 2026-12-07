@@ -53,12 +53,14 @@ fn new_reads_token_from_env() {
         return;
     };
     let var = "HOMMA_TEST_CODEBERG_TOKEN";
-    own.set_var(var, "secret");
+    // SAFETY, here and below: this test's own process, and the test has
+    // started no thread.
+    unsafe { own.set_var(var, "secret") };
     let mut f = cfg();
     f.token_env = Some(var.into());
     let c = ForgejoClient::new(&f);
     assert_eq!(c.token.as_deref(), Some("secret"));
-    own.remove_var(var);
+    unsafe { own.remove_var(var) };
 }
 
 #[test]

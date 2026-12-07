@@ -24,14 +24,16 @@ fn a_home_that_cannot_be_determined_is_refused() {
     let Some(own) = homma_fixture::own_process() else {
         return;
     };
-    own.remove_var("HOME");
+    // SAFETY, here and below: this test's own process, and the test has
+    // started no thread.
+    unsafe { own.remove_var("HOME") };
     assert_eq!(
         Denied::from_env().unwrap_err(),
         NoHome::Unset,
         "an absent HOME must stop homma, not shorten the list"
     );
 
-    own.set_var("HOME", "relative-home");
+    unsafe { own.set_var("HOME", "relative-home") };
     match Denied::from_env() {
         Err(NoHome::Relative(v)) => assert_eq!(v, "relative-home"),
         other => panic!("a relative HOME must be refused and named, got {other:?}"),
@@ -46,7 +48,7 @@ fn a_home_that_cannot_be_determined_is_refused() {
         "the message has to say what running without it would allow: {msg}"
     );
 
-    own.set_var("HOME", "/tmp");
+    unsafe { own.set_var("HOME", "/tmp") };
     assert!(
         Denied::from_env().is_ok(),
         "an absolute HOME is the ordinary case"

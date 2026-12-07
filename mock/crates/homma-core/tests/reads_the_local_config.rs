@@ -34,7 +34,8 @@ fn the_clones_own_configuration_is_what_is_read() {
         "[user]\n\tname = Global Person\n\temail = global@example.invalid\n",
     )
     .unwrap();
-    own.set_var("GIT_CONFIG_GLOBAL", &global);
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { own.set_var("GIT_CONFIG_GLOBAL", &global) };
 
     let repo = d.path().join("repo");
     std::fs::create_dir_all(&repo).unwrap();

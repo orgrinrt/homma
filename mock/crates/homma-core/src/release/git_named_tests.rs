@@ -28,9 +28,14 @@ fn other() -> tempfile::TempDir {
 
 /// Set, through the test's own process, the variables git hands a hook of
 /// `other`.
-fn handed(own: &OwnProcess, other: &Path) {
+///
+/// # Safety
+/// As for `OwnProcess::set_var`: every caller is a test that has started no
+/// thread.
+unsafe fn handed(own: &OwnProcess, other: &Path) {
     for (key, value) in a_hook_s_variables(other) {
-        own.set_var(key, value);
+        // SAFETY: the caller's promise above.
+        unsafe { own.set_var(key, value) };
     }
 }
 
@@ -52,7 +57,8 @@ fn the_hooks_directory_and_path_are_read_from_the_repository_named() {
     let before = read(ours.path());
     assert!(before.0.starts_with(ours.path()), "{before:?}");
     assert_eq!(before.1, Some(ours.path().join("ours-hooks")));
-    handed(&own, other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     assert_eq!(read(ours.path()), before);
 }
 
@@ -74,7 +80,8 @@ fn the_paths_a_push_carries_are_read_from_the_repository_named() {
     );
     let before = crate::hooks::touched(o, "pre-push", &stdin).unwrap();
     assert_eq!(before, ["b", "a"]);
-    handed(&own, other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     assert_eq!(
         crate::hooks::touched(o, "pre-push", &stdin).unwrap(),
         before
@@ -94,7 +101,8 @@ fn a_milestone_read_answers_for_the_repository_named() {
             .stdout
     };
     let before = read();
-    handed(&own, other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     assert_eq!(read(), before);
 }
 
@@ -112,7 +120,8 @@ fn a_swap_writes_and_pushes_from_the_repository_named() {
     git(o, &["remote", "add", "origin", &url]).unwrap();
     git(o, &["push", "--quiet", "origin", "main"]).unwrap();
     let base = head(o).unwrap();
-    handed(&own, other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     let swapped = swap_file(o, "origin", "main", &base, "f", Some("x\n"), "feat: f").unwrap();
     let Swapped::Landed(commit) = swapped else {
         panic!("nothing else moved the branch");
@@ -142,7 +151,8 @@ fn a_tag_is_moved_in_the_repository_named() {
         held_by:    vec![],
         matched:    Matched::Tree,
     };
-    handed(&own, other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     retarget(o, &orphan, "now").unwrap();
     assert_eq!(tag_target(o, "v1").unwrap(), new);
 }

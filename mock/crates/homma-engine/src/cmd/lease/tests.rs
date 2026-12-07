@@ -288,7 +288,8 @@ fn a_lease_is_read_from_the_clone_named_whatever_a_hook_was_handed() {
     git(t._tmp.path(), &["init", "--quiet", "-b", "main", "other"]);
     let other = t._tmp.path().join("other");
     for (key, value) in homma_core::testing::a_hook_s_variables(&other) {
-        own.set_var(key, value);
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
     }
     let (seen, _) = read(&t.b, &t.ws, "inge").unwrap();
     assert_eq!(seen.unwrap().session, "s1");

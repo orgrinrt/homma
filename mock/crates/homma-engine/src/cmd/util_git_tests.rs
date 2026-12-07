@@ -51,7 +51,8 @@ fn the_clone_and_the_git_directory_are_asked_of_the_repository_named() {
         Some(ours.canonicalize().unwrap().as_path())
     );
     for (key, value) in homma_core::testing::a_hook_s_variables(&other) {
-        own.set_var(key, value);
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
     }
     assert_eq!((clone_of(&ours), homma_dir(&ours, "x")), before);
 }

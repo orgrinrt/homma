@@ -371,7 +371,9 @@ mod tests {
         for (args, expected) in
             [(&["-a"][..], vec!["a.md", "c.md", "d.rs"]), (&["--", "a.md"][..], vec!["a.md"])]
         {
-            own.remove_var("GIT_INDEX_FILE");
+            // SAFETY, here and below: this test's own process, and the test
+            // has started no thread.
+            unsafe { own.remove_var("GIT_INDEX_FILE") };
             let (d, index, staged) = index_of_a_commit(args);
             assert_eq!(staged, expected, "{args:?}");
             // The repo's own index stages `c.md` and `d.rs` alone.
@@ -379,7 +381,7 @@ mod tests {
                 "c.md", "d.rs"
             ]);
             // In the hook git names the index the commit is made from.
-            own.set_var("GIT_INDEX_FILE", &index);
+            unsafe { own.set_var("GIT_INDEX_FILE", &index) };
             assert_eq!(
                 touched(d.path(), "pre-commit", "").unwrap(),
                 staged,
@@ -391,7 +393,7 @@ mod tests {
                 "{args:?}"
             );
         }
-        own.remove_var("GIT_INDEX_FILE");
+        unsafe { own.remove_var("GIT_INDEX_FILE") };
     }
 
     #[test]
