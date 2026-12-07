@@ -17,8 +17,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub struct SurfaceConfig {
     /// Entries added to homma's guarded list, each the levels a guarded key
     /// starts with, or a variable's one name. An entry is never taken away.
-    #[serde(default, deserialize_with = "entries")]
-    pub guarded:  Vec<Vec<String>>,
+    #[serde(default)]
+    pub guarded:  Vec<AddedEntry>,
     /// The guarded lists by name, each a file of the content repository
     /// holding a JSON object of guarded keys and their items.
     #[serde(default)]
@@ -28,12 +28,28 @@ pub struct SurfaceConfig {
     pub blessing: Option<String>,
 }
 
-fn entries<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<String>>, D::Error> {
-    let entries = Vec::<Vec<String>>::deserialize(d)?;
-    if entries.iter().any(Vec::is_empty) {
-        return Err(serde::de::Error::custom(
-            "a `[surface] guarded` entry has no level, and would guard every key",
-        ));
+/// One entry `[surface] guarded` adds: the levels a guarded key starts with,
+/// or a variable's one name. Made only by the read of `[surface]`, which
+/// refuses an entry with no level; it has no `Default` and no `From`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct AddedEntry(Vec<String>);
+
+impl AddedEntry {
+    /// The levels, outermost first.
+    pub fn levels(&self) -> &[String] {
+        &self.0
     }
-    Ok(entries)
+}
+
+impl<'de> Deserialize<'de> for AddedEntry {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let levels = Vec::<String>::deserialize(d)?;
+        if levels.is_empty() {
+            return Err(serde::de::Error::custom(
+                "a `[surface] guarded` entry has no level, and would guard every key",
+            ));
+        }
+        Ok(Self(levels))
+    }
 }

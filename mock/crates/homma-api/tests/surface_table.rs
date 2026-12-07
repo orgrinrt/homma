@@ -19,9 +19,10 @@ fn a_surface_table_reads_its_guarded_entries_lists_and_blessing() {
          listed\"\n[lists]\nbase = \"lists/base.json\"\nwide = \"lists/wide.json\"\n",
     )
     .unwrap();
-    assert_eq!(t.guarded, vec![
-        vec!["telemetry".to_string(), "endpoint".to_string()],
-        vec!["GLADE_TOKEN".to_string()],
+    let guarded: Vec<&[String]> = t.guarded.iter().map(|e| e.levels()).collect();
+    assert_eq!(guarded, [
+        &["telemetry".to_string(), "endpoint".to_string()][..],
+        &["GLADE_TOKEN".to_string()][..],
     ]);
     let lists: Vec<(&str, &str)> = t
         .lists

@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use homma_api::SurfaceConfig;
 use homma_org::seats::{self, Content};
 use homma_org::surface_keys::{Guarded, GuardedList, ListItem, ListShape};
 
@@ -212,7 +213,8 @@ fn a_list_key_under_an_entry_the_workspace_adds_is_read() {
     .into();
     let content = Content::new(d.path(), Vec::new()).lists(lists);
     assert!(seats::load(&content).is_err());
-    let added = Guarded::shipped().with_added(&[vec!["myTool".to_string()]]);
+    let surface: SurfaceConfig = toml::from_str("guarded = [[\"myTool\"]]\n").unwrap();
+    let added = Guarded::shipped().with_added(&surface.guarded);
     let rows = seats::load(&content.guarded(added)).unwrap();
     assert_eq!(rows.lists()["first"].allow(), [item(
         &["myTool", "grants"],

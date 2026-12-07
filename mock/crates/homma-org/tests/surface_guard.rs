@@ -11,6 +11,7 @@
 use std::fs;
 use std::path::Path;
 
+use homma_api::SurfaceConfig;
 use homma_org::seats::{self, Content, Rows};
 use homma_org::surface_keys::{GUARDED, Guarded, refused_by};
 
@@ -150,9 +151,9 @@ fn every_variable_entry_refuses_a_variable_of_its_exact_name_only() {
 
 #[test]
 fn an_added_entry_refuses_a_row_under_it_and_takes_no_entry_away() {
-    let added = vec![vec!["myTool".to_string(), "grants".to_string()]];
-    let guarded = Guarded::shipped().with_added(&added);
-    let entry = &added[0];
+    let surface: SurfaceConfig = toml::from_str("guarded = [[\"myTool\", \"grants\"]]\n").unwrap();
+    let guarded = Guarded::shipped().with_added(&surface.guarded);
+    let entry = &vec!["myTool".to_string(), "grants".to_string()];
     refused_under(&guarded, "setting", entry, entry);
     let mut under = entry.clone();
     under.push("x".into());

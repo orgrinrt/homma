@@ -12,6 +12,7 @@
 
 use std::sync::LazyLock;
 
+use homma_api::AddedEntry;
 use homma_api::surface_keys::Form;
 use serde::Deserialize;
 
@@ -27,8 +28,9 @@ pub const GUARDED: &str = include_str!("../../data/guarded.toml");
 pub struct GuardEntry(KeyLevels);
 
 impl GuardEntry {
-    /// The entry of these levels.
-    pub const fn new(levels: Vec<String>) -> Self {
+    /// The entry of these levels, as homma's list or `[surface] guarded`
+    /// read them.
+    pub(crate) const fn new(levels: Vec<String>) -> Self {
         Self(KeyLevels::read(levels))
     }
 
@@ -87,9 +89,9 @@ impl Guarded {
 
     /// This list with the entries `[surface] guarded` adds after its own.
     #[must_use]
-    pub fn with_added(&self, added: &[Vec<String>]) -> Self {
+    pub fn with_added(&self, added: &[AddedEntry]) -> Self {
         let mut entries = self.entries.clone();
-        entries.extend(added.iter().cloned().map(GuardEntry::new));
+        entries.extend(added.iter().map(|a| GuardEntry::new(a.levels().to_vec())));
         Self {
             entries,
             env: self.env.clone(),
