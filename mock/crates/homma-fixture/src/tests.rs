@@ -85,6 +85,102 @@ fn a_child_that_ran_no_test_is_not_passed() {
     assert!(std::panic::catch_unwind(|| passed(&out)).is_err());
 }
 
+/// Set only in the child of the test below, by that test through its
+/// `OwnProcess`.
+const SET_IN_THE_CHILD: &str = "HOMMA_FIXTURE_TEST_SET_IN_THE_CHILD";
+
+/// The path of the test below, as the runner names its thread.
+const SETS_IN_THE_CHILD: &str =
+    "tests::a_variable_set_in_its_own_process_stays_out_of_the_test_process";
+
+/// The file the child of the test below leaves for the process that started
+/// it, named by that process's id.
+fn left_for(parent: u32) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("homma-fixture-left-by-a-child-of-{parent}"))
+}
+
+#[test]
+fn a_variable_set_in_its_own_process_stays_out_of_the_test_process() {
+    let Some(own) = own_process() else {
+        assert!(
+            std::env::var_os(SET_IN_THE_CHILD).is_none(),
+            "the variable stays in the child"
+        );
+        // The body ran, and ran in a child of this process.
+        let left = left_for(std::process::id());
+        assert!(left.exists(), "the child never ran the body");
+        std::fs::remove_file(left).unwrap();
+        return;
+    };
+    // This is the child `own_process` starts for this test, and not the test
+    // process: only that child is given the variable naming the test.
+    assert_eq!(
+        std::env::var(OWN_PROCESS).as_deref(),
+        Ok(SETS_IN_THE_CHILD),
+        "the body runs only in the child started for it"
+    );
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { own.set_var(SET_IN_THE_CHILD, "1") };
+    assert!(std::env::var_os(SET_IN_THE_CHILD).is_some());
+    std::fs::write(left_for(std::os::unix::process::parent_id()), "").unwrap();
+}
+
+#[test]
+fn a_call_from_a_thread_named_for_another_test_fails() {
+    // A test that never calls `own_process`, a name no test has, and no name.
+    for other in [
+        Some("tests::a_script_planted_to_stay_unrun_keeps_the_mode_it_was_given"),
+        Some("tests::no_test_has_this_name"),
+        None,
+    ] {
+        let mut thread = std::thread::Builder::new();
+        if let Some(name) = other {
+            thread = thread.name(name.to_string());
+        }
+        let asked = thread.spawn(|| own_process().is_none()).unwrap().join();
+        assert!(asked.is_err(), "{other:?} was taken for this test");
+    }
+    // The control: on a thread named for a test that calls it, the call passes.
+    let asked = std::thread::Builder::new()
+        .name(NAMED.to_string())
+        .spawn(|| own_process().is_none())
+        .unwrap()
+        .join();
+    assert!(matches!(asked, Ok(true)), "{asked:?}");
+}
+
+/// The path of the test below, as the runner names its thread.
+const NAMED: &str = "tests::the_child_is_given_the_path_of_its_one_test";
+
+#[test]
+fn the_child_is_given_the_path_of_its_one_test() {
+    if own_process().is_some() {
+        assert_eq!(std::env::var(OWN_PROCESS).as_deref(), Ok(NAMED));
+    }
+}
+
+/// Set in the test process by the test below, before it starts its child.
+const FAIL_IN_THE_CHILD: &str = "HOMMA_FIXTURE_TEST_FAIL_IN_THE_CHILD";
+
+#[test]
+fn a_test_failing_in_its_own_process_fails_where_it_was_started() {
+    let name = "a_test_failing_in_its_own_process_fails_where_it_was_started";
+    if std::env::var_os(FAIL_IN_THE_CHILD).is_some() {
+        if own_process().is_some() {
+            panic!("the child fails");
+        }
+        return;
+    }
+    // Failing control of the one above: started here with the variable given
+    // to its command alone, the test asks for its own process, which fails,
+    // and that failure fails the test that asked.
+    let out = alone(module_path!(), name)
+        .env(FAIL_IN_THE_CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(std::panic::catch_unwind(|| passed(&out)).is_err());
+}
+
 #[test]
 fn a_child_that_ran_eleven_tests_is_not_one_that_ran_its_one() {
     // Failing control: a check for the substring "1 passed" takes this summary.

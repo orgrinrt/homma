@@ -11,6 +11,9 @@ use super::*;
 
 #[test]
 fn the_mirror_pushed_is_the_repository_named() {
+    let Some(own) = homma_fixture::own_process() else {
+        return;
+    };
     let t = tempfile::tempdir().unwrap();
     let g = |cwd: &Path, args: &[&str]| {
         let out = sh::run(cwd, "git", args).unwrap();
@@ -36,9 +39,10 @@ fn the_mirror_pushed_is_the_repository_named() {
     let src = t.path().join("src");
     let dest = t.path().join("dest.git");
     let head = git::head(&src).unwrap();
-    // SAFETY: under nextest, which `cargo mock test` runs, the test has a
-    // process of its own, and it has started no thread.
-    unsafe { homma_core::testing::hand_a_hook_s_variables(&t.path().join("other")) };
+    for (key, value) in homma_core::testing::a_hook_s_variables(&t.path().join("other")) {
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
+    }
     let url = format!("file://{}", dest.display());
     push_mirror(&src, &url, ForgeKind::Forgejo, None).unwrap();
     assert_eq!(git::sha(&dest, "main").unwrap(), head);

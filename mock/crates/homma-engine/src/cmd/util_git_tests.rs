@@ -36,6 +36,9 @@ fn repo(at: &Path) {
 
 #[test]
 fn the_clone_and_the_git_directory_are_asked_of_the_repository_named() {
+    let Some(own) = homma_fixture::own_process() else {
+        return;
+    };
     let t = tempfile::tempdir().unwrap();
     let (ours, other) = (t.path().join("ours"), t.path().join("other"));
     for d in [&ours, &other] {
@@ -47,8 +50,9 @@ fn the_clone_and_the_git_directory_are_asked_of_the_repository_named() {
         before.0.as_deref(),
         Some(ours.canonicalize().unwrap().as_path())
     );
-    // SAFETY: under nextest, which `cargo mock test` runs, the test has a
-    // process of its own, and it has started no thread.
-    unsafe { homma_core::testing::hand_a_hook_s_variables(&other) };
+    for (key, value) in homma_core::testing::a_hook_s_variables(&other) {
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
+    }
     assert_eq!((clone_of(&ours), homma_dir(&ours, "x")), before);
 }

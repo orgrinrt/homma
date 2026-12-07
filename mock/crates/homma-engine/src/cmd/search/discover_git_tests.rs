@@ -11,6 +11,9 @@ use super::git;
 
 #[test]
 fn a_member_s_git_directory_is_asked_of_the_member_named() {
+    let Some(own) = homma_fixture::own_process() else {
+        return;
+    };
     let t = tempfile::tempdir().unwrap();
     for d in ["ours", "other"] {
         let out = sh::run(t.path(), "git", &["init", "--quiet", d]).unwrap();
@@ -18,9 +21,10 @@ fn a_member_s_git_directory_is_asked_of_the_member_named() {
     }
     let ours = t.path().join("ours");
     let before = git(&ours, &["rev-parse", "--absolute-git-dir"]).unwrap();
-    // SAFETY: under nextest, which `cargo mock test` runs, the test has a
-    // process of its own, and it has started no thread.
-    unsafe { homma_core::testing::hand_a_hook_s_variables(&t.path().join("other")) };
+    for (key, value) in homma_core::testing::a_hook_s_variables(&t.path().join("other")) {
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(key, value) };
+    }
     assert_eq!(
         git(&ours, &["rev-parse", "--absolute-git-dir"]).unwrap(),
         before
