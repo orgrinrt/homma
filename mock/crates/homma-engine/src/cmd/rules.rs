@@ -80,12 +80,6 @@ fn current_session(cfg: &Config, manifest: &Path, args: &SessionArgs) -> Result<
                     if seat::otherwise(cfg, manifest, &r)? {
                         eprintln!("{}", seat::OTHERWISE);
                     }
-                    if crate::cmd::surface::home_moved(cfg)? {
-                        eprintln!(
-                            "{}",
-                            homma_org::surface_keys::Said::HOME_IS_ANOTHER_SEAT_S.as_str()
-                        );
-                    }
                     Some(r.role)
                 },
                 None => None,

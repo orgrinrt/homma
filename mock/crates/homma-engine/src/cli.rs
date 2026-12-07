@@ -839,43 +839,6 @@ pub enum SurfaceOp {
     /// Print every place of every row that a person writes, with the key and
     /// the value where it is not text.
     ByHand {},
-    /// Write the rows and the values the bound seat's classes give to both
-    /// places the generator reaches, the user settings first, or refuse every
-    /// guarded row and write nothing. With no seat bound, take away every key
-    /// homma's last write set.
-    Write {},
-    /// Compare every row with every place it lies in, and name each key whose
-    /// value at a place differs from what the bound seat gives it, each key
-    /// homma set that the seat no longer gives, and each place no session
-    /// reads.
-    Check {},
-    /// Write the value of a `produced` row, read as JSON of a value's type on
-    /// standard input, to both places the generator reaches; refuse any other
-    /// row, a guarded key and a value of no row's type, never echoing it.
-    Put {
-        /// The id of the produced row.
-        key: String,
-    },
-    /// Read the vendor's published list of keys, one a line, and count the
-    /// keys it holds that no row names and no guarded entry covers, then name
-    /// every row whose key it lacks, passing over a row marked `own`.
-    Unlisted {
-        /// The list, a file of the content repository.
-        list: std::path::PathBuf,
-    },
-    /// List every row whose value, places or miss rule differs between two
-    /// commits, by its key and what changed, the old and new value where they
-    /// are not text and `text changed` where they are; with `--check`, refuse
-    /// a commit message that does not carry that list and end on the words of
-    /// `[surface] blessing`, and every such commit where none is configured.
-    Changes {
-        /// Two commits, `<rev>..<rev>`; none means the head and the commit
-        /// being made, read from the index it is made from.
-        range: Option<String>,
-        /// The commit message to check.
-        #[arg(long)]
-        check: Option<std::path::PathBuf>,
-    },
 }
 
 /// How the printer's lines are printed.

@@ -640,26 +640,6 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     key,
                 } => surface::show(&cfg, &manifest, key.as_deref(), &mut out),
                 SurfaceOp::ByHand {} => surface::by_hand(&cfg, &manifest, &mut out),
-                SurfaceOp::Write {} => surface::write(&cfg, &manifest, &mut out),
-                SurfaceOp::Check {} => surface::check(&cfg, &manifest, &mut out),
-                SurfaceOp::Put {
-                    key,
-                } => surface::put(&cfg, &manifest, key, &mut out),
-                SurfaceOp::Unlisted {
-                    list,
-                } => surface::unlisted(&cfg, &manifest, list, &mut out),
-                SurfaceOp::Changes {
-                    range,
-                    check,
-                } => {
-                    surface::changes(
-                        &cfg,
-                        &manifest,
-                        range.as_deref(),
-                        check.as_deref(),
-                        &mut out,
-                    )
-                },
             };
             out.print()?;
             outcome

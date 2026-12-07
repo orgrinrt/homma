@@ -5,9 +5,7 @@
 
 //! The place writer: two runs at once both land, every key the call does not
 //! own comes back as it was, a file that is no JSON object is refused and left,
-//! the lists are owned whole, homma's user hook registrations that no row
-//! gives are taken away and every other kept, and a second run renames
-//! nothing.
+//! the lists are owned whole, and a second run renames nothing.
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::MetadataExt;
@@ -20,7 +18,7 @@ use homma_org::seats::{self, Content};
 use homma_org::surface_keys::{Guarded, Laid, layout};
 use serde_json::{Value, json};
 
-use super::place::{Hooks, Ours, Owned, Writer};
+use super::place::{Owned, Writer};
 
 /// The file in a child's directory that makes the first test below a writer
 /// there; it holds the letter of the keys the child writes.
@@ -30,17 +28,14 @@ const PLACES: &str = "places";
 const RUNS: usize = 20;
 
 /// The places of a fixture: the user settings under `dir/config` and the
-/// project's local settings under `dir/clone/.claude`, the clone's common git
-/// directory `dir/clone/.git`.
+/// project's local settings under `dir/clone/.claude`.
 pub(super) fn writer(dir: &Path) -> Writer {
     std::fs::create_dir_all(dir.join("config")).unwrap();
     std::fs::create_dir_all(dir.join("clone/.claude")).unwrap();
-    std::fs::create_dir_all(dir.join("clone/.git")).unwrap();
     let home = AbsPath::new(dir.join("home")).unwrap();
     Writer::new(
         &AbsPath::new(dir.join("config")).unwrap(),
         &AbsPath::new(dir.join("clone")).unwrap(),
-        &AbsPath::new(dir.join("clone/.git")).unwrap(),
         &Denied::under_home(&home),
     )
     .unwrap()
@@ -78,8 +73,6 @@ pub(super) fn owned(laid: Vec<Laid>) -> Owned {
     Owned {
         laid,
         lists: Vec::new(),
-        hooks: None,
-        whole: true,
     }
 }
 
@@ -103,9 +96,7 @@ fn two_writers_run_at_once_over_one_place_both_land() {
         let places = std::fs::read_to_string(PLACES).unwrap();
         let w = writer(Path::new(places.trim()));
         for one in laid(&[letter]) {
-            let mut some = owned(vec![one]);
-            some.whole = false;
-            w.write(Reachable::UserSettings, some).unwrap();
+            w.write(Reachable::UserSettings, owned(vec![one])).unwrap();
         }
         return;
     }
@@ -236,54 +227,6 @@ fn the_lists_are_owned_whole_and_a_withdrawn_line_is_gone() {
     let after = read(&file);
     assert_eq!(after["permissions"]["allow"], json!(["Kept", "New"]));
     assert_eq!(after["permissions"]["deny"], json!([]));
-}
-
-#[test]
-fn a_user_hook_registration_of_homma_s_no_row_gives_is_taken_away_and_every_other_kept() {
-    let dir = tempfile::tempdir().unwrap();
-    let w = writer(dir.path());
-    let ws = dir.path().join("ws");
-    let file = dir.path().join("config/settings.json");
-    let mine = |run: &str| format!("{}/scripts/{run}", ws.display());
-    std::fs::write(
-        &file,
-        serde_json::to_string(&json!({"hooks": {
-            "PreToolUse": [{"matcher": "Bash", "hooks": [
-                {"type": "command", "command": mine("withdrawn")},
-                {"type": "command", "command": "/elsewhere/theirs"}
-            ]}],
-            "Stop": [{"hooks": [{"type": "command", "command": format!("{} 'x'", mine("gone"))}]}],
-            "Notification": [{"hooks": [{"type": "command", "command": "/elsewhere/notify"}]}]
-        }}))
-        .unwrap(),
-    )
-    .unwrap();
-    let given = json!({"matcher": "Bash", "hooks": [{"type": "command", "command": mine("kept"), "timeout": 5}]});
-    let mut set = owned(Vec::new());
-    set.hooks = Some(Hooks {
-        ours:  Ours::Under(ws.clone()),
-        given: vec![("PreToolUse".into(), given.clone())],
-    });
-    w.write(Reachable::UserSettings, set).unwrap();
-    let after = read(&file);
-    let hooks = &after["hooks"];
-    assert_eq!(
-        hooks["Notification"],
-        json!([{"hooks": [{"type": "command", "command": "/elsewhere/notify"}]}])
-    );
-    assert!(hooks.get("Stop").is_none(), "{after}");
-    let commands: Vec<&str> = hooks["PreToolUse"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .flat_map(|g| g["hooks"].as_array().unwrap())
-        .map(|h| h["command"].as_str().unwrap())
-        .collect();
-    assert_eq!(
-        commands,
-        ["/elsewhere/theirs", mine("kept").as_str()],
-        "{after}"
-    );
 }
 
 #[test]

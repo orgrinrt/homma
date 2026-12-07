@@ -119,20 +119,6 @@ fn head_check(content: &Content, lists: &[String]) -> Result<Vec<seats::Refusal>
     )?)
 }
 
-/// The rows of the content repository as a start reads them, or the
-/// refusals of the read: no untracked layer carrying what only a tracked one
-/// may, the rows read, and no row or list file differing from the checked-out
-/// head.
-pub(crate) fn checked_rows(
-    cfg: &Config,
-    manifest: &Path,
-) -> Result<Result<Rows, Vec<seats::Refusal>>> {
-    match layers_checked(cfg, manifest)? {
-        Ok(src) => rows_at_head(cfg, &src),
-        Err(refused) => Ok(Err(refused)),
-    }
-}
-
 /// The content repository as the layers are read, or the refusal of an
 /// untracked layer carrying what only a tracked one may.
 fn layers_checked(cfg: &Config, manifest: &Path) -> Result<Result<Source, Vec<seats::Refusal>>> {
@@ -469,12 +455,6 @@ pub fn may_dispatch(cfg: &Config, manifest: &Path, ws: &Workspace, class: &str) 
     };
     if !composes_as_recorded(cfg, manifest, ws, &record) {
         println!("{OTHERWISE}");
-    }
-    if crate::cmd::surface::home_moved(cfg)? {
-        println!(
-            "{}",
-            homma_org::surface_keys::Said::HOME_IS_ANOTHER_SEAT_S.as_str()
-        );
     }
     let may: Vec<&str> = record
         .composed
