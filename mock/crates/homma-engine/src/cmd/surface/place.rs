@@ -173,6 +173,14 @@ impl Place {
         if let Some(hooks) = &set.hooks {
             sweep(&mut new, hooks);
         }
+        // The record first holds what it held and what this write sets, then
+        // the file is replaced, then the record is narrowed to the new set: a
+        // write cut anywhere between leaves no key it set unrecorded, and a key
+        // recorded and not set is only taken away again by the next write.
+        let widened: BTreeSet<Vec<String>> = recorded.union(&given).cloned().collect();
+        if widened != recorded {
+            self.record(widened.clone())?;
+        }
         if new != old {
             let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
             text.push('\n');
@@ -180,7 +188,7 @@ impl Place {
                 .write(&self.file, text)
                 .with_context(|| format!("writing {}", self.file))?;
         }
-        if given != recorded {
+        if given != widened {
             self.record(given)?;
         }
         Ok(())
