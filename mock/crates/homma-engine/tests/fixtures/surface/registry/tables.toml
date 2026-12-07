@@ -1,0 +1,31 @@
+# The rows of the fixture's tables.
+
+[[surface_key]]
+id = "model"
+key = ["fixtureModel"]
+form = "setting"
+text = "fixture-model"
+
+[[surface_key]]
+id = "tidy"
+key = ["tidyAfterDays"]
+form = "setting"
+number = 30
+
+[[surface_key]]
+id = "signed"
+key = ["signCommits"]
+form = "setting"
+flag = false
+
+[[surface_key]]
+id = "output"
+key = ["FIXTURE_MAX_OUTPUT"]
+form = "variable"
+number = 8000
+
+[[surface_key]]
+id = "stale_note"
+key = ["staleNote"]
+form = "setting"
+absent = true

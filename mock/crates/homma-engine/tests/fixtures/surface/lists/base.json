@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": ["Read", "Grep", "Bash(rm:*)"],
+    "deny": ["Write(/etc/**)"]
+  },
+  "enabledMcpjsonServers": ["notes"]
+}

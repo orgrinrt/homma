@@ -1,0 +1,46 @@
+{
+  "enabledMcpjsonServers": ["notes"],
+  "enabledPlugins": {
+    "fixture-tools@fixture-market": true,
+    "old-tools@fixture-market": false
+  },
+  "env": {
+    "FIXTURE_MAX_OUTPUT": "8000",
+    "FIXTURE_REGION": "north",
+    "FIXTURE_TURNS": "60"
+  },
+  "effort": "deep",
+  "fixtureModel": "fixture-model",
+  "greeting": "hello",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "{root}/scripts/watch" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{root}/scripts/greet '--quiet' 'it'\\''s here'",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": ["Bash(make:*)", "Grep", "Edit", "Read"],
+    "deny": ["Bash(rm:*)", "Write(/etc/**)"]
+  },
+  "shownTools": ["read", "edit"],
+  "signCommits": false,
+  "tidyAfterDays": 30,
+  "view": { "pane": "split" },
+  "voice": { "tone": "plain" }
+}
