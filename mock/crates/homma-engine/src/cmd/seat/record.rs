@@ -36,9 +36,9 @@ pub(crate) struct Recorded {
     pub(super) seat:     String,
     #[serde(default)]
     pub(super) classes:  Vec<String>,
-    /// Written for a reader the design has not named yet; nothing reads it.
-    #[serde(rename = "digest")]
-    _digest:             String,
+    /// The digest of the files the seat was composed from, read first by a
+    /// verb answering from the record.
+    pub(super) digest:   String,
     pub(super) composed: RecordedSeat,
 }
 

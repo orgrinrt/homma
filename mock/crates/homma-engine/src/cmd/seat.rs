@@ -115,15 +115,19 @@ pub(crate) fn record_path(root: &Path) -> Result<PathBuf> {
     Ok(git::common_dir(root)?.join(RECORD))
 }
 
-/// A digest of the bytes of every row file the rows were read from, each
-/// with its path, in the order of their paths.
-fn digest(root: &Path, rows: &Rows) -> Result<String> {
+/// A digest of the bytes of every row file of homma's kinds the rows were
+/// read from and of every list file `[surface] lists` names, each with its
+/// path, in the order of their paths.
+fn digest(root: &Path, rows: &Rows, lists: &[String]) -> Result<String> {
     let files: BTreeSet<&str> = rows
         .seats()
         .values()
         .map(|r| r.file.as_str())
         .chain(rows.classes().values().map(|r| r.file.as_str()))
         .chain(rows.roles().values().map(|r| r.file.as_str()))
+        .chain(rows.keys().values().map(|r| r.place().file()))
+        .chain(rows.values().values().map(|r| r.place().file()))
+        .chain(lists.iter().map(String::as_str))
         .collect();
     let mut hash = blake3::Hasher::new();
     for f in files {
@@ -275,7 +279,7 @@ fn bind_or_refuse(
             RoleTarget::Seat(_) => Vec::new(),
             RoleTarget::Classes(_) => composed.classes().to_vec(),
         },
-        digest:   digest(root, &rows)?,
+        digest:   digest(root, &rows, &files)?,
         composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
     };
     write(&path, &record)?;
@@ -338,12 +342,22 @@ pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
 }
 
 /// Whether the rows at the head now compose the bound seat as the record
-/// holds it. Rows that do not load or do not compose are otherwise too.
+/// holds it. The digest of the files is taken first: where it equals the
+/// record's, nothing is composed. Rows that do not load or do not compose
+/// are otherwise.
 fn composes_as_recorded(cfg: &Config, manifest: &Path, ws: &Workspace, record: &Recorded) -> bool {
-    source(cfg, manifest)
+    let lists: Vec<String> = cfg.surface.lists.values().cloned().collect();
+    let rows = source(cfg, manifest)
         .ok()
-        .and_then(|src| seats::load(&src.content).ok())
-        .and_then(|rows| of_role(&rows, ws, record.role.as_str()).ok())
+        .and_then(|src| seats::load(&src.content).ok());
+    if rows
+        .as_ref()
+        .and_then(|rows| digest(&cfg.workspace.path, rows, &lists).ok())
+        .is_some_and(|now| now == record.digest)
+    {
+        return true;
+    }
+    rows.and_then(|rows| of_role(&rows, ws, record.role.as_str()).ok())
         .and_then(|now| RecordedSeat::of_seat(&now).ok())
         .is_some_and(|now| now.same_as(&record.composed))
 }
