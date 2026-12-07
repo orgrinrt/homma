@@ -3,25 +3,40 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! `homma surface write`: the rows and the values the bound seat's classes
-//! give, laid out under the guard and written to both places the generator
-//! reaches, the user settings first and the project's local settings second.
+//! `homma surface write`: the key rows the binding record holds and the
+//! values the bound seat's classes give, laid out under the guard and written
+//! to both places the generator reaches, the user settings first and the
+//! project's local settings second, with the registrations the hook rows the
+//! record holds give at the user settings. A session with no binding is
+//! refused before any row is read: nothing is written to either place or
+//! either record, and one line says so.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::surface_keys::{PlaceWriter, Reachable};
-use homma_api::{AbsPath, AgentHook, HandlerValue, HookPlace};
+use homma_api::AbsPath;
+use homma_api::surface_keys::{Form, PlaceWriter, Reachable, SharedSettings};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::Rows;
-use homma_org::surface_keys::{Layout, SurfaceValue, layout};
+use homma_org::surface_keys::route::UserHook;
+use homma_org::surface_keys::{
+    KeyRow,
+    Layout,
+    ListGiven,
+    PlaceGiven,
+    Said,
+    Shown,
+    Wrappers,
+    Writable,
+    WrittenBy,
+    layout,
+    user_registrations,
+};
 
-use super::check::path;
-use super::place::{Hooks, Ours, Owned, Place, Writer, WrittenBy, value_at};
-use super::put::value_of;
-use super::{Printer, bound_rows, guard};
+use super::place::{ClonePlaces, Writer};
+use super::{Printer, bound, guard};
 use crate::cmd::{Outcome, agent, seat};
 
 /// The host's config directory: `CLAUDE_CONFIG_DIR`, else `.claude` in the
@@ -42,53 +57,58 @@ pub(crate) fn writer(cfg: &Config) -> Result<Writer> {
     Writer::new(&config, &clone, &git, &denied)
 }
 
-/// What the bound seat gives the places the generator reaches: the rows, the
-/// binding record where a start wrote one, and the layout of the rows under
-/// the guard, none where no seat is bound.
+/// The path of `row`'s key in a settings file: a setting at its levels, a
+/// variable under `env`, an account setting nowhere.
+pub(super) fn path(row: &KeyRow) -> Option<Vec<String>> {
+    match row.form() {
+        Form::Setting => Some(row.key().as_slice().to_vec()),
+        Form::Variable => {
+            Some(
+                std::iter::once("env".to_string())
+                    .chain(row.key().as_slice().iter().cloned())
+                    .collect(),
+            )
+        },
+        Form::Account => None,
+    }
+}
+
+/// What the bound seat gives the places the generator reaches, from the
+/// binding record alone: the key rows it holds, the record, the layout of
+/// those rows under the guard, and the registrations its hook rows give.
 pub(crate) struct Given {
     pub(crate) rows:   Rows,
-    pub(crate) record: Option<seat::Recorded>,
-    pub(crate) laid:   Option<Layout>,
-    /// The registrations the hook rows of the user place give, as the bind
-    /// read the rows.
-    hooks:             Vec<(String, serde_json::Value)>,
-    root:              PathBuf,
+    pub(crate) record: seat::Recorded,
+    pub(crate) laid:   Layout,
+    /// The guarded keys of the seat's lists, each passed by the guard again
+    /// as the record was read.
+    lists:             Vec<ListGiven>,
+    pub(crate) hooks:  Vec<Writable<UserHook>>,
+    pub(crate) root:   PathBuf,
 }
 
 impl Given {
-    /// What the seat bound at `cfg`'s clone gives, or nothing where the rows
-    /// or the guard refused, each refusal printed.
-    pub(crate) fn read(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Option<Self>> {
-        // A session with no binding keeps nothing a seat gave: no value is
-        // given, and every key the records hold is taken away.
-        let Some((rows, record)) = bound_rows(cfg, manifest, out)? else {
-            return Ok(None);
-        };
+    /// What the seat `record` binds gives, or nothing where the guard refused
+    /// a row, each refusal printed. Where the rows now compose the seat
+    /// otherwise, the one line says so, and the record still answers.
+    pub(crate) fn read(
+        cfg: &Config,
+        manifest: &Path,
+        record: seat::Recorded,
+        out: &mut Printer,
+    ) -> Result<Option<Self>> {
+        if seat::otherwise(cfg, manifest, &record)? {
+            out.line(Shown::line().said(Said::ROWS_COMPOSE_OTHERWISE));
+        }
+        let rows = record.rows(cfg)?;
         let root = std::path::absolute(&cfg.workspace.path)?;
-        // The hook rows of the user place as the bind read them, and none
-        // where no seat is bound.
-        let hooks = match &record {
-            Some(r) => user_hooks(&r.user_hooks()?, &root),
-            None => Vec::new(),
-        };
-        let given = record
-            .as_ref()
-            .map(seat::Recorded::values)
-            .unwrap_or_default();
-        // A produced value is kept as `put` wrote it into the user settings,
-        // so a whole write lays it again rather than taking it away.
-        let held = writer(cfg)?.held(Reachable::UserSettings)?;
-        let produced: BTreeMap<String, SurfaceValue> = rows
-            .keys()
-            .iter()
-            .filter(|(_, r)| r.value() == Some(&SurfaceValue::Produced))
-            .filter_map(|(id, r)| {
-                let at = value_at(&held, &path(r)?)?;
-                Some((id.clone(), value_of(r.form(), at)?))
-            })
-            .collect();
-        let laid = match layout(&guard(cfg), &rows, &given, &produced) {
-            Ok(l) => record.is_some().then_some(l),
+        let hooks = user_registrations(&record.user_hooks()?, &root);
+        // A produced value is kept as `put` wrote it: the layout lays its key
+        // to be kept, and the place writer reads it under its lock, so no
+        // value is read here, outside the lock.
+        let guarded = guard(cfg);
+        let laid = match layout(&guarded, &rows, &record.values(), &BTreeMap::new()) {
+            Ok(l) => l,
             Err(refused) => {
                 for line in refused {
                     out.line(line);
@@ -96,141 +116,89 @@ impl Given {
                 return Ok(None);
             },
         };
+        let lists = match guarded.lists(record.lists()) {
+            Ok(l) => l,
+            Err(refused) => {
+                out.line(refused);
+                return Ok(None);
+            },
+        };
         Ok(Some(Self {
             rows,
             record,
             laid,
+            lists,
             hooks,
             root,
         }))
     }
 
-    /// The whole set the seat gives `place`.
-    pub(crate) fn owned(&self, place: Reachable) -> Owned {
-        let user = place == Reachable::UserSettings;
-        Owned {
-            laid:  self
-                .laid
-                .as_ref()
-                .map(|l| l.at(place).to_vec())
-                .unwrap_or_default(),
-            lists: self
-                .record
-                .as_ref()
-                .filter(|_| user)
-                .map(seat::Recorded::lists)
-                .unwrap_or_default(),
-            hooks: user.then(|| {
-                Hooks {
-                    given: self.hooks.clone(),
-                    ours:  Ours::Under(self.root.clone()),
-                }
-            }),
-            whole: true,
-        }
+    /// The whole set the seat gives `place`, the user settings' naming this
+    /// clone and this seat in the home's record.
+    pub(crate) fn owned(&self, place: Reachable) -> PlaceGiven {
+        let by = written_by(&self.record, self.root.display().to_string());
+        self.laid
+            .given(place, self.lists.clone(), self.hooks.clone(), by)
     }
+}
+
+/// What the home's record names of a write of the seat `record` binds from
+/// the clone at `clone`: the seat's id, or the word for a formed seat with the
+/// role whose classes formed it.
+fn written_by(record: &seat::Recorded, clone: String) -> WrittenBy {
+    let seat = record.seat().to_string();
+    let role = (seat == seat::FORMED).then(|| record.role.as_str().to_string());
+    WrittenBy::new(clone, seat, role)
 }
 
 /// `homma surface write`.
 pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome> {
-    let Some(given) = Given::read(cfg, manifest, out)? else {
+    let Some(record) = bound(cfg, out)? else {
+        return Ok(Outcome::Ok);
+    };
+    let Some(given) = Given::read(cfg, manifest, record, out)? else {
         return Ok(Outcome::Exit(1));
     };
+    // The run of the user settings names this clone's seat in the home's
+    // record for the other clones on the home, under the same lock.
     let writer = writer(cfg)?;
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         writer
             .write(place, given.owned(place))
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
-    // The home's user settings are this clone's seat's now, and the record
-    // says so for the other clones on the home.
-    writer.set_home(
-        given
-            .record
-            .as_ref()
-            .map(|r| WrittenBy::of(given.root.display().to_string(), r)),
-    )?;
     Ok(Outcome::Ok)
 }
 
+/// The regen's registrations: the read of the wrappers homma wrote gives the
+/// clone's local file every registration the wrappers of each `<repo>` side
+/// in `rewritten` carry, each a writable key of the wrapper's route, with each
+/// of homma's of such a side or whose wrapper is gone taken away there first,
+/// and every one of homma's is swept out of the shared file. Written whether
+/// or not a seat is bound, and leaving the record of the local file as it is.
+pub(crate) fn register(cfg: &Config, rewritten: Vec<String>) -> Result<()> {
+    // The regen leaves the record of the local file as it is and reads no
+    // record, so a workspace that is no git repository is regenerated all
+    // the same. The user settings are no file of the regen's.
+    let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
+    let denied = agent::denied_for_aggregating(cfg, &clone)?;
+    let writer = ClonePlaces::new(&clone, None, &denied)?;
+    let wrappers = Wrappers::read(&writer.hooks()?);
+    writer.regen(
+        wrappers.local(rewritten),
+        SharedSettings,
+        &wrappers.shared(),
+    )
+}
+
 /// Whether the home's user settings were last written for another seat than
-/// the one bound at `cfg`'s clone, which the clone's next verb says in one line.
-/// A clone no start bound, a home no write named and a home that cannot be read
-/// say nothing.
+/// the one bound at `cfg`'s clone, which the clone's next verb says in one
+/// line. A clone no start bound, a home no write named and a home that cannot
+/// be read say nothing.
 pub(crate) fn home_moved(cfg: &Config) -> Result<bool> {
     let Some(record) = seat::bound_record(&cfg.workspace.path)? else {
         return Ok(false);
     };
     let by = writer(cfg).ok().and_then(|w| w.home().ok().flatten());
-    Ok(by.is_some_and(|by| !by.names(&record)))
-}
-
-/// The regen's registrations written into the project's local settings of
-/// the clone `clone` through the place writer: every registration of homma's
-/// wrappers taken away whose wrapper is gone or lies under a name of
-/// `rewritten`, the `<repo>` sides this run wrote its wrappers under, and
-/// `entries` added, each its event, its matcher where it names one and its
-/// command; the registration of a wrapper this run did not write, still there,
-/// and every other key, left as they were. The record of the place is read
-/// where the clone has a common git directory, and left as it is.
-pub(crate) fn register(
-    clone: &AbsPath,
-    denied: &homma_api::Denied,
-    entries: &[(String, String, String)],
-    rewritten: &[String],
-) -> Result<()> {
-    let git = git::common_dir(clone.as_path())
-        .ok()
-        .and_then(|g| std::path::absolute(g).ok())
-        .and_then(|g| AbsPath::new(g).ok());
-    let given = entries
-        .iter()
-        .map(|(event, matcher, command)| {
-            let handler = serde_json::json!({ "type": "command", "command": command });
-            let group = if matcher.is_empty() {
-                serde_json::json!({ "hooks": [handler] })
-            } else {
-                serde_json::json!({ "matcher": matcher, "hooks": [handler] })
-            };
-            (event.clone(), group)
-        })
-        .collect();
-    Place::project(clone, git.as_ref(), denied)?.write(Owned {
-        laid:  Vec::new(),
-        lists: Vec::new(),
-        hooks: Some(Hooks {
-            ours: Ours::Wrappers {
-                dir:       clone.as_path().join(".claude/hooks"),
-                rewritten: rewritten.to_vec(),
-            },
-            given,
-        }),
-        whole: false,
-    })
-}
-
-/// The registrations the hook rows of the user place `rows` give, each its
-/// event and its matcher group: the command made absolute under `root`, the
-/// row's arguments quoted after it, and the host's own handler fields the row
-/// gives.
-fn user_hooks(rows: &[(String, AgentHook)], root: &Path) -> Vec<(String, serde_json::Value)> {
-    rows.iter()
-        .filter(|(_, row)| row.place() == HookPlace::User)
-        .map(|(event, row)| {
-            let mut handler = serde_json::Map::new();
-            handler.insert("type".into(), "command".into());
-            handler.insert("command".into(), row.command(root).into());
-            for (field, value) in row.handler() {
-                handler.insert(field.clone(), match value {
-                    HandlerValue::Flag(b) => (*b).into(),
-                    HandlerValue::Number(n) => (*n).into(),
-                    HandlerValue::Text(t) => t.clone().into(),
-                });
-            }
-            (
-                event.to_string(),
-                serde_json::json!({ "matcher": row.matcher(), "hooks": [handler] }),
-            )
-        })
-        .collect()
+    Ok(by.is_some_and(|by| !by.same_seat(&written_by(&record, String::new()))))
 }

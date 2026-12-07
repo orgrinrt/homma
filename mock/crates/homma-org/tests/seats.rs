@@ -276,7 +276,8 @@ fn probe(kind: &str, field: &str, list: bool, id: &str) -> String {
 }
 
 #[test]
-fn every_reference_field_naming_no_row_is_refused_naming_the_row_the_field_and_the_id() {
+fn every_reference_field_naming_no_row_is_refused_naming_the_row_and_the_field_and_never_the_name()
+{
     let refs: Vec<_> = homma_fields()
         .into_iter()
         .filter(|(_, _, ty, _)| ty.trim_end_matches("[]") != "string")
@@ -289,15 +290,16 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_the_field_and_t
     for (kind, field, ty, _) in refs {
         let list = ty.ends_with("[]");
         let target_kind = ty.trim_end_matches("[]");
-        let line = |id: &str| {
-            format!(
-                "the {kind} `probe` in registry/probe.toml names `{id}` in `{field}`, and no \
-                 {target_kind} row is `{id}`"
-            )
-        };
+        // The name no row answers is not printed: the row, its file and the
+        // field say where it lies.
+        let line = format!(
+            "the {kind} `probe` in registry/probe.toml names in `{field}` a {target_kind} no row \
+             answers"
+        );
         let refused = refusals_with(&probe(&kind, &field, list, "nowhere"));
+        assert!(refused.contains(&line), "{kind}.{field}: {refused:?}");
         assert!(
-            refused.contains(&line("nowhere")),
+            !refused.iter().any(|l| l.contains("nowhere")),
             "{kind}.{field}: {refused:?}"
         );
         // The control: the same field naming a row that is there is refused
@@ -309,7 +311,7 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_the_field_and_t
         };
         let kept = refusals_with(&probe(&kind, &field, list, target));
         assert!(
-            !kept.contains(&line(target)),
+            !kept.contains(&line),
             "{kind}.{field} naming `{target}`: {kept:?}"
         );
         assert!(

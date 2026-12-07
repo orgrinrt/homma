@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "flavour": "--test compile_fail",
+  "member": "homma-api",
+  "green": {
+    "full": "5b9e9e3a8cd7f472c8e64fd972ceaa45c14a9970c0a79c5296d1bf8c10c1ffdc",
+    "own": {
+      "homma-api": "45b32238c694313c4b31c29313d8a8bbb4a97bd7865009d9824a1295f31d5c0c",
+      "homma-fixture": "eae17bc209a1c0833254ab1e62d3d48dfad3b2f9f59520c6527fc2579e0da55a"
+    }
+  },
+  "tests": {
+    "homma-api::compile_fail": {
+      "a_relative_path_cannot_reach_the_git_contract": {
+        "secs": 20.6,
+        "passed": true,
+        "passed_at": "db41880e1cb7e1639313c517a22f0d25c91f52ad51a887891b89ba42a2a914f6"
+      },
+      "an_answer_of_a_set_family_does_not_compile_and_one_of_a_keyed_family_does": {
+        "secs": 11.5,
+        "passed": true,
+        "passed_at": "db41880e1cb7e1639313c517a22f0d25c91f52ad51a887891b89ba42a2a914f6"
+      },
+      "the_place_writer_takes_the_shared_file_for_its_sweep_and_not_as_a_place": {
+        "secs": 12.2,
+        "passed": true,
+        "passed_at": "db41880e1cb7e1639313c517a22f0d25c91f52ad51a887891b89ba42a2a914f6"
+      }
+    }
+  },
+  "bins": {
+    "homma-api::compile_fail": "db41880e1cb7e1639313c517a22f0d25c91f52ad51a887891b89ba42a2a914f6"
+  }
+}

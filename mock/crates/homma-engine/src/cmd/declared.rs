@@ -123,14 +123,19 @@ pub(crate) fn install_declared(
             ));
             continue;
         }
-        root.write(&target, declared_wrapper(event, row.run(), &roots))
+        let script = aggregate::carrying(declared_wrapper(event, row.run(), &roots), [(
+            event,
+            row.matcher(),
+            "",
+        )]);
+        root.write(&target, script)
             .with_context(|| format!("write {}", target.as_path().display()))?;
         #[cfg(unix)]
         root.set_executable(&target)?;
         out.entries.push(HookEntry {
             event:   event.to_string(),
             matcher: row.matcher().to_string(),
-            command: format!("\"${{CLAUDE_PROJECT_DIR}}\"/.claude/hooks/{name}"),
+            command: aggregate::wrapper_command(&name),
         });
         written.insert(name);
     }

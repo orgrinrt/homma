@@ -1,0 +1,5 @@
+error[E0277]: the trait bound `PlaceGiven: Default` is not satisfied
+ --> tests/compile_fail/given/a_place_s_set_made_by_default.rs:9:32
+  |
+9 |     let _default: PlaceGiven = Default::default();
+  |                                ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `PlaceGiven`

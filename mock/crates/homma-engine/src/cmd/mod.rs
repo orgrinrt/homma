@@ -606,12 +606,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     role,
                 } => {
                     let ws = org::load(&manifest)?;
-                    seat::bind(
-                        &cfg,
-                        &manifest,
-                        &ws,
-                        role.as_ref().map(homma_api::session::RoleName::as_str),
-                    )
+                    seat::bind(&cfg, &manifest, &ws, role.as_deref())
                 },
                 SeatOp::Check {
                     names,
@@ -647,7 +642,8 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 } => surface::put(&cfg, &manifest, key, &mut out),
                 SurfaceOp::Unlisted {
                     list,
-                } => surface::unlisted(&cfg, &manifest, list, &mut out),
+                    host,
+                } => surface::unlisted(&cfg, &manifest, list, host.as_deref(), &mut out),
                 SurfaceOp::Changes {
                     range,
                     check,

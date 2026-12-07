@@ -7,12 +7,180 @@
 //! types, with the checks that span a row's fields. Each refusal names the
 //! kind, the row, its file and line and the fields, and never a value.
 
+use std::collections::BTreeMap;
+
+use homma_api::ContainedPath;
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 use mockspace_registry::{RowRef, Unresolved, Value};
+use serde::{Deserialize, Serialize};
 
 use super::{KeyLevels, KeyRow, RowId, RowPlace, SurfaceValue, ValueRow};
 use crate::seats::Refusal;
 use crate::seats::load::{list, text};
+
+/// The fields of a row as written, by name: a row the registry read, or a
+/// row in its row form read back from the binding record.
+pub(crate) trait Fields {
+    /// The field `name`, where the row holds it.
+    fn field(&self, name: &str) -> Option<&Value<Unresolved>>;
+}
+
+impl Fields for RowRef<'_> {
+    fn field(&self, name: &str) -> Option<&Value<Unresolved>> {
+        RowRef::field(self, name)
+    }
+}
+
+impl Fields for BTreeMap<String, Value<Unresolved>> {
+    fn field(&self, name: &str) -> Option<&Value<Unresolved>> {
+        self.get(name)
+    }
+}
+
+/// A `surface_key` row in its row form, as the binding record holds it: its
+/// id, its file and line, and its fields as a row writes them. It is made from
+/// a row the read gave and read back through the same read, so whatever it
+/// holds reaches a place only as a row read passes it. It is written by
+/// `Serialize`, and only [`KeyRowForm::recorded_in`], a read of the binding
+/// record's file under a contained root, reads one: it has no `Deserialize`
+/// of its own, no `Default` and no `From` of anything.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct KeyRowForm(RowForm);
+
+/// The fields of a row form, read only by this module.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RowForm {
+    id:     String,
+    file:   String,
+    line:   u32,
+    fields: toml::Table,
+}
+
+/// What the binding record holds that the read of its key rows takes: the key
+/// rows the start read, a field the record always carries; every other field
+/// is the engine's.
+#[derive(Deserialize)]
+struct Held {
+    keys: Vec<RowForm>,
+}
+
+impl KeyRowForm {
+    /// The key rows the binding record at `file` holds, in their row form;
+    /// none where there is no record; or its refusal by path, line and
+    /// column, never by the reader's message, a record that holds no field of
+    /// key rows among them.
+    pub fn recorded_in(file: &ContainedPath) -> Result<Vec<Self>, String> {
+        let held: Option<Held> = super::committed::toml_at(file, "the binding record")?;
+        Ok(held
+            .map(|h| h.keys.into_iter().map(Self).collect())
+            .unwrap_or_default())
+    }
+
+    /// The row form of `row`.
+    pub fn of(row: &KeyRow) -> Self {
+        let words =
+            |w: Vec<&str>| toml::Value::Array(w.into_iter().map(toml::Value::from).collect());
+        let mut fields = toml::Table::new();
+        fields.insert(
+            "key".into(),
+            words(row.key().as_slice().iter().map(String::as_str).collect()),
+        );
+        fields.insert("form".into(), row.form().as_str().into());
+        match row.value() {
+            Some(SurfaceValue::Text(t)) => {
+                fields.insert("text".into(), t.as_str().into());
+            },
+            Some(SurfaceValue::Number(n)) => {
+                fields.insert("number".into(), (*n).into());
+            },
+            Some(SurfaceValue::Flag(b)) => {
+                fields.insert("flag".into(), (*b).into());
+            },
+            Some(SurfaceValue::Items {
+                items,
+                item_field,
+            }) => {
+                fields.insert(
+                    "items".into(),
+                    words(items.iter().map(String::as_str).collect()),
+                );
+                if let Some(f) = item_field {
+                    fields.insert("item_field".into(), f.as_str().into());
+                }
+            },
+            Some(SurfaceValue::Absent) => {
+                fields.insert("absent".into(), true.into());
+            },
+            Some(SurfaceValue::Produced) => {
+                fields.insert("produced".into(), true.into());
+            },
+            Some(SurfaceValue::Secret) => {
+                fields.insert("secret".into(), true.into());
+            },
+            None => {},
+        }
+        if !row.by_hand().is_empty() {
+            fields.insert(
+                "by_hand".into(),
+                words(row.by_hand().iter().map(|b| b.as_str()).collect()),
+            );
+        }
+        if !row.seen_read().is_empty() {
+            fields.insert(
+                "seen_read".into(),
+                words(row.seen_read().iter().map(|p| p.as_str()).collect()),
+            );
+        }
+        match row.miss() {
+            Some(Miss::Stop(_)) => {
+                fields.insert("miss".into(), "stop".into());
+            },
+            Some(Miss::Report) => {
+                fields.insert("miss".into(), "report".into());
+            },
+            None => {},
+        }
+        if row.own() {
+            fields.insert("own".into(), true.into());
+        }
+        Self(RowForm {
+            id: row.id().as_str().to_string(),
+            file: row.place().file().to_string(),
+            line: row.place().line(),
+            fields,
+        })
+    }
+
+    /// The row this form holds, read as the registry's row is read, or each
+    /// refusal of it.
+    pub fn read(&self) -> Result<KeyRow, Vec<Refusal>> {
+        let Self(form) = self;
+        let fields: BTreeMap<String, Value<Unresolved>> = form
+            .fields
+            .iter()
+            .filter_map(|(name, v)| Some((name.clone(), value_of(v)?)))
+            .collect();
+        key_row(
+            &fields,
+            RowId::read(form.id.clone()),
+            RowPlace::read(form.file.clone(), form.line),
+        )
+    }
+}
+
+/// A TOML value as a row's field holds it: a text, an integer, a boolean or
+/// a list of them; nothing for any other.
+fn value_of(v: &toml::Value) -> Option<Value<Unresolved>> {
+    match v {
+        toml::Value::String(s) => Some(Value::String(s.clone())),
+        toml::Value::Integer(n) => Some(Value::Integer(*n)),
+        toml::Value::Boolean(b) => Some(Value::Boolean(*b)),
+        toml::Value::Array(items) => Some(Value::List(items.iter().filter_map(value_of).collect())),
+        _ => None,
+    }
+}
 
 /// The value fields a `surface_key` row may hold one of.
 const KEY_FIELDS: [&str; 7] = ["text", "number", "flag", "items", "absent", "produced", "secret"];
@@ -38,8 +206,8 @@ impl Named<'_> {
 
 /// The `surface_key` row `row`, read with `id` at `place`, or each refusal of
 /// it.
-pub(crate) fn key_row(
-    row: &RowRef<'_>,
+pub(crate) fn key_row<R: Fields + ?Sized>(
+    row: &R,
     id: RowId,
     place: RowPlace,
 ) -> Result<KeyRow, Vec<Refusal>> {
@@ -186,8 +354,8 @@ pub(crate) fn places_of(form: Form, by_hand: &[ByHand]) -> Vec<KeyPlace> {
 /// The value of the one value field of `fields` the row holds, none where it
 /// holds none, or the refusal of two, of a secret with another, or of
 /// `item_field` with no `items`. A boolean marker counts where it is true.
-fn one_value(
-    row: &RowRef<'_>,
+fn one_value<R: Fields + ?Sized>(
+    row: &R,
     fields: &[&'static str],
     named: &Named<'_>,
 ) -> Result<Option<SurfaceValue>, Refusal> {
@@ -246,8 +414,8 @@ fn one_value(
 
 /// The words of the list field `field`, each read by `read`, a word naming
 /// nothing refused naming the field.
-fn words<T>(
-    row: &RowRef<'_>,
+fn words<T, R: Fields + ?Sized>(
+    row: &R,
     field: &str,
     read: impl Fn(&str) -> Option<T>,
     named: &Named<'_>,
@@ -267,7 +435,7 @@ fn words<T>(
 }
 
 /// A boolean field, false where the row has none.
-fn flag(row: &RowRef<'_>, field: &str) -> bool {
+fn flag<R: Fields + ?Sized>(row: &R, field: &str) -> bool {
     row.field(field)
         .and_then(Value::<Unresolved>::as_bool)
         .unwrap_or(false)

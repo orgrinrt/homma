@@ -436,10 +436,24 @@ the places the key lies in; a secret with no value field and every place by
 hand; and no key the guard refuses. The guard matches a key's first levels
 against each entry exactly and a variable by its name, over homma's guarded list,
 a data file of this crate taken from the vendor's published list of settings and
-variables, and the entries `[surface] guarded` adds. Each refusal names the row's
+variables, and the entries `[surface] guarded` adds; beside them it refuses a
+setting whose first level is `env`, where the variables lie, and `guarded`
+prints that refusal last. Each refusal names the row's
 file and line, and a set with any refusal gives no layout. The guarded lists
 `[surface] lists` names are read here too, each a JSON object of guarded keys and
-their items, and a class's `lists` makes them a set family of the composition.
+their items, a key of a list covered only by a setting entry, and a class's
+`lists` makes them a set family of the composition. The guard answers by route,
+a row's key, a list's key, a user hook registration and a wrapper's
+registration, the regen's into the local file, each a writable key carrying its
+route in its type, and what a place is given is one set built here, by the
+layout, the guard, the read of a hook row and the read of the members'
+registrations and of the wrappers homma wrote, each read here, which the
+engine's place writer takes and nothing else; the engine writes the wrappers and
+runs the regen; a key or a registration read back from the binding
+record goes through the guard again. The write record is this crate's, read and
+written here: per place, each key the last `write` and each `put` after it set,
+by its levels, and each registration of the user settings by its event, its
+matcher and its command; the engine's place writer calls it.
 
 The layout of a write is a function from the rows to the keys each place is
 given, and it reads and writes nothing: for each row the places the generator
@@ -453,14 +467,24 @@ The printer gives a row's key, form, the field its value is in, the value where
 it is a number, a flag, `absent` or `produced`, each place with its writer and
 whether a probe saw it read there, and the miss rule, as lines of `Shown`. A
 line takes a key's levels as `KeyLevels`, a row's place as `RowPlace` and a
-row's id as `RowId`, and only the read of a row here builds any of the three,
-from the row's `key`, from the place the registry gives a row and from its `id`.
+row's id as `RowId`. Only the read of a row here builds a `RowPlace` or a
+`RowId`, from the place the registry gives a row and from its `id`; a
+`KeyLevels` is built by every read of a key here, of a row's `key`, of a guarded
+entry, of a key of the vendor's list and of the write record, and by nothing
+else; each read takes a file under a contained root or a file read at a commit
+through homma's reader of git, never a text a caller hands it, and a
+`KeyLevels` taken from a text as a line of the vendor's list or of the record
+fails to compile beside the control its read gives. `changes` alone takes a
+guarded list's line, a user hook registration and the blessing's words, each a
+type of this crate's only the read of its committed source builds; one built
+from a text fails to compile beside its read, and that no other verb prints one
+is held by a test, since every verb is the engine's.
 None of `Shown`, `KeyLevels`, `RowPlace` and `RowId` has a `Default`, a
 `Deserialize` or a `From` of a text, which is the edge of what they guarantee: a
 `KeyLevels` made from a text fails with E0277 beside a control taking one from a
 row read, and each ruled-out impl has a compile-fail test of its own, so this
 crate takes `trybuild` for its tests. There is no path by which a text value, an
-item of a list or a secret reaches a line. A refusal of the registry is printed
+item of a row's list or a secret reaches a line. A refusal of the registry is printed
 by its kind, key, field and place and never by the value it carries as written;
 a row file that does not parse, by its file, line and column. A secret is
 written to no place by the layout. A surface value holding `produced` or
@@ -605,7 +629,9 @@ start, and the rows, and gives the seat: the seat a role names, or the seat
 formed from the classes it names. It reads nothing else, so the same inputs give
 the same seat. `homma seat bind` writes the binding record from it, under the
 clone's common git directory: the role, the seat or the word `formed` with the
-classes, the composed seat whole, and a digest of the bytes of the row and list
+classes, the composed seat whole, the hook rows of the user place and the
+surface key rows the start read, the key rows in their row form and read back
+through the read of a row, and a digest of the bytes of the row and list
 files it was composed from. Every later question asked for the session reads
 that record; where the rows now compose the seat otherwise, it answers from the
 record and says so in one line. Such a question first takes the digest of the

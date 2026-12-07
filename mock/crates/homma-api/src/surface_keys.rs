@@ -163,15 +163,28 @@ pub enum Miss {
     Report,
 }
 
+/// The shared `.claude/settings.json` a clone tracks, written by hand. It is no
+/// place of a surface key: the writer takes it only for the regen's sweep,
+/// which takes homma's registrations out of it and sets nothing there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SharedSettings;
+
 /// The one writer of a settings file. It takes a place the generator reaches
-/// and the set the call owns there, and nothing else of homma's writes one.
+/// and the set the call owns there, or the shared settings file and what its
+/// sweep takes away, and nothing else of homma's writes one.
 pub trait PlaceWriter {
     /// What the call owns at the place.
     type Set;
+    /// What a sweep of the shared settings file takes away.
+    type Sweep;
     /// Why the place was not written.
     type Error;
 
     /// Write `set` at `place`, leaving every key the call does not own as it
     /// was.
     fn write(&self, place: Reachable, set: Self::Set) -> Result<(), Self::Error>;
+
+    /// Sweep the shared settings file of what `sweep` takes away, setting
+    /// nothing there and leaving every other key as it was.
+    fn sweep(&self, file: SharedSettings, sweep: Self::Sweep) -> Result<(), Self::Error>;
 }

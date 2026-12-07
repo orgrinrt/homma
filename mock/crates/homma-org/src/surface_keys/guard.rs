@@ -16,7 +16,8 @@ use homma_api::AddedEntry;
 use homma_api::surface_keys::Form;
 use serde::Deserialize;
 
-use super::{KeyLevels, KeyRow, Mark, Said, Shown, Writable};
+use super::route::{List, Route, Row};
+use super::{KeyLevels, KeyRow, ListKey, Mark, Registered, Said, Shown, Writable};
 use crate::seats::Rows;
 
 /// homma's guarded list, as its data file is written.
@@ -142,9 +143,9 @@ impl Guarded {
             .any(|e| levels.starts_with(e.as_slice()))
     }
 
-    /// The row's key as a key the writer takes, or the entry it lies under:
-    /// for a setting under `env`, `env` itself.
-    pub fn pass(&self, row: &KeyRow) -> Result<Writable, &GuardEntry> {
+    /// The row's key as a key of the row's route the writer takes, or the
+    /// entry it lies under: for a setting under `env`, `env` itself.
+    pub fn pass(&self, row: &KeyRow) -> Result<Writable<Row>, &GuardEntry> {
         let levels = row.key().as_slice();
         if row.form() == Form::Setting && levels.starts_with(self.env.as_slice()) {
             return Err(&self.env);
@@ -155,14 +156,32 @@ impl Guarded {
             .find(|e| levels.starts_with(e.as_slice()))
         {
             Some(entry) => Err(entry),
-            None => {
-                Ok(Writable {
-                    levels: row.key().clone(),
-                })
-            },
+            None => Ok(Writable::passed(row.key().clone(), Answered(()))),
         }
     }
+
+    /// A guarded list's key as a key of the list's route the writer takes,
+    /// where it lies under a setting entry, and none where it lies under
+    /// none.
+    pub(super) fn pass_list(&self, key: ListKey) -> Option<Writable<List>> {
+        self.covers_setting(key.as_slice())
+            .then(|| Writable::passed(key, Answered(())))
+    }
+
+    /// A registration as a key of its route `R`, a user hook registration's
+    /// or a wrapper's: each lies under `hooks`, an entry of homma's list, and
+    /// `[surface] guarded` takes no entry away, so the guard answers by the
+    /// route alone and refuses none.
+    pub(super) const fn pass_registration<R: Route<Key = Registered>>(
+        registered: Registered,
+    ) -> Writable<R> {
+        Writable::passed(registered, Answered(()))
+    }
 }
+
+/// The guard's answer that a key passed for its route. Only this module makes
+/// one, so every writable key of every route is the guard's.
+pub(super) struct Answered(());
 
 /// One line for each row of `rows` whose key the guard refuses, naming the
 /// key, the row's place and the entry it lies under.

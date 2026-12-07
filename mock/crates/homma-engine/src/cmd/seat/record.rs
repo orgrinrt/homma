@@ -9,9 +9,10 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use homma_api::session::RoleName;
-use homma_api::{AgentHook, AgentHooks, HandlerValue, HookPlace};
-use homma_org::seats::ComposedSeat;
-use homma_org::surface_keys::{ListShape, SurfaceValue};
+use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
+use homma_core::Config;
+use homma_org::seats::{ComposedSeat, Rows};
+use homma_org::surface_keys::{KeyRowForm, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
@@ -25,9 +26,12 @@ pub(super) struct Record {
     pub(super) classes:  Vec<String>,
     pub(super) digest:   String,
     pub(super) composed: toml::Value,
-    /// The hook rows of the user place as the bind read them.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// The hook rows of the user place as the bind read them, written where
+    /// there are none too, so a record that lacks them is of another shape.
     pub(super) hooks:    Vec<RecordedHook>,
+    /// The surface key rows the bind read, in their row form, written where
+    /// there are none too.
+    pub(super) keys:     Vec<KeyRowForm>,
 }
 
 /// A hook row of the user place as the record holds it: its event and the
@@ -77,8 +81,15 @@ pub(crate) struct Recorded {
     /// verb answering from the record.
     pub(super) digest:   String,
     pub(super) composed: RecordedSeat,
-    #[serde(default)]
+    /// Read with no default: a record holding no field of hook rows, or of
+    /// key rows, is one an earlier build wrote, and is refused rather than
+    /// read as a seat given none.
     hooks:               Vec<RecordedHook>,
+    /// The key rows are read by `homma-org`'s read of the record's file
+    /// alone, so no text of a caller's turns into a row; this read takes only
+    /// that the field is there.
+    #[serde(rename = "keys")]
+    _keys:               serde::de::IgnoredAny,
 }
 
 /// The composed seat as the record holds it.
@@ -96,16 +107,6 @@ pub(super) struct RecordedSeat {
     values:                BTreeMap<String, RecordedValue>,
     #[serde(default)]
     lists:                 Vec<RecordedList>,
-}
-
-/// One guarded key of the composed guarded lists as the record holds it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RecordedList {
-    key:     Vec<String>,
-    shape:   ListShape,
-    allowed: BTreeMap<String, Vec<String>>,
-    denied:  BTreeMap<String, Vec<String>>,
 }
 
 /// A composed surface value as the record holds it.
@@ -156,41 +157,35 @@ impl Recorded {
             .collect()
     }
 
-    /// The guarded keys the bound seat's lists set in the user settings,
-    /// each with its items as a settings file spells them: an array of the
-    /// items given; the `allow` and the `deny` beneath the key, each an array;
-    /// or an object of each item and whether it is given.
-    pub(crate) fn lists(&self) -> Vec<(Vec<String>, serde_json::Value)> {
-        let items = |m: &BTreeMap<String, Vec<String>>| {
-            serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
-        };
-        let mut set = Vec::new();
-        for l in &self.composed.lists {
-            match l.shape {
-                ListShape::Items => set.push((l.key.clone(), items(&l.allowed))),
-                ListShape::Sides => {
-                    for (side, m) in [("allow", &l.allowed), ("deny", &l.denied)] {
-                        let mut key = l.key.clone();
-                        key.push(side.to_string());
-                        set.push((key, items(m)));
-                    }
-                },
-                ListShape::Switches => {
-                    let switched = l
-                        .allowed
-                        .keys()
-                        .map(|i| (i.clone(), serde_json::Value::Bool(true)))
-                        .chain(
-                            l.denied
-                                .keys()
-                                .map(|i| (i.clone(), serde_json::Value::Bool(false))),
-                        )
-                        .collect();
-                    set.push((l.key.clone(), serde_json::Value::Object(switched)));
-                },
-            }
-        }
-        set
+    /// The surface key rows the bind read, as `homma-org` reads them from the
+    /// binding record of the clone at `cfg`'s workspace root, each read back
+    /// through the read of a row, or the refusals of the read named with the
+    /// record.
+    pub(crate) fn rows(&self, cfg: &Config) -> Result<Rows> {
+        let path = super::record_path(&cfg.workspace.path)?;
+        let dir =
+            AbsPath::new(std::path::absolute(path.parent().ok_or_else(|| {
+                anyhow::anyhow!("{} has no directory", path.display())
+            })?)?)?;
+        let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
+        let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
+        let root = Root::new(&dir, denied.permitting(&dir))?;
+        let file = root.contain(&AbsPath::new(std::path::absolute(&path)?)?)?;
+        let forms = KeyRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
+        Rows::recorded(&forms).map_err(|refused| {
+            let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
+            anyhow::anyhow!(
+                "the binding record holds a surface key row that does not read; a new start \
+                 writes it again:\n{}",
+                lines.join("\n")
+            )
+        })
+    }
+
+    /// The guarded keys of the composed lists as the record holds them, each
+    /// handed to the guard again where it is read back.
+    pub(crate) fn lists(&self) -> &[RecordedList] {
+        &self.composed.lists
     }
 }
 

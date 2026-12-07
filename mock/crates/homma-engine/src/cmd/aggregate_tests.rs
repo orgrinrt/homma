@@ -29,7 +29,7 @@ fn matcher_detection_from_hook_body_directive() {
         "#!/usr/bin/env bash\n# @matchers: Write, Edit\n# Some hook.\n",
     )
     .unwrap();
-    let m = detect_matchers_from_hook_body(&p).unwrap();
+    let m = matchers_named_in(&p).unwrap();
     assert_eq!(m, vec!["Write".to_string(), "Edit".to_string()]);
 }
 

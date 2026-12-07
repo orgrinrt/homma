@@ -7,7 +7,9 @@
 //! rewrite while that repository's wrapper is there: a run over one repository
 //! and a run that failed on one leave the others running. A registration whose
 //! wrapper is gone is removed, and a failed read of the manifest's own rows
-//! leaves the settings as they were.
+//! leaves the settings as they were. A wrapper that would land on a file homma
+//! did not write is refused by path and the regen exits 1; a member's
+//! registration running no hook file of its own is carried nowhere.
 
 mod support;
 
@@ -237,6 +239,96 @@ fn every_event_is_swept_of_homma_s_registrations_and_of_nothing_else() {
     );
 }
 
+/// The shared settings a clone tracks, parsed.
+fn shared(root: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(root.join(".claude/settings.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn the_regen_sweeps_homma_s_registrations_out_of_the_shared_file_and_sets_nothing_there() {
+    use std::os::unix::fs::MetadataExt;
+    let d = workspace();
+    // A file under a wrapper's name homma did not write, so it is somebody's.
+    put(d.path(), ".claude/hooks/bran--mine.sh", "#!/bin/sh\n");
+    executable(&d.path().join(".claude/hooks/bran--mine.sh"));
+    put(
+        d.path(),
+        ".claude/settings.json",
+        r#"{"theirs": 1, "hooks": {
+            "PostToolUse": [{"matcher": "Write", "hooks": [
+                {"type": "command", "command": ".claude/hooks/zed--old.sh"},
+                {"type": "command", "command": ".claude/hooks/hand.sh"},
+                {"type": "command", "command": ".claude/hooks/bran--mine.sh"}
+            ]}],
+            "Stop": [{"hooks": [
+                {"type": "command", "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/acre--guard.sh"}
+            ]}]
+        }}"#,
+    );
+    let file = d.path().join(".claude/settings.json");
+    let before = std::fs::metadata(&file).unwrap().ino();
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    let v = shared(d.path());
+    assert_eq!(v["theirs"], 1, "{v}");
+    assert_eq!(
+        v["hooks"]["PostToolUse"],
+        serde_json::json!([{"matcher": "Write", "hooks": [
+            {"type": "command", "command": ".claude/hooks/hand.sh"},
+            {"type": "command", "command": ".claude/hooks/bran--mine.sh"}
+        ]}]),
+        "{v}"
+    );
+    assert!(v["hooks"].get("Stop").is_none(), "{v}");
+    let held = v.to_string();
+    for prefix in ["acre--", "_declared--"] {
+        assert!(!held.contains(prefix), "the regen set {prefix} there: {v}");
+    }
+    assert_ne!(
+        std::fs::metadata(&file).unwrap().ino(),
+        before,
+        "not written by the replacing write"
+    );
+    assert!(registers(d.path(), "acre--"), "{:?}", commands(d.path()));
+    let beside: Vec<String> = std::fs::read_dir(d.path().join(".claude"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with("settings"))
+        .collect();
+    let mut beside = beside;
+    beside.sort();
+    assert_eq!(
+        beside,
+        ["settings.json", "settings.local.json"],
+        "{beside:?}"
+    );
+
+    let swept = std::fs::metadata(&file).unwrap().ino();
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().ino(),
+        swept,
+        "a second sweep renamed the shared file"
+    );
+}
+
+#[test]
+fn a_shared_file_that_does_not_parse_leaves_both_files_as_they_were() {
+    let d = regenerated();
+    let local = std::fs::read(local_file(d.path())).unwrap();
+    put(d.path(), ".claude/settings.json", "{\"hooks\": ,}\n");
+    std::fs::remove_file(d.path().join(".claude/hooks/acre--guard.sh")).unwrap();
+    let out = regen(d.path(), Some("bran"), None);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("settings.json"), "{}", text(&out));
+    assert_eq!(std::fs::read(local_file(d.path())).unwrap(), local);
+    assert_eq!(
+        std::fs::read_to_string(d.path().join(".claude/settings.json")).unwrap(),
+        "{\"hooks\": ,}\n"
+    );
+}
+
 #[test]
 fn a_row_reaches_the_settings_and_leaves_them_when_it_goes() {
     let d = regenerated();
@@ -249,6 +341,67 @@ fn a_row_reaches_the_settings_and_leaves_them_when_it_goes() {
         commands(d.path())
     );
     assert!(registers(d.path(), "acre--"), "{:?}", commands(d.path()));
+}
+
+#[test]
+fn a_wrapper_over_a_file_homma_did_not_write_is_refused_by_path_and_the_regen_exits_one() {
+    // A member's hook, the manifest's own row and the workspace's gate: each
+    // wrapper the regen writes, by its name.
+    for name in [
+        "acre--guard.sh",
+        "_declared--PreToolUse--scripts_guard.sh",
+        "_workspace--mockspace-gate.sh",
+    ] {
+        let d = regenerated();
+        let mut before = commands(d.path());
+        before.sort();
+        assert!(registers(d.path(), name), "{name}: {before:?}");
+        let file = d.path().join(".claude/hooks").join(name);
+        let mine = "#!/bin/sh\n# somebody's own\n";
+        std::fs::write(&file, mine).unwrap();
+        let out = regen(d.path(), None, None);
+        let said = text(&out);
+        assert_eq!(out.status.code(), Some(1), "{name}: {said}");
+        assert!(
+            said.contains(&format!(".claude/hooks/{name}"))
+                && said.contains("not written by homma"),
+            "{name}: {said}"
+        );
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), mine, "{name}");
+        // The file it names no longer carries homma's line, so the
+        // registration is no longer homma's and is kept as it is, as every
+        // other one is.
+        let mut after = commands(d.path());
+        after.sort();
+        assert_eq!(after, before, "{name}");
+    }
+}
+
+#[test]
+fn a_member_s_registration_running_no_hook_file_of_its_own_registers_nothing_and_fails_nothing() {
+    let d = workspace();
+    // One command names a hook file the member does not hold, the other runs
+    // nothing under the member's hooks.
+    put(
+        &d.path().join("acre"),
+        ".claude/settings.json",
+        r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":".claude/hooks/guard.sh"},{"type":"command","command":".claude/hooks/absent.sh"},{"type":"command","command":"scripts/elsewhere --flag"}]}]}}"#,
+    );
+    let out = regen(d.path(), None, None);
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(0), "{said}");
+    assert!(
+        !said.contains("absent") && !said.contains("elsewhere"),
+        "{said}"
+    );
+    let registered = commands(d.path());
+    assert!(
+        registered
+            .iter()
+            .all(|c| !c.contains("absent") && !c.contains("elsewhere")),
+        "{registered:?}"
+    );
+    assert!(registers(d.path(), "acre--guard.sh"), "{registered:?}");
 }
 
 #[test]

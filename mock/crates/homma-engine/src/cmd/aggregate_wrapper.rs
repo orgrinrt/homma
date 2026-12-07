@@ -3,50 +3,10 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! How a registration names its hook, and the wrapper homma writes in front of
-//! one: the scope check that decides whether a call lands in the hook's
-//! repository, shared by every wrapper homma writes.
-
-/// What a registration's command runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct HookCall {
-    /// The hook file, by its name under `.claude/hooks/`.
-    pub name:   String,
-    /// The words before the hook's path, which the host runs it with. Empty
-    /// where the host runs the file itself.
-    pub runner: String,
-    /// Whatever followed the hook's path, as it was written.
-    pub args:   String,
-}
-
-/// The hook a command runs: the first word reaching into `.claude/hooks/`,
-/// whatever prefix it reaches it through, a relative path, the host's
-/// project-root placeholder or an absolute one. None for a command running
-/// nothing there, or something in a directory below it.
-pub(crate) fn hook_call(cmd: &str) -> Option<HookCall> {
-    let mut rest = cmd.trim_start();
-    let mut before: Vec<&str> = Vec::new();
-    while !rest.is_empty() {
-        let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
-        let (word, after) = rest.split_at(end);
-        let after = after.trim_start();
-        if word.contains(".claude/hooks/") {
-            let bare: String = word.chars().filter(|c| *c != '"' && *c != '\'').collect();
-            let (_, name) = bare.rsplit_once(".claude/hooks/")?;
-            if name.is_empty() || name.contains('/') {
-                return None;
-            }
-            return Some(HookCall {
-                name:   name.to_string(),
-                runner: before.join(" "),
-                args:   after.trim_end().to_string(),
-            });
-        }
-        before.push(word);
-        rest = after;
-    }
-    None
-}
+//! The wrapper homma writes in front of a member's hook: the scope check that
+//! decides whether a call lands in the hook's repository, shared by every
+//! wrapper homma writes. How a registration names its hook is `homma-org`'s
+//! read of a member's registrations.
 
 /// The one program every registration of a hook runs it with, or the problem
 /// to report for `shown` where there is not one.

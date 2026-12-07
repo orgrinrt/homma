@@ -3,6 +3,7 @@
 //! row gives the levels, the place and the id, a line is built from them, and
 //! a writable key gives its levels back.
 
+use homma_org::surface_keys::route::Row;
 use homma_org::surface_keys::{KeyLevels, KeyRow, RowId, RowPlace, Shown, Word, Writable};
 
 fn names(row: &KeyRow) -> (&KeyLevels, &RowPlace, &RowId) {
@@ -20,7 +21,7 @@ fn line(row: &KeyRow) -> Shown {
         .word(Word::Differs)
 }
 
-fn levels(key: &Writable) -> &KeyLevels {
+fn levels(key: &Writable<Row>) -> &KeyLevels {
     key.levels()
 }
 

@@ -131,7 +131,7 @@ fn a_key_homma_set_that_no_row_gives_now_is_named_stale_at_its_place() {
     let d = written();
     let record = config(d.path()).join("homma/written.toml");
     let mut held: toml::Table = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    held.get_mut("keys")
+    held.get_mut("settings")
         .and_then(toml::Value::as_array_mut)
         .unwrap()
         .push(toml::Value::Array(vec!["oldKey".into()]));
@@ -147,6 +147,31 @@ fn a_key_homma_set_that_no_row_gives_now_is_named_stale_at_its_place() {
         lines[0].contains("user_settings") && lines[0].contains("stale"),
         "{lines:?}"
     );
+    assert!(
+        lines[0].starts_with("oldKey "),
+        "a stale key whose row is gone is named by the levels the record holds: {lines:?}"
+    );
+}
+
+#[test]
+fn a_variable_whose_row_is_gone_is_named_stale_by_its_levels_its_one_name() {
+    let d = written();
+    support::surface::edit(
+        d.path(),
+        "registry/tables.toml",
+        "[[surface_key]]\nid = \"output\"\nkey = [\"FIXTURE_MAX_OUTPUT\"]\nform = \
+         \"variable\"\nnumber = 8000\n",
+        "",
+    );
+    support::seats::run_git(d.path(), &["commit", "-qam", "a variable row gone"]);
+    let out = support::seats::seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let mut lines = check(d.path(), &SESSION);
+    lines.sort();
+    assert_eq!(lines, [
+        "FIXTURE_MAX_OUTPUT project_settings stale",
+        "FIXTURE_MAX_OUTPUT user_settings stale",
+    ]);
 }
 
 #[test]
@@ -222,12 +247,22 @@ fn a_hook_registration_of_homma_s_taken_out_or_added_is_named_by_its_entry() {
     changed(&file, &["hooks", "SessionStart"], None);
     assert_eq!(check(d.path(), &SESSION), ["hooks user_settings missing"]);
     std::fs::write(&file, &bytes).unwrap();
+    // A registration the write record does not hold is a person's, its
+    // command under the workspace root or not, and no drift.
     let under = d.path().join("scripts/extra").display().to_string();
     changed(
         &file,
         &["hooks", "Stop"],
         Some(serde_json::json!([{ "hooks": [{ "type": "command", "command": under }] }])),
     );
+    assert_eq!(check(d.path(), &SESSION), Vec::<String>::new());
+    // One the record holds and no row gives is homma's, and differs.
+    let record = config(d.path()).join("homma/written.toml");
+    let mut held = std::fs::read_to_string(&record).unwrap();
+    held.push_str(&format!(
+        "\n[[registrations]]\nevent = \"Stop\"\ncommand = \"{under}\"\n"
+    ));
+    std::fs::write(&record, held).unwrap();
     assert_eq!(check(d.path(), &SESSION), ["hooks user_settings differs"]);
     std::fs::write(&file, &bytes).unwrap();
     changed(

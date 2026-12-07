@@ -92,3 +92,22 @@ fn a_handler_field_the_host_does_not_have_is_refused() {
     .unwrap_err();
     assert!(err.contains("command"), "{err}");
 }
+
+#[test]
+fn a_row_of_the_user_place_with_no_matcher_has_none_and_one_with_a_matcher_has_it() {
+    let none = one("[[hooks.SessionStart]]\nplace = \"user\"\nrun = \"scripts/greet\"\n");
+    assert_eq!(none.matcher(), "", "a row naming no matcher is given one");
+    let blank =
+        one("[[hooks.SessionStart]]\nplace = \"user\"\nmatcher = \" \"\nrun = \"scripts/greet\"\n");
+    assert_eq!(blank.matcher(), "", "a blank matcher is none");
+    let given = one(
+        "[[hooks.PreToolUse]]\nplace = \"user\"\nmatcher = \"Bash\"\nrun = \"scripts/watch\"\n",
+    );
+    assert_eq!(given.matcher(), "Bash");
+    let project = one("[[hooks.PreToolUse]]\nrun = \"scripts/guard\"\n");
+    assert_eq!(
+        project.matcher(),
+        "*",
+        "a row of the project is still registered for every tool"
+    );
+}

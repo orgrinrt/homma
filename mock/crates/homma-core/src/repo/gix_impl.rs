@@ -20,6 +20,33 @@ use gix::progress::Discard;
 use super::error::RepoError;
 use super::ops::{Branch, MirrorOpts, Remote, RepoOps, Status, TrackingStatus};
 
+/// The repository at `dir`, opened by its directory alone: the library reads
+/// no variable of git's, so the repository, index, object directories and
+/// configuration a hook's variables name reach no read made through it. A
+/// variable naming a file to read in place of the global or the system
+/// configuration, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`, is no more read
+/// than any other: the global file read is the home's, and the file the
+/// variable names is read in neither place, so where one is set the
+/// configuration read here is not the one git reads.
+pub(crate) fn open_named(dir: &Path) -> Result<gix::Repository, Box<gix::open::Error>> {
+    use gix::open::permissions::{Attributes, Config, Environment};
+    use gix::sec::Permission;
+    let permissions = gix::open::Permissions {
+        env:        Environment {
+            git_prefix: Permission::Deny,
+            objects: Permission::Deny,
+            identity: Permission::Deny,
+            ..Environment::all()
+        },
+        config:     Config {
+            env: false,
+            ..Config::all()
+        },
+        attributes: Attributes::all(),
+    };
+    gix::open_opts(dir, gix::open::Options::default().permissions(permissions)).map_err(Box::new)
+}
+
 /// gix-backed [`RepoOps`] implementation.
 pub struct GixRepo {
     handle: gix::Repository,
@@ -29,7 +56,7 @@ pub struct GixRepo {
 impl GixRepo {
     /// Open an existing local repository at `path`.
     pub fn open(path: &Path) -> Result<Self, RepoError> {
-        let handle = gix::open(path).map_err(|e| RepoError::Open(Box::new(e)))?;
+        let handle = open_named(path).map_err(RepoError::Open)?;
         let root = handle
             .workdir()
             .map(Path::to_path_buf)
@@ -273,7 +300,7 @@ impl RepoOps for GixRepo {
 
 impl GixRepo {
     fn reload(&mut self) -> Result<(), RepoError> {
-        self.handle = gix::open(&self.root).map_err(|e| RepoError::Open(Box::new(e)))?;
+        self.handle = open_named(&self.root).map_err(RepoError::Open)?;
         Ok(())
     }
 

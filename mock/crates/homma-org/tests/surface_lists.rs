@@ -229,6 +229,62 @@ fn a_list_key_under_an_entry_the_workspace_adds_is_read() {
     )]);
 }
 
+/// The rows at a root holding `CLASSES`, the list `first` holding `text` and
+/// the list `second` empty, under homma's list with `added` after it.
+fn load_under(text: &str, added: &str) -> Result<seats::Rows, Vec<String>> {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), "lists/first.json", text);
+    put(d.path(), "lists/second.json", "{}");
+    let lists: BTreeMap<String, String> = [
+        ("first".to_string(), "lists/first.json".to_string()),
+        ("second".to_string(), "lists/second.json".to_string()),
+    ]
+    .into();
+    let surface: SurfaceConfig = toml::from_str(added).unwrap();
+    let guarded = Guarded::shipped().with_added(&surface.guarded);
+    seats::load(
+        &Content::new(d.path(), Vec::new())
+            .lists(lists)
+            .guarded(guarded),
+    )
+    .map_err(|r| r.iter().map(|r| r.line().to_string()).collect())
+}
+
+#[test]
+fn a_list_key_named_like_a_guarded_variable_lies_under_none_and_an_added_entry_of_either_form_covers_one()
+ {
+    // The variable's entry of homma's list covers no list key of its name.
+    let lines = load_under(r#"{ "HTTPS_PROXY": ["a"] }"#, "").unwrap_err();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("`HTTPS_PROXY`"), "{lines:?}");
+    assert!(lines[0].contains("no guarded entry"), "{lines:?}");
+    // An added entry naming a variable's one name covers the list key of it.
+    let rows = load_under(
+        r#"{ "HTTPS_PROXY": ["a"] }"#,
+        "guarded = [[\"HTTPS_PROXY\"]]\n",
+    )
+    .unwrap();
+    assert_eq!(rows.lists()["first"].allow(), [item(&["HTTPS_PROXY"], "a")]);
+    // An added entry of a setting's levels covers a list key under it.
+    let rows = load_under(
+        r#"{ "myTool": { "grants": { "deeper": ["b"] } } }"#,
+        "guarded = [[\"myTool\", \"grants\"]]\n",
+    )
+    .unwrap();
+    assert_eq!(rows.lists()["first"].allow(), [item(
+        &["myTool", "grants", "deeper"],
+        "b"
+    )]);
+    // And beside it, nothing is covered.
+    let lines = load_under(
+        r#"{ "myTool": { "other": ["b"] } }"#,
+        "guarded = [[\"myTool\", \"grants\"]]\n",
+    )
+    .unwrap_err();
+    assert!(lines[0].contains("`myTool.other`"), "{lines:?}");
+}
+
 #[test]
 fn a_key_two_lists_spell_two_ways_is_refused_naming_both() {
     let lines = load(

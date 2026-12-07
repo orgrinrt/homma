@@ -274,7 +274,14 @@ fn a_message_not_ending_on_the_blessing_is_refused() {
         &format!("feat: tidy later\n\n{BLESSING}\n\ntidyAfterDays value 30 to 45\n"),
     );
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
-    assert!(!text(&out).contains(BLESSING), "{}", text(&out));
+    let said = text(&out);
+    let owed: Vec<&str> = said.lines().collect();
+    assert_eq!(
+        owed.last(),
+        Some(&BLESSING),
+        "the list it owes ends on the words: {said}"
+    );
+    assert!(owed.contains(&"tidyAfterDays value 30 to 45"), "{said}");
 }
 
 #[test]

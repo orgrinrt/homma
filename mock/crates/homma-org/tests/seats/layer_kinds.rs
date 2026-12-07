@@ -139,10 +139,17 @@ fn a_reference_of_any_kind_of_the_layer_to_a_kind_of_the_layer_naming_no_row_is_
                 .iter()
                 .map(|r| r.line().to_string())
                 .collect();
+            // The name no row answers is not printed; the field and the words
+            // that no row answers it are.
             assert!(
-                lines
-                    .iter()
-                    .any(|l| l.contains("`nowhere`") && l.contains(&format!("`{}`", field.name))),
+                lines.iter().any(|l| {
+                    l.contains("no row answers") && l.contains(&format!("`{}`", field.name))
+                }),
+                "`{kind}::{}`: {lines:?}",
+                field.name
+            );
+            assert!(
+                !lines.iter().any(|l| l.contains("nowhere")),
                 "`{kind}::{}`: {lines:?}",
                 field.name
             );

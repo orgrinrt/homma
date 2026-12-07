@@ -803,9 +803,11 @@ pub enum SeatOp {
     /// variable `[session] role_var` names over it where that is set, and
     /// `--role` over both. The seat is composed from the checked-out head only.
     Bind {
-        /// The role to bind, over the key and the variable.
+        /// The role to bind, over the key and the variable. A name no role
+        /// row answers is refused naming the roles there are, and is not
+        /// printed.
         #[arg(long)]
-        role: Option<homma_api::session::RoleName>,
+        role: Option<String>,
     },
 
     /// Compose every seat and every role naming classes, or those named, and
@@ -840,34 +842,41 @@ pub enum SurfaceOp {
     /// the value where it is not text.
     ByHand {},
     /// Write the rows and the values the bound seat's classes give to both
-    /// places the generator reaches, the user settings first, or refuse every
-    /// guarded row and write nothing. With no seat bound, take away every key
-    /// homma's last write set.
+    /// places the generator reaches, the user settings first. With no seat
+    /// bound, read no row, write nothing and say so in one line.
     Write {},
-    /// Compare every row with every place it lies in, and name each key whose
-    /// value at a place differs from what the bound seat gives it, each key
-    /// homma set that the seat no longer gives, and each place no session
-    /// reads.
+    /// Compare every row with every place it lies in and name each drift and
+    /// each miss. With no seat bound, compare no place with a seat and name
+    /// only what the rows alone give: a row's key in the shared project file,
+    /// the places no session reads and each by-hand miss.
     Check {},
-    /// Write the value of a `produced` row, read as JSON of a value's type on
-    /// standard input, to both places the generator reaches; refuse any other
-    /// row, a guarded key and a value of no row's type, never echoing it.
+    /// Write the value of a `produced` row of the bound seat, read as JSON of
+    /// a value's type on standard input, to both places the generator
+    /// reaches. With no seat bound, read nothing, write nothing and say so in
+    /// one line.
     Put {
         /// The id of the produced row.
         key: String,
     },
-    /// Read the vendor's published list of keys, one a line, and count the
-    /// keys it holds that no row names and no guarded entry covers, then name
-    /// every row whose key it lacks, passing over a row marked `own`.
+    /// Read the vendor's published list of keys, one a line, its levels
+    /// joined by a dot, and name each key it holds that no row names and no
+    /// guarded entry covers, then every row whose key it lacks, passing over a
+    /// row marked `own`.
     Unlisted {
         /// The list, a file of the content repository.
         list: std::path::PathBuf,
+        /// The host's version, as the start hands it in: where it is newer
+        /// than the version homma's guarded list was taken at, say so once.
+        #[arg(long)]
+        host: Option<String>,
     },
-    /// List every row whose value, places or miss rule differs between two
-    /// commits, by its key and what changed, the old and new value where they
-    /// are not text and `text changed` where they are; with `--check`, refuse
-    /// a commit message that does not carry that list and end on the words of
-    /// `[surface] blessing`, and every such commit where none is configured.
+    /// List what changed between two commits, each read from its own files:
+    /// every row whose value, places or miss rule differs; each line a seat's
+    /// guarded lists add or take out, by the seat; each role row naming
+    /// another seat or other classes; each user hook registration added or
+    /// taken out; and last the words of `[surface] blessing`. With `--check`,
+    /// refuse a commit message that does not carry that list and end on the
+    /// words, and every such commit where none is configured.
     Changes {
         /// Two commits, `<rev>..<rev>`; none means the head and the commit
         /// being made, read from the index it is made from.

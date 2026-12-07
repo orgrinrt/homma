@@ -26,9 +26,10 @@ use super::clash::{Clash, role_at, seat_line};
 use super::compose::{compose_keyed, compose_union};
 use super::composed::{ComposedList, ComposedSeat, SeatOf};
 use super::families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
+use super::named::{self, Named};
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
 use crate::catalogue::{is_agent, resolve};
-use crate::surface_keys::{ListItem, ListShape, SurfaceValue};
+use crate::surface_keys::{ListItem, ListShape, Mark, Said, Shown, SurfaceValue};
 
 /// One refusal of the check, printed as one line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +42,11 @@ impl Refusal {
         Self {
             line,
         }
+    }
+
+    /// The refusal a line of the printer says.
+    pub(crate) fn shown(line: &Shown) -> Self {
+        Self::new(line.to_string())
     }
 
     /// The line it prints as.
@@ -73,10 +79,18 @@ pub fn check(
     let mut refused = classes(rows);
     for name in only {
         if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
-            refused.push(Refusal::new(format!(
-                "no seat row and no role row is `{name}`; the seats there are {}, and the roles {}",
-                listed(rows.seats.keys()),
-                listed(rows.roles.keys())
+            let line = Shown::line().said(Said::NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN);
+            let seats = rows.seats.keys().map(String::as_str);
+            let line = named::ids(line, rows, Named::Seat, seats, Said::NONE)
+                .close(Mark::COMMA)
+                .said(Said::AND_THE_ROLES);
+            let roles = rows.roles.keys().map(String::as_str);
+            refused.push(Refusal::shown(&named::ids(
+                line,
+                rows,
+                Named::Role,
+                roles,
+                Said::NONE,
             )));
         }
     }
@@ -85,14 +99,14 @@ pub fn check(
     for (kind, id) in rows
         .seats
         .keys()
-        .map(|id| ("seat", id))
-        .chain(rows.roles.keys().map(|id| ("role", id)))
+        .map(|id| (Named::Seat, id))
+        .chain(rows.roles.keys().map(|id| (Named::Role, id)))
     {
         if RESERVED.contains(&id.as_str()) && wanted(id) {
-            refused.push(Refusal::new(format!(
-                "the {kind} row `{id}` takes a word the binding record writes where an id \
-                 stands, and no {kind} row may be `formed` or `any`"
-            )));
+            refused.push(Refusal::shown(
+                &named::the(Shown::line(), rows, kind, id)
+                    .said(Said::TAKES_A_WORD_WRITTEN_WHERE_AN_ID_STANDS),
+            ));
         }
     }
     let mut seats = Vec::new();
@@ -101,7 +115,7 @@ pub fn check(
         .values()
         .filter(|s| wanted(&s.id) && !RESERVED.contains(&s.id.as_str()))
     {
-        let identity = match identity(ws, seat) {
+        let identity = match identity(rows, ws, seat) {
             Ok(i) => i,
             Err(r) => {
                 refused.push(r);
@@ -135,22 +149,26 @@ fn classes(rows: &Rows) -> Vec<Refusal> {
     for class in rows.classes.values() {
         for d in &class.dispatches {
             if rows.classes.get(d).is_some_and(|c| c.agent.is_none()) {
-                refused.push(Refusal::new(format!(
-                    "the class `{}` dispatches `{d}`, a class with no agent facet, and only a \
-                     class with one can be dispatched",
-                    class.id
-                )));
+                let line =
+                    named::the(Shown::line(), rows, Named::Class, &class.id).said(Said::DISPATCHES);
+                refused.push(Refusal::shown(
+                    &named::id(line, rows, Named::Class, d)
+                        .close(Mark::COMMA)
+                        .said(Said::A_CLASS_WITH_NO_AGENT_FACET_IS_NOT_DISPATCHED),
+                ));
             }
         }
         if let Some(t) = &class.agent {
             by_template.entry(t).or_default().push(&class.id);
         }
     }
-    for (template, named) in by_template.into_iter().filter(|(_, n)| n.len() > 1) {
-        refused.push(Refusal::new(format!(
-            "the classes {} all name the template `{template}`, and each would own its one file",
-            ticked(&named)
-        )));
+    // The template is no row's id, so the line names the classes alone.
+    for (_, named) in by_template.into_iter().filter(|(_, n)| n.len() > 1) {
+        let line = Shown::line().said(Said::THE_CLASSES);
+        refused.push(Refusal::shown(
+            &named::ids(line, rows, Named::Class, named, Said::NONE)
+                .said(Said::ALL_NAME_ONE_TEMPLATE),
+        ));
     }
     refused
 }
@@ -158,23 +176,22 @@ fn classes(rows: &Rows) -> Vec<Refusal> {
 /// The handle of the entry a seat's identity answers to, through `resolve`:
 /// none for a seat with no identity, refused where no entry answers it and
 /// where the entry is the king's, since a session is an agent.
-fn identity(ws: &Workspace, seat: &SeatRow) -> Result<Option<String>, Refusal> {
+fn identity(rows: &Rows, ws: &Workspace, seat: &SeatRow) -> Result<Option<String>, Refusal> {
     let Some(name) = &seat.identity else {
         return Ok(None);
     };
+    // The identity is no row's id, so the line names the seat alone.
+    let the_seat = || named::the(Shown::line(), rows, Named::Seat, &seat.id);
     match resolve(ws, name) {
         None => {
-            Err(Refusal::new(format!(
-                "the seat `{}` works under `{name}`, and no entry of the catalogue answers it",
-                seat.id
-            )))
+            Err(Refusal::shown(
+                &the_seat().said(Said::WORKS_UNDER_AN_IDENTITY_NO_ENTRY_ANSWERS),
+            ))
         },
         Some(entry) if !is_agent(entry.role) => {
-            Err(Refusal::new(format!(
-                "the seat `{}` works under `{name}`, the king's, and a seat's identity is an \
-                 agent's",
-                seat.id
-            )))
+            Err(Refusal::shown(
+                &the_seat().said(Said::WORKS_UNDER_THE_KING_S_IDENTITY),
+            ))
         },
         Some(entry) => Ok(Some(entry.handle.clone())),
     }
@@ -189,17 +206,21 @@ fn one_seat(
     let answer = match &seat.agent {
         None => Vec::new(),
         Some(a) if !seat.classes.contains(a) => {
-            return Err(vec![Refusal::new(format!(
-                "the seat `{}` names `{a}` in `agent`, a class it does not hold",
-                seat.id
-            ))]);
+            return Err(vec![agent_line(
+                rows,
+                seat,
+                a,
+                Said::IN_AGENT_A_CLASS_IT_DOES_NOT_HOLD,
+            )]);
         },
         Some(a) => {
             let Some(template) = rows.classes.get(a).and_then(|c| c.agent.clone()) else {
-                return Err(vec![Refusal::new(format!(
-                    "the seat `{}` names `{a}` in `agent`, a class with no agent facet",
-                    seat.id
-                ))]);
+                return Err(vec![agent_line(
+                    rows,
+                    seat,
+                    a,
+                    Said::IN_AGENT_A_CLASS_WITH_NO_AGENT_FACET,
+                )]);
             };
             vec![Answer::<AgentFacet>::new(MainThread, template)]
         },
@@ -221,9 +242,15 @@ fn one_seat(
     .map_err(|refused| {
         refused
             .into_iter()
-            .map(|r| seat_line(&seat.id, r))
+            .map(|r| seat_line(rows, &seat.id, r))
             .collect()
     })
+}
+
+/// The line of a seat whose `agent` names `class` and is refused for `why`.
+fn agent_line(rows: &Rows, seat: &SeatRow, class: &str, why: Said) -> Refusal {
+    let line = named::the(Shown::line(), rows, Named::Seat, &seat.id).said(Said::NAMES);
+    Refusal::shown(&named::id(line, rows, Named::Class, class).said(why))
 }
 
 /// The seat `classes` compose to under `answer` and the seat's answers of
@@ -345,28 +372,24 @@ fn one_role(rows: &Rows, role: &RoleRow) -> Result<Option<ComposedSeat>, Refusal
             compose(rows, SeatOf::Formed(role.id.clone()), c, None, &[], &[])
                 .map(Some)
                 .map_err(|refused| {
-                    let at = refused.into_iter().find_map(role_at).unwrap_or_default();
-                    Refusal::new(format!(
-                        "the role `{}` forms a seat that clashes at {at}; a role has no answers, \
-                         so a mix that needs one is a seat",
-                        role.id,
-                    ))
+                    let mut line = named::the(Shown::line(), rows, Named::Role, &role.id)
+                        .said(Said::FORMS_A_SEAT_THAT_CLASHES_AT);
+                    for clash in refused {
+                        match role_at(line, rows, clash) {
+                            Ok(at) => {
+                                line = at;
+                                break;
+                            },
+                            Err(unchanged) => line = unchanged,
+                        }
+                    }
+                    Refusal::shown(
+                        &line
+                            .close(Mark::SEMICOLON)
+                            .said(Said::A_ROLE_HAS_NO_ANSWERS),
+                    )
                 })
         },
         RoleTarget::Seat(_) => Ok(None),
     }
-}
-
-/// Ids ticked and joined by commas, or `none`.
-fn listed<'a>(ids: impl Iterator<Item = &'a String>) -> String {
-    let ids: Vec<String> = ids.map(|i| format!("`{i}`")).collect();
-    if ids.is_empty() { "none".to_string() } else { ids.join(", ") }
-}
-
-fn ticked(names: &[&str]) -> String {
-    names
-        .iter()
-        .map(|n| format!("`{n}`"))
-        .collect::<Vec<_>>()
-        .join(" and ")
 }

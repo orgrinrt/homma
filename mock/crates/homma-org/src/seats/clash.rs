@@ -3,18 +3,19 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! Why a seat's classes do not compose, and the line the check prints for it:
-//! a clash a seat leaves open or a role's classes make, an answer to nothing,
-//! two answers at one key, and an answer whose value none of the clashing
-//! classes gives. A line names the seat and the key and prints no value as
-//! written: a text is printed as `text`, a number and a flag as themselves.
-
-use homma_api::composition::Family;
+//! Why a seat's classes do not compose, and the line the check prints for it
+//! through the printer: a clash a seat leaves open or a role's classes make, an
+//! answer to nothing, two answers at one key, and an answer whose value none of
+//! the clashing classes gives. A line names the seat, the role, each class and
+//! the key by the id of the row each answers, and prints no value as written: a
+//! text is printed as `text`, a number and a flag as themselves.
 
 use super::check::Refusal;
 use super::compose::KeyedRefusal;
-use super::families::{AgentFacet, MainThread};
-use crate::surface_keys::SurfaceValue;
+use super::families::MainThread;
+use super::named::{self, Named};
+use super::rows::Rows;
+use crate::surface_keys::{Mark, Said, Shown, SurfaceValue, Word};
 
 /// Why a seat's classes do not compose: a refusal of the agent facet or of a
 /// surface value.
@@ -23,124 +24,140 @@ pub(super) enum Clash {
     Value(KeyedRefusal<String, SurfaceValue>),
 }
 
+/// `line` with the agent facet of the main thread.
+fn facet(line: Shown) -> Shown {
+    line.said(Said::THE)
+        .said(Said::AGENT_FACET)
+        .said(Said::OF_THE_MAIN_THREAD)
+}
+
 /// The line the seat `seat` is refused with for `clash`.
-pub(super) fn seat_line(seat: &str, clash: Clash) -> Refusal {
-    let facet = AgentFacet::NAME;
-    Refusal::new(match clash {
+pub(super) fn seat_line(rows: &Rows, seat: &str, clash: Clash) -> Refusal {
+    let line = named::the(Shown::line(), rows, Named::Seat, seat);
+    Refusal::shown(&match clash {
         Clash::Agent(KeyedRefusal::Clash {
             gifts,
             ..
         }) => {
-            format!(
-                "the seat `{seat}` clashes at the {facet} of the main thread: {}; its row answers \
-                 it in `agent`",
-                shown(&gifts)
+            gifts_text(
+                facet(line.said(Said::CLASHES_AT)).close(Mark::COLON),
+                rows,
+                &gifts,
             )
+            .close(Mark::SEMICOLON)
+            .said(Said::ITS_ROW_ANSWERS_IT)
+            .said(Said::IN_AGENT)
         },
         Clash::Agent(KeyedRefusal::AnswerToNothing {
             ..
         }) => {
-            format!(
-                "the seat `{seat}` answers the {facet} of the main thread in `agent` where its \
-                 classes do not clash, an answer to nothing"
-            )
+            facet(line.said(Said::ANSWERS))
+                .said(Said::IN_AGENT)
+                .said(Said::WHERE_ITS_CLASSES_DO_NOT_CLASH)
         },
         Clash::Agent(KeyedRefusal::TwoAnswers {
             ..
         }) => {
-            format!(
-                "the seat `{seat}` gives two answers at the {facet} of the main thread, and taking \
-                 either would decide which in silence"
-            )
+            facet(line.said(Said::GIVES_TWO_ANSWERS_AT))
+                .close(Mark::COMMA)
+                .said(Said::AND_TAKING_EITHER_DECIDES_IN_SILENCE)
         },
         Clash::Agent(KeyedRefusal::AnswerNoClassGives {
             ..
         }) => {
-            format!(
-                "the seat `{seat}` answers the {facet} of the main thread in `agent` with a value \
-                 none of its clashing classes gives, and an answer only chooses among them"
-            )
+            facet(line.said(Said::ANSWERS))
+                .said(Said::IN_AGENT)
+                .said(Said::WITH_A_VALUE_NONE_OF_ITS_CLASHING_CLASSES_GIVES)
         },
         Clash::Value(KeyedRefusal::Clash {
             key,
             gifts,
         }) => {
-            format!(
-                "the seat `{seat}` clashes at the surface key `{key}`: {}; its row answers it in \
-                 `answers`",
-                shown_values(&gifts)
-            )
+            let at = named::the(line.said(Said::CLASHES_AT), rows, Named::Key, &key);
+            gifts_values(at.close(Mark::COLON), rows, &gifts)
+                .close(Mark::SEMICOLON)
+                .said(Said::ITS_ROW_ANSWERS_IT)
+                .said(Said::IN_ANSWERS)
         },
         Clash::Value(KeyedRefusal::AnswerToNothing {
             key,
         }) => {
-            format!(
-                "the seat `{seat}` answers the surface key `{key}` in `answers` where its classes \
-                 do not clash, an answer to nothing"
-            )
+            named::the(line.said(Said::ANSWERS), rows, Named::Key, &key)
+                .said(Said::IN_ANSWERS)
+                .said(Said::WHERE_ITS_CLASSES_DO_NOT_CLASH)
         },
         Clash::Value(KeyedRefusal::TwoAnswers {
             key,
         }) => {
-            format!(
-                "the seat `{seat}` gives two answers at the surface key `{key}` in `answers`, and \
-                 taking either would decide which in silence"
+            named::the(
+                line.said(Said::GIVES_TWO_ANSWERS_AT),
+                rows,
+                Named::Key,
+                &key,
             )
+            .said(Said::IN_ANSWERS)
+            .close(Mark::COMMA)
+            .said(Said::AND_TAKING_EITHER_DECIDES_IN_SILENCE)
         },
         Clash::Value(KeyedRefusal::AnswerNoClassGives {
             key,
         }) => {
-            format!(
-                "the seat `{seat}` answers the surface key `{key}` in `answers` with a value none \
-                 of its clashing classes gives, and an answer only chooses among them"
-            )
+            named::the(line.said(Said::ANSWERS), rows, Named::Key, &key)
+                .said(Said::IN_ANSWERS)
+                .said(Said::WITH_A_VALUE_NONE_OF_ITS_CLASHING_CLASSES_GIVES)
         },
     })
 }
 
-/// Where a role's classes clash, for its line; nothing for a refusal of an
+/// `line` with where a role's classes clash; nothing for a refusal of an
 /// answer, which a role, having none, never meets.
-pub(super) fn role_at(clash: Clash) -> Option<String> {
+pub(super) fn role_at(line: Shown, rows: &Rows, clash: Clash) -> Result<Shown, Shown> {
     match clash {
         Clash::Agent(KeyedRefusal::Clash {
             gifts,
             ..
-        }) => {
-            Some(format!(
-                "the {} of the main thread: {}",
-                AgentFacet::NAME,
-                shown(&gifts)
-            ))
-        },
+        }) => Ok(gifts_text(facet(line).close(Mark::COLON), rows, &gifts)),
         Clash::Value(KeyedRefusal::Clash {
             key,
             gifts,
-        }) => Some(format!("the surface key `{key}`: {}", shown_values(&gifts))),
-        Clash::Agent(_) | Clash::Value(_) => None,
+        }) => {
+            let at = named::the(line, rows, Named::Key, &key).close(Mark::COLON);
+            Ok(gifts_values(at, rows, &gifts))
+        },
+        Clash::Agent(_) | Clash::Value(_) => Err(line),
     }
 }
 
-/// What each class of a clash gives, a text printed as `text`.
-fn shown(gifts: &[(String, String)]) -> String {
-    gifts
-        .iter()
-        .map(|(c, _)| format!("`{c}` gives text"))
-        .collect::<Vec<_>>()
-        .join(", ")
+/// `line` with what each class of a clash gives, a text printed as `text`.
+fn gifts_text(line: Shown, rows: &Rows, gifts: &[(String, String)]) -> Shown {
+    let mut line = line;
+    for (i, (c, _)) in gifts.iter().enumerate() {
+        if i > 0 {
+            line = line.close(Mark::COMMA);
+        }
+        line = named::id(line, rows, Named::Class, c)
+            .said(Said::GIVES)
+            .word(Word::Text);
+    }
+    line
 }
 
-/// What each class of a clash of a surface value gives: a number or a flag
-/// printed, any other value by the word of its field.
-fn shown_values(gifts: &[(String, SurfaceValue)]) -> String {
-    gifts
-        .iter()
-        .map(|(c, v)| {
-            match v {
-                SurfaceValue::Number(n) => format!("`{c}` gives number {n}"),
-                SurfaceValue::Flag(b) => format!("`{c}` gives flag {b}"),
-                other => format!("`{c}` gives {}", other.field()),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
+/// `line` with what each class of a clash of a surface value gives: a number
+/// or a flag printed, any other value by the word of its field.
+fn gifts_values(line: Shown, rows: &Rows, gifts: &[(String, SurfaceValue)]) -> Shown {
+    let mut line = line;
+    for (i, (c, v)) in gifts.iter().enumerate() {
+        if i > 0 {
+            line = line.close(Mark::COMMA);
+        }
+        line = named::id(line, rows, Named::Class, c)
+            .said(Said::GIVES)
+            .said(Said::field(v));
+        line = match v {
+            SurfaceValue::Number(n) => line.number(*n),
+            SurfaceValue::Flag(b) => line.flag(*b),
+            _ => line,
+        };
+    }
+    line
 }

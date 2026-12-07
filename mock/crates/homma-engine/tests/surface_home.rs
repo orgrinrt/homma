@@ -162,6 +162,122 @@ fn two_seats_formed_of_two_roles_are_two_seats_to_the_home() {
     assert_eq!(said.matches(MOVED).count(), 1, "{said}");
 }
 
+/// `homma surface write` over the clone at `root`, started and left running.
+fn write_started(root: &Path, home: &Path) -> std::process::Child {
+    let mut cmd = std::process::Command::new(assert_cmd::cargo::cargo_bin("homma-engine"));
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(["surface", "write"])
+        .env("CLAUDE_CONFIG_DIR", home)
+        .env("FIXTURE_REGION", "north")
+        .env("FIXTURE_TOKEN", "x")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    for name in VARIABLES {
+        if name != "FIXTURE_REGION" && name != "FIXTURE_TOKEN" {
+            cmd.env_remove(name);
+        }
+    }
+    cmd.spawn().unwrap()
+}
+
+#[test]
+fn a_write_between_another_write_s_two_places_leaves_the_home_named_for_the_last_write_of_it() {
+    let home = tempfile::tempdir().unwrap();
+    let first = present();
+    let second = reader();
+    // The first clone's local file's directory held, so its write stops
+    // once it has written the user settings and before its second place.
+    let claude = first.path().join(".claude");
+    std::fs::create_dir_all(&claude).unwrap();
+    let held = std::fs::File::open(&claude).unwrap();
+    held.lock().unwrap();
+    let mut writing = write_started(first.path(), home.path());
+    while !home.path().join("settings.json").is_file()
+        || !holds(&user(home.path()), BUILDER_ONLY[0])
+    {
+        assert!(
+            writing.try_wait().unwrap().is_none(),
+            "the first write ended before it wrote the user settings"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    // The second clone's write of the user settings lands after the first's.
+    let said = start(second.path(), home.path());
+    assert!(!said.contains(MOVED), "{said}");
+    held.unlock().unwrap();
+    drop(held);
+    let out = writing.wait_with_output().unwrap();
+    assert!(out.status.success(), "{}", text(&out));
+    // The user settings are the second seat's, the last write of them, and
+    // the home's record names it: the first clone's next verb says so, and
+    // the second's says nothing.
+    for path in BUILDER_ONLY {
+        assert!(!holds(&user(home.path()), path), "{path:?}");
+    }
+    assert_eq!(moved(first.path(), home.path()), 1);
+    assert_eq!(moved(second.path(), home.path()), 0);
+}
+
+/// `homma surface put <id>` over the clone at `root`, with `value` on
+/// standard input, the host's config directory `home`.
+fn put_over(root: &Path, home: &Path, id: &str, value: &str) -> std::process::Output {
+    bin()
+        .arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(["surface", "put", id])
+        .env("CLAUDE_CONFIG_DIR", home)
+        .write_stdin(value)
+        .output()
+        .unwrap()
+}
+
+/// How many times `homma surface check` over the clone at `root` prints the
+/// home's line.
+fn moved(root: &Path, home: &Path) -> usize {
+    let out = over(root, home, &["check"]);
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .matches(MOVED)
+        .count()
+}
+
+#[test]
+fn a_put_on_another_seat_s_home_writes_it_and_leaves_the_home_named_and_a_write_takes_it_back() {
+    let home = tempfile::tempdir().unwrap();
+    let first = present();
+    put(
+        first.path(),
+        "registry/produced.toml",
+        "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform = \
+         \"variable\"\nproduced = true\nmiss = \"report\"\n",
+    );
+    run_git(first.path(), &["add", "registry"]);
+    run_git(first.path(), &["commit", "-qm", "a produced row"]);
+    let out = seat(first.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let second = reader();
+    start(first.path(), home.path());
+    start(second.path(), home.path());
+
+    let out = put_over(first.path(), home.path(), "threshold", "4321");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(text(&out).matches(MOVED).count(), 1, "{}", text(&out));
+    assert_eq!(user(home.path())["env"]["FIXTURE_THRESHOLD"], "4321");
+    // The home's record still names the second clone and its seat.
+    assert_eq!(moved(first.path(), home.path()), 1);
+    assert_eq!(moved(second.path(), home.path()), 0);
+    for path in BUILDER_ONLY {
+        assert!(!holds(&user(home.path()), path), "{path:?}");
+    }
+
+    let out = over(first.path(), home.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains(MOVED), "{}", text(&out));
+    assert_eq!(moved(first.path(), home.path()), 0);
+    assert_eq!(moved(second.path(), home.path()), 1);
+}
+
 /// The verbs that are a clone's next verb after a start: each prints the
 /// home's line, on whichever stream it prints. `put` is asked of a row that is
 /// not produced, so it writes nothing and the home stays the other seat's.
