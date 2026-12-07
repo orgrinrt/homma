@@ -26,7 +26,7 @@ use std::path::Path;
 /// own file, so a machine that sets the path globally reads as wired, which it
 /// is.
 pub fn hooks_path_at(dir: &Path) -> Option<String> {
-    let repo = gix::open(dir).ok()?;
+    let repo = super::gix_impl::open_named(dir).ok()?;
     let value = repo.config_snapshot().string("core.hooksPath")?;
     let text = value.to_string();
     if text.is_empty() { None } else { Some(text) }

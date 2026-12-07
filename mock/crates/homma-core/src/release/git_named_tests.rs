@@ -106,6 +106,9 @@ fn a_read_through_the_git_library_answers_for_the_repository_named() {
     git(ours.path(), &["config", "core.hooksPath", "ours-hooks"]).unwrap();
     git(other.path(), &["config", "core.hooksPath", "other-hooks"]).unwrap();
     git(ours.path(), &["checkout", "-q", "-b", "ours-branch"]).unwrap();
+    // A commit only the other repository's objects hold: found only through
+    // an object directory a variable names.
+    let theirs = gix::ObjectId::from_hex(head(other.path()).unwrap().as_bytes()).unwrap();
     let read = |p: &Path| {
         let opened = GixRepo::open(p).unwrap();
         let branches: Vec<(String, String)> = opened
@@ -115,15 +118,21 @@ fn a_read_through_the_git_library_answers_for_the_repository_named() {
             .map(|b| (b.name, b.head_commit))
             .collect();
         let status = opened.status().unwrap();
+        let found = opened.handle().try_find_object(theirs).unwrap().is_some();
         (
             hooks_path_at(p),
             opened.current_branch().unwrap(),
             branches,
             status.is_clean,
             status.worktree_changes,
+            found,
         )
     };
     let before = read(ours.path());
+    assert!(
+        !before.5,
+        "the other repository's commit is no object of ours"
+    );
     assert_eq!(before.0.as_deref(), Some("ours-hooks"));
     assert_eq!(before.1.as_deref(), Some("ours-branch"));
     // SAFETY: this test's own process, and the test has started no thread.
