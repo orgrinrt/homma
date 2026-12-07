@@ -122,12 +122,11 @@ fn a_class_dispatching_a_class_with_no_facet_is_refused() {
 }
 
 #[test]
-fn two_classes_naming_one_template_are_refused() {
-    one_line(include_str!("../fixtures/seats/one_template.toml"), &[
-        "`lead`",
-        "`twin`",
-        "`leading`",
-    ]);
+fn two_classes_naming_one_template_are_refused_by_their_ids_and_the_template_is_not_printed() {
+    let rows = include_str!("../fixtures/seats/one_template.toml");
+    one_line(rows, &["`lead`", "`twin`", "template"]);
+    let refused = checked(rows).expect_err("refused");
+    assert!(!refused[0].contains("leading"), "{refused:?}");
 }
 
 #[test]
@@ -234,13 +233,20 @@ fn an_identity_answers_to_an_agent_s_entry_by_handle_or_alias_and_never_the_king
     assert!(
         refused
             .iter()
-            .any(|l| l.contains("`unknown`") && l.contains("`nobody`") && l.contains("no entry")),
+            .any(|l| l.contains("`unknown`") && l.contains("no entry")),
         "{refused:?}"
     );
     assert!(
         refused
             .iter()
-            .any(|l| l.contains("`crowned`") && l.contains("`oz`") && l.contains("king")),
+            .any(|l| l.contains("`crowned`") && l.contains("king")),
+        "{refused:?}"
+    );
+    // The identity a seat names is no row's id, so no line prints it.
+    assert!(
+        !refused
+            .iter()
+            .any(|l| l.contains("nobody") || l.contains("`oz`")),
         "{refused:?}"
     );
     assert!(

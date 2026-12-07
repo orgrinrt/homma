@@ -195,7 +195,7 @@ fn the_variable_over_the_key_prints_both_and_takes_the_variable_s() {
 }
 
 #[test]
-fn a_variable_that_is_not_valid_unicode_is_refused_naming_it_and_not_read_as_unset() {
+fn a_variable_that_is_not_valid_unicode_is_refused_naming_it_by_its_key_and_not_read_as_unset() {
     use std::os::unix::ffi::OsStrExt;
     let d = content(Some("coordinator"));
     let out = support::bin()
@@ -205,7 +205,8 @@ fn a_variable_that_is_not_valid_unicode_is_refused_naming_it_and_not_read_as_uns
         .env(VAR, std::ffi::OsStr::from_bytes(b"re\xffview"))
         .output()
         .unwrap();
-    one_line(&out, &[VAR, "not valid unicode"]);
+    one_line(&out, &["`[session] role_var`", "not valid unicode"]);
+    assert!(!text(&out).contains(VAR), "{}", text(&out));
     assert!(record(d.path()).is_none());
 }
 
@@ -255,11 +256,15 @@ fn binds_at_once_each_write_a_whole_record() {
 }
 
 #[test]
-fn a_set_and_empty_variable_is_refused_naming_it() {
+fn a_set_and_empty_variable_is_refused_naming_it_by_its_key() {
     let d = content(Some("coordinator"));
     let out = seat(d.path(), Some(""), &["bind"]);
     assert!(!out.status.success());
-    assert!(text(&out).contains(VAR), "{}", text(&out));
+    assert!(
+        text(&out).contains("`[session] role_var`") && !text(&out).contains(VAR),
+        "{}",
+        text(&out)
+    );
     assert!(record(d.path()).is_none());
 }
 
@@ -458,14 +463,14 @@ fn a_record_whose_composed_seat_is_not_of_its_shape_is_refused_by_name() {
 }
 
 #[test]
-fn a_role_option_that_is_no_role_name_is_refused_before_anything_is_read() {
+fn a_role_option_that_is_no_role_name_answers_no_row_and_is_not_printed() {
     let d = content(None);
     let out = seat(d.path(), None, &["bind", "--role", "Review"]);
-    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let said = text(&out);
     assert!(
-        text(&out).contains("`Review` is no role name"),
-        "{}",
-        text(&out)
+        said.contains("the role given answers no row") && !said.contains("Review"),
+        "{said}"
     );
     assert!(record(d.path()).is_none());
 }
