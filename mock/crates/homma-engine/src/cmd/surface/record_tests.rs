@@ -53,6 +53,50 @@ fn a_key_homma_set_that_the_set_no_longer_gives_is_stale_and_then_taken_away() {
 }
 
 #[test]
+fn a_write_cut_before_its_record_leaves_no_key_it_set_unrecorded() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = writer(dir.path());
+    let file = dir.path().join("config/settings.json");
+    let record = dir.path().join("config/homma/written.toml");
+    let first = laid(&['a']);
+    w.write(Reachable::UserSettings, owned(first.clone()))
+        .unwrap();
+    // The record's replacing write cannot land: the name of its new file is
+    // taken by a directory that is not empty.
+    let blocked = dir.path().join("config/homma/written.toml.homma-new");
+    std::fs::create_dir_all(blocked.join("in-the-way")).unwrap();
+    let mut both = first;
+    both.extend(laid(&['b']));
+    assert!(
+        w.write(Reachable::UserSettings, owned(both.clone()))
+            .is_err()
+    );
+    let held = read(&file);
+    let recorded: toml::Table = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    let recorded: Vec<Vec<String>> = recorded["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| {
+            k.as_array()
+                .unwrap()
+                .iter()
+                .map(|l| l.as_str().unwrap().to_string())
+                .collect()
+        })
+        .collect();
+    for l in &both {
+        if held.get(&l.path()[0]).is_some() {
+            assert!(
+                recorded.contains(&l.path().to_vec()),
+                "{:?} is set and not recorded",
+                l.path()
+            );
+        }
+    }
+}
+
+#[test]
 fn a_key_no_write_of_homma_s_set_is_never_taken_away_or_stale() {
     let dir = tempfile::tempdir().unwrap();
     let w = writer(dir.path());
