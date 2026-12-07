@@ -72,6 +72,21 @@ fn a_line_of_a_list_file_is_listed_by_each_seat_it_reaches_and_refused_without_t
 }
 
 #[test]
+fn a_deny_item_of_a_list_file_is_listed_by_each_seat_it_reaches_and_refused_without_the_list() {
+    held(
+        |root| {
+            edit(
+                root,
+                "lists/base.json",
+                "\"deny\": [\"Write(/etc/**)\"]",
+                "\"deny\": [\"Write(/etc/**)\", \"Write(/usr/**)\"]",
+            );
+        },
+        &[seat_line("builder_seat")],
+    );
+}
+
+#[test]
 fn a_class_s_lists_changed_are_listed_and_refused_without_the_list() {
     held(
         |root| {
