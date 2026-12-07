@@ -15,7 +15,7 @@
       "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
         "secs": 10.8,
         "passed": true,
-        "passed_at": "14168eb52f6ef46a9c0ff1b4cb6910b2e206202f06ccae391c7f127c92302795"
+        "passed_at": "cb39cff05765bca606a8cbb82d30918e990b85bce59df61c4321b2814a83aa68"
       }
     }
   },

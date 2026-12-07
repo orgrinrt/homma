@@ -23,8 +23,10 @@ use super::ops::{Branch, MirrorOpts, Remote, RepoOps, Status, TrackingStatus};
 /// The repository at `dir`, opened by its directory alone: the library reads
 /// no variable of git's, so the repository, index, object directories and
 /// configuration a hook's variables name reach no read made through it. A
-/// variable of git's that names a configuration file, the global one or the
-/// system one, is no more read than any other, so where one is set the
+/// variable naming a file to read in place of the global or the system
+/// configuration, `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`, is no more read
+/// than any other: the global file read is the home's, and the file the
+/// variable names is read in neither place, so where one is set the
 /// configuration read here is not the one git reads.
 pub(crate) fn open_named(dir: &Path) -> Result<gix::Repository, Box<gix::open::Error>> {
     use gix::open::permissions::{Attributes, Config, Environment};

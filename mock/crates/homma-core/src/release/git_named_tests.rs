@@ -141,6 +141,46 @@ fn a_read_through_the_git_library_answers_for_the_repository_named() {
 }
 
 #[test]
+fn a_read_through_the_git_library_reads_the_home_s_global_file_and_no_file_a_variable_names() {
+    let Some(own) = own_process() else {
+        return;
+    };
+    let ours = repo();
+    let home = tempfile::tempdir().unwrap();
+    let named = tempfile::tempdir().unwrap();
+    std::fs::write(home.path().join(".gitconfig"), "[probe]\n\tglobal = home\n").unwrap();
+    let global = named.path().join("global");
+    let system = named.path().join("system");
+    std::fs::write(&global, "[probe]\n\tglobal = variable\n\tnamed = global\n").unwrap();
+    std::fs::write(&system, "[probe]\n\tsystem = variable\n").unwrap();
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe {
+        own.set_var("HOME", home.path());
+        own.set_var("XDG_CONFIG_HOME", home.path().join("xdg"));
+        own.set_var("GIT_CONFIG_GLOBAL", &global);
+        own.set_var("GIT_CONFIG_SYSTEM", &system);
+    }
+    let library = crate::repo::gix_impl::open_named(ours.path()).unwrap();
+    let read = |key: &str| library.config_snapshot().string(key).map(|v| v.to_string());
+    assert_eq!(read("probe.global").as_deref(), Some("home"));
+    assert_eq!(read("probe.named"), None);
+    assert_eq!(read("probe.system"), None);
+    // The control: git itself reads both files the variables name, in place
+    // of the home's.
+    let by_git = |key: &str| {
+        let out = std::process::Command::new("git")
+            .args(["config", "--get", key])
+            .current_dir(ours.path())
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
+    };
+    assert_eq!(by_git("probe.global"), "variable");
+    assert_eq!(by_git("probe.named"), "global");
+    assert_eq!(by_git("probe.system"), "variable");
+}
+
+#[test]
 fn the_hooks_directory_and_path_are_read_from_the_repository_named() {
     let Some(own) = own_process() else {
         return;
