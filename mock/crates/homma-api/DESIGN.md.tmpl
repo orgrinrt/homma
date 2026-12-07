@@ -263,14 +263,16 @@ holds held by a compile-fail test that pins its error beside a control that
 builds.
 
 - The places the generator reaches and the places a person writes are two types,
-  and the place writer takes only the first: a person's place handed to it fails
-  with E0308. The shared settings file a clone tracks is a third type, no place
-  of a surface key, which the writer takes for the regen's sweep alone and sets
-  nothing in; handed where a place the generator reaches is taken, it fails
-  with E0308.
+  and the place writer never takes the second: a person's place handed to it
+  fails with E0308. The shared settings file a clone tracks is a third type, no
+  place of a surface key, which the writer takes for the regen's sweep alone and
+  sets nothing in; handed where a place the generator reaches is taken, it fails
+  with E0308. So the writer takes a place the generator reaches or the shared
+  file, and nothing else.
 - A key the writer may write is a `Writable`, built only by the guard, which
   answers by route: a row's key that lies under no entry, a guarded list's key
-  that lies under a setting entry, and a user hook registration. The route is a
+  that lies under a setting entry, a user hook registration, and a wrapper's
+  registration, the regen's into the local file. The route is a
   type parameter of `Writable`, so a key of one route handed where another's is
   taken fails with E0308. One built
   by hand fails with E0451, its field private. It has no `Default`, no

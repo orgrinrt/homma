@@ -2169,10 +2169,10 @@ are closed: a start composes only from the checked-out head and refuses a row or
 list file that differs from it; an untracked layer of the manifest carries no
 hook row of the user place, no `[surface] lists` and no declaration of homma's
 kinds. A row committed after a start is a change with a commit, listed and
-blessed there, and it reaches no place before a new start, since every verb
-lays the rows the binding record holds. Said, and not closed: a session started
-again
-under another role runs on that role's seat, which is steering; a session with
+blessed there, and it reaches no place before a new start, since a verb that
+writes or checks a place for the bound seat lays the rows the binding record
+holds. Said, and not closed: a session started again under another role runs
+on that role's seat, which is steering; a session with
 no binding, started where no role is set or after a refused bind, runs on what
 the last seat's write left in its places, its allow lines, deny lines and user
 hook registrations among them, until a start binds a seat and writes, as the
@@ -2194,24 +2194,25 @@ program put there is a drift at the start's check. The project's local settings
 are not written for permissions: what the person allowed at a clone stays there.
 
 The allow lines made for verbs are blessed once, as a rule, and each change they
-make is listed. A verb row of the configuration is a command a tool's descriptor
-defines, one `[[tool.commands]]` table of a `tools/<name>/tool.toml` the content
-repository tracks, read at the head a start composes from, as the section on
-the workspace's tools reads it. Its line is the command line by which homma runs
-that verb, `homma <tool> <verb>` for a promoted tool and `homma tools run <tool>
-<verb>` for any other, with any arguments after it, spelled as the host spells a
-command allowed with its arguments. The lines are a set family given alike to
-every seat, as what lies under every seat, so every seat gets a line for each
-verb row; the law takes away from them the items a class denies and writes those
-denied, so a deny wins. `changes` reads the verb rows at both commits, and a verb
-row added, taken out or renamed is listed by each line it adds or takes out for
-each seat, and refused without the list and the blessing's words, as every route
-of what a seat is allowed is. Nothing that is no verb row of the configuration
-gets a generated line: any other allow line comes from a guarded list, a change
-blessed by hand in its commit. Open, each a call: whether homma's own built-in
-verbs are verbs of the configuration, until then not generated; and whether a
-seat gets the lines of every verb or only of the tools its classes offer once
-that family lands, until then every verb.
+make is listed. A verb row of the configuration is a row of the tool kind: one
+verb of homma, named by its domain, with what it stands in for, whether it is
+host wide or the workspace's, and its caps and thresholds as values; homma's own
+verbs are the host wide ones. The kind is owed to the work that lands it, as the
+other kinds a class gives are, and its rows lie in the registry's place and join
+every check of homma's kinds when the kind joins homma's layer. A seat comes by
+a line as it comes by everything, through its classes: the tools offered is a
+set family given by class, and a seat gets the allow line of each verb its
+classes offer, less the ones a class denies, which are written denied, so a
+deny wins; a content repository that wants every seat to have a verb gives it
+through a class every seat holds. A line is the command line by which homma runs
+the verb the row names, with any arguments after it, spelled as the host spells
+a command allowed with its arguments. `changes` reads the tool rows at both
+commits, and a row added, taken out or changed is listed by each line it adds or
+takes out for each seat it reaches, and refused without the list and the
+blessing's words, as every route of what a seat is allowed is. Nothing that is
+no tool row gets a generated line: any other allow line comes from a guarded
+list, a change blessed by hand in its commit. Until the tool kind lands, no
+allow line is generated for any verb.
 
 ### What is printable
 
@@ -2298,7 +2299,10 @@ places through it, and `agent regen` writes its registrations into the local
 file through it, and the regen's sweep of the shared `.claude/settings.json`,
 which sets nothing there, is a run of it too. A run of it takes an exclusive
 lock on the place's directory, so two writers wait and neither loses the other's
-keys, and no file of homma's is left beside a place; reads the file and
+keys, and no file of homma's is left beside a place, each run holding the lock
+for itself alone, so the regen's two runs, the local file's and the shared
+file's, take it in turn and nothing is atomic across them, the order of the
+section on the agent hooks keeping a failure between them safe; reads the file and
 refuses one that is not a JSON object by name, leaving it as it is; sets every
 key the call owns and leaves every other key as it was, the host's own writes
 among them; and writes only where the result differs, by the replacing write of
@@ -2311,16 +2315,18 @@ only a place the generator reaches or the shared file, each a type no other
 code builds; the shared file is a type of its own, which the writer only sweeps,
 and a person's place is still none it takes. The guard answers by route: a
 row's key passes where it lies under no entry, a guarded list's key where it
-lies under a setting entry, and a user hook registration lies under `hooks`;
-each is a writable key carrying its route in its type, so a key of one route is
-not handed where another's is taken. What a run is handed is one set of
+lies under a setting entry, a user hook registration lies under `hooks`, and so
+does a wrapper's registration, the regen's into the local file; each is a
+writable key carrying its route in its type, so a key of one route is not
+handed where another's is taken. What a run is handed is one set of
 `homma-org`'s, what a place is given, which only the layout, the guard, the read
-of a hook row and the regen's gathering of the members' registrations build,
-the last for the local file and, setting nothing, for the shared file's sweep;
-the writer takes that set and nothing else. A list key or a registration read
-back from the binding record goes through the guard again where the record is
-read, so a hand edit of the
-record reaches the writer only as the guard passes it.
+of a hook row and the read of the members' registrations and of the wrappers
+homma wrote build, all of them `homma-org`'s, the last for the local file and,
+setting nothing, for the shared file's sweep; the engine writes the wrappers and
+runs the regen, and the writer takes that set and nothing else. A list key or a
+registration read back from the binding record goes through the guard again
+where the record is read, so a hand edit of the record reaches the writer only
+as the guard passes it.
 
 The lock binds homma's writers only. Until the switch the setup script, the
 present writer, the overlay's applier and the host write the user settings
@@ -2331,14 +2337,15 @@ written first and the project's local file second, each replaced whole and
 alone, so a crash between them leaves the first new and the second old, and a
 run again converges.
 
-The place writer records, per place, the keys its last write set, each by its
-levels, and the registrations of the user settings it set, each by its event,
-its matcher and its command; the record is `homma-org`'s, read and written
-there, and the writer calls it. A record lies beside what it describes: what
-was written to the user settings is recorded in the home, `homma/written.toml`
-under the host's config directory;
-what was written to a clone's local settings is recorded under that clone's
-common git directory. Neither is tracked. A write takes away every key the
+The place writer records, per place, the keys the last `write` set and those
+each `put` after it set, each by its levels, and the registrations of the user
+settings they set, each by its event, its matcher and its command, so a `put`
+leaves in the record what the next `write` may have to take away; the record is
+`homma-org`'s, read and written there, and the writer calls it. A record lies
+beside what it describes: what was written to the user settings is recorded in
+the home, `homma/written.toml` under the host's config directory; what was
+written to a clone's local settings is recorded under that clone's common git
+directory. Neither is tracked. A write takes away every key the
 record holds that no row gives the seat now, a row removed, a class taken off, a
 value given only by a class no longer held, sets what the rows give, and records
 the new set; `check` names such a key `stale` until then, by the levels the
@@ -2512,11 +2519,12 @@ Each runs over every member of its family, never a chosen few:
   and `git status` of the clone clean; a person's user registration the record
   does not hold is never taken away; a setting under `env` and a list key named
   like a guarded variable are refused.
-- The allow lines made for verbs: every seat gets a line for each verb row of
-  the tools' descriptors, spelled for a promoted tool and for any other; a line
-  a class denies is written denied; a verb row added, taken out or renamed is
-  listed by each line for each seat and refused without the list or the words;
-  no line is generated for anything that is no verb row.
+- The allow lines made for verbs, once the tool kind lands: a seat gets the line
+  of each verb its classes offer, host wide and the workspace's, and none of a
+  verb no class of it offers; a line a class denies is written denied; a tool
+  row added, taken out or changed is listed by each line for each seat it
+  reaches and refused without the list or the words; no line is generated for
+  anything that is no tool row, and none before the kind lands.
 
 ## A nudge
 
