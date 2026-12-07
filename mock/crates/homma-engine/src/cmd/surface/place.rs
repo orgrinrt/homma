@@ -30,10 +30,10 @@ use homma_org::surface_keys::{
     Put,
     SharedSweep,
     SurfaceValue,
+    Update,
     WriteRecord,
     WrittenBy,
     register,
-    registrations_of,
 };
 use serde_json::{Map, Value};
 
@@ -78,12 +78,12 @@ impl Place {
         })
     }
 
-    /// The write record, an empty one where there is none.
+    /// The write record, an empty one where its file is not there.
     fn written(&self) -> Result<WriteRecord> {
-        match &self.record {
-            Some((_, record)) => WriteRecord::read(record).map_err(|line| anyhow!("{line}")),
-            None => Ok(WriteRecord::default()),
-        }
+        let Some((_, record)) = &self.record else {
+            return Err(anyhow!("{} has no directory to record it in", self.file));
+        };
+        WriteRecord::read(record).map_err(|line| anyhow!("{line}"))
     }
 
     /// Write `record` as the write record, where it differs.
@@ -107,24 +107,10 @@ impl Place {
         let mut new = old.clone();
         // The regen's registrations are the clone's and homma's by the mark
         // of the file they name, so its run leaves the record as it is.
-        let record = if set.records() { self.written()? } else { WriteRecord::default() };
-        let keys = given(&set);
-        let registrations = set.hooks().map(registrations_of).unwrap_or_default();
-        let (keys, registrations) = if set.whole() {
-            for gone in record.keys().difference(&keys) {
-                take_at(&mut new, gone);
-            }
-            (keys, registrations)
-        } else {
-            (
-                record.keys().union(&keys).cloned().collect(),
-                record
-                    .registrations()
-                    .union(&registrations)
-                    .cloned()
-                    .collect(),
-            )
-        };
+        let update = if set.records() { Some(self.written()?.update(&set)) } else { None };
+        for gone in update.iter().flat_map(Update::gone) {
+            take_at(&mut new, gone);
+        }
         for laid in set.laid() {
             match laid.put() {
                 Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
@@ -135,30 +121,26 @@ impl Place {
             set_at(&mut new, list.key().path().as_slice(), list.items().clone());
         }
         if let Some(given) = set.hooks() {
-            let held = if set.whole() { record.registrations().clone() } else { BTreeSet::new() };
-            register(&mut new, &held, given);
+            let none = BTreeSet::new();
+            register(
+                &mut new,
+                update.as_ref().map_or(&none, Update::taken),
+                given,
+            );
         }
         if let Some(wrappers) = set.wrappers() {
             wrappers.apply(&mut new);
         }
-        if !set.records() {
+        let Some(update) = update else {
             return self.replace(&old, new);
-        }
+        };
         // The record first holds what it held and what this write sets, then
         // the file is replaced, then the record is narrowed to the new set: a
         // write cut anywhere between leaves nothing it set unrecorded, and what
         // is recorded and not set is only taken away again by the next write.
-        let widened = record.holding(
-            record.keys().union(&keys).cloned().collect(),
-            record
-                .registrations()
-                .union(&registrations)
-                .cloned()
-                .collect(),
-        );
-        self.rewrite(&widened)?;
+        self.rewrite(update.widened())?;
         self.replace(&old, new)?;
-        self.rewrite(&record.holding(keys, registrations))
+        self.rewrite(update.narrowed())
     }
 
     /// The sweep of the shared file, a run of the writer like any other: under
@@ -199,20 +181,6 @@ impl Place {
             .write(&self.file, text)
             .with_context(|| format!("writing {}", self.file))
     }
-}
-
-/// The keys a set gives a place: every key it sets, a value or a list.
-fn given(set: &PlaceGiven) -> BTreeSet<Vec<String>> {
-    set.laid()
-        .iter()
-        .filter(|l| matches!(l.put(), Put::Set(_)))
-        .map(|l| l.path().to_vec())
-        .chain(
-            set.lists()
-                .iter()
-                .map(|l| l.key().path().as_slice().to_vec()),
-        )
-        .collect()
 }
 
 /// The writer of the two places the generator reaches, and of the shared
@@ -284,14 +252,7 @@ impl Writer {
     pub(crate) fn stale(&self, place: Reachable, set: &PlaceGiven) -> Result<Vec<KeyLevels>> {
         let at = self.place(place);
         let file = read(at.file.as_path())?;
-        let given = given(set);
-        let record = at.written()?;
-        Ok(record
-            .keys()
-            .iter()
-            .filter(|k| !given.contains(*k) && value_at(&file, k).is_some())
-            .filter_map(|k| record.levels(k))
-            .collect())
+        Ok(at.written()?.stale(set, |k| value_at(&file, k).is_some()))
     }
 
     /// The registrations the record of the user settings holds.

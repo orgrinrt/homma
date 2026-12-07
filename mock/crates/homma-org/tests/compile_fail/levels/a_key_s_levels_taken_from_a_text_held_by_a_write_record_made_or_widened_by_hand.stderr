@@ -1,0 +1,22 @@
+error[E0599]: no associated function or constant named `default` found for struct `WriteRecord` in the current scope
+  --> tests/compile_fail/levels/a_key_s_levels_taken_from_a_text_held_by_a_write_record_made_or_widened_by_hand.rs:12:29
+   |
+12 |     let made = WriteRecord::default();
+   |                             ^^^^^^^ associated function or constant not found in `WriteRecord`
+   |
+note: if you're trying to build a new `WriteRecord`, consider using `WriteRecord::read` which returns `Result<WriteRecord, String>`
+  --> src/surface_keys/record.rs
+   |
+   |     pub fn read(file: &ContainedPath) -> Result<Self, String> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0624]: method `holding` is private
+  --> tests/compile_fail/levels/a_key_s_levels_taken_from_a_text_held_by_a_write_record_made_or_widened_by_hand.rs:18:21
+   |
+18 |     let held = read.holding(
+   |                     ^^^^^^^ private method
+   |
+  ::: src/surface_keys/record.rs
+   |
+   |     fn holding(&self, keys: BTreeSet<Vec<String>>, registrations: BTreeSet<Registration>) -> Self {
+   |     --------------------------------------------------------------------------------------------- private method defined here

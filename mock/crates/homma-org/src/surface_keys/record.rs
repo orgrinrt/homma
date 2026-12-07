@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::committed::toml_at;
 use super::route::{Route, UserHook};
-use super::{KeyLevels, Writable};
+use super::{KeyLevels, PlaceGiven, Writable};
 
 /// A registration of the user settings, by its event, its matcher where it
 /// has one, and its command.
@@ -198,10 +198,50 @@ struct Written {
     by:            Option<WrittenBy>,
 }
 
-/// The write record of a place, as read from its file.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+/// The write record of a place, as read from its file. Only its read and the
+/// update a run of the place writer works out from it make one: it has no
+/// `Default`, no `Deserialize` and no `From` of anything.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WriteRecord {
     written: Written,
+}
+
+/// What one run of the place writer given a set does to the place's file and
+/// its record, worked out from the record as the run read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Update {
+    gone:     Vec<Vec<String>>,
+    taken:    BTreeSet<Registration>,
+    widened:  WriteRecord,
+    narrowed: WriteRecord,
+}
+
+impl Update {
+    /// The paths in the place's file the run takes away first: every key the
+    /// record holds that a whole set no longer gives, and none for a `put`.
+    pub fn gone(&self) -> &[Vec<String>] {
+        &self.gone
+    }
+
+    /// The registrations the run takes away before it adds what it is
+    /// given: every one the record holds for a whole set, and none for a
+    /// `put`.
+    pub const fn taken(&self) -> &BTreeSet<Registration> {
+        &self.taken
+    }
+
+    /// The record written before the file is replaced: what it held and what
+    /// the run sets, so a run cut anywhere after it leaves nothing it set
+    /// unrecorded.
+    pub const fn widened(&self) -> &WriteRecord {
+        &self.widened
+    }
+
+    /// The record written once the file is replaced: what a whole set gives,
+    /// or what the record held and what a `put` set.
+    pub const fn narrowed(&self) -> &WriteRecord {
+        &self.narrowed
+    }
 }
 
 impl WriteRecord {
@@ -248,12 +288,7 @@ impl WriteRecord {
     }
 
     /// This record holding `keys` and `registrations` in place of its own.
-    #[must_use]
-    pub fn holding(
-        &self,
-        keys: BTreeSet<Vec<String>>,
-        registrations: BTreeSet<Registration>,
-    ) -> Self {
+    fn holding(&self, keys: BTreeSet<Vec<String>>, registrations: BTreeSet<Registration>) -> Self {
         Self {
             written: Written {
                 keys,
@@ -261,6 +296,51 @@ impl WriteRecord {
                 by: self.written.by.clone(),
             },
         }
+    }
+
+    /// What a run of the place writer given `set` does, from this record as
+    /// the run read it: a whole set takes away every key and registration
+    /// the record holds that it no longer gives and records what it gives; a
+    /// `put` takes nothing away and records what it sets beside what the
+    /// record held.
+    pub fn update(&self, set: &PlaceGiven) -> Update {
+        let keys = set.keys();
+        let registrations = set.hooks().map(registrations_of).unwrap_or_default();
+        let widened = self.holding(
+            self.keys().union(&keys).cloned().collect(),
+            self.registrations()
+                .union(&registrations)
+                .cloned()
+                .collect(),
+        );
+        if set.whole() {
+            Update {
+                gone: self.keys().difference(&keys).cloned().collect(),
+                taken: self.registrations().clone(),
+                widened,
+                narrowed: self.holding(keys, registrations),
+            }
+        } else {
+            Update {
+                gone: Vec::new(),
+                taken: BTreeSet::new(),
+                narrowed: widened.clone(),
+                widened,
+            }
+        }
+    }
+
+    /// The keys this record holds that `set` no longer gives and that the
+    /// place's file holds by `held`, each by the levels this record's read
+    /// gives them: each is taken away by the next write, and is `stale` until
+    /// then.
+    pub fn stale(&self, set: &PlaceGiven, held: impl Fn(&[String]) -> bool) -> Vec<KeyLevels> {
+        let given = set.keys();
+        self.keys()
+            .iter()
+            .filter(|k| !given.contains(*k) && held(k))
+            .filter_map(|k| self.levels(k))
+            .collect()
     }
 
     /// This record naming `by` as the last write.
@@ -275,9 +355,7 @@ impl WriteRecord {
 }
 
 /// The registrations `given` holds, by their registration.
-pub fn registrations_of<R: Route<Key = Registered>>(
-    given: &[Writable<R>],
-) -> BTreeSet<Registration> {
+fn registrations_of<R: Route<Key = Registered>>(given: &[Writable<R>]) -> BTreeSet<Registration> {
     given.iter().map(|g| g.key().registration.clone()).collect()
 }
 

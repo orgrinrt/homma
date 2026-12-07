@@ -4,7 +4,7 @@
 //--------------------------------------------------------------------------------------------------
 
 use homma_api::ContainedPath;
-use homma_org::surface_keys::{GuardEntry, KeyLevels, KeyRow, VendorList, WriteRecord};
+use homma_org::surface_keys::{GuardEntry, KeyLevels, KeyRow, PlaceGiven, VendorList, WriteRecord};
 
 fn of_a_row(row: &KeyRow) -> &KeyLevels {
     row.key()
@@ -27,11 +27,21 @@ fn of_the_write_record(file: &ContainedPath) -> Result<Vec<KeyLevels>, String> {
         .collect())
 }
 
+fn of_the_write_record_updated_by_a_place_s_set(
+    file: &ContainedPath,
+    set: &PlaceGiven,
+) -> Result<Vec<KeyLevels>, String> {
+    let updated = WriteRecord::read(file)?.update(set);
+    let record = updated.narrowed();
+    Ok(record.stale(set, |_| true))
+}
+
 fn main() {
     let _ = (
         of_a_row,
         of_a_guarded_entry,
         of_the_vendor_s_list,
         of_the_write_record,
+        of_the_write_record_updated_by_a_place_s_set,
     );
 }

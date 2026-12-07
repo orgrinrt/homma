@@ -14,14 +14,14 @@
 //! them and names none, since the read of the binding record builds no key's
 //! levels and every line goes through the printer.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use homma_api::surface_keys::Reachable;
 use serde::Deserialize;
 
 use super::registrations::WrapperSet;
 use super::route::{List, UserHook};
-use super::{Guarded, Laid, Layout, ListShape, Said, Shown, Writable};
+use super::{Guarded, Laid, Layout, ListShape, Put, Said, Shown, Writable};
 
 /// A guarded list's key as the binding record holds it, past the guard: the
 /// path in the user settings its items are set at. It is no key's levels, and
@@ -172,6 +172,21 @@ impl PlaceGiven {
     /// settings only.
     pub fn hooks(&self) -> Option<&[Writable<UserHook>]> {
         self.hooks.as_deref()
+    }
+
+    /// The keys the set gives the place, each by its path in the place's
+    /// file: every key it sets, a value or a list.
+    pub(crate) fn keys(&self) -> BTreeSet<Vec<String>> {
+        self.laid
+            .iter()
+            .filter(|l| matches!(l.put(), Put::Set(_)))
+            .map(|l| l.path().to_vec())
+            .chain(
+                self.lists
+                    .iter()
+                    .map(|l| l.key().path().as_slice().to_vec()),
+            )
+            .collect()
     }
 
     /// Whether the set is every key the rows give the place, as a write of

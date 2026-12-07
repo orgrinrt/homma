@@ -43,10 +43,10 @@ use record::registration_of;
 pub use record::{
     Registered,
     Registration,
+    Update,
     WriteRecord,
     WrittenBy,
     register,
-    registrations_of,
     user_registrations,
 };
 pub use registrations::{MANAGED_MARK, SharedSweep, WrapperSet, Wrappers, carries_the_mark};
