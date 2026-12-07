@@ -428,19 +428,27 @@ fn set_at(map: &mut Map<String, Value>, path: &[String], value: Value) {
     at.insert(last.clone(), value);
 }
 
-/// Take the key at `path` out of `map`, where it is there.
+/// Take the key at `path` out of `map`, where it is there, and every object
+/// above it that taking it left empty, so nothing of homma's write is left
+/// behind; an object that was empty before is left as it was.
 fn take_at(map: &mut Map<String, Value>, path: &[String]) {
-    let Some((last, above)) = path.split_last() else {
+    let Some((first, rest)) = path.split_first() else {
         return;
     };
-    let mut at = map;
-    for level in above {
-        let Some(Value::Object(next)) = at.get_mut(level) else {
-            return;
-        };
-        at = next;
+    if rest.is_empty() {
+        map.remove(first);
+        return;
     }
-    at.remove(last);
+    let Some(Value::Object(next)) = map.get_mut(first) else {
+        return;
+    };
+    if next.is_empty() {
+        return;
+    }
+    take_at(next, rest);
+    if next.is_empty() {
+        map.remove(first);
+    }
 }
 
 /// Whether `command` runs a path under `under`: its first word does.
