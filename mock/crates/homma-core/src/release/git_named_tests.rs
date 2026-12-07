@@ -25,13 +25,19 @@ fn other() -> tempfile::TempDir {
 }
 
 fn handed(other: &Path) {
-    // SAFETY: under nextest, which `cargo mock test` runs, each test has a
-    // process of its own, and none has started a thread.
+    // SAFETY: every caller runs in the process `own_process` started for it
+    // alone, on one thread.
     unsafe { hand_a_hook_s_variables(other) }
 }
 
 #[test]
 fn the_hooks_directory_and_path_are_read_from_the_repository_named() {
+    if !homma_fixture::own_process(
+        module_path!(),
+        "the_hooks_directory_and_path_are_read_from_the_repository_named",
+    ) {
+        return;
+    }
     let ours = repo();
     let other = other();
     git(ours.path(), &["config", "core.hooksPath", "ours-hooks"]).unwrap();
@@ -51,6 +57,12 @@ fn the_hooks_directory_and_path_are_read_from_the_repository_named() {
 
 #[test]
 fn the_paths_a_push_carries_are_read_from_the_repository_named() {
+    if !homma_fixture::own_process(
+        module_path!(),
+        "the_paths_a_push_carries_are_read_from_the_repository_named",
+    ) {
+        return;
+    }
     let ours = repo();
     let other = other();
     let o = ours.path();
@@ -73,6 +85,12 @@ fn the_paths_a_push_carries_are_read_from_the_repository_named() {
 
 #[test]
 fn a_milestone_read_answers_for_the_repository_named() {
+    if !homma_fixture::own_process(
+        module_path!(),
+        "a_milestone_read_answers_for_the_repository_named",
+    ) {
+        return;
+    }
     let ours = repo();
     let other = other();
     let read = || {
@@ -87,6 +105,12 @@ fn a_milestone_read_answers_for_the_repository_named() {
 
 #[test]
 fn a_swap_writes_and_pushes_from_the_repository_named() {
+    if !homma_fixture::own_process(
+        module_path!(),
+        "a_swap_writes_and_pushes_from_the_repository_named",
+    ) {
+        return;
+    }
     let ours = repo();
     let other = other();
     let remote = tempfile::tempdir().unwrap();
@@ -107,6 +131,9 @@ fn a_swap_writes_and_pushes_from_the_repository_named() {
 
 #[test]
 fn a_tag_is_moved_in_the_repository_named() {
+    if !homma_fixture::own_process(module_path!(), "a_tag_is_moved_in_the_repository_named") {
+        return;
+    }
     let ours = repo();
     let other = other();
     let o = ours.path();

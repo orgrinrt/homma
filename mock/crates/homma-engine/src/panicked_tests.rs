@@ -11,6 +11,14 @@ const SENTINEL: &str = "SENTINEL_panicked_payload";
 
 #[test]
 fn a_panic_prints_its_location_and_a_fixed_sentence_and_never_its_payload() {
+    // The panic hook is the process's: it is replaced only in a process of
+    // this test's own.
+    if !homma_fixture::own_process(
+        module_path!(),
+        "a_panic_prints_its_location_and_a_fixed_sentence_and_never_its_payload",
+    ) {
+        return;
+    }
     let said = Arc::new(Mutex::new(Vec::<u8>::new()));
     let sink = Arc::clone(&said);
     std::panic::set_hook(Box::new(move |info| {

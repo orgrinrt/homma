@@ -365,6 +365,14 @@ mod tests {
 
     #[test]
     fn a_commit_hook_matches_the_staged_paths_of_the_index_the_commit_is_made_from() {
+        if !homma_fixture::own_process(
+            module_path!(),
+            "a_commit_hook_matches_the_staged_paths_of_the_index_the_commit_is_made_from",
+        ) {
+            return;
+        }
+        // SAFETY, for each change of `GIT_INDEX_FILE` below: this is the
+        // process `own_process` started for this test alone, on one thread.
         for (args, expected) in
             [(&["-a"][..], vec!["a.md", "c.md", "d.rs"]), (&["--", "a.md"][..], vec!["a.md"])]
         {

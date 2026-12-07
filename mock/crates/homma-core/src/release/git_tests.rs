@@ -302,6 +302,12 @@ fn read_by_directory(
 
 #[test]
 fn a_read_naming_its_repository_by_its_directory_gives_the_same_with_another_s_variables_set() {
+    if !homma_fixture::own_process(
+        module_path!(),
+        "a_read_naming_its_repository_by_its_directory_gives_the_same_with_another_s_variables_set",
+    ) {
+        return;
+    }
     let ours = repo();
     let other = repo();
     let o = other.path();
@@ -313,6 +319,7 @@ fn a_read_naming_its_repository_by_its_directory_gives_the_same_with_another_s_v
     let other_git = o.join(".git");
     // The variables git hands a hook of the other repository, the index a
     // commit there is made from among them.
+    // SAFETY: this is the process of this test alone, on one thread.
     unsafe {
         std::env::set_var("GIT_DIR", &other_git);
         std::env::set_var("GIT_WORK_TREE", o);

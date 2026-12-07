@@ -8,8 +8,8 @@
 use super::*;
 use crate::config::ForgeKind;
 
-/// Each test owns a distinct variable name, so the suite stays safe to run in
-/// parallel while touching process environment.
+/// A test that sets a variable does so in a process of its own, which
+/// `own_process` starts, and names a variable no other test reads.
 fn forge(env: Option<&str>, cmd: Option<&[&str]>) -> ForgeConfig {
     ForgeConfig {
         kind:      ForgeKind::Github,
@@ -22,6 +22,9 @@ fn forge(env: Option<&str>, cmd: Option<&[&str]>) -> ForgeConfig {
 
 #[test]
 fn the_variable_wins_over_the_command() {
+    if !homma_fixture::own_process(module_path!(), "the_variable_wins_over_the_command") {
+        return;
+    }
     let var = "HOMMA_TEST_TOKEN_ENV_WINS";
     unsafe { std::env::set_var(var, "from-the-environment") };
     let f = forge(Some(var), Some(&["echo", "from-the-command"]));
@@ -36,6 +39,12 @@ fn the_variable_wins_over_the_command() {
 
 #[test]
 fn an_empty_variable_is_not_a_credential_and_falls_through() {
+    if !homma_fixture::own_process(
+        module_path!(),
+        "an_empty_variable_is_not_a_credential_and_falls_through",
+    ) {
+        return;
+    }
     // Exporting a variable to the empty string is how a shell says "not this
     // one", and how a CI runner renders a secret it does not hold. Taking it
     // literally sends an empty bearer token, which a forge answers exactly as
@@ -128,8 +137,14 @@ fn an_empty_argument_list_is_not_a_program() {
 #[test]
 fn a_registry_resolves_the_same_way_a_forge_does() {
     use crate::config::RegistryConfig;
+    if !homma_fixture::own_process(
+        module_path!(),
+        "a_registry_resolves_the_same_way_a_forge_does",
+    ) {
+        return;
+    }
     let var = "HOMMA_TEST_REGISTRY_TOKEN_A";
-    // SAFETY: the test process owns its environment and no other test reads this name.
+    // SAFETY: this is the process `own_process` started for this test alone, on one thread.
     unsafe { std::env::set_var(var, "from-env") };
     let reg = RegistryConfig {
         token_env: Some(var.into()),

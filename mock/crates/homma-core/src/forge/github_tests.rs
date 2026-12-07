@@ -49,6 +49,9 @@ fn repo_path_composes_api_url() {
 
 #[test]
 fn new_reads_token_from_env() {
+    if !homma_fixture::own_process(module_path!(), "new_reads_token_from_env") {
+        return;
+    }
     let var = "HOMMA_TEST_GITHUB_TOKEN";
     std::env::set_var(var, "ghp_secret");
     let mut f = cfg();

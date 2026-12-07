@@ -152,13 +152,11 @@ pub fn hostile_git_identity_env(cmd: &mut std::process::Command) -> &mut std::pr
 /// before any of them is set.
 ///
 /// # Safety
-/// It changes the process's environment, so only a test that runs in a
-/// process of its own calls it, before it starts any thread. That rests on
-/// the runner: nextest, which `cargo mock test` runs where it is installed,
-/// gives each test a process of its own; a run that puts a binary's tests in
-/// one process, as a bare `cargo test` or `cargo mock test --plain` does, does
-/// not, and there a test calling this can race another's read of the
-/// environment.
+/// It changes the process's environment and never puts it back, so it is
+/// called only inside the child `homma_fixture::own_process` starts for the
+/// calling test, which runs that test alone on one thread, whatever the runner.
+/// Called in a process other tests share, every git another test starts
+/// afterwards reaches the repository at `other`.
 pub unsafe fn hand_a_hook_s_variables(other: &Path) {
     let _ = crate::release::git::common_dir(other);
     let git = other.join(".git");
