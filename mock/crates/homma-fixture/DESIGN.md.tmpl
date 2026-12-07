@@ -22,3 +22,19 @@ is the command that runs one test of the current test binary by itself in a chil
 the test's module path and name, and `passed` checks that the child ran exactly that one
 test and it passed. The test tells the two runs apart by a variable only the child is
 given.
+
+No test changes a state of its process that another test of its binary can see: an
+environment variable, the current directory, the panic hook. A runner that puts a binary's
+tests in one process shows every other test that change, for as long as it lasts, and a
+variable left set names its repository or its credential to every git and every child
+another test starts. A test that must change such a state runs its body in a process of
+its own.
+
+`own_process` is how it does that, and it is the one way. It takes the test's module path
+and name, and it is called at the head of the test. In the child it starts, which runs
+that test alone and is given a variable holding the test's full path, it answers true, and
+the test goes on to change the state and assert. Anywhere else it starts that child, checks
+it with `passed`, and answers false, and the test returns having run nothing of its body in
+the test process; a child whose test fails fails the test that started it. The variable
+holds the test's path rather than a mark, so a test that starts a child of its own for
+another purpose is not taken for the child.
