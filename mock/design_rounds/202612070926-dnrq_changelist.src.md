@@ -44,7 +44,7 @@ Verification: a later part, tests 47, 62, 63 and 66. The binding record holds th
 
 File: `mock/crates/homma-engine/src/cmd/surface/place.rs`, `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine/tests/surface_lock.rs`
 
-Verification: a later part, test 51 as the first appended section rewrites it: a run of the writer leaves no file of homma's beside any place or the shared file, and a regen with its sweep and a `surface write` over a clone leave `git status` clean. The lock is taken through a handle of the place's directory where the platform gives one; where it gives none the run writes nothing and says so in one line naming the platform. No code is written for the lock files of an earlier build.
+Verification: a later part, test 51 as the first appended section rewrites it: a run of the writer leaves no file of homma's beside any place or the shared file, and a regen with its sweep and a `surface write` over a clone leave `git status` clean. The lock is taken through a handle of the place's directory where the platform gives one; where it gives none the run writes nothing and says so in one line naming the platform. No code is written for the lock files of an earlier build. Test 51 passes before the lock is written, since the take-down took the lock file and the writer of the record entry takes no lock; a lock taken on a file beside the place turns it red. The lock's own code is held by the test of two writers at once over one place, which fails until it is written.
 
 ## CREATE: the writer's set and the routes, each a type
 

@@ -5,7 +5,11 @@
 
 //! The place writer: the one writer of each settings file homma writes.
 //!
-//! A run reads the file and refuses one that is not a JSON object by its path
+//! A run takes an exclusive lock on the place's directory, through a handle of
+//! it, so two writers wait and neither loses the other's keys and no file of
+//! homma's is left beside the place; a platform that gives no lock on a
+//! directory has nothing written, and the refusal names it. It reads the file
+//! and refuses one that is not a JSON object by its path
 //! and the line and column of the first fault, leaving it as it is; sets every
 //! key the call owns and leaves every other key as it was; and writes only
 //! where the result differs, by the replacing write of a root, so a second run
@@ -32,9 +36,14 @@ use homma_org::surface_keys::{
 };
 use serde_json::{Map, Value};
 
+use crate::files::Lock;
+
 /// The file of a write record, in the directory `homma` beside what it
 /// describes.
 const RECORD: &str = "written.toml";
+
+/// How long a writer waits for another to finish with the place.
+const WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// A settings file the generator reaches, under the root it is written in,
 /// and its write record under the root of the directory it lies in.
@@ -96,6 +105,7 @@ impl Place {
         if !dir.as_path().is_dir() {
             self.root.create_dir_all(&self.root.contain(&dir)?)?;
         }
+        let _held = Lock::on_dir(dir.as_path(), WAIT, "place writer")?;
         let old = read(file)?;
         let mut new = old.clone();
         let record = self.written()?;
