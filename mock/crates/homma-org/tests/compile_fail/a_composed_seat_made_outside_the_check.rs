@@ -12,6 +12,7 @@ fn forge(rows: &Rows) {
         None,
         None,
         Items::default(),
+        std::collections::BTreeMap::new(),
     );
 }
 

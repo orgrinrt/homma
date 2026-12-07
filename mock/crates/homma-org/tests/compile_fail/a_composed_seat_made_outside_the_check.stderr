@@ -10,7 +10,7 @@ error[E0624]: associated function `new` is private
   | |         of: SeatOf,
   | |         classes: ClassList,
   | |         identity: Option<String>,
-  | |         agent: Option<Given<String>>,
-  | |         dispatches: Items<String>,
+... |
+  | |         values: BTreeMap<String, Given<SurfaceValue>>,
   | |     ) -> Self {
   | |_____________- private associated function defined here
