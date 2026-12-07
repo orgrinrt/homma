@@ -393,8 +393,7 @@ mod tests {
 
     /// A manifest with one repo on `gh`, plus an unused `cb` profile, so the
     /// used-forge filter has something to filter. `token_var` is threaded in so
-    /// each test can own a distinct environment variable and the suite stays
-    /// safe to run in parallel.
+    /// each test names a variable of its own.
     fn cfg(token_var: &str) -> Config {
         let mut cfg = Config::parse(&format!(
             r#"
@@ -455,6 +454,9 @@ token_env = "{token_var}"
 
     #[test]
     fn a_client_is_built_once_per_forge_and_not_once_per_repo() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // Constructing a client resolves the credential, and a credential that
         // comes from a command is a process. So this counts what a manifest of
         // twenty-four repos would actually spawn.
@@ -463,9 +465,8 @@ token_env = "{token_var}"
         // identical whether the client is built once or four times, and
         // findings are all any of them assert.
         let var = "HOMMA_TEST_ONE_CLIENT_PER_FORGE";
-        // SAFETY: single-threaded within this test, and the variable name is
-        // unique to it so no other test observes the change.
-        unsafe { std::env::set_var(var, "t") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, "t") };
         let built = std::cell::Cell::new(0usize);
         let findings = resolve_with(&cfg_three_repos(var), &|_fc| {
             built.set(built.get() + 1);
@@ -474,7 +475,8 @@ token_env = "{token_var}"
                 exists:     true,
             })
         });
-        unsafe { std::env::remove_var(var) };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.remove_var(var) };
 
         assert_eq!(
             built.get(),
@@ -528,23 +530,33 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn a_variable_that_is_the_only_declared_source_is_still_reported_when_unset() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // The control on the test below, and a real finding on its own: a
         // manifest saying the credential comes from this variable, about a
         // variable holding nothing.
-        unsafe { std::env::remove_var("HOMMA_TEST_OFFLINE_UNSET") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.remove_var("HOMMA_TEST_OFFLINE_UNSET") };
         assert!(offline(VARIABLE_ONLY).contains(&"forge_token_unset".to_string()));
 
-        unsafe { std::env::set_var("HOMMA_TEST_OFFLINE_UNSET", "") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var("HOMMA_TEST_OFFLINE_UNSET", "") };
         assert!(offline(VARIABLE_ONLY).contains(&"forge_token_empty".to_string()));
-        unsafe { std::env::remove_var("HOMMA_TEST_OFFLINE_UNSET") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.remove_var("HOMMA_TEST_OFFLINE_UNSET") };
     }
 
     #[test]
     fn a_profile_naming_a_command_is_not_reported_for_an_unset_variable() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // The defect: against the workspace's own manifest this warned that
         // mutating operations would fail unauthorized on a forge that `--forge`
         // authenticated to successfully in the same run.
-        unsafe { std::env::remove_var("HOMMA_TEST_OFFLINE_UNSET") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.remove_var("HOMMA_TEST_OFFLINE_UNSET") };
         let with_cmd = format!("{VARIABLE_ONLY}token_cmd = [\"gh\", \"auth\", \"token\"]\n");
         let kinds = offline(&with_cmd);
         assert!(
@@ -556,9 +568,13 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn a_repo_the_forge_does_not_have_is_reported_as_an_error() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // The branch the whole flag exists for, and the one nothing reached.
         let var = "HOMMA_TEST_TOKEN_ABSENT_REPO";
-        unsafe { std::env::set_var(var, "t") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, "t") };
         let f = run(var, Stub {
             credential: Ok(true),
             exists:     false,
@@ -574,10 +590,14 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn a_repo_the_forge_has_produces_nothing() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // The control. Without it the test above passes for an implementation
         // that reports every repo absent.
         let var = "HOMMA_TEST_TOKEN_PRESENT_REPO";
-        unsafe { std::env::set_var(var, "t") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, "t") };
         let f = run(var, Stub {
             credential: Ok(true),
             exists:     true,
@@ -587,12 +607,16 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn a_credential_the_forge_rejects_stops_the_questions_rather_than_answering_them() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // The finding the token-is-set gate could not make. The stub would say
         // the repo is absent, and that answer must not be reported, because an
         // expired or under-scoped token produces exactly the 404 an absent repo
         // does.
         let var = "HOMMA_TEST_TOKEN_REJECTED";
-        unsafe { std::env::set_var(var, "a-token-that-does-not-work") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, "a-token-that-does-not-work") };
         let f = run(var, Stub {
             credential: Ok(false),
             exists:     false,
@@ -612,8 +636,12 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn a_forge_that_cannot_be_reached_stops_the_questions_too() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         let var = "HOMMA_TEST_TOKEN_UNREACHABLE";
-        unsafe { std::env::set_var(var, "t") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, "t") };
         let f = run(var, Stub {
             credential: Err(ForgeError::UnexpectedStatus {
                 status: 500,
@@ -627,8 +655,12 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn a_forge_with_no_token_is_warned_about_once_and_its_repos_left_alone() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         let var = "HOMMA_TEST_TOKEN_NEVER_SET_AT_ALL";
-        unsafe { std::env::remove_var(var) };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.remove_var(var) };
         let f = run(var, Stub {
             credential: Ok(true),
             exists:     false,
@@ -639,10 +671,14 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn an_empty_token_is_no_token() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // The subtler half of the same case: `is_some()` on the variable is
         // true and the credential is worthless.
         let var = "HOMMA_TEST_TOKEN_EMPTY";
-        unsafe { std::env::set_var(var, "") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, "") };
         let f = run(var, Stub {
             credential: Ok(true),
             exists:     false,
@@ -652,11 +688,15 @@ token_env = "HOMMA_TEST_OFFLINE_UNSET"
 
     #[test]
     fn a_forge_no_repo_uses_is_never_mentioned() {
+        let Some(own) = homma_fixture::own_process() else {
+            return;
+        };
         // `cb` is declared, has a token_env nothing sets, and no repo names it.
         // Warning about it would reintroduce, on another axis, the noise the
         // `local_path` warning was removed for.
         let var = "HOMMA_TEST_TOKEN_UNUSED_FORGE";
-        unsafe { std::env::set_var(var, "t") };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, "t") };
         let f = run(var, Stub {
             credential: Ok(true),
             exists:     true,

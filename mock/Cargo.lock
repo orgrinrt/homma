@@ -1685,6 +1685,7 @@ name = "homma-api"
 version = "0.0.0"
 dependencies = [
  "glob",
+ "homma-fixture",
  "regex",
  "regex-syntax",
  "serde",
@@ -1749,6 +1750,7 @@ name = "homma-fixture"
 version = "0.0.0"
 dependencies = [
  "tempfile",
+ "trybuild",
 ]
 
 [[package]]

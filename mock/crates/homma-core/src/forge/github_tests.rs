@@ -49,13 +49,18 @@ fn repo_path_composes_api_url() {
 
 #[test]
 fn new_reads_token_from_env() {
+    let Some(own) = homma_fixture::own_process() else {
+        return;
+    };
     let var = "HOMMA_TEST_GITHUB_TOKEN";
-    std::env::set_var(var, "ghp_secret");
+    // SAFETY, here and below: this test's own process, and the test has
+    // started no thread.
+    unsafe { own.set_var(var, "ghp_secret") };
     let mut f = cfg();
     f.token_env = Some(var.into());
     let c = GitHubClient::new(&f);
     assert_eq!(c.token.as_deref(), Some("ghp_secret"));
-    std::env::remove_var(var);
+    unsafe { own.remove_var(var) };
 }
 
 #[test]

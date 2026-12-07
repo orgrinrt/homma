@@ -9,11 +9,13 @@
 
 use std::path::Path;
 
+use homma_fixture::{OwnProcess, own_process};
+
 use super::tests::repo;
 use super::*;
 use crate::release::history::{Matched, Orphan, retarget};
 use crate::swap::{Swapped, swap_file};
-use crate::testing::hand_a_hook_s_variables;
+use crate::testing::a_hook_s_variables;
 
 /// A repository whose history is not `repo()`'s, which two made in one second
 /// would share.
@@ -24,14 +26,24 @@ fn other() -> tempfile::TempDir {
     d
 }
 
-fn handed(other: &Path) {
-    // SAFETY: under nextest, which `cargo mock test` runs, each test has a
-    // process of its own, and none has started a thread.
-    unsafe { hand_a_hook_s_variables(other) }
+/// Set, through the test's own process, the variables git hands a hook of
+/// `other`.
+///
+/// # Safety
+/// As for `OwnProcess::set_var`: every caller is a test that has started no
+/// thread.
+unsafe fn handed(own: &OwnProcess, other: &Path) {
+    for (key, value) in a_hook_s_variables(other) {
+        // SAFETY: the caller's promise above.
+        unsafe { own.set_var(key, value) };
+    }
 }
 
 #[test]
 fn the_hooks_directory_and_path_are_read_from_the_repository_named() {
+    let Some(own) = own_process() else {
+        return;
+    };
     let ours = repo();
     let other = other();
     git(ours.path(), &["config", "core.hooksPath", "ours-hooks"]).unwrap();
@@ -45,12 +57,16 @@ fn the_hooks_directory_and_path_are_read_from_the_repository_named() {
     let before = read(ours.path());
     assert!(before.0.starts_with(ours.path()), "{before:?}");
     assert_eq!(before.1, Some(ours.path().join("ours-hooks")));
-    handed(other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     assert_eq!(read(ours.path()), before);
 }
 
 #[test]
 fn the_paths_a_push_carries_are_read_from_the_repository_named() {
+    let Some(own) = own_process() else {
+        return;
+    };
     let ours = repo();
     let other = other();
     let o = ours.path();
@@ -64,7 +80,8 @@ fn the_paths_a_push_carries_are_read_from_the_repository_named() {
     );
     let before = crate::hooks::touched(o, "pre-push", &stdin).unwrap();
     assert_eq!(before, ["b", "a"]);
-    handed(other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     assert_eq!(
         crate::hooks::touched(o, "pre-push", &stdin).unwrap(),
         before
@@ -73,6 +90,9 @@ fn the_paths_a_push_carries_are_read_from_the_repository_named() {
 
 #[test]
 fn a_milestone_read_answers_for_the_repository_named() {
+    let Some(own) = own_process() else {
+        return;
+    };
     let ours = repo();
     let other = other();
     let read = || {
@@ -81,12 +101,16 @@ fn a_milestone_read_answers_for_the_repository_named() {
             .stdout
     };
     let before = read();
-    handed(other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     assert_eq!(read(), before);
 }
 
 #[test]
 fn a_swap_writes_and_pushes_from_the_repository_named() {
+    let Some(own) = own_process() else {
+        return;
+    };
     let ours = repo();
     let other = other();
     let remote = tempfile::tempdir().unwrap();
@@ -96,7 +120,8 @@ fn a_swap_writes_and_pushes_from_the_repository_named() {
     git(o, &["remote", "add", "origin", &url]).unwrap();
     git(o, &["push", "--quiet", "origin", "main"]).unwrap();
     let base = head(o).unwrap();
-    handed(other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     let swapped = swap_file(o, "origin", "main", &base, "f", Some("x\n"), "feat: f").unwrap();
     let Swapped::Landed(commit) = swapped else {
         panic!("nothing else moved the branch");
@@ -107,6 +132,9 @@ fn a_swap_writes_and_pushes_from_the_repository_named() {
 
 #[test]
 fn a_tag_is_moved_in_the_repository_named() {
+    let Some(own) = own_process() else {
+        return;
+    };
     let ours = repo();
     let other = other();
     let o = ours.path();
@@ -123,7 +151,8 @@ fn a_tag_is_moved_in_the_repository_named() {
         held_by:    vec![],
         matched:    Matched::Tree,
     };
-    handed(other.path());
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { handed(&own, other.path()) };
     retarget(o, &orphan, "now").unwrap();
     assert_eq!(tag_target(o, "v1").unwrap(), new);
 }
