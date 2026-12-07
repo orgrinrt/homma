@@ -98,3 +98,35 @@ fn a_lock_held_in_this_process_refuses_another_taker_until_it_is_dropped() {
     drop(held);
     Lock::take(path, SHORT, "a test").expect("free once dropped");
 }
+
+#[test]
+fn a_lock_on_a_directory_not_there_makes_it_first() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let place = dir.path().join("place");
+    let made = std::cell::Cell::new(false);
+    let taken = Lock::on_dir(&place, SHORT, "a test", || {
+        made.set(true);
+        std::fs::create_dir_all(&place).map_err(Into::into)
+    });
+    if cfg!(unix) {
+        assert!(taken.is_ok(), "{:?}", taken.err());
+        assert!(made.get() && place.is_dir());
+    }
+}
+
+/// Off unix there is no lock on a directory: the run is refused, naming the
+/// platform, before it makes anything.
+#[cfg(not(unix))]
+#[test]
+fn off_unix_a_lock_on_a_directory_is_refused_before_anything_is_made() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let place = dir.path().join("place");
+    let made = std::cell::Cell::new(false);
+    let err = Lock::on_dir(&place, SHORT, "a test", || {
+        made.set(true);
+        std::fs::create_dir_all(&place).map_err(Into::into)
+    })
+    .expect_err("refused");
+    assert!(format!("{err:#}").contains(std::env::consts::OS), "{err:#}");
+    assert!(!made.get() && !place.exists());
+}
