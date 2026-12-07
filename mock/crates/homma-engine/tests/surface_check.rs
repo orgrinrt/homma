@@ -154,6 +154,27 @@ fn a_key_homma_set_that_no_row_gives_now_is_named_stale_at_its_place() {
 }
 
 #[test]
+fn a_variable_whose_row_is_gone_is_named_stale_by_its_levels_its_one_name() {
+    let d = written();
+    support::surface::edit(
+        d.path(),
+        "registry/tables.toml",
+        "[[surface_key]]\nid = \"output\"\nkey = [\"FIXTURE_MAX_OUTPUT\"]\nform = \
+         \"variable\"\nnumber = 8000\n",
+        "",
+    );
+    support::seats::run_git(d.path(), &["commit", "-qam", "a variable row gone"]);
+    let out = support::seats::seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let mut lines = check(d.path(), &SESSION);
+    lines.sort();
+    assert_eq!(lines, [
+        "FIXTURE_MAX_OUTPUT project_settings stale",
+        "FIXTURE_MAX_OUTPUT user_settings stale",
+    ]);
+}
+
+#[test]
 fn a_key_a_class_taken_off_gave_is_named_stale_by_its_row_or_its_guarded_entry() {
     let d = written();
     let classes = d.path().join("registry/classes.toml");
