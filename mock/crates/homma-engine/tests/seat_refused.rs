@@ -43,6 +43,34 @@ fn a_bind_that_finds_no_role_says_so_exits_0_and_leaves_no_record() {
 }
 
 #[test]
+fn a_bind_that_finds_no_role_is_not_stopped_by_a_row_file_differing_from_the_head() {
+    let d = bound();
+    let file = d.path().join("registry/classes.toml");
+    let mut rows = std::fs::read_to_string(&file).unwrap();
+    rows.push_str("\n# an edit not committed\n");
+    std::fs::write(file, rows).unwrap();
+    let out = seat(d.path(), None, &["bind"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(said.contains("no seat is bound"), "{said}");
+    assert_eq!(record(d.path()), None);
+}
+
+#[test]
+fn a_bind_that_finds_no_role_still_refuses_an_untracked_layer_s_table() {
+    let d = bound();
+    put(
+        d.path(),
+        "homma.local.toml",
+        "[surface]\nlists = { a = \"lists/a.json\" }\n",
+    );
+    let out = seat(d.path(), None, &["bind"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(record(d.path()), None);
+}
+
+#[test]
 fn every_refused_bind_over_a_standing_record_removes_it_and_exits_1() {
     type Refuse = fn(&Path) -> std::process::Output;
     let cases: [(&str, Refuse); 6] = [
