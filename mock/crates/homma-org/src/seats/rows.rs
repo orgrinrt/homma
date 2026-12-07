@@ -117,9 +117,15 @@ pub struct Rows {
     pub(crate) roles:   BTreeMap<String, RoleRow>,
     pub(crate) keys:    BTreeMap<String, crate::surface_keys::KeyRow>,
     pub(crate) values:  BTreeMap<String, crate::surface_keys::ValueRow>,
+    pub(crate) lists:   BTreeMap<String, crate::surface_keys::GuardedList>,
 }
 
 impl Rows {
+    /// The guarded lists `[surface] lists` names, read, by name.
+    pub const fn lists(&self) -> &BTreeMap<String, crate::surface_keys::GuardedList> {
+        &self.lists
+    }
+
     /// The surface values, by id.
     pub const fn values(&self) -> &BTreeMap<String, crate::surface_keys::ValueRow> {
         &self.values

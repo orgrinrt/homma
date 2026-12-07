@@ -21,11 +21,11 @@ use homma_api::Workspace;
 use homma_api::composition::{Answer, Family};
 
 use super::compose::{KeyedRefusal, compose_keyed, compose_union};
-use super::composed::{ComposedSeat, SeatOf};
-use super::families::{AgentFacet, Dispatches, MainThread, SurfaceValues};
+use super::composed::{ComposedList, ComposedSeat, SeatOf};
+use super::families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
 use crate::catalogue::{is_agent, resolve};
-use crate::surface_keys::SurfaceValue;
+use crate::surface_keys::{ListItem, ListShape, SurfaceValue};
 
 /// One refusal of the check, printed as one line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,7 +310,53 @@ fn compose(
         agent.remove(&MainThread),
         compose_union::<Dispatches>(&dispatches),
         values,
-    ))
+    )
+    .with_lists(lists(rows, &held)))
+}
+
+/// The guarded lists the classes `held` give, composed by the law of a set
+/// with a denying side, one entry a guarded key, each spelled as its lists
+/// spell it.
+fn lists(rows: &Rows, held: &[&ClassRow]) -> Vec<ComposedList> {
+    let mut shapes: BTreeMap<Vec<String>, ListShape> = BTreeMap::new();
+    let gifts: Vec<(&str, Vec<ListItem>, Vec<ListItem>)> = held
+        .iter()
+        .map(|c| {
+            let read: Vec<_> = c.lists.iter().filter_map(|n| rows.lists.get(n)).collect();
+            for l in &read {
+                shapes.extend(l.shapes().iter().map(|(k, s)| (k.clone(), *s)));
+            }
+            (
+                c.id.as_str(),
+                read.iter()
+                    .flat_map(|l| l.allow().iter().cloned())
+                    .collect(),
+                read.iter().flat_map(|l| l.deny().iter().cloned()).collect(),
+            )
+        })
+        .collect();
+    let gifts: Vec<(&str, &[ListItem], &[ListItem])> = gifts
+        .iter()
+        .map(|(c, a, d)| (*c, a.as_slice(), d.as_slice()))
+        .collect();
+    let items = compose_union::<GuardedLists>(&gifts);
+    shapes
+        .into_iter()
+        .map(|(key, shape)| {
+            let of = |m: &BTreeMap<ListItem, Vec<String>>| {
+                m.iter()
+                    .filter(|(i, _)| i.key == key)
+                    .map(|(i, from)| (i.item.clone(), from.clone()))
+                    .collect()
+            };
+            ComposedList {
+                allowed: of(&items.allowed),
+                denied: of(&items.denied),
+                key,
+                shape,
+            }
+        })
+        .collect()
 }
 
 /// What each class of a clash gives, a text printed as `text`.

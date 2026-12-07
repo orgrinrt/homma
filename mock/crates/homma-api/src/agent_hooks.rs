@@ -199,6 +199,18 @@ impl AgentHook {
         &self.args
     }
 
+    /// The command a row of the user place is registered with: its script
+    /// made absolute under the workspace root `root`, followed by its
+    /// arguments, each quoted for the shell.
+    pub fn command(&self, root: &Path) -> String {
+        let mut command = root.join(&self.run).display().to_string();
+        for a in &self.args {
+            command.push(' ');
+            command.push_str(&crate::hooks::quote(a));
+        }
+        command
+    }
+
     /// The handler fields carried onto the registration, on a row of the user
     /// place.
     pub const fn handler(&self) -> &BTreeMap<String, HandlerValue> {

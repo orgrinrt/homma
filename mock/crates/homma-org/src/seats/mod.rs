@@ -25,7 +25,7 @@ mod rows;
 
 pub use check::{Refusal, check};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
-pub use composed::{ComposedSeat, SeatOf};
+pub use composed::{ComposedList, ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, kinds};
 pub use families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
 pub use fields::homma_kinds;

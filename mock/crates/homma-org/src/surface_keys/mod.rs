@@ -9,6 +9,7 @@
 
 mod guard;
 mod layout;
+mod lists;
 mod names;
 pub(crate) mod read;
 mod shown;
@@ -17,6 +18,7 @@ mod value;
 pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use layout::{Laid, Layout, Put, layout};
+pub use lists::{GuardedList, ListShape};
 pub use names::{KeyLevels, RowId, RowPlace};
 pub use shown::{Shown, Word};
 pub use value::{ListItem, SurfaceValue};

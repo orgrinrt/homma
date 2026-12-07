@@ -16,7 +16,7 @@ use serde::Serialize;
 
 use super::compose::{Given, Items};
 use super::rows::ClassList;
-use crate::surface_keys::SurfaceValue;
+use crate::surface_keys::{ListShape, SurfaceValue};
 
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
 /// classes, which has no row of its own.
@@ -39,6 +39,23 @@ pub struct ComposedSeat {
     dispatches: Items<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     values:     BTreeMap<String, Given<SurfaceValue>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    lists:      Vec<ComposedList>,
+}
+
+/// One guarded key of a seat's composed guarded lists: how it is spelled, the
+/// items given and the items written as denied, each with the classes that
+/// gave it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ComposedList {
+    /// The guarded key's levels.
+    pub key:     Vec<String>,
+    /// How its items are spelled.
+    pub shape:   ListShape,
+    /// The items given.
+    pub allowed: BTreeMap<String, Vec<String>>,
+    /// The items written as denied.
+    pub denied:  BTreeMap<String, Vec<String>>,
 }
 
 impl ComposedSeat {
@@ -59,7 +76,19 @@ impl ComposedSeat {
             agent,
             dispatches,
             values,
+            lists: Vec::new(),
         }
+    }
+
+    /// The same seat with its composed guarded lists. Not public, as `new`.
+    pub(crate) fn with_lists(mut self, lists: Vec<ComposedList>) -> Self {
+        self.lists = lists;
+        self
+    }
+
+    /// Its guarded lists, composed, one guarded key an entry, sorted by key.
+    pub fn lists(&self) -> &[ComposedList] {
+        &self.lists
     }
 
     /// The surface values its classes give, by the id of the key row, each

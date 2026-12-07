@@ -62,7 +62,9 @@ pub(crate) fn content(cfg: &Config, manifest: &Path) -> Result<Content> {
             .into_owned();
         layers.push((label, text));
     }
-    Ok(Content::new(root, layers).named(cfg.workspace.name.as_str()))
+    Ok(Content::new(root, layers)
+        .named(cfg.workspace.name.as_str())
+        .lists(cfg.surface.lists.clone()))
 }
 
 /// The manifest at `manifest` and every layer of it that is there, lowest
@@ -214,7 +216,8 @@ pub fn bind(
         Ok(rows) => rows,
         Err(refused) => return Ok(say(&refused)),
     };
-    let refused = head_check(&src.content, &[])?;
+    let files: Vec<String> = cfg.surface.lists.values().cloned().collect();
+    let refused = head_check(&src.content, &files)?;
     if !refused.is_empty() {
         return Ok(say(&refused));
     }

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_org::seats::ComposedSeat;
-use homma_org::surface_keys::SurfaceValue;
+use homma_org::surface_keys::{ListShape, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
@@ -55,6 +55,18 @@ pub(super) struct RecordedSeat {
     pub(super) dispatches: RecordedItems,
     #[serde(default)]
     values:                BTreeMap<String, RecordedValue>,
+    #[serde(default)]
+    lists:                 Vec<RecordedList>,
+}
+
+/// One guarded key of the composed guarded lists as the record holds it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecordedList {
+    key:     Vec<String>,
+    shape:   ListShape,
+    allowed: BTreeMap<String, Vec<String>>,
+    denied:  BTreeMap<String, Vec<String>>,
 }
 
 /// A composed surface value as the record holds it.
@@ -75,6 +87,43 @@ impl Recorded {
             .iter()
             .map(|(k, v)| (k.clone(), v.value.clone()))
             .collect()
+    }
+
+    /// The guarded keys the bound seat's lists set in the user settings,
+    /// each with its items as a settings file spells them: an array of the
+    /// items given; the `allow` and the `deny` beneath the key, each an array;
+    /// or an object of each item and whether it is given.
+    pub(crate) fn lists(&self) -> Vec<(Vec<String>, serde_json::Value)> {
+        let items = |m: &BTreeMap<String, Vec<String>>| {
+            serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
+        };
+        let mut set = Vec::new();
+        for l in &self.composed.lists {
+            match l.shape {
+                ListShape::Items => set.push((l.key.clone(), items(&l.allowed))),
+                ListShape::Sides => {
+                    for (side, m) in [("allow", &l.allowed), ("deny", &l.denied)] {
+                        let mut key = l.key.clone();
+                        key.push(side.to_string());
+                        set.push((key, items(m)));
+                    }
+                },
+                ListShape::Switches => {
+                    let switched = l
+                        .allowed
+                        .keys()
+                        .map(|i| (i.clone(), serde_json::Value::Bool(true)))
+                        .chain(
+                            l.denied
+                                .keys()
+                                .map(|i| (i.clone(), serde_json::Value::Bool(false))),
+                        )
+                        .collect();
+                    set.push((l.key.clone(), serde_json::Value::Object(switched)));
+                },
+            }
+        }
+        set
     }
 }
 
@@ -131,5 +180,6 @@ impl RecordedSeat {
             && self.dispatches.allowed == other.dispatches.allowed
             && self.dispatches.denied == other.dispatches.denied
             && self.values == other.values
+            && self.lists == other.lists
     }
 }

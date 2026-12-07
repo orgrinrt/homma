@@ -19,6 +19,8 @@ mockspace-template = { git = "https://github.com/hiisi-digital/mockspace.git", b
 # taken as its siblings are, so the lock pins all of them at one commit.
 mockspace-registry = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
 serde = { version = "1", features = ["derive"] }
+# The guarded lists `[surface] lists` names, each a JSON object of guarded keys and their items.
+serde_json = "1"
 # The lease's times, read and written as RFC 3339 in its record.
 jiff = { version = "0.2", features = ["serde"] }
 toml = "0.8"

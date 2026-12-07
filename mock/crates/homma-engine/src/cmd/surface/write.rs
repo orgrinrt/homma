@@ -11,13 +11,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::AbsPath;
 use homma_api::surface_keys::{PlaceWriter, Reachable};
+use homma_api::{AbsPath, HandlerValue, HookPlace};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::surface_keys::layout;
 
-use super::place::{Owned, Writer};
+use super::place::{Hooks, Owned, Writer};
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, agent, seat};
 
@@ -61,18 +61,57 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
         },
     };
     let writer = writer(cfg)?;
+    let root = std::path::absolute(&cfg.workspace.path)?;
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
+        let user = place == Reachable::UserSettings;
         writer
             .write(place, Owned {
                 laid:  laid
                     .as_ref()
                     .map(|l| l.at(place).to_vec())
                     .unwrap_or_default(),
-                lists: Vec::new(),
-                hooks: None,
+                lists: record
+                    .as_ref()
+                    .filter(|_| user)
+                    .map(seat::Recorded::lists)
+                    .unwrap_or_default(),
+                hooks: user.then(|| {
+                    Hooks {
+                        given: if record.is_some() { user_hooks(cfg, &root) } else { Vec::new() },
+                        under: root.clone(),
+                    }
+                }),
                 whole: true,
             })
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
     Ok(Outcome::Ok)
+}
+
+/// The registrations the hook rows of the user place give, each its event
+/// and its matcher group: the command made absolute under `root`, the row's
+/// arguments quoted after it, and the host's own handler fields the row
+/// gives.
+fn user_hooks(cfg: &Config, root: &Path) -> Vec<(String, serde_json::Value)> {
+    cfg.agent
+        .hooks
+        .iter()
+        .filter(|(_, row)| row.place() == HookPlace::User)
+        .map(|(event, row)| {
+            let mut handler = serde_json::Map::new();
+            handler.insert("type".into(), "command".into());
+            handler.insert("command".into(), row.command(root).into());
+            for (field, value) in row.handler() {
+                handler.insert(field.clone(), match value {
+                    HandlerValue::Flag(b) => (*b).into(),
+                    HandlerValue::Number(n) => (*n).into(),
+                    HandlerValue::Text(t) => t.clone().into(),
+                });
+            }
+            (
+                event.to_string(),
+                serde_json::json!({ "matcher": row.matcher(), "hooks": [handler] }),
+            )
+        })
+        .collect()
 }

@@ -424,7 +424,16 @@ fn a_class_reads_its_values_and_lists_and_a_seat_its_answers() {
     );
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/seats.toml", SEATS);
-    let rows = seats::load(&Content::new(d.path(), Vec::new())).unwrap();
+    put(
+        d.path(),
+        "lists/coordinating.json",
+        r#"{ "permissions": { "allow": ["Read"] } }"#,
+    );
+    let lists = [(
+        "coordinating".to_string(),
+        "lists/coordinating.json".to_string(),
+    )];
+    let rows = seats::load(&Content::new(d.path(), Vec::new()).lists(lists.into())).unwrap();
     assert_eq!(rows.classes()["coordinator"].values, ["effort_high"]);
     assert_eq!(rows.classes()["coordinator"].lists, ["coordinating"]);
     assert!(rows.classes()["reviewer"].lists.is_empty());

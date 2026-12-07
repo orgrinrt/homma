@@ -5,13 +5,15 @@
 
 //! Reading the rows of homma's kinds through the registry.
 
+use std::collections::BTreeMap;
+
 use mockspace_registry::{Closed, Registry, RowRef, Scalar, Unresolved, Value, load_registry_for};
 
 use super::check::Refusal;
 use super::content::Content;
 use super::fields::is_homma_kind;
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
-use crate::surface_keys::{RowId, RowPlace, read};
+use crate::surface_keys::{GuardedList, ListShape, RowId, RowPlace, read};
 
 /// Every row of homma's kinds in the content repository.
 ///
@@ -111,7 +113,68 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
             refused.extend(read::value_at(value, key));
         }
     }
+    match lists(content, &rows) {
+        Ok(read) => rows.lists = read,
+        Err(r) => refused.extend(r),
+    }
     if refused.is_empty() { Ok(rows) } else { Err(refused) }
+}
+
+/// The guarded lists `[surface] lists` names, each read from its file, or
+/// the refusals: a file that does not read, a class naming a list that is
+/// not named there, and a key two lists spell two ways.
+fn lists(content: &Content, rows: &Rows) -> Result<BTreeMap<String, GuardedList>, Vec<Refusal>> {
+    let mut refused = Vec::new();
+    let mut read = BTreeMap::new();
+    for (name, file) in content.list_files() {
+        let text = match std::fs::read_to_string(content.root().join(file)) {
+            Ok(t) => t,
+            Err(_) => {
+                refused.push(Refusal::new(format!(
+                    "the guarded list `{name}` is named at {file}, and no file there reads"
+                )));
+                continue;
+            },
+        };
+        match GuardedList::read(file, &text) {
+            Ok(l) => {
+                read.insert(name.clone(), l);
+            },
+            Err(line) => refused.push(Refusal::new(line)),
+        }
+    }
+    for class in rows.classes.values() {
+        for name in class
+            .lists
+            .iter()
+            .filter(|n| !content.list_files().contains_key(*n))
+        {
+            refused.push(Refusal::new(format!(
+                "the seat_class `{}` in {} names `{name}` in `lists`, and `[surface] lists` names \
+                 no such list",
+                class.id, class.file
+            )));
+        }
+    }
+    let mut spelled: BTreeMap<&Vec<String>, (&str, ListShape)> = BTreeMap::new();
+    for (name, list) in &read {
+        for (key, shape) in list.shapes() {
+            match spelled.get(key) {
+                Some((other, was)) if was != shape => {
+                    refused.push(Refusal::new(format!(
+                        "the guarded lists `{other}` and `{name}` spell the items of `{}` two \
+                         ways",
+                        key.join(".")
+                    )));
+                },
+                Some(_) => {},
+                None => {
+                    spelled.insert(key, (name.as_str(), *shape));
+                },
+            }
+        }
+    }
+    if refused.is_empty() { Ok(read) } else { Err(refused) }
 }
 
 /// What the role `id` names, from its `seat` and its `classes` as written:

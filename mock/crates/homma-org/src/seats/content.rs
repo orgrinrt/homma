@@ -53,6 +53,9 @@ pub struct Content {
     space:    Option<String>,
     none:     BTreeMap<String, String>,
     no_names: BTreeSet<String>,
+    /// The guarded lists `[surface] lists` names: each name and its file
+    /// under the root.
+    lists:    BTreeMap<String, String>,
 }
 
 impl Content {
@@ -66,6 +69,7 @@ impl Content {
             space: None,
             none: BTreeMap::new(),
             no_names: BTreeSet::new(),
+            lists: BTreeMap::new(),
         }
     }
 
@@ -84,6 +88,19 @@ impl Content {
     /// The manifest's layers, lowest first.
     pub fn layers(&self) -> &[(String, String)] {
         &self.layers
+    }
+
+    /// The same, with the guarded lists `[surface] lists` names, each a name
+    /// and its file under the root.
+    #[must_use]
+    pub fn lists(mut self, lists: BTreeMap<String, String>) -> Self {
+        self.lists = lists;
+        self
+    }
+
+    /// The guarded lists, each a name and its file under the root.
+    pub const fn list_files(&self) -> &BTreeMap<String, String> {
+        &self.lists
     }
 }
 
