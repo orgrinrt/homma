@@ -803,9 +803,11 @@ pub enum SeatOp {
     /// variable `[session] role_var` names over it where that is set, and
     /// `--role` over both. The seat is composed from the checked-out head only.
     Bind {
-        /// The role to bind, over the key and the variable.
+        /// The role to bind, over the key and the variable. A name no role
+        /// row answers is refused naming the roles there are, and is not
+        /// printed.
         #[arg(long)]
-        role: Option<homma_api::session::RoleName>,
+        role: Option<String>,
     },
 
     /// Compose every seat and every role naming classes, or those named, and

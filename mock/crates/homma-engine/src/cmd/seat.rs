@@ -185,30 +185,25 @@ fn digest(root: &Path, rows: &Rows, lists: &[String]) -> Result<String> {
 
 /// The role a start binds: `--role`, else the variable where it is set, else
 /// the key. A set and empty variable is refused, and so is one that is not
-/// valid unicode; a variable differing from the key is handed back with the
-/// role, for the line that says both once the rows are read.
+/// valid unicode, each named by the key that names it; a variable differing
+/// from the key is handed back with the role, for the line that says both
+/// once the rows are read.
 fn role(
     cfg: &Config,
     key: Option<&str>,
     option: Option<&str>,
-) -> Result<Option<(String, Option<Override>)>, String> {
+) -> Result<Option<(String, Option<Override>)>, Shown> {
     let var = match &cfg.session.role_var {
         None => None,
         Some(name) => {
             match std::env::var(name) {
                 Ok(v) if v.is_empty() => {
-                    return Err(format!(
-                        "the variable `{name}` that `[session] role_var` names is set and empty; \
-                         unset it or give it a role"
-                    ));
+                    return Err(Shown::line().said(Said::THE_ROLE_VARIABLE_IS_SET_AND_EMPTY));
                 },
                 Ok(v) => Some((name, v)),
                 Err(std::env::VarError::NotPresent) => None,
                 Err(std::env::VarError::NotUnicode(_)) => {
-                    return Err(format!(
-                        "the variable `{name}` that `[session] role_var` names is set and is not \
-                         valid unicode, so it names no role; unset it or give it a role"
-                    ));
+                    return Err(Shown::line().said(Said::THE_ROLE_VARIABLE_IS_NOT_VALID_UNICODE));
                 },
             }
         },

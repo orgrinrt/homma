@@ -15,6 +15,9 @@ use crate::seats::AgentFacet;
 impl Said {
     /// The name of the agent facet's family.
     pub const AGENT_FACET: Self = Self(<AgentFacet as Family>::NAME);
+    /// After the ids of classes that name one template.
+    pub const ALL_NAME_ONE_TEMPLATE: Self =
+        Self("all name one template, and each would own its one file");
     /// Between two parts of a line.
     pub const AND: Self = Self("and");
     /// After the role `--role` names, where it is taken over both.
@@ -30,6 +33,9 @@ impl Said {
     pub const ANSWERS: Self = Self("answers");
     /// A class no row answers, in its place.
     pub const A_CLASS_NO_ROW_ANSWERS: Self = Self("a class no row answers");
+    /// After the id of a dispatched class that carries no agent facet.
+    pub const A_CLASS_WITH_NO_AGENT_FACET_IS_NOT_DISPATCHED: Self =
+        Self("a class with no agent facet, and only a class with one can be dispatched");
     /// After a role's clash: a role answers nothing.
     pub const A_ROLE_HAS_NO_ANSWERS: Self =
         Self("a role has no answers, so a mix that needs one is a seat");
@@ -45,6 +51,8 @@ impl Said {
     pub const CLASHES_AT: Self = Self("clashes at");
     /// After a role whose classes compose no seat.
     pub const COMPOSES_NO_SEAT: Self = Self("composes no seat");
+    /// Between a class's id and the id of a class it dispatches.
+    pub const DISPATCHES: Self = Self("dispatches");
     /// Ahead of the classes a seat is formed of.
     pub const FORMED_OF: Self = Self("formed of");
     /// Ahead of where a role's classes clash.
@@ -92,12 +100,20 @@ impl Said {
         Self("no seat row and no role row answers a name given; the seats there are");
     /// After the agent facet's name.
     pub const OF_THE_MAIN_THREAD: Self = Self("of the main thread");
+    /// After a seat's or a role's id that is one of the words the binding
+    /// record writes where an id stands.
+    pub const TAKES_A_WORD_WRITTEN_WHERE_AN_ID_STANDS: Self = Self(
+        "takes a word the binding record writes where an id stands, and no seat or role row may \
+         be `formed` or `any`",
+    );
     /// After a count of names no row answers.
     pub const THAT_NO_ROW_ANSWERS: Self = Self("that no row answers");
     /// Ahead of the agent facet's name.
     pub const THE: Self = Self("the");
     /// Ahead of a class's id.
     pub const THE_CLASS: Self = Self("the class");
+    /// Ahead of the ids of several classes.
+    pub const THE_CLASSES: Self = Self("the classes");
     /// Ahead of a role's id.
     pub const THE_ROLE: Self = Self("the role");
     /// Ahead of the roles there are, where the role a start takes answers no
@@ -106,6 +122,15 @@ impl Said {
         Self("the role given answers no row; the roles there are");
     /// Ahead of the role `--role` names, where it differs from the variable's.
     pub const THE_ROLE_OPTION_NAMES: Self = Self("`--role` names");
+    /// The variable `[session] role_var` names is not valid unicode.
+    pub const THE_ROLE_VARIABLE_IS_NOT_VALID_UNICODE: Self = Self(
+        "the variable `[session] role_var` names is set and is not valid unicode, so it names \
+         no role; unset it or give it a role",
+    );
+    /// The variable `[session] role_var` names is set and empty.
+    pub const THE_ROLE_VARIABLE_IS_SET_AND_EMPTY: Self = Self(
+        "the variable `[session] role_var` names is set and empty; unset it or give it a role",
+    );
     /// Ahead of the role `[session] role_var`'s variable names, where it
     /// differs from the key's.
     pub const THE_ROLE_VARIABLE_NAMES: Self = Self("the variable `[session] role_var` names");
@@ -124,4 +149,10 @@ impl Said {
     pub const WITH_A_VALUE_NONE_OF_ITS_CLASHING_CLASSES_GIVES: Self = Self(
         "with a value none of its clashing classes gives, and an answer only chooses among them",
     );
+    /// After a seat's id whose identity no entry of the catalogue answers.
+    pub const WORKS_UNDER_AN_IDENTITY_NO_ENTRY_ANSWERS: Self =
+        Self("works under an identity no entry of the catalogue answers");
+    /// After a seat's id whose identity is the king's.
+    pub const WORKS_UNDER_THE_KING_S_IDENTITY: Self =
+        Self("works under the king's identity, and a seat's identity is an agent's");
 }

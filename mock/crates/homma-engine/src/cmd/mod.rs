@@ -606,12 +606,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     role,
                 } => {
                     let ws = org::load(&manifest)?;
-                    seat::bind(
-                        &cfg,
-                        &manifest,
-                        &ws,
-                        role.as_ref().map(homma_api::session::RoleName::as_str),
-                    )
+                    seat::bind(&cfg, &manifest, &ws, role.as_deref())
                 },
                 SeatOp::Check {
                     names,
