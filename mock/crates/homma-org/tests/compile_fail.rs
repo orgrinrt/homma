@@ -13,7 +13,11 @@
 //! empty. So are a key's levels, a row's place, a row's id, a printed line and
 //! a writable key, each made from a text, by default or by a read of any text,
 //! a guard entry made from a text or added as bare levels of text, and a
-//! printed sentence or mark made from a text.
+//! printed sentence or mark made from a text. A key's levels are built by the
+//! read of a row, of a guarded entry, of the vendor's list and of the write
+//! record, each from a file and never from a text; and a guarded list's line,
+//! a user hook registration and the blessing's words, the three `changes`
+//! alone takes, only by the read of their committed source.
 
 #[test]
 fn a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks() {
@@ -39,4 +43,18 @@ fn the_set_a_place_is_given_is_built_only_by_the_reads_of_this_crate() {
     let t = trybuild::TestCases::new();
     t.pass("tests/compile_pass/given/the_layout_gives_a_place_its_set.rs");
     t.compile_fail("tests/compile_fail/given/*.rs");
+}
+
+#[test]
+fn a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/levels/every_read_of_a_key_gives_its_levels.rs");
+    t.compile_fail("tests/compile_fail/levels/*.rs");
+}
+
+#[test]
+fn what_changes_alone_takes_is_built_only_by_the_read_of_its_committed_source() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/committed/each_is_taken_from_its_read.rs");
+    t.compile_fail("tests/compile_fail/committed/*.rs");
 }

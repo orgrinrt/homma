@@ -199,7 +199,14 @@ fn a_list_key_read_back_from_the_binding_record_that_the_guard_refuses_reaches_n
     let out = over(d.path(), &["write"]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     let said = text(&out);
-    assert!(said.contains("fixtureNote"), "refused by name: {said}");
+    assert!(
+        said.contains("binding record"),
+        "the refusal is said: {said}"
+    );
+    assert!(
+        !said.contains("fixtureNote"),
+        "a key the record's read gives reaches no line: {said}"
+    );
     assert!(!said.contains("SENTINEL"), "{said}");
     let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
     assert_eq!(after, before, "nothing is written");
