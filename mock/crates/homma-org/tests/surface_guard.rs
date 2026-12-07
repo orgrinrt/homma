@@ -200,6 +200,42 @@ fn a_setting_under_env_naming_a_guarded_variable_is_refused() {
 }
 
 #[test]
+fn every_setting_under_env_lies_under_env_whatever_it_names_and_a_variable_row_beside_it_passes() {
+    let guarded = Guarded::shipped();
+    let env = vec!["env".to_string()];
+    let (_, settings, variables) = data();
+    // No entry of homma's list names `env`: the refusal is the guard's own.
+    assert!(!settings.iter().any(|e| e.first() == Some(&env[0])));
+    assert!(!variables.contains(&env[0]));
+    for at in [
+        vec!["env".to_string()],
+        in_env(&["FIXTURE_NOBODY_S".to_string()]),
+        in_env(&["fixture.dotted".to_string(), "deeper".to_string()]),
+    ] {
+        refused_under(guarded, "setting", &at, &env);
+    }
+    let added: SurfaceConfig = toml::from_str("guarded = [[\"myTool\"]]\n").unwrap();
+    refused_under(
+        &guarded.with_added(&added.guarded),
+        "setting",
+        &in_env(&["FIXTURE_NOBODY_S".to_string()]),
+        &env,
+    );
+    for beside in [&["envelope"][..], &["environment", "env"], &["FIXTURE_NOBODY_S"]] {
+        let beside: Vec<String> = beside.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            lines(guarded, "setting", &beside),
+            Vec::<String>::new(),
+            "{beside:?}"
+        );
+    }
+    assert_eq!(
+        lines(guarded, "variable", &["FIXTURE_NOBODY_S".to_string()]),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
 fn a_setting_under_env_beside_a_variable_row_of_that_name_is_refused() {
     let d = tempfile::tempdir().unwrap();
     put(
