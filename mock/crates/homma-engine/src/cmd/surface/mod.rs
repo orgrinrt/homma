@@ -22,11 +22,13 @@ mod check;
 mod place;
 #[cfg(test)]
 mod place_tests;
+mod put;
 #[cfg(test)]
 mod record_tests;
 mod write;
 
 pub use check::check;
+pub use put::put;
 pub(crate) use write::register;
 pub use write::write;
 

@@ -85,16 +85,22 @@ text = "SENTINEL_printed_text"
 /// `homma surface <args>` over the content repository at `root`, the secret
 /// set in its environment.
 fn surface(root: &Path, args: &[&str]) -> std::process::Output {
+    surface_in(root, args, None)
+}
+
+fn surface_in(root: &Path, args: &[&str], stdin: Option<&str>) -> std::process::Output {
     std::fs::create_dir_all(root.join("host-config")).unwrap();
-    support::bin()
-        .arg("--config")
+    let mut cmd = support::bin();
+    cmd.arg("--config")
         .arg(root.join("homma.toml"))
         .arg("surface")
         .args(args)
         .env(SECRET_NAME, SECRET_VALUE)
-        .env("CLAUDE_CONFIG_DIR", root.join("host-config"))
-        .output()
-        .unwrap()
+        .env("CLAUDE_CONFIG_DIR", root.join("host-config"));
+    if let Some(stdin) = stdin {
+        cmd.write_stdin(stdin);
+    }
+    cmd.output().unwrap()
 }
 
 /// Neither the sentinel nor the secret's value is in what a run printed.
@@ -130,6 +136,7 @@ fn runs(verb: &str) -> Vec<Vec<&'static str>> {
     match verb {
         "guarded" | "by-hand" | "write" | "check" => vec![vec![]],
         "show" => vec![vec![], vec!["model"], vec!["token"], vec!["servers"]],
+        "put" => vec![vec!["handed"]],
         other => panic!("the test names no run of the verb `{other}`; add one"),
     }
 }
@@ -138,17 +145,26 @@ fn runs(verb: &str) -> Vec<Vec<&'static str>> {
 fn no_verb_prints_a_text_value_or_a_secret_in_either_format() {
     let d = content(None);
     put(d.path(), "registry/keys.toml", KEYS);
+    put(
+        d.path(),
+        "registry/handed.toml",
+        "[[surface_key]]\nid = \"handed\"\nkey = [\"handedIn\"]\nform = \"setting\"\nproduced = \
+         true\nmiss = \"report\"\n",
+    );
     let verbs = verbs(d.path());
     assert!(verbs.iter().any(|v| v == "show"), "{verbs:?}");
+    // `put` reads its value on standard input, and it is a sentinel.
+    let handed = format!("\"{SENTINEL}\"");
     for verb in &verbs {
+        let stdin = (verb == "put").then_some(handed.as_str());
         for args in runs(verb) {
             let mut all = vec![verb.as_str()];
             all.extend(args.iter().copied());
-            let out = surface(d.path(), &all);
+            let out = surface_in(d.path(), &all, stdin);
             clean(&out, &format!("{all:?}"));
             assert!(out.status.success(), "{all:?}: {}", text(&out));
             all.extend(["--format", "json"]);
-            let out = surface(d.path(), &all);
+            let out = surface_in(d.path(), &all, stdin);
             clean(&out, &format!("{all:?}"));
             assert!(out.status.success(), "{all:?}: {}", text(&out));
             let json: serde_json::Value = serde_json::from_slice(&out.stdout)

@@ -16,9 +16,11 @@ use homma_api::{AbsPath, HandlerValue, HookPlace};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::Rows;
-use homma_org::surface_keys::{Layout, layout};
+use homma_org::surface_keys::{Layout, SurfaceValue, layout};
 
-use super::place::{Hooks, Ours, Owned, Place, Writer};
+use super::check::path;
+use super::place::{Hooks, Ours, Owned, Place, Writer, value_at};
+use super::put::value_of;
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, agent, seat};
 
@@ -64,7 +66,19 @@ impl Given {
             .as_ref()
             .map(seat::Recorded::values)
             .unwrap_or_default();
-        let laid = match layout(&guard(cfg), &rows, &given, &BTreeMap::new()) {
+        // A produced value is kept as `put` wrote it into the user settings,
+        // so a whole write lays it again rather than taking it away.
+        let held = writer(cfg)?.held(Reachable::UserSettings)?;
+        let produced: BTreeMap<String, SurfaceValue> = rows
+            .keys()
+            .iter()
+            .filter(|(_, r)| r.value() == Some(&SurfaceValue::Produced))
+            .filter_map(|(id, r)| {
+                let at = value_at(&held, &path(r)?)?;
+                Some((id.clone(), value_of(r.form(), at)?))
+            })
+            .collect();
+        let laid = match layout(&guard(cfg), &rows, &given, &produced) {
             Ok(l) => record.is_some().then_some(l),
             Err(refused) => {
                 for line in refused {

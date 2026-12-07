@@ -849,6 +849,13 @@ pub enum SurfaceOp {
     /// homma set that the seat no longer gives, and each place no session
     /// reads.
     Check {},
+    /// Write the value of a `produced` row, read as JSON of a value's type on
+    /// standard input, to both places the generator reaches; refuse any other
+    /// row, a guarded key and a value of no row's type, never echoing it.
+    Put {
+        /// The id of the produced row.
+        key: String,
+    },
 }
 
 /// How the printer's lines are printed.
