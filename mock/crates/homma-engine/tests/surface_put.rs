@@ -75,6 +75,61 @@ fn a_produced_variable_is_written_to_both_places_and_kept_by_a_write() {
     );
 }
 
+/// `file`, a settings file, with `key` set to `value` as a person sets it.
+fn set_by_hand(file: &Path, key: &str, value: serde_json::Value) {
+    let mut held: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    held[key] = value;
+    std::fs::write(file, serde_json::to_string_pretty(&held).unwrap()).unwrap();
+}
+
+#[test]
+fn a_produced_row_no_put_wrote_leaves_a_person_s_value_at_its_key_theirs_when_the_row_goes() {
+    let d = written();
+    let (code, said) = put(d.path(), "threshold", "4321");
+    assert_eq!(code, Some(0), "{said}");
+    let places = [
+        config(d.path()).join("settings.json"),
+        d.path().join(".claude/settings.local.json"),
+    ];
+    for file in &places {
+        set_by_hand(file, "ruleExclusions", serde_json::json!(["own"]));
+    }
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    run_git(d.path(), &["rm", "-q", "registry/produced.toml"]);
+    run_git(d.path(), &["commit", "-q", "-m", "the produced rows gone"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let check = || {
+        let out = support::surface::over_in(d.path(), &["check"], &[
+            ("FIXTURE_REGION", "north"),
+            ("FIXTURE_TOKEN", "x"),
+        ]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+        let mut lines: Vec<String> = String::from_utf8(out.stdout)
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect();
+        lines.sort();
+        lines
+    };
+    // The key a `put` set is homma's and stale; the person's is no key of
+    // homma's, so it is never stale.
+    assert_eq!(check(), [
+        "FIXTURE_THRESHOLD project_settings stale",
+        "FIXTURE_THRESHOLD user_settings stale",
+    ]);
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    for held in [user(d.path()), local(d.path())] {
+        assert_eq!(held["env"].get("FIXTURE_THRESHOLD"), None, "{held}");
+        assert_eq!(held["ruleExclusions"], serde_json::json!(["own"]), "{held}");
+    }
+    assert_eq!(check(), Vec::<String>::new());
+}
+
 #[test]
 fn a_produced_setting_takes_text_and_items_and_neither_is_echoed() {
     let d = written();
