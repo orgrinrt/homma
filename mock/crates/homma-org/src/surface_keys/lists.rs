@@ -69,7 +69,7 @@ impl GuardedList {
                 )
             })?;
         }
-        if let Some(key) = list.shapes.keys().find(|k| !guarded.covers(k)) {
+        if let Some(key) = list.shapes.keys().find(|k| !guarded.covers_setting(k)) {
             return Err(format!(
                 "{file} names `{}`, which lies under no guarded entry, and a guarded list holds \
                  guarded keys only",

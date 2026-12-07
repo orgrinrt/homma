@@ -25,23 +25,40 @@ pub const GUARDED: &str = include_str!("../../data/guarded.toml");
 /// One guarded entry: the levels a guarded key starts with, compared exactly,
 /// as the host's keys are; a variable's entry is its one name.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct GuardEntry(KeyLevels);
+pub struct GuardEntry {
+    levels:   KeyLevels,
+    /// Whether it is an entry of homma's list of variables, which guards a
+    /// variable by its name and no setting.
+    variable: bool,
+}
 
 impl GuardEntry {
-    /// The entry of these levels, as homma's list or `[surface] guarded`
-    /// read them.
+    /// The entry of these levels, as homma's list of settings or `[surface]
+    /// guarded` read them.
     pub(crate) const fn new(levels: Vec<String>) -> Self {
-        Self(KeyLevels::read(levels))
+        Self {
+            levels:   KeyLevels::read(levels),
+            variable: false,
+        }
+    }
+
+    /// The entry of the variable `name`, as homma's list of variables reads
+    /// it.
+    fn variable(name: String) -> Self {
+        Self {
+            levels:   KeyLevels::read(vec![name]),
+            variable: true,
+        }
     }
 
     /// The levels, outermost first.
     pub fn as_slice(&self) -> &[String] {
-        self.0.as_slice()
+        self.levels.as_slice()
     }
 
     /// The levels, as a line prints them.
     pub const fn levels(&self) -> &KeyLevels {
-        &self.0
+        &self.levels
     }
 }
 
@@ -73,7 +90,7 @@ static SHIPPED: LazyLock<Guarded> = LazyLock::new(|| {
     let data: Data = toml::from_str(GUARDED)
         .unwrap_or_else(|e| panic!("homma's guarded list does not read, at {:?}", e.span()));
     let mut entries: Vec<GuardEntry> = data.settings.into_iter().map(GuardEntry::new).collect();
-    entries.extend(data.variables.into_iter().map(|v| GuardEntry::new(vec![v])));
+    entries.extend(data.variables.into_iter().map(GuardEntry::variable));
     Guarded {
         entries,
         env: GuardEntry::new(vec![ENV.to_string()]),
@@ -114,11 +131,14 @@ impl Guarded {
         &self.entries
     }
 
-    /// Whether a key at `levels` lies under an entry, its first levels equal
-    /// to the entry's, compared exactly.
-    pub fn covers(&self, levels: &[String]) -> bool {
+    /// Whether a settings key at `levels` lies under an entry, its first
+    /// levels equal to the entry's, compared exactly. An entry of homma's list
+    /// of variables guards a variable and covers no settings key; an entry
+    /// `[surface] guarded` adds may name either, and covers one.
+    pub fn covers_setting(&self, levels: &[String]) -> bool {
         self.entries
             .iter()
+            .filter(|e| !e.variable)
             .any(|e| levels.starts_with(e.as_slice()))
     }
 
