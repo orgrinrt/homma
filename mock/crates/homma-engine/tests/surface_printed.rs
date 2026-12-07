@@ -80,7 +80,6 @@ id = "theme"
 key = ["theme"]
 form = "account"
 text = "SENTINEL_printed_text"
-by_hand = ["account"]
 "#;
 
 /// `homma surface <args>` over the content repository at `root`, the secret

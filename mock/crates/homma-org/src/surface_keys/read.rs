@@ -158,9 +158,12 @@ pub(crate) fn value_at(value: &ValueRow, key: &KeyRow) -> Option<Refusal> {
 }
 
 /// The places a key lies in: its places in `by_hand` where it names any, else
-/// those the generator reaches for its form.
+/// those the generator reaches for its form, and for an account setting,
+/// which the generator reaches nowhere, the account, a person's place.
 pub(crate) fn places_of(form: Form, by_hand: &[ByHand]) -> Vec<KeyPlace> {
-    if by_hand.is_empty() {
+    if by_hand.is_empty() && form == Form::Account {
+        vec![KeyPlace::ByHand(ByHand::Account)]
+    } else if by_hand.is_empty() {
         form.reached()
             .iter()
             .copied()

@@ -83,7 +83,8 @@ impl KeyRow {
     }
 
     /// The places the key lies in: its places in `by_hand` where it names
-    /// any, else those the generator reaches for its form.
+    /// any, else those the generator reaches for its form, and the account
+    /// for an account setting.
     pub fn places(&self) -> Vec<KeyPlace> {
         read::places_of(self.form, &self.by_hand)
     }

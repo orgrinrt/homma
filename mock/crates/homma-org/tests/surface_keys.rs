@@ -218,7 +218,7 @@ fn the_places_a_key_lies_in_are_its_by_hand_places_or_else_those_its_form_reache
     let reached = Reachable::ALL.map(KeyPlace::Reachable).to_vec();
     assert_eq!(places("setting", ""), reached);
     assert_eq!(places("variable", ""), reached);
-    assert_eq!(places("account", ""), Vec::<KeyPlace>::new());
+    assert_eq!(places("account", ""), [KeyPlace::ByHand(ByHand::Account)]);
     assert_eq!(places("variable", "by_hand = [\"env_dialog\"]\n"), [
         KeyPlace::ByHand(ByHand::EnvDialog)
     ]);
