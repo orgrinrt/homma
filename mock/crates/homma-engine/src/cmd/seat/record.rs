@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AgentHook, AgentHooks, HandlerValue, HookPlace};
 use homma_org::seats::{ComposedSeat, Rows};
-use homma_org::surface_keys::{KeyRowForm, ListShape, SurfaceValue};
+use homma_org::surface_keys::{Guarded, KeyRowForm, ListShape, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
@@ -177,8 +177,32 @@ impl Recorded {
     /// The guarded keys the bound seat's lists set in the user settings,
     /// each with its items as a settings file spells them: an array of the
     /// items given; the `allow` and the `deny` beneath the key, each an array;
-    /// or an object of each item and whether it is given.
-    pub(crate) fn lists(&self) -> Vec<(Vec<String>, serde_json::Value)> {
+    /// or an object of each item and whether it is given. Each key goes
+    /// through `guarded` again as it is read back: a guarded list's key passes
+    /// where it lies under a setting entry, and one that lies under none, a
+    /// hand edit of the record, is refused by name, a line each, and nothing
+    /// is given.
+    pub(crate) fn lists(
+        &self,
+        guarded: &Guarded,
+    ) -> Result<Vec<(Vec<String>, serde_json::Value)>, Vec<String>> {
+        let refused: Vec<String> = self
+            .composed
+            .lists
+            .iter()
+            .filter(|l| !guarded.covers_setting(&l.key))
+            .map(|l| {
+                format!(
+                    "refused `{}` (the binding record): a guarded list's key lies under a setting \
+                     entry of the guard and this lies under none; a new start writes the record \
+                     again",
+                    l.key.join(".")
+                )
+            })
+            .collect();
+        if !refused.is_empty() {
+            return Err(refused);
+        }
         let items = |m: &BTreeMap<String, Vec<String>>| {
             serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
         };
@@ -208,7 +232,7 @@ impl Recorded {
                 },
             }
         }
-        set
+        Ok(set)
     }
 }
 

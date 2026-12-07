@@ -52,6 +52,12 @@ impl Printer {
         self.lines.push(line);
     }
 
+    /// Print a refusal that is no line of the printer: one naming a key a
+    /// hand edit of a record of homma's put there.
+    pub(crate) fn refuse(&mut self, line: String) {
+        self.refused.push(line);
+    }
+
     /// Whether `line` is printed already.
     fn holds(&self, line: &Shown) -> bool {
         self.lines.contains(line)

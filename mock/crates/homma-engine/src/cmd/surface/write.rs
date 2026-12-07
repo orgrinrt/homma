@@ -78,6 +78,9 @@ pub(crate) struct Given {
     pub(crate) rows:   Rows,
     pub(crate) record: seat::Recorded,
     pub(crate) laid:   Layout,
+    /// The guarded keys of the seat's lists, each passed by the guard again
+    /// as the record was read.
+    lists:             Vec<(Vec<String>, serde_json::Value)>,
     pub(crate) hooks:  Vec<Registered>,
     pub(crate) root:   PathBuf,
 }
@@ -110,7 +113,8 @@ impl Given {
                 Some((id.clone(), value_of(r.form(), at)?))
             })
             .collect();
-        let laid = match layout(&guard(cfg), &rows, &record.values(), &produced) {
+        let guarded = guard(cfg);
+        let laid = match layout(&guarded, &rows, &record.values(), &produced) {
             Ok(l) => l,
             Err(refused) => {
                 for line in refused {
@@ -119,10 +123,20 @@ impl Given {
                 return Ok(None);
             },
         };
+        let lists = match record.lists(&guarded) {
+            Ok(l) => l,
+            Err(refused) => {
+                for line in refused {
+                    out.refuse(line);
+                }
+                return Ok(None);
+            },
+        };
         Ok(Some(Self {
             rows,
             record,
             laid,
+            lists,
             hooks,
             root,
         }))
@@ -133,7 +147,7 @@ impl Given {
         let user = place == Reachable::UserSettings;
         Owned {
             laid:  self.laid.at(place).to_vec(),
-            lists: if user { self.record.lists() } else { Vec::new() },
+            lists: if user { self.lists.clone() } else { Vec::new() },
             hooks: user.then(|| self.hooks.clone()),
             whole: true,
         }
