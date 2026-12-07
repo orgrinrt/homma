@@ -53,6 +53,13 @@ fn a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else() {
 }
 
 #[test]
+fn a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrote() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/wrappers/the_read_of_the_wrappers_gives_the_regen_s_set.rs");
+    t.compile_fail("tests/compile_fail/wrappers/*.rs");
+}
+
+#[test]
 fn what_changes_alone_takes_is_built_only_by_the_read_of_its_committed_source() {
     let t = trybuild::TestCases::new();
     t.pass("tests/compile_pass/committed/each_is_taken_from_its_read.rs");
