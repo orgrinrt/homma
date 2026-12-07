@@ -13,6 +13,7 @@
 //! type. A role is what a session is started with, and names a seat or classes.
 
 mod check;
+mod clash;
 mod compose;
 mod composed;
 mod content;

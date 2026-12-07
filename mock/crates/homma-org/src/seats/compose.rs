@@ -8,7 +8,9 @@
 //! A keyed family: at each key, none giving a value gives nothing; every class
 //! giving the same value gives it; different values take the seat's answer, and
 //! with none the seat clashes; an answer where the classes do not clash is an
-//! answer to nothing. A set family: the allowed items of every class together,
+//! answer to nothing; two answers at one key, and an answer whose value none
+//! of the clashing classes gives, are refused, so the classes a composed value
+//! records as its givers are never empty. A set family: the allowed items of every class together,
 //! less the denied items of every class together, a denied item written as
 //! denied. The result is the same for every order of the classes and of the
 //! items a class gives, and every value and item carries the classes that gave
@@ -42,6 +44,16 @@ pub enum KeyedRefusal<K, V> {
     },
     /// An answer at a key where the classes do not clash.
     AnswerToNothing {
+        key: K,
+    },
+    /// Two answers of the seat at one key, of which taking either would
+    /// decide which in silence.
+    TwoAnswers {
+        key: K,
+    },
+    /// An answer at a clash whose value none of the clashing classes gives:
+    /// an answer chooses among what the classes give and adds nothing.
+    AnswerNoClassGives {
         key: K,
     },
 }
@@ -80,7 +92,14 @@ pub fn compose_keyed<F: Keyed>(
         .collect();
     for key in keys {
         let gives = by_key.remove(&key).unwrap_or_default();
-        let answer = answers.iter().find(|a| *a.key() == key);
+        let mut at = answers.iter().filter(|a| *a.key() == key);
+        let answer = at.next();
+        if at.next().is_some() {
+            refused.push(KeyedRefusal::TwoAnswers {
+                key,
+            });
+            continue;
+        }
         let first = gives.values().next();
         let agree = first.is_some_and(|f| gives.values().all(|v| v == f));
         match (answer, first) {
@@ -101,6 +120,11 @@ pub fn compose_keyed<F: Keyed>(
                     from: gives.into_keys().collect(),
                     answered: false,
                 });
+            },
+            (Some(a), Some(_)) if !gives.values().any(|v| v == a.value()) => {
+                refused.push(KeyedRefusal::AnswerNoClassGives {
+                    key,
+                })
             },
             (Some(a), Some(_)) => {
                 let from = gives
