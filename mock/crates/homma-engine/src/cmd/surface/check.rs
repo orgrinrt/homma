@@ -11,13 +11,16 @@
 //! the place, `differs` or `missing`, and the value where it is a number or a
 //! flag. A key the record holds that the seat no longer gives is `stale`
 //! until the next write. A place no session can read is listed once as not
-//! checked. A drift stops nothing.
+//! checked. A drift stops nothing. A miss is a key of `env_dialog` the
+//! session lacks, a secret by its name alone, or a produced row no `put` wrote:
+//! one of `miss = stop` stops the start, exit `2`, and any other prints its
+//! line and passes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use anyhow::Result;
-use homma_api::surface_keys::{ByHand, Form, KeyPlace, Reachable};
+use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss, Reachable};
 use homma_core::Config;
 use homma_org::surface_keys::{KeyRow, Put, Shown, SurfaceValue, Word};
 
@@ -113,7 +116,85 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
                 .said("is not checked, since no session reads it"),
         );
     }
-    Ok(Outcome::Ok)
+    let user = writer.held(Reachable::UserSettings)?;
+    let stops = misses(&rows, &user, out);
+    Ok(if stops { Outcome::Exit(2) } else { Outcome::Ok })
+}
+
+/// Each miss once, a line each: a variable of `env_dialog` the session's
+/// environment lacks, a secret by its name alone, and a produced row whose
+/// value no `put` wrote to the user settings `user`. Whether a miss of
+/// `miss = stop` was among them.
+fn misses(
+    rows: &BTreeMap<&str, &KeyRow>,
+    user: &serde_json::Map<String, serde_json::Value>,
+    out: &mut Printer,
+) -> bool {
+    let mut stops = false;
+    for row in rows.values() {
+        let missing = match row.value() {
+            Some(SurfaceValue::Produced) => {
+                value_at(user, &path(row).unwrap_or_default()).is_none()
+            },
+            _ => {
+                row.form() == Form::Variable
+                    && row.by_hand().contains(&ByHand::EnvDialog)
+                    && row
+                        .key()
+                        .as_slice()
+                        .first()
+                        .is_some_and(|name| std::env::var_os(name).is_none())
+            },
+        };
+        if !missing {
+            continue;
+        }
+        match row.miss() {
+            Some(Miss::Stop(place)) => {
+                stops = true;
+                out.line(
+                    Shown::line()
+                        .said("set")
+                        .levels(row.key())
+                        .said("in")
+                        .key_place(KeyPlace::ByHand(place)),
+                );
+            },
+            _ if matches!(row.value(), Some(SurfaceValue::Produced)) => {
+                out.line(
+                    Shown::line()
+                        .levels(row.key())
+                        .word(Word::Produced)
+                        .word(Word::Missing),
+                );
+            },
+            _ => {
+                out.line(
+                    Shown::line()
+                        .levels(row.key())
+                        .key_place(KeyPlace::ByHand(ByHand::EnvDialog))
+                        .word(Word::Missing),
+                );
+            },
+        }
+    }
+    stops
+}
+
+/// The path of `row`'s key in a settings file: a setting at its levels, a
+/// variable under `env`, an account setting nowhere.
+fn path(row: &KeyRow) -> Option<Vec<String>> {
+    match row.form() {
+        Form::Setting => Some(row.key().as_slice().to_vec()),
+        Form::Variable => {
+            Some(
+                std::iter::once("env".to_string())
+                    .chain(row.key().as_slice().iter().cloned())
+                    .collect(),
+            )
+        },
+        Form::Account => None,
+    }
 }
 
 /// `line` with the value `v` after it where it is a number or a flag.
@@ -133,14 +214,8 @@ fn shared(cfg: &Config, rows: &BTreeMap<&str, &KeyRow>, out: &mut Printer) -> Re
     }
     let held = read(&file)?;
     for row in rows.values() {
-        let path: Vec<String> = match row.form() {
-            Form::Setting => row.key().as_slice().to_vec(),
-            Form::Variable => {
-                std::iter::once("env".to_string())
-                    .chain(row.key().as_slice().iter().cloned())
-                    .collect()
-            },
-            Form::Account => continue,
+        let Some(path) = path(row) else {
+            continue;
         };
         if value_at(&held, &path).is_some() {
             out.line(
