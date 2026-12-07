@@ -136,6 +136,39 @@ fn a_host_newer_than_the_list_s_version_is_said_once_and_the_same_or_an_older_on
 }
 
 #[test]
+fn a_host_version_differing_by_trailing_zero_parts_is_the_same_version() {
+    let d = present();
+    let taken = homma_org::surface_keys::Guarded::shipped().host_version();
+    for same in [format!("{taken}.0"), format!("{taken}.0.0")] {
+        let lines = unlisted_with(d.path(), &["--host", &same]);
+        assert_eq!(lines, Vec::<String>::new(), "--host {same}");
+    }
+}
+
+#[test]
+fn a_host_version_that_is_no_number_at_its_dots_is_refused_unechoed() {
+    let d = present();
+    put(d.path(), "vendor-keys.txt", &(ROWS.join("\n") + "\n"));
+    for garbage in ["SENTINEL", "2.SENTINEL.1", "2..1", ""] {
+        let out = over(d.path(), &[
+            "unlisted",
+            "vendor-keys.txt",
+            "--host",
+            garbage,
+        ]);
+        assert_eq!(
+            out.status.code(),
+            Some(1),
+            "--host {garbage:?}: {}",
+            text(&out)
+        );
+        let said = text(&out);
+        assert_eq!(said.lines().count(), 1, "--host {garbage:?}: {said}");
+        assert!(!said.contains("SENTINEL"), "{said}");
+    }
+}
+
+#[test]
 fn a_key_whose_level_holds_a_dot_is_matched_by_its_joined_spelling() {
     let d = present();
     put(
