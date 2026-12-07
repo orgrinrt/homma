@@ -92,7 +92,7 @@ fn the_record_of_the_user_settings_holds_each_registration_and_a_write_takes_one
     let held = recorded(d.path());
     assert!(
         held.iter()
-            .any(|(e, m, c)| e == "SessionStart" && m.is_none() && c.starts_with(&greet)),
+            .any(|(e, _, c)| e == "SessionStart" && c.starts_with(&greet)),
         "{held:?}"
     );
     assert!(

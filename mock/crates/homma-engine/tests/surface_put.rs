@@ -133,14 +133,15 @@ fn a_value_that_does_not_parse_or_is_not_of_a_row_s_type_is_refused_unechoed() {
 fn a_produced_row_whose_key_is_guarded_is_refused_and_nothing_is_written() {
     let d = written();
     let before = std::fs::read(config(d.path()).join("settings.json")).unwrap();
-    put_file(
-        d.path(),
-        "registry/guarded.toml",
-        "[[surface_key]]\nid = \"loader\"\nkey = [\"hooks\", \"Produced\"]\nform = \
-         \"setting\"\nproduced = true\nmiss = \"report\"\n",
+    // A start refuses a guarded row, so the row reaches `put` only by a hand
+    // edit of the binding record, read back through the read of a row.
+    let record = support::seats::record_path(d.path());
+    let mut text_of = std::fs::read_to_string(&record).unwrap();
+    text_of.push_str(
+        "\n[[keys]]\nid = \"loader\"\nfile = \"registry/guarded.toml\"\nline = 1\n\n[keys.fields]\nkey \
+         = [\"hooks\", \"Produced\"]\nform = \"setting\"\nproduced = true\nmiss = \"report\"\n",
     );
-    run_git(d.path(), &["add", "registry/guarded.toml"]);
-    run_git(d.path(), &["commit", "-q", "-m", "a guarded row"]);
+    std::fs::write(&record, text_of).unwrap();
     let (code, said) = put(d.path(), "loader", "\"SENTINEL_hook\"");
     assert_eq!(code, Some(1), "{said}");
     assert!(said.contains("it lies under hooks"), "{said}");

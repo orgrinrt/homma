@@ -222,12 +222,22 @@ fn a_hook_registration_of_homma_s_taken_out_or_added_is_named_by_its_entry() {
     changed(&file, &["hooks", "SessionStart"], None);
     assert_eq!(check(d.path(), &SESSION), ["hooks user_settings missing"]);
     std::fs::write(&file, &bytes).unwrap();
+    // A registration the write record does not hold is a person's, its
+    // command under the workspace root or not, and no drift.
     let under = d.path().join("scripts/extra").display().to_string();
     changed(
         &file,
         &["hooks", "Stop"],
         Some(serde_json::json!([{ "hooks": [{ "type": "command", "command": under }] }])),
     );
+    assert_eq!(check(d.path(), &SESSION), Vec::<String>::new());
+    // One the record holds and no row gives is homma's, and differs.
+    let record = config(d.path()).join("homma/written.toml");
+    let mut held = std::fs::read_to_string(&record).unwrap();
+    held.push_str(&format!(
+        "\n[[registrations]]\nevent = \"Stop\"\ncommand = \"{under}\"\n"
+    ));
+    std::fs::write(&record, held).unwrap();
     assert_eq!(check(d.path(), &SESSION), ["hooks user_settings differs"]);
     std::fs::write(&file, &bytes).unwrap();
     changed(
