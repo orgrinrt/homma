@@ -26,7 +26,7 @@ use crate::cmd::Outcome;
 mod record;
 
 pub(crate) use record::Recorded;
-use record::{Record, RecordedOf, RecordedSeat};
+use record::{Record, RecordedHook, RecordedOf, RecordedSeat};
 
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";
@@ -101,6 +101,31 @@ fn head_check(content: &Content, lists: &[String]) -> Result<Vec<seats::Refusal>
             .map(|e| (e.xy.as_str(), e.path.as_str(), e.from.as_deref())),
         |path| git::show(root, "HEAD", path),
     )?)
+}
+
+/// The rows of the content repository as a start reads them, or the
+/// refusals of the read: no untracked layer carrying what only a tracked one
+/// may, the rows read, and no row or list file differing from the checked-out
+/// head.
+pub(crate) fn checked_rows(
+    cfg: &Config,
+    manifest: &Path,
+) -> Result<Result<Rows, Vec<seats::Refusal>>> {
+    let src = source(cfg, manifest)?;
+    let refused = seats::overlay_check(&src.content, &src.untracked);
+    if !refused.is_empty() {
+        return Ok(Err(refused));
+    }
+    let rows = match seats::load(&src.content) {
+        Ok(rows) => rows,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let files: Vec<String> = cfg.surface.lists.values().cloned().collect();
+    let refused = head_check(&src.content, &files)?;
+    if !refused.is_empty() {
+        return Ok(Err(refused));
+    }
+    Ok(Ok(rows))
 }
 
 /// Print each refusal, one a line.
@@ -227,20 +252,11 @@ fn bind_or_refuse(
         refused.extend(cfg.layer_errors.iter().cloned());
         return Ok(say(&refused));
     }
-    let src = source(cfg, manifest)?;
-    let refused = seats::overlay_check(&src.content, &src.untracked);
-    if !refused.is_empty() {
-        return Ok(say(&refused));
-    }
-    let rows = match seats::load(&src.content) {
+    let rows = match checked_rows(cfg, manifest)? {
         Ok(rows) => rows,
         Err(refused) => return Ok(say(&refused)),
     };
     let files: Vec<String> = cfg.surface.lists.values().cloned().collect();
-    let refused = head_check(&src.content, &files)?;
-    if !refused.is_empty() {
-        return Ok(say(&refused));
-    }
     let path = record_path(root)?;
     let key = cfg.session.role.as_ref().map(RoleName::as_str);
     let role = match role(cfg, key, option) {
@@ -282,6 +298,7 @@ fn bind_or_refuse(
         },
         digest:   digest(root, &rows, &files)?,
         composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
+        hooks:    RecordedHook::of_user_place(&cfg.agent.hooks),
     };
     write(&path, &record)?;
     println!("{}", bound(&record, &composed));

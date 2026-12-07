@@ -13,7 +13,7 @@ mod support;
 use std::path::Path;
 
 use support::bin;
-use support::seats::{put as put_file, text};
+use support::seats::{put as put_file, run_git, seat, text};
 use support::surface::{VARIABLES, config, over, present, user};
 
 /// Two produced rows of the fixture, a variable and a setting.
@@ -22,10 +22,15 @@ const PRODUCED: &str = "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_TH
                         = \"exclusions\"\nkey = [\"ruleExclusions\"]\nform = \
                         \"setting\"\nproduced = true\nmiss = \"report\"\n";
 
-/// The fixture written, with the produced rows beside its own.
+/// The fixture written, with the produced rows beside its own, committed and
+/// bound.
 fn written() -> tempfile::TempDir {
     let d = present();
     put_file(d.path(), "registry/produced.toml", PRODUCED);
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-q", "-m", "produced rows"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
     let out = over(d.path(), &["write"]);
     assert!(out.status.success(), "{}", text(&out));
     d

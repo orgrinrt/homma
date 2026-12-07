@@ -53,7 +53,7 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     let guarded = guard(cfg);
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         let held = writer.held(place)?;
-        let owned = given.owned(cfg, place);
+        let owned = given.owned(place);
         for laid in &owned.laid {
             let Some(row) = rows.get(laid.row().as_str()) else {
                 continue;

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use homma_api::session::RoleName;
+use homma_api::{AgentHook, AgentHooks, HandlerValue, HookPlace};
 use homma_org::seats::ComposedSeat;
 use homma_org::surface_keys::{ListShape, SurfaceValue};
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,42 @@ pub(super) struct Record {
     pub(super) classes:  Vec<String>,
     pub(super) digest:   String,
     pub(super) composed: toml::Value,
+    /// The hook rows of the user place as the bind read them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) hooks:    Vec<RecordedHook>,
+}
+
+/// A hook row of the user place as the record holds it: its event and the
+/// row's own fields.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RecordedHook {
+    event:   String,
+    matcher: String,
+    run:     String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    args:    Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    handler: BTreeMap<String, HandlerValue>,
+}
+
+impl RecordedHook {
+    /// Every hook row of the user place `hooks` holds, in the record's form.
+    pub(super) fn of_user_place(hooks: &AgentHooks) -> Vec<Self> {
+        hooks
+            .iter()
+            .filter(|(_, row)| row.place() == HookPlace::User)
+            .map(|(event, row)| {
+                Self {
+                    event:   event.to_string(),
+                    matcher: row.matcher().to_string(),
+                    run:     row.run().to_string(),
+                    args:    row.args().to_vec(),
+                    handler: row.handler().clone(),
+                }
+            })
+            .collect()
+    }
 }
 
 /// The binding record as a later verb reads it back: a typed, read-only form of
@@ -40,6 +77,8 @@ pub(crate) struct Recorded {
     /// verb answering from the record.
     pub(super) digest:   String,
     pub(super) composed: RecordedSeat,
+    #[serde(default)]
+    hooks:               Vec<RecordedHook>,
 }
 
 /// The composed seat as the record holds it.
@@ -91,6 +130,29 @@ impl Recorded {
             .values
             .iter()
             .map(|(k, v)| (k.clone(), v.value.clone()))
+            .collect()
+    }
+
+    /// The hook rows of the user place the bind read, each its event and its
+    /// row, read again as a row is, or the first that does not read.
+    pub(crate) fn user_hooks(&self) -> Result<Vec<(String, AgentHook)>> {
+        self.hooks
+            .iter()
+            .map(|h| {
+                AgentHook::user(
+                    h.matcher.clone(),
+                    h.run.clone(),
+                    h.args.clone(),
+                    h.handler.clone(),
+                )
+                .map(|row| (h.event.clone(), row))
+                .map_err(|e| {
+                    anyhow::anyhow!(
+                        "the binding record holds a hook row of `{}` that does not read: {e}",
+                        h.event
+                    )
+                })
+            })
             .collect()
     }
 

@@ -329,6 +329,10 @@ fn a_produced_row_no_put_wrote_is_a_miss() {
         "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform = \
          \"variable\"\nproduced = true\nmiss = \"report\"\n",
     );
+    support::seats::run_git(d.path(), &["add", "."]);
+    support::seats::run_git(d.path(), &["commit", "-q", "-m", "a produced row"]);
+    let out = support::seats::seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
     let (code, said) = missed(d.path(), &SESSION, &[]);
     assert_eq!(code, Some(0), "{said}");
     assert_eq!(said.lines().collect::<Vec<_>>(), [

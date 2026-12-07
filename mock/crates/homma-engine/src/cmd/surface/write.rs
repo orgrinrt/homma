@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
 use homma_api::surface_keys::{PlaceWriter, Reachable};
-use homma_api::{AbsPath, HandlerValue, HookPlace};
+use homma_api::{AbsPath, AgentHook, HandlerValue, HookPlace};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::Rows;
@@ -49,6 +49,9 @@ pub(crate) struct Given {
     pub(crate) rows:   Rows,
     pub(crate) record: Option<seat::Recorded>,
     pub(crate) laid:   Option<Layout>,
+    /// The registrations the hook rows of the user place give, as the bind
+    /// read the rows.
+    hooks:             Vec<(String, serde_json::Value)>,
     root:              PathBuf,
 }
 
@@ -56,12 +59,32 @@ impl Given {
     /// What the seat bound at `cfg`'s clone gives, or nothing where the rows
     /// or the guard refused, each refusal printed.
     pub(crate) fn read(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Option<Self>> {
-        let Some(rows) = rows(cfg, manifest, out)? else {
-            return Ok(None);
-        };
         // A session with no binding keeps nothing a seat gave: no value is
         // given, and every key the records hold is taken away.
         let record = seat::bound_record(&cfg.workspace.path)?;
+        // A bound seat's rows are read as its start read them, so a row an
+        // untracked layer or an uncommitted edit gives reaches no place.
+        let rows = if record.is_some() {
+            match seat::checked_rows(cfg, manifest)? {
+                Ok(rows) => Some(rows),
+                Err(refused) => {
+                    out.refused(&refused);
+                    None
+                },
+            }
+        } else {
+            rows(cfg, manifest, out)?
+        };
+        let Some(rows) = rows else {
+            return Ok(None);
+        };
+        let root = std::path::absolute(&cfg.workspace.path)?;
+        // The hook rows of the user place as the bind read them, and none
+        // where no seat is bound.
+        let hooks = match &record {
+            Some(r) => user_hooks(&r.user_hooks()?, &root),
+            None => Vec::new(),
+        };
         let given = record
             .as_ref()
             .map(seat::Recorded::values)
@@ -91,12 +114,13 @@ impl Given {
             rows,
             record,
             laid,
-            root: std::path::absolute(&cfg.workspace.path)?,
+            hooks,
+            root,
         }))
     }
 
     /// The whole set the seat gives `place`.
-    pub(crate) fn owned(&self, cfg: &Config, place: Reachable) -> Owned {
+    pub(crate) fn owned(&self, place: Reachable) -> Owned {
         let user = place == Reachable::UserSettings;
         Owned {
             laid:  self
@@ -112,11 +136,7 @@ impl Given {
                 .unwrap_or_default(),
             hooks: user.then(|| {
                 Hooks {
-                    given: if self.record.is_some() {
-                        user_hooks(cfg, &self.root)
-                    } else {
-                        Vec::new()
-                    },
+                    given: self.hooks.clone(),
                     ours:  Ours::Under(self.root.clone()),
                 }
             }),
@@ -133,7 +153,7 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     let writer = writer(cfg)?;
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         writer
-            .write(place, given.owned(cfg, place))
+            .write(place, given.owned(place))
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
     // The home's user settings are this clone's seat's now, and the record
@@ -191,14 +211,12 @@ pub(crate) fn register(
     })
 }
 
-/// The registrations the hook rows of the user place give, each its event
-/// and its matcher group: the command made absolute under `root`, the row's
-/// arguments quoted after it, and the host's own handler fields the row
+/// The registrations the hook rows of the user place `rows` give, each its
+/// event and its matcher group: the command made absolute under `root`, the
+/// row's arguments quoted after it, and the host's own handler fields the row
 /// gives.
-fn user_hooks(cfg: &Config, root: &Path) -> Vec<(String, serde_json::Value)> {
-    cfg.agent
-        .hooks
-        .iter()
+fn user_hooks(rows: &[(String, AgentHook)], root: &Path) -> Vec<(String, serde_json::Value)> {
+    rows.iter()
         .filter(|(_, row)| row.place() == HookPlace::User)
         .map(|(event, row)| {
             let mut handler = serde_json::Map::new();
