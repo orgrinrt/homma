@@ -18,9 +18,9 @@
         "passed_at": "34c13cbf873feb1d60c6ecdbac6bfb33e6388192a656fb42ce5cff2eff190d1e"
       },
       "a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else": {
-        "secs": 8.5,
-        "passed": true,
-        "passed_at": "01ce3ae19bf2b6ca78f3b1ed721ef96683713fdea0060b7c5203afafb68d6a3e"
+        "secs": 10.2,
+        "passed": false,
+        "passed_at": null
       },
       "a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrote": {
         "secs": 11.0,
