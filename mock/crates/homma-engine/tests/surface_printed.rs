@@ -137,6 +137,7 @@ fn runs(verb: &str) -> Vec<Vec<&'static str>> {
         "guarded" | "by-hand" | "write" | "check" => vec![vec![]],
         "show" => vec![vec![], vec!["model"], vec!["token"], vec!["servers"]],
         "put" => vec![vec!["handed"]],
+        "unlisted" => vec![vec!["vendor-keys.txt"]],
         other => panic!("the test names no run of the verb `{other}`; add one"),
     }
 }
@@ -151,6 +152,7 @@ fn no_verb_prints_a_text_value_or_a_secret_in_either_format() {
         "[[surface_key]]\nid = \"handed\"\nkey = [\"handedIn\"]\nform = \"setting\"\nproduced = \
          true\nmiss = \"report\"\n",
     );
+    put(d.path(), "vendor-keys.txt", "model\nnewKey\n");
     let verbs = verbs(d.path());
     assert!(verbs.iter().any(|v| v == "show"), "{verbs:?}");
     // `put` reads its value on standard input, and it is a sentinel.

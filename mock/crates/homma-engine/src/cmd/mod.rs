@@ -645,6 +645,9 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 SurfaceOp::Put {
                     key,
                 } => surface::put(&cfg, &manifest, key, &mut out),
+                SurfaceOp::Unlisted {
+                    list,
+                } => surface::unlisted(&cfg, &manifest, list, &mut out),
             };
             out.print()?;
             outcome

@@ -856,6 +856,13 @@ pub enum SurfaceOp {
         /// The id of the produced row.
         key: String,
     },
+    /// Read the vendor's published list of keys, one a line, and count the
+    /// keys it holds that no row names and no guarded entry covers, then name
+    /// every row whose key it lacks, passing over a row marked `own`.
+    Unlisted {
+        /// The list, a file of the content repository.
+        list: std::path::PathBuf,
+    },
 }
 
 /// How the printer's lines are printed.

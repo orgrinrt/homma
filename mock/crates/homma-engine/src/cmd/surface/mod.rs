@@ -25,10 +25,12 @@ mod place_tests;
 mod put;
 #[cfg(test)]
 mod record_tests;
+mod unlisted;
 mod write;
 
 pub use check::check;
 pub use put::put;
+pub use unlisted::unlisted;
 pub(crate) use write::register;
 pub use write::write;
 
