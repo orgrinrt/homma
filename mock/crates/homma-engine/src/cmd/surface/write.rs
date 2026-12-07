@@ -165,13 +165,25 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     }
     // The home's user settings are this clone's seat's now, and the record
     // says so for the other clones on the home.
-    writer.set_home(given.record.as_ref().map(|r| {
-        WrittenBy {
-            clone: given.root.display().to_string(),
-            seat:  r.seat().to_string(),
-        }
-    }))?;
+    writer.set_home(
+        given
+            .record
+            .as_ref()
+            .map(|r| WrittenBy::of(given.root.display().to_string(), r)),
+    )?;
     Ok(Outcome::Ok)
+}
+
+/// Whether the home's user settings were last written for another seat than
+/// the one bound at `cfg`'s clone, which the clone's next verb says in one line.
+/// A clone no start bound, a home no write named and a home that cannot be read
+/// say nothing.
+pub(crate) fn home_moved(cfg: &Config) -> Result<bool> {
+    let Some(record) = seat::bound_record(&cfg.workspace.path)? else {
+        return Ok(false);
+    };
+    let by = writer(cfg).ok().and_then(|w| w.home().ok().flatten());
+    Ok(by.is_some_and(|by| !by.names(&record)))
 }
 
 /// The regen's registrations written into the project's local settings of

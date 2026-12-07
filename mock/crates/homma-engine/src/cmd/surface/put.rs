@@ -27,6 +27,9 @@ use crate::cmd::Outcome;
 
 /// `homma surface put <id>`.
 pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result<Outcome> {
+    if super::home_moved(cfg)? {
+        out.line(Shown::line().said(Said::HOME_IS_ANOTHER_SEAT_S));
+    }
     let Some(rows) = rows(cfg, manifest, out)? else {
         return Ok(Outcome::Exit(1));
     };

@@ -31,8 +31,8 @@ mod write;
 pub use check::check;
 pub use put::put;
 pub use unlisted::unlisted;
-pub(crate) use write::register;
 pub use write::write;
+pub(crate) use write::{home_moved, register};
 
 /// What a verb prints, gathered and printed once in the format asked for.
 pub struct Printer {

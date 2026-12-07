@@ -54,12 +54,34 @@ struct Written {
 }
 
 /// The clone a whole write of the user settings ran in, by its directory,
-/// and the seat it wrote.
+/// and the seat it wrote: the seat's id, or the word `formed` with the role
+/// whose classes formed it, since every formed seat is recorded by that word.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct WrittenBy {
     pub(crate) clone: String,
     pub(crate) seat:  String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) role:  Option<String>,
+}
+
+impl WrittenBy {
+    /// What the home's record names of a write for the seat `record` binds.
+    pub(crate) fn of(clone: String, record: &crate::cmd::seat::Recorded) -> Self {
+        let seat = record.seat().to_string();
+        let role = (seat == crate::cmd::seat::FORMED).then(|| record.role.as_str().to_string());
+        Self {
+            clone,
+            seat,
+            role,
+        }
+    }
+
+    /// Whether the write named the seat `record` binds, a formed seat by its
+    /// role as well as by the word.
+    pub(crate) fn names(&self, record: &crate::cmd::seat::Recorded) -> bool {
+        *self == Self::of(self.clone.clone(), record)
+    }
 }
 
 impl Place {

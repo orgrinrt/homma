@@ -46,7 +46,7 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
         .collect();
     let writer = writer(cfg)?;
     if let (Some(record), Some(by)) = (&given.record, writer.home()?) {
-        if by.seat != record.seat() {
+        if !by.names(record) {
             out.line(Shown::line().said(Said::HOME_IS_ANOTHER_SEAT_S));
         }
     }

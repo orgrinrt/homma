@@ -31,6 +31,9 @@ use record::{Record, RecordedHook, RecordedOf, RecordedSeat};
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";
 
+/// The word the record holds for a seat a role's classes form.
+pub(crate) const FORMED: &str = "formed";
+
 /// The content repository as the registry reads it, with what git says of its
 /// layers.
 pub(crate) struct Source {
@@ -290,7 +293,7 @@ fn bind_or_refuse(
         role:     row.id.clone(),
         seat:     match &row.target {
             RoleTarget::Seat(s) => s.clone(),
-            RoleTarget::Classes(_) => "formed".to_string(),
+            RoleTarget::Classes(_) => FORMED.to_string(),
         },
         classes:  match &row.target {
             RoleTarget::Seat(_) => Vec::new(),
@@ -434,6 +437,12 @@ pub fn may_dispatch(cfg: &Config, manifest: &Path, ws: &Workspace, class: &str) 
     };
     if !composes_as_recorded(cfg, manifest, ws, &record) {
         println!("{OTHERWISE}");
+    }
+    if crate::cmd::surface::home_moved(cfg)? {
+        println!(
+            "{}",
+            homma_org::surface_keys::Said::HOME_IS_ANOTHER_SEAT_S.as_str()
+        );
     }
     let may: Vec<&str> = record
         .composed
