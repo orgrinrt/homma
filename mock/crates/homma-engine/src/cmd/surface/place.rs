@@ -228,23 +228,37 @@ pub(crate) enum Ours {
     Under(PathBuf),
     /// At the project's local settings: a handler whose command runs a file
     /// under `.claude/hooks/` named `<repo>--<rest>`, something on both
-    /// sides, where that file, in this directory, is absent or carries the
-    /// line homma writes into each of its wrappers.
-    Wrappers(PathBuf),
+    /// sides, where that file, in `dir`, is absent, or carries the line homma
+    /// writes into each of its wrappers and its `<repo>` is one this run
+    /// wrote again, so a registration of a wrapper that is still there and
+    /// that this run did not write keeps running.
+    Wrappers {
+        /// The directory of the wrappers.
+        dir:       PathBuf,
+        /// The `<repo>` side of every name this run wrote its wrappers under.
+        rewritten: Vec<String>,
+    },
 }
 
 impl Ours {
-    /// Whether the handler running `command` is homma's.
+    /// Whether the handler running `command` is homma's to take away.
     pub(crate) fn claims(&self, command: &str) -> bool {
         match self {
             Ours::Under(under) => is_homma_s(command, under),
-            Ours::Wrappers(dir) => {
+            Ours::Wrappers {
+                dir,
+                rewritten,
+            } => {
                 wrapper_named(command).is_some_and(|name| {
-                    let in_namespace = name
-                        .split_once("--")
-                        .is_some_and(|(repo, rest)| !repo.is_empty() && !rest.is_empty());
+                    let Some((repo, rest)) = name.split_once("--") else {
+                        return false;
+                    };
+                    if repo.is_empty() || rest.is_empty() {
+                        return false;
+                    }
                     let file = dir.join(name);
-                    in_namespace && (!file.exists() || carries_the_mark(&file))
+                    !file.exists()
+                        || (carries_the_mark(&file) && rewritten.iter().any(|r| r == repo))
                 })
             },
         }
@@ -460,29 +474,41 @@ fn is_homma_s(command: &str, under: &std::path::Path) -> bool {
 }
 
 /// Take every registration of homma's out of the hooks of `map`, dropping a
-/// group and an event left empty by it, then add the registrations given.
+/// group and an event only where taking it left them empty, then add the
+/// registrations given. A group or an event somebody wrote empty, or a group
+/// with no handlers homma can read, is kept as it is.
 fn sweep(map: &mut Map<String, Value>, hooks: &Hooks) {
+    // An empty `hooks` somebody wrote is theirs, and stays.
+    let written_empty = map
+        .get("hooks")
+        .and_then(Value::as_object)
+        .is_some_and(Map::is_empty);
     if let Some(Value::Object(events)) = map.get_mut("hooks") {
-        for groups in events.values_mut() {
+        let mut emptied = Vec::new();
+        for (event, groups) in events.iter_mut() {
             let Value::Array(groups) = groups else {
                 continue;
             };
-            for group in groups.iter_mut() {
-                if let Some(Value::Array(handlers)) = group.get_mut("hooks") {
-                    handlers.retain(|h| {
-                        !h.get("command")
-                            .and_then(Value::as_str)
-                            .is_some_and(|c| hooks.ours.claims(c))
-                    });
-                }
-            }
-            groups.retain(|g| {
-                g.get("hooks")
-                    .and_then(Value::as_array)
-                    .is_none_or(|h| !h.is_empty())
+            let before = groups.len();
+            groups.retain_mut(|group| {
+                let Some(Value::Array(handlers)) = group.get_mut("hooks") else {
+                    return true;
+                };
+                let had = handlers.len();
+                handlers.retain(|h| {
+                    !h.get("command")
+                        .and_then(Value::as_str)
+                        .is_some_and(|c| hooks.ours.claims(c))
+                });
+                !(had > 0 && handlers.is_empty())
             });
+            if before > 0 && groups.is_empty() {
+                emptied.push(event.clone());
+            }
         }
-        events.retain(|_, groups| groups.as_array().is_none_or(|g| !g.is_empty()));
+        for event in &emptied {
+            events.remove(event);
+        }
     }
     for (event, group) in &hooks.given {
         let events = map
@@ -497,10 +523,11 @@ fn sweep(map: &mut Map<String, Value>, hooks: &Hooks) {
             }
         }
     }
-    if map
-        .get("hooks")
-        .and_then(Value::as_object)
-        .is_some_and(Map::is_empty)
+    if !written_empty
+        && map
+            .get("hooks")
+            .and_then(Value::as_object)
+            .is_some_and(Map::is_empty)
     {
         map.remove("hooks");
     }

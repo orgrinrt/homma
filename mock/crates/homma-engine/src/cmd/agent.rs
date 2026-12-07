@@ -415,6 +415,11 @@ pub mod regen {
         };
 
         let mut settings_entries: Vec<aggregate::HookEntry> = Vec::new();
+        // The `<repo>` side of every wrapper name this run writes again. A
+        // registration of a wrapper under any other name, a repository this
+        // run did not visit or failed on, keeps running while its file is
+        // there.
+        let mut rewritten: Vec<String> = Vec::new();
         let mut results = Vec::new();
         let mut had_failure = false;
         let mut needs_a_human: Vec<String> = Vec::new();
@@ -512,6 +517,7 @@ pub mod regen {
             } else {
                 match aggregate::aggregate_repo(&root, name, &local, &mut settings_entries) {
                     Ok(a) => {
+                        rewritten.push(name.clone());
                         // Failed, and still not a reason to stop: the hooks
                         // that could be carried were, and stopping would leave
                         // the next repository's uncarried as well.
@@ -563,7 +569,10 @@ pub mod regen {
                 .map(|(name, rc)| (name.clone(), rc.local_path.to_string_lossy().to_string()))
                 .collect();
             match crate::cmd::gates::install_workspace_gate(&root, &repo_paths) {
-                Ok(e) => settings_entries.push(e),
+                Ok(e) => {
+                    settings_entries.push(e);
+                    rewritten.push(side_of(crate::cmd::gates::GATE_SCRIPT_NAME));
+                },
                 Err(e) => {
                     had_failure = true;
                     results.push(RegenResult {
@@ -579,14 +588,25 @@ pub mod regen {
             // The manifest's own rows, under the same mark as everything above,
             // so they are kept and removed by the same rule. Installed on every
             // run, a one-repository run included.
-            match crate::cmd::declared::install_declared(&root, &cfg.agent, &repo_paths, &cfg.scope)
-            {
+            //
+            // A failure here leaves the settings as they were: the rows were not
+            // read whole, so writing the registrations would take theirs away
+            // with nothing to put back.
+            let declared_ok = match crate::cmd::declared::install_declared(
+                &root,
+                &cfg.agent,
+                &repo_paths,
+                &cfg.scope,
+            ) {
                 Ok(d) => {
                     if !d.problems.is_empty() {
                         had_failure = true;
                     }
                     hooks_not_carried.extend(d.problems);
                     settings_entries.extend(d.entries);
+                    rewritten.push(side_of(crate::cmd::declared::DECLARED_PREFIX));
+                    rewritten.push(side_of(crate::cmd::nudge::NUDGES_PREFIX));
+                    true
                 },
                 Err(e) => {
                     had_failure = true;
@@ -597,8 +617,9 @@ pub mod regen {
                         aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
                         aggregated_hooks: 0,
                     });
+                    false
                 },
-            }
+            };
 
             // The registrations go to the clone's local settings through the
             // place writer, its one writer, which leaves the surface keys
@@ -608,7 +629,12 @@ pub mod regen {
                 .map(|e| (e.event.clone(), e.matcher.clone(), e.command.clone()))
                 .collect();
             let denied = denied_for_aggregating(cfg, &ws_abs)?;
-            if let Err(e) = crate::cmd::surface::register(&ws_abs, &denied, &entries) {
+            let registered = if declared_ok {
+                crate::cmd::surface::register(&ws_abs, &denied, &entries, &rewritten)
+            } else {
+                Ok(())
+            };
+            if let Err(e) = registered {
                 had_failure = true;
                 results.push(RegenResult {
                     repo:             "(registrations)".into(),
@@ -647,6 +673,14 @@ pub mod regen {
             hooks_not_carried,
             surfaces,
         })
+    }
+
+    /// The `<repo>` side of a wrapper name or of a prefix of one, the part
+    /// before its first `--`.
+    fn side_of(name: &str) -> String {
+        name.split_once("--")
+            .map_or(name, |(side, _)| side)
+            .to_string()
     }
 
     /// The surfaces stage: skipped under `--skip-surfaces` or where

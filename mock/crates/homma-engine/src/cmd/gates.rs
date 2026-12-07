@@ -38,7 +38,7 @@ use anyhow::{Context, Result};
 use crate::cmd::aggregate::HookEntry;
 
 /// File name for the generated workspace gate script.
-const GATE_SCRIPT_NAME: &str = "_workspace--mockspace-gate.sh";
+pub(crate) const GATE_SCRIPT_NAME: &str = "_workspace--mockspace-gate.sh";
 
 /// Generate the workspace mockspace gate script and return the
 /// `settings.local.json` entry registering it.

@@ -149,14 +149,17 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
 
 /// The regen's registrations written into the project's local settings of
 /// the clone `clone` through the place writer: every registration of homma's
-/// wrappers the file holds taken away and `entries` added, each its event,
-/// its matcher where it names one and its command, and every other key left
-/// as it was. The record of the place is read where the clone has a common
-/// git directory, and left as it is.
+/// wrappers taken away whose wrapper is gone or lies under a name of
+/// `rewritten`, the `<repo>` sides this run wrote its wrappers under, and
+/// `entries` added, each its event, its matcher where it names one and its
+/// command; the registration of a wrapper this run did not write, still there,
+/// and every other key, left as they were. The record of the place is read
+/// where the clone has a common git directory, and left as it is.
 pub(crate) fn register(
     clone: &AbsPath,
     denied: &homma_api::Denied,
     entries: &[(String, String, String)],
+    rewritten: &[String],
 ) -> Result<()> {
     let git = git::common_dir(clone.as_path())
         .ok()
@@ -178,7 +181,10 @@ pub(crate) fn register(
         laid:  Vec::new(),
         lists: Vec::new(),
         hooks: Some(Hooks {
-            ours: Ours::Wrappers(clone.as_path().join(".claude/hooks")),
+            ours: Ours::Wrappers {
+                dir:       clone.as_path().join(".claude/hooks"),
+                rewritten: rewritten.to_vec(),
+            },
             given,
         }),
         whole: false,
