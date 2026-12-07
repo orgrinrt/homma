@@ -1,0 +1,50 @@
+2c5365e chore: lock src changelist 202612062124-cfkg
+0fdda11 chore: record the test history of the deny item case
+6fb43b0 doc: say the role retarget and the hook rows' config in the changelist
+64782fc test: hold a deny item of a list file changed alone
+cc8e522 chore: record the test history of the seat lines and the first commit
+5f7a05e doc: bring the source changelist in line with the seat and its lines
+757a3c0 doc: say the safety of the hook variables helper rests on nextest
+35b5c09 fix: compare a first commit with no rows and name the registry once
+33abfa7 test: hold `changes` and its check on a first commit
+433f541 fix: check a list key against the setting entries of the guard only
+8366da6 test: refuse a list key named as a guarded variable
+6347491 feat: print the refusal under `env` last on the guarded list
+fe11d1e test: print the refusal under `env` with the guarded list
+b10b685 test: run every next verb of the other clone for the home line
+d3eca67 feat: list each seat whose guarded lines change and the user hooks
+9f1c55a test: list and check each route by which a seat is allowed otherwise
+628bb43 fix: read the rows of `put` as a start checked them and say the digest
+a23ca3a test: hold `put` to the rows a start checked and the digest line
+4d8fff7 chore: record the test history of the changes verb and the checks
+72eab64 test: run `changes` among the verbs that print no text value
+27b8423 doc: bring the source changelist in line with the readers and changes
+1cb0a12 feat: list the rows a commit changes and check its message by them
+7f62826 test: list the rows a commit changes and check its message
+1705936 chore: record the test history of the readers and the printer
+2ba125b fix: serialise only the printer's lines under `--format json`
+a64c962 test: keep the json of a refused run to the printer's lines
+9f25dec fix: read the role before the rows and the head in a bind
+a27cf52 test: let a bind that finds no role pass a row file off the head
+51c17c0 fix: name a formed seat by its role and say the home's line in any verb
+ced7b04 test: tell two formed seats apart and say the home's line in any verb
+e058b65 fix: print the digest's line in every verb that answers from the record
+175a9cc test: read the digest first in every verb that answers from the record
+bec09ad fix: start every git homma names by its directory through its reader
+4061c32 test: ask every repository homma names by its directory and no other
+7b6fee5 chore: record the test history of the write path
+1e2b193 doc: bring the source changelist in line with the write path
+73caa32 fix: refuse a binding record that does not read by line and column
+7e572f2 test: refuse a binding record that does not read by its place alone
+d89e8e8 fix: record what a write sets before the file and narrow it after
+890b259 test: leave no key a write set unrecorded when the write is cut
+22ef5c0 fix: write the hook rows the bind recorded and the rows at the head
+8c80ab6 test: write only the hook and key rows the start checked
+6c39fcf fix: keep the registrations of a repository a regen did not rewrite
+36b2462 test: keep the registrations of a repository a regen did not rewrite
+01e3431 chore: record the test history of the guard and the printer
+f9c0c64 doc: bring the source changelist in line with the guard and the printer
+fb15716 fix: take a printed sentence and mark only from a closed set
+ca56c22 test: refuse a printed sentence or mark made from a text
+48875dc fix: make a guard entry only from homma's list and `[surface]`
+050915f test: refuse a guard entry made from a text or added as bare levels
