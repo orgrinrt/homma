@@ -110,6 +110,53 @@ fn a_user_hook_row_committed_after_the_start_is_registered_only_after_a_new_star
     );
 }
 
+/// A produced row none of the fixture's rows give.
+const LATE_PRODUCED: &str = "\n[[surface_key]]\nid = \"late\"\nkey = [\"lateProduced\"]\nform = \"setting\"\nproduced = \
+     true\nmiss = \"report\"\n";
+
+/// `put` of the produced row `late` refuses, naming `rel`, and neither place
+/// gains its key.
+fn late_not_put(root: &Path, rel: &str) {
+    let out = support::surface::put_value(root, "late", "\"later\"");
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(
+        text(&out).contains(rel),
+        "the file is named: {}",
+        text(&out)
+    );
+    assert!(user(root).get("lateProduced").is_none(), "{}", user(root));
+    let local = std::fs::read(root.join(".claude/settings.local.json")).unwrap_or_default();
+    assert!(
+        !String::from_utf8_lossy(&local).contains("lateProduced"),
+        "{}",
+        String::from_utf8_lossy(&local)
+    );
+}
+
+#[test]
+fn a_produced_row_an_untracked_file_gains_after_the_start_is_not_put() {
+    let d = written();
+    put(d.path(), "registry/late.toml", LATE_PRODUCED);
+    late_not_put(d.path(), "registry/late.toml");
+}
+
+#[test]
+fn a_produced_row_a_row_file_gains_uncommitted_is_not_put() {
+    let d = written();
+    append(d.path(), "registry/tables.toml", LATE_PRODUCED);
+    late_not_put(d.path(), "registry/tables.toml");
+}
+
+#[test]
+fn a_produced_row_committed_after_the_start_is_put() {
+    let d = written();
+    append(d.path(), "registry/tables.toml", LATE_PRODUCED);
+    run_git(d.path(), &["commit", "-q", "-am", "a late produced row"]);
+    let out = support::surface::put_value(d.path(), "late", "\"later\"");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(user(d.path())["lateProduced"], "later");
+}
+
 #[test]
 fn a_key_row_edited_and_not_committed_after_the_start_is_not_written() {
     let d = written();

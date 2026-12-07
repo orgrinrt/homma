@@ -13,8 +13,8 @@ mod support;
 use std::path::Path;
 
 use support::bin;
-use support::seats::{put, run_git, text};
-use support::surface::{over, present, user};
+use support::seats::{put, run_git, seat, text};
+use support::surface::{over, present, put_value, user};
 
 /// The line a verb prints where the rows now compose the seat otherwise.
 const OTHERWISE: &str = "compose this seat otherwise";
@@ -50,16 +50,27 @@ fn with_a_card() -> tempfile::TempDir {
         "---\ntopics: [everyone]\nfires: \"when it fires\"\nkind: reflex\n---\n\n# everyone\n\nThe \
          card.\n",
     );
-    run_git(d.path(), &["add", ".shared"]);
-    run_git(d.path(), &["commit", "-qm", "a card"]);
+    put(
+        d.path(),
+        "registry/produced.toml",
+        "[[surface_key]]\nid = \"made\"\nkey = [\"madeValue\"]\nform = \"setting\"\nproduced = \
+         true\nmiss = \"report\"\n",
+    );
+    run_git(d.path(), &["add", ".shared", "registry/produced.toml"]);
+    run_git(d.path(), &["commit", "-qm", "a card and a produced row"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
     d
 }
 
-/// What `write`, `check` and `rules render` print over `root`, each once.
-fn answered(root: &Path) -> [String; 3] {
+/// What `write`, `check`, `put` and `rules render` print over `root`, each
+/// once.
+fn answered(root: &Path) -> [String; 4] {
     let write = over(root, &["write"]);
     assert!(write.status.success(), "{}", text(&write));
-    [text(&write), text(&over(root, &["check"])), rendered(root)]
+    let put = put_value(root, "made", "\"made\"");
+    assert!(put.status.success(), "{}", text(&put));
+    [text(&write), text(&over(root, &["check"])), text(&put), rendered(root)]
 }
 
 #[test]

@@ -12,9 +12,8 @@ mod support;
 
 use std::path::Path;
 
-use support::bin;
 use support::seats::{put as put_file, run_git, seat, text};
-use support::surface::{VARIABLES, config, over, present, user};
+use support::surface::{config, over, present, user};
 
 /// Two produced rows of the fixture, a variable and a setting.
 const PRODUCED: &str = "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform \
@@ -39,16 +38,7 @@ fn written() -> tempfile::TempDir {
 /// `homma surface put <id>` with `value` on standard input: its exit code
 /// and everything it printed, which carries no sentinel.
 fn put(root: &Path, id: &str, value: &str) -> (Option<i32>, String) {
-    let mut cmd = bin();
-    cmd.arg("--config")
-        .arg(root.join("homma.toml"))
-        .args(["surface", "put", id])
-        .env("CLAUDE_CONFIG_DIR", config(root))
-        .write_stdin(value);
-    for name in VARIABLES {
-        cmd.env_remove(name);
-    }
-    let out = cmd.output().unwrap();
+    let out = support::surface::put_value(root, id, value);
     let said = text(&out);
     assert!(!said.contains("SENTINEL"), "{said}");
     assert!(!said.contains("4321"), "{said}");
@@ -149,6 +139,8 @@ fn a_produced_row_whose_key_is_guarded_is_refused_and_nothing_is_written() {
         "[[surface_key]]\nid = \"loader\"\nkey = [\"hooks\", \"Produced\"]\nform = \
          \"setting\"\nproduced = true\nmiss = \"report\"\n",
     );
+    run_git(d.path(), &["add", "registry/guarded.toml"]);
+    run_git(d.path(), &["commit", "-q", "-m", "a guarded row"]);
     let (code, said) = put(d.path(), "loader", "\"SENTINEL_hook\"");
     assert_eq!(code, Some(1), "{said}");
     assert!(said.contains("it lies under hooks"), "{said}");

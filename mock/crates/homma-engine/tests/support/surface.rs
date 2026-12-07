@@ -81,6 +81,23 @@ pub fn over(root: &Path, args: &[&str]) -> std::process::Output {
     over_in(root, args, &[])
 }
 
+/// `homma surface put <id>` over the content repository at `root` with
+/// `value` on standard input, in a session's environment holding none of the
+/// fixture's variables.
+pub fn put_value(root: &Path, id: &str, value: &str) -> std::process::Output {
+    std::fs::create_dir_all(config(root)).unwrap();
+    let mut cmd = bin();
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(["surface", "put", id])
+        .env("CLAUDE_CONFIG_DIR", config(root))
+        .write_stdin(value);
+    for name in VARIABLES {
+        cmd.env_remove(name);
+    }
+    cmd.output().unwrap()
+}
+
 /// The same, in a session's environment holding `vars` and none of the
 /// fixture's variables beside them.
 pub fn over_in(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> std::process::Output {
