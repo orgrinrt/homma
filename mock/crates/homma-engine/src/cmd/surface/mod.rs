@@ -63,7 +63,8 @@ impl Printer {
     }
 
     /// Print what was gathered: one line each as text, or one JSON array of
-    /// the lines, a refusal as an object of its one line.
+    /// the printer's lines and nothing else, each refusal said beside it on the
+    /// error stream.
     pub fn print(self) -> Result<()> {
         match self.format {
             LineFormat::Text => {
@@ -75,15 +76,10 @@ impl Printer {
                 }
             },
             LineFormat::Json => {
-                let mut all: Vec<serde_json::Value> = self
-                    .refused
-                    .iter()
-                    .map(|r| serde_json::json!({ "refused": r }))
-                    .collect();
-                for l in &self.lines {
-                    all.push(serde_json::to_value(l)?);
+                for r in &self.refused {
+                    eprintln!("{r}");
                 }
-                println!("{}", serde_json::to_string(&all)?);
+                println!("{}", serde_json::to_string(&self.lines)?);
             },
         }
         Ok(())
