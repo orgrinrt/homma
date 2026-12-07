@@ -55,9 +55,19 @@ File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
   whose path ends in `env::set_var`, `env::remove_var`, `env::set_current_dir`,
   `panic::set_hook` or `panic::take_hook`, or a bare call of one of those names, is refused.
   A method call, `own.set_var(..)`, is not such a call.
+- It reads what the locked design says it reads: every item gated on a `cfg` that holds `test`
+  (`cfg(test)`, `cfg(all(test, unix))`, not `cfg(not(test))`), whatever comments or attributes
+  stand between the gate and the item; and every file a module declaration in test code reaches,
+  by `#[path]` or by the module's place, whatever the file is named, to the end of the chain.
+- Besides a call by path or bare name it refuses a bound path, `let f = std::env::remove_var::<&str>`,
+  and a `use` that brings a write in, renamed or by a glob of `std::env` or `std::panic`.
 Verification: its tests show each refused call found in a `tests/` file, a `_tests.rs` file and a
 `#[cfg(test)]` module, a method call of an `OwnProcess` and the same call in production code
-passing, and the tree as it lands passing.
+passing, and the tree as it lands passing. Each widening has its failing case: a renamed import, a
+glob and a bound path; a `cfg(all(test, unix))` gate with a doc comment after it and a gated
+function; files reached by `#[path]`, by a module's place, through a nested inline module and
+through a file reached that way. A raw write put into a test of `cmd/search/tests_fresh.rs`, a file
+reached only by a module declaration, is refused, and taken out again.
 
 ## Comparison to deprecated changelist
 
