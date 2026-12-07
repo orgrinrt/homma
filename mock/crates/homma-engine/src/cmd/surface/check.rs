@@ -95,11 +95,7 @@ fn bound(
         }
         guarded_drift(&guarded, place, &held, &owned, &writer, out)?;
         for levels in writer.stale(place, &owned)? {
-            let by_row = given
-                .rows
-                .keys()
-                .values()
-                .find(|r| path(r).as_deref() == Some(levels.as_slice()));
+            let by_row = given.rows.keys().values().find(|r| r.key() == &levels);
             let line = match (by_row, entry_of(&guarded, levels.as_slice())) {
                 (Some(row), _) => Shown::line().levels(row.key()),
                 (None, Some(entry)) => Shown::line().levels(entry.levels()),

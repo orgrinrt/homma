@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use homma_api::surface_keys::Form;
 use homma_api::{AgentHook, ContainedPath, HandlerValue, HookPlace, Root};
 use serde::{Deserialize, Serialize};
 
@@ -186,12 +187,56 @@ impl WrittenBy {
     }
 }
 
-/// The record of a place as its file holds it.
+/// A key a write record holds, by its levels: a setting's levels, or a
+/// variable's one name, which lies under `env` in a settings file.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum Held {
+    /// A setting, by its levels.
+    Setting(Vec<String>),
+    /// A variable, by its one name.
+    Variable(String),
+}
+
+impl Held {
+    /// The key of `form` at `levels`, none for an account's setting, which
+    /// no place the generator reaches holds, and for a variable of more than
+    /// one level, which the read of a row refuses.
+    pub(crate) fn of(form: Form, levels: &[String]) -> Option<Self> {
+        match (form, levels) {
+            (Form::Setting, _) => Some(Self::Setting(levels.to_vec())),
+            (Form::Variable, [name]) => Some(Self::Variable(name.clone())),
+            _ => None,
+        }
+    }
+
+    /// Its path in a settings file: a setting at its levels, a variable
+    /// under `env`.
+    fn path(&self) -> Vec<String> {
+        match self {
+            Self::Setting(levels) => levels.clone(),
+            Self::Variable(name) => vec!["env".to_string(), name.clone()],
+        }
+    }
+
+    /// Its levels, as the record's read gives them.
+    fn levels(&self) -> KeyLevels {
+        match self {
+            Self::Setting(levels) => KeyLevels::read(levels.clone()),
+            Self::Variable(name) => KeyLevels::read(vec![name.clone()]),
+        }
+    }
+}
+
+/// The record of a place as its file holds it: the settings by their levels
+/// and the variables by their one name, the registrations, and the last
+/// write of the home.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Written {
-    #[serde(default)]
-    keys:          BTreeSet<Vec<String>>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    settings:      BTreeSet<Vec<String>>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    variables:     BTreeSet<String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     registrations: BTreeSet<Registration>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -264,17 +309,21 @@ impl WriteRecord {
             .map_err(|e| format!("writing {file}: {}", e.kind()))
     }
 
-    /// The keys the record holds, each by its path in the place's file.
-    pub const fn keys(&self) -> &BTreeSet<Vec<String>> {
-        &self.written.keys
+    /// The keys the record holds, each by the levels its read gives: a
+    /// setting's levels, a variable's one name.
+    pub fn keys(&self) -> Vec<KeyLevels> {
+        self.held().iter().map(Held::levels).collect()
     }
 
-    /// The levels of a key the record holds, as its read gives them.
-    pub fn levels(&self, key: &[String]) -> Option<KeyLevels> {
+    /// The keys the record holds.
+    fn held(&self) -> BTreeSet<Held> {
         self.written
-            .keys
-            .get(key)
-            .map(|k| KeyLevels::read(k.clone()))
+            .settings
+            .iter()
+            .cloned()
+            .map(Held::Setting)
+            .chain(self.written.variables.iter().cloned().map(Held::Variable))
+            .collect()
     }
 
     /// The registrations the record holds.
@@ -291,13 +340,26 @@ impl WriteRecord {
     /// and naming `by` as the last write where it is given.
     fn holding(
         &self,
-        keys: BTreeSet<Vec<String>>,
+        keys: BTreeSet<Held>,
         registrations: BTreeSet<Registration>,
         by: Option<&WrittenBy>,
     ) -> Self {
+        let mut settings = BTreeSet::new();
+        let mut variables = BTreeSet::new();
+        for key in keys {
+            match key {
+                Held::Setting(levels) => {
+                    settings.insert(levels);
+                },
+                Held::Variable(name) => {
+                    variables.insert(name);
+                },
+            }
+        }
         Self {
             written: Written {
-                keys,
+                settings,
+                variables,
                 registrations,
                 by: by.or(self.written.by.as_ref()).cloned(),
             },
@@ -312,9 +374,10 @@ impl WriteRecord {
     /// its seat in the home's record in the same run, under the same lock.
     pub fn update(&self, set: &PlaceGiven) -> Update {
         let keys = set.keys();
+        let held = self.held();
         let registrations = set.hooks().map(registrations_of).unwrap_or_default();
         let widened = self.holding(
-            self.keys().union(&keys).cloned().collect(),
+            held.union(&keys).cloned().collect(),
             self.registrations()
                 .union(&registrations)
                 .cloned()
@@ -323,7 +386,7 @@ impl WriteRecord {
         );
         if set.whole() {
             Update {
-                gone: self.keys().difference(&keys).cloned().collect(),
+                gone: held.difference(&keys).map(Held::path).collect(),
                 taken: self.registrations().clone(),
                 widened,
                 narrowed: self.holding(keys, registrations, set.by()),
@@ -344,10 +407,10 @@ impl WriteRecord {
     /// then.
     pub fn stale(&self, set: &PlaceGiven, held: impl Fn(&[String]) -> bool) -> Vec<KeyLevels> {
         let given = set.keys();
-        self.keys()
+        self.held()
             .iter()
-            .filter(|k| !given.contains(*k) && held(k))
-            .filter_map(|k| self.levels(k))
+            .filter(|k| !given.contains(*k) && held(&k.path()))
+            .map(Held::levels)
             .collect()
     }
 }

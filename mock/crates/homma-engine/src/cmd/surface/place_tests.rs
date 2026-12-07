@@ -313,7 +313,7 @@ fn a_write_whose_record_cannot_land_leaves_no_key_it_set_unrecorded() {
     for key in ["probe_a0", "probe_b0"] {
         if held.get(key).is_some() {
             assert!(
-                recorded.keys().contains(&vec![key.to_string()]),
+                recorded.keys().iter().any(|l| l.as_slice() == [key]),
                 "{key} is set and not recorded"
             );
         }

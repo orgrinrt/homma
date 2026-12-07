@@ -10,7 +10,7 @@ use homma_org::surface_keys::{KeyLevels, WriteRecord};
 
 fn by_default() -> Option<KeyLevels> {
     let made = WriteRecord::default();
-    made.levels(&["SENTINEL".to_string()])
+    made.keys().into_iter().next()
 }
 
 fn widened(file: &ContainedPath) -> Option<KeyLevels> {
@@ -19,7 +19,7 @@ fn widened(file: &ContainedPath) -> Option<KeyLevels> {
         BTreeSet::from([vec!["SENTINEL".to_string()]]),
         BTreeSet::new(),
     );
-    held.levels(&["SENTINEL".to_string()])
+    held.keys().into_iter().next()
 }
 
 fn main() {

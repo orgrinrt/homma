@@ -131,7 +131,7 @@ fn a_key_homma_set_that_no_row_gives_now_is_named_stale_at_its_place() {
     let d = written();
     let record = config(d.path()).join("homma/written.toml");
     let mut held: toml::Table = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    held.get_mut("keys")
+    held.get_mut("settings")
         .and_then(toml::Value::as_array_mut)
         .unwrap()
         .push(toml::Value::Array(vec!["oldKey".into()]));

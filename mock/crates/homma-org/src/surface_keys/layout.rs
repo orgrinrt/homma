@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 
 use homma_api::surface_keys::{Form, Reachable};
 
+use super::record::Held;
 use super::route::Row;
 use super::{Guarded, RowId, Shown, SurfaceValue, Writable, refused_by};
 use crate::seats::Rows;
@@ -40,11 +41,17 @@ pub enum Put {
 pub struct Laid {
     row:  RowId,
     key:  Writable<Row>,
+    form: Form,
     path: Vec<String>,
     put:  Put,
 }
 
 impl Laid {
+    /// The key as the write record holds it, by its levels and its form.
+    pub(crate) fn held(&self) -> Option<Held> {
+        Held::of(self.form, self.key.levels().as_slice())
+    }
+
     /// The id of the row that gives it.
     pub const fn row(&self) -> &RowId {
         &self.row
@@ -71,7 +78,7 @@ impl Laid {
 pub struct Layout {
     user:    Vec<Laid>,
     project: Vec<Laid>,
-    kept:    Vec<Vec<String>>,
+    kept:    Vec<Held>,
 }
 
 impl Layout {
@@ -83,10 +90,10 @@ impl Layout {
         }
     }
 
-    /// The paths of the keys of the `produced` rows no value was handed for,
-    /// at both places: each laid nowhere, still a key the rows give, and so
-    /// left as the place holds it rather than taken away.
-    pub(crate) fn kept(&self) -> &[Vec<String>] {
+    /// The keys of the `produced` rows no value was handed for, at both
+    /// places: each laid nowhere, still a key the rows give, and so left as
+    /// the place holds it rather than taken away.
+    pub(crate) fn kept(&self) -> &[Held] {
         &self.kept
     }
 }
@@ -128,7 +135,7 @@ pub fn layout(
             // A produced row no value was handed for still gives its key:
             // it is laid nowhere and kept as the place holds it.
             if row.value() == Some(&SurfaceValue::Produced) && row.reached() {
-                kept.push(path);
+                kept.extend(Held::of(row.form(), row.key().as_slice()));
             }
             continue;
         };
@@ -138,6 +145,7 @@ pub fn layout(
         laid.push(Laid {
             row: row.id().clone(),
             key,
+            form: row.form(),
             path,
             put,
         });

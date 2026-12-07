@@ -20,7 +20,7 @@ error[E0624]: method `holding` is private
    |
    | /     fn holding(
    | |         &self,
-   | |         keys: BTreeSet<Vec<String>>,
+   | |         keys: BTreeSet<Held>,
    | |         registrations: BTreeSet<Registration>,
    | |         by: Option<&WrittenBy>,
    | |     ) -> Self {

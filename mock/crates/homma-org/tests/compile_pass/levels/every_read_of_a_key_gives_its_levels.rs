@@ -28,12 +28,7 @@ fn of_the_vendor_s_list(file: &ContainedPath) -> Result<Vec<KeyLevels>, String> 
 }
 
 fn of_the_write_record(file: &ContainedPath) -> Result<Vec<KeyLevels>, String> {
-    let record = WriteRecord::read(file)?;
-    Ok(record
-        .keys()
-        .iter()
-        .filter_map(|k| record.levels(k))
-        .collect())
+    Ok(WriteRecord::read(file)?.keys())
 }
 
 fn of_the_write_record_updated_by_a_place_s_set(

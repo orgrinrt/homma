@@ -19,6 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use homma_api::surface_keys::Reachable;
 use serde::Deserialize;
 
+use super::record::Held;
 use super::registrations::WrapperSet;
 use super::route::{List, UserHook};
 use super::{Guarded, Laid, Layout, ListShape, Put, Said, Shown, Writable, WrittenBy};
@@ -147,7 +148,7 @@ pub struct PlaceGiven {
     wrappers: Option<WrapperSet>,
     whole:    bool,
     by:       Option<WrittenBy>,
-    kept:     Vec<Vec<String>>,
+    kept:     Vec<Held>,
 }
 
 impl PlaceGiven {
@@ -204,15 +205,15 @@ impl PlaceGiven {
     /// file: every key it sets, a value or a list, and the key of every
     /// produced row no value was handed for, which the run leaves as the file
     /// holds it, so a whole write does not take away what a `put` wrote.
-    pub(crate) fn keys(&self) -> BTreeSet<Vec<String>> {
+    pub(crate) fn keys(&self) -> BTreeSet<Held> {
         self.laid
             .iter()
             .filter(|l| matches!(l.put(), Put::Set(_)))
-            .map(|l| l.path().to_vec())
+            .filter_map(Laid::held)
             .chain(
                 self.lists
                     .iter()
-                    .map(|l| l.key().path().as_slice().to_vec()),
+                    .map(|l| Held::Setting(l.key().path().as_slice().to_vec())),
             )
             .chain(self.kept.iter().cloned())
             .collect()
