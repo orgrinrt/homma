@@ -76,3 +76,69 @@ fn a_regen_and_a_write_leave_no_file_of_homma_s_beside_a_place_and_the_clone_cle
         );
     }
 }
+
+#[test]
+fn a_write_reads_the_user_settings_only_under_the_lock_on_their_directory() {
+    let d = present();
+    let home = config(d.path());
+    std::fs::create_dir_all(&home).unwrap();
+    let file = home.join("settings.json");
+    // The user settings are a pipe, so the test sees the moment a run first
+    // opens them to read, and can ask then whether the lock is held.
+    let made = std::process::Command::new("mkfifo")
+        .arg(&file)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let mut cmd = std::process::Command::new(assert_cmd::cargo::cargo_bin("homma-engine"));
+    cmd.arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["surface", "write"])
+        .env("CLAUDE_CONFIG_DIR", &home)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    for name in support::surface::VARIABLES {
+        cmd.env_remove(name);
+    }
+    let mut writing = cmd.spawn().unwrap();
+    let (opened, pipe) = std::sync::mpsc::channel();
+    let at = file.clone();
+    std::thread::spawn(move || {
+        let end = std::fs::OpenOptions::new().write(true).open(&at).unwrap();
+        opened.send(end).unwrap();
+    });
+    let mut pipe = loop {
+        if let Ok(end) = pipe.try_recv() {
+            break end;
+        }
+        if let Some(status) = writing.try_wait().unwrap() {
+            // The thread waiting on the pipe is let go before failing.
+            drop(std::fs::File::open(&file));
+            panic!("the write ended, {status}, before it read the user settings");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    // The run has the user settings open: their directory's lock is held now,
+    // or the read is outside it.
+    let dir = std::fs::File::open(&home).unwrap();
+    let locked = match dir.try_lock() {
+        Ok(()) => {
+            dir.unlock().unwrap();
+            false
+        },
+        Err(std::fs::TryLockError::WouldBlock) => true,
+        Err(std::fs::TryLockError::Error(e)) => panic!("{e}"),
+    };
+    // A file in the pipe's place for any later read, then the pipe's text.
+    let next = home.join("settings.json.next");
+    std::fs::write(&next, "{}\n").unwrap();
+    std::fs::rename(&next, &file).unwrap();
+    std::io::Write::write_all(&mut pipe, b"{}\n").unwrap();
+    drop(pipe);
+    let out = writing.wait_with_output().unwrap();
+    assert!(
+        locked,
+        "the user settings were read with no lock on their directory"
+    );
+    assert!(out.status.success(), "{}", text(&out));
+}
