@@ -85,11 +85,16 @@ pub fn unlisted(
 
 /// The version `v` as its numbers at its dots, compared number by number, with
 /// its trailing zero parts dropped so `2.0` and `2.0.0` are one version; none
-/// where a part is no number.
+/// where a part is no number, digits alone with no sign.
 fn version(v: &str) -> Option<Vec<u64>> {
     let mut parts = v
         .split('.')
-        .map(|p| p.parse::<u64>().ok())
+        .map(|p| {
+            p.bytes()
+                .all(|b| b.is_ascii_digit())
+                .then(|| p.parse::<u64>().ok())
+                .flatten()
+        })
         .collect::<Option<Vec<u64>>>()?;
     while parts.last() == Some(&0) {
         parts.pop();
