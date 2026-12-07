@@ -162,6 +162,65 @@ fn two_seats_formed_of_two_roles_are_two_seats_to_the_home() {
     assert_eq!(said.matches(MOVED).count(), 1, "{said}");
 }
 
+/// `homma surface put <id>` over the clone at `root`, with `value` on
+/// standard input, the host's config directory `home`.
+fn put_over(root: &Path, home: &Path, id: &str, value: &str) -> std::process::Output {
+    bin()
+        .arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(["surface", "put", id])
+        .env("CLAUDE_CONFIG_DIR", home)
+        .write_stdin(value)
+        .output()
+        .unwrap()
+}
+
+/// How many times `homma surface check` over the clone at `root` prints the
+/// home's line.
+fn moved(root: &Path, home: &Path) -> usize {
+    let out = over(root, home, &["check"]);
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .matches(MOVED)
+        .count()
+}
+
+#[test]
+fn a_put_on_another_seat_s_home_writes_it_and_leaves_the_home_named_and_a_write_takes_it_back() {
+    let home = tempfile::tempdir().unwrap();
+    let first = present();
+    put(
+        first.path(),
+        "registry/produced.toml",
+        "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform = \
+         \"variable\"\nproduced = true\nmiss = \"report\"\n",
+    );
+    run_git(first.path(), &["add", "registry"]);
+    run_git(first.path(), &["commit", "-qm", "a produced row"]);
+    let out = seat(first.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let second = reader();
+    start(first.path(), home.path());
+    start(second.path(), home.path());
+
+    let out = put_over(first.path(), home.path(), "threshold", "4321");
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(text(&out).matches(MOVED).count(), 1, "{}", text(&out));
+    assert_eq!(user(home.path())["env"]["FIXTURE_THRESHOLD"], "4321");
+    // The home's record still names the second clone and its seat.
+    assert_eq!(moved(first.path(), home.path()), 1);
+    assert_eq!(moved(second.path(), home.path()), 0);
+    for path in BUILDER_ONLY {
+        assert!(!holds(&user(home.path()), path), "{path:?}");
+    }
+
+    let out = over(first.path(), home.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains(MOVED), "{}", text(&out));
+    assert_eq!(moved(first.path(), home.path()), 0);
+    assert_eq!(moved(second.path(), home.path()), 1);
+}
+
 /// The verbs that are a clone's next verb after a start: each prints the
 /// home's line, on whichever stream it prints. `put` is asked of a row that is
 /// not produced, so it writes nothing and the home stays the other seat's.
