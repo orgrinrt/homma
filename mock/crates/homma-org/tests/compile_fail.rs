@@ -12,7 +12,8 @@
 //! made outside the load and a role target of a bare list, which could be
 //! empty. So are a key's levels, a row's place, a row's id, a printed line and
 //! a writable key, each made from a text, by default or by a read of any text,
-//! and a guard entry made from a text or added as bare levels of text.
+//! a guard entry made from a text or added as bare levels of text, and a
+//! printed sentence or mark made from a text.
 
 #[test]
 fn a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks() {
@@ -22,5 +23,6 @@ fn a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks(
     t.pass("tests/compile_pass/a_row_read_gives_the_names_a_line_is_built_from.rs");
     t.pass("tests/compile_pass/the_guard_gives_a_writable_key.rs");
     t.pass("tests/compile_pass/the_config_read_adds_guard_entries.rs");
+    t.pass("tests/compile_pass/a_line_takes_homma_s_own_sentences_and_marks.rs");
     t.compile_fail("tests/compile_fail/*.rs");
 }
