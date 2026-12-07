@@ -12,8 +12,8 @@ mod support;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use support::seats::{put, record_path, run_git, text};
-use support::surface::{config, over, present, put_value, user};
+use support::seats::{put, record_path, run_git, seat, text};
+use support::surface::{config, over, over_in, present, put_value, user};
 
 /// The two places the generator writes and the records beside them.
 fn places_and_records(root: &Path) -> [PathBuf; 4] {
@@ -146,6 +146,71 @@ fn a_put_with_no_binding_writes_nothing_and_says_so() {
     refused_unbound(&put_value(d.path(), "threshold", "40"));
     refused_unbound(&put_value(d.path(), "exclusions", "[\"a\"]"));
     assert_eq!(held(d.path()), before, "nothing is written");
+}
+
+/// A session holding every variable the fixture's by-hand rows name.
+const EVERY_VARIABLE: [(&str, &str); 2] = [("FIXTURE_REGION", "north"), ("FIXTURE_TOKEN", "t")];
+
+/// `check` in a session holding `vars`: its exit code and the lines of its
+/// standard output, none carrying a sentinel.
+fn checked(root: &Path, vars: &[(&str, &str)]) -> (Option<i32>, Vec<String>) {
+    let out = over_in(root, &["check"], vars);
+    let said = text(&out);
+    assert!(!said.contains("SENTINEL"), "{said}");
+    let lines = String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    (out.status.code(), lines)
+}
+
+#[test]
+fn check_with_no_binding_after_a_bound_write_names_only_what_the_rows_alone_give() {
+    let d = with_produced();
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "the bound write: {}", text(&out));
+    for file in &places_and_records(d.path())[.. 2] {
+        let mut held: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        held["greeting"] = serde_json::json!("SENTINEL_drift");
+        held["permissions"]["allow"] = serde_json::json!(["Edit"]);
+        std::fs::write(file, serde_json::to_string_pretty(&held).unwrap()).unwrap();
+    }
+    unbound(&d);
+    let (code, lines) = checked(d.path(), &EVERY_VARIABLE);
+    assert_eq!(code, Some(0), "{lines:?}");
+    assert!(
+        lines.is_empty(),
+        "no drift of a seat, no stale key and no produced miss: {lines:?}"
+    );
+    let (code, lines) = checked(d.path(), &EVERY_VARIABLE[1 ..]);
+    assert_eq!(code, Some(0), "{lines:?}");
+    assert_eq!(lines, ["FIXTURE_REGION env_dialog missing"]);
+    let (code, lines) = checked(d.path(), &EVERY_VARIABLE[.. 1]);
+    assert_eq!(code, Some(2), "{lines:?}");
+    assert_eq!(lines, ["set FIXTURE_TOKEN in env_dialog"]);
+}
+
+#[test]
+fn check_with_no_binding_still_names_a_row_s_key_in_the_shared_project_file() {
+    let d = with_produced();
+    unbound(&d);
+    let (code, lines) = checked(d.path(), &EVERY_VARIABLE);
+    assert_eq!(code, Some(0), "{lines:?}");
+    assert!(lines.is_empty(), "{lines:?}");
+    put(
+        d.path(),
+        ".claude/settings.json",
+        r#"{ "greeting": "SENTINEL_shared", "ownKey": 1 }"#,
+    );
+    let (code, lines) = checked(d.path(), &EVERY_VARIABLE);
+    assert_eq!(code, Some(0), "{lines:?}");
+    assert_eq!(lines, [
+        "greeting is found in the shared project settings differs"
+    ]);
 }
 
 /// Each case a session with no binding passes over unread: a row file
