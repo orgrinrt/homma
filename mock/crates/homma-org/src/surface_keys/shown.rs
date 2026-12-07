@@ -81,6 +81,9 @@ impl Said {
         "the home's user settings are now another seat's, written from another clone, and a new \
          start here takes them back",
     );
+    /// Ahead of the host version homma's guarded list was taken at, where the
+    /// host a start hands in is newer.
+    pub const HOST_IS_NEWER: Self = Self("the host is newer than homma's guarded list, which was");
     /// Ahead of the place a stop names.
     pub const IN: Self = Self("in");
     /// A key a row names, found in the shared project settings.
@@ -163,9 +166,9 @@ impl Said {
     pub const TEXT_CHANGED: Self = Self("text changed");
     /// Between an old value and a new one.
     pub const TO: Self = Self("to");
-    /// After the count of the vendor's keys nothing names or covers.
+    /// After a key of the vendor's list no row names and no entry covers.
     pub const UNNAMED_AND_UNCOVERED: Self =
-        Self("keys of the list are named by no row and covered by no guarded entry");
+        Self("is named by no row and covered by no guarded entry");
     /// The hook registrations of the user settings differ between two commits.
     pub const USER_HOOK_REGISTRATIONS_CHANGED: Self = Self("user hook registrations changed");
     /// Ahead of a row's old and new value.

@@ -1,0 +1,80 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma surface unlisted <list> [--host <version>]`: the vendor's published
+//! list of keys and variables, a file of the content repository read by
+//! `homma-org` under the workspace's root, against the rows. Each key it holds
+//! that no row names and no guarded entry covers is named by the levels the
+//! list's read gives; then every row whose key the list does not hold, a row
+//! marked `own` passed over. A key is matched by its levels joined by a dot,
+//! so a level holding a dot matches the two the list's line gives. With
+//! `--host`, a host newer than the version homma's guarded list was taken at
+//! is said once.
+
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use homma_api::AbsPath;
+use homma_core::Config;
+use homma_org::surface_keys::{Said, Shown, VendorList};
+
+use super::{Printer, guard, rows};
+use crate::cmd::{Outcome, agent};
+
+/// `homma surface unlisted <list> [--host <version>]`.
+pub fn unlisted(
+    cfg: &Config,
+    manifest: &Path,
+    list: &Path,
+    host: Option<&str>,
+    out: &mut Printer,
+) -> Result<Outcome> {
+    let Some(rows) = rows(cfg, manifest, out)? else {
+        return Ok(Outcome::Exit(1));
+    };
+    let ws = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
+    let root = homma_api::Root::new(&ws, agent::denied_for_aggregating(cfg, &ws)?)?;
+    let file = root
+        .contain(&ws.join(list))
+        .with_context(|| format!("the list {} lies outside the workspace", list.display()))?;
+    let listed = VendorList::read(&file).map_err(anyhow::Error::msg)?;
+    let guarded = guard(cfg);
+    if host.is_some_and(|h| newer(h, guarded.host_version())) {
+        out.line(
+            Shown::line()
+                .said(Said::HOST_IS_NEWER)
+                .said(Said::TAKEN_AT_HOST_VERSION)
+                .said(Said::host_version()),
+        );
+    }
+    let joined = |levels: &[String]| levels.join(".");
+    for key in listed.keys() {
+        let named = rows
+            .keys()
+            .values()
+            .any(|r| joined(r.key().as_slice()) == joined(key.as_slice()));
+        let covered = guarded
+            .entries()
+            .iter()
+            .any(|e| key.starts_with(e.levels()));
+        if !named && !covered {
+            out.line(Shown::line().levels(key).said(Said::UNNAMED_AND_UNCOVERED));
+        }
+    }
+    for row in rows.keys().values() {
+        if row.own() || listed.holds(row.key()) {
+            continue;
+        }
+        out.line(Shown::line().levels(row.key()).said(Said::NOT_IN_THE_LIST));
+    }
+    Ok(Outcome::Ok)
+}
+
+/// Whether the version `host` is newer than `taken`, each compared number by
+/// number at its dots; a part that is no number compares as none.
+fn newer(host: &str, taken: &str) -> bool {
+    let parts = |v: &str| -> Vec<u64> { v.split('.').map(|p| p.parse().unwrap_or(0)).collect() };
+    parts(host) > parts(taken)
+}

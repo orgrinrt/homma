@@ -23,10 +23,12 @@ mod place;
 #[cfg(test)]
 mod place_tests;
 mod put;
+mod unlisted;
 mod write;
 
 pub use check::check;
 pub use put::put;
+pub use unlisted::unlisted;
 pub use write::write;
 pub(crate) use write::{home_moved, register};
 
