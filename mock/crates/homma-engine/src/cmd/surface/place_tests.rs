@@ -284,3 +284,42 @@ fn a_second_run_over_the_same_set_renames_nothing() {
         "a new file is left"
     );
 }
+
+#[test]
+fn a_write_whose_record_cannot_land_leaves_no_key_it_set_unrecorded() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = writer(dir.path());
+    let file = dir.path().join("config/settings.json");
+    let first = laid(&['a'], 1);
+    w.write(
+        Reachable::UserSettings,
+        owned(&first, Reachable::UserSettings, &[]),
+    )
+    .unwrap();
+    // The record's replacing write cannot land: the name of its new file is
+    // taken by a directory that is not empty.
+    let blocked = dir.path().join("config/homma/written.toml.homma-new");
+    std::fs::create_dir_all(blocked.join("in-the-way")).unwrap();
+    let both = laid(&['a', 'b'], 1);
+    assert!(
+        w.write(
+            Reachable::UserSettings,
+            owned(&both, Reachable::UserSettings, &[]),
+        )
+        .is_err()
+    );
+    let held = read(&file);
+    let recorded = w.registered().unwrap();
+    for key in ["probe_a0", "probe_b0"] {
+        if held.get(key).is_some() {
+            assert!(
+                recorded.keys().contains(&vec![key.to_string()]),
+                "{key} is set and not recorded"
+            );
+        }
+    }
+    assert!(
+        held.get("probe_a0").is_some(),
+        "the first write's key is held"
+    );
+}
