@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::committed::toml_at;
 use super::route::{Route, UserHook};
-use super::{KeyLevels, PlaceGiven, Writable};
+use super::{Guarded, KeyLevels, PlaceGiven, Writable};
 
 /// A registration of the user settings, by its event, its matcher where it
 /// has one, and its command.
@@ -112,8 +112,8 @@ impl Registered {
 /// with the row's arguments quoted after it, and the host's own handler fields
 /// the row gives.
 ///
-/// Each lies under `hooks`, so each is a writable key of the route of a user
-/// hook registration.
+/// Each lies under `hooks`, and the guard passes it as a writable key of the
+/// route of a user hook registration.
 pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Writable<UserHook>> {
     rows.iter()
         .filter(|(_, row)| row.place() == HookPlace::User)
@@ -137,7 +137,7 @@ pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Writ
                 "hooks".into(),
                 serde_json::Value::Array(vec![serde_json::Value::Object(handler)]),
             );
-            Writable::passed(Registered {
+            Guarded::pass_registration(Registered {
                 registration,
                 group: serde_json::Value::Object(group),
             })

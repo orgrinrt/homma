@@ -26,7 +26,7 @@ use serde_json::{Map, Value};
 use super::given::PlaceGiven;
 use super::record::{Registration, take_then_add};
 use super::route::Wrapper;
-use super::{Registered, Writable};
+use super::{Guarded, Registered, Writable};
 
 /// The words every file homma writes under `.claude/hooks/` carries in a
 /// comment near its top, and the only thing that makes such a file homma's. A
@@ -160,7 +160,7 @@ impl Wrappers {
                     group.insert("matcher".into(), m.clone().into());
                 }
                 group.insert("hooks".into(), Value::Array(vec![handler]));
-                given.push(Writable::passed(Registered::new(
+                given.push(Guarded::pass_registration(Registered::new(
                     Registration::new(carried.event, matcher, command),
                     Value::Object(group),
                 )));

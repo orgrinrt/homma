@@ -13,6 +13,7 @@
 //! is not handed where another's is taken. The routes are closed: no route of
 //! another crate's can be added.
 
+use super::guard::Answered;
 use super::{KeyLevels, ListKey, Registered};
 
 mod sealed {
@@ -75,8 +76,9 @@ pub struct Writable<R: Route> {
 }
 
 impl<R: Route> Writable<R> {
-    /// The key the guard passed.
-    pub(crate) const fn passed(key: R::Key) -> Self {
+    /// The key the guard passed, by the guard's answer, which only the guard
+    /// makes.
+    pub(super) const fn passed(key: R::Key, _answered: Answered) -> Self {
         Self {
             key,
         }

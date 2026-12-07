@@ -79,20 +79,18 @@ impl Guarded {
             .iter()
             .filter(|l| !self.covers_setting(&l.key))
             .count();
+        let refusal = |count: usize| {
+            Shown::line()
+                .count(count)
+                .said(Said::LIST_KEYS_OF_THE_RECORD_UNDER_NO_ENTRY)
+        };
         if refused > 0 {
-            return Err(Shown::line()
-                .count(refused)
-                .said(Said::LIST_KEYS_OF_THE_RECORD_UNDER_NO_ENTRY));
+            return Err(refusal(refused));
         }
         let items = |m: &BTreeMap<String, Vec<String>>| {
             serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
         };
-        let passed = |levels: Vec<String>, items: serde_json::Value| {
-            ListGiven {
-                key: Writable::passed(ListKey(levels)),
-                items,
-            }
-        };
+        let passed = |levels: Vec<String>, items: serde_json::Value| (levels, items);
         let mut set = Vec::new();
         for l in recorded {
             match l.shape {
@@ -119,7 +117,24 @@ impl Guarded {
                 },
             }
         }
-        Ok(set)
+        // Each key, its side's level beneath it where the list has sides,
+        // passes through the guard as the list's route's.
+        let count = set.len();
+        let given: Vec<ListGiven> = set
+            .into_iter()
+            .filter_map(|(levels, items)| {
+                self.pass_list(ListKey(levels)).map(|key| {
+                    ListGiven {
+                        key,
+                        items,
+                    }
+                })
+            })
+            .collect();
+        if given.len() < count {
+            return Err(refusal(count - given.len()));
+        }
+        Ok(given)
     }
 }
 
