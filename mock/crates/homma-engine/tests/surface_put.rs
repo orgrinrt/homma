@@ -152,6 +152,91 @@ fn a_produced_row_whose_key_is_guarded_is_refused_and_nothing_is_written() {
 }
 
 #[test]
+fn put_writes_each_type_a_form_takes_and_refuses_every_other_unechoed() {
+    let d = written();
+    // A variable takes text or an integer, written as the text the host reads.
+    for (value, want) in [("\"SENTINEL_text\"", "SENTINEL_text"), ("4321", "4321")] {
+        let (code, said) = put(d.path(), "threshold", value);
+        assert_eq!(code, Some(0), "{value}: {said}");
+        for held in [user(d.path()), local(d.path())] {
+            assert_eq!(held["env"]["FIXTURE_THRESHOLD"], want, "{value}: {held}");
+        }
+    }
+    // A setting takes text, an integer, a flag or a list of text.
+    for (value, want) in [
+        ("\"SENTINEL_text\"", serde_json::json!("SENTINEL_text")),
+        ("4321", serde_json::json!(4321)),
+        ("true", serde_json::json!(true)),
+        ("false", serde_json::json!(false)),
+        ("[\"SENTINEL_a\"]", serde_json::json!(["SENTINEL_a"])),
+    ] {
+        let (code, said) = put(d.path(), "exclusions", value);
+        assert_eq!(code, Some(0), "{value}: {said}");
+        for held in [user(d.path()), local(d.path())] {
+            assert_eq!(held["ruleExclusions"], want, "{value}: {held}");
+        }
+    }
+    // Every other type is refused, the value not echoed and nothing written.
+    let before = [
+        std::fs::read(config(d.path()).join("settings.json")).unwrap(),
+        std::fs::read(d.path().join(".claude/settings.local.json")).unwrap(),
+    ];
+    for (id, value) in [
+        ("threshold", "true"),
+        ("threshold", "[\"SENTINEL_item\"]"),
+        ("threshold", "{\"SENTINEL_key\": \"SENTINEL_value\"}"),
+        ("threshold", "4321.5"),
+        ("threshold", "null"),
+        ("exclusions", "{\"SENTINEL_key\": \"SENTINEL_value\"}"),
+        ("exclusions", "4321.5"),
+        ("exclusions", "null"),
+        ("exclusions", "[\"SENTINEL_a\", 4321]"),
+        ("exclusions", "[[\"SENTINEL_a\"]]"),
+    ] {
+        let (code, said) = put(d.path(), id, value);
+        assert_eq!(code, Some(1), "{id} {value}: {said}");
+        assert_eq!(said.lines().count(), 1, "{id} {value}: {said}");
+        assert_eq!(
+            [
+                std::fs::read(config(d.path()).join("settings.json")).unwrap(),
+                std::fs::read(d.path().join(".claude/settings.local.json")).unwrap(),
+            ],
+            before,
+            "{id} {value}"
+        );
+    }
+}
+
+#[test]
+fn show_of_an_id_prints_that_row_its_places_with_their_writers_and_its_miss_rule_alone() {
+    let d = written();
+    let out = over(d.path(), &["show", "threshold"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = String::from_utf8(out.stdout).unwrap();
+    let lines: Vec<&str> = said.lines().collect();
+    assert_eq!(lines.len(), 4, "{said}");
+    assert!(
+        lines[0].starts_with("FIXTURE_THRESHOLD (registry/produced.toml:1): variable produced"),
+        "{said}"
+    );
+    for (line, place) in lines[1 .. 3]
+        .iter()
+        .zip(["user_settings", "project_settings"])
+    {
+        assert!(line.contains(place), "{place} in {said}");
+        assert!(line.contains("homma"), "{place}'s writer in {said}");
+        assert!(line.contains("not seen read"), "{place} in {said}");
+    }
+    assert_eq!(lines[3], "miss report", "{said}");
+    assert!(!said.contains("ruleExclusions"), "{said}");
+    let out = over(d.path(), &["show", "threshold", "--format", "json"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(json.as_array().map(Vec::len), Some(4), "{json}");
+    assert!(!json.to_string().contains("ruleExclusions"), "{json}");
+}
+
+#[test]
 fn an_id_no_row_has_is_refused() {
     let d = written();
     let (code, said) = put(d.path(), "nothing_here", "1");
