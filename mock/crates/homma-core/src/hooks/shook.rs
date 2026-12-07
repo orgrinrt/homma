@@ -31,7 +31,7 @@ use super::install::{
     hooks_dir as git_hooks_dir,
     script,
 };
-use crate::release::sh;
+use crate::release::git::named;
 
 /// The name homma registers under, which is the manifest's name and the file
 /// each entry sits in. A tracked `shook.toml` of the same name is replaced by
@@ -136,8 +136,8 @@ fn register(root: &Path, hooks: &Hooks, on_path: Option<&Path>) -> Result<Instal
     // been looked at
     let args = ["shook", "install", "--yes", "--only", NAME];
     let out = match &path {
-        Some(path) => sh::run_with_env(root, "git", &args, &[("PATH", path.as_str())]),
-        None => sh::run(root, "git", &args),
+        Some(path) => named(root, &args, &[("PATH", path.as_str())], None),
+        None => named(root, &args, &[], None),
     }
     .map_err(|e| HookError::Shook(format!("could not run git: {e}")))?;
     if !out.ok() {

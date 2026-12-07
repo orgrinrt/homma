@@ -145,7 +145,7 @@ pub(crate) fn git(cwd: &Path, args: &[&str]) -> Result<String, MilestoneError> {
 /// Run `git` in `cwd` and hand back the output whatever its exit, for the
 /// calls whose exit is the answer.
 pub(crate) fn git_status(cwd: &Path, args: &[&str]) -> Result<sh::Output, MilestoneError> {
-    Ok(sh::run(cwd, "git", args)?)
+    Ok(crate::release::git::named(cwd, args, &[], None)?)
 }
 
 /// The full sha of the commit `rev` names.

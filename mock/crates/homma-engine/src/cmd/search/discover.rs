@@ -5,7 +5,6 @@
 //! `[search]` says the members are, and where a question names it.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::{Context, Result, anyhow};
 use homma_api::SearchConfig;
@@ -199,21 +198,17 @@ fn member_index(dir: &Path, search: &SearchConfig) -> Result<PathBuf, String> {
 }
 
 fn git(dir: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
+    let out = homma_core::release::git::named(dir, args, &[], None)
         .with_context(|| format!("running git in {}", dir.display()))?;
-    if !out.status.success() {
+    if !out.ok() {
         return Err(anyhow!(
             "git {} in {}: {}",
             args.join(" "),
             dir.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
+            out.stderr.trim()
         ));
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    Ok(out.stdout)
 }
 
 /// What the content repository's corpora are named under: the last segment of `content_repo`

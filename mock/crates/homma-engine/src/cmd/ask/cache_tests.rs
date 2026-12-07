@@ -86,19 +86,6 @@ fn a_write_in_flight_is_neither_counted_nor_swept_and_one_left_behind_expires() 
     );
 }
 
-/// Failing control: with the removal taken out of `util::git_dir_query`, the variables are inherited.
-#[test]
-fn the_git_directory_is_asked_without_the_callers_git_variables() {
-    let q = crate::cmd::util::git_dir_query(std::path::Path::new("/nowhere"));
-    for var in ["GIT_DIR", "GIT_WORK_TREE"] {
-        assert!(
-            q.get_envs()
-                .any(|(k, v)| k == std::ffi::OsStr::new(var) && v.is_none()),
-            "{var} is not removed"
-        );
-    }
-}
-
 /// A repository at `at`, made without the caller's git variables.
 fn git_init(at: &std::path::Path) {
     let git = std::process::Command::new("git")

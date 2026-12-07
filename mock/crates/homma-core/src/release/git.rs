@@ -75,11 +75,16 @@ fn local_vars() -> &'static [String] {
 }
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
-/// names as local to a repository is cleared before it starts, so a variable
-/// git handed a hook of another repository, or the index a commit is made
-/// from, never reaches it. The read of what a commit being made holds is not
-/// made here and keeps them.
-fn named(
+/// names as local to a repository is cleared before it starts, then `env` is
+/// set, so a variable git handed a hook of another repository, or the index a
+/// commit is made from, never reaches it. This is homma's reader of git, and
+/// every git homma starts goes through it but the two reads of what a commit
+/// being made holds, which keep the variables. An exit other than zero is an
+/// `Ok` output whose `ok()` is false.
+///
+/// # Errors
+/// git could not be started.
+pub fn named(
     cwd: &Path,
     args: &[&str],
     env: &[(&str, &str)],

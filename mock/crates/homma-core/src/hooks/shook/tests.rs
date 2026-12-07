@@ -5,6 +5,7 @@ use homma_api::HookEntry;
 
 use super::*;
 use crate::hooks::install::{HookError, Reach, install};
+use crate::release::sh;
 
 fn repo() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();

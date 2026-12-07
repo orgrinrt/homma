@@ -45,7 +45,7 @@ pub fn swap_file(
     let tree = tree_with(cwd, base, path, content)?;
     let commit = git::trimmed(cwd, &["commit-tree", &tree, "-p", base, "-m", message])?;
     let refspec = format!("{commit}:refs/heads/{branch}");
-    let out = sh::run(cwd, "git", &["push", "--quiet", remote, &refspec])?;
+    let out = git::named(cwd, &["push", "--quiet", remote, &refspec], &[], None)?;
     if !out.ok() {
         if refused_as_moved(&out.stderr) {
             return Ok(Swapped::Moved);
@@ -89,7 +89,7 @@ fn tree_with(
         indexed(cwd, &["read-tree", base], &env)?;
         match content {
             Some(text) => {
-                let blob = sh::run_stdin(cwd, "git", &["hash-object", "-w", "--stdin"], text)?;
+                let blob = git::named(cwd, &["hash-object", "-w", "--stdin"], &[], Some(text))?;
                 if !blob.ok() {
                     return Err(GitError::Failed {
                         command: blob.command_line(),
@@ -115,7 +115,7 @@ fn tree_with(
 }
 
 fn indexed(cwd: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<sh::Output, GitError> {
-    let out = sh::run_with_env(cwd, "git", args, env)?;
+    let out = git::named(cwd, args, env, None)?;
     if out.ok() {
         Ok(out)
     } else {

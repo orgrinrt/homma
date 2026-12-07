@@ -14,11 +14,23 @@ use std::process::{Command, Stdio};
 use homma_api::Hooks;
 
 use super::install::HookError;
-use crate::release::git::GitError;
+use crate::release::git::{self, GitError};
 use crate::release::sh;
 
+/// git in the repository `root` names, through homma's reader of git.
 fn git(root: &Path, args: &[&str]) -> Result<sh::Output, HookError> {
-    let out = sh::run(root, "git", args).map_err(GitError::from)?;
+    checked(git::named(root, args, &[], None))
+}
+
+/// The paths staged for the commit being made: a read of the hook's own
+/// repository, which keeps the variables git handed the hook, so it reads the
+/// index the commit is made from.
+fn staged(root: &Path) -> Result<sh::Output, HookError> {
+    checked(sh::run(root, "git", &["diff", "--cached", "--name-only"]))
+}
+
+fn checked(out: Result<sh::Output, sh::Spawn>) -> Result<sh::Output, HookError> {
+    let out = out.map_err(GitError::from)?;
     if !out.ok() {
         return Err(GitError::Failed {
             command: out.command_line(),
@@ -59,7 +71,7 @@ pub fn touched(root: &Path, event: &str, stdin: &str) -> Result<Vec<String>, Hoo
         // the two the design names; `post-commit` would read an empty index
         // and `pre-merge-commit` is not a commit anybody staged
         "pre-commit" | "commit-msg" => {
-            push(lines(&git(root, &["diff", "--cached", "--name-only"])?));
+            push(lines(&staged(root)?));
         },
         "pre-push" => {
             for line in stdin.lines() {
@@ -73,7 +85,7 @@ pub fn touched(root: &Path, event: &str, stdin: &str) -> Result<Vec<String>, Hoo
                     continue;
                 }
                 let known = remote != ZERO
-                    && sh::run(root, "git", &["cat-file", "-e", remote])
+                    && git::named(root, &["cat-file", "-e", remote], &[], None)
                         .map(|o| o.ok())
                         .unwrap_or(false);
                 if known {
