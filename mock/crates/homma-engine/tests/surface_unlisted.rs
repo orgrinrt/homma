@@ -169,6 +169,19 @@ fn a_host_version_that_is_no_number_at_its_dots_is_refused_unechoed() {
 }
 
 #[test]
+fn a_host_version_part_carrying_a_sign_is_no_number_and_is_refused_unechoed() {
+    let d = present();
+    put(d.path(), "vendor-keys.txt", &(ROWS.join("\n") + "\n"));
+    for signed in ["2.+1", "+2.1", "2.1.+0", "2.-1"] {
+        let out = over(d.path(), &["unlisted", "vendor-keys.txt", "--host", signed]);
+        let said = text(&out);
+        assert_eq!(out.status.code(), Some(1), "--host {signed:?}: {said}");
+        assert_eq!(said.lines().count(), 1, "--host {signed:?}: {said}");
+        assert!(!said.contains(signed), "{said}");
+    }
+}
+
+#[test]
 fn a_key_whose_level_holds_a_dot_is_matched_by_its_joined_spelling() {
     let d = present();
     put(
