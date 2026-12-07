@@ -62,8 +62,12 @@ impl Word {
 pub struct Said(&'static str);
 
 impl Said {
+    /// A row the later commit holds and the earlier does not.
+    pub const ADDED: Self = Self("added");
     /// Ahead of a place a row lies in.
     pub const AT: Self = Self("at");
+    /// The key of the words a commit changing a row ends on.
+    pub const BLESSING_KEY: Self = Self("[surface] blessing");
     /// A row with no value of its own.
     pub const GIVEN_BY_CLASSES: Self = Self("given by classes");
     /// Why a guarded key is no surface row's.
@@ -79,10 +83,19 @@ impl Said {
     pub const IN: Self = Self("in");
     /// A key a row names, found in the shared project settings.
     pub const IN_THE_SHARED_SETTINGS: Self = Self("is found in the shared project settings");
+    /// A list of items that changed, none of them shown.
+    pub const ITEMS_CHANGED: Self = Self("items changed");
     /// Ahead of the guarded entry a refused key lies under.
     pub const IT_LIES_UNDER: Self = Self("it lies under");
+    /// A commit changing a row whose message lacks the list or the blessing.
+    pub const MESSAGE_LACKS_THE_LIST: Self = Self(
+        "the commit changes the rows listed, and its message does not carry each line of the list \
+         and end on the words of the blessing",
+    );
     /// A row whose miss is reported.
     pub const MISS_REPORT: Self = Self("miss report");
+    /// Ahead of a row's old and new miss rule.
+    pub const MISS_RULE: Self = Self("miss rule");
     /// A row whose miss stops a start, ahead of the place to set it in.
     pub const MISS_STOP: Self = Self("miss stop");
     /// A place no session reads, so the check passes over it.
@@ -94,11 +107,20 @@ impl Said {
         Self("is not a produced row, and only a produced row's value is put");
     /// A place no probe saw a session read the key in.
     pub const NOT_SEEN_READ: Self = Self("not seen read");
+    /// A commit changing a row where no blessing is configured.
+    pub const NO_BLESSING: Self = Self(
+        "the commit changes the rows listed, and no blessing is configured, so every such commit \
+         is refused until it is",
+    );
+    /// A row with no miss rule.
+    pub const NO_MISS_RULE: Self = Self("no miss rule");
     /// No row has the id asked for.
     pub const NO_ROW_OF_THAT_ID: Self = Self("no surface row has that id");
     /// `put` handed a value of no type the row's form takes.
     pub const NO_VALUE_OF_ITS_TYPE: Self =
         Self("is given no value of a type its form takes, so nothing is written");
+    /// Ahead of a row's old and new places.
+    pub const PLACES: Self = Self("places");
     /// A line about a key the guard refuses, ahead of the key.
     pub const REFUSED: Self = Self("refused");
     /// The rows now compose the bound seat otherwise than its record holds.
@@ -111,9 +133,17 @@ impl Said {
     /// Ahead of the host version homma's guarded list was taken at.
     pub const TAKEN_AT_HOST_VERSION: Self =
         Self("taken from the vendor's published list at host version");
+    /// A row the earlier commit holds and the later does not.
+    pub const TAKEN_OUT: Self = Self("taken out");
+    /// A value that is text on either side, neither shown.
+    pub const TEXT_CHANGED: Self = Self("text changed");
+    /// Between an old value and a new one.
+    pub const TO: Self = Self("to");
     /// After the count of the vendor's keys nothing names or covers.
     pub const UNNAMED_AND_UNCOVERED: Self =
         Self("keys of the list are named by no row and covered by no guarded entry");
+    /// Ahead of a row's old and new value.
+    pub const VALUE: Self = Self("value");
     /// A place a person writes.
     pub const WRITTEN_BY_HAND: Self = Self("written by hand");
     /// A place the generator writes.

@@ -579,6 +579,33 @@ pub fn show(cwd: &Path, rev: &str, path: &str) -> Result<Option<String>, GitErro
     Ok(out.ok().then_some(out.stdout))
 }
 
+/// Every path the commit being made holds. A read of what a commit being made
+/// holds, of the hook's own repository: it keeps the variables git handed the
+/// hook, so it reads the index the commit is made from.
+pub fn made_paths(cwd: &Path) -> Result<Vec<String>, GitError> {
+    let out = sh::run(cwd, "git", &["ls-files", "-z"])?;
+    if !out.ok() {
+        return Err(GitError::Failed {
+            command: out.command_line(),
+            stderr:  out.stderr,
+        });
+    }
+    Ok(out
+        .stdout
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
+/// The content of `path` in the commit being made, or none when it holds no
+/// such path, read as [`made_paths`] reads, from the index the commit is made
+/// from.
+pub fn made_show(cwd: &Path, path: &str) -> Result<Option<String>, GitError> {
+    let out = sh::run(cwd, "git", &["show", &format!(":{path}")])?;
+    Ok(out.ok().then_some(out.stdout))
+}
+
 /// The object the tag `tag` names on `remote`, the tag object for an annotated
 /// one, fetched into the clone's objects without writing any ref, so a tag the
 /// clone should not hold is looked at and not kept.

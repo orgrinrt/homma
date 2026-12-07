@@ -863,6 +863,19 @@ pub enum SurfaceOp {
         /// The list, a file of the content repository.
         list: std::path::PathBuf,
     },
+    /// List every row whose value, places or miss rule differs between two
+    /// commits, by its key and what changed, the old and new value where they
+    /// are not text and `text changed` where they are; with `--check`, refuse
+    /// a commit message that does not carry that list and end on the words of
+    /// `[surface] blessing`, and every such commit where none is configured.
+    Changes {
+        /// Two commits, `<rev>..<rev>`; none means the head and the commit
+        /// being made, read from the index it is made from.
+        range: Option<String>,
+        /// The commit message to check.
+        #[arg(long)]
+        check: Option<std::path::PathBuf>,
+    },
 }
 
 /// How the printer's lines are printed.

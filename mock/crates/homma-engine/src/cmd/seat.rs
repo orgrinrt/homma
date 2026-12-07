@@ -46,29 +46,42 @@ pub(crate) struct Source {
 /// workspace's root, without asking git anything of them.
 pub(crate) fn content(cfg: &Config, manifest: &Path) -> Result<Content> {
     let root = &cfg.workspace.path;
-    let mut files = vec![manifest.to_path_buf()];
-    files.extend(
-        cfg.layers
-            .names()
-            .iter()
-            .map(|n| cfg.layers_dir.join(n))
-            .filter(|p| p.is_file()),
-    );
     let mut layers = Vec::new();
-    for file in files {
+    for (file, label) in layer_files(cfg, manifest) {
+        if file != manifest && !file.is_file() {
+            continue;
+        }
         let text = std::fs::read_to_string(&file)
             .with_context(|| format!("reading {}", file.display()))?;
-        let label = file
-            .strip_prefix(root)
-            .unwrap_or(&file)
-            .to_string_lossy()
-            .into_owned();
         layers.push((label, text));
     }
-    Ok(Content::new(root, layers)
+    Ok(content_at(cfg, root, layers))
+}
+
+/// The manifest at `manifest` and every layer it may have, lowest first, each
+/// with its label, its path under the workspace's root.
+pub(crate) fn layer_files(cfg: &Config, manifest: &Path) -> Vec<(PathBuf, String)> {
+    let root = &cfg.workspace.path;
+    std::iter::once(manifest.to_path_buf())
+        .chain(cfg.layers.names().iter().map(|n| cfg.layers_dir.join(n)))
+        .map(|file| {
+            let label = file
+                .strip_prefix(root)
+                .unwrap_or(&file)
+                .to_string_lossy()
+                .into_owned();
+            (file, label)
+        })
+        .collect()
+}
+
+/// The content repository read from `root` with `layers`, under the config's
+/// name, lists and guard.
+pub(crate) fn content_at(cfg: &Config, root: &Path, layers: Vec<(String, String)>) -> Content {
+    Content::new(root, layers)
         .named(cfg.workspace.name.as_str())
         .lists(cfg.surface.lists.clone())
-        .guarded(crate::cmd::surface::guard(cfg)))
+        .guarded(crate::cmd::surface::guard(cfg))
 }
 
 /// The manifest at `manifest` and every layer of it that is there, lowest
