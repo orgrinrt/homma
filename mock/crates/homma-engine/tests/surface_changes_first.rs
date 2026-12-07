@@ -36,13 +36,26 @@ fn a_first_commit_lists_every_row_and_seat_it_adds() {
     let out = over(d.path(), &["changes"]);
     assert!(out.status.success(), "{}", text(&out));
     let said = text(&out);
+    let watch = format!(
+        "user hook registration added on PreToolUse for Bash runs {}/scripts/watch",
+        d.path().display()
+    );
     for line in [
         "fixtureModel added text",
-        "builder_seat items of its guarded lists changed",
-        "user hook registrations changed",
+        "builder_seat added permissions allow Read",
+        "builder_seat added permissions deny Bash(rm:*)",
+        "builder_seat added enabledMcpjsonServers allow notes",
+        &watch,
     ] {
         assert!(said.lines().any(|l| l == line), "{line}: {said}");
     }
+    assert!(
+        !said
+            .lines()
+            .any(|l| l == "builder_seat added permissions allow Bash(rm:*)"),
+        "a denied line is listed denied alone: {said}"
+    );
+    assert_eq!(said.lines().last(), Some(BLESSING), "{said}");
 }
 
 #[test]

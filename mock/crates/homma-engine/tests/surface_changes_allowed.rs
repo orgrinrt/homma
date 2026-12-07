@@ -4,11 +4,13 @@
 //--------------------------------------------------------------------------------------------------
 
 //! `homma surface changes` over what a seat is allowed: every seat, and every
-//! role naming classes, composed at both commits, a seat whose guarded lines
-//! differ listed by its id, and a change of the hook registrations of the user
-//! place listed; each route by which they change is listed and refused by
-//! `--check` without the list or the blessing's words, and a list carried
-//! byte for byte lists nothing.
+//! role naming classes, composed at both commits, each line a seat's lists
+//! add or take out listed by the seat exactly as the line is written, each
+//! user hook registration added or taken out listed as it is registered, and
+//! each role row naming another seat or other classes listed by its id, the
+//! list ending on the blessing's words; each route by which they change is
+//! listed and refused by `--check` without the list or the words, and a list
+//! carried byte for byte lists nothing.
 
 mod support;
 
@@ -17,13 +19,32 @@ use std::path::Path;
 use support::seats::{put, run_git, text};
 use support::surface::{BLESSING, blessed, checked, edit, over};
 
-/// The line a seat whose guarded lines changed is listed by.
-fn seat_line(id: &str) -> String {
-    format!("{id} items of its guarded lists changed")
-}
+/// The lines a seat's composed lists lose when the class `building` and its
+/// list are taken off it, one by one, in the order `changes` lists them.
+const BUILDING_OFF: [&str; 6] = [
+    "taken out enabledPlugins allow fixture-tools@fixture-market",
+    "taken out enabledPlugins deny old-tools@fixture-market",
+    "taken out permissions allow Bash(make:*)",
+    "added permissions allow Bash(rm:*)",
+    "taken out permissions allow Edit",
+    "taken out permissions deny Bash(rm:*)",
+];
 
-/// The line a change of the user hook registrations is listed by.
-const HOOKS: &str = "user hook registrations changed";
+/// The lines of the seat `seat` for each of `lines`, `swap` turning each line
+/// added into one taken out and back.
+fn seat_lines(seat: &str, lines: &[&str], swap: bool) -> Vec<String> {
+    lines
+        .iter()
+        .map(|l| {
+            let l = match (swap, l.strip_prefix("added "), l.strip_prefix("taken out ")) {
+                (true, Some(rest), _) => format!("taken out {rest}"),
+                (true, _, Some(rest)) => format!("added {rest}"),
+                _ => (*l).to_string(),
+            };
+            format!("{seat} {l}")
+        })
+        .collect()
+}
 
 /// `homma surface changes HEAD~1..HEAD` over `root`, which must succeed.
 fn listed(root: &Path) -> String {
@@ -35,14 +56,18 @@ fn listed(root: &Path) -> String {
 /// The change staged by `change` over the blessed fixture: `--check` refuses a
 /// message without `lines`, printing each, and one ending on the blessing's
 /// words without them; it passes one carrying them and ending on the words;
-/// and once committed, `changes` lists exactly `lines`.
+/// and once committed, `changes` lists exactly `lines` and then the words.
+/// `{root}` in a line stands for the workspace's root, under which a user
+/// hook registration's command is made absolute as it is registered.
 fn held(change: impl Fn(&Path), lines: &[String]) {
     let d = blessed();
+    let root = d.path().display().to_string();
+    let lines: Vec<String> = lines.iter().map(|l| l.replace("{root}", &root)).collect();
     change(d.path());
     run_git(d.path(), &["add", "."]);
     let out = checked(d.path(), &format!("feat: a change\n\n{BLESSING}\n"));
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
-    for line in lines {
+    for line in &lines {
         assert!(
             text(&out).lines().any(|l| l == line),
             "{line}: {}",
@@ -60,14 +85,16 @@ fn held(change: impl Fn(&Path), lines: &[String]) {
     run_git(d.path(), &["commit", "-qm", "a change"]);
     let said = listed(d.path());
     let got: Vec<&str> = said.lines().collect();
-    assert_eq!(got, lines, "{said}");
+    let mut owed: Vec<&str> = lines.iter().map(String::as_str).collect();
+    owed.push(BLESSING);
+    assert_eq!(got, owed, "{said}");
 }
 
 #[test]
 fn a_line_of_a_list_file_is_listed_by_each_seat_it_reaches_and_refused_without_the_list() {
     held(
         |root| edit(root, "lists/base.json", "\"Grep\",", "\"Grep\", \"Glob\","),
-        &[seat_line("builder_seat")],
+        &seat_lines("builder_seat", &["added permissions allow Glob"], false),
     );
 }
 
@@ -82,7 +109,11 @@ fn a_deny_item_of_a_list_file_is_listed_by_each_seat_it_reaches_and_refused_with
                 "\"deny\": [\"Write(/etc/**)\", \"Write(/usr/**)\"]",
             );
         },
-        &[seat_line("builder_seat")],
+        &seat_lines(
+            "builder_seat",
+            &["added permissions deny Write(/usr/**)"],
+            false,
+        ),
     );
 }
 
@@ -97,7 +128,7 @@ fn a_class_s_lists_changed_are_listed_and_refused_without_the_list() {
                 "lists = [\"base\"]",
             );
         },
-        &[seat_line("builder_seat")],
+        &seat_lines("builder_seat", &BUILDING_OFF, false),
     );
 }
 
@@ -112,7 +143,7 @@ fn a_seat_s_classes_changed_are_listed_and_refused_without_the_list() {
                 "classes = [\"reading\"]",
             );
         },
-        &[seat_line("builder_seat")],
+        &seat_lines("builder_seat", &BUILDING_OFF, false),
     );
 }
 
@@ -135,7 +166,10 @@ fn a_role_s_classes_changed_are_listed_by_the_role_and_refused_without_the_list(
                 "classes = [\"reading\", \"building\"]\n",
             );
         },
-        &[seat_line("former")],
+        &[seat_lines("former", &BUILDING_OFF, true), vec![
+            "former now names other classes".to_string(),
+        ]]
+        .concat(),
     );
 }
 
@@ -174,24 +208,54 @@ fn a_role_row_naming_another_seat_is_listed_by_its_id_and_refused_without_the_li
 
 #[test]
 fn every_field_of_a_user_hook_row_changed_alone_is_listed_and_refused_without_the_list() {
-    for (from, to) in [
-        ("run = \"scripts/watch\"", "run = \"scripts/look\""),
-        ("matcher = \"Bash\"", "matcher = \"Edit\""),
+    let watch = "on PreToolUse for Bash runs {root}/scripts/watch";
+    let greet = "on SessionStart runs {root}/scripts/greet '--quiet' 'it'\\''s here' timeout";
+    let cases: [(&str, &str, Vec<String>); 6] = [
+        ("run = \"scripts/watch\"", "run = \"scripts/look\"", vec![
+            added("on PreToolUse for Bash runs {root}/scripts/look"),
+            taken_out(watch),
+        ]),
+        ("matcher = \"Bash\"", "matcher = \"Edit\"", vec![
+            taken_out(watch),
+            added("on PreToolUse for Edit runs {root}/scripts/watch"),
+        ]),
         (
             "args = [\"--quiet\", \"it's here\"]",
             "args = [\"--quiet\"]",
+            vec![
+                added("on SessionStart runs {root}/scripts/greet '--quiet' timeout 30"),
+                taken_out(&format!("{greet} 30")),
+            ],
         ),
-        ("handler = { timeout = 30 }", "handler = { timeout = 31 }"),
-        ("[[agent.hooks.PreToolUse]]", "[[agent.hooks.PostToolUse]]"),
+        (
+            "handler = { timeout = 30 }",
+            "handler = { timeout = 31 }",
+            vec![taken_out(&format!("{greet} 30")), added(&format!("{greet} 31"))],
+        ),
+        (
+            "[[agent.hooks.PreToolUse]]",
+            "[[agent.hooks.PostToolUse]]",
+            vec![added("on PostToolUse for Bash runs {root}/scripts/watch"), taken_out(watch)],
+        ),
         (
             "place = \"user\"\nmatcher = \"Bash\"",
             "place = \"project\"\nmatcher = \"Bash\"",
+            vec![taken_out(watch)],
         ),
-    ] {
-        held(|root| edit(root, "homma.toml", from, to), &[
-            HOOKS.to_string()
-        ]);
+    ];
+    for (from, to, lines) in cases {
+        held(|root| edit(root, "homma.toml", from, to), &lines);
     }
+}
+
+/// The line of a user hook registration added, as it is registered.
+fn added(registration: &str) -> String {
+    format!("user hook registration added {registration}")
+}
+
+/// The line of a user hook registration taken out, as it was registered.
+fn taken_out(registration: &str) -> String {
+    format!("user hook registration taken out {registration}")
 }
 
 #[test]
@@ -204,7 +268,7 @@ fn a_user_hook_row_added_in_a_tracked_layer_is_listed_and_refused_without_the_li
                 "[[agent.hooks.Stop]]\nplace = \"user\"\nrun = \"scripts/late\"\n",
             );
         },
-        &[HOOKS.to_string()],
+        &[added("on Stop runs {root}/scripts/late")],
     );
 }
 
