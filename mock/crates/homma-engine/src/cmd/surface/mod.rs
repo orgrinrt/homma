@@ -27,6 +27,7 @@ mod write;
 
 pub use check::check;
 pub use put::put;
+pub(crate) use write::home_moved;
 pub use write::write;
 
 /// What a verb prints, gathered and printed once in the format asked for.
@@ -49,6 +50,11 @@ impl Printer {
     /// Print `line`.
     pub fn line(&mut self, line: Shown) {
         self.lines.push(line);
+    }
+
+    /// Whether `line` is printed already.
+    fn holds(&self, line: &Shown) -> bool {
+        self.lines.contains(line)
     }
 
     /// Print every refusal of a read of the rows.

@@ -12,6 +12,7 @@ mod layout;
 mod lists;
 mod names;
 pub(crate) mod read;
+mod record;
 mod shown;
 mod value;
 
@@ -20,6 +21,16 @@ use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use layout::{Laid, Layout, Put, layout};
 pub use lists::{GuardedList, ListShape};
 pub use names::{KeyLevels, RowId, RowPlace};
+pub use read::KeyRowForm;
+pub use record::{
+    Registered,
+    Registration,
+    WriteRecord,
+    WrittenBy,
+    register,
+    registrations_of,
+    user_registrations,
+};
 pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};
 

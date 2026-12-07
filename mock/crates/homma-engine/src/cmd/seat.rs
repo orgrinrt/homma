@@ -20,6 +20,7 @@ use homma_api::session::RoleName;
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::{self, ComposedSeat, Content, RoleTarget, Rows, SeatOf};
+use homma_org::surface_keys::KeyRowForm;
 
 use crate::cmd::Outcome;
 
@@ -320,6 +321,7 @@ fn bind_or_refuse(
         digest:   digest(root, &rows, &files)?,
         composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
         hooks:    RecordedHook::of_user_place(&cfg.agent.hooks),
+        keys:     rows.keys().values().map(KeyRowForm::of).collect(),
     };
     write(&path, &record)?;
     println!("{}", bound(&record, &composed));
@@ -455,6 +457,12 @@ pub fn may_dispatch(cfg: &Config, manifest: &Path, ws: &Workspace, class: &str) 
     };
     if !composes_as_recorded(cfg, manifest, ws, &record) {
         println!("{OTHERWISE}");
+    }
+    if crate::cmd::surface::home_moved(cfg)? {
+        println!(
+            "{}",
+            homma_org::surface_keys::Said::HOME_IS_ANOTHER_SEAT_S.as_str()
+        );
     }
     let may: Vec<&str> = record
         .composed

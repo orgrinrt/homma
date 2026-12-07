@@ -9,33 +9,83 @@
 //! and the line and column of the first fault, leaving it as it is; sets every
 //! key the call owns and leaves every other key as it was; and writes only
 //! where the result differs, by the replacing write of a root, so a second run
-//! on the same set renames nothing.
+//! on the same set renames nothing. Each place has its write record,
+//! `homma-org`'s, which the run reads and writes: a write of the whole seat
+//! takes away every key and registration the record holds that it no longer
+//! gives, and a `put` adds what it set to what the record holds.
+
+use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, anyhow};
 use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, ContainedPath, Denied, Root};
-use homma_org::surface_keys::{Laid, Put, SurfaceValue};
+use homma_org::surface_keys::{
+    KeyLevels,
+    Laid,
+    Put,
+    Registered,
+    SurfaceValue,
+    WriteRecord,
+    WrittenBy,
+    register,
+    registrations_of,
+};
 use serde_json::{Map, Value};
 
-/// A settings file the generator reaches, under the root it is written in.
+/// The file of a write record, in the directory `homma` beside what it
+/// describes.
+const RECORD: &str = "written.toml";
+
+/// A settings file the generator reaches, under the root it is written in,
+/// and its write record under the root of the directory it lies in.
 pub(crate) struct Place {
-    root: Root,
-    file: ContainedPath,
+    root:    Root,
+    file:    ContainedPath,
+    records: Root,
+    record:  ContainedPath,
 }
 
 impl Place {
-    /// The file `file` in `dir`.
-    fn new(dir: &AbsPath, file: &str, denied: &Denied) -> Result<Self> {
+    /// The file `file` in `dir`, its record in `homma` under `beside`.
+    fn new(dir: &AbsPath, file: &str, beside: &AbsPath, denied: &Denied) -> Result<Self> {
         let root = Root::new(dir, denied.clone().permitting(dir))?;
         let file = root.contain(&dir.join(file))?;
+        let at = beside.join("homma");
+        let records = Root::new(&at, denied.clone().permitting(&at))?;
+        let record = records.contain(&at.join(RECORD))?;
         Ok(Self {
             root,
             file,
+            records,
+            record,
         })
     }
 
-    /// The one write of the place: every key `set` owns set, every other key
-    /// left as it was, and the file replaced only where it differs.
+    /// The write record, an empty one where there is none.
+    fn written(&self) -> Result<WriteRecord> {
+        WriteRecord::read(&self.record).map_err(|line| anyhow!("{line}"))
+    }
+
+    /// Write `record` as the write record, where it differs.
+    fn rewrite(&self, record: &WriteRecord) -> Result<()> {
+        if !self
+            .record
+            .as_path()
+            .parent()
+            .is_some_and(std::path::Path::is_dir)
+        {
+            self.records
+                .create_dir_all(&self.records.contain(self.records.as_abs())?)?;
+        }
+        record
+            .write(&self.records, &self.record)
+            .map_err(|line| anyhow!("{line}"))
+    }
+
+    /// The one write of the place: every key `set` owns set, every key and
+    /// registration the record holds that a whole set no longer gives taken
+    /// away, every other key left as it was, the file replaced only where it
+    /// differs, and the record written only where it changed.
     pub(crate) fn write(&self, set: Owned) -> Result<()> {
         let file = self.file.as_path();
         let dir = self
@@ -48,6 +98,28 @@ impl Place {
         }
         let old = read(file)?;
         let mut new = old.clone();
+        let record = self.written()?;
+        let keys = given(&set);
+        let registrations = set
+            .hooks
+            .as_deref()
+            .map(registrations_of)
+            .unwrap_or_default();
+        let (keys, registrations) = if set.whole {
+            for gone in record.keys().difference(&keys) {
+                take_at(&mut new, gone);
+            }
+            (keys, registrations)
+        } else {
+            (
+                record.keys().union(&keys).cloned().collect(),
+                record
+                    .registrations()
+                    .union(&registrations)
+                    .cloned()
+                    .collect(),
+            )
+        };
         for laid in &set.laid {
             match laid.put() {
                 Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
@@ -57,6 +129,23 @@ impl Place {
         for (path, items) in &set.lists {
             set_at(&mut new, path, items.clone());
         }
+        if let Some(given) = &set.hooks {
+            let held = if set.whole { record.registrations().clone() } else { BTreeSet::new() };
+            register(&mut new, &held, given);
+        }
+        // The record first holds what it held and what this write sets, then
+        // the file is replaced, then the record is narrowed to the new set: a
+        // write cut anywhere between leaves nothing it set unrecorded, and what
+        // is recorded and not set is only taken away again by the next write.
+        let widened = record.holding(
+            record.keys().union(&keys).cloned().collect(),
+            record
+                .registrations()
+                .union(&registrations)
+                .cloned()
+                .collect(),
+        );
+        self.rewrite(&widened)?;
         if new != old {
             let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
             text.push('\n');
@@ -64,8 +153,18 @@ impl Place {
                 .write(&self.file, text)
                 .with_context(|| format!("writing {}", self.file))?;
         }
-        Ok(())
+        self.rewrite(&record.holding(keys, registrations))
     }
+}
+
+/// The keys a set gives a place: every key it sets, a value or a list.
+fn given(set: &Owned) -> BTreeSet<Vec<String>> {
+    set.laid
+        .iter()
+        .filter(|l| matches!(l.put(), Put::Set(_)))
+        .map(|l| l.path().to_vec())
+        .chain(set.lists.iter().map(|(p, _)| p.clone()))
+        .collect()
 }
 
 /// What a call owns at a place.
@@ -74,6 +173,14 @@ pub(crate) struct Owned {
     pub(crate) laid:  Vec<Laid>,
     /// The guarded keys of the seat's lists, each set whole.
     pub(crate) lists: Vec<(Vec<String>, Value)>,
+    /// The registrations the hook rows of the user place give, at the user
+    /// settings only.
+    pub(crate) hooks: Option<Vec<Registered>>,
+    /// Whether the call gives every key the rows give the place, as a write
+    /// of the whole seat does, so a key or a registration the record holds
+    /// that it does not give is taken away; a call that gives some, as `put`
+    /// does, adds what it set to the record and takes nothing away.
+    pub(crate) whole: bool,
 }
 
 /// The writer of the two places the generator reaches.
@@ -84,12 +191,58 @@ pub(crate) struct Writer {
 
 impl Writer {
     /// The writer of `settings.json` under the host's config directory
-    /// `config`, and of `.claude/settings.local.json` of the clone `clone`.
-    pub(crate) fn new(config: &AbsPath, clone: &AbsPath, denied: &Denied) -> Result<Self> {
+    /// `config`, recorded there, and of `.claude/settings.local.json` of the
+    /// clone `clone`, recorded under its common git directory `git`.
+    pub(crate) fn new(
+        config: &AbsPath,
+        clone: &AbsPath,
+        git: &AbsPath,
+        denied: &Denied,
+    ) -> Result<Self> {
         Ok(Self {
-            user:    Place::new(config, "settings.json", denied)?,
-            project: Place::new(&clone.join(".claude"), "settings.local.json", denied)?,
+            user:    Place::new(config, "settings.json", config, denied)?,
+            project: Place::new(&clone.join(".claude"), "settings.local.json", git, denied)?,
         })
+    }
+
+    /// The keys the record of `place` holds that `set` no longer gives and
+    /// the file still holds, each with its levels as the record's read gives
+    /// them: each is taken away by the next write, and is `stale` until then.
+    pub(crate) fn stale(&self, place: Reachable, set: &Owned) -> Result<Vec<KeyLevels>> {
+        let at = self.place(place);
+        let file = read(at.file.as_path())?;
+        let given = given(set);
+        let record = at.written()?;
+        Ok(record
+            .keys()
+            .iter()
+            .filter(|k| !given.contains(*k) && value_at(&file, k).is_some())
+            .filter_map(|k| record.levels(k))
+            .collect())
+    }
+
+    /// The registrations the record of the user settings holds.
+    pub(crate) fn registered(&self) -> Result<WriteRecord> {
+        self.user.written()
+    }
+
+    /// The clone and the seat the home's record names as the last whole
+    /// write of the user settings, where it names one.
+    pub(crate) fn home(&self) -> Result<Option<WrittenBy>> {
+        Ok(self.user.written()?.by().cloned())
+    }
+
+    /// Name `by` in the home's record as the last whole write of the user
+    /// settings.
+    pub(crate) fn set_home(&self, by: WrittenBy) -> Result<()> {
+        let record = self.user.written()?;
+        self.user.rewrite(&record.naming(by))
+    }
+
+    /// The object the file of `place` holds now, an empty one where there is
+    /// no file, or its refusal by path, line and column.
+    pub(crate) fn held(&self, place: Reachable) -> Result<Map<String, Value>> {
+        read(self.place(place).file.as_path())
     }
 
     const fn place(&self, place: Reachable) -> &Place {

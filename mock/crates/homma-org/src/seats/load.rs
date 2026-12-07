@@ -7,13 +7,14 @@
 
 use std::collections::BTreeMap;
 
-use mockspace_registry::{Closed, Registry, RowRef, Scalar, Unresolved, Value, load_registry_for};
+use mockspace_registry::{Closed, Registry, Scalar, Unresolved, Value, load_registry_for};
 
 use super::check::Refusal;
 use super::content::Content;
 use super::fields::is_homma_kind;
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
-use crate::surface_keys::{GuardedList, ListShape, RowId, RowPlace, read};
+use crate::surface_keys::read::{self, Fields};
+use crate::surface_keys::{GuardedList, ListShape, RowId, RowPlace};
 
 /// Every row of homma's kinds in the content repository.
 ///
@@ -256,14 +257,14 @@ fn relative(content: &Content, file: &str) -> String {
 }
 
 /// A field holding one text or row key.
-pub(crate) fn text(row: &RowRef<'_>, field: &str) -> Option<String> {
+pub(crate) fn text<R: Fields + ?Sized>(row: &R, field: &str) -> Option<String> {
     row.field(field)
         .and_then(Value::<Unresolved>::as_str)
         .map(str::to_string)
 }
 
 /// A field holding a list of texts or row keys, `None` where the row has none.
-pub(crate) fn list(row: &RowRef<'_>, field: &str) -> Option<Vec<String>> {
+pub(crate) fn list<R: Fields + ?Sized>(row: &R, field: &str) -> Option<Vec<String>> {
     row.field(field)
         .and_then(Value::<Unresolved>::as_list)
         .map(|items| {

@@ -121,6 +121,11 @@ impl Said {
     pub const NO_MISS_RULE: Self = Self("no miss rule");
     /// No row has the id asked for.
     pub const NO_ROW_OF_THAT_ID: Self = Self("no surface row has that id");
+    /// `put` of an id no key row the binding record holds has.
+    pub const NO_ROW_THE_START_READ: Self = Self(
+        "no surface row the start read has that id, so nothing is written: a new start reads \
+         the rows again",
+    );
     /// `write` or `put` for a session no start bound: nothing is read or
     /// written.
     pub const NO_SEAT_IS_BOUND_SO_NOTHING_IS_WRITTEN: Self =

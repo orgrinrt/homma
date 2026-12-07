@@ -32,10 +32,12 @@ const RUNS: usize = 20;
 pub(super) fn writer(dir: &Path) -> Writer {
     std::fs::create_dir_all(dir.join("config")).unwrap();
     std::fs::create_dir_all(dir.join("clone/.claude")).unwrap();
+    std::fs::create_dir_all(dir.join("clone/.git")).unwrap();
     let home = AbsPath::new(dir.join("home")).unwrap();
     Writer::new(
         &AbsPath::new(dir.join("config")).unwrap(),
         &AbsPath::new(dir.join("clone")).unwrap(),
+        &AbsPath::new(dir.join("clone/.git")).unwrap(),
         &Denied::under_home(&home),
     )
     .unwrap()
@@ -73,6 +75,8 @@ pub(super) fn owned(laid: Vec<Laid>) -> Owned {
     Owned {
         laid,
         lists: Vec::new(),
+        hooks: None,
+        whole: true,
     }
 }
 
@@ -96,7 +100,9 @@ fn two_writers_run_at_once_over_one_place_both_land() {
         let places = std::fs::read_to_string(PLACES).unwrap();
         let w = writer(Path::new(places.trim()));
         for one in laid(&[letter]) {
-            w.write(Reachable::UserSettings, owned(vec![one])).unwrap();
+            let mut some = owned(vec![one]);
+            some.whole = false;
+            w.write(Reachable::UserSettings, some).unwrap();
         }
         return;
     }

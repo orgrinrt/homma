@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AgentHook, AgentHooks, HandlerValue, HookPlace};
-use homma_org::seats::ComposedSeat;
-use homma_org::surface_keys::{ListShape, SurfaceValue};
+use homma_org::seats::{ComposedSeat, Rows};
+use homma_org::surface_keys::{KeyRowForm, ListShape, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
@@ -28,6 +28,9 @@ pub(super) struct Record {
     /// The hook rows of the user place as the bind read them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) hooks:    Vec<RecordedHook>,
+    /// The surface key rows the bind read, in their row form.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) keys:     Vec<KeyRowForm>,
 }
 
 /// A hook row of the user place as the record holds it: its event and the
@@ -79,6 +82,8 @@ pub(crate) struct Recorded {
     pub(super) composed: RecordedSeat,
     #[serde(default)]
     hooks:               Vec<RecordedHook>,
+    #[serde(default)]
+    keys:                Vec<KeyRowForm>,
 }
 
 /// The composed seat as the record holds it.
@@ -154,6 +159,19 @@ impl Recorded {
                 })
             })
             .collect()
+    }
+
+    /// The surface key rows the bind read, each read back through the read of
+    /// a row, or the refusals of the read named with the record.
+    pub(crate) fn rows(&self) -> Result<Rows> {
+        Rows::recorded(&self.keys).map_err(|refused| {
+            let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
+            anyhow::anyhow!(
+                "the binding record holds a surface key row that does not read; a new start \
+                 writes it again:\n{}",
+                lines.join("\n")
+            )
+        })
     }
 
     /// The guarded keys the bound seat's lists set in the user settings,
