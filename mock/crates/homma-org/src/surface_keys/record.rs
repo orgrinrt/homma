@@ -31,6 +31,15 @@ pub struct Registration {
 }
 
 impl Registration {
+    /// The registration on `event` under `matcher` of `command`.
+    pub(crate) const fn new(event: String, matcher: Option<String>, command: String) -> Self {
+        Self {
+            event,
+            matcher,
+            command,
+        }
+    }
+
     /// The event it is registered on.
     pub fn event(&self) -> &str {
         &self.event
@@ -76,6 +85,14 @@ pub struct Registered {
 }
 
 impl Registered {
+    /// `registration`, written as the matcher group `group`.
+    pub(crate) const fn new(registration: Registration, group: serde_json::Value) -> Self {
+        Self {
+            registration,
+            group,
+        }
+    }
+
     /// The registration.
     pub const fn registration(&self) -> &Registration {
         &self.registration
@@ -281,12 +298,35 @@ pub fn register<R: Route<Key = Registered>>(
     held: &BTreeSet<Registration>,
     given: &[Writable<R>],
 ) {
-    use serde_json::Value;
     let given: Vec<&Registered> = given.iter().map(Writable::key).collect();
     let taken: BTreeSet<&Registration> = held
         .iter()
         .chain(given.iter().map(|g| &g.registration))
         .collect();
+    take_then_add(
+        map,
+        |event, matcher, command| {
+            taken.contains(&Registration {
+                event:   event.to_string(),
+                matcher: matcher.map(str::to_string),
+                command: command.to_string(),
+            })
+        },
+        &given,
+    );
+}
+
+/// The handlers of the hooks of `map` that `taken` names by their event,
+/// matcher and command taken away, a group and an event dropped only where
+/// taking them left it empty, then each of `given` added. A group or an event
+/// somebody wrote empty, and a handler `taken` does not name, is kept as it
+/// is.
+pub(crate) fn take_then_add(
+    map: &mut serde_json::Map<String, serde_json::Value>,
+    taken: impl Fn(&str, Option<&str>, &str) -> bool,
+    given: &[&Registered],
+) {
+    use serde_json::Value;
     let written_empty = map
         .get("hooks")
         .and_then(Value::as_object)
@@ -311,11 +351,7 @@ pub fn register<R: Route<Key = Registered>>(
                     let Some(command) = h.get("command").and_then(Value::as_str) else {
                         return true;
                     };
-                    !taken.contains(&Registration {
-                        event:   event.clone(),
-                        matcher: matcher.clone(),
-                        command: command.to_string(),
-                    })
+                    !taken(event, matcher.as_deref(), command)
                 });
                 !(had > 0 && handlers.is_empty())
             });

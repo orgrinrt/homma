@@ -29,13 +29,14 @@ use homma_org::surface_keys::{
     Said,
     Shown,
     SurfaceValue,
+    Wrappers,
     Writable,
     WrittenBy,
     layout,
     user_registrations,
 };
 
-use super::place::{Writer, value_at};
+use super::place::{ClonePlaces, Writer, value_at};
 use super::put::value_of;
 use super::{Printer, bound, guard};
 use crate::cmd::{Outcome, agent, seat};
@@ -184,6 +185,43 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     // says so for the other clones on the home.
     writer.set_home(given.by())?;
     Ok(Outcome::Ok)
+}
+
+/// The regen's registrations: each of `entries`, a registration of a wrapper
+/// this run wrote, given to the clone's local file as a writable key of the
+/// wrapper's route by the read of the wrappers homma wrote, each of homma's of
+/// a `<repo>` side in `rewritten` or whose wrapper is gone taken away there
+/// first, and every one of homma's swept out of the shared file. Written
+/// whether or not a seat is bound, and leaving the record of the local file as
+/// it is. An entry whose file carries no mark of homma's is named and not
+/// registered.
+pub(crate) fn register(
+    cfg: &Config,
+    entries: &[(String, String, String)],
+    rewritten: Vec<String>,
+) -> Result<Vec<String>> {
+    // The regen leaves the record of the local file as it is and reads no
+    // record, so a workspace that is no git repository is regenerated all
+    // the same. The user settings are no file of the regen's.
+    let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
+    let denied = agent::denied_for_aggregating(cfg, &clone)?;
+    let writer = ClonePlaces::new(&clone, None, &denied)?;
+    let wrappers = Wrappers::read(&writer.hooks()?);
+    let mut given = Vec::new();
+    let mut unregistered = Vec::new();
+    for (event, matcher, command) in entries {
+        match wrappers.registration(event, matcher, command) {
+            Some(w) => given.push(w),
+            None => {
+                unregistered.push(format!(
+                    "`{command}` runs no wrapper homma wrote under `.claude/hooks/`; not \
+                     registered"
+                ));
+            },
+        }
+    }
+    writer.regen(wrappers.local(given, rewritten), &wrappers.shared())?;
+    Ok(unregistered)
 }
 
 /// Whether the home's user settings were last written for another seat than

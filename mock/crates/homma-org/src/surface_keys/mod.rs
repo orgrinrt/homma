@@ -15,6 +15,7 @@ mod lists;
 mod names;
 pub(crate) mod read;
 mod record;
+mod registrations;
 pub mod route;
 mod shown;
 mod value;
@@ -35,6 +36,7 @@ pub use record::{
     registrations_of,
     user_registrations,
 };
+pub use registrations::{MANAGED_MARK, SharedSweep, WrapperSet, Wrappers, carries_the_mark};
 pub use route::Writable;
 pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};

@@ -56,20 +56,9 @@ pub(crate) struct HookEntry {
     pub command: String,
 }
 
-/// The words every file homma writes under `.claude/hooks/` carries in a
-/// comment near its top, and the only thing that makes such a file homma's. A
-/// name decides nothing, since a hand-written hook can carry any name.
-pub(crate) const MANAGED_MARK: &str = "by `homma agent regen`";
-
-/// Whether the file at `path` carries [`MANAGED_MARK`] in a comment within its
-/// first five lines. A file that cannot be read as text does not.
-pub(crate) fn carries_the_mark(path: &Path) -> bool {
-    fs::read_to_string(path).is_ok_and(|s| {
-        s.lines()
-            .take(5)
-            .any(|l| l.starts_with('#') && l.contains(MANAGED_MARK))
-    })
-}
+/// The mark every file homma writes under `.claude/hooks/` carries, and its
+/// read: `homma-org`'s, which decides from it which registrations are homma's.
+pub(crate) use homma_org::surface_keys::{MANAGED_MARK, carries_the_mark};
 
 /// Whether the host could run the file: a regular file with an execute bit on
 /// unix, and any regular file elsewhere, where there is no bit to read.

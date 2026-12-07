@@ -22,12 +22,13 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::surface_keys::{PlaceWriter, Reachable};
+use homma_api::surface_keys::{PlaceWriter, Reachable, SharedSettings};
 use homma_api::{AbsPath, ContainedPath, Denied, Root};
 use homma_org::surface_keys::{
     KeyLevels,
     PlaceGiven,
     Put,
+    SharedSweep,
     SurfaceValue,
     WriteRecord,
     WrittenBy,
@@ -45,50 +46,55 @@ const RECORD: &str = "written.toml";
 /// How long a writer waits for another to finish with the place.
 const WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// A settings file the generator reaches, under the root it is written in,
-/// and its write record under the root of the directory it lies in.
+/// A settings file the writer writes, under the root it is written in, and
+/// its write record under the root of the directory it lies in, where it has
+/// one: the shared file has none, and the local file of a clone that is no git
+/// repository has none for the regen, which leaves it as it is.
 pub(crate) struct Place {
-    root:    Root,
-    file:    ContainedPath,
-    records: Root,
-    record:  ContainedPath,
+    root:   Root,
+    file:   ContainedPath,
+    record: Option<(Root, ContainedPath)>,
 }
 
 impl Place {
-    /// The file `file` in `dir`, its record in `homma` under `beside`.
-    fn new(dir: &AbsPath, file: &str, beside: &AbsPath, denied: &Denied) -> Result<Self> {
+    /// The file `file` in `dir`, its record in `homma` under `beside` where
+    /// it has one.
+    fn new(dir: &AbsPath, file: &str, beside: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
         let root = Root::new(dir, denied.clone().permitting(dir))?;
         let file = root.contain(&dir.join(file))?;
-        let at = beside.join("homma");
-        let records = Root::new(&at, denied.clone().permitting(&at))?;
-        let record = records.contain(&at.join(RECORD))?;
+        let record = match beside {
+            Some(beside) => {
+                let at = beside.join("homma");
+                let records = Root::new(&at, denied.clone().permitting(&at))?;
+                let record = records.contain(&at.join(RECORD))?;
+                Some((records, record))
+            },
+            None => None,
+        };
         Ok(Self {
             root,
             file,
-            records,
             record,
         })
     }
 
     /// The write record, an empty one where there is none.
     fn written(&self) -> Result<WriteRecord> {
-        WriteRecord::read(&self.record).map_err(|line| anyhow!("{line}"))
+        match &self.record {
+            Some((_, record)) => WriteRecord::read(record).map_err(|line| anyhow!("{line}")),
+            None => Ok(WriteRecord::default()),
+        }
     }
 
     /// Write `record` as the write record, where it differs.
     fn rewrite(&self, record: &WriteRecord) -> Result<()> {
-        if !self
-            .record
-            .as_path()
-            .parent()
-            .is_some_and(std::path::Path::is_dir)
-        {
-            self.records
-                .create_dir_all(&self.records.contain(self.records.as_abs())?)?;
+        let Some((records, at)) = &self.record else {
+            return Err(anyhow!("{} has no directory to record it in", self.file));
+        };
+        if !at.as_path().parent().is_some_and(std::path::Path::is_dir) {
+            records.create_dir_all(&records.contain(records.as_abs())?)?;
         }
-        record
-            .write(&self.records, &self.record)
-            .map_err(|line| anyhow!("{line}"))
+        record.write(records, at).map_err(|line| anyhow!("{line}"))
     }
 
     /// The one write of the place: every key `set` owns set, every key and
@@ -96,19 +102,12 @@ impl Place {
     /// away, every other key left as it was, the file replaced only where it
     /// differs, and the record written only where it changed.
     pub(crate) fn write(&self, set: PlaceGiven) -> Result<()> {
-        let file = self.file.as_path();
-        let dir = self
-            .file
-            .as_abs()
-            .parent()
-            .ok_or_else(|| anyhow!("{} has no directory", self.file))?;
-        if !dir.as_path().is_dir() {
-            self.root.create_dir_all(&self.root.contain(&dir)?)?;
-        }
-        let _held = Lock::on_dir(dir.as_path(), WAIT, "place writer")?;
-        let old = read(file)?;
+        let _held = self.lock()?;
+        let old = read(self.file.as_path())?;
         let mut new = old.clone();
-        let record = self.written()?;
+        // The regen's registrations are the clone's and homma's by the mark
+        // of the file they name, so its run leaves the record as it is.
+        let record = if set.records() { self.written()? } else { WriteRecord::default() };
         let keys = given(&set);
         let registrations = set.hooks().map(registrations_of).unwrap_or_default();
         let (keys, registrations) = if set.whole() {
@@ -143,6 +142,12 @@ impl Place {
             let held = if set.whole() { record.registrations().clone() } else { BTreeSet::new() };
             register(&mut new, &held, given);
         }
+        if let Some(wrappers) = set.wrappers() {
+            wrappers.apply(&mut new);
+        }
+        if !set.records() {
+            return self.replace(&old, new);
+        }
         // The record first holds what it held and what this write sets, then
         // the file is replaced, then the record is narrowed to the new set: a
         // write cut anywhere between leaves nothing it set unrecorded, and what
@@ -156,14 +161,47 @@ impl Place {
                 .collect(),
         );
         self.rewrite(&widened)?;
-        if new != old {
-            let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
-            text.push('\n');
-            self.root
-                .write(&self.file, text)
-                .with_context(|| format!("writing {}", self.file))?;
-        }
+        self.replace(&old, new)?;
         self.rewrite(&record.holding(keys, registrations))
+    }
+
+    /// The sweep of the shared file, a run of the writer like any other: under
+    /// the lock on its directory, every registration of homma's `sweep` names
+    /// taken away, nothing set, every other key left as it was, and the file
+    /// replaced only where it differs.
+    fn sweep(&self, sweep: &SharedSweep) -> Result<()> {
+        let _held = self.lock()?;
+        let old = read(self.file.as_path())?;
+        let mut new = old.clone();
+        sweep.apply(&mut new);
+        self.replace(&old, new)
+    }
+
+    /// The exclusive lock on the place's directory, made where it is not
+    /// there, held until the lock is dropped.
+    fn lock(&self) -> Result<Lock> {
+        let dir = self
+            .file
+            .as_abs()
+            .parent()
+            .ok_or_else(|| anyhow!("{} has no directory", self.file))?;
+        if !dir.as_path().is_dir() {
+            self.root.create_dir_all(&self.root.contain(&dir)?)?;
+        }
+        Lock::on_dir(dir.as_path(), WAIT, "place writer")
+    }
+
+    /// Replace the file by the replacing write of its root with `new`, where
+    /// it differs from `old`.
+    fn replace(&self, old: &Map<String, Value>, new: Map<String, Value>) -> Result<()> {
+        if new == *old {
+            return Ok(());
+        }
+        let mut text = serde_json::to_string_pretty(&Value::Object(new))?;
+        text.push('\n');
+        self.root
+            .write(&self.file, text)
+            .with_context(|| format!("writing {}", self.file))
     }
 }
 
@@ -181,16 +219,57 @@ fn given(set: &PlaceGiven) -> BTreeSet<Vec<String>> {
         .collect()
 }
 
-/// The writer of the two places the generator reaches.
+/// The writer of the two places the generator reaches, and of the shared
+/// settings file of the clone for its sweep.
 pub(crate) struct Writer {
-    user:    Place,
+    user:  Place,
+    clone: ClonePlaces,
+}
+
+/// The settings files of a clone: its local file, a place the generator
+/// reaches, and its shared file, which the writer only sweeps.
+pub(crate) struct ClonePlaces {
     project: Place,
+    shared:  Place,
+}
+
+impl ClonePlaces {
+    /// The `.claude/settings.local.json` of the clone `clone`, recorded under
+    /// its common git directory `git` where it has one, and its shared
+    /// `.claude/settings.json`, which has no record.
+    pub(crate) fn new(clone: &AbsPath, git: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
+        let claude = clone.join(".claude");
+        Ok(Self {
+            project: Place::new(&claude, "settings.local.json", git, denied)?,
+            shared:  Place::new(&claude, "settings.json", None, denied)?,
+        })
+    }
+
+    /// The clone's `.claude/hooks/`, where the regen writes its wrappers,
+    /// proven under the root of the clone's `.claude/`.
+    pub(crate) fn hooks(&self) -> Result<ContainedPath> {
+        let root = &self.project.root;
+        root.contain(&root.as_abs().join("hooks"))
+            .map_err(|e| anyhow!("{e}"))
+    }
+
+    /// The regen's two runs of the writer: the local file given `local` and
+    /// the shared file swept by `sweep`, each under the lock for itself alone.
+    /// Both files are read first, so one that does not parse leaves both as
+    /// they were, and the local file is written first, so a failure between
+    /// the two leaves a registration twice rather than nowhere.
+    pub(crate) fn regen(&self, local: PlaceGiven, sweep: &SharedSweep) -> Result<()> {
+        read(self.project.file.as_path())?;
+        read(self.shared.file.as_path())?;
+        self.project.write(local)?;
+        self.shared.sweep(sweep)
+    }
 }
 
 impl Writer {
     /// The writer of `settings.json` under the host's config directory
-    /// `config`, recorded there, and of `.claude/settings.local.json` of the
-    /// clone `clone`, recorded under its common git directory `git`.
+    /// `config`, recorded there, and of the settings files of the clone
+    /// `clone`, its local file recorded under its common git directory `git`.
     pub(crate) fn new(
         config: &AbsPath,
         clone: &AbsPath,
@@ -198,8 +277,8 @@ impl Writer {
         denied: &Denied,
     ) -> Result<Self> {
         Ok(Self {
-            user:    Place::new(config, "settings.json", config, denied)?,
-            project: Place::new(&clone.join(".claude"), "settings.local.json", git, denied)?,
+            user:  Place::new(config, "settings.json", Some(config), denied)?,
+            clone: ClonePlaces::new(clone, Some(git), denied)?,
         })
     }
 
@@ -246,7 +325,7 @@ impl Writer {
     const fn place(&self, place: Reachable) -> &Place {
         match place {
             Reachable::UserSettings => &self.user,
-            Reachable::ProjectSettings => &self.project,
+            Reachable::ProjectSettings => &self.clone.project,
         }
     }
 }
@@ -254,9 +333,14 @@ impl Writer {
 impl PlaceWriter for Writer {
     type Error = anyhow::Error;
     type Set = PlaceGiven;
+    type Sweep = SharedSweep;
 
     fn write(&self, place: Reachable, set: PlaceGiven) -> Result<()> {
         self.place(place).write(set)
+    }
+
+    fn sweep(&self, _file: SharedSettings, sweep: SharedSweep) -> Result<()> {
+        self.clone.shared.sweep(&sweep)
     }
 }
 

@@ -4,7 +4,8 @@
 //--------------------------------------------------------------------------------------------------
 
 //! What a place is given: the one set the engine's place writer takes, built
-//! here and nowhere else, by the layout, the guard and the read of a hook row.
+//! here and nowhere else, by the layout, the guard, the read of a hook row and
+//! the read of the wrappers homma wrote.
 //!
 //! A guarded list's key reaches the set read back from the binding record,
 //! which holds the composed lists of the seat a start bound, and goes through
@@ -16,6 +17,7 @@ use std::collections::BTreeMap;
 use homma_api::surface_keys::Reachable;
 use serde::Deserialize;
 
+use super::registrations::WrapperSet;
 use super::route::{List, UserHook};
 use super::{Guarded, KeyLevels, Laid, Layout, ListShape, Writable};
 
@@ -115,13 +117,38 @@ impl Guarded {
 /// What a place is given by one run of the place writer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlaceGiven {
-    laid:  Vec<Laid>,
-    lists: Vec<ListGiven>,
-    hooks: Option<Vec<Writable<UserHook>>>,
-    whole: bool,
+    laid:     Vec<Laid>,
+    lists:    Vec<ListGiven>,
+    hooks:    Option<Vec<Writable<UserHook>>>,
+    wrappers: Option<WrapperSet>,
+    whole:    bool,
 }
 
 impl PlaceGiven {
+    /// What the regen gives the local file: its registrations alone.
+    pub(crate) const fn of_regen(wrappers: WrapperSet) -> Self {
+        Self {
+            laid:     Vec::new(),
+            lists:    Vec::new(),
+            hooks:    None,
+            wrappers: Some(wrappers),
+            whole:    false,
+        }
+    }
+
+    /// The regen's registrations of the wrappers it wrote, at the local file
+    /// only.
+    pub const fn wrappers(&self) -> Option<&WrapperSet> {
+        self.wrappers.as_ref()
+    }
+
+    /// Whether the run writes the record of the place: a write and a `put`
+    /// of a seat do, and the regen, whose registrations are the clone's and
+    /// homma's by the mark of the file they name, leaves it as it is.
+    pub const fn records(&self) -> bool {
+        self.wrappers.is_none()
+    }
+
     /// The rows' keys, as the layout lays them at the place.
     pub fn laid(&self) -> &[Laid] {
         &self.laid
@@ -159,10 +186,11 @@ impl Layout {
     ) -> PlaceGiven {
         let user = place == Reachable::UserSettings;
         PlaceGiven {
-            laid:  self.at(place).to_vec(),
-            lists: if user { lists } else { Vec::new() },
-            hooks: user.then_some(hooks),
-            whole: true,
+            laid:     self.at(place).to_vec(),
+            lists:    if user { lists } else { Vec::new() },
+            hooks:    user.then_some(hooks),
+            wrappers: None,
+            whole:    true,
         }
     }
 
@@ -170,15 +198,16 @@ impl Layout {
     /// what the record holds.
     pub fn one(&self, place: Reachable, id: &str) -> PlaceGiven {
         PlaceGiven {
-            laid:  self
+            laid:     self
                 .at(place)
                 .iter()
                 .filter(|l| l.row().as_str() == id)
                 .cloned()
                 .collect(),
-            lists: Vec::new(),
-            hooks: None,
-            whole: false,
+            lists:    Vec::new(),
+            hooks:    None,
+            wrappers: None,
+            whole:    false,
         }
     }
 }

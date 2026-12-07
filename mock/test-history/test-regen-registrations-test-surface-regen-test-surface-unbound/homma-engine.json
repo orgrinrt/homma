@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "flavour": "--test regen_registrations --test surface_regen --test surface_unbound",
+  "member": "homma-engine",
+  "green": {
+    "full": "e14241db8b21e6e17316281a26daa5e807bc5046c1c87807073b8fa09b59cef8",
+    "own": {
+      "homma": "977c942176c9ffac8f733a3d5e84afb2027cb0140236000dba5f8d062ed35efa",
+      "homma-api": "491cde170602f2841be4b90e762aed0df13e0bd8f51afeb7b4bf213a1daaeae4",
+      "homma-core": "5265443ba262429445b95160a6a7eca42764c1c27678f77c974224b35efa2d72",
+      "homma-engine": "9107526784b36e912dab3ce75fdc6f24b3f047f8ef0da570d4ecb5f65e9706fb",
+      "homma-fixture": "eae17bc209a1c0833254ab1e62d3d48dfad3b2f9f59520c6527fc2579e0da55a",
+      "homma-org": "5580e769bc3bf7f5e39764629cde70081d763d2ef4cfd90c9ee2b3781bd0725e",
+      "homma-store": "6c243142d2a191831449d98f32e8866748b90e677fd5b7d619ee9e3562a0c5e6"
+    }
+  },
+  "tests": {},
+  "bins": {
+    "homma-engine::regen_registrations": "246e7bbadb4a254f264eb3c8ea8777f03e3fd48e997c0c4ada8c88d488fd1c51",
+    "homma-engine::surface_regen": "29084e0c120cf11d3f5126e2cbe20516e8ca7142ad7cea971a87de9682cb052f",
+    "homma-engine::surface_unbound": "6bae2cc1f74a793ce144e50c11be1cafcdde8aa7592326ab45742d85ec8957bc"
+  }
+}
