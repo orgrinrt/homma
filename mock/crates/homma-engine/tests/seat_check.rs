@@ -77,14 +77,15 @@ fn check_prints_a_field_a_higher_layer_retyped() {
 }
 
 #[test]
-fn check_prints_an_identity_that_is_the_king_s() {
+fn check_refuses_an_identity_that_is_the_king_s_by_the_seat_s_id_and_prints_no_identity() {
     let out = check_with(
         "[[seat]]\nid = \"crowned\"\ndescription = \"The king's.\"\nclasses = [\"plain\"]\nidentity \
          = \"oz\"\n",
         None,
         &[],
     );
-    one_line(&out, &["`crowned`", "`oz`", "king"]);
+    one_line(&out, &["`crowned`", "king"]);
+    assert!(!text(&out).contains("`oz`"), "{}", text(&out));
 }
 
 #[test]
