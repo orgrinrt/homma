@@ -19,6 +19,7 @@ use assert_cmd::Command;
 pub use homma_core::testing::global_configs_now;
 
 pub mod seats;
+pub mod surface;
 
 /// A `git` that answers for nothing the machine exports: the author and committer
 /// variables outrank every config key, so a container carrying them would put its
