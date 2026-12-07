@@ -2,32 +2,39 @@
   "version": 2,
   "flavour": "",
   "member": "homma-org",
-  "green": null,
+  "green": {
+    "full": "56b7e09d3f98161ae188ccd2a620e0f58da1222916ad3467d9d37ade622be26a",
+    "own": {
+      "homma-api": "a5d2a37971c9e2daea3684eff666e14495f4ec3f930068ebcf1f9702ca8f3d0a",
+      "homma-core": "92796c2073f88cbeef59e59b284e8dc5ec352b6fd59b19779e9e8bba5f4d0180",
+      "homma-org": "b86295c7d4f97559bbe25ac8d866f1e41f2c41365ee933de1fd32e83a59e3925"
+    }
+  },
   "tests": {
     "homma-org::compile_fail": {
       "a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks": {
-        "secs": 144.7,
+        "secs": 95.8,
         "passed": true,
-        "passed_at": "cbeb623a593fc3ed37903eb215f089a576a6c61d1b5525185557d6446a5d3683"
+        "passed_at": "4bcd3c59f314764970a78d681f22a8605bb2fc3239e9b45379051b42e91cf913"
       }
     }
   },
   "bins": {
-    "homma-org": "c6b8d1c7a62435b344fcc0a8329877f970fee3d9e92e9e95fe51881cd9bf5e31",
-    "homma-org::agents_corpus": "93cf9d4d4d0d1a3e0e4db75196b786f7ce7f787be398d1da03163e5aecb18bb8",
-    "homma-org::character_places": "04014e87e28b87102fd2e759106c10a479b21b9ce7734e58ee0e6449563fc880",
-    "homma-org::characters": "f1bdeb6a96ac9a50065f09316bb1e2b8f76b15643cc9d8baf6a8bdf1ac45362c",
-    "homma-org::compile_fail": "cbeb623a593fc3ed37903eb215f089a576a6c61d1b5525185557d6446a5d3683",
-    "homma-org::composition_law": "e105b6c5937bfd8e349f44e4a14e3c90618d353b29c4aed5277a5b3e0b9c0b1d",
-    "homma-org::modes_corpus": "0f30c3e2580626aaae4d15f71ea068cebc7e386ef664ec0930d6344419134fdc",
-    "homma-org::principles_corpus": "b42bac8e33279e02c37ec6a72ca55df630d4036d1e0414c6757eaf94f452d4d6",
-    "homma-org::provisioned_commit": "58260e102823cfc4de5beb3151491c4c6d8569d66801cf4d32c08f25a87ce947",
-    "homma-org::rules_cards": "b63815c99a2f6a87b2b14e8808e72c931877eec2c7bce11682d75024a50e3a0f",
-    "homma-org::rules_corpus": "7ed2f5c1cb45382a38ecbca2c92182658a3b052c5d5a223eb344d3510d498ec5",
-    "homma-org::seats": "eed4df49f6aefc5167ea6a0ce80d91da1080d55af1a6514da593a22ba7ef955e",
-    "homma-org::skills_corpus": "ccf339bd59e4b2b523d0da5e25f960b125629d13a9b2aa21c9d81d539016c546",
-    "homma-org::surface_guard": "ff3a419eab6f9fe2268f9e5fcf7e2b02b8864424f5327076a31f7027726b585f",
-    "homma-org::surface_keys": "9a502265d5b6aa00061eedfc6acd1b1379c7bc31d63b0b0964eea66596ff6835",
-    "homma-org::surface_layout": "8abcdd0003de46d22c1432b0da6fcc26b71cad1a1cd782f31d7f6d9b73d778cb"
+    "homma-org": "3fb40834599ca8ced2a22151b57747f5a9287b945214e57290c878528611d9ad",
+    "homma-org::agents_corpus": "70f5d5f04857a24999ffd1daf332a3cb5916526a524915a35af117d3607f09bc",
+    "homma-org::character_places": "631b2651508823298d378f222c70e156c570a553a5b42bd14641e382642f4c2b",
+    "homma-org::characters": "b3645723f54ab188719e5bf276b3d26c485610b9017bb25ae08bc7a07b3f1a5e",
+    "homma-org::compile_fail": "4bcd3c59f314764970a78d681f22a8605bb2fc3239e9b45379051b42e91cf913",
+    "homma-org::composition_law": "81d65e133274617fcb7843f48894f3d0ea7a5641d8f3c62f1bbb649030b35068",
+    "homma-org::modes_corpus": "9d9a91e641e5daf3bfc321cc14132c3aaca62a95db1da9286c012e218062a37a",
+    "homma-org::principles_corpus": "30ac165a06b4b9a35e93ed9f1cd0ffb224c2f179b0e2ef4a9a876d5ca9a563a6",
+    "homma-org::provisioned_commit": "d150ecd5bb8388de096392cd35c013f043f2d4c653b8856f696ead8fd80b0b3d",
+    "homma-org::rules_cards": "7086b9d5542504d8c5f19d0bf4986669b049cdf644ab009f2e3524ac915e37a8",
+    "homma-org::rules_corpus": "fd1b183076629780cdeeba0fe6d6e1b2276614a4fc4186acb20b8761928d94a0",
+    "homma-org::seats": "513375eb041d429e5e955cc88933d0577afc1caa56bf710a12fba0a577535ef6",
+    "homma-org::skills_corpus": "92934337ef6131eee736b6c4b56ab07bb41725d235cd4796dd18385ee1630e58",
+    "homma-org::surface_guard": "c1ac0c669534ada3163797e2e93486fcab8ab66b9778378f2b855c1f430cf8b6",
+    "homma-org::surface_keys": "3b651c61a2953a5ba8f89d886d237b88cb8cc65087ea6d2f2e5e49b5639d43cf",
+    "homma-org::surface_layout": "e6e225dc34386fce1bc2c8580ed9eea3a269d6ba40c479b17cb41ed59005140e"
   }
 }
