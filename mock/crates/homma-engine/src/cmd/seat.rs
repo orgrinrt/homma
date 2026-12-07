@@ -114,11 +114,23 @@ pub(crate) fn checked_rows(
     cfg: &Config,
     manifest: &Path,
 ) -> Result<Result<Rows, Vec<seats::Refusal>>> {
+    match layers_checked(cfg, manifest)? {
+        Ok(src) => rows_at_head(cfg, &src),
+        Err(refused) => Ok(Err(refused)),
+    }
+}
+
+/// The content repository as the layers are read, or the refusal of an
+/// untracked layer carrying what only a tracked one may.
+fn layers_checked(cfg: &Config, manifest: &Path) -> Result<Result<Source, Vec<seats::Refusal>>> {
     let src = source(cfg, manifest)?;
     let refused = seats::overlay_check(&src.content, &src.untracked);
-    if !refused.is_empty() {
-        return Ok(Err(refused));
-    }
+    Ok(if refused.is_empty() { Ok(src) } else { Err(refused) })
+}
+
+/// The rows read, or the refusals of the read and of a row or list file
+/// differing from the checked-out head.
+fn rows_at_head(cfg: &Config, src: &Source) -> Result<Result<Rows, Vec<seats::Refusal>>> {
     let rows = match seats::load(&src.content) {
         Ok(rows) => rows,
         Err(refused) => return Ok(Err(refused)),
@@ -255,8 +267,11 @@ fn bind_or_refuse(
         refused.extend(cfg.layer_errors.iter().cloned());
         return Ok(say(&refused));
     }
-    let rows = match checked_rows(cfg, manifest)? {
-        Ok(rows) => rows,
+    // An untracked layer's refusal is made as the layers are read, ahead of
+    // the role; the rows and the head are read only for a role, so a start
+    // that sets none goes on whatever the rows hold.
+    let src = match layers_checked(cfg, manifest)? {
+        Ok(src) => src,
         Err(refused) => return Ok(say(&refused)),
     };
     let files: Vec<String> = cfg.surface.lists.values().cloned().collect();
@@ -274,6 +289,10 @@ fn bind_or_refuse(
             return Ok(Outcome::Ok);
         },
         Err(r) => return Ok(say(&[r])),
+    };
+    let rows = match rows_at_head(cfg, &src)? {
+        Ok(rows) => rows,
+        Err(refused) => return Ok(say(&refused)),
     };
     let Some(row) = RoleName::new(&role)
         .ok()
