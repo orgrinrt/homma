@@ -143,18 +143,6 @@ impl Place {
         self.rewrite(update.narrowed())
     }
 
-    /// The sweep of the shared file, a run of the writer like any other: under
-    /// the lock on its directory, every registration of homma's `sweep` names
-    /// taken away, nothing set, every other key left as it was, and the file
-    /// replaced only where it differs.
-    fn sweep(&self, sweep: &SharedSweep) -> Result<()> {
-        let _held = self.lock()?;
-        let old = read(self.file.as_path())?;
-        let mut new = old.clone();
-        sweep.apply(&mut new);
-        self.replace(&old, new)
-    }
-
     /// The exclusive lock on the place's directory, made where it is not
     /// there, held until the lock is dropped.
     fn lock(&self) -> Result<Lock> {
@@ -183,6 +171,25 @@ impl Place {
     }
 }
 
+/// The shared settings file of a clone, a type of its own with no record,
+/// which the writer only sweeps: it has no write.
+struct SharedPlace(Place);
+
+impl SharedPlace {
+    /// The sweep of the shared file, a run of the writer like any other: under
+    /// the lock on its directory, every registration of homma's `sweep` names
+    /// taken away, nothing set, every other key left as it was, and the file
+    /// replaced only where it differs.
+    fn sweep(&self, sweep: &SharedSweep) -> Result<()> {
+        let Self(at) = self;
+        let _held = at.lock()?;
+        let old = read(at.file.as_path())?;
+        let mut new = old.clone();
+        sweep.apply(&mut new);
+        at.replace(&old, new)
+    }
+}
+
 /// The writer of the two places the generator reaches, and of the shared
 /// settings file of the clone for its sweep.
 pub(crate) struct Writer {
@@ -194,7 +201,7 @@ pub(crate) struct Writer {
 /// reaches, and its shared file, which the writer only sweeps.
 pub(crate) struct ClonePlaces {
     project: Place,
-    shared:  Place,
+    shared:  SharedPlace,
 }
 
 impl ClonePlaces {
@@ -205,7 +212,7 @@ impl ClonePlaces {
         let claude = clone.join(".claude");
         Ok(Self {
             project: Place::new(&claude, "settings.local.json", git, denied)?,
-            shared:  Place::new(&claude, "settings.json", None, denied)?,
+            shared:  SharedPlace(Place::new(&claude, "settings.json", None, denied)?),
         })
     }
 
@@ -224,7 +231,7 @@ impl ClonePlaces {
     /// the two leaves a registration twice rather than nowhere.
     pub(crate) fn regen(&self, local: PlaceGiven, sweep: &SharedSweep) -> Result<()> {
         read(self.project.file.as_path())?;
-        read(self.shared.file.as_path())?;
+        read(self.shared.0.file.as_path())?;
         self.project.write(local)?;
         self.shared.sweep(sweep)
     }
