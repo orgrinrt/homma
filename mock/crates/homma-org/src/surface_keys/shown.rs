@@ -121,6 +121,10 @@ impl Said {
     pub const NO_MISS_RULE: Self = Self("no miss rule");
     /// No row has the id asked for.
     pub const NO_ROW_OF_THAT_ID: Self = Self("no surface row has that id");
+    /// `write` or `put` for a session no start bound: nothing is read or
+    /// written.
+    pub const NO_SEAT_IS_BOUND_SO_NOTHING_IS_WRITTEN: Self =
+        Self("no seat is bound, so nothing is written: a start binds one with `homma seat bind`");
     /// `put` handed a value of no type the row's form takes.
     pub const NO_VALUE_OF_ITS_TYPE: Self =
         Self("is given no value of a type its form takes, so nothing is written");

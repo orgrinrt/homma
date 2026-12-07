@@ -21,6 +21,9 @@ use crate::cmd::{Outcome, seat};
 mod place;
 #[cfg(test)]
 mod place_tests;
+mod write;
+
+pub use write::write;
 
 /// What a verb prints, gathered and printed once in the format asked for.
 pub struct Printer {
@@ -89,6 +92,17 @@ fn rows(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Option<Rows>
             Ok(None)
         },
     }
+}
+
+/// The binding record of the clone at `cfg`'s workspace root, or, where no
+/// start bound one, none and the one line of a verb that writes a place for a
+/// session with no binding, which reads nothing else and writes nothing.
+fn bound(cfg: &Config, out: &mut Printer) -> Result<Option<seat::Recorded>> {
+    let record = seat::bound_record(&cfg.workspace.path)?;
+    if record.is_none() {
+        out.line(Shown::line().said(Said::NO_SEAT_IS_BOUND_SO_NOTHING_IS_WRITTEN));
+    }
+    Ok(record)
 }
 
 /// `homma surface guarded`: the host version homma's list was taken at, then
