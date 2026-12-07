@@ -61,5 +61,30 @@ pub fn passed(out: &Output) {
     );
 }
 
+/// The variable a child [`own_process`] starts is given, holding the path of
+/// the one test it runs.
+const OWN_PROCESS: &str = "HOMMA_FIXTURE_OWN_PROCESS";
+
+/// For a test that changes what every test of its process shares, the
+/// environment above all: whether this is the child that test runs in.
+///
+/// In that child, which runs the test `name` of module `module` alone, it is
+/// true, and the test goes on to change the state and assert. Anywhere else it
+/// starts that child, checks with [`passed`] that its one test passed, and is
+/// false, and the test returns: nothing of it ran in this process.
+pub fn own_process(module: &str, name: &str) -> bool {
+    let exact = format!("{module}::{name}");
+    if std::env::var_os(OWN_PROCESS).is_some_and(|v| v == exact.as_str()) {
+        return true;
+    }
+    passed(
+        &alone(module, name)
+            .env(OWN_PROCESS, &exact)
+            .output()
+            .unwrap(),
+    );
+    false
+}
+
 #[cfg(test)]
 mod tests;

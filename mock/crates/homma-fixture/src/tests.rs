@@ -85,6 +85,45 @@ fn a_child_that_ran_no_test_is_not_passed() {
     assert!(std::panic::catch_unwind(|| passed(&out)).is_err());
 }
 
+/// Set only in the child of the test below, by that test itself.
+const SET_IN_THE_CHILD: &str = "HOMMA_FIXTURE_TEST_SET_IN_THE_CHILD";
+
+#[test]
+fn a_variable_set_in_its_own_process_stays_out_of_the_test_process() {
+    if !own_process(
+        module_path!(),
+        "a_variable_set_in_its_own_process_stays_out_of_the_test_process",
+    ) {
+        assert!(std::env::var_os(SET_IN_THE_CHILD).is_none());
+        return;
+    }
+    // SAFETY: this child runs this test alone, on one thread.
+    unsafe { std::env::set_var(SET_IN_THE_CHILD, "1") };
+    assert!(std::env::var_os(SET_IN_THE_CHILD).is_some());
+}
+
+/// Set in the test process by the test below, before it starts its child.
+const FAIL_IN_THE_CHILD: &str = "HOMMA_FIXTURE_TEST_FAIL_IN_THE_CHILD";
+
+#[test]
+fn a_test_failing_in_its_own_process_fails_where_it_was_started() {
+    let name = "a_test_failing_in_its_own_process_fails_where_it_was_started";
+    if std::env::var_os(FAIL_IN_THE_CHILD).is_some() {
+        if own_process(module_path!(), name) {
+            panic!("the child fails");
+        }
+        return;
+    }
+    // Failing control of the one above: started here with the variable given
+    // to its command alone, the test asks for its own process, which fails,
+    // and that failure fails the test that asked.
+    let out = alone(module_path!(), name)
+        .env(FAIL_IN_THE_CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(std::panic::catch_unwind(|| passed(&out)).is_err());
+}
+
 #[test]
 fn a_child_that_ran_eleven_tests_is_not_one_that_ran_its_one() {
     // Failing control: a check for the substring "1 passed" takes this summary.
