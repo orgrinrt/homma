@@ -12,7 +12,7 @@ mod support;
 
 use std::path::Path;
 
-use support::seats::{content, put, text};
+use support::seats::{content, put, run_git, text};
 
 const SENTINEL: &str = "SENTINEL_printed_text";
 const SECRET_VALUE: &str = "SENTINEL_printed_secret";
@@ -138,6 +138,7 @@ fn runs(verb: &str) -> Vec<Vec<&'static str>> {
         "show" => vec![vec![], vec!["model"], vec!["token"], vec!["servers"]],
         "put" => vec![vec!["handed"]],
         "unlisted" => vec![vec!["vendor-keys.txt"]],
+        "changes" => vec![vec!["HEAD~2..HEAD"], vec!["HEAD~1..HEAD"], vec![]],
         other => panic!("the test names no run of the verb `{other}`; add one"),
     }
 }
@@ -153,6 +154,16 @@ fn no_verb_prints_a_text_value_or_a_secret_in_either_format() {
          true\nmiss = \"report\"\n",
     );
     put(d.path(), "vendor-keys.txt", "model\nnewKey\n");
+    // `changes` reads committed rows: the rows added, then every text changed
+    // to another sentinel.
+    run_git(d.path(), &["add", "registry"]);
+    run_git(d.path(), &["commit", "-qm", "the rows"]);
+    put(
+        d.path(),
+        "registry/keys.toml",
+        &KEYS.replace(SENTINEL, &format!("{SENTINEL}_later")),
+    );
+    run_git(d.path(), &["commit", "-qam", "every text changed"]);
     let verbs = verbs(d.path());
     assert!(verbs.iter().any(|v| v == "show"), "{verbs:?}");
     // `put` reads its value on standard input, and it is a sentinel.
