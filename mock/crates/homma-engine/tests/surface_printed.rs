@@ -85,12 +85,14 @@ text = "SENTINEL_printed_text"
 /// `homma surface <args>` over the content repository at `root`, the secret
 /// set in its environment.
 fn surface(root: &Path, args: &[&str]) -> std::process::Output {
+    std::fs::create_dir_all(root.join("host-config")).unwrap();
     support::bin()
         .arg("--config")
         .arg(root.join("homma.toml"))
         .arg("surface")
         .args(args)
         .env(SECRET_NAME, SECRET_VALUE)
+        .env("CLAUDE_CONFIG_DIR", root.join("host-config"))
         .output()
         .unwrap()
 }
@@ -126,7 +128,7 @@ fn verbs(root: &Path) -> Vec<String> {
 /// Every run of `verb` this test makes: each a list of its arguments.
 fn runs(verb: &str) -> Vec<Vec<&'static str>> {
     match verb {
-        "guarded" | "by-hand" => vec![vec![]],
+        "guarded" | "by-hand" | "write" => vec![vec![]],
         "show" => vec![vec![], vec!["model"], vec!["token"], vec!["servers"]],
         other => panic!("the test names no run of the verb `{other}`; add one"),
     }

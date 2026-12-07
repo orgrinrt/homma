@@ -10,10 +10,13 @@
 //! ran for. Everything generated from a seat takes one, so nothing is generated
 //! from a seat that did not pass. It serialises, for the binding record.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use super::compose::{Given, Items};
 use super::rows::ClassList;
+use crate::surface_keys::SurfaceValue;
 
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
 /// classes, which has no row of its own.
@@ -34,6 +37,8 @@ pub struct ComposedSeat {
     identity:   Option<String>,
     agent:      Option<Given<String>>,
     dispatches: Items<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    values:     BTreeMap<String, Given<SurfaceValue>>,
 }
 
 impl ComposedSeat {
@@ -45,6 +50,7 @@ impl ComposedSeat {
         identity: Option<String>,
         agent: Option<Given<String>>,
         dispatches: Items<String>,
+        values: BTreeMap<String, Given<SurfaceValue>>,
     ) -> Self {
         Self {
             of,
@@ -52,7 +58,14 @@ impl ComposedSeat {
             identity,
             agent,
             dispatches,
+            values,
         }
+    }
+
+    /// The surface values its classes give, by the id of the key row, each
+    /// with the classes that gave it and whether an answer decided it.
+    pub const fn values(&self) -> &BTreeMap<String, Given<SurfaceValue>> {
+        &self.values
     }
 
     /// Which seat this is.

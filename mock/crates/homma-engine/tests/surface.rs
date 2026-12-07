@@ -95,6 +95,7 @@ fn config(root: &Path) -> PathBuf {
 /// `homma surface <args>` over the content repository at `root`, the host's
 /// config directory under it.
 fn over(root: &Path, args: &[&str]) -> std::process::Output {
+    std::fs::create_dir_all(config(root)).unwrap();
     support::bin()
         .arg("--config")
         .arg(root.join("homma.toml"))

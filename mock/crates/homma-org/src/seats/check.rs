@@ -22,9 +22,10 @@ use homma_api::composition::{Answer, Family};
 
 use super::compose::{KeyedRefusal, compose_keyed, compose_union};
 use super::composed::{ComposedSeat, SeatOf};
-use super::families::{AgentFacet, Dispatches, MainThread};
+use super::families::{AgentFacet, Dispatches, MainThread, SurfaceValues};
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
 use crate::catalogue::{is_agent, resolve};
+use crate::surface_keys::SurfaceValue;
 
 /// One refusal of the check, printed as one line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,22 +174,29 @@ fn one_seat(
             vec![Answer::<AgentFacet>::new(MainThread, template)]
         },
     };
+    let answers: Vec<Answer<SurfaceValues>> = seat
+        .answers
+        .iter()
+        .filter_map(|a| rows.values.get(a))
+        .map(|v| Answer::new(v.key().as_str().to_string(), v.value().clone()))
+        .collect();
     compose(
         rows,
         SeatOf::Seat(seat.id.clone()),
         &seat.classes,
         identity,
         &answer,
+        &answers,
     )
     .map_err(|refused| {
         refused
             .into_iter()
             .map(|r| {
                 match r {
-                    KeyedRefusal::Clash {
+                    Clash::Agent(KeyedRefusal::Clash {
                         gifts,
                         ..
-                    } => {
+                    }) => {
                         Refusal::new(format!(
                             "the seat `{}` clashes at the {} of the main thread: {}; its row \
                                  answers it in `agent`",
@@ -197,14 +205,34 @@ fn one_seat(
                             shown(&gifts)
                         ))
                     },
-                    KeyedRefusal::AnswerToNothing {
+                    Clash::Agent(KeyedRefusal::AnswerToNothing {
                         ..
-                    } => {
+                    }) => {
                         Refusal::new(format!(
                             "the seat `{}` answers the {} of the main thread in `agent` where \
                                  its classes do not clash, an answer to nothing",
                             seat.id,
                             AgentFacet::NAME
+                        ))
+                    },
+                    Clash::Value(KeyedRefusal::Clash {
+                        key,
+                        gifts,
+                    }) => {
+                        Refusal::new(format!(
+                            "the seat `{}` clashes at the surface key `{key}`: {}; its row \
+                             answers it in `answers`",
+                            seat.id,
+                            shown_values(&gifts)
+                        ))
+                    },
+                    Clash::Value(KeyedRefusal::AnswerToNothing {
+                        key,
+                    }) => {
+                        Refusal::new(format!(
+                            "the seat `{}` answers the surface key `{key}` in `answers` where its \
+                             classes do not clash, an answer to nothing",
+                            seat.id
                         ))
                     },
                 }
@@ -213,14 +241,23 @@ fn one_seat(
     })
 }
 
-/// The seat `classes` compose to under `answer`, by the law, or its clashes.
+/// Why a seat's classes do not compose: a clash of the agent facet or of a
+/// surface value.
+enum Clash {
+    Agent(KeyedRefusal<MainThread, String>),
+    Value(KeyedRefusal<String, SurfaceValue>),
+}
+
+/// The seat `classes` compose to under `answer` and the seat's answers of
+/// surface values `answers`, by the law, or its clashes.
 fn compose(
     rows: &Rows,
     of: SeatOf,
     classes: &ClassList,
     identity: Option<String>,
     answer: &[Answer<AgentFacet>],
-) -> Result<ComposedSeat, Vec<KeyedRefusal<MainThread, String>>> {
+    answers: &[Answer<SurfaceValues>],
+) -> Result<ComposedSeat, Vec<Clash>> {
     let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
     let facets: Vec<(String, Vec<(MainThread, String)>)> = held
         .iter()
@@ -235,7 +272,33 @@ fn compose(
         .iter()
         .map(|(c, g)| (c.as_str(), g.as_slice()))
         .collect();
-    let mut agent = compose_keyed::<AgentFacet>(&facets, answer)?;
+    let agent = compose_keyed::<AgentFacet>(&facets, answer);
+    let gifts: Vec<(String, Vec<(String, SurfaceValue)>)> = held
+        .iter()
+        .map(|c| {
+            (
+                c.id.clone(),
+                c.values
+                    .iter()
+                    .filter_map(|v| rows.values.get(v))
+                    .map(|v| (v.key().as_str().to_string(), v.value().clone()))
+                    .collect(),
+            )
+        })
+        .collect();
+    let gifts: Vec<(&str, &[(String, SurfaceValue)])> = gifts
+        .iter()
+        .map(|(c, g)| (c.as_str(), g.as_slice()))
+        .collect();
+    let values = compose_keyed::<SurfaceValues>(&gifts, answers);
+    let (mut agent, values) = match (agent, values) {
+        (Ok(a), Ok(v)) => (a, v),
+        (a, v) => {
+            let mut refused: Vec<Clash> = a.err().into_iter().flatten().map(Clash::Agent).collect();
+            refused.extend(v.err().into_iter().flatten().map(Clash::Value));
+            return Err(refused);
+        },
+    };
     let dispatches: Vec<(&str, &[String], &[String])> = held
         .iter()
         .map(|c| (c.id.as_str(), c.dispatches.as_slice(), &[][..]))
@@ -246,6 +309,7 @@ fn compose(
         identity,
         agent.remove(&MainThread),
         compose_union::<Dispatches>(&dispatches),
+        values,
     ))
 }
 
@@ -258,34 +322,66 @@ fn shown(gifts: &[(String, String)]) -> String {
         .join(", ")
 }
 
+/// What each class of a clash of a surface value gives: a number or a flag
+/// printed, any other value by the word of its field.
+fn shown_values(gifts: &[(String, SurfaceValue)]) -> String {
+    gifts
+        .iter()
+        .map(|(c, v)| {
+            match v {
+                SurfaceValue::Number(n) => format!("`{c}` gives number {n}"),
+                SurfaceValue::Flag(b) => format!("`{c}` gives flag {b}"),
+                other => format!("`{c}` gives {}", other.field()),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The seat a role naming classes forms, or its clash; nothing for a role
 /// naming a seat.
 fn one_role(rows: &Rows, role: &RoleRow) -> Result<Option<ComposedSeat>, Refusal> {
     match &role.target {
         RoleTarget::Classes(c) => {
-            compose(rows, SeatOf::Formed(role.id.clone()), c, None, &[])
+            compose(rows, SeatOf::Formed(role.id.clone()), c, None, &[], &[])
                 .map(Some)
                 .map_err(|refused| {
-                    let gifts = refused
+                    let at = refused
                         .into_iter()
                         .find_map(|r| {
                             match r {
-                                KeyedRefusal::Clash {
+                                Clash::Agent(KeyedRefusal::Clash {
                                     gifts,
                                     ..
-                                } => Some(gifts),
-                                KeyedRefusal::AnswerToNothing {
+                                }) => {
+                                    Some(format!(
+                                        "the {} of the main thread: {}",
+                                        AgentFacet::NAME,
+                                        shown(&gifts)
+                                    ))
+                                },
+                                Clash::Value(KeyedRefusal::Clash {
+                                    key,
+                                    gifts,
+                                }) => {
+                                    Some(format!(
+                                        "the surface key `{key}`: {}",
+                                        shown_values(&gifts)
+                                    ))
+                                },
+                                Clash::Agent(KeyedRefusal::AnswerToNothing {
                                     ..
-                                } => None,
+                                })
+                                | Clash::Value(KeyedRefusal::AnswerToNothing {
+                                    ..
+                                }) => None,
                             }
                         })
                         .unwrap_or_default();
                     Refusal::new(format!(
-                        "the role `{}` forms a seat that clashes at the {} of the main thread: \
-                         {}; a role has no answers, so a mix that needs one is a seat",
+                        "the role `{}` forms a seat that clashes at {at}; a role has no answers, \
+                         so a mix that needs one is a seat",
                         role.id,
-                        AgentFacet::NAME,
-                        shown(&gifts)
                     ))
                 })
         },

@@ -10,8 +10,13 @@
 
 use std::fmt;
 
-/// A surface value, as read from the one value field of a row.
-#[derive(Clone, PartialEq, Eq)]
+use serde::{Deserialize, Serialize};
+
+/// A surface value, as read from the one value field of a row. It serialises
+/// under the word of its field, for the binding record that carries the
+/// composed seat whole.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SurfaceValue {
     /// `text`.
     Text(String),

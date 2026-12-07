@@ -839,6 +839,11 @@ pub enum SurfaceOp {
     /// Print every place of every row that a person writes, with the key and
     /// the value where it is not text.
     ByHand {},
+    /// Write the rows and the values the bound seat's classes give to both
+    /// places the generator reaches, the user settings first, or refuse every
+    /// guarded row and write nothing. With no seat bound, take away every key
+    /// homma's last write set.
+    Write {},
 }
 
 /// How the printer's lines are printed.
