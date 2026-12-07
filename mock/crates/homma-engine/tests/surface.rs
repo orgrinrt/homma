@@ -7,7 +7,151 @@
 
 mod support;
 
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+
 use homma_org::surface_keys::{GUARDED, Guarded};
+use support::seats::{content, put, run_git, seat, text};
+
+/// Rows of every value field a write lays, a key only classes give, and a
+/// variable copied from the person's place.
+const KEYS: &str = r#"
+[[surface_key]]
+id = "model"
+key = ["model"]
+form = "setting"
+text = "row-model"
+
+[[surface_key]]
+id = "servers"
+key = ["enabledServers"]
+form = "setting"
+items = ["a", "b"]
+item_field = "serverName"
+
+[[surface_key]]
+id = "turns"
+key = ["limits", "maxTurns"]
+form = "setting"
+number = 7
+
+[[surface_key]]
+id = "quiet"
+key = ["quiet"]
+form = "setting"
+flag = false
+
+[[surface_key]]
+id = "effort"
+key = ["effortLevel"]
+form = "setting"
+
+[[surface_key]]
+id = "threshold"
+key = ["HOMMA_SURFACE_THRESHOLD"]
+form = "variable"
+number = 40
+
+[[surface_key]]
+id = "region"
+key = ["HOMMA_SURFACE_REGION"]
+form = "variable"
+text = "north"
+by_hand = ["env_dialog"]
+miss = "report"
+
+[[surface_value]]
+id = "coordinating_effort"
+key = "effort"
+text = "high"
+"#;
+
+/// The fixture's classes, the coordinator's giving the effort.
+fn classes() -> String {
+    support::seats::CLASSES.replace(
+        "dispatches = [\"reviewer\"]",
+        "dispatches = [\"reviewer\"]\nvalues = [\"coordinating_effort\"]",
+    )
+}
+
+/// The seat fixture with the rows above committed and the role `coordinator`
+/// bound.
+fn bound_seat() -> tempfile::TempDir {
+    let d = content(None);
+    put(d.path(), "registry/keys.toml", KEYS);
+    put(d.path(), "registry/classes.toml", &classes());
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-q", "-m", "surface rows"]);
+    let out = seat(d.path(), Some("coordinator"), &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    d
+}
+
+/// The host's config directory of a run over `root`.
+fn config(root: &Path) -> PathBuf {
+    root.join("host-config")
+}
+
+/// `homma surface <args>` over the content repository at `root`, the host's
+/// config directory under it.
+fn over(root: &Path, args: &[&str]) -> std::process::Output {
+    support::bin()
+        .arg("--config")
+        .arg(root.join("homma.toml"))
+        .arg("surface")
+        .args(args)
+        .env("CLAUDE_CONFIG_DIR", config(root))
+        .output()
+        .unwrap()
+}
+
+/// The two places the generator writes, and the records beside them.
+fn written(root: &Path) -> [PathBuf; 4] {
+    [
+        config(root).join("settings.json"),
+        root.join(".claude/settings.local.json"),
+        config(root).join("homma/written.toml"),
+        root.join(".git/homma/written.toml"),
+    ]
+}
+
+#[test]
+fn a_fixture_seat_written_twice_holds_the_same_bytes_and_the_second_renames_nothing() {
+    let d = bound_seat();
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let first: Vec<(Vec<u8>, u64)> = written(d.path())
+        .iter()
+        .map(|p| {
+            let bytes = std::fs::read(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+            (bytes, std::fs::metadata(p).unwrap().ino())
+        })
+        .collect();
+    let user: serde_json::Value = serde_json::from_slice(&first[0].0).unwrap();
+    assert_eq!(user["model"], "row-model", "{user}");
+    assert_eq!(user["effortLevel"], "high", "a class's value: {user}");
+    assert_eq!(user["limits"]["maxTurns"], 7, "{user}");
+    assert_eq!(user["quiet"], false, "{user}");
+    assert_eq!(
+        user["enabledServers"],
+        serde_json::json!([{ "serverName": "a" }, { "serverName": "b" }])
+    );
+    assert_eq!(user["env"]["HOMMA_SURFACE_THRESHOLD"], "40", "{user}");
+    assert_eq!(user["env"]["HOMMA_SURFACE_REGION"], "north", "{user}");
+    assert_eq!(first[0].0, first[1].0, "both places hold one seat");
+
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    for ((bytes, ino), path) in first.iter().zip(written(d.path())) {
+        assert_eq!(&std::fs::read(&path).unwrap(), bytes, "{}", path.display());
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().ino(),
+            *ino,
+            "the second run renamed {}",
+            path.display()
+        );
+    }
+}
 
 /// `homma surface <args>` over a manifest holding `extra` after the smallest
 /// one.
