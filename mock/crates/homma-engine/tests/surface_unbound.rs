@@ -1,0 +1,152 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! A session with no binding: `homma surface write` and `put` are refused
+//! before any row is read and leave both places and both records as they
+//! were, and `check` names only what depends on the rows alone.
+
+mod support;
+
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+
+use support::seats::{put, record_path, run_git, text};
+use support::surface::{config, over, present, put_value, user};
+
+/// The two places the generator writes and the records beside them.
+fn places_and_records(root: &Path) -> [PathBuf; 4] {
+    [
+        config(root).join("settings.json"),
+        root.join(".claude/settings.local.json"),
+        config(root).join("homma/written.toml"),
+        root.join(".git/homma/written.toml"),
+    ]
+}
+
+/// The bytes and the inode of each place and record, none where it is not
+/// there.
+fn held(root: &Path) -> Vec<Option<(Vec<u8>, u64)>> {
+    places_and_records(root)
+        .iter()
+        .map(|p| {
+            std::fs::read(p)
+                .ok()
+                .map(|b| (b, std::fs::metadata(p).unwrap().ino()))
+        })
+        .collect()
+}
+
+/// Keys of nobody's added to the settings file `file`, made where it is not
+/// there.
+fn add_nobody_s(file: &Path) {
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let mut held: serde_json::Value = std::fs::read(file).ok().map_or_else(
+        || serde_json::json!({}),
+        |b| serde_json::from_slice(&b).unwrap(),
+    );
+    held["nobodysKey"] = serde_json::json!(1);
+    held["nobodys"] = serde_json::json!({ "nested": ["kept"] });
+    std::fs::write(file, serde_json::to_string_pretty(&held).unwrap()).unwrap();
+}
+
+/// The fixture with its binding record removed: a session no start bound.
+fn unbound(d: &tempfile::TempDir) {
+    std::fs::remove_file(record_path(d.path())).unwrap();
+}
+
+/// Exit 0 and exactly one line, that no seat is bound and nothing is written.
+fn refused_unbound(out: &std::process::Output) {
+    assert_eq!(out.status.code(), Some(0), "{}", text(out));
+    let said = text(out);
+    assert_eq!(said.lines().count(), 1, "{said}");
+    for w in ["no seat is bound", "nothing is written", "homma seat bind"] {
+        assert!(said.contains(w), "`{w}` in {said}");
+    }
+}
+
+#[test]
+fn a_write_with_no_binding_over_a_bound_seat_s_places_leaves_both_places_and_both_records() {
+    let d = present();
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "the bound write: {}", text(&out));
+    let user = user(d.path());
+    for lines in ["allow", "deny"] {
+        assert!(
+            user["permissions"][lines]
+                .as_array()
+                .is_some_and(|l| !l.is_empty()),
+            "the seat's {lines} lines are written: {user}"
+        );
+    }
+    assert!(
+        user["hooks"].as_object().is_some_and(|h| !h.is_empty()),
+        "the seat's user hook registrations are written: {user}"
+    );
+    for file in &places_and_records(d.path())[.. 2] {
+        add_nobody_s(file);
+    }
+    unbound(&d);
+    let before = held(d.path());
+    assert!(
+        before.iter().all(Option::is_some),
+        "both places and both records"
+    );
+    let out = over(d.path(), &["write"]);
+    refused_unbound(&out);
+    assert_eq!(held(d.path()), before, "the same bytes and the same inodes");
+    let home = std::fs::read_to_string(config(d.path()).join("homma/written.toml")).unwrap();
+    assert!(
+        home.contains(&d.path().display().to_string()) && home.contains("builder_seat"),
+        "the home's record names the clone and the seat of the earlier write: {home}"
+    );
+}
+
+#[test]
+fn a_first_write_with_no_record_and_no_binding_writes_nothing_and_makes_no_record() {
+    let d = present();
+    unbound(&d);
+    for file in &places_and_records(d.path())[.. 2] {
+        add_nobody_s(file);
+    }
+    let before = held(d.path());
+    let out = over(d.path(), &["write"]);
+    refused_unbound(&out);
+    assert_eq!(held(d.path()), before);
+    assert!(
+        before[2].is_none() && before[3].is_none(),
+        "no record is made"
+    );
+}
+
+/// Each case a session with no binding passes over unread: a row file
+/// differing from the head, a guarded row, and a row file that does not parse.
+const PASSED_OVER: [(&str, &str); 3] = [
+    ("registry/overlay.toml", ""),
+    (
+        "registry/guarded.toml",
+        "[[surface_key]]\nid = \"granted\"\nkey = [\"permissions\", \"allow\"]\nform = \
+         \"setting\"\nitems = [\"Bash\"]\n",
+    ),
+    ("registry/broken.toml", "[[surface_key]\nid = \"broken\n"),
+];
+
+#[test]
+fn with_no_binding_rows_off_the_head_guarded_or_unparsed_are_passed_over_unread() {
+    for (file, text_of) in PASSED_OVER {
+        let d = present();
+        if text_of.is_empty() {
+            support::surface::edit(d.path(), file, "north", "south");
+        } else {
+            put(d.path(), file, text_of);
+            run_git(d.path(), &["add", file]);
+            run_git(d.path(), &["commit", "-qm", file]);
+        }
+        unbound(&d);
+        let before = held(d.path());
+        refused_unbound(&over(d.path(), &["write"]));
+        refused_unbound(&put_value(d.path(), "region", "\"south\""));
+        assert_eq!(held(d.path()), before, "{file}");
+    }
+}
