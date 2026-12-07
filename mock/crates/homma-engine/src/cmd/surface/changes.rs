@@ -34,6 +34,8 @@ enum At<'a> {
     Rev(&'a str),
     /// The commit being made, from the index it is made from.
     Made,
+    /// No commit: the side of a first commit, which holds nothing.
+    Nothing,
 }
 
 /// What one commit holds that what a seat is allowed is made of.
@@ -57,6 +59,9 @@ pub fn changes(
     out: &mut Printer,
 ) -> Result<Outcome> {
     let (from, to) = match range {
+        // A content repository's first commit has no head, and is compared
+        // with no rows at all.
+        None if git::sha(&cfg.workspace.path, "HEAD").is_err() => (At::Nothing, At::Made),
         None => (At::Rev("HEAD"), At::Made),
         Some(r) => {
             match r.split_once("..") {
@@ -144,17 +149,19 @@ fn side_at(cfg: &Config, manifest: &Path, at: &At<'_>, out: &mut Printer) -> Res
         match at {
             At::Rev(rev) => git::show(root, rev, path),
             At::Made => git::made_show(root, path),
+            At::Nothing => Ok(None),
         }
     };
     let paths = match at {
         At::Rev(rev) => git::tracked_at(root, rev)?,
         At::Made => git::made_paths(root)?,
+        At::Nothing => Vec::new(),
     };
     let scratch = tempfile::tempdir().context("making a scratch directory")?;
     let lists: Vec<&String> = cfg.surface.lists.values().collect();
     for path in paths
         .iter()
-        .filter(|p| p.starts_with("registry/") || lists.contains(p))
+        .filter(|p| p.starts_with(seats::REGISTRY_DIR) || lists.contains(p))
     {
         let Some(text) = show(path)? else {
             continue;
@@ -172,7 +179,13 @@ fn side_at(cfg: &Config, manifest: &Path, at: &At<'_>, out: &mut Printer) -> Res
         }
     }
     let hooks = hooks_in(scratch.path(), &layers)?;
-    match seats::load(&seat::content_at(cfg, scratch.path(), layers)) {
+    let content = seat::content_at(cfg, scratch.path(), layers);
+    // No commit names a list, so no list file is looked for.
+    let content = match at {
+        At::Nothing => content.lists(std::collections::BTreeMap::new()),
+        _ => content,
+    };
+    match seats::load(&content) {
         Ok(rows) => {
             Ok(Some(Side {
                 rows,

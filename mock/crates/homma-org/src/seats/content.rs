@@ -25,6 +25,11 @@ use crate::surface_keys::Guarded;
 /// and `surface_value`.
 pub const KINDS: &str = include_str!("../../data/kinds.toml");
 
+/// The directory the registry reads rows under, as git names a path in it:
+/// the registry's own directory under its mock directory, which over the
+/// content repository is the root.
+pub const REGISTRY_DIR: &str = "registry/";
+
 /// The label homma's layer is handed to the registry under.
 pub const KINDS_LABEL: &str = "homma";
 

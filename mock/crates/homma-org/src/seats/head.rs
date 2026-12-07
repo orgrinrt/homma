@@ -22,7 +22,7 @@
 use mockspace_registry::{Carrier, Kinds, Table};
 
 use super::check::Refusal;
-use super::content::Content;
+use super::content::{Content, REGISTRY_DIR};
 use super::fields::{homma_kind, own_kinds};
 
 /// How a path differs from `HEAD`.
@@ -149,7 +149,7 @@ pub fn head_status_args(content: &Content, lists: &[String]) -> Vec<String> {
     let mut paths: Vec<String> = ["--untracked-files=all", "--ignored=traditional", "--"]
         .map(String::from)
         .to_vec();
-    paths.push("registry/".to_string());
+    paths.push(REGISTRY_DIR.to_string());
     paths.extend(lists.iter().cloned());
     paths.extend(content.layers().iter().map(|(l, _)| l.clone()));
     paths
@@ -206,7 +206,7 @@ fn refuses<E>(
     if layers.contains(&path) {
         return Ok(!matches!(change, Change::Untracked | Change::Ignored));
     }
-    if !path.starts_with("registry/") {
+    if !path.starts_with(REGISTRY_DIR) {
         return Ok(false);
     }
     let tree = || std::fs::read_to_string(root.join(path)).ok();
