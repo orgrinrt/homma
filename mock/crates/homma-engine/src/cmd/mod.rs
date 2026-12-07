@@ -649,6 +649,18 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     list,
                     host,
                 } => surface::unlisted(&cfg, &manifest, list, host.as_deref(), &mut out),
+                SurfaceOp::Changes {
+                    range,
+                    check,
+                } => {
+                    surface::changes(
+                        &cfg,
+                        &manifest,
+                        range.as_deref(),
+                        check.as_deref(),
+                        &mut out,
+                    )
+                },
             };
             out.print()?;
             outcome

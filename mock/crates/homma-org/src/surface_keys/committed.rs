@@ -11,11 +11,12 @@
 //! under a contained root and never a text. None has a `Default`, a
 //! `Deserialize` or a `From` of a text.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use homma_api::{AgentTable, ContainedPath, HookPlace, Root, SurfaceConfig};
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use super::{Guarded, GuardedList, Registration, registration_of};
 
@@ -62,7 +63,7 @@ fn layers_at(layers: &[ContainedPath]) -> Result<Vec<Layer>, String> {
 
 /// A line of a guarded list: a guarded key's item, allowed or denied, as the
 /// list writes it.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct ListLine {
     key:    Vec<String>,
     denied: bool,
@@ -109,10 +110,27 @@ impl ListLine {
     }
 }
 
+/// The guarded lists and the guard a commit's manifest `manifest` gives: its
+/// `[surface] lists`, each a name and its file under the root, and homma's
+/// guarded list with the entries its `[surface] guarded` adds, read as a
+/// start reads them, from the manifest's own `[surface]`.
+pub fn surface_of(manifest: &ContainedPath) -> Result<(BTreeMap<String, String>, Guarded), String> {
+    let surface = toml_at::<Layer>(manifest, "the manifest")?
+        .and_then(|l| l.surface)
+        .unwrap_or_default();
+    let guarded = Guarded::shipped().with_added(&surface.guarded);
+    Ok((surface.lists, guarded))
+}
+
 /// A registration of the user settings a hook row of the user place gives,
-/// as `changes` lists it.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct UserRegistration(Registration);
+/// as `changes` lists it: its event, matcher and command, and the host's
+/// handler fields the row carries onto it, each by its name and its value as
+/// JSON spells it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub struct UserRegistration {
+    registration: Registration,
+    handler:      Vec<(String, String)>,
+}
 
 impl UserRegistration {
     /// The registrations the hook rows of the user place in the manifest's
@@ -126,21 +144,41 @@ impl UserRegistration {
                 hooks.append(&agent.hooks);
             }
         }
-        Ok(hooks
+        hooks
             .iter()
             .filter(|(_, row)| row.place() == HookPlace::User)
-            .map(|(event, row)| Self(registration_of(event, row, base)))
-            .collect())
+            .map(|(event, row)| {
+                let handler = row
+                    .handler()
+                    .iter()
+                    .map(|(field, value)| {
+                        serde_json::to_string(value)
+                            .map(|v| (field.clone(), v))
+                            .map_err(|_| format!("the handler field `{field}` does not spell"))
+                    })
+                    .collect::<Result<_, _>>()?;
+                Ok(Self {
+                    registration: registration_of(event, row, base),
+                    handler,
+                })
+            })
+            .collect()
     }
 
     /// The registration, by its event, matcher and command.
     pub const fn registration(&self) -> &Registration {
-        &self.0
+        &self.registration
+    }
+
+    /// The host's handler fields carried onto it, each by its name and its
+    /// value as JSON spells it.
+    pub fn handler(&self) -> &[(String, String)] {
+        &self.handler
     }
 }
 
 /// The words a commit message changing what a seat is allowed ends on.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Blessing(String);
 
 impl Blessing {

@@ -18,6 +18,7 @@ use homma_org::surface_keys::{Guarded, KeyRow, Mark, Said, Shown, SurfaceValue};
 use crate::cli::LineFormat;
 use crate::cmd::{Outcome, seat};
 
+mod changes;
 mod check;
 mod place;
 #[cfg(test)]
@@ -26,6 +27,7 @@ mod put;
 mod unlisted;
 mod write;
 
+pub use changes::changes;
 pub use check::check;
 pub use put::put;
 pub use unlisted::unlisted;

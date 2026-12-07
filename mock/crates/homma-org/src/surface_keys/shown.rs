@@ -7,7 +7,10 @@
 //! seat` is a run of these, so what a line can hold is what its builders take:
 //! a key's levels, a row's place, a row's id, a number, a flag, a count, the
 //! fixed words, and the fixed sentences of homma's own source. None takes a
-//! text value or an item of a list.
+//! text value or an item of a row's list. Three more are for `changes`
+//! alone, whose list is carried into a commit message: a line of a guarded
+//! list, a user hook registration and the words of the blessing, each built
+//! only by the read of its committed source.
 
 use std::fmt;
 
@@ -16,6 +19,7 @@ mod said_seat;
 use homma_api::surface_keys::{Form, KeyPlace};
 use serde::Serialize;
 
+use super::committed::{Blessing, ListLine, UserRegistration};
 use super::names::{KeyLevels, RowId, RowPlace};
 use super::value::SurfaceValue;
 
@@ -79,6 +83,11 @@ impl Said {
     pub const GUARDED_IS_WRITTEN_ELSEWHERE: Self = Self(
         "an allow line for a verb or a change blessed by hand writes there, a surface row does not",
     );
+    /// `changes` with no range where the head does not resolve and is not
+    /// unborn.
+    pub const HEAD_DOES_NOT_RESOLVE: Self = Self(
+        "the head `HEAD` does not resolve and is not unborn, so no side of the change is read",
+    );
     /// The home's user settings were last written for another seat.
     pub const HOME_IS_ANOTHER_SEAT_S: Self = Self(
         "the home's user settings are now another seat's, written from another clone, and a new \
@@ -125,6 +134,10 @@ impl Said {
         Self("is not a produced row, and only a produced row's value is put");
     /// A place no probe saw a session read the key in.
     pub const NOT_SEEN_READ: Self = Self("not seen read");
+    /// After a role's id: the later commit's row of it names another seat.
+    pub const NOW_NAMES_ANOTHER_SEAT: Self = Self("now names another seat");
+    /// After a role's id: the later commit's row of it names other classes.
+    pub const NOW_NAMES_OTHER_CLASSES: Self = Self("now names other classes");
     /// A commit changing a row where no blessing is configured.
     pub const NO_BLESSING: Self = Self(
         "the commit changes the rows listed, and no blessing is configured, so every such commit \
@@ -146,11 +159,13 @@ impl Said {
     /// `put` handed a value of no type the row's form takes.
     pub const NO_VALUE_OF_ITS_TYPE: Self =
         Self("is given no value of a type its form takes, so nothing is written");
-    /// After a seat's id and the word for items: the lines its guarded lists
-    /// spell differ between two commits, none of them shown.
-    pub const OF_ITS_GUARDED_LISTS_CHANGED: Self = Self("of its guarded lists changed");
     /// Ahead of a row's old and new places.
     pub const PLACES: Self = Self("places");
+    /// A range of `changes` that is not two commits that resolve.
+    pub const RANGE_IS_NOT_TWO_COMMITS: Self = Self(
+        "the range is not two commits that resolve, written `<rev>..<rev>`, so no side of the \
+         change is read",
+    );
     /// A line about a key the guard refuses, ahead of the key.
     pub const REFUSED: Self = Self("refused");
     /// The rows now compose the bound seat otherwise than its record holds.
@@ -172,8 +187,8 @@ impl Said {
     /// After a key of the vendor's list no row names and no entry covers.
     pub const UNNAMED_AND_UNCOVERED: Self =
         Self("is named by no row and covered by no guarded entry");
-    /// The hook registrations of the user settings differ between two commits.
-    pub const USER_HOOK_REGISTRATIONS_CHANGED: Self = Self("user hook registrations changed");
+    /// Ahead of a user hook registration added or taken out.
+    pub const USER_HOOK_REGISTRATION: Self = Self("user hook registration");
     /// Ahead of a row's old and new value.
     pub const VALUE: Self = Self("value");
     /// A place a person writes.
@@ -236,6 +251,12 @@ enum Part {
     Count(usize),
     Word(Word),
     Said(Said),
+    /// A line of a guarded list, which `changes` alone prints.
+    Line(ListLine),
+    /// A user hook registration, which `changes` alone prints.
+    Registration(UserRegistration),
+    /// The words of the blessing, which `changes` alone prints.
+    Blessing(Blessing),
     /// Punctuation the next part follows with no space.
     Open(Mark),
     /// Punctuation that follows the part before it with no space.
@@ -332,6 +353,30 @@ impl Shown {
         self.with(Part::Said(words))
     }
 
+    /// The line with a line of a guarded list after what it holds: its key's
+    /// levels, whether it allows or denies, and the item as the list writes
+    /// it. `changes` alone takes one, since its list is carried into a commit
+    /// message; no other verb prints a list's line.
+    #[must_use]
+    pub fn list_line(self, line: &ListLine) -> Self {
+        self.with(Part::Line(line.clone()))
+    }
+
+    /// The line with a user hook registration after what it holds, as it is
+    /// registered: its event, its matcher where it has one, its command and
+    /// the host's handler fields. `changes` alone takes one.
+    #[must_use]
+    pub fn registration(self, registration: &UserRegistration) -> Self {
+        self.with(Part::Registration(registration.clone()))
+    }
+
+    /// The line with the words of the blessing, one printed line a line of
+    /// the words. `changes` alone takes them.
+    #[must_use]
+    pub fn blessing(self, blessing: &Blessing) -> Self {
+        self.with(Part::Blessing(blessing.clone()))
+    }
+
     /// The line with punctuation of homma's own that the next part follows
     /// with no space between.
     #[must_use]
@@ -371,9 +416,31 @@ impl fmt::Display for Shown {
                 Part::Count(n) => write!(f, "{n}")?,
                 Part::Word(w) => f.write_str(w.as_str())?,
                 Part::Said(s) => f.write_str(s.as_str())?,
+                Part::Line(l) => {
+                    let side = if l.denied() { "deny" } else { "allow" };
+                    write!(f, "{} {side} {}", l.key().join("."), l.item())?;
+                },
+                Part::Registration(r) => registered(f, r)?,
+                Part::Blessing(b) => f.write_str(&b.lines().collect::<Vec<_>>().join("\n"))?,
                 Part::Open(m) | Part::Close(m) => f.write_str(m.as_str())?,
             }
         }
         Ok(())
     }
+}
+
+/// A user hook registration as it is registered: `on` its event, `for` its
+/// matcher where it has one, `runs` its command, then each handler field by
+/// its name and its value.
+fn registered(f: &mut fmt::Formatter<'_>, r: &UserRegistration) -> fmt::Result {
+    let reg = r.registration();
+    write!(f, "on {}", reg.event())?;
+    if let Some(m) = reg.matcher() {
+        write!(f, " for {m}")?;
+    }
+    write!(f, " runs {}", reg.command())?;
+    for (field, value) in r.handler() {
+        write!(f, " {field} {value}")?;
+    }
+    Ok(())
 }

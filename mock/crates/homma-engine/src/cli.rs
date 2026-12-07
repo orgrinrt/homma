@@ -868,6 +868,21 @@ pub enum SurfaceOp {
         #[arg(long)]
         host: Option<String>,
     },
+    /// List what changed between two commits, each read from its own files:
+    /// every row whose value, places or miss rule differs; each line a seat's
+    /// guarded lists add or take out, by the seat; each role row naming
+    /// another seat or other classes; each user hook registration added or
+    /// taken out; and last the words of `[surface] blessing`. With `--check`,
+    /// refuse a commit message that does not carry that list and end on the
+    /// words, and every such commit where none is configured.
+    Changes {
+        /// Two commits, `<rev>..<rev>`; none means the head and the commit
+        /// being made, read from the index it is made from.
+        range: Option<String>,
+        /// The commit message to check.
+        #[arg(long)]
+        check: Option<std::path::PathBuf>,
+    },
 }
 
 /// How the printer's lines are printed.
