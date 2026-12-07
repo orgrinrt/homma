@@ -150,6 +150,93 @@ fn a_key_homma_set_that_no_row_gives_now_is_named_stale_at_its_place() {
 }
 
 #[test]
+fn a_key_a_class_taken_off_gave_is_named_stale_by_its_row_or_its_guarded_entry() {
+    let d = written();
+    let classes = d.path().join("registry/classes.toml");
+    let rows = std::fs::read_to_string(&classes).unwrap().replace(
+        "classes = [\"building\", \"reading\"]",
+        "classes = [\"reading\"]",
+    );
+    std::fs::write(&classes, rows).unwrap();
+    support::seats::run_git(d.path(), &["commit", "-qam", "reading only"]);
+    let out = support::seats::seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let mut lines = check(d.path(), &SESSION);
+    lines.sort();
+    let mut want: Vec<String> = ["effort", "voice.tone", "FIXTURE_TURNS", "shownTools"]
+        .iter()
+        .flat_map(|k| [format!("{k} project_settings stale"), format!("{k} user_settings stale")])
+        .chain(["enabledPlugins user_settings stale".to_string()])
+        .collect();
+    want.sort();
+    assert_eq!(lines, want);
+}
+
+#[test]
+fn a_guarded_key_of_a_list_changed_or_taken_out_is_named_by_its_entry() {
+    let d = written();
+    let file = config(d.path()).join("settings.json");
+    let bytes = std::fs::read(&file).unwrap();
+    for (path, value, want) in [
+        (
+            &["permissions", "allow"][..],
+            Some(serde_json::json!(["Read", "Bash(curl:*)"])),
+            "permissions user_settings differs",
+        ),
+        (
+            &["enabledMcpjsonServers"][..],
+            None,
+            "enabledMcpjsonServers user_settings missing",
+        ),
+        (
+            &["enabledPlugins", "old-tools@fixture-market"][..],
+            Some(true.into()),
+            "enabledPlugins user_settings differs",
+        ),
+    ] {
+        changed(&file, path, value);
+        assert_eq!(check(d.path(), &SESSION), [want], "{path:?}");
+        std::fs::write(&file, &bytes).unwrap();
+    }
+}
+
+#[test]
+fn the_permission_lines_are_compared_as_sets() {
+    let d = written();
+    let file = config(d.path()).join("settings.json");
+    let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    v["permissions"]["allow"].as_array_mut().unwrap().reverse();
+    std::fs::write(&file, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+    assert_eq!(check(d.path(), &SESSION), Vec::<String>::new());
+}
+
+#[test]
+fn a_hook_registration_of_homma_s_taken_out_or_added_is_named_by_its_entry() {
+    let d = written();
+    let file = config(d.path()).join("settings.json");
+    let bytes = std::fs::read(&file).unwrap();
+    changed(&file, &["hooks", "SessionStart"], None);
+    assert_eq!(check(d.path(), &SESSION), ["hooks user_settings missing"]);
+    std::fs::write(&file, &bytes).unwrap();
+    let under = d.path().join("scripts/extra").display().to_string();
+    changed(
+        &file,
+        &["hooks", "Stop"],
+        Some(serde_json::json!([{ "hooks": [{ "type": "command", "command": under }] }])),
+    );
+    assert_eq!(check(d.path(), &SESSION), ["hooks user_settings differs"]);
+    std::fs::write(&file, &bytes).unwrap();
+    changed(
+        &file,
+        &["hooks", "Stop"],
+        Some(
+            serde_json::json!([{ "hooks": [{ "type": "command", "command": "/elsewhere/own" }] }]),
+        ),
+    );
+    assert_eq!(check(d.path(), &SESSION), Vec::<String>::new());
+}
+
+#[test]
 fn a_key_a_row_names_found_in_the_shared_project_file_is_named_there() {
     let d = written();
     std::fs::write(
