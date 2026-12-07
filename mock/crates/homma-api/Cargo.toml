@@ -24,3 +24,4 @@ regex-syntax = "0.8"
 tempfile = "3"
 trybuild = "1"
 serde_json = "1"
+homma-fixture = { path = "../homma-fixture" }

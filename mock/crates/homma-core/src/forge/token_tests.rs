@@ -22,35 +22,32 @@ fn forge(env: Option<&str>, cmd: Option<&[&str]>) -> ForgeConfig {
 
 #[test]
 fn the_variable_wins_over_the_command() {
-    if !homma_fixture::own_process(module_path!(), "the_variable_wins_over_the_command") {
+    let Some(own) = homma_fixture::own_process() else {
         return;
-    }
+    };
     let var = "HOMMA_TEST_TOKEN_ENV_WINS";
-    unsafe { std::env::set_var(var, "from-the-environment") };
+    own.set_var(var, "from-the-environment");
     let f = forge(Some(var), Some(&["echo", "from-the-command"]));
     assert_eq!(resolve(&f).as_deref(), Some("from-the-environment"));
 
     // the control: with the variable gone the same config takes the command,
     // so the assertion above is about precedence rather than about the command
     // never having worked
-    unsafe { std::env::remove_var(var) };
+    own.remove_var(var);
     assert_eq!(resolve(&f).as_deref(), Some("from-the-command"));
 }
 
 #[test]
 fn an_empty_variable_is_not_a_credential_and_falls_through() {
-    if !homma_fixture::own_process(
-        module_path!(),
-        "an_empty_variable_is_not_a_credential_and_falls_through",
-    ) {
+    let Some(own) = homma_fixture::own_process() else {
         return;
-    }
+    };
     // Exporting a variable to the empty string is how a shell says "not this
     // one", and how a CI runner renders a secret it does not hold. Taking it
     // literally sends an empty bearer token, which a forge answers exactly as
     // it answers no credential, so the failure is invisible.
     let var = "HOMMA_TEST_TOKEN_ENV_EMPTY";
-    unsafe { std::env::set_var(var, "") };
+    own.set_var(var, "");
     let f = forge(Some(var), Some(&["echo", "from-the-command"]));
     assert_eq!(resolve(&f).as_deref(), Some("from-the-command"));
 }
@@ -137,28 +134,24 @@ fn an_empty_argument_list_is_not_a_program() {
 #[test]
 fn a_registry_resolves_the_same_way_a_forge_does() {
     use crate::config::RegistryConfig;
-    if !homma_fixture::own_process(
-        module_path!(),
-        "a_registry_resolves_the_same_way_a_forge_does",
-    ) {
+    let Some(own) = homma_fixture::own_process() else {
         return;
-    }
+    };
     let var = "HOMMA_TEST_REGISTRY_TOKEN_A";
-    // SAFETY: this is the process `own_process` started for this test alone, on one thread.
-    unsafe { std::env::set_var(var, "from-env") };
+    own.set_var(var, "from-env");
     let reg = RegistryConfig {
         token_env: Some(var.into()),
         token_cmd: Some(vec!["echo".into(), "from-cmd".into()]),
         scope:     None,
     };
     assert_eq!(resolve_registry(&reg).as_deref(), Some("from-env"));
-    unsafe { std::env::set_var(var, "") };
+    own.set_var(var, "");
     assert_eq!(
         resolve_registry(&reg).as_deref(),
         Some("from-cmd"),
         "an empty variable falls through"
     );
-    unsafe { std::env::remove_var(var) };
+    own.remove_var(var);
     let none = RegistryConfig::default();
     assert_eq!(resolve_registry(&none), None);
 }

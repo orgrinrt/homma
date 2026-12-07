@@ -279,20 +279,17 @@ fn a_record_that_cannot_be_read_or_names_another_handle_is_refused_not_free() {
 
 #[test]
 fn a_lease_is_read_from_the_clone_named_whatever_a_hook_was_handed() {
-    if !homma_fixture::own_process(
-        module_path!(),
-        "a_lease_is_read_from_the_clone_named_whatever_a_hook_was_handed",
-    ) {
+    let Some(own) = homma_fixture::own_process() else {
         return;
-    }
+    };
     let t = two();
     let now = at("2026-11-23T12:00:00Z");
     run(&t.a, &t.ws, "inge", take("s1", None), None, now).unwrap();
     git(t._tmp.path(), &["init", "--quiet", "-b", "main", "other"]);
     let other = t._tmp.path().join("other");
-    // SAFETY: this is the process `own_process` started for this test alone,
-    // on one thread.
-    unsafe { homma_core::testing::hand_a_hook_s_variables(&other) };
+    for (key, value) in homma_core::testing::a_hook_s_variables(&other) {
+        own.set_var(key, value);
+    }
     let (seen, _) = read(&t.b, &t.ws, "inge").unwrap();
     assert_eq!(seen.unwrap().session, "s1");
 }

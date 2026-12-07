@@ -11,12 +11,9 @@ use super::git;
 
 #[test]
 fn a_member_s_git_directory_is_asked_of_the_member_named() {
-    if !homma_fixture::own_process(
-        module_path!(),
-        "a_member_s_git_directory_is_asked_of_the_member_named",
-    ) {
+    let Some(own) = homma_fixture::own_process() else {
         return;
-    }
+    };
     let t = tempfile::tempdir().unwrap();
     for d in ["ours", "other"] {
         let out = sh::run(t.path(), "git", &["init", "--quiet", d]).unwrap();
@@ -24,9 +21,9 @@ fn a_member_s_git_directory_is_asked_of_the_member_named() {
     }
     let ours = t.path().join("ours");
     let before = git(&ours, &["rev-parse", "--absolute-git-dir"]).unwrap();
-    // SAFETY: this is the process `own_process` started for this test alone,
-    // on one thread.
-    unsafe { homma_core::testing::hand_a_hook_s_variables(&t.path().join("other")) };
+    for (key, value) in homma_core::testing::a_hook_s_variables(&t.path().join("other")) {
+        own.set_var(key, value);
+    }
     assert_eq!(
         git(&ours, &["rev-parse", "--absolute-git-dir"]).unwrap(),
         before

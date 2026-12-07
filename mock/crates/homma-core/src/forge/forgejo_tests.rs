@@ -49,16 +49,16 @@ fn repo_path_composes_api_url() {
 
 #[test]
 fn new_reads_token_from_env() {
-    if !homma_fixture::own_process(module_path!(), "new_reads_token_from_env") {
+    let Some(own) = homma_fixture::own_process() else {
         return;
-    }
+    };
     let var = "HOMMA_TEST_CODEBERG_TOKEN";
-    std::env::set_var(var, "secret");
+    own.set_var(var, "secret");
     let mut f = cfg();
     f.token_env = Some(var.into());
     let c = ForgejoClient::new(&f);
     assert_eq!(c.token.as_deref(), Some("secret"));
-    std::env::remove_var(var);
+    own.remove_var(var);
 }
 
 #[test]

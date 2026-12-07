@@ -142,25 +142,19 @@ pub fn hostile_git_identity_env(cmd: &mut std::process::Command) -> &mut std::pr
     cmd
 }
 
-/// Set, in this test's process, the variables git hands a hook of the
-/// repository at `other`: its git directory, work tree, index, common
-/// directory and object store, and a key given on git's command line. A read
-/// that names its repository by its directory answers the same after this as
-/// before it.
+/// The variables git hands a hook of the repository at `other`, with their
+/// values: its git directory, work tree, index, common directory and object
+/// store, and a key given on git's command line. A read that names its
+/// repository by its directory answers the same with these set as without.
 ///
-/// A read of git is made first, so the list of variables homma clears is read
-/// before any of them is set.
-///
-/// # Safety
-/// It changes the process's environment and never puts it back, so it is
-/// called only inside the child `homma_fixture::own_process` starts for the
-/// calling test, which runs that test alone on one thread, whatever the runner.
-/// Called in a process other tests share, every git another test starts
-/// afterwards reaches the repository at `other`.
-pub unsafe fn hand_a_hook_s_variables(other: &Path) {
+/// It writes nothing: the test sets them through the `OwnProcess` that
+/// `homma_fixture::own_process` gives it in a process of its own. A read of
+/// git is made first, so the list of variables homma clears is read before
+/// any of them is set.
+pub fn a_hook_s_variables(other: &Path) -> [(&'static str, PathBuf); 8] {
     let _ = crate::release::git::common_dir(other);
     let git = other.join(".git");
-    let set: [(&str, PathBuf); 8] = [
+    [
         ("GIT_DIR", git.clone()),
         ("GIT_WORK_TREE", other.to_path_buf()),
         ("GIT_COMMON_DIR", git.clone()),
@@ -169,8 +163,5 @@ pub unsafe fn hand_a_hook_s_variables(other: &Path) {
         ("GIT_CONFIG_COUNT", PathBuf::from("1")),
         ("GIT_CONFIG_KEY_0", PathBuf::from("core.hooksPath")),
         ("GIT_CONFIG_VALUE_0", PathBuf::from("handed-hooks")),
-    ];
-    for (k, v) in set {
-        unsafe { std::env::set_var(k, v) };
-    }
+    ]
 }

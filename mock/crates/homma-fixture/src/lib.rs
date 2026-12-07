@@ -15,8 +15,12 @@
 //! all; and a file the code under test writes is written in a child by running
 //! that test alone there.
 
+use std::ffi::OsStr;
+use std::marker::PhantomData;
+use std::panic::PanicHookInfo;
 use std::path::Path;
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Write `text` to `path`, creating its directory, and give it `mode`, all in a
 /// child `sh`.
@@ -41,8 +45,14 @@ pub fn alone(module: &str, name: &str) -> Command {
         Some((_, path)) => format!("{path}::{name}"),
         None => name.to_string(),
     };
+    alone_at(&exact)
+}
+
+/// The command that runs the one test at `path`, its path in the binary
+/// without the crate's name, alone in a child.
+fn alone_at(path: &str) -> Command {
     let mut cmd = Command::new(std::env::current_exe().unwrap());
-    cmd.args(["--exact", &exact, "--test-threads", "1"]);
+    cmd.args(["--exact", path, "--test-threads", "1"]);
     cmd
 }
 
@@ -65,25 +75,107 @@ pub fn passed(out: &Output) {
 /// the one test it runs.
 const OWN_PROCESS: &str = "HOMMA_FIXTURE_OWN_PROCESS";
 
-/// For a test that changes what every test of its process shares, the
-/// environment above all: whether this is the child that test runs in.
+/// The variable naming the file the child writes its process id to, where
+/// [`own_process`] answers there.
+const OWN_MARK: &str = "HOMMA_FIXTURE_OWN_MARK";
+
+/// Tells apart the marks of the children one test process starts.
+static MARKS: AtomicUsize = AtomicUsize::new(0);
+
+/// What a test changes the shared state of its process through, made only by
+/// [`own_process`] in the process it starts for that test.
 ///
-/// In that child, which runs the test `name` of module `module` alone, it is
-/// true, and the test goes on to change the state and assert. Anywhere else it
-/// starts that child, checks with [`passed`] that its one test passed, and is
-/// false, and the test returns: nothing of it ran in this process.
-pub fn own_process(module: &str, name: &str) -> bool {
-    let exact = format!("{module}::{name}");
-    if std::env::var_os(OWN_PROCESS).is_some_and(|v| v == exact.as_str()) {
-        return true;
+/// It is not `Send`: it stays on the test's own thread, the one thread of that
+/// process the test runs on.
+pub struct OwnProcess {
+    _here: PhantomData<*const ()>,
+}
+
+/// The hook a test puts in place of the process's panic hook.
+type PanicHook = Box<dyn Fn(&PanicHookInfo<'_>) + Sync + Send + 'static>;
+
+impl OwnProcess {
+    /// Set the variable `key` of this process to `value`.
+    pub fn set_var(&self, key: impl AsRef<OsStr>, value: impl AsRef<OsStr>) {
+        // SAFETY: an `OwnProcess` exists only in the child `own_process` starts
+        // for one test, which runs that test alone, and only on its thread.
+        unsafe { std::env::set_var(key, value) }
     }
-    passed(
-        &alone(module, name)
-            .env(OWN_PROCESS, &exact)
-            .output()
-            .unwrap(),
+
+    /// Take the variable `key` out of this process.
+    pub fn remove_var(&self, key: impl AsRef<OsStr>) {
+        // SAFETY: as in `set_var`.
+        unsafe { std::env::remove_var(key) }
+    }
+
+    /// Put `hook` in place of this process's panic hook.
+    pub fn set_panic_hook(&self, hook: PanicHook) {
+        std::panic::set_hook(hook);
+    }
+
+    /// Take this process's panic hook out, leaving the default in its place.
+    pub fn take_panic_hook(&self) -> PanicHook {
+        std::panic::take_hook()
+    }
+}
+
+/// For a test that changes what every test of its process shares, the
+/// environment above all: the [`OwnProcess`] to change it through, in the
+/// process this starts for the test, and nothing anywhere else.
+///
+/// It is called on the test's own thread and reads the test's path from the
+/// thread's name, which the runner sets with one test thread as with many, so
+/// it takes no name and a test cannot give another's. Outside the child it
+/// starts that child, checks with [`passed`] that its one test passed, that
+/// its output names this test as passed, and that it left the mark it writes
+/// only where it answers, and answers nothing, and the test returns: nothing
+/// of its body ran in this process.
+///
+/// # Panics
+/// On a thread that is no test's, and where the child failed, ran another
+/// test, or never answered.
+pub fn own_process() -> Option<OwnProcess> {
+    let path = std::thread::current()
+        .name()
+        .filter(|n| *n != "main")
+        .expect("`own_process` is called on a test's own thread, named by the test's path")
+        .to_string();
+    if std::env::var_os(OWN_PROCESS).is_some_and(|v| v == path.as_str()) {
+        if let Some(mark) = std::env::var_os(OWN_MARK) {
+            std::fs::write(mark, std::process::id().to_string()).expect("the mark is written");
+        }
+        return Some(OwnProcess {
+            _here: PhantomData,
+        });
+    }
+    let mark = std::env::temp_dir().join(format!(
+        "homma-fixture-own-{}-{}",
+        std::process::id(),
+        MARKS.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_file(&mark);
+    let out = alone_at(&path)
+        .env(OWN_PROCESS, &path)
+        .env(OWN_MARK, &mark)
+        .output()
+        .unwrap();
+    let left = std::fs::read_to_string(&mark);
+    let _ = std::fs::remove_file(&mark);
+    passed(&out);
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        said.lines().any(|l| l == format!("test {path} ... ok")),
+        "the child did not pass `{path}`: {said}"
     );
-    false
+    let left = left.unwrap_or_else(|_| {
+        panic!("the child ran a test that never reached `own_process`: {said}")
+    });
+    assert_ne!(
+        left.trim(),
+        std::process::id().to_string(),
+        "the mark names this process, not a child"
+    );
+    None
 }
 
 #[cfg(test)]
