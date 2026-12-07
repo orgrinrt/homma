@@ -17,36 +17,12 @@ use std::path::Path;
 
 use support::git;
 use support::seats::{put, run_git, text};
-use support::surface::{over, present};
+use support::surface::{BLESSING, blessed, checked, edit, over, present};
 
-/// The words of the blessing the fixture is given.
-const BLESSING: &str = "blessed as listed";
-
-/// `file` under `root` with `from` replaced by `to`, not staged.
-fn edit(root: &Path, file: &str, from: &str, to: &str) {
-    let path = root.join(file);
-    let was = std::fs::read_to_string(&path).unwrap();
-    assert!(was.contains(from), "{file} holds {from}");
-    std::fs::write(&path, was.replace(from, to)).unwrap();
-}
-
-/// The same, committed.
+/// `file` under `root` with `from` replaced by `to`, committed.
 fn commit_edit(root: &Path, file: &str, from: &str, to: &str) {
     edit(root, file, from, to);
     run_git(root, &["commit", "-qam", "an edit"]);
-}
-
-/// The fixture with `[surface] blessing` set and committed.
-fn blessed() -> tempfile::TempDir {
-    let d = present();
-    edit(
-        d.path(),
-        "homma.toml",
-        "[surface]\n",
-        &format!("[surface]\nblessing = \"{BLESSING}\"\n"),
-    );
-    run_git(d.path(), &["commit", "-qam", "a blessing"]);
-    d
 }
 
 /// `homma surface changes HEAD~1..HEAD` over `root`, which must succeed.
@@ -253,13 +229,6 @@ fn two_commits_with_the_same_rows_list_nothing() {
     run_git(d.path(), &["add", "notes.txt"]);
     run_git(d.path(), &["commit", "-qm", "a note"]);
     assert_eq!(listed(d.path()).trim(), "");
-}
-
-/// `homma surface changes --check` over `root` with `message` in a file.
-fn checked(root: &Path, message: &str) -> std::process::Output {
-    let file = root.join(".git/MESSAGE");
-    std::fs::write(&file, message).unwrap();
-    over(root, &["changes", "--check", file.to_str().unwrap()])
 }
 
 /// The fixture blessed, a number changed and staged.

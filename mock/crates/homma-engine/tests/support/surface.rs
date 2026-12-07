@@ -60,6 +60,37 @@ pub fn present() -> tempfile::TempDir {
     d
 }
 
+/// The words of the blessing [`blessed`] gives the fixture.
+pub const BLESSING: &str = "blessed as listed";
+
+/// `file` under `root` with `from` replaced by `to`, not staged.
+pub fn edit(root: &Path, file: &str, from: &str, to: &str) {
+    let path = root.join(file);
+    let was = std::fs::read_to_string(&path).unwrap();
+    assert!(was.contains(from), "{file} holds {from}");
+    std::fs::write(&path, was.replace(from, to)).unwrap();
+}
+
+/// The fixture with `[surface] blessing` set to [`BLESSING`] and committed.
+pub fn blessed() -> tempfile::TempDir {
+    let d = present();
+    edit(
+        d.path(),
+        "homma.toml",
+        "[surface]\n",
+        &format!("[surface]\nblessing = \"{BLESSING}\"\n"),
+    );
+    run_git(d.path(), &["commit", "-qam", "a blessing"]);
+    d
+}
+
+/// `homma surface changes --check` over `root` with `message` in a file.
+pub fn checked(root: &Path, message: &str) -> std::process::Output {
+    let file = root.join(".git/MESSAGE");
+    std::fs::write(&file, message).unwrap();
+    over(root, &["changes", "--check", file.to_str().unwrap()])
+}
+
 /// The user settings a run over `root` wrote, parsed.
 pub fn user(root: &Path) -> serde_json::Value {
     let path = config(root).join("settings.json");
