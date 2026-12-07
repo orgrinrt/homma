@@ -456,6 +456,40 @@ fn a_class_reads_its_values_and_lists_and_a_seat_its_answers() {
     assert_eq!(rows.seats()["coord"].answers, ["effort_high"]);
 }
 
+/// A `surface_key` row `probe` of `form` at the key `key`, as the row spells
+/// it, or with no `key` where it is none.
+fn row_at(form: &str, key: Option<&str>) -> String {
+    let key = key.map(|k| format!("key = {k}\n")).unwrap_or_default();
+    format!("[[surface_key]]\nid = \"probe\"\n{key}form = \"{form}\"\nnumber = 1\n")
+}
+
+#[test]
+fn a_key_row_with_an_empty_or_missing_key_is_refused_naming_the_field() {
+    for form in ["setting", "variable", "account"] {
+        for key in [None, Some("[]")] {
+            let lines = load(&row_at(form, key)).expect_err(form);
+            assert!(
+                lines
+                    .iter()
+                    .any(|l| l.contains("probe`") && l.contains("`key`")),
+                "{form} {key:?}: {lines:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_variable_of_more_than_one_level_is_refused_and_of_one_is_read() {
+    let line = refused_once(&row_at("variable", Some("[\"A\", \"B\"]")));
+    assert!(
+        line.contains("`key`") && line.contains("variable"),
+        "{line}"
+    );
+    assert!(load(&row_at("variable", Some("[\"A\"]"))).is_ok());
+    assert!(load(&row_at("setting", Some("[\"a\", \"b\"]"))).is_ok());
+    assert!(load(&row_at("account", Some("[\"a\", \"b\"]"))).is_ok());
+}
+
 #[test]
 fn a_form_a_miss_or_a_place_outside_its_words_is_refused() {
     for rest in [
