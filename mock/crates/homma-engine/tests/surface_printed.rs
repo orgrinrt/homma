@@ -285,6 +285,73 @@ fn the_json_of_a_refused_run_holds_the_printer_s_lines_alone_and_the_refusal_goe
     assert!(beside.contains("`surface_key::turns`"), "{beside}");
 }
 
+/// The sentinels of the three things only `changes` takes: a line of a
+/// guarded list, a user hook registration and the words of the blessing.
+const COMMITTED: [&str; 3] = ["SENTINEL_list_line", "SENTINEL_hook_row", "SENTINEL_blessing"];
+
+/// None of [`COMMITTED`] is in what a run printed.
+fn none_committed(out: &std::process::Output, what: &str) {
+    let said = text(out);
+    for sentinel in COMMITTED {
+        assert!(
+            !said.contains(sentinel),
+            "{what} printed {sentinel}:\n{said}"
+        );
+    }
+}
+
+#[test]
+fn no_verb_but_changes_prints_a_list_line_a_user_hook_registration_or_the_blessing() {
+    let d = support::surface::blessed();
+    let edit = support::surface::edit;
+    edit(
+        d.path(),
+        "lists/base.json",
+        "\"Grep\"",
+        "\"SENTINEL_list_line\"",
+    );
+    edit(
+        d.path(),
+        "homma.toml",
+        "run = \"scripts/watch\"",
+        "run = \"scripts/SENTINEL_hook_row\"",
+    );
+    edit(
+        d.path(),
+        "homma.toml",
+        support::surface::BLESSING,
+        "SENTINEL_blessing",
+    );
+    put(d.path(), "vendor-keys.txt", "model\nnewKey\n");
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-qm", "the sentinels"]);
+    let out = support::seats::seat(d.path(), None, &["bind"]);
+    none_committed(&out, "seat bind");
+    assert!(out.status.success(), "{}", text(&out));
+    for args in [&["check"][..], &["may-dispatch", "reading"][..]] {
+        let out = support::seats::seat(d.path(), None, args);
+        none_committed(&out, &format!("seat {args:?}"));
+    }
+    for verb in verbs(d.path()).iter().filter(|v| *v != "changes") {
+        for args in runs(verb) {
+            let mut all = vec![verb.as_str()];
+            all.extend(args.iter().copied());
+            let out = surface_in(d.path(), &all, Some("7"));
+            none_committed(&out, &format!("{all:?}"));
+            all.extend(["--format", "json"]);
+            let out = surface_in(d.path(), &all, Some("7"));
+            none_committed(&out, &format!("{all:?}"));
+        }
+    }
+    // The control: the write laid the list's line and the registration, so a
+    // verb that printed what it wrote would print them.
+    let written = support::surface::user(d.path()).to_string();
+    assert!(
+        written.contains(COMMITTED[0]) && written.contains(COMMITTED[1]),
+        "{written}"
+    );
+}
+
 #[test]
 fn a_row_file_that_does_not_parse_is_refused_by_its_path_line_and_column() {
     let d = content(None);

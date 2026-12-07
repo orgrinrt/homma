@@ -139,6 +139,39 @@ fn a_role_s_classes_changed_are_listed_by_the_role_and_refused_without_the_list(
     );
 }
 
+/// A seat of the class `reading` alone, committed over the blessed fixture.
+const READER: &str =
+    "\n[[seat]]\nid = \"reader_seat\"\ndescription = \"Reads.\"\nclasses = [\"reading\"]\n";
+
+#[test]
+fn a_role_row_naming_another_seat_is_listed_by_its_id_and_refused_without_the_list() {
+    let d = blessed();
+    let mut was = std::fs::read_to_string(d.path().join("registry/classes.toml")).unwrap();
+    was.push_str(READER);
+    put(d.path(), "registry/classes.toml", &was);
+    run_git(d.path(), &["commit", "-qam", "a second seat"]);
+    edit(
+        d.path(),
+        "registry/classes.toml",
+        "seat = \"builder_seat\"",
+        "seat = \"reader_seat\"",
+    );
+    run_git(d.path(), &["add", "registry/classes.toml"]);
+    let line = "builder now names another seat";
+    let out = checked(d.path(), &format!("feat: a change\n\n{BLESSING}\n"));
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(text(&out).lines().any(|l| l == line), "{}", text(&out));
+    let out = checked(
+        d.path(),
+        &format!("feat: a change\n\n{line}\n\n{BLESSING}\n"),
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    run_git(d.path(), &["commit", "-qm", "a change"]);
+    let said = listed(d.path());
+    let got: Vec<&str> = said.lines().collect();
+    assert_eq!(got, [line, BLESSING], "{said}");
+}
+
 #[test]
 fn every_field_of_a_user_hook_row_changed_alone_is_listed_and_refused_without_the_list() {
     for (from, to) in [
