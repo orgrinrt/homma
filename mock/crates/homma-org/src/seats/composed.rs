@@ -16,7 +16,7 @@ use serde::Serialize;
 
 use super::compose::{Given, Items};
 use super::rows::ClassList;
-use crate::surface_keys::{ListShape, SurfaceValue};
+use crate::surface_keys::{ListShape, RowId, SurfaceValue};
 
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
 /// classes, which has no row of its own.
@@ -89,6 +89,36 @@ impl ComposedSeat {
     /// Its guarded lists, composed, one guarded key an entry, sorted by key.
     pub fn lists(&self) -> &[ComposedList] {
         &self.lists
+    }
+
+    /// Whether its guarded lists spell the same lines as `other`'s: each
+    /// guarded key, how its items are spelled, and the items given and
+    /// denied, whichever classes gave them.
+    pub fn allows_as(&self, other: &Self) -> bool {
+        fn spelled(
+            seat: &ComposedSeat,
+        ) -> Vec<(&[String], &ListShape, Vec<&String>, Vec<&String>)> {
+            seat.lists
+                .iter()
+                .map(|l| {
+                    (
+                        l.key.as_slice(),
+                        &l.shape,
+                        l.allowed.keys().collect(),
+                        l.denied.keys().collect(),
+                    )
+                })
+                .collect()
+        }
+        spelled(self) == spelled(other)
+    }
+
+    /// The id of the row it is of: the seat row's, or the role's that forms
+    /// it.
+    pub fn row_id(&self) -> RowId {
+        match &self.of {
+            SeatOf::Seat(id) | SeatOf::Formed(id) => RowId::read(id.clone()),
+        }
     }
 
     /// The surface values its classes give, by the id of the key row, each

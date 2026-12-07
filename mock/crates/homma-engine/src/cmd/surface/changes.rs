@@ -5,8 +5,10 @@
 
 //! `homma surface changes`: every row whose value, places or miss rule differs
 //! between two commits of the content repository, by its key and what changed,
-//! and `--check`, which refuses a commit message that does not carry that list
-//! and end on the words of the blessing.
+//! then each seat, and each role naming classes, whose guarded lists spell
+//! other lines, by its id, and a change of the hook registrations of the user
+//! settings; and `--check`, which refuses a commit message that does not carry
+//! that list and end on the words of the blessing.
 //!
 //! Each side's rows are read as a start reads them, from that commit's files:
 //! a commit by its revision through homma's reader of git, and the commit being
@@ -20,8 +22,8 @@ use anyhow::{Context, Result, bail};
 use homma_api::surface_keys::{KeyPlace, Miss};
 use homma_core::Config;
 use homma_core::release::git;
-use homma_org::seats::{self, Rows};
-use homma_org::surface_keys::{KeyLevels, KeyRow, Said, Shown, SurfaceValue, ValueRow};
+use homma_org::seats::{self, ComposedSeat, Rows, SeatOf};
+use homma_org::surface_keys::{KeyLevels, KeyRow, Said, Shown, SurfaceValue, ValueRow, Word};
 
 use super::Printer;
 use crate::cmd::{Outcome, seat};
@@ -32,6 +34,14 @@ enum At<'a> {
     Rev(&'a str),
     /// The commit being made, from the index it is made from.
     Made,
+}
+
+/// What one commit holds that what a seat is allowed is made of.
+struct Side {
+    /// The rows of homma's kinds.
+    rows:  Rows,
+    /// The hook rows of the user place its manifest's layers give.
+    hooks: Vec<seat::RecordedHook>,
 }
 
 /// `homma surface changes [<rev>..<rev>] [--check <file>]`: the change of the
@@ -56,12 +66,28 @@ pub fn changes(
         },
     };
     let (Some(old), Some(new)) = (
-        rows_at(cfg, manifest, &from, out)?,
-        rows_at(cfg, manifest, &to, out)?,
+        side_at(cfg, manifest, &from, out)?,
+        side_at(cfg, manifest, &to, out)?,
     ) else {
         return Ok(Outcome::Exit(1));
     };
-    let listed = listed(&old, &new);
+    let ws = crate::cmd::org::load(manifest)?;
+    // A side whose seats do not compose gives none: the earlier, so a commit
+    // mending it lists every seat it composes; the later is refused as a start
+    // would refuse it.
+    let was = seats::check(&old.rows, &ws, &[]).unwrap_or_default();
+    let now = match seats::check(&new.rows, &ws, &[]) {
+        Ok(now) => now,
+        Err(refused) => {
+            out.refused(&refused);
+            return Ok(Outcome::Exit(1));
+        },
+    };
+    let mut listed = listed(&old.rows, &new.rows);
+    listed.extend(allowed(&was, &now));
+    if old.hooks != new.hooks {
+        listed.push(Shown::line().said(Said::USER_HOOK_REGISTRATIONS_CHANGED));
+    }
     let Some(file) = check else {
         for line in listed {
             out.line(line);
@@ -106,13 +132,13 @@ fn carries(message: &str, listed: &[Shown], blessing: &str) -> bool {
         })
 }
 
-/// The rows of homma's kinds as the commit `at` holds them, or none with the
-/// refusals of the read printed.
+/// The rows of homma's kinds and the hook rows of the user place as the commit
+/// `at` holds them, or none with the refusals of the read printed.
 ///
 /// The row files, the guarded lists `[surface] lists` names and the layers of
-/// the manifest are read at that commit, the first two into a scratch
-/// directory the registry reads them from.
-fn rows_at(cfg: &Config, manifest: &Path, at: &At<'_>, out: &mut Printer) -> Result<Option<Rows>> {
+/// the manifest are read at that commit into a scratch directory, which the
+/// registry reads the rows from and the manifest's layers are read from.
+fn side_at(cfg: &Config, manifest: &Path, at: &At<'_>, out: &mut Printer) -> Result<Option<Side>> {
     let root = &cfg.workspace.path;
     let show = |path: &str| {
         match at {
@@ -145,13 +171,69 @@ fn rows_at(cfg: &Config, manifest: &Path, at: &At<'_>, out: &mut Printer) -> Res
             layers.push((label, text));
         }
     }
+    let hooks = hooks_in(scratch.path(), &layers)?;
     match seats::load(&seat::content_at(cfg, scratch.path(), layers)) {
-        Ok(rows) => Ok(Some(rows)),
+        Ok(rows) => {
+            Ok(Some(Side {
+                rows,
+                hooks,
+            }))
+        },
         Err(refused) => {
             out.refused(&refused);
             Ok(None)
         },
     }
+}
+
+/// The hook rows of the user place the manifest's `layers`, lowest and the
+/// manifest first, give when written under `dir` and read as a config is
+/// read; none where the side holds no manifest.
+fn hooks_in(dir: &Path, layers: &[(String, String)]) -> Result<Vec<seat::RecordedHook>> {
+    let Some((manifest, _)) = layers.first() else {
+        return Ok(Vec::new());
+    };
+    for (label, text) in layers {
+        let file = dir.join(label);
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("making {}", parent.display()))?;
+        }
+        std::fs::write(&file, text).with_context(|| format!("writing {}", file.display()))?;
+    }
+    let cfg = Config::from_path(&dir.join(manifest))
+        .map_err(|_| anyhow::anyhow!("the manifest `{manifest}` of a commit does not read"))?;
+    Ok(seat::RecordedHook::of_user_place(&cfg.agent.hooks))
+}
+
+/// A line for each seat, and each role naming classes, whose guarded lists
+/// spell other lines in `now` than in `was`, a seat on one side only counted
+/// as spelling none.
+fn allowed(was: &[ComposedSeat], now: &[ComposedSeat]) -> Vec<Shown> {
+    let find =
+        |seats: &'_ [ComposedSeat], of: &SeatOf| seats.iter().find(|s| s.of() == of).cloned();
+    let mut ofs: Vec<&SeatOf> = Vec::new();
+    for s in was.iter().chain(now) {
+        if !ofs.contains(&s.of()) {
+            ofs.push(s.of());
+        }
+    }
+    ofs.into_iter()
+        .filter_map(|of| {
+            let differ = match (find(was, of), find(now, of)) {
+                (Some(w), Some(n)) => !w.allows_as(&n),
+                (Some(s), None) | (None, Some(s)) => !s.lists().is_empty(),
+                (None, None) => false,
+            };
+            let id = find(now, of).or_else(|| find(was, of))?.row_id();
+            differ.then(|| {
+                Shown::line()
+                    .id(&id)
+                    .word(Word::Items)
+                    .said(Said::OF_ITS_GUARDED_LISTS_CHANGED)
+            })
+        })
+        .collect()
 }
 
 /// One line a change from `old` to `new`: the key rows by their key, then the

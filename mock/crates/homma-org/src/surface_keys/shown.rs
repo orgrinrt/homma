@@ -119,6 +119,9 @@ impl Said {
     /// `put` handed a value of no type the row's form takes.
     pub const NO_VALUE_OF_ITS_TYPE: Self =
         Self("is given no value of a type its form takes, so nothing is written");
+    /// After a seat's id and the word for items: the lines its guarded lists
+    /// spell differ between two commits, none of them shown.
+    pub const OF_ITS_GUARDED_LISTS_CHANGED: Self = Self("of its guarded lists changed");
     /// Ahead of a row's old and new places.
     pub const PLACES: Self = Self("places");
     /// A line about a key the guard refuses, ahead of the key.
@@ -142,6 +145,8 @@ impl Said {
     /// After the count of the vendor's keys nothing names or covers.
     pub const UNNAMED_AND_UNCOVERED: Self =
         Self("keys of the list are named by no row and covered by no guarded entry");
+    /// The hook registrations of the user settings differ between two commits.
+    pub const USER_HOOK_REGISTRATIONS_CHANGED: Self = Self("user hook registrations changed");
     /// Ahead of a row's old and new value.
     pub const VALUE: Self = Self("value");
     /// A place a person writes.

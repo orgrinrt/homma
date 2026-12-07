@@ -34,7 +34,7 @@ pub(super) struct Record {
 /// row's own fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RecordedHook {
+pub(crate) struct RecordedHook {
     event:   String,
     matcher: String,
     run:     String,
@@ -46,7 +46,7 @@ pub(super) struct RecordedHook {
 
 impl RecordedHook {
     /// Every hook row of the user place `hooks` holds, in the record's form.
-    pub(super) fn of_user_place(hooks: &AgentHooks) -> Vec<Self> {
+    pub(crate) fn of_user_place(hooks: &AgentHooks) -> Vec<Self> {
         hooks
             .iter()
             .filter(|(_, row)| row.place() == HookPlace::User)

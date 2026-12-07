@@ -25,8 +25,8 @@ use crate::cmd::Outcome;
 
 mod record;
 
-pub(crate) use record::Recorded;
-use record::{Record, RecordedHook, RecordedOf, RecordedSeat};
+use record::{Record, RecordedOf, RecordedSeat};
+pub(crate) use record::{Recorded, RecordedHook};
 
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";
