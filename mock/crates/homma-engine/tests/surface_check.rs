@@ -164,3 +164,83 @@ fn a_key_a_row_names_found_in_the_shared_project_file_is_named_there() {
         "{lines:?}"
     );
 }
+
+/// `check` in a session holding `vars`: its exit code and its lines, no line
+/// carrying a sentinel.
+fn missed(root: &Path, vars: &[(&str, &str)], args: &[&str]) -> (Option<i32>, String) {
+    let mut all = vec!["check"];
+    all.extend(args);
+    let out = over_in(root, &all, vars);
+    let said = text(&out);
+    assert!(!said.contains("SENTINEL"), "{said}");
+    (out.status.code(), String::from_utf8(out.stdout).unwrap())
+}
+
+#[test]
+fn a_reported_miss_prints_its_line_and_passes() {
+    let d = written();
+    let (code, said) = missed(d.path(), &[("FIXTURE_TOKEN", "SENTINEL_secret")], &[]);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(said.lines().collect::<Vec<_>>(), [
+        "FIXTURE_REGION env_dialog missing"
+    ]);
+}
+
+#[test]
+fn a_stopping_miss_stops_the_start_with_one_line_naming_what_and_where() {
+    let d = written();
+    let (code, said) = missed(d.path(), &[("FIXTURE_REGION", "north")], &[]);
+    assert_eq!(code, Some(2), "{said}");
+    assert_eq!(said.lines().collect::<Vec<_>>(), [
+        "set FIXTURE_TOKEN in env_dialog"
+    ]);
+}
+
+#[test]
+fn a_secret_is_checked_by_its_name_alone_and_never_printed() {
+    let d = written();
+    for value in ["SENTINEL_secret", ""] {
+        let (code, said) = missed(
+            d.path(),
+            &[("FIXTURE_REGION", "north"), ("FIXTURE_TOKEN", value)],
+            &["--format", "json"],
+        );
+        assert_eq!(code, Some(0), "{said}");
+        assert_eq!(said.trim(), "[]");
+    }
+}
+
+#[test]
+fn every_miss_keeps_its_id_over_two_runs() {
+    let d = written();
+    let first = missed(d.path(), &[], &["--format", "json"]);
+    let second = missed(d.path(), &[], &["--format", "json"]);
+    assert_eq!(first.0, Some(2), "{}", first.1);
+    assert_eq!(first, second);
+    let lines: serde_json::Value = serde_json::from_str(&first.1).unwrap();
+    let lines = lines.as_array().unwrap();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for key in ["FIXTURE_REGION", "FIXTURE_TOKEN"] {
+        assert_eq!(
+            lines.iter().filter(|l| l.to_string().contains(key)).count(),
+            1,
+            "{key} once in {lines:?}"
+        );
+    }
+}
+
+#[test]
+fn a_produced_row_no_put_wrote_is_a_miss() {
+    let d = written();
+    support::seats::put(
+        d.path(),
+        "registry/produced.toml",
+        "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform = \
+         \"variable\"\nproduced = true\nmiss = \"report\"\n",
+    );
+    let (code, said) = missed(d.path(), &SESSION, &[]);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(said.lines().collect::<Vec<_>>(), [
+        "FIXTURE_THRESHOLD produced missing"
+    ]);
+}
