@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
 use homma_api::AbsPath;
-use homma_api::surface_keys::{Form, PlaceWriter, Reachable};
+use homma_api::surface_keys::{Form, PlaceWriter, Reachable, SharedSettings};
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::Rows;
@@ -184,7 +184,11 @@ pub(crate) fn register(cfg: &Config, rewritten: Vec<String>) -> Result<()> {
     let denied = agent::denied_for_aggregating(cfg, &clone)?;
     let writer = ClonePlaces::new(&clone, None, &denied)?;
     let wrappers = Wrappers::read(&writer.hooks()?);
-    writer.regen(wrappers.local(rewritten), &wrappers.shared())
+    writer.regen(
+        wrappers.local(rewritten),
+        SharedSettings,
+        &wrappers.shared(),
+    )
 }
 
 /// Whether the home's user settings were last written for another seat than

@@ -37,7 +37,10 @@ use homma_org::surface_keys::{
 };
 use serde_json::{Map, Value};
 
+use self::shared::SharedPlace;
 use crate::files::Lock;
+
+mod shared;
 
 /// The file of a write record, in the directory `homma` beside what it
 /// describes.
@@ -171,25 +174,6 @@ impl Place {
     }
 }
 
-/// The shared settings file of a clone, a type of its own with no record,
-/// which the writer only sweeps: it has no write.
-struct SharedPlace(Place);
-
-impl SharedPlace {
-    /// The sweep of the shared file, a run of the writer like any other: under
-    /// the lock on its directory, every registration of homma's `sweep` names
-    /// taken away, nothing set, every other key left as it was, and the file
-    /// replaced only where it differs.
-    fn sweep(&self, sweep: &SharedSweep) -> Result<()> {
-        let Self(at) = self;
-        let _held = at.lock()?;
-        let old = read(at.file.as_path())?;
-        let mut new = old.clone();
-        sweep.apply(&mut new);
-        at.replace(&old, new)
-    }
-}
-
 /// The writer of the two places the generator reaches, and of the shared
 /// settings file of the clone for its sweep.
 pub(crate) struct Writer {
@@ -212,7 +196,7 @@ impl ClonePlaces {
         let claude = clone.join(".claude");
         Ok(Self {
             project: Place::new(&claude, "settings.local.json", git, denied)?,
-            shared:  SharedPlace(Place::new(&claude, "settings.json", None, denied)?),
+            shared:  SharedPlace::new(&claude, denied)?,
         })
     }
 
@@ -225,15 +209,20 @@ impl ClonePlaces {
     }
 
     /// The regen's two runs of the writer: the local file given `local` and
-    /// the shared file swept by `sweep`, each under the lock for itself alone.
-    /// Both files are read first, so one that does not parse leaves both as
-    /// they were, and the local file is written first, so a failure between
-    /// the two leaves a registration twice rather than nowhere.
-    pub(crate) fn regen(&self, local: PlaceGiven, sweep: &SharedSweep) -> Result<()> {
+    /// the shared file `file` swept by `sweep`, each under the lock for itself
+    /// alone. Both files are read first, so one that does not parse leaves
+    /// both as they were, and the local file is written first, so a failure
+    /// between the two leaves a registration twice rather than nowhere.
+    pub(crate) fn regen(
+        &self,
+        local: PlaceGiven,
+        file: SharedSettings,
+        sweep: &SharedSweep,
+    ) -> Result<()> {
         read(self.project.file.as_path())?;
-        read(self.shared.0.file.as_path())?;
+        self.shared.held()?;
         self.project.write(local)?;
-        self.shared.sweep(sweep)
+        self.shared.sweep(file, sweep)
     }
 }
 
@@ -296,8 +285,8 @@ impl PlaceWriter for Writer {
         self.place(place).write(set)
     }
 
-    fn sweep(&self, _file: SharedSettings, sweep: SharedSweep) -> Result<()> {
-        self.clone.shared.sweep(&sweep)
+    fn sweep(&self, file: SharedSettings, sweep: SharedSweep) -> Result<()> {
+        self.clone.shared.sweep(file, &sweep)
     }
 }
 
