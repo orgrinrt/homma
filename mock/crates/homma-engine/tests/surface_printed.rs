@@ -128,7 +128,7 @@ fn verbs(root: &Path) -> Vec<String> {
 /// Every run of `verb` this test makes: each a list of its arguments.
 fn runs(verb: &str) -> Vec<Vec<&'static str>> {
     match verb {
-        "guarded" | "by-hand" | "write" => vec![vec![]],
+        "guarded" | "by-hand" | "write" | "check" => vec![vec![]],
         "show" => vec![vec![], vec!["model"], vec!["token"], vec!["servers"]],
         other => panic!("the test names no run of the verb `{other}`; add one"),
     }

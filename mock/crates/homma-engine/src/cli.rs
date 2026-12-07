@@ -844,6 +844,11 @@ pub enum SurfaceOp {
     /// guarded row and write nothing. With no seat bound, take away every key
     /// homma's last write set.
     Write {},
+    /// Compare every row with every place it lies in, and name each key whose
+    /// value at a place differs from what the bound seat gives it, each key
+    /// homma set that the seat no longer gives, and each place no session
+    /// reads.
+    Check {},
 }
 
 /// How the printer's lines are printed.

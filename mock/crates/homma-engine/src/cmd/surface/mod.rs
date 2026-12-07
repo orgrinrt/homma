@@ -18,6 +18,7 @@ use homma_org::surface_keys::{Guarded, KeyRow, Shown, SurfaceValue};
 use crate::cli::LineFormat;
 use crate::cmd::{Outcome, seat};
 
+mod check;
 mod place;
 #[cfg(test)]
 mod place_tests;
@@ -25,6 +26,7 @@ mod place_tests;
 mod record_tests;
 mod write;
 
+pub use check::check;
 pub use write::write;
 
 /// What a verb prints, gathered and printed once in the format asked for.

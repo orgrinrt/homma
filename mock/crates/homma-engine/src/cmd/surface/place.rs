@@ -158,6 +158,12 @@ impl Writer {
             .collect())
     }
 
+    /// The object the file of `place` holds now, an empty one where there is
+    /// no file, or its refusal by path, line and column.
+    pub(crate) fn held(&self, place: Reachable) -> Result<Map<String, Value>> {
+        read(self.place(place).file.as_path())
+    }
+
     const fn place(&self, place: Reachable) -> &Place {
         match place {
             Reachable::UserSettings => &self.user,
@@ -223,22 +229,25 @@ impl PlaceWriter for Writer {
 
 /// Whether `map` holds a key at `path`.
 fn held_at(map: &Map<String, Value>, path: &[String]) -> bool {
-    let Some((last, above)) = path.split_last() else {
-        return false;
-    };
+    value_at(map, path).is_some()
+}
+
+/// The value `map` holds at `path`, where it holds one.
+pub(super) fn value_at<'a>(map: &'a Map<String, Value>, path: &[String]) -> Option<&'a Value> {
+    let (last, above) = path.split_last()?;
     let mut at = map;
     for level in above {
         let Some(Value::Object(next)) = at.get(level) else {
-            return false;
+            return None;
         };
         at = next;
     }
-    at.contains_key(last)
+    at.get(last)
 }
 
 /// The object a settings file holds, an empty one where there is no file, or
 /// its refusal by path, line and column, never by the parser's message.
-fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
+pub(super) fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
@@ -265,7 +274,7 @@ fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
 
 /// A surface value as a settings file spells it: an item wrapped in an
 /// object of its `item_field` where the row names one.
-fn json(v: &SurfaceValue) -> Value {
+pub(super) fn json(v: &SurfaceValue) -> Value {
     match v {
         SurfaceValue::Text(t) => Value::String(t.clone()),
         SurfaceValue::Number(n) => Value::from(*n),

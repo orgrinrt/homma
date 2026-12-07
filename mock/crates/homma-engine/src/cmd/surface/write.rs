@@ -15,7 +15,8 @@ use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, HandlerValue, HookPlace};
 use homma_core::Config;
 use homma_core::release::git;
-use homma_org::surface_keys::layout;
+use homma_org::seats::Rows;
+use homma_org::surface_keys::{Layout, layout};
 
 use super::place::{Hooks, Owned, Writer};
 use super::{Printer, guard, rows};
@@ -39,50 +40,86 @@ pub(crate) fn writer(cfg: &Config) -> Result<Writer> {
     Writer::new(&config, &clone, &git, &denied)
 }
 
+/// What the bound seat gives the places the generator reaches: the rows, the
+/// binding record where a start wrote one, and the layout of the rows under
+/// the guard, none where no seat is bound.
+pub(crate) struct Given {
+    pub(crate) rows:   Rows,
+    pub(crate) record: Option<seat::Recorded>,
+    pub(crate) laid:   Option<Layout>,
+    root:              PathBuf,
+}
+
+impl Given {
+    /// What the seat bound at `cfg`'s clone gives, or nothing where the rows
+    /// or the guard refused, each refusal printed.
+    pub(crate) fn read(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Option<Self>> {
+        let Some(rows) = rows(cfg, manifest, out)? else {
+            return Ok(None);
+        };
+        // A session with no binding keeps nothing a seat gave: no value is
+        // given, and every key the records hold is taken away.
+        let record = seat::bound_record(&cfg.workspace.path)?;
+        let given = record
+            .as_ref()
+            .map(seat::Recorded::values)
+            .unwrap_or_default();
+        let laid = match layout(&guard(cfg), &rows, &given, &BTreeMap::new()) {
+            Ok(l) => record.is_some().then_some(l),
+            Err(refused) => {
+                for line in refused {
+                    out.line(line);
+                }
+                return Ok(None);
+            },
+        };
+        Ok(Some(Self {
+            rows,
+            record,
+            laid,
+            root: std::path::absolute(&cfg.workspace.path)?,
+        }))
+    }
+
+    /// The whole set the seat gives `place`.
+    pub(crate) fn owned(&self, cfg: &Config, place: Reachable) -> Owned {
+        let user = place == Reachable::UserSettings;
+        Owned {
+            laid:  self
+                .laid
+                .as_ref()
+                .map(|l| l.at(place).to_vec())
+                .unwrap_or_default(),
+            lists: self
+                .record
+                .as_ref()
+                .filter(|_| user)
+                .map(seat::Recorded::lists)
+                .unwrap_or_default(),
+            hooks: user.then(|| {
+                Hooks {
+                    given: if self.record.is_some() {
+                        user_hooks(cfg, &self.root)
+                    } else {
+                        Vec::new()
+                    },
+                    under: self.root.clone(),
+                }
+            }),
+            whole: true,
+        }
+    }
+}
+
 /// `homma surface write`.
 pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome> {
-    let Some(rows) = rows(cfg, manifest, out)? else {
+    let Some(given) = Given::read(cfg, manifest, out)? else {
         return Ok(Outcome::Exit(1));
     };
-    // A session with no binding keeps nothing a seat gave: no value is
-    // written, and every key the records hold is taken away.
-    let record = seat::bound_record(&cfg.workspace.path)?;
-    let given = record
-        .as_ref()
-        .map(seat::Recorded::values)
-        .unwrap_or_default();
-    let laid = match layout(&guard(cfg), &rows, &given, &BTreeMap::new()) {
-        Ok(l) => record.is_some().then_some(l),
-        Err(refused) => {
-            for line in refused {
-                out.line(line);
-            }
-            return Ok(Outcome::Exit(1));
-        },
-    };
     let writer = writer(cfg)?;
-    let root = std::path::absolute(&cfg.workspace.path)?;
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
-        let user = place == Reachable::UserSettings;
         writer
-            .write(place, Owned {
-                laid:  laid
-                    .as_ref()
-                    .map(|l| l.at(place).to_vec())
-                    .unwrap_or_default(),
-                lists: record
-                    .as_ref()
-                    .filter(|_| user)
-                    .map(seat::Recorded::lists)
-                    .unwrap_or_default(),
-                hooks: user.then(|| {
-                    Hooks {
-                        given: if record.is_some() { user_hooks(cfg, &root) } else { Vec::new() },
-                        under: root.clone(),
-                    }
-                }),
-                whole: true,
-            })
+            .write(place, given.owned(cfg, place))
             .with_context(|| format!("writing {}", place.as_str()))?;
     }
     Ok(Outcome::Ok)

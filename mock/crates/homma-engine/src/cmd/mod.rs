@@ -641,6 +641,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 } => surface::show(&cfg, &manifest, key.as_deref(), &mut out),
                 SurfaceOp::ByHand {} => surface::by_hand(&cfg, &manifest, &mut out),
                 SurfaceOp::Write {} => surface::write(&cfg, &manifest, &mut out),
+                SurfaceOp::Check {} => surface::check(&cfg, &manifest, &mut out),
             };
             out.print()?;
             outcome
