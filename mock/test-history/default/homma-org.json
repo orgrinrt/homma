@@ -19,8 +19,8 @@
       },
       "a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else": {
         "secs": 10.2,
-        "passed": false,
-        "passed_at": null
+        "passed": true,
+        "passed_at": "6b808e69c4686b389f0d219ce9898c747fc17fc5b6f64da2619fe048c5d1e418"
       },
       "a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrote": {
         "secs": 11.0,

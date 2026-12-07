@@ -102,7 +102,7 @@ impl Given {
         if seat::otherwise(cfg, manifest, &record)? {
             out.line(Shown::line().said(Said::ROWS_COMPOSE_OTHERWISE));
         }
-        let rows = record.rows()?;
+        let rows = record.rows(cfg)?;
         let root = std::path::absolute(&cfg.workspace.path)?;
         let hooks = user_registrations(&record.user_hooks()?, &root);
         // A produced value is kept as `put` wrote it into the user settings,

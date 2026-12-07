@@ -39,7 +39,7 @@ pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result
     }
     // The key rows as the start read them, so a produced row no start read
     // is put into no place.
-    let rows = record.rows()?;
+    let rows = record.rows(cfg)?;
     let Some(row) = rows.keys().values().find(|r| r.id().as_str() == id) else {
         out.line(Shown::line().said(Said::NO_ROW_THE_START_READ));
         return Ok(Outcome::Exit(1));

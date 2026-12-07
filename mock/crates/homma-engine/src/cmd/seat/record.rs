@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use homma_api::session::RoleName;
-use homma_api::{AgentHook, AgentHooks, HandlerValue, HookPlace};
+use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
+use homma_core::Config;
 use homma_org::seats::{ComposedSeat, Rows};
 use homma_org::surface_keys::{KeyRowForm, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
@@ -84,7 +85,11 @@ pub(crate) struct Recorded {
     /// key rows, is one an earlier build wrote, and is refused rather than
     /// read as a seat given none.
     hooks:               Vec<RecordedHook>,
-    keys:                Vec<KeyRowForm>,
+    /// The key rows are read by `homma-org`'s read of the record's file
+    /// alone, so no text of a caller's turns into a row; this read takes only
+    /// that the field is there.
+    #[serde(rename = "keys")]
+    _keys:               serde::de::IgnoredAny,
 }
 
 /// The composed seat as the record holds it.
@@ -152,10 +157,22 @@ impl Recorded {
             .collect()
     }
 
-    /// The surface key rows the bind read, each read back through the read of
-    /// a row, or the refusals of the read named with the record.
-    pub(crate) fn rows(&self) -> Result<Rows> {
-        Rows::recorded(&self.keys).map_err(|refused| {
+    /// The surface key rows the bind read, as `homma-org` reads them from the
+    /// binding record of the clone at `cfg`'s workspace root, each read back
+    /// through the read of a row, or the refusals of the read named with the
+    /// record.
+    pub(crate) fn rows(&self, cfg: &Config) -> Result<Rows> {
+        let path = super::record_path(&cfg.workspace.path)?;
+        let dir =
+            AbsPath::new(std::path::absolute(path.parent().ok_or_else(|| {
+                anyhow::anyhow!("{} has no directory", path.display())
+            })?)?)?;
+        let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
+        let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
+        let root = Root::new(&dir, denied.permitting(&dir))?;
+        let file = root.contain(&AbsPath::new(std::path::absolute(&path)?)?)?;
+        let forms = KeyRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
+        Rows::recorded(&forms).map_err(|refused| {
             let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
             anyhow::anyhow!(
                 "the binding record holds a surface key row that does not read; a new start \

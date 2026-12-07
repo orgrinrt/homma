@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use homma_api::ContainedPath;
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 use mockspace_registry::{RowRef, Unresolved, Value};
 use serde::{Deserialize, Serialize};
@@ -39,17 +40,44 @@ impl Fields for BTreeMap<String, Value<Unresolved>> {
 /// A `surface_key` row in its row form, as the binding record holds it: its
 /// id, its file and line, and its fields as a row writes them. It is made from
 /// a row the read gave and read back through the same read, so whatever it
-/// holds reaches a place only as a row read passes it.
+/// holds reaches a place only as a row read passes it. It is written by
+/// `Serialize`, and only [`KeyRowForm::recorded_in`], a read of the binding
+/// record's file under a contained root, reads one: it has no `Deserialize`
+/// of its own, no `Default` and no `From` of anything.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct KeyRowForm(RowForm);
+
+/// The fields of a row form, read only by this module.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct KeyRowForm {
+struct RowForm {
     id:     String,
     file:   String,
     line:   u32,
     fields: toml::Table,
 }
 
+/// What the binding record holds that the read of its key rows takes: the key
+/// rows the start read, a field the record always carries; every other field
+/// is the engine's.
+#[derive(Deserialize)]
+struct Held {
+    keys: Vec<RowForm>,
+}
+
 impl KeyRowForm {
+    /// The key rows the binding record at `file` holds, in their row form;
+    /// none where there is no record; or its refusal by path, line and
+    /// column, never by the reader's message, a record that holds no field of
+    /// key rows among them.
+    pub fn recorded_in(file: &ContainedPath) -> Result<Vec<Self>, String> {
+        let held: Option<Held> = super::committed::toml_at(file, "the binding record")?;
+        Ok(held
+            .map(|h| h.keys.into_iter().map(Self).collect())
+            .unwrap_or_default())
+    }
+
     /// The row form of `row`.
     pub fn of(row: &KeyRow) -> Self {
         let words =
@@ -117,26 +145,27 @@ impl KeyRowForm {
         if row.own() {
             fields.insert("own".into(), true.into());
         }
-        Self {
+        Self(RowForm {
             id: row.id().as_str().to_string(),
             file: row.place().file().to_string(),
             line: row.place().line(),
             fields,
-        }
+        })
     }
 
     /// The row this form holds, read as the registry's row is read, or each
     /// refusal of it.
     pub fn read(&self) -> Result<KeyRow, Vec<Refusal>> {
-        let fields: BTreeMap<String, Value<Unresolved>> = self
+        let Self(form) = self;
+        let fields: BTreeMap<String, Value<Unresolved>> = form
             .fields
             .iter()
             .filter_map(|(name, v)| Some((name.clone(), value_of(v)?)))
             .collect();
         key_row(
             &fields,
-            RowId::read(self.id.clone()),
-            RowPlace::read(self.file.clone(), self.line),
+            RowId::read(form.id.clone()),
+            RowPlace::read(form.file.clone(), form.line),
         )
     }
 }

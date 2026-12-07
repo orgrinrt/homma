@@ -13,10 +13,15 @@ note: if you're trying to build a new `WriteRecord`, consider using `WriteRecord
 error[E0624]: method `holding` is private
   --> tests/compile_fail/levels/a_key_s_levels_taken_from_a_text_held_by_a_write_record_made_or_widened_by_hand.rs:18:21
    |
-18 |     let held = read.holding(
-   |                     ^^^^^^^ private method
+18 |       let held = read.holding(
+   |                       ^^^^^^^ private method
    |
   ::: src/surface_keys/record.rs
    |
-   |     fn holding(&self, keys: BTreeSet<Vec<String>>, registrations: BTreeSet<Registration>) -> Self {
-   |     --------------------------------------------------------------------------------------------- private method defined here
+   | /     fn holding(
+   | |         &self,
+   | |         keys: BTreeSet<Vec<String>>,
+   | |         registrations: BTreeSet<Registration>,
+   | |         by: Option<&WrittenBy>,
+   | |     ) -> Self {
+   | |_____________- private method defined here

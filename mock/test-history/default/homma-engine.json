@@ -15,18 +15,25 @@
     }
   },
   "tests": {
+    "homma-engine::seat": {
+      "every_combination_of_the_key_the_variable_and_the_option_bound_twice_gives_equal_records": {
+        "secs": 8.8,
+        "passed": true,
+        "passed_at": "8c579274b2f45f254a0d321e2ba69e7cd94679dda110fee7ece44295770d9965"
+      }
+    },
     "homma-engine::surface_changes_allowed": {
       "every_field_of_a_user_hook_row_changed_alone_is_listed_and_refused_without_the_list": {
         "secs": 12.0,
         "passed": true,
-        "passed_at": "b3552ab38b7d3be4b38be8723ceaa10e5abe5d91a08bd84abbac7aaf0e5d63a1"
+        "passed_at": "74a9c4549a9673b00efaed71a922906789b623249c7664a17dd4e52dc50866de"
       }
     },
     "homma-engine::surface_check": {
       "each_key_changed_or_taken_out_at_each_place_is_named_there_and_nothing_else": {
         "secs": 7.7,
         "passed": true,
-        "passed_at": "6592afe699299d946833168ace74504a659367a32683dce74d70e384fd965d93"
+        "passed_at": "a3752ce994fcd631c2f316f8cdd5e15096f1ec6b67b3ad8658e656dc78867799"
       }
     }
   },
