@@ -370,11 +370,15 @@ impl WriteRecord {
     /// the run read it: a whole set takes away every key and registration
     /// the record holds that it no longer gives and records what it gives; a
     /// `put` takes nothing away and records what it sets beside what the
-    /// record held. A whole write of the user settings names its clone and
-    /// its seat in the home's record in the same run, under the same lock.
+    /// record held. The key of a produced row the set keeps is recorded where
+    /// the record held it, a `put` having set it, and is neither recorded nor
+    /// taken away where it did not. A whole write of the user settings names
+    /// its clone and its seat in the home's record in the same run, under the
+    /// same lock.
     pub fn update(&self, set: &PlaceGiven) -> Update {
-        let keys = set.keys();
         let held = self.held();
+        let kept: BTreeSet<Held> = set.kept().intersection(&held).cloned().collect();
+        let keys: BTreeSet<Held> = set.keys().union(&kept).cloned().collect();
         let registrations = set.hooks().map(registrations_of).unwrap_or_default();
         let widened = self.holding(
             held.union(&keys).cloned().collect(),
@@ -406,7 +410,7 @@ impl WriteRecord {
     /// gives them: each is taken away by the next write, and is `stale` until
     /// then.
     pub fn stale(&self, set: &PlaceGiven, held: impl Fn(&[String]) -> bool) -> Vec<KeyLevels> {
-        let given = set.keys();
+        let given: BTreeSet<Held> = set.keys().union(&set.kept()).cloned().collect();
         self.held()
             .iter()
             .filter(|k| !given.contains(*k) && held(&k.path()))

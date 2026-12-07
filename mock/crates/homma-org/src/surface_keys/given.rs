@@ -201,10 +201,7 @@ impl PlaceGiven {
         self.hooks.as_deref()
     }
 
-    /// The keys the set gives the place, each by its path in the place's
-    /// file: every key it sets, a value or a list, and the key of every
-    /// produced row no value was handed for, which the run leaves as the file
-    /// holds it, so a whole write does not take away what a `put` wrote.
+    /// The keys the set sets at the place, a value or a list.
     pub(crate) fn keys(&self) -> BTreeSet<Held> {
         self.laid
             .iter()
@@ -215,8 +212,15 @@ impl PlaceGiven {
                     .iter()
                     .map(|l| Held::Setting(l.key().path().as_slice().to_vec())),
             )
-            .chain(self.kept.iter().cloned())
             .collect()
+    }
+
+    /// The key of every produced row no value was handed for: the set still
+    /// gives it and sets nothing there, so the run leaves it as the file
+    /// holds it, a whole write taking away no key of it a `put` set and
+    /// recording none of it that no write of homma's set.
+    pub(crate) fn kept(&self) -> BTreeSet<Held> {
+        self.kept.iter().cloned().collect()
     }
 
     /// Whether the set is every key the rows give the place, as a write of
