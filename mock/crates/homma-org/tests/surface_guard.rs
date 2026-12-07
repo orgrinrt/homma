@@ -175,3 +175,47 @@ fn a_row_the_guard_passes_is_given_to_the_writer_with_its_levels() {
     let writable = Guarded::shipped().pass(key).expect("passed");
     assert_eq!(writable.levels().as_slice(), levels.as_slice());
 }
+
+/// `levels` under the `env` of a settings file.
+fn in_env(levels: &[String]) -> Vec<String> {
+    let mut at = vec!["env".to_string()];
+    at.extend(levels.iter().cloned());
+    at
+}
+
+#[test]
+fn a_setting_under_env_naming_a_guarded_variable_is_refused() {
+    let guarded = Guarded::shipped();
+    let (_, _, variables) = data();
+    let env = vec!["env".to_string()];
+    for v in &variables {
+        let at = in_env(&[v.clone()]);
+        refused_under(guarded, "setting", &at, &env);
+        let mut deeper = at.clone();
+        deeper.push("deeper".into());
+        refused_under(guarded, "setting", &deeper, &env);
+    }
+    refused_under(guarded, "setting", &env, &env);
+}
+
+#[test]
+fn a_setting_under_env_beside_a_variable_row_of_that_name_is_refused() {
+    let d = tempfile::tempdir().unwrap();
+    put(
+        d.path(),
+        "registry/keys.toml",
+        "[[surface_key]]\nid = \"own\"\nkey = [\"MY_OWN\"]\nform = \"variable\"\ntext = \
+         \"a\"\n\n[[surface_key]]\nid = \"probe\"\nkey = [\"env\", \"MY_OWN\"]\nform = \
+         \"setting\"\ntext = \"b\"\n",
+    );
+    let rows = seats::load(&Content::new(d.path(), Vec::new())).unwrap();
+    let got: Vec<String> = refused_by(Guarded::shipped(), &rows)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(got, [
+        "refused env.MY_OWN (registry/keys.toml:7): it lies under env; an allow line for a verb \
+          or a change blessed by hand writes there, a surface row does not"
+    ]);
+    assert!(Guarded::shipped().pass(&rows.keys()["own"]).is_ok());
+}
