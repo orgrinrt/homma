@@ -132,11 +132,7 @@ impl Place {
             }
         }
         for list in set.lists() {
-            set_at(
-                &mut new,
-                list.key().levels().as_slice(),
-                list.items().clone(),
-            );
+            set_at(&mut new, list.key().path().as_slice(), list.items().clone());
         }
         if let Some(given) = set.hooks() {
             let held = if set.whole() { record.registrations().clone() } else { BTreeSet::new() };
@@ -214,7 +210,7 @@ fn given(set: &PlaceGiven) -> BTreeSet<Vec<String>> {
         .chain(
             set.lists()
                 .iter()
-                .map(|l| l.key().levels().as_slice().to_vec()),
+                .map(|l| l.key().path().as_slice().to_vec()),
         )
         .collect()
 }

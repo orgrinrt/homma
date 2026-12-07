@@ -92,6 +92,13 @@ impl Said {
     pub const ITEMS_CHANGED: Self = Self("items changed");
     /// Ahead of the guarded entry a refused key lies under.
     pub const IT_LIES_UNDER: Self = Self("it lies under");
+    /// After the count of the guarded list keys read back from the binding
+    /// record that lie under no setting entry: none of them is named, since
+    /// that read builds no key's levels.
+    pub const LIST_KEYS_OF_THE_RECORD_UNDER_NO_ENTRY: Self = Self(
+        "of the binding record's guarded list keys lie under no setting entry of the guard, so \
+         nothing is written: a new start writes the record again",
+    );
     /// A commit changing a row whose message lacks the list or the blessing.
     pub const MESSAGE_LACKS_THE_LIST: Self = Self(
         "the commit changes the rows listed, and its message does not carry each line of the list \

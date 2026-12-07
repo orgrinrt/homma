@@ -16,6 +16,7 @@ use std::path::Path;
 use homma_api::{AgentHook, ContainedPath, HandlerValue, HookPlace, Root};
 use serde::{Deserialize, Serialize};
 
+use super::committed::toml_at;
 use super::route::{Route, UserHook};
 use super::{KeyLevels, Writable};
 
@@ -117,10 +118,10 @@ pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Writ
     rows.iter()
         .filter(|(_, row)| row.place() == HookPlace::User)
         .map(|(event, row)| {
-            let command = row.command(root);
+            let registration = registration_of(event, row, root);
             let mut handler = serde_json::Map::new();
             handler.insert("type".into(), "command".into());
-            handler.insert("command".into(), command.clone().into());
+            handler.insert("command".into(), registration.command.clone().into());
             for (field, value) in row.handler() {
                 handler.insert(field.clone(), match value {
                     HandlerValue::Flag(b) => (*b).into(),
@@ -128,9 +129,8 @@ pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Writ
                     HandlerValue::Text(t) => t.clone().into(),
                 });
             }
-            let matcher = Some(row.matcher().to_string()).filter(|m| !m.is_empty());
             let mut group = serde_json::Map::new();
-            if let Some(m) = &matcher {
+            if let Some(m) = &registration.matcher {
                 group.insert("matcher".into(), m.clone().into());
             }
             group.insert(
@@ -138,15 +138,23 @@ pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Writ
                 serde_json::Value::Array(vec![serde_json::Value::Object(handler)]),
             );
             Writable::passed(Registered {
-                registration: Registration {
-                    event: event.clone(),
-                    matcher,
-                    command,
-                },
-                group:        serde_json::Value::Object(group),
+                registration,
+                group: serde_json::Value::Object(group),
             })
         })
         .collect()
+}
+
+/// The registration the hook row `row` of the user place on `event` gives:
+/// its event, the matcher where the row gives one and none where it gives
+/// none, and its command made absolute under the workspace root `root` with
+/// the row's arguments quoted after it.
+pub(crate) fn registration_of(event: &str, row: &AgentHook, root: &Path) -> Registration {
+    Registration {
+        event:   event.to_string(),
+        matcher: Some(row.matcher().to_string()).filter(|m| !m.is_empty()),
+        command: row.command(root),
+    }
 }
 
 /// The clone a write of the user settings ran in, by its directory, and the
@@ -200,25 +208,9 @@ impl WriteRecord {
     /// The record the file `file` holds, an empty one where there is none, or
     /// its refusal by path, line and column, never by the reader's message.
     pub fn read(file: &ContainedPath) -> Result<Self, String> {
-        let text = match std::fs::read_to_string(file.as_path()) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
-            Err(e) => return Err(format!("{file} does not read: {}", e.kind())),
-        };
-        toml::from_str(&text)
-            .map(|written| {
-                Self {
-                    written,
-                }
-            })
-            .map_err(|fault| {
-                match crate::seats::fault_in(&text, &fault) {
-                    Some((line, column)) => {
-                        format!("the record {file}:{line}:{column} does not read")
-                    },
-                    None => format!("the record {file} does not read"),
-                }
-            })
+        Ok(Self {
+            written: toml_at(file, "the record")?.unwrap_or_default(),
+        })
     }
 
     /// Write the record to `file` under `root`, by the root's replacing

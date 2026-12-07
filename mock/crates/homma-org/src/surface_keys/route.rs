@@ -13,7 +13,7 @@
 //! is not handed where another's is taken. The routes are closed: no route of
 //! another crate's can be added.
 
-use super::{KeyLevels, Registered};
+use super::{KeyLevels, ListKey, Registered};
 
 mod sealed {
     /// Closes the routes to this crate's four.
@@ -23,7 +23,8 @@ mod sealed {
 /// A route by which a key reaches the place writer, and what a key of it
 /// holds.
 pub trait Route: sealed::Sealed {
-    /// What a key of the route holds: a key's levels, or a registration.
+    /// What a key of the route holds: a row's key's levels, a guarded list's
+    /// key's path, or a registration.
     type Key: Clone + std::fmt::Debug + PartialEq;
 }
 
@@ -54,7 +55,7 @@ impl Route for Row {
 }
 
 impl Route for List {
-    type Key = KeyLevels;
+    type Key = ListKey;
 }
 
 impl Route for UserHook {
@@ -95,8 +96,8 @@ impl Writable<Row> {
 }
 
 impl Writable<List> {
-    /// The key's levels.
-    pub const fn levels(&self) -> &KeyLevels {
+    /// The key's path in the user settings.
+    pub const fn path(&self) -> &ListKey {
         &self.key
     }
 }

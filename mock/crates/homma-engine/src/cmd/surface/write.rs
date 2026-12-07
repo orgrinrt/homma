@@ -130,9 +130,7 @@ impl Given {
         let lists = match guarded.lists(record.lists()) {
             Ok(l) => l,
             Err(refused) => {
-                for line in refused {
-                    out.refuse(line);
-                }
+                out.line(refused);
                 return Ok(None);
             },
         };

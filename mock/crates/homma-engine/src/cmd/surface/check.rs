@@ -182,7 +182,7 @@ fn guarded_drift(
         }
     };
     for list in owned.lists() {
-        let path = list.key().levels().as_slice();
+        let path = list.key().path().as_slice();
         match value_at(held, path) {
             None => drift(path, Word::Missing),
             Some(now) if !same_set(now, list.items()) => drift(path, Word::Differs),

@@ -4,18 +4,21 @@
 //--------------------------------------------------------------------------------------------------
 
 //! The names a printed line may carry: a key's levels, a row's place and a
-//! row's id. Only the read of a row makes them, so no text reaches a line
+//! row's id. Only the read of a row makes a row's place and id; a key's levels
+//! are made by every read of a key here, of a row's `key`, of a guarded entry,
+//! of a key of the vendor's list and of the write record, and by nothing else.
+//! Each read takes a file under a contained root, so no text reaches a line
 //! through them. None has a `Default`, a `Deserialize` or a `From` of a text.
 
 use std::fmt;
 
 /// A key's levels, one item a level of the path the host spells, or a
-/// variable's one name. Made only from a row's `key`.
+/// variable's one name. Made only by the reads of a key.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct KeyLevels(Vec<String>);
 
 impl KeyLevels {
-    /// The levels of a row's `key`, as the row read them.
+    /// The levels of a key, as one of the reads of a key read them.
     pub(crate) const fn read(levels: Vec<String>) -> Self {
         Self(levels)
     }

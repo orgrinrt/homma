@@ -10,7 +10,9 @@
 //! A guarded list's key reaches the set read back from the binding record,
 //! which holds the composed lists of the seat a start bound, and goes through
 //! the guard again as it is read: one that lies under no setting entry, a hand
-//! edit of the record, is refused by name and nothing is given.
+//! edit of the record, is refused and nothing is given. The refusal counts
+//! them and names none, since the read of the binding record builds no key's
+//! levels and every line goes through the printer.
 
 use std::collections::BTreeMap;
 
@@ -19,7 +21,20 @@ use serde::Deserialize;
 
 use super::registrations::WrapperSet;
 use super::route::{List, UserHook};
-use super::{Guarded, KeyLevels, Laid, Layout, ListShape, Writable};
+use super::{Guarded, Laid, Layout, ListShape, Said, Shown, Writable};
+
+/// A guarded list's key as the binding record holds it, past the guard: the
+/// path in the user settings its items are set at. It is no key's levels, and
+/// no line is built from it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListKey(Vec<String>);
+
+impl ListKey {
+    /// The path, outermost level first.
+    pub fn as_slice(&self) -> &[String] {
+        &self.0
+    }
+}
 
 /// One guarded key of the composed guarded lists as the binding record holds
 /// it, read back from the record and never made but by that read.
@@ -57,30 +72,24 @@ impl Guarded {
     /// items as a settings file spells them: an array of the items given; the
     /// `allow` and the `deny` beneath the key, each an array; or an object of
     /// each item and whether it is given. A guarded list's key passes where it
-    /// lies under a setting entry, and one that lies under none is refused by
-    /// name, a line each, and nothing is given.
-    pub fn lists(&self, recorded: &[RecordedList]) -> Result<Vec<ListGiven>, Vec<String>> {
-        let refused: Vec<String> = recorded
+    /// lies under a setting entry; where any lies under none, nothing is
+    /// given and one line counts them, naming none.
+    pub fn lists(&self, recorded: &[RecordedList]) -> Result<Vec<ListGiven>, Shown> {
+        let refused = recorded
             .iter()
             .filter(|l| !self.covers_setting(&l.key))
-            .map(|l| {
-                format!(
-                    "refused `{}` (the binding record): a guarded list's key lies under a setting \
-                     entry of the guard and this lies under none; a new start writes the record \
-                     again",
-                    l.key.join(".")
-                )
-            })
-            .collect();
-        if !refused.is_empty() {
-            return Err(refused);
+            .count();
+        if refused > 0 {
+            return Err(Shown::line()
+                .count(refused)
+                .said(Said::LIST_KEYS_OF_THE_RECORD_UNDER_NO_ENTRY));
         }
         let items = |m: &BTreeMap<String, Vec<String>>| {
             serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
         };
         let passed = |levels: Vec<String>, items: serde_json::Value| {
             ListGiven {
-                key: Writable::passed(KeyLevels::read(levels)),
+                key: Writable::passed(ListKey(levels)),
                 items,
             }
         };

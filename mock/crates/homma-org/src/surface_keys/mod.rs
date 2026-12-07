@@ -5,9 +5,10 @@
 
 //! The surface of a seat: the rows of `surface_key` and `surface_value` read
 //! into their types, the names a printed line is built from, the printer's
-//! line type, a key the guard passed for its route, and the set a place is
-//! given.
+//! line type, a key the guard passed for its route, the set a place is given,
+//! the vendor's list, and the three things `changes` alone takes.
 
+mod committed;
 mod given;
 mod guard;
 mod layout;
@@ -19,14 +20,17 @@ mod registrations;
 pub mod route;
 mod shown;
 mod value;
+mod vendor;
 
-pub use given::{ListGiven, PlaceGiven, RecordedList};
+pub use committed::{Blessing, ListLine, UserRegistration};
+pub use given::{ListGiven, ListKey, PlaceGiven, RecordedList};
 pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
 pub use layout::{Laid, Layout, Put, layout};
 pub use lists::{GuardedList, ListShape};
 pub use names::{KeyLevels, RowId, RowPlace};
 pub use read::KeyRowForm;
+use record::registration_of;
 pub use record::{
     Registered,
     Registration,
@@ -40,6 +44,7 @@ pub use registrations::{MANAGED_MARK, SharedSweep, WrapperSet, Wrappers, carries
 pub use route::Writable;
 pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};
+pub use vendor::VendorList;
 
 /// A `surface_key` row as the read gives it, past the checks that span its
 /// fields.
