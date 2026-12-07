@@ -205,6 +205,20 @@ fn by_hand_prints_every_place_a_person_writes_with_the_value_where_it_is_no_text
 }
 
 #[test]
+fn by_hand_lists_an_account_setting_that_names_nothing_in_by_hand() {
+    let d = content(None);
+    put(
+        d.path(),
+        "registry/keys.toml",
+        "[[surface_key]]\nid = \"theme\"\nkey = [\"theme\"]\nform = \"account\"\nflag = true\n",
+    );
+    let out = surface(d.path(), &["by-hand"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(said.lines().collect::<Vec<_>>(), ["theme account true"]);
+}
+
+#[test]
 fn a_registry_refusal_of_a_written_value_is_printed_by_its_kind_key_field_and_place() {
     let d = content(None);
     put(
