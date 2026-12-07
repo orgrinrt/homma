@@ -216,6 +216,56 @@ fn a_binding_record_holding_no_key_rows_field_is_refused_and_a_new_start_writes_
 }
 
 #[test]
+fn a_write_record_of_an_earlier_build_is_refused_by_its_path_line_and_column_and_nothing_is_written()
+ {
+    let d = present();
+    support::seats::put(
+        d.path(),
+        "registry/produced.toml",
+        "[[surface_key]]\nid = \"threshold\"\nkey = [\"FIXTURE_THRESHOLD\"]\nform = \
+         \"variable\"\nproduced = true\nmiss = \"report\"\n",
+    );
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-q", "-m", "a produced row"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    // The record as an earlier build wrote it: each key by its path.
+    let record = config(d.path()).join("homma/written.toml");
+    std::fs::write(
+        &record,
+        "keys = [[\"fixtureModel\"], [\"env\", \"FIXTURE_REGION\"]]\n",
+    )
+    .unwrap();
+    let places = [
+        config(d.path()).join("settings.json"),
+        d.path().join(".claude/settings.local.json"),
+        record.clone(),
+    ];
+    let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+    for out in [
+        over(d.path(), &["write"]),
+        support::surface::put_value(d.path(), "threshold", "4321"),
+        support::surface::over_in(d.path(), &["check"], &[
+            ("FIXTURE_REGION", "north"),
+            ("FIXTURE_TOKEN", "x"),
+        ]),
+    ] {
+        let said = text(&out);
+        assert_eq!(out.status.code(), Some(2), "{said}");
+        assert!(
+            said.contains(&format!("{}:1:1 does not read", record.display())),
+            "{said}"
+        );
+        let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        assert_eq!(after, before, "nothing is written: {said}");
+    }
+    // Removed by hand, the record is empty and every verb runs again.
+    std::fs::remove_file(&record).unwrap();
+    written(d.path());
+}
+
+#[test]
 fn a_list_key_read_back_from_the_binding_record_that_the_guard_refuses_reaches_no_place() {
     let d = present();
     written(d.path());
