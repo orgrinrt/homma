@@ -285,3 +285,24 @@ fn naming_a_seat_checks_that_seat_alone() {
     assert_eq!(only[0].of(), &SeatOf::Seat("coord".into()));
     assert!(seats::check(&rows, &ws(), &[]).is_err());
 }
+
+#[test]
+fn a_seat_or_a_role_whose_id_is_formed_or_any_is_refused_by_name_in_its_own_line() {
+    let row = |kind: &str, id: &str| {
+        format!("[[{kind}]]\nid = \"{id}\"\ndescription = \"A probe.\"\nclasses = [\"plain\"]\n\n")
+    };
+    for word in ["formed", "any"] {
+        for kind in ["seat", "role"] {
+            let begins = format!("{word}_too");
+            let rows = format!("{}{}", row(kind, word), row(kind, &begins));
+            let refused = checked(&rows).expect_err("refused");
+            assert_eq!(refused.len(), 1, "{kind} {word}: {refused:?}");
+            assert!(
+                refused[0].contains(&format!("`{word}`")),
+                "{kind} {word}: {refused:?}"
+            );
+            assert!(!refused[0].contains(&begins), "{kind} {word}: {refused:?}");
+            assert!(checked(&row(kind, &begins)).is_ok(), "{kind} {begins}");
+        }
+    }
+}
