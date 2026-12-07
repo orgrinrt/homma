@@ -12,43 +12,8 @@ mod support;
 
 use std::path::Path;
 
-use support::seats::{put, run_git, seat, text};
-use support::surface::{config, over};
-
-/// The fixture of `tests/fixtures/surface/`: the rows of its tables, its
-/// overlay and a present writer's literals, its hook rows of the user place,
-/// its guarded lists, and the classes and the seat of the role `builder`.
-const PRESENT: &[(&str, &str)] = &[
-    ("homma.toml", include_str!("fixtures/surface/homma.toml")),
-    (
-        "registry/tables.toml",
-        include_str!("fixtures/surface/registry/tables.toml"),
-    ),
-    (
-        "registry/overlay.toml",
-        include_str!("fixtures/surface/registry/overlay.toml"),
-    ),
-    (
-        "registry/literals.toml",
-        include_str!("fixtures/surface/registry/literals.toml"),
-    ),
-    (
-        "registry/values.toml",
-        include_str!("fixtures/surface/registry/values.toml"),
-    ),
-    (
-        "registry/classes.toml",
-        include_str!("fixtures/surface/registry/classes.toml"),
-    ),
-    (
-        "lists/base.json",
-        include_str!("fixtures/surface/lists/base.json"),
-    ),
-    (
-        "lists/building.json",
-        include_str!("fixtures/surface/lists/building.json"),
-    ),
-];
+use support::seats::text;
+use support::surface::{PRESENT, config, over, present, user};
 
 /// The user settings file the present chain wrote for the role `builder` on
 /// an empty home, its workspace root written as `{root}`.
@@ -68,29 +33,9 @@ const BY_CLASS: [(&[&str], &str); 4] = [
 const SETS: [&[&str]; 3] =
     [&["permissions", "allow"], &["permissions", "deny"], &["enabledMcpjsonServers"]];
 
-/// The fixture committed, with the role `builder` bound.
-fn present() -> tempfile::TempDir {
-    let d = tempfile::tempdir().unwrap();
-    for (rel, text) in PRESENT {
-        put(d.path(), rel, text);
-    }
-    run_git(d.path(), &["init", "-q"]);
-    run_git(d.path(), &["add", "."]);
-    run_git(d.path(), &["commit", "-q", "-m", "rows"]);
-    let out = seat(d.path(), None, &["bind"]);
-    assert!(out.status.success(), "{}", text(&out));
-    d
-}
-
 /// The chain's file for the fixture at `root`, parsed.
 fn chain(root: &Path) -> serde_json::Value {
     serde_json::from_str(&CHAIN.replace("{root}", &root.display().to_string())).unwrap()
-}
-
-/// The user settings a run over `root` wrote, parsed.
-fn user(root: &Path) -> serde_json::Value {
-    let path = config(root).join("settings.json");
-    serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap()
 }
 
 /// Every path at which `got` and `want` differ, each printed with no value: a
