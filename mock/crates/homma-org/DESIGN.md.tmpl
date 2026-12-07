@@ -443,11 +443,15 @@ file and line, and a set with any refusal gives no layout. The guarded lists
 `[surface] lists` names are read here too, each a JSON object of guarded keys and
 their items, a key of a list covered only by a setting entry, and a class's
 `lists` makes them a set family of the composition. The guard answers by route,
-a row's key, a list's key and a user hook registration each a writable key of
-its own route, and what a place is given is one set built here, by the layout,
-the guard and the read of a hook row alone, which the engine's place writer
-takes and nothing else; a key read back from the binding record goes through
-the guard again.
+a row's key, a list's key and a user hook registration each a writable key
+carrying its route in its type, and what a place is given is one set built
+here, by the layout, the guard, the read of a hook row and the regen's
+gathering of the members' registrations alone, which the engine's place writer
+takes and nothing else; a key or a registration read back from the binding
+record goes through the guard again. The write record is this crate's, read and
+written here: per place, each key a write set by its levels and each
+registration of the user settings by its event, its matcher and its command;
+the engine's place writer calls it.
 
 The layout of a write is a function from the rows to the keys each place is
 given, and it reads and writes nothing: for each row the places the generator
@@ -465,8 +469,14 @@ row's id as `RowId`. Only the read of a row here builds a `RowPlace` or a
 `RowId`, from the place the registry gives a row and from its `id`; a
 `KeyLevels` is built by every read of a key here, of a row's `key`, of a guarded
 entry, of a key of the vendor's list and of the write record, and by nothing
-else. `changes` alone takes a guarded list's line, a user hook registration and
-the blessing's words, each a type only the read of its committed source builds.
+else; each read takes a file under a contained root or a file read at a commit
+through homma's reader of git, never a text a caller hands it, and a
+`KeyLevels` taken from a text as a line of the vendor's list or of the record
+fails to compile beside the control its read gives. `changes` alone takes a
+guarded list's line, a user hook registration and the blessing's words, each a
+type of this crate's only the read of its committed source builds; one built
+from a text fails to compile beside its read, and that no other verb prints one
+is held by a test, since every verb is the engine's.
 None of `Shown`, `KeyLevels`, `RowPlace` and `RowId` has a `Default`, a
 `Deserialize` or a `From` of a text, which is the edge of what they guarantee: a
 `KeyLevels` made from a text fails with E0277 beside a control taking one from a

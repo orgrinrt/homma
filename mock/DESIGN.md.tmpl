@@ -390,8 +390,9 @@ session after its start answers from the record and from nothing else of the
 binding, and a verb that writes or checks a place for the bound seat lays the
 key rows and the hook rows the record holds, so a row committed after the start
 reaches no place before a new start. The key rows are held in their row form
-and read back through the read of a row. Where the rows now compose the seat otherwise, the verb still answers
-from the record and prints one line: the rows now compose this seat otherwise,
+and read back through the read of a row. Where the rows now compose the seat
+otherwise, the verb still answers from the record and prints one line: the rows
+now compose this seat otherwise,
 and a new start takes it. No commit stops a live session. A change of the key,
 the variable or a command's role after the start changes nothing until a new
 start. The binding is a function of the config, the variable, the option and the
@@ -452,19 +453,21 @@ variable git names as local to a repository, the list `git rev-parse
 among them, before each git it starts, so it reaches the repository its caller
 names and no other and never reads a hook's index file. Every other git homma
 starts, a write among them, a push, a tag moved, a blob written or an install,
-goes through the same reader; a test that starts git itself, and a reader built
-on a git library, start no git of homma's.
+goes through the same reader; a test that starts git itself starts no git of
+homma's. A read through a git library starts no git and is a read all the same:
+it opens the repository its caller names by its directory and reads no variable
+of git's, and the test of these reads holds it as it holds the reader.
 
 A session with no binding, one no start bound, has no seat. The rule corpus
 loads every role's cards for it; nothing is composed for it; `homma seat
 may-dispatch` refuses it every class with one line saying no seat is bound and a
 start binds one; and `homma surface write` and `homma surface put` are refused
-for it: each writes nothing to either place and neither record, so the settings
-stay as the last seat's write left them, and with no such write as whoever wrote
-them left them, and each prints one line, that no seat is bound, that nothing is
-written and how a start binds one, and exits 0, since a start with no role goes
-on as a session with no binding. The rows are still read and checked first, and
-a refusal of the rows is said and exits 1 as for any write.
+for it: each finds no binding record, reads no row, writes nothing to either
+place and neither record, so the settings stay as the last seat's write left
+them, and with no such write as whoever wrote them left them, and prints one
+line, that no seat is bound, that nothing is written and how a start binds one,
+and exits 0, since a start with no role goes on as a session with no binding
+and a row file differing from the head stops no such start.
 
 Decided, as a call, among keeping every deny line and taking away the rest,
 taking everything away, and refusing the write: a write with no seat bound is
@@ -688,10 +691,13 @@ Each law, and the test that holds it, over every member of its family:
   and each file of an ignored directory among them, is refused where it differs,
   and a file holding none on either side is not.
 - A session with no binding: `may-dispatch` refuses every class, and a write and
-  a `put` are refused with their one line and exit 0, leaving both places and
-  both records byte for byte as the last write left them.
+  a `put` are refused with their one line and exit 0 before any row is read, a
+  row file differing from the head, a guarded row and one that does not parse
+  among the rows passed over, leaving both places and both records byte for
+  byte as the last write left them.
 - A key row and a hook row of the user place committed after a start reach no
-  place by a later `write` and reach it after a new start.
+  place by a later `write`, and a produced row committed after it is refused by
+  `put`; each reaches its place after a new start.
 - A bind that finds no role exits 0 with its one line and leaves no record; each
   refusal of `bind` over a standing record leaves none, and `may-dispatch` then
   answers as for a session with no binding.
@@ -1836,7 +1842,7 @@ to `.claude/settings.local.json`, which the host reads per checkout and merges
 over `settings.json`, and its wrappers to `.claude/hooks/`, and a workspace
 tracks neither. Two clones with different members then write two different
 sets and neither can take the other's away. `settings.json` stays what every
-clone shares, written by hand, and the regen writes nothing into it: a
+clone shares, written by hand, and the regen sets nothing in it: a
 registration of its own that it finds there is one an earlier regen put in the
 shared file, and it is swept, whichever member it names and whether or not
 this clone holds it, while every other one is kept as it is. The sweep is a
@@ -1861,7 +1867,10 @@ registrations to it, and `homma surface` hands it the surface keys, so either
 verb writes the file under the place writer's lock and by its replacing write,
 and neither takes away what the other wrote. The regen's registrations are the
 clone's and not a seat's, so the regen writes them whether or not a seat is
-bound; only the write of a seat is refused for a session with no binding.
+bound; only the write of a seat is refused for a session with no binding. The
+regen leaves the record of the local file as it is: the record holds what a
+write of a seat set, and the regen's registrations are homma's by the line the
+file they name carries.
 
 The host runs every hook registered for an event, in parallel, and runs a
 handler named twice only once. So the dispatcher git needs, one program at an
@@ -1912,8 +1921,8 @@ workspace root, followed by the row's `args`, a list of text, each quoted for
 the shell, and the host's own fields of a handler the row gives under `handler`
 (`async`, `timeout`, `asyncRewake`, `rewakeSummary`) are carried onto it as
 they are. Its registration carries the row's matcher where the row gives one and
-none where it gives none, as the regen writes a registration of the project
-place, since the host reads no matcher as every call. `repos` narrows nothing
+none where it gives none, since the host reads no matcher as every call. `repos`
+narrows nothing
 there and is refused on such a row, as `args`
 and `handler` are on a row of the project. A hook that is a line of shell is a
 script of the content repository before it is a row, since a row runs a path.
@@ -1924,8 +1933,9 @@ repository it opens in, so it is a guarded change: a row of `place = "user"`
 added, taken out, or changed in its event, `run`, `args` or `handler`, in any
 layer, is listed by `homma surface changes` and refused without the blessing, as
 the section on the surface of a seat says. A registration of the user settings
-is homma's where the record of the user settings holds it, as every key a write
-of homma's set is; the place writer takes away a registration the record holds
+is homma's where the record of the user settings holds it, by its event, its
+matcher and its command, as a key a write of homma's set is held by its levels;
+the place writer takes away a registration the record holds
 that no row gives any more and leaves every other as it is, a person's whose
 command lies under the workspace root among them.
 
@@ -2158,8 +2168,10 @@ The routes by which a change could reach a seat by accident and with no commit
 are closed: a start composes only from the checked-out head and refuses a row or
 list file that differs from it; an untracked layer of the manifest carries no
 hook row of the user place, no `[surface] lists` and no declaration of homma's
-kinds; and a row committed after a start reaches no place before a new start.
-Said, and not closed: a session started again
+kinds. A row committed after a start is a change with a commit, listed and
+blessed there, and it reaches no place before a new start, since every verb
+lays the rows the binding record holds. Said, and not closed: a session started
+again
 under another role runs on that role's seat, which is steering; a session with
 no binding, started where no role is set or after a refused bind, runs on what
 the last seat's write left in its places, its allow lines, deny lines and user
@@ -2181,6 +2193,26 @@ a seat is gone at the next write, and a line the person, the host or another
 program put there is a drift at the start's check. The project's local settings
 are not written for permissions: what the person allowed at a clone stays there.
 
+The allow lines made for verbs are blessed once, as a rule, and each change they
+make is listed. A verb row of the configuration is a command a tool's descriptor
+defines, one `[[tool.commands]]` table of a `tools/<name>/tool.toml` the content
+repository tracks, read at the head a start composes from, as the section on
+the workspace's tools reads it. Its line is the command line by which homma runs
+that verb, `homma <tool> <verb>` for a promoted tool and `homma tools run <tool>
+<verb>` for any other, with any arguments after it, spelled as the host spells a
+command allowed with its arguments. The lines are a set family given alike to
+every seat, as what lies under every seat, so every seat gets a line for each
+verb row; the law takes away from them the items a class denies and writes those
+denied, so a deny wins. `changes` reads the verb rows at both commits, and a verb
+row added, taken out or renamed is listed by each line it adds or takes out for
+each seat, and refused without the list and the blessing's words, as every route
+of what a seat is allowed is. Nothing that is no verb row of the configuration
+gets a generated line: any other allow line comes from a guarded list, a change
+blessed by hand in its commit. Open, each a call: whether homma's own built-in
+verbs are verbs of the configuration, until then not generated; and whether a
+seat gets the lines of every verb or only of the tools its classes offer once
+that family lands, until then every verb.
+
 ### What is printable
 
 Every output of every surface verb and of `homma seat` goes through one printer,
@@ -2192,7 +2224,10 @@ The levels, the row's place and the row's id are types of their own. The row's
 place and id are built only by the read of a row; the levels by every read of a
 key homma makes, of a row, of a guarded entry, homma's list's and those
 `[surface] guarded` adds, of a key of the vendor's list, and of the write
-record, each a read of keys and never of a value. So no value reaches a line
+record, each a read of keys and never of a value. Each of these reads is
+`homma-org`'s, the write record's read and write among them, and each takes a
+file under a contained root or a file read at a commit through homma's reader
+of git, never a text a caller hands it. So no value reaches a line
 through them, and no constructor of the printer takes a text value or an item
 of a row's list. None of these types has a `Default`, a `Deserialize` or a
 `From` of a text, which is the edge of what they guarantee. The value types
@@ -2203,8 +2238,11 @@ of a text.
 message and so into the content repository's own history: a line of a guarded
 list, a user hook registration, and the words of `[surface] blessing`, each a
 type of its own that only the read of its committed source builds, a list file,
-a hook row of a tracked layer and the configuration's blessing, and none of them
-a value of a row. No other verb takes any of the three.
+a hook row of a tracked layer and the configuration's blessing, each read by
+`homma-org`, and none of them a value of a row. No other verb takes any of the
+three; every verb being the engine's, no type holds that, and a test does: every
+other verb over rows whose lists, hook rows and blessing carry sentinels prints
+none of them.
 
 `homma seat` prints through the same printer. Every seat, role or class a line of
 it names is the id of the row the name answers in the rows the verb reads, so a
@@ -2233,9 +2271,10 @@ names the drifts and the misses. `show` and `by-hand` print. A row is named by
 its id wherever a verb takes one. `put <id>` takes the value of a `produced` row
 on standard input as JSON of a type the row's form takes, text or an integer for
 a variable, and text, an integer, a flag or a list of text for a setting, and
-writes it, and refuses any other row, a type its form does not take and every
-guarded key. For a session with no binding `write` and `put` are refused, as the
-section on a seat and its classes says: nothing is written and each says so in
+writes it, and refuses any other row, a produced row the binding record does not
+hold among them, a type its form does not take and every guarded key. For a
+session with no binding `write` and `put` are refused, as the section on a
+seat and its classes says: nothing is written and each says so in
 one line. `changes
 <rev>..<rev>` lists the change of the rows and of what each seat is allowed
 between two commits of the content repository, and with no range between the
@@ -2258,8 +2297,8 @@ and by nothing else of homma's: `surface write` and `surface put` write both
 places through it, and `agent regen` writes its registrations into the local
 file through it, and the regen's sweep of the shared `.claude/settings.json`,
 which sets nothing there, is a run of it too. A run of it takes an exclusive
-lock, a file beside the place's file named `<file>.homma-lock`, so two writers
-wait and neither loses the other's keys; reads the file and
+lock on the place's directory, so two writers wait and neither loses the other's
+keys, and no file of homma's is left beside a place; reads the file and
 refuses one that is not a JSON object by name, leaving it as it is; sets every
 key the call owns and leaves every other key as it was, the host's own writes
 among them; and writes only where the result differs, by the replacing write of
@@ -2268,14 +2307,19 @@ reader sees one file or the other and never half. A second run on the same rows
 renames nothing. The user settings file lies outside the workspace root, so it is
 written under a root over the host's config directory, contained as the
 workspace's is. The writer takes only a key the guard passed for its route and
-only a place the generator reaches, each a type no other code builds. The guard
-answers by route: a row's key passes where it lies under no entry, a guarded
-list's key where it lies under a setting entry, and a user hook registration
-lies under `hooks`; each is a writable key of its route. What a run is handed
-is one set of `homma-org`'s, what a place is given, which only the layout, the
-guard and the read of a hook row build, and the writer takes that set and
-nothing else. A list key or a registration read back from the binding record
-goes through the guard again where the record is read, so a hand edit of the
+only a place the generator reaches or the shared file, each a type no other
+code builds; the shared file is a type of its own, which the writer only sweeps,
+and a person's place is still none it takes. The guard answers by route: a
+row's key passes where it lies under no entry, a guarded list's key where it
+lies under a setting entry, and a user hook registration lies under `hooks`;
+each is a writable key carrying its route in its type, so a key of one route is
+not handed where another's is taken. What a run is handed is one set of
+`homma-org`'s, what a place is given, which only the layout, the guard, the read
+of a hook row and the regen's gathering of the members' registrations build,
+the last for the local file and, setting nothing, for the shared file's sweep;
+the writer takes that set and nothing else. A list key or a registration read
+back from the binding record goes through the guard again where the record is
+read, so a hand edit of the
 record reaches the writer only as the guard passes it.
 
 The lock binds homma's writers only. Until the switch the setup script, the
@@ -2287,9 +2331,12 @@ written first and the project's local file second, each replaced whole and
 alone, so a crash between them leaves the first new and the second old, and a
 run again converges.
 
-The place writer records, per place, the keys its last write set, and a record
-lies beside what it describes: what was written to the user settings is
-recorded in the home, `homma/written.toml` under the host's config directory;
+The place writer records, per place, the keys its last write set, each by its
+levels, and the registrations of the user settings it set, each by its event,
+its matcher and its command; the record is `homma-org`'s, read and written
+there, and the writer calls it. A record lies beside what it describes: what
+was written to the user settings is recorded in the home, `homma/written.toml`
+under the host's config directory;
 what was written to a clone's local settings is recorded under that clone's
 common git directory. Neither is tracked. A write takes away every key the
 record holds that no row gives the seat now, a row removed, a class taken off, a
@@ -2307,7 +2354,9 @@ finds it at its next verb, which prints one line: the home's settings are now
 another seat's, written from another clone, and a new start here takes them
 back. Its next verb is every verb that answers for the bound seat and does not
 take the home back: `surface check`, `surface put`, `seat may-dispatch` and
-`rules`; `write` takes the home back and says nothing of it. A start with no
+`rules`; `put` writes the user settings and leaves the clone and the seat the
+home's record names as they are; `write` takes the home back and says nothing
+of it. A start with no
 binding writes nothing, so the home stays the last bound start's, and its record
 keeps the clone and the seat of that write.
 
@@ -2351,13 +2400,13 @@ row, a list or a user hook row without that list is refused with the list it
 owes. Where no blessing is configured every such commit is refused, naming the
 key to set.
 
-Each side is read as a start at that commit would read it, since a start
-composes from the checked-out head only: the manifest and the layers git tracks
-at that commit, its `[surface] lists` and list files, its guard and its hook
-rows, and the commit being made from the index it is made from. A layer git does
-not track is no side's; an entry it adds to `[surface] guarded` is the working
-tree's alone. With no range on a content repository's first commit, which has no
-head, the earlier side holds no row, no list and no hook row; only a head that
+Each side is read from that commit alone: its manifest and the layers git
+tracks at it, its `[surface] lists` and list files, its guard, its hook rows and
+its verb rows, and the commit being made from the index it is made from. A
+layer git does not track is in no commit and so is no side's, though a start
+reads it; an entry it adds to `[surface] guarded` is the working tree's alone.
+With no range on a content repository's first commit, which has no head, the
+earlier side holds no row, no list, no hook row and no verb row; only a head that
 is unborn is a first commit, and any other failure to read the head refuses,
 naming it. A message carries the list where every line of the list is a line of
 the message, and ends on the words where its last lines, once git's comment
@@ -2380,10 +2429,12 @@ filing a reported miss for later, once, is the start's, which files by that id
 and skips one it has filed.
 
 For a session with no binding nothing is composed, so `check` compares no place
-with a seat: it names no drift and no stale key, and a produced row is no miss,
-since no `put` writes for such a session. It still checks each by-hand place of
-the rows against the session's environment, which is the session's and not a
-seat's, with its miss rule, and lists the places it cannot check.
+with a seat: it names no drift of a seat and no stale key, and a produced row is
+no miss, since no `put` writes for such a session. It still checks what depends
+on the rows alone: each by-hand place of the rows against the session's
+environment, which is the session's and not a seat's, with its miss rule, and a
+row's key found in the shared project file, a drift of the row whatever the
+seat; and it lists the places it cannot check.
 
 A start also runs `homma surface unlisted` over the vendor's list, handing it
 the host's version with `--host`, so each key the vendor publishes that no row
@@ -2430,12 +2481,14 @@ Each runs over every member of its family, never a chosen few:
   force and exactly the keys the first's seat gave and its own does not are taken
   away; the first clone's next verb prints its line; a start there restores its
   own.
-- A write and a `put` with no binding are refused, one line and exit 0, and
-  leave both places, both records and the home's record byte for byte as the
-  last write left them, a seat's deny lines and user hook registrations among
-  them; a first write with no record writes nothing; `check` with no binding
-  names no drift, no stale key and no produced miss, and still names a by-hand
-  miss; the regen writes its registrations whatever the binding; a start on a
+- A write and a `put` with no binding are refused before any row is read, one
+  line and exit 0, and leave both places and both records, the home's among
+  them, byte for byte as the last write left them, a seat's deny lines and user
+  hook registrations among them; a first write with no record writes nothing;
+  `check` with no binding names no drift of a seat, no stale key and no produced
+  miss, and still names a by-hand miss and a row's key in the shared file; the
+  regen writes its registrations whatever the binding and leaves the local
+  record as it is; a start on a
   host newer than the guarded list's version says so once; an unlisted key is
   reported by its levels and refuses nothing; a surface value holding
   `produced` or `secret` is refused by name.
@@ -2447,14 +2500,23 @@ Each runs over every member of its family, never a chosen few:
 - `homma seat` names only ids rows answer: a sentinel name in an argument, a
   variable or a hand-edited record appears in no output; a guarded list's line,
   a user hook registration and the blessing's words built from a text do not
-  compile, beside the reads that build them.
-- The writer takes a key only as the guard gives it for its route, and the set
-  a place is given built by hand does not compile; a list key read back from a
-  record that the guard refuses reaches no place; the regen sweeps its own
-  registrations out of the shared file through the writer and sets nothing
-  there; a person's user registration the record does not hold is never taken
-  away; a setting under `env` and a list key named like a guarded variable are
-  refused.
+  compile, beside the reads that build them, and neither does a key's levels
+  built from a text; every other verb prints none of the three over rows that
+  carry sentinels in them.
+- The writer takes a key only as the guard gives it for its route, a key of one
+  route handed where another's is taken does not compile, and the set a place
+  is given built by hand does not compile; a list key or a registration read
+  back from a record that the guard refuses reaches no place; the regen sweeps
+  its own registrations out of the shared file through the writer and sets
+  nothing there; a regen and a write leave no file of homma's beside a place
+  and `git status` of the clone clean; a person's user registration the record
+  does not hold is never taken away; a setting under `env` and a list key named
+  like a guarded variable are refused.
+- The allow lines made for verbs: every seat gets a line for each verb row of
+  the tools' descriptors, spelled for a promoted tool and for any other; a line
+  a class denies is written denied; a verb row added, taken out or renamed is
+  listed by each line for each seat and refused without the list or the words;
+  no line is generated for anything that is no verb row.
 
 ## A nudge
 
