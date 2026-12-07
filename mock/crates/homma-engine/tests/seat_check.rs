@@ -53,7 +53,9 @@ fn check_prints_a_reference_no_row_answers() {
         None,
         &[],
     );
-    one_line(&out, &["`lost`", "`nowhere`"]);
+    // The name no row answers is not printed; the row and the field are.
+    one_line(&out, &["`lost`", "`seat`", "no row answers"]);
+    assert!(!text(&out).contains("nowhere"), "{}", text(&out));
 }
 
 #[test]
@@ -100,9 +102,11 @@ fn check_of_a_named_seat_composes_that_seat_alone() {
 #[test]
 fn check_of_a_name_no_seat_or_role_row_answers_is_refused_in_one_line() {
     let out = check_with("", None, &["coord", "cord"]);
+    // The name no row answers is not printed.
     one_line(&out, &[
-        "no seat row and no role row is `cord`",
+        "no seat row and no role row answers a name given",
         "`coord`",
         "`coordinator`",
     ]);
+    assert!(!text(&out).contains("`cord`"), "{}", text(&out));
 }

@@ -234,8 +234,10 @@ fn unanswered(content: &Content, registry: &Registry<Closed>) -> Vec<Refusal> {
             };
             for id in named {
                 if registry.row(target, id).is_none() {
+                    // The name no row answers is not printed: the row's kind,
+                    // key, file and field say where it lies.
                     refused.push(Refusal::new(format!(
-                        "the {kind} `{}` in {} names `{id}` in `{}`, and no {target} row is `{id}`",
+                        "the {kind} `{}` in {} names in `{}` a {target} no row answers",
                         row.id().key(),
                         relative(content, row.place().file()),
                         field.name,

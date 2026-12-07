@@ -183,8 +183,12 @@ fn the_variable_over_the_key_prints_both_and_takes_the_variable_s() {
     let out = seat(d.path(), Some("review"), &["bind"]);
     assert!(out.status.success(), "{}", text(&out));
     let said = text(&out);
+    // The variable is named by the key that names it: the printer holds no
+    // name of a variable.
     assert!(
-        said.contains(VAR) && said.contains("`review`") && said.contains("`coordinator`"),
+        said.contains("the variable `[session] role_var` names")
+            && said.contains("`review`")
+            && said.contains("`coordinator`"),
         "{said}"
     );
     assert!(record(d.path()).unwrap().contains("role = \"review\""));
@@ -265,8 +269,12 @@ fn a_role_no_row_answers_is_refused_naming_the_roles_there_are() {
     let out = seat(d.path(), None, &["bind", "--role", "nobody"]);
     assert!(!out.status.success());
     let said = text(&out);
+    // The role given is not printed, since no row answers it.
     assert!(
-        said.contains("`nobody`") && said.contains("`coordinator`") && said.contains("`review`"),
+        !said.contains("nobody")
+            && said.contains("the role given answers no row")
+            && said.contains("`coordinator`")
+            && said.contains("`review`"),
         "{said}"
     );
     assert!(record(d.path()).is_none());

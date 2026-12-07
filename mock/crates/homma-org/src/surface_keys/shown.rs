@@ -11,6 +11,8 @@
 
 use std::fmt;
 
+mod said_seat;
+
 use homma_api::surface_keys::{Form, KeyPlace};
 use serde::Serialize;
 
@@ -56,7 +58,8 @@ impl Word {
 }
 
 /// A fixed sentence of homma's own a line may carry. The set is closed: each
-/// is a constant here, and none is made from a text.
+/// is a constant here or, for the lines of `homma seat`, in this module's
+/// child, and none is made from a text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(transparent)]
 pub struct Said(&'static str);
@@ -203,12 +206,16 @@ pub struct Mark(&'static str);
 impl Mark {
     /// A closing parenthesis and a colon.
     pub const CLOSE_PAREN_COLON: Self = Self("):");
+    /// A colon.
+    pub const COLON: Self = Self(":");
     /// A comma.
     pub const COMMA: Self = Self(",");
     /// An opening parenthesis.
     pub const OPEN_PAREN: Self = Self("(");
     /// A semicolon.
     pub const SEMICOLON: Self = Self(";");
+    /// A backtick, on either side of a row's id.
+    pub const TICK: Self = Self("`");
 
     /// The mark as printed.
     pub const fn as_str(self) -> &'static str {

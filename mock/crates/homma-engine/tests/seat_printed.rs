@@ -141,7 +141,7 @@ fn a_hand_edited_record_reaches_a_line_only_as_the_ids_rows_answer() {
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     assert_eq!(
         clean(&out),
-        "a role no row answers, formed of `plain` and 1 that no row answers, may not dispatch \
+        "a role no row answers, formed of `plain` and 1 that no row answers may not dispatch \
          `plain`; it may dispatch nothing\n"
     );
 }

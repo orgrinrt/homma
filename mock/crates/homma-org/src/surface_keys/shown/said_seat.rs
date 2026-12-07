@@ -1,0 +1,127 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The fixed sentences of the lines of `homma seat`. A seat, a role, a class
+//! or a surface key reaches such a line only as the id of the row its name
+//! answers, between these.
+
+use homma_api::composition::Family;
+
+use super::Said;
+use crate::seats::AgentFacet;
+
+impl Said {
+    /// The name of the agent facet's family.
+    pub const AGENT_FACET: Self = Self(<AgentFacet as Family>::NAME);
+    /// Between two parts of a line.
+    pub const AND: Self = Self("and");
+    /// After the role `--role` names, where it is taken over both.
+    pub const AND_IT_IS_TAKEN_OVER_BOTH: Self = Self("and it is taken over both");
+    /// After a second answer at one key.
+    pub const AND_TAKING_EITHER_DECIDES_IN_SILENCE: Self =
+        Self("and taking either would decide which in silence");
+    /// Ahead of the roles there are, after the seats there are.
+    pub const AND_THE_ROLES: Self = Self("and the roles");
+    /// After the role `[session] role_var`'s variable names.
+    pub const AND_THE_ROLE_KEY_NAMES: Self = Self("and `[session] role` names");
+    /// Ahead of what a seat answers.
+    pub const ANSWERS: Self = Self("answers");
+    /// A class no row answers, in its place.
+    pub const A_CLASS_NO_ROW_ANSWERS: Self = Self("a class no row answers");
+    /// After a role's clash: a role answers nothing.
+    pub const A_ROLE_HAS_NO_ANSWERS: Self =
+        Self("a role has no answers, so a mix that needs one is a seat");
+    /// A role no row answers, in its place.
+    pub const A_ROLE_NO_ROW_ANSWERS: Self = Self("a role no row answers");
+    /// A seat no row answers, in its place.
+    pub const A_SEAT_NO_ROW_ANSWERS: Self = Self("a seat no row answers");
+    /// A surface key no row answers, in its place.
+    pub const A_SURFACE_KEY_NO_ROW_ANSWERS: Self = Self("a surface key no row answers");
+    /// Ahead of the role a bind took.
+    pub const BOUND: Self = Self("bound");
+    /// Ahead of where a seat's classes clash.
+    pub const CLASHES_AT: Self = Self("clashes at");
+    /// After a role whose classes compose no seat.
+    pub const COMPOSES_NO_SEAT: Self = Self("composes no seat");
+    /// Ahead of the classes a seat is formed of.
+    pub const FORMED_OF: Self = Self("formed of");
+    /// Ahead of where a role's classes clash.
+    pub const FORMS_A_SEAT_THAT_CLASHES_AT: Self = Self("forms a seat that clashes at");
+    /// Between a class and what it gives.
+    pub const GIVES: Self = Self("gives");
+    /// Ahead of the key a seat answers twice.
+    pub const GIVES_TWO_ANSWERS_AT: Self = Self("gives two answers at");
+    /// The field a seat answers the agent facet in.
+    pub const IN_AGENT: Self = Self("in `agent`");
+    /// After the class a seat's `agent` names that it does not hold.
+    pub const IN_AGENT_A_CLASS_IT_DOES_NOT_HOLD: Self =
+        Self("in `agent`, a class it does not hold");
+    /// After the class a seat's `agent` names that carries no facet.
+    pub const IN_AGENT_A_CLASS_WITH_NO_AGENT_FACET: Self =
+        Self("in `agent`, a class with no agent facet");
+    /// The field a seat answers a surface value in.
+    pub const IN_ANSWERS: Self = Self("in `answers`");
+    /// After a clash a seat's row answers.
+    pub const ITS_ROW_ANSWERS_IT: Self = Self("its row answers it");
+    /// Ahead of the classes a seat may dispatch.
+    pub const IT_MAY_DISPATCH: Self = Self("it may dispatch");
+    /// Between the class asked of and the seat it runs under.
+    pub const MAY_BE_DISPATCHED_AND_RUNS_UNDER: Self = Self("may be dispatched, and runs under");
+    /// Between a seat and a class it may not dispatch.
+    pub const MAY_NOT_DISPATCH: Self = Self("may not dispatch");
+    /// Ahead of what a seat names in a field.
+    pub const NAMES: Self = Self("names");
+    /// A list with no item.
+    pub const NONE: Self = Self("none");
+    /// A seat that may dispatch no class.
+    pub const NOTHING: Self = Self("nothing");
+    /// A start that finds no role binds no seat.
+    pub const NO_ROLE_IS_SET: Self = Self(
+        "no role is set, so no seat is bound: a start binds one where `[session] role`, the \
+         variable `[session] role_var` names, or `--role` gives a role",
+    );
+    /// `may-dispatch` for a session no start bound.
+    pub const NO_SEAT_IS_BOUND_SO_NO_CLASS_MAY_BE_DISPATCHED: Self = Self(
+        "no seat is bound, so no class may be dispatched: a start binds one with `homma seat bind`",
+    );
+    /// Ahead of the seats there are, where a name `check` is given answers no
+    /// seat row and no role row.
+    pub const NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN: Self =
+        Self("no seat row and no role row answers a name given; the seats there are");
+    /// After the agent facet's name.
+    pub const OF_THE_MAIN_THREAD: Self = Self("of the main thread");
+    /// After a count of names no row answers.
+    pub const THAT_NO_ROW_ANSWERS: Self = Self("that no row answers");
+    /// Ahead of the agent facet's name.
+    pub const THE: Self = Self("the");
+    /// Ahead of a class's id.
+    pub const THE_CLASS: Self = Self("the class");
+    /// Ahead of a role's id.
+    pub const THE_ROLE: Self = Self("the role");
+    /// Ahead of the roles there are, where the role a start takes answers no
+    /// role row.
+    pub const THE_ROLE_GIVEN_ANSWERS_NO_ROW: Self =
+        Self("the role given answers no row; the roles there are");
+    /// Ahead of the role `--role` names, where it differs from the variable's.
+    pub const THE_ROLE_OPTION_NAMES: Self = Self("`--role` names");
+    /// Ahead of the role `[session] role_var`'s variable names, where it
+    /// differs from the key's.
+    pub const THE_ROLE_VARIABLE_NAMES: Self = Self("the variable `[session] role_var` names");
+    /// Ahead of a seat's id.
+    pub const THE_SEAT: Self = Self("the seat");
+    /// Ahead of a surface key row's id.
+    pub const THE_SURFACE_KEY: Self = Self("the surface key");
+    /// The variable's role is taken over the key's.
+    pub const THE_VARIABLE_S_IS_TAKEN: Self = Self("the variable's is taken");
+    /// Ahead of the classes a bound seat is formed of.
+    pub const TO_A_SEAT_FORMED_OF: Self = Self("to a seat formed of");
+    /// After an answer where no classes clash.
+    pub const WHERE_ITS_CLASSES_DO_NOT_CLASH: Self =
+        Self("where its classes do not clash, an answer to nothing");
+    /// After an answer whose value no clashing class gives.
+    pub const WITH_A_VALUE_NONE_OF_ITS_CLASHING_CLASSES_GIVES: Self = Self(
+        "with a value none of its clashing classes gives, and an answer only chooses among them",
+    );
+}

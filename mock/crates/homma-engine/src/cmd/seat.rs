@@ -20,13 +20,15 @@ use homma_api::session::RoleName;
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::{self, ComposedSeat, Content, RoleTarget, Rows, SeatOf};
-use homma_org::surface_keys::KeyRowForm;
+use homma_org::surface_keys::{KeyRowForm, Said, Shown};
 
 use crate::cmd::Outcome;
 
+mod lines;
 mod record;
 
-use record::{Record, RecordedOf, RecordedSeat};
+use lines::Override;
+use record::{Record, RecordedSeat};
 pub(crate) use record::{Recorded, RecordedHook};
 
 /// Where the binding record lies under the common git directory.
@@ -183,9 +185,13 @@ fn digest(root: &Path, rows: &Rows, lists: &[String]) -> Result<String> {
 
 /// The role a start binds: `--role`, else the variable where it is set, else
 /// the key. A set and empty variable is refused, and so is one that is not
-/// valid unicode; a variable differing from the key is said, with which of the
-/// three is taken.
-fn role(cfg: &Config, key: Option<&str>, option: Option<&str>) -> Result<Option<String>, String> {
+/// valid unicode; a variable differing from the key is handed back with the
+/// role, for the line that says both once the rows are read.
+fn role(
+    cfg: &Config,
+    key: Option<&str>,
+    option: Option<&str>,
+) -> Result<Option<(String, Option<Override>)>, String> {
     let var = match &cfg.session.role_var {
         None => None,
         Some(name) => {
@@ -208,29 +214,20 @@ fn role(cfg: &Config, key: Option<&str>, option: Option<&str>) -> Result<Option<
         },
     };
     let differing = match (&var, key) {
-        (Some((name, v)), Some(k)) if v != k => Some((name, v, k)),
+        (Some((_, v)), Some(k)) if v != k => {
+            Some(Override {
+                var:    v.clone(),
+                key:    k.to_string(),
+                option: option.map(str::to_string),
+            })
+        },
         _ => None,
     };
-    if let Some((name, v, k)) = differing {
-        match option {
-            Some(o) => {
-                println!(
-                    "the variable `{name}` names the role `{v}` and `[session] role` names \
-                     `{k}`; `--role` names `{o}`, and it is taken over both"
-                );
-            },
-            None => {
-                println!(
-                    "the variable `{name}` names the role `{v}` and `[session] role` names \
-                     `{k}`; the variable's is taken"
-                );
-            },
-        }
-    }
     Ok(option
         .map(str::to_string)
         .or(var.map(|(_, v)| v))
-        .or(key.map(str::to_string)))
+        .or(key.map(str::to_string))
+        .map(|r| (r, differing)))
 }
 
 /// `homma seat bind`. A bind that is refused removes the record it would
@@ -277,15 +274,12 @@ fn bind_or_refuse(
     let files: Vec<String> = cfg.surface.lists.values().cloned().collect();
     let path = record_path(root)?;
     let key = cfg.session.role.as_ref().map(RoleName::as_str);
-    let role = match role(cfg, key, option) {
+    let (role, differing) = match role(cfg, key, option) {
         Ok(Some(r)) => r,
         Ok(None) => {
             // A session with no binding: nothing is refused.
             remove(&path)?;
-            println!(
-                "no role is set, so no seat is bound: a start binds one where `[session] \
-                 role`, the variable `[session] role_var` names, or `--role` gives a role"
-            );
+            println!("{}", Shown::line().said(Said::NO_ROLE_IS_SET));
             return Ok(Outcome::Ok);
         },
         Err(r) => return Ok(say(&[r])),
@@ -294,15 +288,16 @@ fn bind_or_refuse(
         Ok(rows) => rows,
         Err(refused) => return Ok(say(&refused)),
     };
+    // Said once the rows are read, so each role is named by the row it
+    // answers.
+    if let Some(o) = &differing {
+        println!("{}", lines::overridden(&rows, o));
+    }
     let Some(row) = RoleName::new(&role)
         .ok()
         .and_then(|r| rows.roles().get(r.as_str()))
     else {
-        let there: Vec<String> = rows.roles().keys().map(|k| format!("`{k}`")).collect();
-        return Ok(say(&[format!(
-            "no role row is `{role}`; the roles there are: {}",
-            if there.is_empty() { "none".to_string() } else { there.join(", ") }
-        )]));
+        return Ok(say(&[lines::no_role(&rows)]));
     };
     let composed = match of_role(&rows, ws, &row.id) {
         Ok(c) => c,
@@ -324,7 +319,7 @@ fn bind_or_refuse(
         keys:     rows.keys().values().map(KeyRowForm::of).collect(),
     };
     write(&path, &record)?;
-    println!("{}", bound(&record, &composed));
+    println!("{}", lines::bound(&rows, &record.role, &composed));
     Ok(Outcome::Ok)
 }
 
@@ -347,7 +342,7 @@ pub fn check(cfg: &Config, manifest: &Path, ws: &Workspace, names: &[String]) ->
 /// lines.
 fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<String>> {
     let Some(row) = rows.roles().get(role) else {
-        return Err(vec![format!("no role row is `{role}`")]);
+        return Err(vec![lines::no_role(rows).to_string()]);
     };
     let mut only = vec![row.id.clone()];
     let wanted = match &row.target {
@@ -362,7 +357,7 @@ fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<
             seats
                 .into_iter()
                 .find(|s| *s.of() == wanted)
-                .ok_or_else(|| vec![format!("the role `{role}` composes no seat")])
+                .ok_or_else(|| vec![lines::composes_no_seat(rows, role).to_string()])
         },
         Err(refused) => Err(refused.iter().map(ToString::to_string).collect()),
     }
@@ -402,21 +397,29 @@ pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
 /// holds it. The digest of the files is taken first: where it equals the
 /// record's, nothing is composed. Rows that do not load or do not compose
 /// are otherwise.
-fn composes_as_recorded(cfg: &Config, manifest: &Path, ws: &Workspace, record: &Recorded) -> bool {
+fn composes_as_recorded(
+    cfg: &Config,
+    rows: Option<&Rows>,
+    ws: &Workspace,
+    record: &Recorded,
+) -> bool {
     let lists: Vec<String> = cfg.surface.lists.values().cloned().collect();
-    let rows = source(cfg, manifest)
-        .ok()
-        .and_then(|src| seats::load(&src.content).ok());
     if rows
-        .as_ref()
         .and_then(|rows| digest(&cfg.workspace.path, rows, &lists).ok())
         .is_some_and(|now| now == record.digest)
     {
         return true;
     }
-    rows.and_then(|rows| of_role(&rows, ws, record.role.as_str()).ok())
+    rows.and_then(|rows| of_role(rows, ws, record.role.as_str()).ok())
         .and_then(|now| RecordedSeat::of_seat(&now).ok())
         .is_some_and(|now| now.same_as(&record.composed))
+}
+
+/// The rows as they now are, where they load.
+fn rows_now(cfg: &Config, manifest: &Path) -> Option<Rows> {
+    source(cfg, manifest)
+        .ok()
+        .and_then(|src| seats::load(&src.content).ok())
 }
 
 /// Whether a verb answering from `record` prints its one line: the digest of
@@ -428,36 +431,28 @@ fn composes_as_recorded(cfg: &Config, manifest: &Path, ws: &Workspace, record: &
 /// The manifest's catalogue does not read.
 pub(crate) fn otherwise(cfg: &Config, manifest: &Path, record: &Recorded) -> Result<bool> {
     let ws = crate::cmd::org::load(manifest)?;
-    Ok(!composes_as_recorded(cfg, manifest, &ws, record))
+    let rows = rows_now(cfg, manifest);
+    Ok(!composes_as_recorded(cfg, rows.as_ref(), &ws, record))
 }
 
 /// The line a verb answering from the record prints where the rows now
 /// compose its seat otherwise.
 pub(crate) const OTHERWISE: &str = homma_org::surface_keys::Said::ROWS_COMPOSE_OTHERWISE.as_str();
 
-/// The line a verb prints for a session no start bound.
-const UNBOUND: &str = "no seat is bound, so no class may be dispatched: a start binds one with \
-                       `homma seat bind`";
-
-/// How the record names the seat a session runs on.
-fn who(record: &Recorded) -> String {
-    match &record.composed.of {
-        RecordedOf::Seat(_) => format!("the seat `{}`", record.seat),
-        RecordedOf::Formed(role) => {
-            let classes: Vec<String> = record.classes.iter().map(|c| format!("`{c}`")).collect();
-            format!("the role `{role}`, formed of {}", classes.join(", "))
-        },
-    }
-}
-
-/// `homma seat may-dispatch <class>`: answered from the binding record alone.
+/// `homma seat may-dispatch <class>`: answered from the binding record alone,
+/// each seat, role and class named by the row it answers in the rows as they
+/// now are.
 pub fn may_dispatch(cfg: &Config, manifest: &Path, ws: &Workspace, class: &str) -> Result<Outcome> {
     let Some(record) = bound_record(&cfg.workspace.path)? else {
-        return Ok(say(&[UNBOUND]));
+        return Ok(say(&[
+            Shown::line().said(Said::NO_SEAT_IS_BOUND_SO_NO_CLASS_MAY_BE_DISPATCHED)
+        ]));
     };
-    if !composes_as_recorded(cfg, manifest, ws, &record) {
+    let rows = rows_now(cfg, manifest);
+    if !composes_as_recorded(cfg, rows.as_ref(), ws, &record) {
         println!("{OTHERWISE}");
     }
+    let rows = rows.unwrap_or_default();
     if crate::cmd::surface::home_moved(cfg)? {
         println!(
             "{}",
@@ -472,33 +467,10 @@ pub fn may_dispatch(cfg: &Config, manifest: &Path, ws: &Workspace, class: &str) 
         .map(String::as_str)
         .collect();
     if may.contains(&class) {
-        println!(
-            "`{class}` may be dispatched, and runs under {}",
-            who(&record)
-        );
+        println!("{}", lines::may(&rows, &record, class));
         return Ok(Outcome::Ok);
     }
-    let listed: Vec<String> = may.iter().map(|c| format!("`{c}`")).collect();
-    Ok(say(&[format!(
-        "{} may not dispatch `{class}`; it may dispatch {}",
-        who(&record),
-        if listed.is_empty() { "nothing".to_string() } else { listed.join(", ") }
-    )]))
-}
-
-/// The line a binding prints.
-fn bound(record: &Record, composed: &ComposedSeat) -> String {
-    match composed.of() {
-        SeatOf::Seat(s) => format!("bound the role `{}` to the seat `{s}`", record.role),
-        SeatOf::Formed(_) => {
-            let classes: Vec<String> = record.classes.iter().map(|c| format!("`{c}`")).collect();
-            format!(
-                "bound the role `{}` to a seat formed of {}",
-                record.role,
-                classes.join(", ")
-            )
-        },
-    }
+    Ok(say(&[lines::may_not(&rows, &record, class, &may)]))
 }
 
 fn remove(path: &Path) -> Result<()> {
