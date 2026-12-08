@@ -1,0 +1,50 @@
+5c37889 chore: lock src changelist 202612080232-bz94
+79fdb7e chore: record the test history of the full runs of core and engine
+4f0c42f chore: move the list of git's local variables to a file of its own
+4342cdb fix: say a stub's connection ends with each answer it gives
+c7b6ce9 test: hold a wire stub to the connection it leaves to the client
+76a415a fix: refuse a read of git when its list of local variables fails
+6383db0 test: hold a read of git to the list of variables it clears
+35be498 doc: write the source changelist of the round on local variables
+7716f2a chore: lock doc changelist 202612080232-bz94
+8202092 doc: open a round on git's local variables and the wire stub
+0e16d2c fix: read a marker comment on its own line and name a worktree index
+a4b9a5b chore: close design round 202612080010-pqk5
+d3d5af5 chore: lock src changelist 202612080010-pqk5
+5d2f746 chore: record the test history of the full run of the engine
+ed29532 doc: bring the source changelist in line with the common directory
+24fb2ea fix: name the main checkout's index in a linked worktree's search
+8a4d08d test: hold what a search says in a linked worktree of its indexes
+61839a4 fix: read a marker comment alone on the last line as the answer
+c458498 test: hold a comment on a line of its own as the marker's answer
+166e5d4 doc: add the source changelist of the marker and search round
+291b809 chore: lock doc changelist 202612080010-pqk5
+2022480 doc: say how a search in a linked worktree names the indexes
+088d685 doc: add the topics and doc changelist of a marker and search round
+2f1d8fc feat: refuse a settings write with no seat bound
+a7f46ba chore: close design round 202612070926-dnrq
+ea6488c chore: lock src changelist 202612070926-dnrq
+65426b3 doc: say the refusal test of the source changelist runs only off unix
+c9ebbf7 chore: record the test history of the full runs of the touched crates
+38c4862 doc: bring the source changelist in line with the kept keys and sweep
+8519832 test: hold what a write record of an earlier build meets
+957c809 test: show which configuration files the git library's open reads
+761d062 test: hold the regen's refusal of a wrapper over a file of somebody's
+5995cb8 refactor: hold the shared file's place in a module of its own
+4caa671 fix: read a host version part as a number only where it is digits
+a02a4d6 test: refuse a host version part carrying a sign as no number
+2130183 fix: record a kept produced key only where the record held it
+728a382 test: hold a person's key at a produced row no put wrote as theirs
+bf9d208 chore: record the test history of the full runs of the touched crates
+a35bdd2 doc: bring the source changelist in line with the source as it stands
+0b4a406 doc: say the git library's open reads no variable naming a config file
+2a5971a fix: compare the host's version number by number and refuse no version
+9657789 test: ask unlisted to read the host's version as numbers at its dots
+82a972a fix: hold each key in a write record by its levels and its form
+8dc90e4 test: ask that a stale variable whose row is gone is named by its name
+21a68a2 fix: refuse a lock off unix before a place's directory is made
+ef70457 test: ask that a lock off unix is refused before a place is made
+5233b00 fix: keep a produced key a write was handed no value for
+6bc8a53 test: ask that a write reads the user settings only under the lock
+8dbfccc test: hold that a write cut at its record leaves nothing unrecorded
+915c335 fix: build every writable key of every route through the guard
