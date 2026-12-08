@@ -4,6 +4,7 @@
 //! or taking the default beside it. A member's index is under its own git directory, asked where
 //! `[search]` says the members are, and where a question names it.
 
+use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
@@ -129,6 +130,7 @@ fn corpora(root: &Path, content: &str, search: &SearchConfig) -> Result<Vec<Plac
     let spec = format!(":(glob)**/{}", wanted.display());
     let listed = git(root, &["ls-files", "-z", "--", spec.as_str()])?;
     let mut out = Vec::new();
+    let main = OnceCell::new();
     for rel in listed.split('\0').filter(|s| !s.is_empty()) {
         let dir = Path::new(rel).parent().unwrap_or(Path::new(""));
         let name = if dir.as_os_str().is_empty() {
@@ -147,7 +149,19 @@ fn corpora(root: &Path, content: &str, search: &SearchConfig) -> Result<Vec<Plac
         let index = named.unwrap_or_else(|| search.corpus_index.as_path().to_path_buf());
         // The index is the config's own to place, inside the content repository and nowhere else.
         let place = match RelPath::new(dir.join(&index)) {
-            Ok(inside) => Place::at(name, root.join(inside.as_path())),
+            Ok(inside) => {
+                let here = root.join(inside.as_path());
+                if !here.exists() {
+                    notes.extend(
+                        main.get_or_init(|| main_checkout(root))
+                            .as_ref()
+                            .map(|m| (m, m.join(inside.as_path())))
+                            .filter(|(_, there)| there.exists())
+                            .map(|(m, there)| built_in_main(m, &there)),
+                    );
+                }
+                Place::at(name, here)
+            },
             Err(_) => {
                 Place {
                     shut: Some(format!(
@@ -168,6 +182,32 @@ fn corpora(root: &Path, content: &str, search: &SearchConfig) -> Result<Vec<Plac
         });
     }
     Ok(out)
+}
+
+/// The checkout the common git directory of `root` belongs to, which is `root` itself where it is
+/// the main checkout, or none where the repository has no main checkout, as a bare one has none.
+fn main_checkout(root: &Path) -> Option<PathBuf> {
+    let common = git(root, &[
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    ])
+    .ok()?;
+    let common = PathBuf::from(common.trim());
+    if common.file_name()? != ".git" {
+        return None;
+    }
+    common.parent().map(Path::to_path_buf)
+}
+
+/// The note a corpus not built in a linked worktree carries where the main checkout `main` holds
+/// its index at `there`.
+fn built_in_main(main: &Path, there: &Path) -> String {
+    format!(
+        "a linked worktree of {}: its index is built in that checkout, at {}, so ask there",
+        main.display(),
+        there.display()
+    )
 }
 
 /// The index a corpus config names for itself, `corpus.index`, where it names one, or why the
