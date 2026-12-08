@@ -90,6 +90,68 @@ fn the_marker_counts_only_on_the_last_line() {
 }
 
 #[test]
+fn a_comment_on_a_line_of_its_own_after_the_stopped_lines_is_the_answer() {
+    let stopped = "for d in a b; do\n  grep -r foo .\ndone";
+    let ws = Ws::new(GREP);
+    denied(&ws.shell(0, stopped));
+    assert_eq!(
+        ws.shell(10, &format!("{stopped}\n# searched-first why")),
+        None
+    );
+    assert_eq!(ws.logged("answered")[0]["reason"], "why");
+    // the colon after the marker and a trailing newline are taken as in the other shape
+    let ws = Ws::new(GREP);
+    denied(&ws.shell(0, stopped));
+    assert_eq!(
+        ws.shell(10, &format!("{stopped}\n# searched-first: why\n")),
+        None
+    );
+    assert_eq!(ws.logged("answered")[0]["reason"], "why");
+
+    // a comment line with a line after it is not the last line
+    let ws = Ws::new(GREP);
+    denied(&ws.shell(0, stopped));
+    denied(&ws.shell(10, &format!("{stopped}\n# searched-first why\necho done")));
+    assert!(ws.logged("answered").is_empty());
+    // a different command above it is no answer
+    denied(&ws.shell(20, "grep -r secret .\n# searched-first why"));
+    assert!(ws.logged("answered").is_empty());
+    // a word joined to the marker is no marker
+    denied(&ws.shell(30, &format!("{stopped}\n# searched-firstly why")));
+    assert!(ws.logged("answered").is_empty());
+    // a text that is only the comment line has no call above it, so it answers nothing
+    assert_eq!(ws.shell(40, "# searched-first why"), None);
+    assert!(ws.logged("answered").is_empty());
+    // and the stop stands after all of them
+    denied(&ws.shell(50, stopped));
+}
+
+#[test]
+fn a_marker_joined_to_a_call_no_row_takes_passes_as_any_call_and_answers_nothing() {
+    for joined in [
+        ": searched-first why; ls",
+        ": searched-first why & ls",
+        ": searched-first why | cat",
+        ": searched-first why > out",
+        ": searched-first why `ls`",
+        ": searched-first why\nls",
+    ] {
+        let ws = stopped();
+        // no row takes it, so the verb says nothing of it, as of any other call
+        assert_eq!(ws.shell(10, joined), None, "{joined:?}");
+        assert!(ws.logged("answered").is_empty(), "{joined:?}");
+        assert!(ws.logged("swapped").is_empty(), "{joined:?}");
+        assert!(!ws.root().join("out").exists(), "{joined:?}");
+        // the stop it was joined after still stands for the stopped call
+        denied(&ws.shell(20, "grep -r foo ."));
+    }
+    // the marker alone is the answer, which is the control
+    let ws = stopped();
+    swapped(&ws.shell(10, ": searched-first why"));
+    assert_eq!(ws.logged("answered").len(), 1);
+}
+
+#[test]
 fn a_session_answers_only_its_own_stop() {
     let ws = Ws::new(GREP);
     denied(&ws.shell_as("one", 0, "grep -r foo ."));

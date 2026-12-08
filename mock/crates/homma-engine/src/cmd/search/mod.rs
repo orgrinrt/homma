@@ -48,6 +48,8 @@ mod tests_fresh_edges;
 mod tests_named_members;
 #[cfg(test)]
 mod tests_presets;
+#[cfg(test)]
+mod tests_worktree;
 
 /// `homma search`: discover the indexes under `root`, ask them, print the answer. Fails as a
 /// reported failure when no index answered.
