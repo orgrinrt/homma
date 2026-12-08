@@ -66,9 +66,9 @@ whatever its name. A gate holds `test` where `test` stands in its predicate as a
 under a `not`: a name-value pair such as `feature = "test"` is not it, and an inner `cfg` gates
 what it sits in. The check refuses there the path of `set_var`, `remove_var` or
 `set_current_dir` of `std::env` and of `set_hook` or `take_hook` of `std::panic`, called or
-bound, however the file spells the path, through a name it gave the module by a `use` included;
-a call of one of those names bare, a function of the file's own that shares the name among
-them; and a `use` that brings one in, renamed, by a glob or by a group of any shape. It reads
+bound, however the file spells the path, a name a `use` gave the module among the spellings;
+a call of one of those names bare, which takes in a function of the file's own that shares
+the name; and a `use` that brings one in, renamed, by a glob or by a group of any shape. It reads
 the body of a macro definition and the arguments of a macro call by their tokens, and refuses
 the same there; the methods of an `OwnProcess` are none of these. A binary that holds one test
 is test code like the rest. The check never passes a tree it read nothing of: no crate to
