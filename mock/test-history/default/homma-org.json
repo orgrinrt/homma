@@ -17,13 +17,28 @@
         "passed": true,
         "passed_at": "050ac0d57dc060362068d387a8449919ae592b2654509e3998fc5c8f331c8c95"
       },
+      "a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else": {
+        "secs": 37.4,
+        "passed": true,
+        "passed_at": "050ac0d57dc060362068d387a8449919ae592b2654509e3998fc5c8f331c8c95"
+      },
       "a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrote": {
         "secs": 39.1,
         "passed": true,
         "passed_at": "050ac0d57dc060362068d387a8449919ae592b2654509e3998fc5c8f331c8c95"
       },
+      "a_writable_key_of_one_route_is_not_taken_where_another_route_s_is": {
+        "secs": 42.2,
+        "passed": true,
+        "passed_at": "050ac0d57dc060362068d387a8449919ae592b2654509e3998fc5c8f331c8c95"
+      },
       "the_set_a_place_is_given_is_built_only_by_the_reads_of_this_crate": {
         "secs": 12.6,
+        "passed": true,
+        "passed_at": "050ac0d57dc060362068d387a8449919ae592b2654509e3998fc5c8f331c8c95"
+      },
+      "what_changes_alone_takes_is_built_only_by_the_read_of_its_committed_source": {
+        "secs": 40.4,
         "passed": true,
         "passed_at": "050ac0d57dc060362068d387a8449919ae592b2654509e3998fc5c8f331c8c95"
       }

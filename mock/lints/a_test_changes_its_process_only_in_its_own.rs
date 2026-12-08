@@ -1085,4 +1085,206 @@ mod tests {
         assert!(found[0].message.contains("own_process"), "{found:?}");
         assert!(found[0].message.contains("rename"), "{found:?}");
     }
+
+    #[test]
+    fn a_spelling_of_a_path_is_read_by_its_identifiers() {
+        let cases: &[(&str, &[usize])] = &[
+            ("fn t() {\n    std::env::r#set_var(\"A\", \"1\");\n}\n", &[
+                2,
+            ]),
+            ("fn t() {\n    r#set_var(\"A\", \"1\");\n}\n", &[2]),
+            (
+                "fn t() {\n    std::env:: /* c */ set_var(\"A\", \"1\");\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    std::env::\n        // c\n        set_var(\"A\", \"1\");\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    assert!(std::env::r#set_var(\"A\", \"1\") == ());\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    assert!(std::env:: /* c */ set_var(\"A\", \"1\") == ());\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    assert!(r#set_var(\"A\", \"1\") == ());\n}\n",
+                &[2],
+            ),
+            // The controls: a read spelled the same way.
+            ("fn t() {\n    let _ = std::env::r#var(\"A\");\n}\n", &[]),
+            (
+                "fn t() {\n    let _ = std::env:: /* c */ var(\"A\");\n}\n",
+                &[],
+            ),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn an_alias_of_an_alias_and_one_from_another_file_are_followed() {
+        let user = "use crate::util::e;\nfn t() {\n    e::set_var(\"A\", \"1\");\n}\n";
+        let through = "use crate::util::g;\nfn t() {\n    g::remove_var(\"A\");\n}\n";
+        let read = "use crate::util::e;\nfn t() {\n    let _ = e::var(\"A\");\n}\n";
+        let chain = "use std::env as e;\nuse e as f;\nfn t() {\n    f::set_var(\"A\", \"1\");\n}\n";
+        let crates: &[(&str, &[(&str, &str)], &[&str])] = &[
+            ("an alias of an alias", &[("src/a_tests.rs", chain)], &[
+                "src/a_tests.rs:4",
+            ]),
+            (
+                "an alias given in another file",
+                &[("src/util.rs", "pub use std::env as e;\n"), ("src/a_tests.rs", user)],
+                &["src/a_tests.rs:3"],
+            ),
+            (
+                "an alias of an alias given in another file",
+                &[
+                    ("src/util.rs", "pub use std::env as e;\npub use e as g;\n"),
+                    ("src/a_tests.rs", through),
+                ],
+                &["src/a_tests.rs:3"],
+            ),
+            // The controls: a read through the alias, and a crate with no alias at all.
+            (
+                "a read through the alias",
+                &[("src/util.rs", "pub use std::env as e;\n"), ("src/a_tests.rs", read)],
+                &[],
+            ),
+            (
+                "a crate with no alias",
+                &[("src/util.rs", "pub mod e;\n"), ("src/a_tests.rs", user)],
+                &[],
+            ),
+        ];
+        let mut wrong = Vec::new();
+        for (what, files, want) in crates {
+            let files: Vec<(PathBuf, &str)> =
+                files.iter().map(|(p, t)| (PathBuf::from(p), *t)).collect();
+            let got: Vec<String> = crate_findings(&files)
+                .into_iter()
+                .map(|(p, l, _)| format!("{}:{l}", p.display()))
+                .collect();
+            if got != *want {
+                wrong.push(format!("{what}: found {got:?}, wanted {want:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_bare_call_is_read_with_a_turbofish_or_in_parentheses() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "fn t() {\n    set_var::<&str, &str>(\"A\", \"1\");\n}\n",
+                &[2],
+            ),
+            ("fn t() {\n    (set_var)(\"A\", \"1\");\n}\n", &[2]),
+            ("fn t() {\n    ((set_var))(\"A\", \"1\");\n}\n", &[2]),
+            (
+                "fn t() {\n    assert_eq!(set_var::<&str, &str>(\"A\", \"1\"), ());\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    assert_eq!((set_var)(\"A\", \"1\"), ());\n}\n",
+                &[2],
+            ),
+            // The controls: a method call with a turbofish, in code and in tokens.
+            (
+                "fn t() {\n    own.set_var::<&str, &str>(\"A\", \"1\");\n}\n",
+                &[],
+            ),
+            (
+                "fn t() {\n    assert_eq!(own.set_var::<&str, &str>(\"A\", \"1\"), ());\n}\n",
+                &[],
+            ),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_function_defined_in_a_macro_body_is_no_call() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "macro_rules! m {\n    () => {\n        fn set_var(_: &str) {}\n    };\n}\n",
+                &[],
+            ),
+            // The control: a call of it there.
+            (
+                "macro_rules! m {\n    () => {\n        set_var(\"A\")\n    };\n}\n",
+                &[3],
+            ),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn an_alias_declared_in_a_macro_body_is_followed() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "macro_rules! m {\n    () => {\n        use std::env as e;\n        unsafe { e::set_var(\"A\", \"1\") }\n    };\n}\n",
+                &[4],
+            ),
+            // The control: an alias of another module.
+            (
+                "macro_rules! m {\n    () => {\n        use std::path as e;\n        e::set_var(\"A\", \"1\")\n    };\n}\n",
+                &[],
+            ),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_syntax_error_holding_a_word_the_check_reads_is_a_finding() {
+        let broken = [
+            "fn t( {\n    set_var\n",
+            "fn t( {\n    remove_var\n",
+            "fn t( {\n    set_current_dir\n",
+            "fn t( {\n    set_hook\n",
+            "fn t( {\n    take_hook\n",
+            "fn t( {\n    env\n",
+            "fn t( {\n    panic\n",
+            "fn t( {\n    cfg\n",
+            "fn t( {\n    mod\n",
+            "fn t( {\n    use\n",
+        ];
+        let wrong: Vec<&str> = broken
+            .iter()
+            .copied()
+            .filter(|text| !scan(Path::new("src/bad.rs"), text, false).unread)
+            .collect();
+        assert!(wrong.is_empty(), "read as a whole: {wrong:#?}");
+    }
+
+    #[test]
+    fn a_syntax_error_of_the_borrow_of_raw_is_no_finding() {
+        // The shapes of the four files whose only fault is a variable named `raw` borrowed.
+        let valid = [
+            "fn t(raw: u8) {\n    let unread = find_unread(&raw, keys.read());\n}\n",
+            "fn t(raw: R) {\n    let work = match (raw.work, &raw.project) {\n        (Some(work), _) => work,\n        _ => 0,\n    };\n}\n",
+            "fn t(raw: &str) {\n    let expires = Day::parse(&raw);\n}\n",
+            "fn t(raw: &str) {\n    let err = stand_up(&ws(), &raw, \"pike\", &git).expect_err(\"x\");\n}\n",
+        ];
+        // Each is a real failure of the parser, so that the control is not vacuous.
+        let not_failing: Vec<&str> = valid
+            .iter()
+            .copied()
+            .filter(|text| {
+                let tree = mockspace::make_parser().parse(text, None).unwrap();
+                !tree.root_node().has_error()
+            })
+            .collect();
+        assert!(not_failing.is_empty(), "the parser reads: {not_failing:#?}");
+        let wrong: Vec<&str> = valid
+            .iter()
+            .copied()
+            .filter(|text| scan(Path::new("src/ok.rs"), text, false).unread)
+            .collect();
+        assert!(wrong.is_empty(), "read as unread: {wrong:#?}");
+    }
 }
