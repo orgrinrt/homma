@@ -66,13 +66,21 @@ whatever its name. A gate holds `test` where `test` stands in its predicate as a
 under a `not`: a name-value pair such as `feature = "test"` is not it, and an inner `cfg` gates
 what it sits in. The check refuses there the path of `set_var`, `remove_var` or
 `set_current_dir` of `std::env` and of `set_hook` or `take_hook` of `std::panic`, called or
-bound, however the file spells the path, a name a `use` gave the module among the spellings;
-a call of one of those names bare, which takes in a function of the file's own that shares
-the name; and a `use` that brings one in, renamed, by a glob or by a group of any shape. It reads
+bound, however it is spelled: a raw identifier and a comment inside the path are read as the
+name and the path they spell, and so is a path through a name that a `use` of any file of the
+crate gave the module, or gave to such a name in turn; a call of one of those names bare, with
+a turbofish or in parentheses, which takes in a function of the file's own that shares the
+name; and a `use` that brings one in, renamed, by a glob or by a group of any shape. It reads
 the body of a macro definition and the arguments of a macro call by their tokens, and refuses
-the same there; the methods of an `OwnProcess` are none of these. A binary that holds one test
-is test code like the rest. The check never passes a tree it read nothing of: no crate to
-read, a file it cannot read or one that does not parse is a finding of its own.
+the same there, a `use` inside a macro body included; a function defined in a macro body is no
+call, as one defined outside it is none, and the methods of an `OwnProcess` are none of these
+either. A binary that holds one test is test code like the rest. The check never passes a tree
+it read nothing of: no crate to read, a file it cannot read as text, and a file the parser
+returns nothing for are each a finding of their own. So is a file with a syntax error whose
+region holds one of those five names or one of the words `env`, `panic`, `cfg`, `mod` and
+`use`, since the check cannot say what that region holds; a syntax error elsewhere hides
+nothing the check looks for and is no finding, which matters because the parser fails on some
+code that compiles.
 
 What the check does not read is production code. A test that drives production code which
 changes such a state, as the engine's install of its panic report would if a test called it,

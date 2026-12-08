@@ -1,7 +1,20 @@
 # doc changelist
 
-Descends from `202612080131-iads_topic.the-check-on-a-test-s-process-reads-what-it-refuses.md`, the
-round's one topic. No other flat topic is in `design_rounds/`.
+Descends from `202612080131-iads_topic.the-check-on-a-test-s-process-reads-what-it-refuses.md` and
+`202612080131-iads_topic.what-the-check-says-of-a-file-it-cannot-parse-and-of-a-spelling.md`, the
+round's two topics. No other flat topic is in `design_rounds/`.
+
+Revised after the source was read against the locked text: the paragraph on the check said a write
+is refused however the file spells the path and that a file that does not parse is a finding, and the
+source did less on both. The second topic decides each, and the paragraph now says what is built:
+- CHANGE the paragraph on the check: a raw identifier and a comment inside a path are read as the
+  name and the path they spell; a path through a name a `use` of any file of the crate gave the
+  module, or gave to such a name in turn, is refused; a bare call is refused with a turbofish or in
+  parentheses; a macro body is read like the rest, a `use` in it included, and a function defined in
+  it is no call. A file the parser returns nothing for, one that cannot be read as text, and one with
+  a syntax error whose region holds a write's name or one of `env`, `panic`, `cfg`, `mod` and `use`,
+  are findings; a syntax error elsewhere is none, and the paragraph says why.
+- The paragraph on `OwnProcess` is as the first revision left it.
 
 ## homma-fixture
 
