@@ -20,7 +20,7 @@
 //! of these. A binary that holds one test is test code like the rest. Production code that changes
 //! such a state when a test calls it is not read.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use mockspace::tree_sitter::Node;
@@ -64,18 +64,56 @@ fn is_test_file(rel: &Path) -> bool {
         || name.ends_with("_tests.rs")
 }
 
-/// The words of `text`, split at everything that cannot be part of a name.
-fn words(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
-        .filter(|w| !w.is_empty())
+/// Whether the text of a `cfg` predicate, past its opening parenthesis, holds `test` as an atom
+/// under no `not`. A name-value pair such as `feature = "test"` is none: its string is skipped.
+fn holds_test(predicate: &str) -> bool {
+    let bytes = predicate.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    // The polarity of each call the scan is inside; `not` flips it.
+    let mut inside = vec![true];
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'"' {
+            i += 1;
+            while i < bytes.len() && bytes[i] != b'"' {
+                i += if bytes[i] == b'\\' { 2 } else { 1 };
+            }
+            i += 1;
+        } else if b == b')' {
+            inside.pop();
+            i += 1;
+        } else if is_word(b) {
+            let start = i;
+            while i < bytes.len() && is_word(bytes[i]) {
+                i += 1;
+            }
+            let word = &predicate[start .. i];
+            let here = inside.last().copied().unwrap_or(true);
+            match bytes.get(i) {
+                Some(b'(') => {
+                    inside.push(if word == "not" { !here } else { here });
+                    i += 1;
+                },
+                Some(b'=') => i += 1,
+                _ if word == "test" && here => return true,
+                _ => {},
+            }
+        } else {
+            i += 1;
+        }
+    }
+    false
 }
 
-/// Whether an attribute's text gates what follows on a `cfg` that holds `test`.
+/// Whether an attribute's text, outer or inner, gates what it sits on on a `cfg` that holds `test`.
 fn gates_on_test(attribute: &str) -> bool {
     let squeezed: String = attribute.chars().filter(|c| !c.is_whitespace()).collect();
-    squeezed.starts_with("#[cfg(")
-        && !squeezed.contains("not(test)")
-        && words(&squeezed).any(|w| w == "test")
+    squeezed
+        .strip_prefix("#![")
+        .or_else(|| squeezed.strip_prefix("#["))
+        .and_then(|rest| rest.strip_prefix("cfg("))
+        .is_some_and(holds_test)
 }
 
 /// The attributes and comments right before `item`, back to the item before it.
@@ -100,11 +138,23 @@ fn gated(item: Node<'_>, text: &str) -> bool {
         .any(gates_on_test)
 }
 
+/// Whether `node`, a file or a body, carries an inner attribute that gates it on a `cfg` that
+/// holds `test`.
+fn gated_inside(node: Node<'_>, text: &str) -> bool {
+    matches!(node.kind(), "source_file" | "declaration_list" | "block") && {
+        let mut cursor = node.walk();
+        node.children(&mut cursor).any(|child| {
+            child.kind() == "inner_attribute_item"
+                && gates_on_test(child.utf8_text(text.as_bytes()).unwrap_or_default())
+        })
+    }
+}
+
 /// Whether `node`, or an item it sits in, is gated on a `cfg` that holds `test`.
 fn in_test_code(node: Node<'_>, text: &str) -> bool {
     let mut at = Some(node);
     while let Some(item) = at {
-        if gated(item, text) {
+        if gated(item, text) || gated_inside(item, text) {
             return true;
         }
         at = item.parent();
@@ -112,12 +162,17 @@ fn in_test_code(node: Node<'_>, text: &str) -> bool {
     false
 }
 
-/// The write a path names, where it ends in one of [`WRITES`] with its module before it.
-fn path_write(path: &str) -> Option<&'static (&'static str, &'static str)> {
+/// The modules whose names the files of a crate give to `std::env` and `std::panic`, by a `use`.
+type Aliases = BTreeMap<String, &'static str>;
+
+/// The write a path names, where it ends in one of [`WRITES`] with its module before it, the
+/// module spelled by its name or by one a `use` gave it.
+fn path_write(path: &str, aliases: &Aliases) -> Option<&'static (&'static str, &'static str)> {
     let path = path.split("::<").next().unwrap_or(path);
     let mut segments = path.rsplit("::").map(str::trim);
     let name = segments.next()?;
     let module = segments.next()?;
+    let module = aliases.get(module).copied().unwrap_or(module);
     WRITES.iter().find(|(m, n)| *n == name && *m == module)
 }
 
@@ -126,16 +181,179 @@ fn bare_write(name: &str) -> Option<&'static (&'static str, &'static str)> {
     WRITES.iter().find(|(_, n)| *n == name)
 }
 
-/// The write a `use` brings in, by name, renamed or by a glob of its module.
-fn use_write(text: &str) -> Option<&'static (&'static str, &'static str)> {
-    let squeezed: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    let ws: Vec<&str> = words(text).collect();
-    WRITES.iter().find(|(m, n)| {
-        ws.contains(m)
-            && (ws.contains(n)
-                || squeezed.contains(&format!("{m}::*"))
-                || squeezed.contains(&format!("{m}::{{*")))
+/// One name a `use` brings in: the path it names, what it is renamed to, and whether it is a glob.
+struct Imported {
+    path:  Vec<String>,
+    alias: Option<String>,
+    glob:  bool,
+}
+
+/// The segments of the path `node` spells.
+fn segments(node: Node<'_>, text: &str) -> Vec<String> {
+    node.utf8_text(text.as_bytes())
+        .unwrap_or_default()
+        .split("::")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// `path` without a closing `self`, which names the module before it.
+fn without_self(mut path: Vec<String>) -> Vec<String> {
+    if path.last().is_some_and(|s| s == "self") {
+        path.pop();
+    }
+    path
+}
+
+/// Every name the `use` tree at `node` brings in, whatever its groups, below `prefix`.
+fn flatten(node: Node<'_>, text: &str, prefix: &[String], out: &mut Vec<Imported>) {
+    let below = |n: Node<'_>| {
+        let mut path = prefix.to_vec();
+        path.extend(segments(n, text));
+        path
+    };
+    match node.kind() {
+        "use_declaration" => {
+            if let Some(argument) = node.child_by_field_name("argument") {
+                flatten(argument, text, prefix, out);
+            }
+        },
+        "scoped_use_list" => {
+            let inner = node
+                .child_by_field_name("path")
+                .map_or_else(|| prefix.to_vec(), below);
+            if let Some(list) = node.child_by_field_name("list") {
+                flatten(list, text, &inner, out);
+            }
+        },
+        "use_list" => {
+            let mut cursor = node.walk();
+            for child in node.named_children(&mut cursor) {
+                flatten(child, text, prefix, out);
+            }
+        },
+        "use_as_clause" => {
+            let path = node
+                .child_by_field_name("path")
+                .map_or_else(|| prefix.to_vec(), below);
+            let alias = node
+                .child_by_field_name("alias")
+                .and_then(|a| a.utf8_text(text.as_bytes()).ok())
+                .map(str::to_string);
+            out.push(Imported {
+                path: without_self(path),
+                alias,
+                glob: false,
+            });
+        },
+        "use_wildcard" => {
+            let mut path = prefix.to_vec();
+            let mut cursor = node.walk();
+            for child in node.named_children(&mut cursor) {
+                path.extend(segments(child, text));
+            }
+            out.push(Imported {
+                path:  without_self(path),
+                alias: None,
+                glob:  true,
+            });
+        },
+        _ => {
+            out.push(Imported {
+                path:  without_self(below(node)),
+                alias: None,
+                glob:  false,
+            })
+        },
+    }
+}
+
+/// What the first write a `use` brings in is, by name, renamed, or by a glob of its module.
+fn use_refusal(imported: &[Imported]) -> Option<String> {
+    imported.iter().find_map(|i| {
+        let name = i.path.last()?;
+        if i.glob {
+            let write = WRITES.iter().find(|w| w.0 == name.as_str())?;
+            return Some(format!("brings in `std::{}::*`", write.0));
+        }
+        let module = i.path.len().checked_sub(2).and_then(|at| i.path.get(at))?;
+        let write = WRITES
+            .iter()
+            .find(|w| w.0 == module.as_str() && w.1 == name.as_str())?;
+        Some(format!("brings in `std::{}::{}`", write.0, write.1))
     })
+}
+
+/// The names a `use` gives to `std::env` and `std::panic`.
+fn aliases_of(imported: &[Imported], into: &mut Aliases) {
+    for i in imported.iter().filter(|i| !i.glob) {
+        let (Some(alias), Some(name)) = (&i.alias, i.path.last()) else {
+            continue;
+        };
+        if let Some(write) = WRITES.iter().find(|w| w.0 == name.as_str()) {
+            into.insert(alias.clone(), write.0);
+        }
+    }
+}
+
+/// Every `use` declaration at or below `node`.
+fn find_uses<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) {
+    if node.kind() == "use_declaration" {
+        out.push(node);
+        return;
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        find_uses(child, out);
+    }
+}
+
+/// The leaves of a token tree, a literal or a comment as one.
+fn leaves<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) {
+    let kind = node.kind();
+    if node.child_count() == 0 || kind.ends_with("literal") || kind.ends_with("comment") {
+        out.push(node);
+        return;
+    }
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        leaves(child, out);
+    }
+}
+
+/// The writes in the tokens of a macro's body or arguments, each with its line: a path ending in a
+/// write, and a bare call of a write's name. A name after a dot is a method and none of these.
+fn token_writes(tree: Node<'_>, text: &str, aliases: &Aliases) -> Vec<(usize, String)> {
+    let mut all = Vec::new();
+    leaves(tree, &mut all);
+    let word = |i: usize| {
+        all.get(i)
+            .and_then(|l| l.utf8_text(text.as_bytes()).ok())
+            .unwrap_or_default()
+    };
+    let mut out = Vec::new();
+    for (i, leaf) in all.iter().enumerate() {
+        if leaf.kind() != "identifier" {
+            continue;
+        }
+        let name = word(i);
+        let before = i.checked_sub(1).map_or("", word);
+        let phrase = if before.ends_with("::") {
+            i.checked_sub(2)
+                .filter(|j| all[*j].kind() == "identifier")
+                .and_then(|j| path_write(&format!("{}::{name}", word(j)), aliases))
+                .map(|(m, n)| format!("names `std::{m}::{n}`"))
+        } else if before.ends_with('.') || word(i + 1) != "(" {
+            None
+        } else {
+            bare_write(name).map(|(_, n)| format!("calls `{n}` bare"))
+        };
+        if let Some(phrase) = phrase {
+            out.push((leaf.start_position().row + 1, phrase));
+        }
+    }
+    out
 }
 
 /// What one file of a crate holds for the lint: each refused write in its test code, with its line
@@ -144,8 +362,30 @@ fn use_write(text: &str) -> Option<&'static (&'static str, &'static str)> {
 pub struct Scan {
     pub writes:   Vec<(usize, String)>,
     pub declares: Vec<Vec<PathBuf>>,
-    /// Whether the file could not be read whole: the parser gave up on it or found a syntax error.
+    /// Whether the file could not be read whole: the parser gave up on it, or returned a syntax
+    /// error that holds the name of a write.
     pub unread:   bool,
+    /// The line of that syntax error.
+    pub error_at: usize,
+}
+
+/// The line of the first syntax error at or below `node` whose text holds the name of a write. The
+/// parser's grammar fails on some code that compiles, `&raw` taken of a variable of that name for
+/// one, so an error elsewhere hides nothing the check looks for and is not a finding.
+fn first_error(node: Node<'_>, text: &str) -> Option<usize> {
+    if node.is_error() {
+        let held = node.utf8_text(text.as_bytes()).unwrap_or_default();
+        return WRITES
+            .iter()
+            .any(|w| held.contains(w.1))
+            .then(|| node.start_position().row + 1);
+    }
+    if !node.has_error() {
+        return None;
+    }
+    let mut cursor = node.walk();
+    node.children(&mut cursor)
+        .find_map(|child| first_error(child, text))
 }
 
 /// The directory the modules a file declares sit in, relative to the crate.
@@ -199,12 +439,24 @@ fn declared_at(item: Node<'_>, text: &str, rel: &Path) -> Vec<PathBuf> {
 pub fn scan(rel: &Path, text: &str, whole: bool) -> Scan {
     let mut out = Scan::default();
     let Some(tree) = mockspace::make_parser().parse(text, None) else {
+        out.unread = true;
         return out;
     };
+    let error_at = first_error(tree.root_node(), text);
+    out.unread = error_at.is_some();
+    out.error_at = error_at.unwrap_or(0);
+    let mut uses = Vec::new();
+    find_uses(tree.root_node(), &mut uses);
+    let mut aliases = Aliases::new();
+    for declaration in &uses {
+        let mut imported = Vec::new();
+        flatten(*declaration, text, &[], &mut imported);
+        aliases_of(&imported, &mut aliases);
+    }
     let mut cursor = tree.walk();
     loop {
         let node = cursor.node();
-        let named = match node.kind() {
+        let named: Option<String> = match node.kind() {
             "scoped_identifier" => {
                 let inside_a_longer_path = node
                     .parent()
@@ -224,7 +476,11 @@ pub fn scan(rel: &Path, text: &str, whole: bool) -> Scan {
                 if inside_a_longer_path || in_a_use {
                     None
                 } else {
-                    path_write(node.utf8_text(text.as_bytes()).unwrap_or_default())
+                    path_write(
+                        node.utf8_text(text.as_bytes()).unwrap_or_default(),
+                        &aliases,
+                    )
+                    .map(|(m, n)| format!("names `std::{m}::{n}`"))
                 }
             },
             "call_expression" => {
@@ -232,21 +488,29 @@ pub fn scan(rel: &Path, text: &str, whole: bool) -> Scan {
                     .filter(|f| f.kind() == "identifier")
                     .and_then(|f| f.utf8_text(text.as_bytes()).ok())
                     .and_then(bare_write)
+                    .map(|(_, n)| format!("calls `{n}` bare"))
             },
-            "use_declaration" => use_write(node.utf8_text(text.as_bytes()).unwrap_or_default()),
+            "use_declaration" => {
+                let mut imported = Vec::new();
+                flatten(node, text, &[], &mut imported);
+                use_refusal(&imported)
+            },
             _ => None,
         };
-        let test_code = whole || in_test_code(node, text);
-        if let Some((module, name)) = named {
-            if test_code {
-                out.writes.push((
-                    node.start_position().row + 1,
-                    format!("std::{module}::{name}"),
-                ));
+        let outermost_tokens =
+            node.kind() == "token_tree" && node.parent().is_none_or(|p| p.kind() != "token_tree");
+        let declares = node.kind() == "mod_item" && node.child_by_field_name("body").is_none();
+        if named.is_some() || outermost_tokens || declares {
+            let test_code = whole || in_test_code(node, text);
+            if let (Some(phrase), true) = (named, test_code) {
+                out.writes.push((node.start_position().row + 1, phrase));
             }
-        }
-        if node.kind() == "mod_item" && node.child_by_field_name("body").is_none() && test_code {
-            out.declares.push(declared_at(node, text, rel));
+            if outermost_tokens && test_code {
+                out.writes.extend(token_writes(node, text, &aliases));
+            }
+            if declares && test_code {
+                out.declares.push(declared_at(node, text, rel));
+            }
         }
         if cursor.goto_first_child() {
             continue;
@@ -302,18 +566,60 @@ pub fn crate_findings(files: &[(PathBuf, &str)]) -> Vec<(PathBuf, usize, String)
     out
 }
 
+/// The files of a crate the check cannot read whole, relative to the crate, each with the line of
+/// its error: the parser gave up on them or returned a syntax error that holds the name of a write,
+/// so a write could sit where it did not look.
+pub fn unread_files(files: &[(PathBuf, &str)]) -> Vec<(PathBuf, usize)> {
+    files
+        .iter()
+        .filter_map(|(rel, text)| {
+            let scanned = scan(rel, text, false);
+            scanned
+                .unread
+                .then(|| (rel.clone(), scanned.error_at.max(1)))
+        })
+        .collect()
+}
+
+/// A finding of a check that could not judge what it was asked to, which is no pass.
+fn unjudged(krate: &str, shown: Option<String>, what: &str) -> LintError {
+    let mut e = LintError::error(
+        krate.to_string(),
+        1,
+        NAME,
+        format!(
+            "{what}, so the check cannot say whether a test of it changes a state its binary shares"
+        ),
+    );
+    e.path = shown;
+    e
+}
+
 fn check(view: &View, crates: &Path) -> Vec<LintError> {
     let mut out = Vec::new();
-    let Some(listing) = view.list(crates) else {
-        return out;
-    };
-    let mut dirs: Vec<String> = listing
-        .entries()
-        .iter()
-        .filter(|e| Entry::is_dir(e))
-        .map(|e| e.name().to_string())
-        .collect();
+    let mut dirs: Vec<String> = view
+        .list(crates)
+        .map(|listing| {
+            listing
+                .entries()
+                .iter()
+                .filter(|e| Entry::is_dir(e))
+                .map(|e| e.name().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
     dirs.sort();
+    if dirs.is_empty() {
+        let shown = crates
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        out.push(unjudged(
+            &shown,
+            None,
+            &format!("`{shown}` holds no crate, so the check read nothing"),
+        ));
+        return out;
+    }
     for krate in dirs {
         let dir = crates.join(&krate);
         let mut paths = view.walk(&dir, |path, entry| {
@@ -324,28 +630,54 @@ fn check(view: &View, crates: &Path) -> Vec<LintError> {
             }
         });
         paths.sort();
-        let files: Vec<(PathBuf, &str)> = paths
-            .iter()
-            .filter_map(|path| {
-                let text = view.text(path)?;
-                let rel = path
-                    .strip_prefix(&dir)
-                    .or_else(|_| path.strip_prefix(view.root().join(&dir)))
-                    .unwrap_or(path)
-                    .to_owned();
-                Some((rel, text))
-            })
-            .collect();
+        let mut files: Vec<(PathBuf, &str)> = Vec::new();
+        for path in &paths {
+            let rel = path
+                .strip_prefix(&dir)
+                .or_else(|_| path.strip_prefix(view.root().join(&dir)))
+                .unwrap_or(path)
+                .to_owned();
+            match view.text(path) {
+                Some(text) => files.push((rel, text)),
+                None => {
+                    out.push(unjudged(
+                        &krate,
+                        Some(format!("crates/{krate}/{}", rel.display())),
+                        &format!(
+                            "`crates/{krate}/{}` could not be read as text",
+                            rel.display()
+                        ),
+                    ))
+                },
+            }
+        }
+        for (rel, at) in unread_files(&files) {
+            let mut e = unjudged(
+                &krate,
+                Some(format!("crates/{krate}/{}", rel.display())),
+                &format!(
+                    "`crates/{krate}/{}` does not parse at line {at}",
+                    rel.display()
+                ),
+            );
+            e.line = at;
+            out.push(e);
+        }
         for (rel, line, write) in crate_findings(&files) {
             let shown = format!("crates/{krate}/{}", rel.display());
+            let rename = if write.starts_with("calls") {
+                "; where it is a function of this file's own that shares the name, rename it"
+            } else {
+                ""
+            };
             let mut e = LintError::error(
                 krate.clone(),
                 line,
                 NAME,
                 format!(
-                    "`{shown}` names `{write}` in test code, which changes what every test of its \
-                     binary sees: take `let Some(own) = homma_fixture::own_process() else {{ \
-                     return; }};` at the head of the test and make the change through `own`"
+                    "`{shown}` {write} in test code, which changes what every test of its binary \
+                     sees: take `let Some(own) = homma_fixture::own_process() else {{ return; }};` \
+                     at the head of the test and make the change through `own`{rename}"
                 ),
             );
             e.path = Some(shown);
@@ -688,19 +1020,23 @@ mod tests {
     fn a_file_that_does_not_parse_is_a_finding() {
         let d = scratch("unparsed");
         put(&d, "crates/a/src/lib.rs", b"fn t() {}\n");
+        let broken = b"fn t( {\n    std::env::set_var(\"A\", \"1\");\n";
+        put(&d, "crates/a/src/broken_tests.rs", broken);
+        put(&d, "crates/a/src/shipped.rs", broken);
+        // The grammar fails on `&raw` of a variable so named, though the code compiles: an error
+        // that holds no write's name is not a finding.
         put(
             &d,
-            "crates/a/src/broken_tests.rs",
-            b"fn t( {\n    std::env::set_var(\"A\", \"1\");\n",
-        );
-        put(
-            &d,
-            "crates/a/src/shipped.rs",
-            b"macro_rules! m {\n    () => {\n",
+            "crates/a/src/grammar_tests.rs",
+            b"fn t() {\n    let raw = 1;\n    let _ = &raw;\n}\n",
         );
         let found = check(&mockspace::Reading::new(&d).view(), &d.join("crates"));
         let _ = std::fs::remove_dir_all(&d);
-        let mut paths: Vec<&str> = found.iter().filter_map(|e| e.path.as_deref()).collect();
+        let unparsed: Vec<_> = found
+            .iter()
+            .filter(|e| e.message.contains("does not parse"))
+            .collect();
+        let mut paths: Vec<&str> = unparsed.iter().filter_map(|e| e.path.as_deref()).collect();
         paths.sort();
         assert_eq!(
             paths,
@@ -708,12 +1044,25 @@ mod tests {
             "{found:?}"
         );
         assert!(
-            found.iter().all(|e| e.message.contains("cannot say")),
+            unparsed.iter().all(|e| e.message.contains("cannot say")),
+            "{found:?}"
+        );
+        assert!(
+            found
+                .iter()
+                .all(|e| e.path.as_deref() != Some("crates/a/src/grammar_tests.rs")),
             "{found:?}"
         );
         let parsed = scan(Path::new("src/ok.rs"), "fn t() {}\n", false);
         assert!(!parsed.unread, "{parsed:?}");
-        assert!(scan(Path::new("src/bad.rs"), "fn t( {\n", false).unread);
+        assert!(
+            scan(
+                Path::new("src/bad.rs"),
+                "fn t( {\n    set_hook(f);\n",
+                false
+            )
+            .unread
+        );
     }
 
     #[test]
