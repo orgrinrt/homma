@@ -203,6 +203,16 @@ fn a_forgejo_404_is_the_commit_when_the_repo_answers_and_the_repo_when_it_does_n
     ));
 }
 
+/// What a client that keeps a connection alive may do with a stub: each stub
+/// of this file, asked once, says its connection ends with the answer or
+/// answers the next request sent on it.
+#[test]
+fn every_stub_says_its_connection_ends_or_answers_the_next_request_on_it() {
+    use crate::forge::wire_stub::connection_ends_or_is_answered;
+    connection_ends_or_is_answered(&recording_server().0);
+    connection_ends_or_is_answered(&status_by_path(&[("/x", 200)], 1));
+}
+
 /// The stub answers a request whose body is still arriving, rather than
 /// closing on it.
 ///

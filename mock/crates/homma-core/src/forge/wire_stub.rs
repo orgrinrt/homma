@@ -78,6 +78,44 @@ pub(crate) fn read_request(sock: &TcpStream) -> Request {
     }
 }
 
+/// The head of one answer read off `sock`, read as a request is, since an
+/// answer has the same shape: its lines up to the blank one, the body after
+/// them read and left out. `None` where the connection is closed with no
+/// answer; a reset panics, which fails the test that asked.
+fn read_answer(sock: &TcpStream) -> Option<String> {
+    let answer = read_request(sock);
+    (!answer.head.is_empty()).then_some(answer.head)
+}
+
+/// What a client that keeps its connection alive does with the stub at `url`:
+/// it asks once and reads the answer, and where the answer does not say its
+/// connection ends it asks again on that connection, as HTTP/1.1 lets it. The
+/// stub either says the connection ends or answers the second request, since a
+/// client is otherwise left sending into a connection the stub closes, which
+/// reaches it as a reset or not at all depending on which thread is first.
+///
+/// # Panics
+/// Where the stub does neither.
+pub(crate) fn connection_ends_or_is_answered(url: &str) {
+    use std::io::Write;
+    let mut sock = TcpStream::connect(url.trim_start_matches("http://")).unwrap();
+    let ask = b"GET /x HTTP/1.1\r\nHost: stub\r\n\r\n";
+    sock.write_all(ask).unwrap();
+    let first = read_answer(&sock).expect("the stub answered the first request");
+    let ends = first
+        .lines()
+        .any(|l| l.to_ascii_lowercase().replace(' ', "") == "connection:close");
+    if ends {
+        return;
+    }
+    let second = sock.write_all(ask).ok().and_then(|()| read_answer(&sock));
+    assert!(
+        second.is_some(),
+        "the answer did not say its connection ends, and the next request on it \
+         was not answered: {first:?}"
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Write;
