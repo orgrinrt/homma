@@ -52,9 +52,10 @@ File: `mock/crates/homma-fixture/src/lib.rs`, `mock/crates/homma-fixture/src/tes
   and no more.
 - The two lines of `a_second_own_process_in_the_child_is_refused` that set a variable through the
   held witness and read it back cannot fail by any break of the one-witness rule, and go, with the
-  constant only they used. The refusals on the test's own thread and on a named thread stay.
-Verification: with the flag removed, both sub-cases of the test still fail; the test with its remaining
-body is run.
+  constant only they used; the witness is held to the end of the test by a `drop`. The refusals on the
+  test's own thread and on a named thread stay.
+Verification: with the flag never set, the test with its remaining body still fails, at its first
+sub-case, and it passes with the flag; the run of each is part of the checks.
 
 ## Comparison to deprecated changelist
 
