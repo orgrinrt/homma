@@ -688,3 +688,7 @@ mod tests;
 #[cfg(test)]
 #[path = "git_named_tests.rs"]
 mod named_tests;
+
+#[cfg(test)]
+#[path = "git_local_vars_tests.rs"]
+mod local_vars_tests;
