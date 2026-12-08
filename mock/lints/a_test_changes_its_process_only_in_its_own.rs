@@ -929,7 +929,7 @@ fn check(view: &View, crates: &Path) -> Vec<LintError> {
         }
         for (rel, line, write) in crate_findings(&files) {
             let shown = format!("crates/{krate}/{}", rel.display());
-            let rename = if write.starts_with("calls") {
+            let rename = if write.starts_with("calls") || write.ends_with("under another name") {
                 "; where it is a function of this file's own that shares the name, rename it"
             } else {
                 ""
