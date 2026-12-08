@@ -1721,4 +1721,30 @@ mod tests {
         }
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
+
+    #[test]
+    fn a_call_of_a_function_s_result_in_macro_tokens_is_no_bare_call() {
+        let cases: &[(&str, &[usize])] = &[
+            // The controls: the name is an argument of a call, whose result is called.
+            (
+                "fn t() {\n    assert!(pick(set_var)(\"A\", \"1\") == ());\n}\n",
+                &[],
+            ),
+            ("fn t() {\n    assert_eq!(pick(set_hook)(f), ());\n}\n", &[]),
+            // The same in code is no bare call either.
+            ("fn t() {\n    pick(set_var)(\"A\", \"1\");\n}\n", &[]),
+            // The parentheses that are groups still count.
+            (
+                "fn t() {\n    assert!(unsafe { ((set_var))(\"A\", \"1\") } == ());\n}\n",
+                &[2],
+            ),
+            ("fn t() {\n    assert_eq!(((set_hook))(f), ());\n}\n", &[2]),
+            (
+                "fn t() {\n    assert!((set_var)(\"A\", \"1\") == ());\n}\n",
+                &[2],
+            ),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
 }
