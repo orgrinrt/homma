@@ -162,11 +162,12 @@ fn in_test_code(node: Node<'_>, text: &str) -> bool {
     false
 }
 
-/// The modules whose names the files of a crate give to `std::env` and `std::panic`, by a `use`.
-type Aliases = BTreeMap<String, &'static str>;
+/// The modules a name stands for where the files of a crate give it to `std::env` or `std::panic` by
+/// a `use`: a name given to both stands for both.
+type Aliases = BTreeMap<String, BTreeSet<&'static str>>;
 
 /// The write a path names, where it ends in one of [`WRITES`] with its module before it, the
-/// module spelled by its name or by one a `use` gave it.
+/// module spelled by its name or by one a `use` gave it, of any it was given.
 fn path_write(
     segments: &[String],
     aliases: &Aliases,
@@ -174,13 +175,13 @@ fn path_write(
     let [.., module, name] = segments else {
         return None;
     };
-    let module = aliases
-        .get(module.as_str())
-        .copied()
-        .unwrap_or(module.as_str());
+    let stands_for: Vec<&str> = match aliases.get(module.as_str()) {
+        Some(modules) => modules.iter().copied().collect(),
+        None => vec![module.as_str()],
+    };
     WRITES
         .iter()
-        .find(|(m, n)| *n == name.as_str() && *m == module)
+        .find(|(m, n)| *n == name.as_str() && stands_for.contains(m))
 }
 
 /// An identifier as the name it spells: a raw identifier without its `r#`.
@@ -194,7 +195,13 @@ fn called_name<'t>(function: Node<'t>, text: &'t str) -> Option<&'t str> {
     match function.kind() {
         "identifier" => function.utf8_text(text.as_bytes()).ok().map(ident_name),
         "generic_function" => called_name(function.child_by_field_name("function")?, text),
-        "parenthesized_expression" => called_name(function.named_child(0)?, text),
+        "parenthesized_expression" => {
+            let mut cursor = function.walk();
+            let inner = function
+                .named_children(&mut cursor)
+                .find(|c| !c.kind().ends_with("comment"))?;
+            called_name(inner, text)
+        },
         _ => None,
     }
 }
@@ -310,11 +317,20 @@ fn use_refusal(imported: &[Imported]) -> Option<String> {
             let write = WRITES.iter().find(|w| w.0 == name.as_str())?;
             return Some(format!("brings in `std::{}::*`", write.0));
         }
-        let module = i.path.len().checked_sub(2).and_then(|at| i.path.get(at))?;
-        let write = WRITES
-            .iter()
-            .find(|w| w.0 == module.as_str() && w.1 == name.as_str())?;
-        Some(format!("brings in `std::{}::{}`", write.0, write.1))
+        let module = i.path.len().checked_sub(2).and_then(|at| i.path.get(at));
+        let named = module.and_then(|module| {
+            WRITES
+                .iter()
+                .find(|w| w.0 == module.as_str() && w.1 == name.as_str())
+        });
+        if let Some(write) = named {
+            return Some(format!("brings in `std::{}::{}`", write.0, write.1));
+        }
+        // A write's name given another name by an import, whatever module it comes through.
+        let write = WRITES.iter().find(|w| w.1 == name.as_str())?;
+        i.alias
+            .as_ref()
+            .map(|_| format!("brings in `{}` under another name", write.1))
     })
 }
 
@@ -323,21 +339,23 @@ fn use_refusal(imported: &[Imported]) -> Option<String> {
 fn resolve(imported: &[Imported]) -> Aliases {
     let mut out = Aliases::new();
     loop {
-        let before = out.len();
+        let mut changed = false;
         for i in imported.iter().filter(|i| !i.glob) {
             let (Some(alias), Some(name)) = (&i.alias, i.path.last()) else {
                 continue;
             };
-            let module = WRITES
-                .iter()
-                .find(|w| w.0 == name.as_str())
-                .map(|w| w.0)
-                .or_else(|| out.get(name.as_str()).copied());
-            if let Some(module) = module {
-                out.insert(alias.clone(), module);
+            let modules: BTreeSet<&'static str> = match WRITES.iter().find(|w| w.0 == name.as_str())
+            {
+                Some(write) => BTreeSet::from([write.0]),
+                None => out.get(name.as_str()).cloned().unwrap_or_default(),
+            };
+            let known = out.entry(alias.clone()).or_default();
+            for module in modules {
+                changed |= known.insert(module);
             }
         }
-        if out.len() == before {
+        out.retain(|_, modules| !modules.is_empty());
+        if !changed {
             return out;
         }
     }
@@ -357,17 +375,25 @@ fn imports_of(tree: Node<'_>, text: &str) -> Vec<Imported> {
     for token_tree in trees {
         let mut all = Vec::new();
         leaves(token_tree, &mut all);
-        for window in all.windows(3) {
-            let word = |l: &Node<'_>| ident_name(l.utf8_text(text.as_bytes()).unwrap_or_default());
-            if window[1].utf8_text(text.as_bytes()) == Ok("as")
-                && window[0].kind() == "identifier"
-                && window[2].kind() == "identifier"
-            {
-                out.push(Imported {
-                    path:  vec![word(&window[0]).to_string()],
-                    alias: Some(word(&window[2]).to_string()),
-                    glob:  false,
-                });
+        let word = |l: &Node<'_>| ident_name(l.utf8_text(text.as_bytes()).unwrap_or_default());
+        // An `X as Y` is a name only between a `use` and its `;`: a cast is none.
+        let mut in_use = false;
+        for (at, leaf) in all.iter().enumerate() {
+            match word(leaf) {
+                "use" => in_use = true,
+                ";" => in_use = false,
+                "as" if in_use && at > 0 => {
+                    if let (Some(from), Some(to)) = (all.get(at - 1), all.get(at + 1)) {
+                        if from.kind() == "identifier" && to.kind() == "identifier" {
+                            out.push(Imported {
+                                path:  vec![word(from).to_string()],
+                                alias: Some(word(to).to_string()),
+                                glob:  false,
+                            });
+                        }
+                    }
+                },
+                _ => {},
             }
         }
     }
@@ -442,10 +468,41 @@ fn token_writes(tree: Node<'_>, text: &str, aliases: &Aliases) -> Vec<(usize, St
         }
         let name = ident_name(word(i));
         let before = i.checked_sub(1).map_or("", word);
-        // A call is the name before its arguments, with a turbofish between them, or in parentheses.
-        let called = word(i + 1) == "("
-            || word(i + 1).starts_with("::")
-            || (word(i + 1) == ")" && word(i + 2) == "(");
+        // A call is the name before its arguments, with a turbofish between them, or in any
+        // number of parentheses. A name followed by another path, or by a turbofish alone, is not.
+        let mut after = i + 1;
+        if word(after).starts_with("::") {
+            // The `<` that opens a turbofish is in the token of the `::` or in the next one; the
+            // angle brackets then close it, and a path that opens none is no turbofish.
+            let mut depth = 0_i32;
+            let mut opened = false;
+            let mut at = after;
+            while at < all.len() {
+                if !all[at].kind().ends_with("literal") {
+                    for c in word(at).chars() {
+                        match c {
+                            '<' => {
+                                depth += 1;
+                                opened = true;
+                            },
+                            '>' => depth -= 1,
+                            _ => {},
+                        }
+                    }
+                }
+                at += 1;
+                if (opened && depth <= 0) || (!opened && at > after + 1) {
+                    break;
+                }
+            }
+            if opened && depth <= 0 {
+                after = at;
+            }
+        }
+        while word(after) == ")" {
+            after += 1;
+        }
+        let called = word(after) == "(";
         let phrase = if before.ends_with("::") {
             i.checked_sub(2)
                 .filter(|j| all[*j].kind() == "identifier")
