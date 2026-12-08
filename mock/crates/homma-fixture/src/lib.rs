@@ -20,7 +20,7 @@ use std::marker::PhantomData;
 use std::panic::PanicHookInfo;
 use std::path::Path;
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// Write `text` to `path`, creating its directory, and give it `mode`, all in a
 /// child `sh`.
@@ -82,11 +82,14 @@ const OWN_MARK: &str = "HOMMA_FIXTURE_OWN_MARK";
 /// Tells apart the marks of the children one test process starts.
 static MARKS: AtomicUsize = AtomicUsize::new(0);
 
+/// Whether [`own_process`] has answered in this process: it answers once.
+static TAKEN: AtomicBool = AtomicBool::new(false);
+
 /// What a test changes the shared state of its process through, made only by
 /// [`own_process`] in the process it starts for that test.
 ///
-/// It is not `Send`: it stays on the test's own thread, the one thread of that
-/// process the test runs on.
+/// It is made once a process, and it is not `Send`: it stays on the thread it
+/// was made on.
 pub struct OwnProcess {
     _here: PhantomData<*const ()>,
 }
@@ -138,9 +141,13 @@ impl OwnProcess {
 /// only where it answers, and answers nothing, and the test returns: nothing
 /// of its body ran in this process.
 ///
+/// In the child it answers once: a second call there, on the test's own
+/// thread or on a thread the test named for itself, fails, so one
+/// [`OwnProcess`] is made a process.
+///
 /// # Panics
-/// On a thread that is no test's, and where the child failed, ran another
-/// test, or never answered.
+/// On a thread that is no test's, on a second call in the child, and where the
+/// child failed, ran another test, or never answered.
 pub fn own_process() -> Option<OwnProcess> {
     let path = std::thread::current()
         .name()
@@ -148,6 +155,10 @@ pub fn own_process() -> Option<OwnProcess> {
         .expect("`own_process` is called on a test's own thread, named by the test's path")
         .to_string();
     if std::env::var_os(OWN_PROCESS).is_some_and(|v| v == path.as_str()) {
+        assert!(
+            !TAKEN.swap(true, Ordering::SeqCst),
+            "`own_process` answered once in this process already: one `OwnProcess` is made a process"
+        );
         if let Some(mark) = std::env::var_os(OWN_MARK) {
             std::fs::write(mark, std::process::id().to_string()).expect("the mark is written");
         }

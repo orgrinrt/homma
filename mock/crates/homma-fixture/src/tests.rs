@@ -126,6 +126,31 @@ fn a_variable_set_in_its_own_process_stays_out_of_the_test_process() {
 }
 
 #[test]
+fn a_second_own_process_in_the_child_is_refused() {
+    let Some(own) = own_process() else {
+        return;
+    };
+    // On the test's own thread again.
+    assert!(
+        std::panic::catch_unwind(own_process).is_err(),
+        "a second witness was given on the test's own thread"
+    );
+    // On a thread the test body names with the test's own path.
+    let path = std::thread::current().name().unwrap().to_string();
+    let asked = std::thread::Builder::new()
+        .name(path)
+        .spawn(|| own_process().is_some())
+        .unwrap()
+        .join();
+    assert!(
+        asked.is_err(),
+        "a second witness was given on a thread named for the test"
+    );
+    // The first witness is held to the end of the test.
+    drop(own);
+}
+
+#[test]
 fn a_call_from_a_thread_named_for_another_test_fails() {
     // A test that never calls `own_process`, a name no test has, and no name.
     for other in [
