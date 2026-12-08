@@ -61,17 +61,30 @@ pub struct Subject {
 
 /// Every variable git names as local to a repository, `GIT_DIR`,
 /// `GIT_WORK_TREE` and `GIT_INDEX_FILE` among them, as `git rev-parse
-/// --local-env-vars` prints them, read once.
-fn local_vars() -> &'static [String] {
+/// --local-env-vars` prints them, read once. A list git cannot give, because
+/// it was not started or exited other than zero, is no empty list: it is an
+/// error of the read that wanted it, and it is not kept, so the next read asks
+/// again.
+fn local_vars() -> Result<&'static [String], sh::Spawn> {
     static VARS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    VARS.get_or_init(|| {
-        sh::run(&std::env::temp_dir(), "git", &[
-            "rev-parse",
-            "--local-env-vars",
-        ])
-        .map(|out| out.stdout.lines().map(str::to_string).collect())
-        .unwrap_or_default()
-    })
+    if let Some(kept) = VARS.get() {
+        return Ok(kept);
+    }
+    let out = sh::run(&std::env::temp_dir(), "git", &[
+        "rev-parse",
+        "--local-env-vars",
+    ])?;
+    if !out.ok() {
+        return Err(sh::Spawn {
+            program: out.command_line(),
+            source:  std::io::Error::other(format!(
+                "it exited with {:?}: {}",
+                out.status,
+                out.stderr.trim()
+            )),
+        });
+    }
+    Ok(VARS.get_or_init(|| out.stdout.lines().map(str::to_string).collect()))
 }
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
@@ -83,14 +96,15 @@ fn local_vars() -> &'static [String] {
 /// `Ok` output whose `ok()` is false.
 ///
 /// # Errors
-/// git could not be started.
+/// git could not be started, or could not list the variables it names as local
+/// to a repository, in which case no git is started for the read.
 pub fn named(
     cwd: &Path,
     args: &[&str],
     env: &[(&str, &str)],
     stdin: Option<&str>,
 ) -> Result<sh::Output, sh::Spawn> {
-    sh::run_clearing(cwd, "git", args, local_vars(), env, stdin)
+    sh::run_clearing(cwd, "git", args, local_vars()?, env, stdin)
 }
 
 fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
