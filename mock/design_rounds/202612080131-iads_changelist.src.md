@@ -50,13 +50,20 @@ it gates.
 ## CHANGE: the check reads nothing FROM passing TO a finding at error
 File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
 - A listing of crates that is absent or holds no crate, a file whose text cannot be read, and a file
-  the parser gives up on or returns with a syntax error in it, are each a finding of the check, named
-  by the file or the directory, saying what could not be judged.
+  the parser gives up on or returns with a syntax error in it that holds the name of a write, are
+  each a finding of the check, named by the file or the directory, saying what could not be judged.
+- The grammar of the parser fails on code that compiles: a variable named `raw` borrowed as `&raw`
+  returns a syntax error, and four files of the tree do so. A syntax error that holds the name of no
+  write hides none the check looks for, so it is no finding; a finding for every syntax error would
+  refuse those files until a variable is renamed in production code, which this round does not
+  touch. The locked design reads wider here ("one that does not parse"), and the check holds to it
+  where a write could hide.
 Verification: `a_tree_with_no_crate_in_it_is_a_finding` (no `crates` directory, an empty one),
 `a_file_that_cannot_be_read_is_a_finding` (a file whose bytes are no text) and
-`a_file_that_does_not_parse_is_a_finding` (a test file with a syntax error in it, one with an
-unclosed macro); the existing case that a crate's test code is found on disk stays as the control that
-a readable tree gives no such finding. The check run over the tree as it lands gives none.
+`a_file_that_does_not_parse_is_a_finding` (a test file and a production file with a syntax error
+holding a write's name are findings; a test file that borrows `&raw` of a variable and compiles is
+not); the existing case that a crate's test code is found on disk stays as the control that a
+readable tree gives no such finding. The check run over the tree as it lands gives none.
 
 ## CHANGE: a bare call that is a function of the file's own FROM a finding that tells of `own_process` only TO one that also says to rename it
 File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
