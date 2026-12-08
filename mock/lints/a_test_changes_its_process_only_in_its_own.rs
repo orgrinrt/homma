@@ -361,6 +361,34 @@ fn resolve(imported: &[Imported]) -> Aliases {
     }
 }
 
+/// The text of the leaf `i` of a token tree, or nothing past its ends.
+fn leaf_text<'t>(all: &[Node<'_>], text: &'t str, i: usize) -> &'t str {
+    all.get(i)
+        .and_then(|l| l.utf8_text(text.as_bytes()).ok())
+        .unwrap_or_default()
+}
+
+/// Where the leaf `at` sits in a `{..}` group of a `use` in a token tree, the leaf of the name
+/// before the `{` that encloses it: the module the names of the group are of.
+fn group_owner(all: &[Node<'_>], text: &str, at: usize) -> Option<usize> {
+    let mut depth = 0_i32;
+    let mut j = at;
+    while j > 0 {
+        j -= 1;
+        match leaf_text(all, text, j) {
+            "}" => depth += 1,
+            "{" if depth > 0 => depth -= 1,
+            "{" => {
+                let owner = (0 .. j).rev().find(|k| leaf_text(all, text, *k) != "::")?;
+                return (all[owner].kind() == "identifier").then_some(owner);
+            },
+            "use" | ";" => return None,
+            _ => {},
+        }
+    }
+    None
+}
+
 /// Every name the file at `tree` brings in under another name: by its `use` declarations, and by an
 /// `X as Y` in the tokens of a macro.
 fn imports_of(tree: Node<'_>, text: &str) -> Vec<Imported> {
@@ -383,14 +411,21 @@ fn imports_of(tree: Node<'_>, text: &str) -> Vec<Imported> {
                 "use" => in_use = true,
                 ";" => in_use = false,
                 "as" if in_use && at > 0 => {
-                    if let (Some(from), Some(to)) = (all.get(at - 1), all.get(at + 1)) {
-                        if from.kind() == "identifier" && to.kind() == "identifier" {
-                            out.push(Imported {
-                                path:  vec![word(from).to_string()],
-                                alias: Some(word(to).to_string()),
-                                glob:  false,
-                            });
-                        }
+                    // The name before the `as`, or for a `self` the module of the group it is in.
+                    let from = match all.get(at - 1) {
+                        Some(f) if f.kind() == "identifier" => Some(word(f).to_string()),
+                        Some(f) if word(f) == "self" => {
+                            group_owner(&all, text, at - 1).map(|k| word(&all[k]).to_string())
+                        },
+                        _ => None,
+                    };
+                    let to = all.get(at + 1).filter(|t| t.kind() == "identifier");
+                    if let (Some(from), Some(to)) = (from, to) {
+                        out.push(Imported {
+                            path:  vec![from],
+                            alias: Some(word(to).to_string()),
+                            glob:  false,
+                        });
                     }
                 },
                 _ => {},
@@ -462,7 +497,38 @@ fn token_writes(tree: Node<'_>, text: &str, aliases: &Aliases) -> Vec<(usize, St
             .unwrap_or_default()
     };
     let mut out = Vec::new();
+    // An import is read between a `use` and its `;`.
+    let mut in_use = false;
     for (i, leaf) in all.iter().enumerate() {
+        match word(i) {
+            "use" => in_use = true,
+            ";" => in_use = false,
+            _ => {},
+        }
+        if in_use && !leaf.kind().ends_with("literal") && word(i).contains('*') {
+            // A glob brings in every write of the module it is of, a group's or the path's.
+            let owner = group_owner(&all, text, i).or_else(|| {
+                (0 .. i)
+                    .rev()
+                    .find(|j| word(*j) != "::")
+                    .filter(|j| all[*j].kind() == "identifier")
+            });
+            let module = owner.and_then(|k| {
+                let name = ident_name(word(k));
+                WRITES
+                    .iter()
+                    .find(|w| w.0 == name)
+                    .map(|w| w.0)
+                    .or_else(|| aliases.get(name).and_then(|m| m.iter().next().copied()))
+            });
+            if let Some(module) = module {
+                out.push((
+                    leaf.start_position().row + 1,
+                    format!("brings in `std::{module}::*`"),
+                ));
+            }
+            continue;
+        }
         if leaf.kind() != "identifier" {
             continue;
         }
@@ -516,6 +582,13 @@ fn token_writes(tree: Node<'_>, text: &str, aliases: &Aliases) -> Vec<(usize, St
         } else {
             bare_write(name).map(|(_, n)| format!("calls `{n}` bare"))
         };
+        // A write's name given another name by an import, whatever module it comes through.
+        let phrase = phrase.or_else(|| {
+            (in_use && word(i + 1) == "as")
+                .then(|| bare_write(name))
+                .flatten()
+                .map(|(_, n)| format!("brings in `{n}` under another name"))
+        });
         if let Some(phrase) = phrase {
             out.push((leaf.start_position().row + 1, phrase));
         }
