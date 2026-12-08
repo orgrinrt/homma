@@ -1762,4 +1762,37 @@ mod tests {
         let wrong = wrong("tests/a.rs", true, cases);
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
+
+    #[test]
+    fn a_renamed_import_of_a_write_s_name_says_to_rename_the_function() {
+        let d = scratch("renamed_import");
+        put(
+            &d,
+            "crates/a/src/helper_tests.rs",
+            b"use helpers::set_var as put;\nfn t() {\n    put(\"A\", \"1\");\n}\n",
+        );
+        put(
+            &d,
+            "crates/a/src/path_tests.rs",
+            b"fn t() {\n    std::env::set_var(\"A\", \"1\");\n}\n",
+        );
+        let found = check(&mockspace::Reading::new(&d).view(), &d.join("crates"));
+        let _ = std::fs::remove_dir_all(&d);
+        let message = |path: &str| {
+            found
+                .iter()
+                .find(|e| e.path.as_deref() == Some(path))
+                .map(|e| e.message.clone())
+                .unwrap_or_default()
+        };
+        let renamed = message("crates/a/src/helper_tests.rs");
+        assert!(renamed.contains("own_process"), "{found:?}");
+        assert!(renamed.contains("rename"), "{found:?}");
+        // The control: a write by its path is no function of the file's own.
+        let path = message("crates/a/src/path_tests.rs");
+        assert!(
+            path.contains("own_process") && !path.contains("rename"),
+            "{found:?}"
+        );
+    }
 }
