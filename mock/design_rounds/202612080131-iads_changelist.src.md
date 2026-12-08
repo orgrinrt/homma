@@ -63,6 +63,36 @@ Verification: `a_renamed_import_of_a_write_s_name_through_another_module_is_refu
 `use super::set_var as put;` and `use crate::util::{take_hook as th, var};`, and passes `use super::var as v;`
 and `use super::helper;`.
 
+## CHANGE: an import in a macro body FROM read as `X as Y` only TO read in every spelling
+File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
+- Between a `use` and its `;` in a macro's tokens: a `self as Y` takes the module of the `{..}` group
+  it is in, so `use std::env::{self as e};` names `e`; a write's name followed by `as` is a renamed
+  import and is refused, whatever module it comes through; and a glob of `std::env`, of `std::panic`
+  or of a name given to one of them is refused, alone or in a group, the module of a group being
+  the name before its `{`.
+Verification: `an_import_inside_a_macro_body_is_read_in_every_spelling` refuses `use std::env::{self as e};`
+with a write through `e`, the same in a group among others, `use super::set_var as put;`, a renamed
+`take_hook` in a group, `use std::env::*;`, `use std::env::{var, *};` and `use std::panic::{self, *};`;
+it passes a read through `e`, `use std::env::{self};`, a rename of `var`, a glob of `std::path` alone
+and in a group, and a group of names with no glob.
+
+## CHANGE: a bare call in macro tokens FROM closing every parenthesis after the name TO closing the groups before it
+File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
+- A parenthesis before the name opens a group unless the token before it is a name, a closing
+  bracket or a `!`; only as many parentheses after the name are closed as groups were opened, so a name
+  that is the argument of a call, whose result is called, is no bare call.
+Verification: `a_call_of_a_function_s_result_in_macro_tokens_is_no_bare_call` passes
+`pick(set_var)("A", "1")` and `pick(set_hook)(f)` in the arguments of `assert!` and `assert_eq!` and in
+code, and still refuses `((set_var))(..)` and `((set_hook))(..)` in macro tokens and `(set_var)(..)`.
+
+## CHANGE: a renamed import of a write's name FROM a finding with no hint TO one that says to rename the function
+File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
+- The finding of a renamed import of a write's name carries the hint the finding of a bare call
+  carries: where it is a function of the file's own, rename it.
+Verification: `a_renamed_import_of_a_write_s_name_says_to_rename_the_function` reads the message of
+`use helpers::set_var as put;` for `own_process` and for the hint, and that of a write by its path for
+`own_process` and no hint.
+
 ## CHANGE: a syntax error FROM a finding where its region holds a write's name TO one where it holds a word the check reads
 File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
 - A syntax error whose region holds, as a word, a write's name or one of `env`, `panic`, `cfg`, `mod`
