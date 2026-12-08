@@ -15,8 +15,9 @@ pub(crate) const SHELL_TOOL: &str = "Bash";
 /// A call carrying a row's marker in one of the two shapes it counts in.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Marked<'t> {
-    /// `<call> # <marker> <why>`, the comment on a shell command's last line:
-    /// the call is everything before the `#`.
+    /// `<call> # <marker> <why>`, the comment on a shell command's last line,
+    /// after other text on it or alone on it: the call is everything before
+    /// the `#`.
     Restated {
         call:   &'t str,
         reason: &'t str,
@@ -58,7 +59,7 @@ pub(crate) fn marked<'t>(
     }
     let start = text.rfind('\n').map_or(0, |i| i + 1);
     let re = Regex::new(&format!(
-        r"[ \t]#[ \t]*{}:?(?:[ \t][^\n]*)?\z",
+        r"(?:\A|[ \t])#[ \t]*{}:?(?:[ \t][^\n]*)?\z",
         regex::escape(marker)
     ))
     .ok()?;
