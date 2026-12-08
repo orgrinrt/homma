@@ -1414,4 +1414,143 @@ mod tests {
             .collect();
         assert!(wrong.is_empty(), "read as unread: {wrong:#?}");
     }
+
+    /// The findings of a crate of these files, each as its file and line.
+    fn crate_lines(files: &[(&str, &str)]) -> Vec<String> {
+        let files: Vec<(PathBuf, &str)> =
+            files.iter().map(|(p, t)| (PathBuf::from(p), *t)).collect();
+        crate_findings(&files)
+            .into_iter()
+            .map(|(p, l, _)| format!("{}:{l}", p.display()))
+            .collect()
+    }
+
+    #[test]
+    fn a_name_given_to_both_modules_refuses_a_write_of_either() {
+        let env_user = "use std::env as e;\nfn t() {\n    e::set_var(\"A\", \"1\");\n}\n";
+        let panic_user = "use std::panic as e;\nfn t() {\n    e::set_hook(Box::new(|_| {}));\n}\n";
+        let in_one_file = "mod a {\n    use std::env as e;\n    fn t() {\n        e::set_var(\"A\", \"1\");\n    }\n}\nmod b {\n    use std::panic as e;\n}\n";
+        let crates: &[(&str, &[(&str, &str)], &[&str])] = &[
+            (
+                "the panic module given the name in another file",
+                &[("src/a_tests.rs", env_user), ("src/util.rs", "pub use std::panic as e;\n")],
+                &["src/a_tests.rs:3"],
+            ),
+            (
+                "the environment given the name in another file",
+                &[("src/a_tests.rs", panic_user), ("src/util.rs", "pub use std::env as e;\n")],
+                &["src/a_tests.rs:3"],
+            ),
+            (
+                "both given the name in one file",
+                &[("src/a_tests.rs", in_one_file)],
+                &["src/a_tests.rs:4"],
+            ),
+            // The control: the same name read, never written.
+            (
+                "a read through the shared name",
+                &[
+                    ("src/util.rs", "pub use std::panic as e;\n"),
+                    (
+                        "src/a_tests.rs",
+                        "use std::env as e;\nfn t() {\n    let _ = e::var(\"A\");\n}\n",
+                    ),
+                ],
+                &[],
+            ),
+        ];
+        let mut wrong = Vec::new();
+        for (what, files, want) in crates {
+            let got = crate_lines(files);
+            if got != *want {
+                wrong.push(format!("{what}: found {got:?}, wanted {want:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn an_as_that_is_no_import_gives_no_name() {
+        let cast = "fn f() {\n    let _ = format!(\"{}\", env as Cfg);\n}\n";
+        let user = "fn t() {\n    Cfg::set_var(1);\n}\n";
+        let crates: &[(&str, &[(&str, &str)], &[&str])] = &[
+            (
+                "a cast in a macro's tokens in production code",
+                &[("src/lib.rs", cast), ("src/a_tests.rs", user)],
+                &[],
+            ),
+            // The control: the same text as an import in a macro body names the module.
+            (
+                "an import in a macro body",
+                &[
+                    (
+                        "src/lib.rs",
+                        "macro_rules! m {\n    () => {\n        use std::env as Cfg;\n    };\n}\n",
+                    ),
+                    ("src/a_tests.rs", user),
+                ],
+                &["src/a_tests.rs:2"],
+            ),
+        ];
+        let mut wrong = Vec::new();
+        for (what, files, want) in crates {
+            let got = crate_lines(files);
+            if got != *want {
+                wrong.push(format!("{what}: found {got:?}, wanted {want:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_bare_call_in_more_parentheses_or_with_a_comment_in_them_is_refused() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "fn t() {\n    assert!(unsafe { ((set_var))(\"A\", \"1\") } == ());\n}\n",
+                &[2],
+            ),
+            ("fn t() {\n    assert_eq!(((set_hook))(f), ());\n}\n", &[2]),
+            ("fn t() {\n    (/* c */ set_var)(\"A\", \"1\");\n}\n", &[2]),
+            ("fn t() {\n    (set_var /* c */)(\"A\", \"1\");\n}\n", &[2]),
+            // The control: a name in parentheses that is not called.
+            ("fn t() {\n    assert!(apply((set_var)));\n}\n", &[]),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_name_followed_by_a_path_in_a_macro_is_no_call() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "fn t() {\n    assert!(apply(set_var::<&str, &str>));\n}\n",
+                &[],
+            ),
+            ("fn t() {\n    assert!(set_hook::Kind::A == x);\n}\n", &[]),
+            // The controls: the turbofish call, which is one, and the same bound name outside a macro.
+            (
+                "fn t() {\n    assert!(set_var::<&str, &str>(\"A\", \"1\") == ());\n}\n",
+                &[2],
+            ),
+            ("fn t() {\n    apply(set_var::<&str, &str>);\n}\n", &[]),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_renamed_import_of_a_write_s_name_through_another_module_is_refused() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "mod tests {\n    use super::set_var as put;\n    fn t() {\n        put(\"A\", \"1\");\n    }\n}\n",
+                &[2],
+            ),
+            ("use crate::util::{take_hook as th, var};\n", &[1]),
+            // The controls: a rename of a name that is no write, and an import not renamed.
+            ("use super::var as v;\n", &[]),
+            ("use super::helper;\n", &[]),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
 }
