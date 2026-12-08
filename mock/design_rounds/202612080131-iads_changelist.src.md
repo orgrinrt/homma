@@ -31,10 +31,37 @@ turbofish; `a_function_defined_in_a_macro_body_is_no_call` passes `fn set_var(_:
 
 ## CHANGE: a macro body FROM read for writes only TO read for the names a `use` gives, too
 File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
-- An `X as Y` in the tokens of a macro gives the name `Y` to the module `X` as a `use` does, and the
-  names are collected with the rest.
+- An `X as Y` in the tokens of a macro that stands between a `use` and its `;` gives the name `Y` to
+  the module `X` as a `use` does, and the names are collected with the rest. An `as` anywhere else
+  is a cast and gives no name.
 Verification: `an_alias_declared_in_a_macro_body_is_followed` refuses a write through `use std::env as e;`
-declared inside a `macro_rules!` body.
+declared inside a `macro_rules!` body; `an_as_that_is_no_import_gives_no_name` passes a test whose
+`Cfg::set_var(1)` shares a name with a cast `env as Cfg` in a macro's tokens in another file.
+
+## CHANGE: a name FROM standing for one module TO standing for every module it was given
+File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
+- Two imports that give one name to `std::env` and to `std::panic`, in one file or across the files of
+  a crate, make the name stand for both, and a write of either through it is refused.
+Verification: `a_name_given_to_both_modules_refuses_a_write_of_either` refuses a write through a name
+given to the other module in another file, in both directions, and through a name given to both
+in two modules of one file; it passes a read through the shared name.
+
+## CHANGE: a bare call in macro tokens FROM one parenthesis and any path after the name TO any run of them and a turbofish only
+File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
+- In a macro's tokens a bare call is the name, a turbofish that closes, any number of closing
+  parentheses, and its arguments; a name followed by another path, or bound with a turbofish and not
+  called, is none. In code, a comment inside the parentheses of the function is skipped.
+Verification: `a_bare_call_in_more_parentheses_or_with_a_comment_in_them_is_refused` refuses `((set_var))(..)`
+and `((set_hook))(..)` in the arguments of `assert!` and `assert_eq!` and `(/* c */ set_var)(..)` in code;
+`a_name_followed_by_a_path_in_a_macro_is_no_call` passes `apply(set_var::<&str, &str>)` and
+`set_hook::Kind::A` in the arguments of `assert!`, and refuses the turbofish call there.
+
+## CHANGE: a renamed import FROM refused for a path through `std::env` and `std::panic` only TO refused for a write's name through any module
+File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
+- A `use` that gives another name to a write's name is refused whatever module it comes through.
+Verification: `a_renamed_import_of_a_write_s_name_through_another_module_is_refused` refuses
+`use super::set_var as put;` and `use crate::util::{take_hook as th, var};`, and passes `use super::var as v;`
+and `use super::helper;`.
 
 ## CHANGE: a syntax error FROM a finding where its region holds a write's name TO one where it holds a word the check reads
 File: `mock/lints/a_test_changes_its_process_only_in_its_own.rs`
