@@ -9,7 +9,7 @@ use std::io::Write;
 use std::net::TcpListener;
 
 use super::*;
-use crate::forge::wire_stub::read_request;
+use crate::forge::wire_stub::{read_request, respond};
 use crate::forge::{Forge, StatusState};
 
 /// A stub of the one GitHub behaviour that matters here: a renamed repo
@@ -30,21 +30,18 @@ fn renamed_private_repo(requests: usize) -> String {
             let request = read_request(&sock);
             let request_line = request.line();
             let authorized = request.carries("authorization");
-            let response = if request_line.contains("/repos/o/renamed") {
-                "HTTP/1.1 301 Moved Permanently\r\nLocation: /repositories/123\r\n\
-                 Content-Length: 0\r\n\r\n"
-                    .to_string()
-            } else if request_line.contains("/repositories/123") {
-                if authorized {
-                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}".to_string()
-                } else {
-                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_string()
-                }
+            if request_line.contains("/repos/o/renamed") {
+                respond(
+                    &mut sock,
+                    "301 Moved Permanently",
+                    &["Location: /repositories/123"],
+                    "",
+                );
+            } else if request_line.contains("/repositories/123") && authorized {
+                respond(&mut sock, "200 OK", &[], "{}");
             } else {
-                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_string()
-            };
-            let _ = sock.write_all(response.as_bytes());
-            let _ = sock.flush();
+                respond(&mut sock, "404 Not Found", &[], "");
+            }
         }
     });
     url
@@ -89,8 +86,7 @@ fn recording_server() -> (String, std::sync::Arc<std::sync::Mutex<String>>) {
             return;
         };
         *seen.lock().unwrap() = read_request(&sock).text();
-        let _ = sock.write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}");
-        let _ = sock.flush();
+        respond(&mut sock, "201 Created", &[], "{}");
     });
     (url, slot)
 }
@@ -196,12 +192,7 @@ fn status_by_path(routes: &'static [(&'static str, u16, &'static str)], requests
                 .iter()
                 .find(|(path, ..)| request.line().contains(path))
                 .map_or((404, "{}"), |(_, status, body)| (*status, *body));
-            let response = format!(
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\n\r\n{body}",
-                body.len()
-            );
-            let _ = sock.write_all(response.as_bytes());
-            let _ = sock.flush();
+            respond(&mut sock, &format!("{status} X"), &[], body);
         }
     });
     url
@@ -343,12 +334,7 @@ fn creates_with_the_first_connection_closed(
                 } else {
                     r#"{"message":"Validation Failed"}"#
                 };
-                let response = format!(
-                    "HTTP/1.1 422 X\r\nContent-Length: {}\r\n\r\n{body}",
-                    body.len()
-                );
-                let _ = sock.write_all(response.as_bytes());
-                let _ = sock.flush();
+                respond(&mut sock, "422 X", &[], body);
                 if first && !close_first {
                     // blocks until the next request is on this connection, or
                     // the client closes it

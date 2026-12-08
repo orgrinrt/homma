@@ -9,7 +9,7 @@ use std::io::Write;
 use std::net::TcpListener;
 
 use super::*;
-use crate::forge::wire_stub::read_request;
+use crate::forge::wire_stub::{read_request, respond};
 use crate::forge::{Forge, StatusState};
 
 /// A stub that records one request whole and answers `201`, or `404` where
@@ -27,13 +27,11 @@ fn recording_server() -> (String, std::sync::Arc<std::sync::Mutex<String>>) {
         let text = read_request(&sock).text();
         let missing = text.contains("/repos/o/nope/");
         *seen.lock().unwrap() = text;
-        let response: &[u8] = if missing {
-            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+        if missing {
+            respond(&mut sock, "404 Not Found", &[], "");
         } else {
-            b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}"
-        };
-        let _ = sock.write_all(response);
-        let _ = sock.flush();
+            respond(&mut sock, "201 Created", &[], "{}");
+        }
     });
     (url, slot)
 }
@@ -138,9 +136,7 @@ fn status_by_path(routes: &'static [(&'static str, u16)], requests: usize) -> St
                 .iter()
                 .find(|(path, _)| request.line().contains(path))
                 .map_or(404, |(_, status)| *status);
-            let response = format!("HTTP/1.1 {status} X\r\nContent-Length: 2\r\n\r\n{{}}");
-            let _ = sock.write_all(response.as_bytes());
-            let _ = sock.flush();
+            respond(&mut sock, &format!("{status} X"), &[], "{}");
         }
     });
     url
