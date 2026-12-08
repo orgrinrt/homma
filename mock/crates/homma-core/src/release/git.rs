@@ -59,20 +59,8 @@ pub struct Subject {
     pub pr:      Option<u64>,
 }
 
-/// Every variable git names as local to a repository, `GIT_DIR`,
-/// `GIT_WORK_TREE` and `GIT_INDEX_FILE` among them, as `git rev-parse
-/// --local-env-vars` prints them, read once.
-fn local_vars() -> &'static [String] {
-    static VARS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    VARS.get_or_init(|| {
-        sh::run(&std::env::temp_dir(), "git", &[
-            "rev-parse",
-            "--local-env-vars",
-        ])
-        .map(|out| out.stdout.lines().map(str::to_string).collect())
-        .unwrap_or_default()
-    })
-}
+mod vars;
+use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
 /// names as local to a repository is cleared before it starts, then `env` is
@@ -83,14 +71,15 @@ fn local_vars() -> &'static [String] {
 /// `Ok` output whose `ok()` is false.
 ///
 /// # Errors
-/// git could not be started.
+/// git could not be started, or could not list the variables it names as local
+/// to a repository, in which case no git is started for the read.
 pub fn named(
     cwd: &Path,
     args: &[&str],
     env: &[(&str, &str)],
     stdin: Option<&str>,
 ) -> Result<sh::Output, sh::Spawn> {
-    sh::run_clearing(cwd, "git", args, local_vars(), env, stdin)
+    sh::run_clearing(cwd, "git", args, local_vars()?, env, stdin)
 }
 
 fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
@@ -688,3 +677,7 @@ mod tests;
 #[cfg(test)]
 #[path = "git_named_tests.rs"]
 mod named_tests;
+
+#[cfg(test)]
+#[path = "git_local_vars_tests.rs"]
+mod local_vars_tests;

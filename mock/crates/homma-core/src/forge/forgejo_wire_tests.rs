@@ -9,7 +9,7 @@ use std::io::Write;
 use std::net::TcpListener;
 
 use super::*;
-use crate::forge::wire_stub::read_request;
+use crate::forge::wire_stub::{read_request, respond};
 use crate::forge::{Forge, StatusState};
 
 /// A stub that records one request whole and answers `201`, or `404` where
@@ -27,13 +27,11 @@ fn recording_server() -> (String, std::sync::Arc<std::sync::Mutex<String>>) {
         let text = read_request(&sock).text();
         let missing = text.contains("/repos/o/nope/");
         *seen.lock().unwrap() = text;
-        let response: &[u8] = if missing {
-            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+        if missing {
+            respond(&mut sock, "404 Not Found", &[], "");
         } else {
-            b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}"
-        };
-        let _ = sock.write_all(response);
-        let _ = sock.flush();
+            respond(&mut sock, "201 Created", &[], "{}");
+        }
     });
     (url, slot)
 }
@@ -138,9 +136,7 @@ fn status_by_path(routes: &'static [(&'static str, u16)], requests: usize) -> St
                 .iter()
                 .find(|(path, _)| request.line().contains(path))
                 .map_or(404, |(_, status)| *status);
-            let response = format!("HTTP/1.1 {status} X\r\nContent-Length: 2\r\n\r\n{{}}");
-            let _ = sock.write_all(response.as_bytes());
-            let _ = sock.flush();
+            respond(&mut sock, &format!("{status} X"), &[], "{}");
         }
     });
     url
@@ -201,6 +197,16 @@ fn a_forgejo_404_is_the_commit_when_the_repo_answers_and_the_repo_when_it_does_n
         client.commit_known("o", "gone", "aaa"),
         Err(ForgeError::RepoNotFound { .. })
     ));
+}
+
+/// What a client that keeps a connection alive may do with a stub: each stub
+/// of this file, asked once, says its connection ends with the answer or
+/// answers the next request sent on it.
+#[test]
+fn every_stub_says_its_connection_ends_or_answers_the_next_request_on_it() {
+    use crate::forge::wire_stub::connection_ends_or_is_answered;
+    connection_ends_or_is_answered(&recording_server().0);
+    connection_ends_or_is_answered(&status_by_path(&[("/x", 200)], 1));
 }
 
 /// The stub answers a request whose body is still arriving, rather than

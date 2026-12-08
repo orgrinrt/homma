@@ -9,7 +9,8 @@
 //! unread reaches the client as a reset rather than the status, so a stub that
 //! answers early makes its test assert on which of two threads won. Every stub
 //! calls this rather than parsing the headers itself, so a new one cannot
-//! leave the drain out.
+//! leave the drain out. It answers through `respond` for the same reason: the
+//! stub drops the connection after one answer, and says so.
 
 use std::io::{BufRead, BufReader, Read};
 use std::net::TcpStream;
@@ -78,6 +79,67 @@ pub(crate) fn read_request(sock: &TcpStream) -> Request {
     }
 }
 
+/// Answer on `sock` with `status` (`"201 Created"`), the `headers` given and
+/// `body`, and say the connection ends with the answer.
+///
+/// A stub reads one request off a connection and drops it, so it says so:
+/// HTTP/1.1 lets a client send its next request on the connection it has, and
+/// one that does so on a connection about to be dropped gets a reset in place
+/// of an answer where the drop comes after its write. Every stub answers
+/// through this, so a new one cannot leave the header out.
+pub(crate) fn respond(sock: &mut TcpStream, status: &str, headers: &[&str], body: &str) {
+    use std::io::Write;
+    let mut text = format!("HTTP/1.1 {status}\r\n");
+    for header in headers {
+        text.push_str(header);
+        text.push_str("\r\n");
+    }
+    text.push_str(&format!(
+        "Connection: close\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    ));
+    let _ = sock.write_all(text.as_bytes());
+    let _ = sock.flush();
+}
+
+/// The head of one answer read off `sock`, read as a request is, since an
+/// answer has the same shape: its lines up to the blank one, the body after
+/// them read and left out. `None` where the connection is closed with no
+/// answer; a reset panics, which fails the test that asked.
+fn read_answer(sock: &TcpStream) -> Option<String> {
+    let answer = read_request(sock);
+    (!answer.head.is_empty()).then_some(answer.head)
+}
+
+/// What a client that keeps its connection alive does with the stub at `url`:
+/// it asks once and reads the answer, and where the answer does not say its
+/// connection ends it asks again on that connection, as HTTP/1.1 lets it. The
+/// stub either says the connection ends or answers the second request, since a
+/// client is otherwise left sending into a connection the stub closes, which
+/// reaches it as a reset or not at all depending on which thread is first.
+///
+/// # Panics
+/// Where the stub does neither.
+pub(crate) fn connection_ends_or_is_answered(url: &str) {
+    use std::io::Write;
+    let mut sock = TcpStream::connect(url.trim_start_matches("http://")).unwrap();
+    let ask = b"GET /x HTTP/1.1\r\nHost: stub\r\n\r\n";
+    sock.write_all(ask).unwrap();
+    let first = read_answer(&sock).expect("the stub answered the first request");
+    let ends = first
+        .lines()
+        .any(|l| l.to_ascii_lowercase().replace(' ', "") == "connection:close");
+    if ends {
+        return;
+    }
+    let second = sock.write_all(ask).ok().and_then(|()| read_answer(&sock));
+    assert!(
+        second.is_some(),
+        "the answer did not say its connection ends, and the next request on it \
+         was not answered: {first:?}"
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Write;
@@ -105,6 +167,20 @@ mod tests {
         assert_eq!(
             r.text(),
             "POST /user/repos HTTP/1.1\r\nContent-Length: 5\r\n\r\nhello"
+        );
+    }
+
+    #[test]
+    fn an_answer_says_its_connection_ends_and_how_long_its_body_is() {
+        let (mut client, mut server) = pair();
+        respond(&mut server, "301 Moved", &["Location: /x"], "abc");
+        drop(server);
+        let mut text = String::new();
+        client.read_to_string(&mut text).unwrap();
+        assert_eq!(
+            text,
+            "HTTP/1.1 301 Moved\r\nLocation: /x\r\nConnection: close\r\nContent-Length: \
+             3\r\n\r\nabc"
         );
     }
 

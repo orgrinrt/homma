@@ -9,7 +9,7 @@ use std::io::Write;
 use std::net::TcpListener;
 
 use super::*;
-use crate::forge::wire_stub::read_request;
+use crate::forge::wire_stub::{read_request, respond};
 use crate::forge::{Forge, StatusState};
 
 /// A stub of the one GitHub behaviour that matters here: a renamed repo
@@ -30,21 +30,18 @@ fn renamed_private_repo(requests: usize) -> String {
             let request = read_request(&sock);
             let request_line = request.line();
             let authorized = request.carries("authorization");
-            let response = if request_line.contains("/repos/o/renamed") {
-                "HTTP/1.1 301 Moved Permanently\r\nLocation: /repositories/123\r\n\
-                 Content-Length: 0\r\n\r\n"
-                    .to_string()
-            } else if request_line.contains("/repositories/123") {
-                if authorized {
-                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}".to_string()
-                } else {
-                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_string()
-                }
+            if request_line.contains("/repos/o/renamed") {
+                respond(
+                    &mut sock,
+                    "301 Moved Permanently",
+                    &["Location: /repositories/123"],
+                    "",
+                );
+            } else if request_line.contains("/repositories/123") && authorized {
+                respond(&mut sock, "200 OK", &[], "{}");
             } else {
-                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_string()
-            };
-            let _ = sock.write_all(response.as_bytes());
-            let _ = sock.flush();
+                respond(&mut sock, "404 Not Found", &[], "");
+            }
         }
     });
     url
@@ -89,8 +86,7 @@ fn recording_server() -> (String, std::sync::Arc<std::sync::Mutex<String>>) {
             return;
         };
         *seen.lock().unwrap() = read_request(&sock).text();
-        let _ = sock.write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}");
-        let _ = sock.flush();
+        respond(&mut sock, "201 Created", &[], "{}");
     });
     (url, slot)
 }
@@ -196,12 +192,7 @@ fn status_by_path(routes: &'static [(&'static str, u16, &'static str)], requests
                 .iter()
                 .find(|(path, ..)| request.line().contains(path))
                 .map_or((404, "{}"), |(_, status, body)| (*status, *body));
-            let response = format!(
-                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\n\r\n{body}",
-                body.len()
-            );
-            let _ = sock.write_all(response.as_bytes());
-            let _ = sock.flush();
+            respond(&mut sock, &format!("{status} X"), &[], body);
         }
     });
     url
@@ -305,4 +296,110 @@ fn the_stub_reads_a_large_body_before_it_answers() {
         answer.starts_with("HTTP/1.1 422"),
         "the stub answered {answer:?}"
     );
+}
+
+/// What a client that keeps a connection alive may do with a stub: every
+/// stub of this file, asked once, says its connection ends with the answer or
+/// answers the next request sent on it.
+#[test]
+fn every_stub_says_its_connection_ends_or_answers_the_next_request_on_it() {
+    use crate::forge::wire_stub::connection_ends_or_is_answered;
+    connection_ends_or_is_answered(&renamed_private_repo(1));
+    connection_ends_or_is_answered(&recording_server().0);
+    connection_ends_or_is_answered(&status_by_path(&[("/x", 200, "{}")], 1));
+}
+
+/// A stub that answers the two creates of the `422` test on connections that
+/// the test orders: it answers each request in a thread of its own, and the
+/// first connection is closed either before the client sends its second request
+/// (`close_first`, which the receiver says has happened) or only once that
+/// request has arrived on it, so which comes first is the test's and no
+/// thread's. Returns the base url.
+fn creates_with_the_first_connection_closed(
+    close_first: bool,
+) -> (String, std::sync::mpsc::Receiver<()>) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let (closed, told) = std::sync::mpsc::channel::<()>();
+    let accepted = std::sync::Arc::new(AtomicUsize::new(0));
+    std::thread::spawn(move || {
+        while let Ok((mut sock, _)) = listener.accept() {
+            let first = accepted.fetch_add(1, Ordering::SeqCst) == 0;
+            let closed = closed.clone();
+            std::thread::spawn(move || {
+                let request = read_request(&sock);
+                let body = if request.line().contains("/user/repos") {
+                    r#"{"message":"Repository creation failed.","errors":[{"message":"name already exists on this account"}]}"#
+                } else {
+                    r#"{"message":"Validation Failed"}"#
+                };
+                respond(&mut sock, "422 X", &[], body);
+                if first && !close_first {
+                    // blocks until the next request is on this connection, or
+                    // the client closes it
+                    let _ = sock.peek(&mut [0u8; 1]);
+                }
+                drop(sock);
+                if first {
+                    let _ = closed.send(());
+                }
+            });
+        }
+    });
+    (url, told)
+}
+
+fn both_creates(client: &GitHubClient) -> (Result<(), ForgeError>, Result<(), ForgeError>) {
+    let user = client
+        .create_repo("o", &CreateRepoSpec::new("x"))
+        .map(|_| ());
+    let org = client
+        .create_repo("o", &CreateRepoSpec::new("x").in_org())
+        .map(|_| ());
+    (user, org)
+}
+
+fn the_creates_are_the_two_errors(user: &Result<(), ForgeError>, org: &Result<(), ForgeError>) {
+    assert!(
+        matches!(user, Err(ForgeError::RepoAlreadyExists { .. })),
+        "{user:?}"
+    );
+    assert!(
+        matches!(
+            org,
+            Err(ForgeError::UnexpectedStatus {
+                status: 422,
+                ..
+            })
+        ),
+        "{org:?}"
+    );
+}
+
+#[test]
+fn a_second_create_after_the_stub_closed_the_first_connection_is_answered() {
+    // the control: the stub's close came first, which the client survives by
+    // asking on a connection of its own
+    let (url, closed) = creates_with_the_first_connection_closed(true);
+    let client = GitHubClient::with_token(&url, "t");
+    let user = client
+        .create_repo("o", &CreateRepoSpec::new("x"))
+        .map(|_| ());
+    closed.recv().unwrap();
+    let org = client
+        .create_repo("o", &CreateRepoSpec::new("x").in_org())
+        .map(|_| ());
+    the_creates_are_the_two_errors(&user, &org);
+}
+
+#[test]
+fn a_second_create_sent_before_the_stub_closed_the_first_connection_is_answered() {
+    // the stub closes the first connection only once the client's second
+    // request has reached it, which is the order a loaded machine makes
+    // happen at random: the client then gets a reset in place of an answer
+    // unless the first answer said its connection ends
+    let (url, _closed) = creates_with_the_first_connection_closed(false);
+    let (user, org) = both_creates(&GitHubClient::with_token(&url, "t"));
+    the_creates_are_the_two_errors(&user, &org);
 }
