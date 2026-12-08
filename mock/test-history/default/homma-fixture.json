@@ -2,16 +2,19 @@
   "version": 2,
   "flavour": "",
   "member": "homma-fixture",
-  "green": {
-    "full": "2ef285c860959e33ab0bf49579bc2a32fe2018de3785dc6124dc836a8deec143",
-    "own": {
-      "homma-fixture": "0c10001637498896a541d8f6a45846dea70cd775499ec90a09b01b3005f1b2a4"
-    }
-  },
+  "green": null,
   "tests": {},
   "bins": {
-    "homma-fixture": "42d39c2c923b16f08bb61e08005453108a278fe891809d45401eee9660992f11",
-    "homma-fixture::a_write_outside_unsafe_does_not_build": "a373903ad46110dbc6b5a68efc26485894d923bd7e4d8b104a3330fa0a127e16",
-    "homma-fixture::alone_at_the_root": "0e2c06cae30e1b5f772feb8b81c9b3af58663b4bd054ddc955372051a3793242"
+    "homma-fixture::a_write_outside_unsafe_does_not_build": "4d61c6f6f81e9013940b77e39fe752a8dd5e64e7ca9bbef8196e456ed07ae8cc",
+    "homma-fixture::alone_at_the_root": "6d3acc6acc9b9977e50f55c8842932e8166379964d2200b58648ffc4b57bd1ac"
+  },
+  "red": {
+    "homma-fixture": {
+      "at": "5de97fb3d34357f4f9462dd71ff03c470bbc631fefcf6101a65be420c8ca34d6",
+      "names": [
+        "tests::a_second_own_process_in_the_child_is_refused"
+      ],
+      "listed": "94f9dff3daf10741"
+    }
   }
 }

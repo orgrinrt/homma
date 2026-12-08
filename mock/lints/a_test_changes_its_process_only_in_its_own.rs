@@ -144,6 +144,8 @@ fn use_write(text: &str) -> Option<&'static (&'static str, &'static str)> {
 pub struct Scan {
     pub writes:   Vec<(usize, String)>,
     pub declares: Vec<Vec<PathBuf>>,
+    /// Whether the file could not be read whole: the parser gave up on it or found a syntax error.
+    pub unread:   bool,
 }
 
 /// The directory the modules a file declares sit in, relative to the crate.
@@ -467,5 +469,271 @@ mod tests {
             ["crates/a/src/stub.rs", "crates/a/src/x_tests.rs", "crates/a/tests/one.rs"],
             "{found:?}"
         );
+    }
+
+    /// The cases whose lines found are not the lines wanted, each as a text saying so, so that a
+    /// failing run shows every form that is missed and not only the first.
+    fn wrong(rel: &str, whole: bool, cases: &[(&str, &[usize])]) -> Vec<String> {
+        cases
+            .iter()
+            .filter_map(|(text, want)| {
+                let got = writes(rel, text, whole);
+                (got != *want).then(|| format!("{text:?}: found {got:?}, wanted {want:?}"))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_module_alias_of_a_write_s_module_is_followed() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "use std::env as e;\nfn t() {\n    e::set_var(\"A\", \"1\");\n}\n",
+                &[3],
+            ),
+            (
+                "use std::{env as e, panic};\nfn t() {\n    e::remove_var(\"A\");\n}\n",
+                &[3],
+            ),
+            (
+                "use std::env::{self as e};\nfn t() {\n    e::set_current_dir(\"/\").unwrap();\n}\n",
+                &[3],
+            ),
+            (
+                "use std::panic as p;\nfn t() {\n    let _ = p::take_hook();\n}\n",
+                &[3],
+            ),
+            (
+                "use std::panic as p;\nfn t() {\n    p::set_hook(Box::new(|_| {}));\n}\n",
+                &[3],
+            ),
+            // The controls: a read through the alias, an alias of another module, an alias
+            // never used for a write.
+            (
+                "use std::env as e;\nfn t() {\n    let _ = e::var(\"A\");\n}\n",
+                &[],
+            ),
+            (
+                "use std::path as e;\nfn t() {\n    e::set_var(\"A\", \"1\");\n}\n",
+                &[],
+            ),
+            ("use std::env as e;\nfn t() {}\n", &[]),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_write_inside_a_macro_is_refused_by_its_tokens() {
+        let cases: &[(&str, &[usize])] = &[
+            (
+                "macro_rules! put {\n    () => {\n        std::env::set_var(\"A\", \"1\")\n    };\n}\n",
+                &[3],
+            ),
+            (
+                "fn t() {\n    assert!(std::env::set_current_dir(\"/\").is_ok());\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    assert_eq!(std::env::remove_var(\"A\"), ());\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    assert!(matches!(std::panic::take_hook(), _));\n}\n",
+                &[2],
+            ),
+            (
+                "fn t() {\n    assert!(set_var(\"A\", \"1\") == ());\n}\n",
+                &[2],
+            ),
+            (
+                "use std::env as e;\nfn t() {\n    assert!(e::remove_var(\"A\") == ());\n}\n",
+                &[3],
+            ),
+            (
+                "fn t() {\n    assert!(apply(std::env::remove_var::<&str>));\n}\n",
+                &[2],
+            ),
+            // The controls: a method after a dot, the text in a string, in a comment.
+            (
+                "fn t() {\n    assert!(own.set_var(\"A\", \"1\") == ());\n}\n",
+                &[],
+            ),
+            (
+                "fn t() {\n    assert!(msg == \"std::env::set_var(A)\");\n}\n",
+                &[],
+            ),
+            (
+                "fn t() {\n    assert!(true /* std::env::set_var(\"A\", \"1\") */);\n}\n",
+                &[],
+            ),
+            (
+                "fn t() {\n    assert!(true // std::env::set_var(\"A\", \"1\")\n    );\n}\n",
+                &[],
+            ),
+            (
+                "macro_rules! put {\n    () => {\n        own.remove_var(\"A\")\n    };\n}\n",
+                &[],
+            ),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        // The same macros in production code are not read.
+        let shipped: Vec<_> = cases.iter().map(|(text, _)| (*text, &[][..])).collect();
+        let wrong = self::wrong("src/shipped.rs", false, &shipped);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_use_group_with_self_or_a_name_and_a_glob_is_refused() {
+        let cases: &[(&str, &[usize])] = &[
+            ("use std::env::{self, *};\n", &[1]),
+            ("use std::env::{var, *};\n", &[1]),
+            ("use std::{env::{self, *}, panic};\n", &[1]),
+            ("use std::panic::{*};\n", &[1]),
+            ("use std::panic::{self, *};\n", &[1]),
+            // The controls.
+            ("use std::env::{self, var};\n", &[]),
+            ("use std::env;\n", &[]),
+            ("use std::panic::Location;\n", &[]),
+            ("use std::{env, panic::{self, Location}};\n", &[]),
+        ];
+        let wrong = wrong("tests/a.rs", true, cases);
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_gate_is_read_as_a_predicate() {
+        let body = "fn helper() {\n    std::env::remove_var(\"A\");\n}\n";
+        let mut wrong = Vec::new();
+        for (gate, want) in [
+            ("#[cfg(test)]", true),
+            ("#[cfg( test )]", true),
+            ("#[cfg(all(test, unix))]", true),
+            ("#[cfg(all(unix, test))]", true),
+            ("#[cfg(any(test, feature = \"x\"))]", true),
+            ("#[cfg(not(not(test)))]", true),
+            ("#![cfg(test)]", true),
+            ("#[cfg(feature = \"test\")]", false),
+            ("#[cfg(not(test))]", false),
+            ("#[cfg(not(any(test, unix)))]", false),
+            ("#[cfg(not(all(test, unix)))]", false),
+            ("#[cfg(all(not(test), unix))]", false),
+            ("#[cfg_attr(test, derive(Debug))]", false),
+            ("#[cfg(unix)]", false),
+        ] {
+            let text = format!("{gate}\n{body}");
+            let got = !writes("src/lib.rs", &text, false).is_empty();
+            if got != want {
+                wrong.push(format!("{gate}: read as test code {got}, wanted {want}"));
+            }
+        }
+        // An inner gate on a module body gates what the module holds.
+        let inline = "mod m {\n    #![cfg(test)]\n    fn h() {\n        std::env::remove_var(\"A\");\n    }\n}\n";
+        if writes("src/lib.rs", inline, false) != [4] {
+            wrong.push("an inner gate on a module body is not read as test code".to_string());
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// A directory of its own for the on-disk case `tag`, made empty.
+    fn scratch(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("{NAME}-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn put(d: &Path, rel: &str, bytes: &[u8]) {
+        let p = d.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, bytes).unwrap();
+    }
+
+    #[test]
+    fn a_tree_with_no_crate_in_it_is_a_finding() {
+        let absent = scratch("absent");
+        let found = check(
+            &mockspace::Reading::new(&absent).view(),
+            &absent.join("crates"),
+        );
+        let empty = scratch("empty");
+        std::fs::create_dir_all(empty.join("crates")).unwrap();
+        let none = check(
+            &mockspace::Reading::new(&empty).view(),
+            &empty.join("crates"),
+        );
+        let _ = std::fs::remove_dir_all(&absent);
+        let _ = std::fs::remove_dir_all(&empty);
+        for found in [found, none] {
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].message.contains("cannot say"), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_a_finding() {
+        let d = scratch("unreadable");
+        put(&d, "crates/a/src/lib.rs", b"fn t() {}\n");
+        put(&d, "crates/a/src/binary_tests.rs", &[
+            0xFF, 0xFE, 0x00, 0x80,
+        ]);
+        let found = check(&mockspace::Reading::new(&d).view(), &d.join("crates"));
+        let _ = std::fs::remove_dir_all(&d);
+        let paths: Vec<&str> = found.iter().filter_map(|e| e.path.as_deref()).collect();
+        assert_eq!(paths, ["crates/a/src/binary_tests.rs"], "{found:?}");
+        assert!(found[0].message.contains("cannot say"), "{found:?}");
+    }
+
+    #[test]
+    fn a_file_that_does_not_parse_is_a_finding() {
+        let d = scratch("unparsed");
+        put(&d, "crates/a/src/lib.rs", b"fn t() {}\n");
+        put(
+            &d,
+            "crates/a/src/broken_tests.rs",
+            b"fn t( {\n    std::env::set_var(\"A\", \"1\");\n",
+        );
+        put(
+            &d,
+            "crates/a/src/shipped.rs",
+            b"macro_rules! m {\n    () => {\n",
+        );
+        let found = check(&mockspace::Reading::new(&d).view(), &d.join("crates"));
+        let _ = std::fs::remove_dir_all(&d);
+        let mut paths: Vec<&str> = found.iter().filter_map(|e| e.path.as_deref()).collect();
+        paths.sort();
+        assert_eq!(
+            paths,
+            ["crates/a/src/broken_tests.rs", "crates/a/src/shipped.rs"],
+            "{found:?}"
+        );
+        assert!(
+            found.iter().all(|e| e.message.contains("cannot say")),
+            "{found:?}"
+        );
+        let parsed = scan(Path::new("src/ok.rs"), "fn t() {}\n", false);
+        assert!(!parsed.unread, "{parsed:?}");
+        assert!(scan(Path::new("src/bad.rs"), "fn t( {\n", false).unread);
+    }
+
+    #[test]
+    fn a_bare_call_is_refused_and_its_finding_names_the_rename() {
+        let d = scratch("rename");
+        put(
+            &d,
+            "crates/a/src/own_tests.rs",
+            b"fn set_var(_: &str, _: &str) {}\nfn t() {\n    set_var(\"A\", \"1\");\n}\n",
+        );
+        put(
+            &d,
+            "crates/a/src/method_tests.rs",
+            b"struct S;\nimpl S {\n    fn set_var(&self) {}\n}\nfn t(s: S) {\n    s.set_var();\n}\n",
+        );
+        let found = check(&mockspace::Reading::new(&d).view(), &d.join("crates"));
+        let _ = std::fs::remove_dir_all(&d);
+        let paths: Vec<&str> = found.iter().filter_map(|e| e.path.as_deref()).collect();
+        assert_eq!(paths, ["crates/a/src/own_tests.rs"], "{found:?}");
+        assert!(found[0].message.contains("own_process"), "{found:?}");
+        assert!(found[0].message.contains("rename"), "{found:?}");
     }
 }
