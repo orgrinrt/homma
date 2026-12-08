@@ -565,8 +565,23 @@ fn token_writes(tree: Node<'_>, text: &str, aliases: &Aliases) -> Vec<(usize, St
                 after = at;
             }
         }
-        while word(after) == ")" {
+        // Only the parentheses that open a group around the name are closed before the arguments:
+        // one that follows a name, a closing bracket or a `!` opens a call of something else.
+        let mut open = 0;
+        let mut k = i;
+        while k > 0 && word(k - 1) == "(" {
+            k -= 1;
+            let opens_a_call = k > 0
+                && (all[k - 1].kind() == "identifier"
+                    || matches!(word(k - 1), ")" | "]" | ">" | "!"));
+            if opens_a_call {
+                break;
+            }
+            open += 1;
+        }
+        while open > 0 && word(after) == ")" {
             after += 1;
+            open -= 1;
         }
         let called = word(after) == "(";
         let phrase = if before.ends_with("::") {
