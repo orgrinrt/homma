@@ -15,13 +15,6 @@
     }
   },
   "tests": {
-    "homma-engine::seat": {
-      "every_combination_of_the_key_the_variable_and_the_option_bound_twice_gives_equal_records": {
-        "secs": 5.3,
-        "passed": true,
-        "passed_at": "7f332f0a5f14a07150bb25fef06c0b3d7d15e9e6508e8895aa940481f2d13caa"
-      }
-    },
     "homma-engine::surface_changes_allowed": {
       "every_field_of_a_user_hook_row_changed_alone_is_listed_and_refused_without_the_list": {
         "secs": 5.3,
