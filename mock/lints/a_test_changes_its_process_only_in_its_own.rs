@@ -1254,6 +1254,14 @@ mod tests {
                 "src/a_tests.rs:4",
             ]),
             (
+                "an alias of an alias declared before the alias it renames",
+                &[(
+                    "src/a_tests.rs",
+                    "use e as f;\nuse std::env as e;\nfn t() {\n    f::set_var(\"A\", \"1\");\n}\n",
+                )],
+                &["src/a_tests.rs:4"],
+            ),
+            (
                 "an alias given in another file",
                 &[("src/util.rs", "pub use std::env as e;\n"), ("src/a_tests.rs", user)],
                 &["src/a_tests.rs:3"],
