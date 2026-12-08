@@ -1610,4 +1610,42 @@ mod tests {
         let wrong = wrong("tests/a.rs", true, cases);
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
+
+    #[test]
+    fn an_import_inside_a_macro_body_is_read_in_every_spelling() {
+        let body = |inner: &str| {
+            format!("macro_rules! m {{\n    () => {{\n        {inner}\n    }};\n}}\n")
+        };
+        let refused = [
+            body("use std::env::{self as e};\n        e::set_var(\"A\", \"1\");"),
+            body("use std::{path, env::{self as e}};\n        e::set_var(\"A\", \"1\");"),
+            body("use super::set_var as put;"),
+            body("use crate::util::{take_hook as th, var};"),
+            body("use std::env::*;"),
+            body("use std::env::{var, *};"),
+            body("use std::panic::{self, *};"),
+        ];
+        let passed = [
+            body("use std::env::{self as e};\n        let _ = e::var(\"A\");"),
+            body("use std::env::{self};"),
+            body("use super::var as v;"),
+            body("use std::path::*;"),
+            body("use std::path::{var, *};"),
+            body("use std::env::{var, path};"),
+        ];
+        let mut wrong = Vec::new();
+        for text in &refused {
+            let got = writes("tests/a.rs", text, true);
+            if got.is_empty() {
+                wrong.push(format!("not refused: {text:?}"));
+            }
+        }
+        for text in &passed {
+            let got = writes("tests/a.rs", text, true);
+            if !got.is_empty() {
+                wrong.push(format!("refused at {got:?}: {text:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
 }
