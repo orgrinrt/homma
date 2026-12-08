@@ -88,8 +88,8 @@ static TAKEN: AtomicBool = AtomicBool::new(false);
 /// What a test changes the shared state of its process through, made only by
 /// [`own_process`] in the process it starts for that test.
 ///
-/// It is not `Send`: it stays on the test's own thread, the one thread of that
-/// process the test runs on.
+/// It is made once a process, and it is not `Send`: it stays on the thread it
+/// was made on.
 pub struct OwnProcess {
     _here: PhantomData<*const ()>,
 }

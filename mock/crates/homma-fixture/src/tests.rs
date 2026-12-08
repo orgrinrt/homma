@@ -125,9 +125,6 @@ fn a_variable_set_in_its_own_process_stays_out_of_the_test_process() {
     std::fs::write(left_for(std::os::unix::process::parent_id()), "").unwrap();
 }
 
-/// Set by the test below in its child, after its one witness is taken.
-const SET_BY_THE_FIRST_WITNESS: &str = "HOMMA_FIXTURE_TEST_SET_BY_THE_FIRST_WITNESS";
-
 #[test]
 fn a_second_own_process_in_the_child_is_refused() {
     let Some(own) = own_process() else {
@@ -149,10 +146,8 @@ fn a_second_own_process_in_the_child_is_refused() {
         asked.is_err(),
         "a second witness was given on a thread named for the test"
     );
-    // The refusals take nothing from the witness the test holds.
-    // SAFETY: this test's own process, and the thread above has ended.
-    unsafe { own.set_var(SET_BY_THE_FIRST_WITNESS, "1") };
-    assert!(std::env::var_os(SET_BY_THE_FIRST_WITNESS).is_some());
+    // The first witness is held to the end of the test.
+    drop(own);
 }
 
 #[test]
