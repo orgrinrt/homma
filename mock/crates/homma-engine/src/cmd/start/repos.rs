@@ -47,9 +47,17 @@ fn last_line(text: &str) -> String {
         .map_or_else(|| "git said nothing".to_string(), |l| l.trim().to_string())
 }
 
-/// The address `origin` of the clone at `dir`, none where it has none.
+/// The address `origin` of the clone at `dir` as the clone's own configuration writes it, none
+/// where it has none. The address git resolves after the rewrites of the machine's configuration
+/// is not asked for, since a rewrite would make homma's own clone another remote's.
 fn origin(dir: &Path) -> Option<String> {
-    let out = git::named(dir, &["remote", "get-url", "origin"], &[], None).ok()?;
+    let out = git::named(
+        dir,
+        &["config", "--local", "--get", "remote.origin.url"],
+        &[],
+        None,
+    )
+    .ok()?;
     out.ok().then(|| out.stdout.trim().to_string())
 }
 

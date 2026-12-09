@@ -407,6 +407,40 @@ fn in_a_seat_giving_a_prompt_field_a_step_that_clones_waits_for_the_prompt_and_c
 }
 
 #[test]
+fn a_rewrite_of_addresses_does_not_make_a_clone_of_the_row_s_remote_a_foreign_one() {
+    let up = remote("thing", 2);
+    let a = sees("a", "thing", "repositories = [\"lib\"]");
+    let d = fixture(
+        &table(),
+        &format!("{}{}", repository("lib", &up.path, None), rows(&[&a])),
+        &[(
+            "launching",
+            &format!("steps = [{}]\nreads = [\"lib\"]", list(&[&a])),
+        )],
+    );
+    cloned(d.path(), &up.path, "thing");
+    // A rewrite of addresses configured for this clone alone: git then resolves its origin to an
+    // address other than the one the clone's configuration holds.
+    let prefix = format!("{}/", up.path.parent().unwrap().display());
+    run_git(&d.path().join("thing"), &[
+        "config",
+        "url./rewritten/.insteadOf",
+        &prefix,
+    ]);
+    let resolved = run_git(&d.path().join("thing"), &["remote", "get-url", "origin"]);
+    assert!(resolved.trim().starts_with("/rewritten/"), "{resolved}");
+    let (start, waited) = go(d.path());
+    assert_eq!(start.status.code(), Some(0), "{}", said(&start));
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    assert!(
+        !text(&waited).contains("holds a clone of"),
+        "no line calls the clone another remote's: {}",
+        said(&waited)
+    );
+    assert_eq!(ran(d.path()), ["a:thing-present"]);
+}
+
+#[test]
 fn a_row_changed_after_the_start_changes_nothing_the_process_of_the_steps_clones() {
     let up = remote("thing", 1);
     let elsewhere = remote("other", 1);
