@@ -45,9 +45,6 @@ pub struct Setup<'a> {
     /// homma's cache directory, under which a built file is kept in
     /// `release/<repo>/<tag>/`.
     pub cache:     &'a Path,
-    /// The repository's address on its forge, which a release's files are
-    /// served from.
-    pub web:       &'a str,
     /// Whether step 7 attaches the built files: the workspace declares it and
     /// the run was not told not to.
     pub attach:    bool,

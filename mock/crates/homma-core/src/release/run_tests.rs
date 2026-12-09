@@ -240,7 +240,6 @@ fn setup<'a>(
         builder: &crate::release::built_build::RealBuild,
         // a repository declaring nothing builds nothing, so nothing is kept here
         cache: Path::new("/nonexistent-cache"),
-        web: "https://forge.test/o/x",
         attach: false,
     }
 }

@@ -410,17 +410,6 @@ fn run_cmd(
         let (client, owner, kind) = forge_for(cfg, r)?;
         let published = published_for(cfg, root)?;
         let date = clock::today();
-        // the repository's address on its forge, where its release's files are served from
-        let web = homma_core::forge::url::web(
-            crate::cmd::forge::resolve_forge(
-                cfg,
-                r.forge
-                    .as_deref()
-                    .ok_or_else(|| anyhow!("the repository's origin names no configured forge"))?,
-            )?,
-            &owner,
-            name,
-        );
         // where a built file is kept; a repository declaring none needs none
         let cache = match crate::cmd::tools::cache::root() {
             Ok(cache) => cache,
@@ -451,7 +440,6 @@ fn run_cmd(
             markers: &cfg.markers,
             builder: &RealBuild,
             cache: &cache,
-            web: &web,
             attach: attach::attaches(declared, no_attach),
         };
         match run::release(

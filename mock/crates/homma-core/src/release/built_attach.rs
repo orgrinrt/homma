@@ -2,20 +2,13 @@
 // Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
-//! What a release does with the files it built and kept: the address of the
-//! forge release's downloads and the attach of step 7.
+//! What a release does with the files it built and kept: the attach of step 7.
 
 use std::path::Path;
 
 use super::built_build::BuiltFile;
 use super::plan::Plan;
 use super::run::{ReleaseError, Setup};
-
-/// The address of the downloads of the forge release of `tag`, where the
-/// repository's address on its forge is `web`.
-pub fn release_url(web: &str, tag: &str) -> String {
-    format!("{}/releases/download/{tag}", web.trim_end_matches('/'))
-}
 
 /// Step 7's attach: every kept file put on the forge release of the repo's
 /// tag, where the run attaches, and nothing otherwise. Each kept copy is taken

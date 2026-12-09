@@ -16,19 +16,6 @@ fn contents(f: &Fixture) -> String {
 }
 
 #[test]
-fn the_address_of_a_releases_downloads_ignores_a_trailing_slash() {
-    // Mutation: a doubled slash in every address.
-    assert_eq!(
-        built_attach::release_url("https://h/o/x/", "v1"),
-        "https://h/o/x/releases/download/v1"
-    );
-    assert_eq!(
-        built_attach::release_url("https://h/o/x", "v1"),
-        "https://h/o/x/releases/download/v1"
-    );
-}
-
-#[test]
 fn with_no_declaration_nothing_is_attached_and_the_files_are_kept_and_the_tag_is_the_tag_alone() {
     // Mutation: attaching where nothing declares it records an attach here; a tag message
     // that holds anything after the tag fails the message.
