@@ -59,7 +59,9 @@ pub struct Released {
     pub bump_sha:   String,
     pub tag_sha:    String,
     pub badges_sha: String,
-    /// The files the release built and kept, in declaration order.
+    /// The files the release built, in declaration order. A copy is still
+    /// kept only for a file not attached; where `attached` is set, each
+    /// copy has been taken away.
     pub built:      Vec<BuiltFile>,
     /// Whether the files were attached to the forge release.
     pub attached:   bool,

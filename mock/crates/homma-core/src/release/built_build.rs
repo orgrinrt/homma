@@ -97,7 +97,8 @@ pub struct BuiltFile {
     pub name:    String,
     /// The sha256 of the file's bytes, in lower-case hex.
     pub sha256:  String,
-    /// The kept copy.
+    /// Where the copy is kept. It is taken away once the file is attached, so
+    /// after an attach the path names a copy that is no longer there.
     pub kept:    PathBuf,
 }
 
