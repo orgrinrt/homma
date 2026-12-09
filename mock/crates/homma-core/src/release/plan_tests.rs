@@ -227,3 +227,91 @@ fn a_tree_without_a_manifest_is_not_plannable() {
         Err(PlanError::NoManifest(_))
     ));
 }
+
+/// A repository whose root package declares a built file of the package `eng`
+/// in the cargo workspace `mock`, committed.
+fn repo_declaring(declaration: &str) -> tempfile::TempDir {
+    let d = repo("0.1.0");
+    let put = |path: &str, text: &str| {
+        let full = d.path().join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, text).unwrap();
+    };
+    put(
+        "Cargo.toml",
+        &format!(
+            "[package]\nname = \"x\"\nversion = \"0.1.0\"\n\n[[package.metadata.homma.built]]\n{declaration}"
+        ),
+    );
+    put("mock/Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n");
+    put(
+        "mock/crates/eng/Cargo.toml",
+        "[package]\nname = \"eng\"\nversion = \"0.1.0\"\n",
+    );
+    put("mock/crates/eng/src/main.rs", "fn main() {}\n");
+    commit(d.path(), "feat: declare the built file");
+    d
+}
+
+const DECLARED: &str =
+    "dir = \"mock\"\npackage = \"eng\"\nbin = \"eng\"\npin_key = \"eng_built\"\n";
+
+#[test]
+fn the_plan_names_each_built_file_the_repository_declares() {
+    // fails where the plan leaves the declarations out of its value or its text
+    let d = repo_declaring(DECLARED);
+    let p = plan(
+        d.path(),
+        "x",
+        &Markers::default(),
+        "HEAD",
+        Level::Patch,
+        "d",
+    )
+    .unwrap();
+    assert_eq!(p.built.len(), 1);
+    assert_eq!(p.built[0].bin, "eng");
+    let shown = p.to_string();
+    assert!(shown.contains("builds and checks"), "{shown}");
+    assert!(
+        shown.contains("`eng` of `eng` in `mock`, pinned as `eng_built`"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_declaration_that_is_refused_refuses_the_plan() {
+    // fails where the plan reads no declaration, so a dry run would pass a release that cannot build
+    let d = repo_declaring(&DECLARED.replace("eng_built", ""));
+    let err = plan(
+        d.path(),
+        "x",
+        &Markers::default(),
+        "HEAD",
+        Level::Patch,
+        "d",
+    )
+    .unwrap_err();
+    assert!(matches!(err, PlanError::Built(_)), "{err}");
+    assert!(
+        err.to_string().contains("`pin_key` is missing or empty"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_repository_declaring_none_plans_with_no_built_file_and_says_nothing_of_one() {
+    // fails where an empty list of declarations prints a heading
+    let d = repo("0.1.0");
+    let p = plan(
+        d.path(),
+        "x",
+        &Markers::default(),
+        "HEAD",
+        Level::Patch,
+        "d",
+    )
+    .unwrap();
+    assert!(p.built.is_empty());
+    assert!(!p.to_string().contains("builds and checks"));
+}

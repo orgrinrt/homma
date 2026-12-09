@@ -9,6 +9,7 @@
 
 pub mod auth;
 pub mod badges;
+pub mod built;
 pub mod changelog;
 pub mod check;
 pub mod day;

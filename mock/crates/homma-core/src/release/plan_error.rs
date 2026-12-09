@@ -51,6 +51,9 @@ pub enum PlanError {
     Declaration(lines::Unread),
     /// The lines that move with the version could not be read.
     VersionLines(version_lines::LinesError),
+    /// A declaration of a built file that does not read, or that the tree
+    /// does not bear out.
+    Built(super::built::BuiltError),
     /// Nothing on the repo's line and no own line moving.
     Nothing,
 }
@@ -133,6 +136,7 @@ impl fmt::Display for PlanError {
             },
             PlanError::Declaration(e) => write!(f, "{e}"),
             PlanError::VersionLines(e) => write!(f, "{e}"),
+            PlanError::Built(e) => write!(f, "{e}"),
             PlanError::Nothing => {
                 write!(
                     f,
@@ -167,6 +171,12 @@ impl From<lines::Unread> for PlanError {
 impl From<version_lines::LinesError> for PlanError {
     fn from(e: version_lines::LinesError) -> Self {
         PlanError::VersionLines(e)
+    }
+}
+
+impl From<super::built::BuiltError> for PlanError {
+    fn from(e: super::built::BuiltError) -> Self {
+        PlanError::Built(e)
     }
 }
 
