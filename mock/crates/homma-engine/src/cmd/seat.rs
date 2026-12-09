@@ -22,7 +22,7 @@ use homma_core::release::git;
 use homma_org::seats::{self, ComposedSeat, Content, RoleTarget, Rows, SeatOf};
 use homma_org::surface_keys::{DenialRowForm, KeyRowForm, Said, Shown};
 
-use crate::cmd::Outcome;
+use crate::cmd::{Outcome, tools};
 
 mod lines;
 mod record;
@@ -279,6 +279,10 @@ fn bind_or_refuse(
         Ok(rows) => rows,
         Err(refused) => return Ok(say(&refused)),
     };
+    let owed = tool_rows(manifest, &rows, true);
+    if !owed.is_empty() {
+        return Ok(say(&owed));
+    }
     // Said once the rows are read, so each role is named by the row it
     // answers.
     if let Some(o) = &differing {
@@ -366,6 +370,10 @@ pub(crate) fn composing(
             lines::no_role(&rows).to_string(),
         ])));
     }
+    let owed = tool_rows(manifest, &rows, false);
+    if !owed.is_empty() {
+        return Ok(Err(Composing::Refused(owed)));
+    }
     Ok(of_role(&rows, ws, role).map_err(Composing::Refused))
 }
 
@@ -391,10 +399,21 @@ pub fn check(cfg: &Config, manifest: &Path, ws: &Workspace, names: &[String]) ->
         Ok(rows) => rows,
         Err(refused) => return Ok(say(&refused)),
     };
-    match seats::check(&rows, ws, names) {
-        Ok(_) => Ok(Outcome::Ok),
-        Err(refused) => Ok(say(&refused)),
+    let mut lines = tool_rows(manifest, &rows, true);
+    if let Err(refused) = seats::check(&rows, ws, names) {
+        lines.extend(refused.iter().map(ToString::to_string));
     }
+    if lines.is_empty() { Ok(Outcome::Ok) } else { Ok(say(&lines)) }
+}
+
+/// The lines refusing the tool rows that name no command that runs, the workspace's tools read from
+/// the root of `manifest`; where something was not checked, `said` has the note printed once.
+fn tool_rows(manifest: &Path, rows: &Rows, said: bool) -> Vec<String> {
+    let checked = tools::rows::check(&tools::root(manifest), rows);
+    if let Some(note) = checked.note.filter(|_| said) {
+        println!("{note}");
+    }
+    checked.refused
 }
 
 /// The seat the role `role` gives, composed by the check, or the check's

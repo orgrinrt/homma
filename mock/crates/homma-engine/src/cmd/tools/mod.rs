@@ -31,6 +31,7 @@ pub mod groups;
 mod host;
 #[cfg(not(unix))]
 mod refused;
+pub mod rows;
 pub mod suggest;
 
 #[cfg(unix)]
