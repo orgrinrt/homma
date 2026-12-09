@@ -213,6 +213,9 @@ pub struct Rows {
     pub(crate) denials:      BTreeMap<String, DenialRow>,
     /// The words `[start] sources` lists, or none where the key is unset.
     pub(crate) sources:      Option<Vec<String>>,
+    /// The name the host gives its shell tool in a permission line, or none
+    /// where `[start] shell_tool` is unset.
+    pub(crate) shell_tool:   Option<String>,
 }
 
 impl Rows {
@@ -288,5 +291,11 @@ impl Rows {
     /// The words `[start] sources` lists, or none where the key is unset.
     pub fn sources(&self) -> Option<&[String]> {
         self.sources.as_deref()
+    }
+
+    /// The name the host gives its shell tool in a permission line, or none
+    /// where `[start] shell_tool` is unset.
+    pub fn shell_tool(&self) -> Option<&str> {
+        self.shell_tool.as_deref()
     }
 }

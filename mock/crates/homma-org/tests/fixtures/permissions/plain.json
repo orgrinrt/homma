@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Bash(homma search *)"],
+    "deny": ["Bash(git restore)", "Bash(git restore *)", "Read(./.env)"]
+  }
+}

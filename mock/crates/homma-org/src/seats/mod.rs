@@ -33,6 +33,7 @@ pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, REGISTRY_DIR, kinds};
 pub use families::{
     AgentFacet,
+    Calls,
     Dispatches,
     GuardedLists,
     MainThread,

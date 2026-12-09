@@ -12,6 +12,8 @@ use std::path::Path;
 
 use homma_org::seats::{self, Content, RoleTarget};
 
+#[path = "seats/calls.rs"]
+mod calls;
 #[path = "seats/check.rs"]
 mod check;
 #[path = "seats/head.rs"]

@@ -78,6 +78,10 @@ pub struct Guarded {
 /// The level of a settings file every variable is written under.
 const ENV: &str = "env";
 
+/// The level of a settings file the host's permission lines lie under, in an
+/// `allow` and a `deny` beneath it.
+pub(crate) const PERMISSIONS: &str = "permissions";
+
 /// The data file's fields.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

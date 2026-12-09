@@ -32,13 +32,33 @@ fn ws() -> Workspace {
 
 /// The check over the classes fixture and `rows` beside it.
 pub(super) fn checked(rows: &str) -> Result<Vec<ComposedSeat>, Vec<String>> {
+    checked_with(rows, Some("Bash"), &[])
+}
+
+/// The check over the classes fixture and `rows` beside it, the shell tool's name
+/// the host key gives (none where it is unset) and the guarded lists named, each a
+/// name and the text of its file.
+pub(super) fn checked_with(
+    rows: &str,
+    shell_tool: Option<&str>,
+    lists: &[(&str, &str)],
+) -> Result<Vec<ComposedSeat>, Vec<String>> {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/rows.toml", rows);
+    let mut named = std::collections::BTreeMap::new();
+    for (name, text) in lists {
+        let file = format!("lists/{name}.json");
+        put(d.path(), &file, text);
+        named.insert((*name).to_string(), file);
+    }
     let lines = |refused: Vec<seats::Refusal>| -> Vec<String> {
         refused.iter().map(|r| r.line().to_string()).collect()
     };
-    let loaded = seats::load(&Content::new(d.path(), Vec::new())).map_err(lines)?;
+    let content = Content::new(d.path(), Vec::new())
+        .lists(named)
+        .shell_tool(shell_tool.map(str::to_string));
+    let loaded = seats::load(&content).map_err(lines)?;
     seats::check(&loaded, &ws(), &[]).map_err(lines)
 }
 

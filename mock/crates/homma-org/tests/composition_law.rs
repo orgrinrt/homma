@@ -321,6 +321,7 @@ macro_rules! matrix_one {
 fn the_law_holds_for_every_family_the_source_declares() {
     use homma_org::seats::{
         AgentFacet,
+        Calls,
         Dispatches,
         GuardedLists,
         PromptFields,

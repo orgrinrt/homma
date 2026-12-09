@@ -25,7 +25,7 @@ use super::rows::{
     ToolRow,
 };
 use crate::surface_keys::read::{self, Fields};
-use crate::surface_keys::{GuardedList, ListShape, RowId, RowPlace};
+use crate::surface_keys::{GuardedList, ListShape, PERMISSIONS, RowId, RowPlace};
 
 /// Every row of homma's kinds in the content repository.
 ///
@@ -190,6 +190,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
         Err(r) => refused.extend(r),
     }
     rows.sources = content.source_words().map(<[String]>::to_vec);
+    rows.shell_tool = content.shell_tool_name().map(str::to_string);
     if refused.is_empty() { Ok(rows) } else { Err(refused) }
 }
 
@@ -210,6 +211,16 @@ fn lists(content: &Content, rows: &Rows) -> Result<BTreeMap<String, GuardedList>
             },
         };
         match GuardedList::read(file, &text, content.guard()) {
+            Ok(l)
+                if l.deny()
+                    .iter()
+                    .any(|i| i.key.first().map(String::as_str) == Some(PERMISSIONS)) =>
+            {
+                refused.push(Refusal::new(format!(
+                    "the guarded list `{name}` at {file} has a deny side under `{PERMISSIONS}`, and \
+                     a deny line is a denial row, so the list holds the allow side alone"
+                )));
+            },
             Ok(l) => {
                 read.insert(name.clone(), l);
             },

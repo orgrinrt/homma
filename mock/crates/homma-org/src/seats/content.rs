@@ -52,20 +52,23 @@ pub fn kinds() -> Result<Kinds, Vec<Refusal>> {
 /// The content repository, as the registry reads it.
 #[derive(Debug, Clone)]
 pub struct Content {
-    root:     PathBuf,
-    docs:     PathBuf,
+    root:       PathBuf,
+    docs:       PathBuf,
     /// The manifest's layers, lowest first: a label and the whole text.
-    layers:   Vec<(String, String)>,
-    space:    Option<String>,
-    none:     BTreeMap<String, String>,
-    no_names: BTreeSet<String>,
+    layers:     Vec<(String, String)>,
+    space:      Option<String>,
+    none:       BTreeMap<String, String>,
+    no_names:   BTreeSet<String>,
     /// The guarded lists `[surface] lists` names: each name and its file
     /// under the root.
-    lists:    BTreeMap<String, String>,
+    lists:      BTreeMap<String, String>,
     /// The guard a list's keys are read under.
-    guarded:  Guarded,
+    guarded:    Guarded,
     /// The words `[start] sources` lists, none where the key is unset.
-    sources:  Option<Vec<String>>,
+    sources:    Option<Vec<String>>,
+    /// The name the host gives its shell tool in a permission line, none where
+    /// `[start] shell_tool` is unset.
+    shell_tool: Option<String>,
 }
 
 impl Content {
@@ -82,6 +85,7 @@ impl Content {
             lists: BTreeMap::new(),
             guarded: Guarded::shipped().clone(),
             sources: None,
+            shell_tool: None,
         }
     }
 
@@ -121,6 +125,20 @@ impl Content {
     /// The words `[start] sources` lists, or none where the key is unset.
     pub fn source_words(&self) -> Option<&[String]> {
         self.sources.as_deref()
+    }
+
+    /// The same, with the name the host gives its shell tool in a permission
+    /// line, `[start] shell_tool`, or none where the key is unset, which the
+    /// check holds every row whose lines are a shell rule to.
+    #[must_use]
+    pub fn shell_tool(mut self, name: Option<String>) -> Self {
+        self.shell_tool = name;
+        self
+    }
+
+    /// The name the host gives its shell tool, or none where the key is unset.
+    pub fn shell_tool_name(&self) -> Option<&str> {
+        self.shell_tool.as_deref()
     }
 
     /// The guarded lists, each a name and its file under the root.

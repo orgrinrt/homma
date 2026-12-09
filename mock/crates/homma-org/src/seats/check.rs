@@ -23,10 +23,11 @@ use homma_api::Workspace;
 use homma_api::composition::{Answer, Union};
 
 use super::clash::{Clash, role_at, seat_line};
-use super::compose::{compose_keyed, compose_union};
+use super::compose::{Items, compose_keyed, compose_union};
 use super::composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 use super::families::{
     AgentFacet,
+    Calls,
     Dispatches,
     GuardedLists,
     MainThread,
@@ -363,6 +364,7 @@ fn compose(
         values,
     )
     .with_lists(lists(rows, &held))
+    .with_calls(calls(rows, &held))
     .with_start(
         plan,
         reads.into_keys().collect(),
@@ -389,6 +391,17 @@ fn given_of<F: Union<Item = String>>(
 fn start_lines(rows: &Rows, who: &str, classes: &ClassList) -> Vec<Refusal> {
     let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
     steps::seat_refusals(rows, who, &held)
+}
+
+/// The calls the classes `held` give, composed by the law of a set with a denying side: the lines
+/// of each tool row allowed, the lines of each denial denied.
+fn calls(rows: &Rows, held: &[&ClassRow]) -> Items<String> {
+    let gifts = super::calls::gifts(rows, held);
+    let gifts: Vec<(&str, &[String], &[String])> = gifts
+        .iter()
+        .map(|(c, a, d)| (c.as_str(), a.as_slice(), d.as_slice()))
+        .collect();
+    compose_union::<Calls>(&gifts)
 }
 
 /// The guarded lists the classes `held` give, composed by the law of a set
