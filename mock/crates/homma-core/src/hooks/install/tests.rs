@@ -376,6 +376,93 @@ fn a_path_through_a_link_to_the_clone_is_the_one_git_shook_generates() {
 }
 
 #[test]
+fn a_link_in_the_middle_of_the_value_that_reaches_the_dispatcher_directory_is_git_shooks() {
+    let d = repo();
+    // a link to the git directory, and a value that names `shook/hooks` under it
+    let holder = tempfile::tempdir().unwrap();
+    let alias = holder.path().join("alias");
+    std::os::unix::fs::symlink(d.path().join(".git"), &alias).unwrap();
+    set_hooks_path(d.path(), alias.join("shook/hooks").to_str().unwrap());
+    let shook = super::super::shook::hooks_dir(d.path()).unwrap();
+    assert_eq!(hooks_path(d.path()).unwrap(), Some(shook));
+    assert!(matches!(
+        reach(d.path(), "pre-push").unwrap(),
+        Reach::ShookUnregistered(_)
+    ));
+}
+
+#[test]
+fn a_value_outside_the_clone_with_no_link_is_not_git_shooks() {
+    let d = repo();
+    let outside = tempfile::tempdir().unwrap();
+    let named = outside.path().canonicalize().unwrap().join("shook/hooks");
+    std::fs::create_dir_all(&named).unwrap();
+    set_hooks_path(d.path(), named.to_str().unwrap());
+    let shook = super::super::shook::hooks_dir(d.path()).unwrap();
+    assert_eq!(hooks_path(d.path()).unwrap(), Some(named));
+    assert_ne!(hooks_path(d.path()).unwrap(), Some(shook));
+    assert!(matches!(
+        reach(d.path(), "pre-push").unwrap(),
+        Reach::Missing(_)
+    ));
+    // an install writes git's own entrypoints and registers nothing with git-shook
+    install(d.path(), &table(&["pre-push"])).unwrap();
+    assert!(!d.path().join(".git/shook").exists());
+}
+
+#[test]
+fn a_linked_worktree_reads_the_value_against_its_own_root_and_shares_the_dispatcher_directory() {
+    let d = repo();
+    std::fs::write(d.path().join("f"), "x").unwrap();
+    for args in [vec!["-c", "user.name=t", "-c", "user.email=t@t", "add", "f"], vec![
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-qm",
+        "one",
+    ]] {
+        assert!(sh::run(d.path(), "git", &args).unwrap().ok());
+    }
+    let wt = tempfile::tempdir().unwrap();
+    let out = sh::run(d.path(), "git", &[
+        "worktree",
+        "add",
+        "-q",
+        wt.path().to_str().unwrap(),
+        "-b",
+        "side",
+    ])
+    .unwrap();
+    assert!(out.ok(), "{}", out.log());
+    assert!(
+        wt.path().join(".git").is_file(),
+        "a linked worktree's .git is a file"
+    );
+
+    // the dispatcher directory is the clone's, from either root
+    let shook = super::super::shook::hooks_dir(d.path()).unwrap();
+    assert_eq!(super::super::shook::hooks_dir(wt.path()).unwrap(), shook);
+    set_hooks_path(d.path(), shook.to_str().unwrap());
+    assert_eq!(hooks_path(wt.path()).unwrap(), Some(shook.clone()));
+    assert!(matches!(
+        reach(wt.path(), "pre-push").unwrap(),
+        Reach::ShookUnregistered(_)
+    ));
+
+    // a relative value is taken against the root it is read from, and in the
+    // worktree that root has a file where the git directory would be, so the
+    // value does not name the dispatcher directory there
+    set_hooks_path(d.path(), ".git/shook/hooks");
+    assert_eq!(hooks_path(d.path()).unwrap(), Some(shook));
+    assert_eq!(
+        hooks_path(wt.path()).unwrap(),
+        Some(wt.path().canonicalize().unwrap().join(".git/shook/hooks"))
+    );
+}
+
+#[test]
 fn a_foreign_hook_is_refused_and_nothing_is_written() {
     let d = repo();
     let own = d
