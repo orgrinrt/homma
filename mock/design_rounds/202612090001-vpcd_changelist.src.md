@@ -245,9 +245,16 @@ File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/m
 
 ## CHANGE: a start FROM no steps TO the first part run in its own process, with `plan`, `wait`, `show` and `held`
 File: `mock/crates/homma-engine/src/cmd/start/plan.rs`, `.../run.rs`, `.../wait.rs`, `.../show.rs`,
-`.../held.rs` (new), `mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cli.rs`,
-`mock/crates/homma-engine/tests/start_plan.rs`, `.../start_run.rs`, `.../start_held.rs`,
-`.../start_wait.rs` (new)
+`.../held.rs` (new), `mock/crates/homma-engine/src/cmd/start.rs`, `.../start/record.rs`,
+`mock/crates/homma-engine/src/cmd/seat.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/tests/start_plan.rs`,
+`.../start_run.rs` (which holds the tests of `wait`'s four exits and of `show`), `.../start_held.rs`,
+`.../support/steps.rs` (new)
+- The record gains `reads`, `pushes` and `[[steps]]` as the entry on the record states them. The runner is
+  the verb `homma start run <ids>` that the start calls in a process of its own, hidden from the help; it
+  composes the bound seat from the binding record's role, so it takes its plan from the rows as the bind
+  did. The second part of the plan is written `waits` and left for the prompt that part 5 builds; where the
+  record already holds an accepted prompt, a start runs the steps of the second part too.
 - `plan [<seat or role>]` prints the order a seat's start runs where every step passes, one id a line,
   writing nothing; with no name it plans the bound seat. The record of a start names its steps in the
   plan's order.
