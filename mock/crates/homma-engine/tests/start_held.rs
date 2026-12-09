@@ -158,11 +158,13 @@ fn held_reads_nothing_but_the_record() {
     std::fs::remove_dir_all(d.path().join("registry")).unwrap();
     std::fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
     passes(d.path(), "the record alone");
-    // The control: a record that was written by hand, as a prompt's start will write it.
-    let by_hand = "running = false\nsources = [\"startup\"]\n\n[[steps]]\nid = \"a\"\noutcome = \
-                   \"waits\"\nseconds = 0.0\nkept = []\n";
-    std::fs::write(record_path(d.path()), by_hand).unwrap();
-    holds(d.path(), "a record written by hand", &[
+    // The control: a record with steps waiting on a prompt, the rows and the binding gone too.
+    let d = with_own(&[marks("b", "prompt = true")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(3));
+    std::fs::remove_dir_all(d.path().join("registry")).unwrap();
+    std::fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
+    holds(d.path(), "a record that waits on a prompt", &[
         "homma start prompt --text",
     ]);
 }

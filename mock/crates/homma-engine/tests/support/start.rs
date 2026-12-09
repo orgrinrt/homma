@@ -82,14 +82,85 @@ pub fn run(
 /// The value that takes a variable out of a run's environment.
 pub const UNSET: &str = "\0unset";
 
-/// The record as a prompt accepted for the start will leave it: the accepted mark and its fields.
-pub fn accept_a_prompt(root: &Path) {
-    edit_record(root, |table| {
-        table.insert("accepted".into(), toml::Value::Boolean(true));
-        let mut fields = toml::value::Table::new();
-        fields.insert("ticket".into(), toml::Value::String("t-1".into()));
-        table.insert("fields".into(), toml::Value::Table(fields));
-    });
+/// The table the prompt tests read with: the payload's source and prompt fields, and the field a
+/// prompt names its role at.
+pub const PROMPT_TABLE: &str = "[start]\nsource_field = \"source\"\nprompt_field = \"prompt\"\nrole_field = \
+     \"role\"\nsources = [\"startup\", \"resume\", \"clear\"]\nbinds = [\"startup\"]\n";
+
+/// The fixture's seat given a class that asks the prompt for `fields`, committed.
+pub fn asks(root: &Path, fields: &[&str]) {
+    let list: Vec<String> = fields.iter().map(|f| format!("{f:?}")).collect();
+    super::surface::edit(
+        root,
+        "registry/classes.toml",
+        "classes = [\"building\", \"reading\"",
+        "classes = [\"asking\", \"building\", \"reading\"",
+    );
+    let file = root.join("registry/classes.toml");
+    let mut rows = std::fs::read_to_string(&file).unwrap();
+    rows.push_str(&format!(
+        "\n[[seat_class]]\nid = \"asking\"\ndescription = \"Asks.\"\nprompt_fields = [{}]\n",
+        list.join(", ")
+    ));
+    std::fs::write(file, rows).unwrap();
+    run_git(root, &["commit", "-qam", "a class that asks"]);
+}
+
+/// `homma start prompt --text` over `root` with `text` on its input.
+pub fn prompt(root: &Path, text: &str) -> std::process::Output {
+    run(root, &["prompt", "--text"], text, &[])
+}
+
+/// `homma start prompt` with the payload a host would hand for the prompt `text`.
+pub fn prompted(root: &Path, text: &str) -> std::process::Output {
+    let payload = serde_json::json!({ "prompt": text }).to_string();
+    run(root, &["prompt"], &payload, &[])
+}
+
+/// `homma start prompt --text` with `vars` in the environment of the run.
+pub fn prompt_with(root: &Path, text: &str, vars: &[(&str, &str)]) -> std::process::Output {
+    run(root, &["prompt", "--text"], text, vars)
+}
+
+/// `homma start field <name>`.
+pub fn field(root: &Path, name: &str) -> std::process::Output {
+    run(root, &["field", name], "", &[])
+}
+
+/// The clone's own file, made as `homma local init` makes it, with no role in it.
+pub fn own_file(root: &Path) {
+    put(
+        root,
+        "homma.local.toml",
+        "[instance]\nwork = \"w\"\nrepos = []\n",
+    );
+}
+
+/// The role the clone's own file holds, where it holds one.
+pub fn local_role(root: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(root.join("homma.local.toml")).ok()?;
+    let value: toml::Value = toml::from_str(&text).unwrap();
+    Some(value.get("session")?.get("role")?.as_str()?.to_string())
+}
+
+/// The role the binding record holds, where a seat is bound.
+pub fn bound_role(root: &Path) -> Option<String> {
+    let text = super::seats::record(root)?;
+    let value: toml::Value = toml::from_str(&text).unwrap();
+    Some(value.get("role")?.as_str()?.to_string())
+}
+
+/// Whether the flag `key` of the record is set.
+pub fn flag(root: &Path, key: &str) -> bool {
+    record(root)
+        .and_then(|r| r.get(key).and_then(toml::Value::as_bool))
+        .unwrap_or(false)
+}
+
+/// The value the record holds for the prompt's field `name`.
+pub fn held_field(root: &Path, name: &str) -> Option<String> {
+    let r = record(root)?;
+    Some(r.get("fields")?.get(name)?.as_str()?.to_string())
 }
 
 /// The record with `change` made to it, written back whole.

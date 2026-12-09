@@ -12,14 +12,16 @@ use std::path::Path;
 
 use support::seats::{put, record as binding, text};
 use support::start::{
+    PROMPT_TABLE,
     TABLE,
     UNSET,
-    accept_a_prompt,
+    asks,
     at,
     bound,
     by_hand,
     content,
     edit_record,
+    prompt,
     record,
     run,
     said,
@@ -85,11 +87,20 @@ fn a_start_that_is_not_refused_leaves_no_refusal_in_the_record() {
     assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
 }
 
+/// The fixture whose seat asks the prompt for the field `ticket`, started at `startup` and its
+/// prompt accepted by the verb.
+fn accepted() -> tempfile::TempDir {
+    let d = content(PROMPT_TABLE, "");
+    asks(d.path(), &["ticket"]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    let out = prompt(d.path(), "ticket: t-1");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    d
+}
+
 #[test]
 fn a_refusal_at_the_payload_adds_to_the_record_as_it_stood() {
-    let d = content(TABLE, "");
-    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
-    accept_a_prompt(d.path());
+    let d = accepted();
     let out = run(d.path(), &[], "[1]", &[]);
     assert_eq!(out.status.code(), Some(1), "{}", said(&out));
     assert_eq!(word(d.path(), "refused").as_deref(), Some("payload"));
@@ -108,9 +119,7 @@ fn a_refusal_at_the_payload_adds_to_the_record_as_it_stood() {
 
 #[test]
 fn a_start_that_binds_begins_the_record_afresh_once_the_payload_is_read() {
-    let d = content(TABLE, "");
-    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
-    accept_a_prompt(d.path());
+    let d = accepted();
     edit_record(d.path(), |t| {
         t.insert("refused".into(), toml::Value::String("bind".into()));
     });
@@ -125,10 +134,8 @@ fn a_start_that_binds_begins_the_record_afresh_once_the_payload_is_read() {
 
 #[test]
 fn a_start_that_binds_begins_the_record_afresh_though_it_finds_no_role() {
-    let d = content(TABLE, "");
+    let d = accepted();
     without_a_role(d.path());
-    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
-    accept_a_prompt(d.path());
     let out = at(d.path(), "startup");
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     assert!(!bound(d.path()), "no role is found");
@@ -139,9 +146,7 @@ fn a_start_that_binds_begins_the_record_afresh_though_it_finds_no_role() {
 
 #[test]
 fn a_start_that_keeps_the_binding_keeps_the_record_and_adds_its_source() {
-    let d = content(TABLE, "");
-    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
-    accept_a_prompt(d.path());
+    let d = accepted();
     let out = at(d.path(), "resume");
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     let r = record(d.path()).unwrap();
