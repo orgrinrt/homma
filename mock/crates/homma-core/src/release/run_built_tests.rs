@@ -31,6 +31,8 @@ struct Calls {
     fails:    bool,
     exit:     i32,
     prints:   String,
+    /// What the built file is set to print on its standard error.
+    errs:     String,
     /// The files of the checkout and its root manifest, as the build saw them.
     snapshot: RefCell<Option<(Vec<String>, String)>>,
 }
@@ -42,6 +44,7 @@ impl Calls {
             fails:    false,
             exit:     0,
             prints:   "eng v0.1.1\n".into(),
+            errs:     String::new(),
             snapshot: RefCell::new(None),
         }
     }
@@ -122,7 +125,7 @@ impl Builder for Calls {
                 *self.snapshot.borrow_mut() = Some((files, manifest));
                 out(&call, 0, "", "")
             },
-            _ => out(&call, self.exit, &self.prints, ""),
+            _ => out(&call, self.exit, &self.prints, &self.errs),
         })
     }
 
@@ -324,22 +327,6 @@ fn the_file_is_named_digested_kept_and_returned() {
 }
 
 #[test]
-fn the_build_is_made_from_the_tree_the_tag_will_hold() {
-    // Mutation: building from the clone, from the trunk before the bump, or from a tree
-    // that is not the merge's fails the file list or the manifest below.
-    let r = Run::new(Calls::new());
-    r.release().unwrap();
-    let (files, manifest) = r.calls.snapshot.borrow().clone().unwrap();
-    let tagged = r.f.git(&["ls-tree", "-r", "--name-only", "v0.1.1"]);
-    assert_eq!(files, tagged.lines().collect::<Vec<_>>());
-    assert!(
-        manifest.contains("version = \"0.1.1\""),
-        "the bump is in the tree built"
-    );
-    assert!(files.contains(&"CHANGELOG.md".to_string()));
-}
-
-#[test]
 fn the_file_is_run_with_its_answers_and_taken_where_it_holds_the_tag() {
     // Mutation: not running the file, running it with other arguments, or not
     // reading its output fails the first asserts; the cases below fail the checks.
@@ -496,75 +483,8 @@ fn a_repository_declaring_nothing_calls_no_builder() {
     assert!(!r.cache.path().join("release").exists());
 }
 
-/// A runner whose every call exits 1 saying why.
-struct Refusing;
-
-impl Runner for Refusing {
-    fn run(
-        &self,
-        _: &Path,
-        program: &str,
-        args: &[&str],
-        _: &[(&str, &str)],
-    ) -> Result<sh::Output, sh::Spawn> {
-        Ok(sh::Output {
-            program: program.into(),
-            args:    args.iter().map(|a| a.to_string()).collect(),
-            status:  Some(1),
-            stdout:  String::new(),
-            stderr:  "the route could not attach\n".into(),
-        })
-    }
-}
-
-#[test]
-fn the_route_is_asked_to_attach_with_the_root_the_tag_and_the_file() {
-    // Mutation: another verb, another order of the arguments or a file name where the path
-    // belongs fails the line; a refusal swallowed fails the second half.
-    let runner = Fake(RefCell::new(Vec::new()));
-    let route = ByRoute {
-        route:  Path::new("/r/forge_route"),
-        runner: &runner,
-    };
-    route
-        .attach(Path::new("/w/x"), "v1.2.3", Path::new("/k/eng-v1.2.3-t"))
-        .unwrap();
-    assert_eq!(*runner.0.borrow(), [
-        "/r/forge_route attach /w/x v1.2.3 /k/eng-v1.2.3-t"
-    ]);
-    let refused = ByRoute {
-        route:  Path::new("/r/forge_route"),
-        runner: &Refusing,
-    }
-    .attach(Path::new("/w/x"), "v1.2.3", Path::new("/k/eng"))
-    .unwrap_err();
-    assert!(
-        matches!(&refused, ReleaseError::Route(said) if said == "the route could not attach"),
-        "{refused}"
-    );
-}
-
-#[test]
-fn the_client_attaches_the_files_bytes_under_the_files_own_name() {
-    // Mutation: another name, other bytes, or an attach that sends nothing fails here; a file
-    // that cannot be read is an error and not an empty upload.
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("eng-v1.2.3-t");
-    std::fs::write(&file, BYTES).unwrap();
-    let forge = Recorder::default();
-    let by = client(&forge);
-    by.attach(Path::new("/w/x"), "v1.2.3", &file).unwrap();
-    assert_eq!(*forge.attached.borrow(), [(
-        "v1.2.3".to_string(),
-        "eng-v1.2.3-t".to_string(),
-        BYTES.to_vec()
-    )]);
-    let missing = by
-        .attach(Path::new("/w/x"), "v1.2.3", &dir.path().join("none"))
-        .unwrap_err();
-    assert!(matches!(missing, ReleaseError::Io(_)), "{missing}");
-    assert_eq!(forge.attached.borrow().len(), 1);
-}
-
 #[path = "run_attach_tests.rs"]
 mod attach;
+
+#[path = "run_built_refusal_tests.rs"]
+mod refusal;
