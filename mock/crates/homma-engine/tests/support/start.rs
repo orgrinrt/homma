@@ -64,19 +64,35 @@ pub fn run(
         .arg(root.join("homma.toml"))
         .arg("start")
         .args(args)
-        .env("CLAUDE_CONFIG_DIR", config(root))
-        .env_remove("FIXTURE_REGION")
-        .env_remove("FIXTURE_TOKEN")
-        .env(TOKEN.0, TOKEN.1)
         .write_stdin(payload.to_string());
-    for (name, value) in vars {
-        if *value == UNSET {
-            cmd.env_remove(name);
-        } else {
-            cmd.env(name, value);
-        }
+    for (name, value) in environment(root, vars) {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
     }
     cmd.output().unwrap()
+}
+
+/// What a run of `homma start` over `root` sets in its environment, in the order it is set: each
+/// name with its value, or none where the run is to go without it.
+pub fn environment(root: &Path, vars: &[(&str, &str)]) -> Vec<(String, Option<String>)> {
+    let mut set = vec![
+        (
+            "CLAUDE_CONFIG_DIR".to_string(),
+            Some(config(root).to_string_lossy().into_owned()),
+        ),
+        ("FIXTURE_REGION".to_string(), None),
+        ("FIXTURE_TOKEN".to_string(), None),
+        (TOKEN.0.to_string(), Some(TOKEN.1.to_string())),
+    ];
+    for (name, value) in vars {
+        set.push((
+            (*name).to_string(),
+            (*value != UNSET).then(|| (*value).to_string()),
+        ));
+    }
+    set
 }
 
 /// The value that takes a variable out of a run's environment.

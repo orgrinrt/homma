@@ -22,6 +22,8 @@ pub mod seats;
 pub mod start;
 pub mod steps;
 pub mod surface;
+#[cfg(unix)]
+pub mod terminal;
 
 /// A `git` that answers for nothing the machine exports: the author and committer
 /// variables outrank every config key, so a container carrying them would put its
