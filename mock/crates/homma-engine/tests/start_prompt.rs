@@ -22,7 +22,7 @@ use support::start::{
     run,
     said,
 };
-use support::steps::{held, marks, ran, wait, waits_for_go, with_steps};
+use support::steps::{held, marks, named, plan, planned, ran, wait, waits_for_go, with_steps};
 
 /// A start at `startup` over a seat that asks for `fields`, with a step before the prompt and one
 /// after it.
@@ -192,6 +192,41 @@ fn a_prompt_accepted_for_a_bound_session_starts_the_steps_that_waited_on_it() {
     assert_eq!(wait(d.path()).status.code(), Some(0));
     assert_eq!(ran(d.path()), ["a", "b"]);
     assert_eq!(held(d.path()).status.code(), Some(0));
+}
+
+#[test]
+fn the_record_names_the_steps_in_the_same_order_whether_the_prompt_comes_before_the_first_part_ends_or_after_it()
+ {
+    let fixture = || {
+        with_steps(
+            PROMPT_TABLE,
+            &[
+                waits_for_go("a", ""),
+                marks("c", "after = [\"a\"]"),
+                marks("b", "prompt = true"),
+                marks("d", ""),
+            ],
+            &[],
+        )
+    };
+    // The prompt comes while the first part still runs.
+    let before = fixture();
+    assert_eq!(at(before.path(), "startup").status.code(), Some(0));
+    assert_eq!(prompt(before.path(), "any prompt").status.code(), Some(0));
+    std::fs::write(before.path().join("go"), "").unwrap();
+    assert_eq!(wait(before.path()).status.code(), Some(0));
+    // The prompt comes after the first part has ended.
+    let after = fixture();
+    assert_eq!(at(after.path(), "startup").status.code(), Some(0));
+    std::fs::write(after.path().join("go"), "").unwrap();
+    assert_eq!(wait(after.path()).status.code(), Some(3));
+    assert_eq!(prompt(after.path(), "any prompt").status.code(), Some(0));
+    assert_eq!(wait(after.path()).status.code(), Some(0));
+    let order = planned(&plan(after.path(), None));
+    assert_eq!(order, ["a", "c", "d", "b"], "the plan's order");
+    assert_eq!(named(before.path()), order, "the prompt came first");
+    assert_eq!(named(after.path()), order, "the prompt came after");
+    assert_eq!(named(before.path()), named(after.path()));
 }
 
 #[test]
