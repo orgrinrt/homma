@@ -435,7 +435,10 @@ two, and names the next version outright, which is how a pre-release is cut,
 since no level makes one. It must be one step above the last tag in the sense
 `semver.gaps` reads, or for a first release the manifest's version or one step
 above it, and a manifest already at it is the release as with a level. It names
-one repo's version, so a run naming no repo refuses it. A level taken from a
+one repo's version, so a run naming no repo refuses it. The one version it may
+name that is not above the last tag is that tag's own, where the tag is on the
+release line, and that run finishes the release the tag began, as the section
+on a built file says. A level taken from a
 pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
 `0.0.5`, a minor from `0.1.0-rc.1` is `0.1.0`, as cargo-release reads it. What it does, in order, stopping at the first refusal:
 
@@ -450,9 +453,9 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    already at that version is the release and nothing bumps; a manifest at any
    other version above the last tag disagrees with the level, and the plan
    refuses with both numbers rather than picking one. With `--dry-run` it stops
-   here. The plan also names every built file the repository declares, and a
-   run that goes on builds and checks each before anything moves, stopping
-   with nothing moved where one fails, as the section on a built file says.
+   here. The plan also names every built file the repository declares, which
+   the run builds and checks between steps 4 and 5, as the section on a built
+   file says.
 4. Bumps the manifest on `dev`, moves the lines that name its version,
    prepends the block to `CHANGELOG.md`, commits them
    as one commit, and pushes `dev`. A `dev` that takes the push gets the
@@ -469,7 +472,10 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    version and a `CHANGELOG.md` already holding a heading for it get no commit
    and no push, and a missing half, the block or the version, is written alone.
    The block's own text is never compared, since the commits since the last tag
-   include the bump itself once a run is resumed.
+   include the bump itself once a run is resumed. Every built file is then
+   built and checked from the tree step 5 will tag, and a build that fails, or
+   a file refused, stops the run there, leaving the bump as a run stopped after
+   this step leaves it.
 5. Merges `dev` into `main` with a merge commit, never a squash, never a
    fast-forward, so the tag has a commit of its own and `main` keeps every
    constituent commit. Where the forge refuses the push of `main` outright, the
@@ -478,7 +484,9 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    at the head the plan measured; the clone's `main` takes that commit, and it
    is what step 6 tags, once it is checked to be a merge of `dev`'s tip onto
    where `main` was, with the tree the two make together, so a merge the
-   forge resolved another way is never tagged.
+   forge resolved another way is never tagged. A merge whose tree is not the
+   one the built files were built from is refused the same way, nothing
+   tagged.
 6. Creates the annotated tag on the merge commit and pushes it. Where the
    repo's forge is GitHub and the workspace manifest names `forge_route` under
    `[paths]`, the command every tag, release and remote branch deletion of the
@@ -490,14 +498,18 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    keeps it. Either way the clone then fetches the tag from the remote and
    refuses where it names another commit than the one tagged, so the tag a
    route made on the remote is in the clone too, and the next plan starts from
-   it rather than planning the same version again.
+   it rather than planning the same version again. Where the repository
+   declares built files, the tag's message is the tag followed by their rows,
+   as the section on a built file says, and it is the last argument the route
+   is given.
 7. Creates the forge release on the tag with the changelog block as its body.
    Where the route took the tag, the release is asked of it too,
    `forge_route release <repo root> <tag>` with the block as `FR_NOTES`, and a
    release that exists is made already; the command makes a pre-release that
    is never the latest for a version with a pre-release part, and the latest
-   for a stable one. Every built file is then attached to that release, before
-   step 8 publishes anything; a run given `--no-attach` attaches none.
+   for a stable one. Where the workspace declares that it attaches, every built
+   file is then attached to that release, before step 8 publishes anything; a
+   run given `--no-attach` attaches none.
 8. Publishes to every registry the manifest names, in dependency order across
    the repos the plan named, waiting for each registry to serve a version before
    the next package that depends on it publishes.
@@ -519,13 +531,14 @@ a `history_scan` that is not there refuses the run before anything, as a
 
 The forge writes of steps 4 to 7 are one contract, `ReleaseForge`, with its
 `tag`, its `release`, its `land`, a pull request from one branch into another,
-merged with a merge commit at a given head, and its `drop_branch`, the branch
-a landed pull request came from deleted. `land` is the release pull request of
+merged with a merge commit at a given head, its `drop_branch`, the branch
+a landed pull request came from deleted, and its `attach`, a file put on the
+forge release of a tag under its own name. `land` is the release pull request of
 step 5 and the bump's of step 4 where `dev` refuses the push. `ByClient` tags
 with git in the clone, pushes the tag and makes the release through the forge
 client, and has no pull request: a refused push stays refused, with the reason,
 and a bump the forge refused for `dev` stays on the local `dev` for the rerun.
-`ByRoute` asks `forge_route` for all four, `land` as
+`ByRoute` asks `forge_route` for all five, `land` as
 `forge_route pr <repo root> <head> <base> <title> merge <sha>`, which takes
 the pull request open from the head into the base or opens one with no body,
 and merges it at that sha with the title as its subject and no message. That
@@ -535,12 +548,12 @@ keeps no copy of it. A refusal of the release line's push is read off git's
 error it was. `drop_branch` is `forge_route delete-branch <repo root> <branch>
 <sha>`, which queues a branch the forge refuses to delete now for the
 workspace's sweep, and a deletion that fails even so does not stop the run.
-The contract's fifth write is `attach`, a file put on the forge release of a
-tag under its own name, the attach of step 7: `ByClient` uploads it through the
+`attach` is the attach of step 7: `ByClient` uploads the file through the
 forge client, and `ByRoute` asks it as `forge_route attach <repo root> <tag>
 <file>`. A release already holding a file of that name has it made already,
 as a release that exists is. An attach that fails stops the run before step 8,
-with what the client or the route said.
+with what the client or the route said, and a run naming that tag's version
+finishes it.
 
 A run that stopped after step 4 made its commit is resumed by running it again.
 Before step 1 the run fetches the trunk and the release line, and reads a bump
@@ -816,59 +829,104 @@ declares its feature sets:
 
 ```toml
 [[workspace.metadata.homma.built]]
-dir     = "mock"
-package = "homma-engine"
-bin     = "homma-engine"
-pin_key = "homma_built"
-answers = ["--version"]
+dir          = "mock"
+package      = "homma-engine"
+bin          = "homma-engine"
+pin_key      = "homma_built"
+revision_var = "RENKI_REVISION"
+answers      = ["--version"]
 ```
 
 `dir` is the cargo workspace the file is built in, relative to the root;
 `package` and `bin` are the package and its binary; `pin_key` is the key under
-which a repository that pins the tool takes the file's row; `answers`, which
-may be left out, is the arguments the built file is run with, whose output has
-to name the commit. A declaration whose `dir` holds no cargo workspace, whose
-`package` is not in it, whose `bin` the package does not declare, which carries
-a field this list does not name or an empty `answers`, or which names a `bin`
-another declaration names, refuses the plan naming the declaration. A
-repository that declares none builds nothing and releases as it always has.
+which a repository that pins the tool takes the file's row; `revision_var`,
+which may be left out, names the variable the build is handed the release's
+tag in, the one the tool's builds from source are handed their revision in;
+`rustflags`, which may be left out, are flags the build passes beside its own;
+`answers`, which may be left out, is the arguments the built file is run with.
+A declaration is refused, and the plan with it, naming the declaration, where
+`dir`, `package`, `bin` or `pin_key` is missing or empty, `revision_var` or
+`answers` is empty, a field this list does not name is there, `dir` holds no
+cargo workspace, `package` is not in it, the package declares no such `bin`,
+or another declaration names the same `bin` or the same `pin_key`. A repository
+that declares none builds nothing and releases as it always has.
 
-The plan names each declared file. After the plan, and before the bump moves
-anything, the run builds each from the commit the gate measured, the one the
-green `gate-run` names. It builds in a checkout of that commit of its own and
-never in the clone: `cargo build --release --locked -p <package> --bin <bin>`
-in `dir`, with `RENKI_REVISION` set to the full commit, so the file reports the
-commit as a build from source of it does, and with the checkout's root and the
-cargo home remapped, so no path of the machine that built it is in its bytes.
-The toolchain is the one that answers in `dir`, and the file's target is that
-toolchain's host. The file is named `<bin>-<commit>-<target>`, and its digest
-is the sha256 of its bytes. Where `answers` is given, the file is run with it
-and refused unless it exits 0 and its output names the commit. A build that
-fails, or a file refused, stops the run with nothing moved: no bump, no merge,
-no tag.
+### When it is built, and from what
 
-The file is a build of the commit the gate measured, which the tag's commit
-carries with only the version bump on top. Built before anything moves, a
-failure leaves nothing half made, where a build of the tag's commit would
-leave a tag behind with no release, which no step finishes.
+The run builds every file after step 4 and before step 5, from the tree step 5
+will tag: the merge of `dev`'s tip, the bump or the merge that landed it, onto
+`main`, worked out without moving either branch. Nothing that cannot be taken
+back comes before the build: the bump before it is what a rerun resumes, and
+the merge, the tag, the forge release and the publish come after the build and
+its check. Step 5 refuses a merge whose tree is another, so the tag's commit is
+the commit whose tree was built, and the file is a build of the release itself.
 
-Step 7 attaches every file to the forge release it creates, before step 8
-publishes, so a publish that fails leaves the files on the release. A run given
-`--no-attach` builds and checks every file as above, attaches none, keeps each
-at a path it prints and says that it attached nothing. That is the run for a
-workspace that may not upload to its forge, which then holds the file where it
-chooses.
+The build runs in a checkout of that tree of its own, never in the clone:
+`cargo build --release --locked -p <package> --bin <bin>` in `dir`, under the
+toolchain that answers there, which may not be the toolchain a consuming
+repository's build from source uses. Its environment loses the caller's
+`RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS`, `CARGO_BUILD_RUSTFLAGS`,
+`CARGO_BUILD_TARGET`, `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, the
+variables that choose a toolchain and the declaration's `revision_var`; its
+target directory is one inside the checkout's own; `revision_var` is set to the
+release's tag, so the file reports the tag as a build from source of that tag
+does. The checkout's root and the cargo home are remapped, to `/build` and
+`/cargo`, by the build's `CARGO_ENCODED_RUSTFLAGS`, which takes the place of
+any rustflags the repository's cargo configuration sets, with the
+declaration's `rustflags` after them. The remap takes those paths out of the
+source locations compiled into the file; a path a dependency writes into its
+output another way, through its manifest directory or a build script's output
+directory, is not covered by it.
 
-Last, the run prints for each file the row a pinning repository's manifest
-takes, in that manifest's own syntax: `[<pin_key>.<target>]` with `rev` the
-commit, `url` the forge release's address of the file where it was attached,
-and `sha256` the digest. Under `--no-attach` the `url` is left for the holder
-to fill. The design of the root, under the engine at a pin, says what a
-launcher does with such a row.
+The file's target is the toolchain's host, it is named `<bin>-<tag>-<target>`,
+and its digest is the sha256 of its bytes. Where `answers` is given, the file
+is run with it and refused unless it exits 0 and its standard output holds the
+tag as a word of its own. A build that fails, or a file refused, stops the run
+before step 5. The file is kept under homma's cache directory, in
+`release/<repo>/<tag>/`, until it is attached.
 
-Open: a file for a target other than the host's, which one run cannot build;
-and a run stopped after its tag and before its forge release, which no step
-finishes and so no step attaches to.
+### The rows, and the tag that holds them
+
+A file's row is what a pinning repository's manifest takes under
+`[<pin_key>.<target>]`: `rev`, the commit the tag names, `url`, the forge
+release's address of the file where it is attached, and `sha256`, its digest.
+The rows are written through the manifest's own type for them, the one the
+engine's manifest parses, so the release keeps no second shape of a row.
+
+Step 6 writes the rows into the tag's message, after the tag's name, so the
+release's rows are read from the repository itself by anyone who can read its
+tags, and a repository that copies a row from there trusts whoever may write
+those tags. The run prints the same rows last. A row of a file the run does not
+attach leaves `url` out, for whoever holds the file to add.
+
+### Whether a workspace attaches
+
+Uploading to a forge is a write a workspace may or may not allow, so it is a
+fact the workspace declares: `[release] attach = true` in the workspace
+manifest. Where nothing declares it, no file is attached: every file is built,
+checked, kept and named in the tag, and the run says it attached nothing. A
+repository may therefore declare a built file, and release, before anything
+may be uploaded. Where the workspace attaches, step 7 attaches every file to
+the forge release it creates, before step 8 publishes, so a publish that fails
+leaves the files on the release; `--no-attach` keeps one run from attaching.
+
+### A release the tag began
+
+A run naming the version of a tag that is already on the release line
+finishes the release that tag began. It reads the rows from the tag, makes the
+forge release where there is none, and, where the workspace attaches, attaches
+each file the tag names that the release lacks: the kept copy where its digest
+is the tag's, and otherwise a build of the tag's tree made as above, attached
+only where its digest is the tag's, the file left off and named where it is
+not. It then publishes each package no registry serves at that version, and
+writes the badges. A tag a run finishes is never moved, and neither is the
+release line.
+
+### Open
+
+- A file for a target other than the host's, which one run cannot build.
+- A built file needs a whole release, its registry publish included. A release
+  candidate without a publish is not designed here.
 
 ## The version timeline
 
