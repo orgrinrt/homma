@@ -165,8 +165,8 @@ impl Given {
                 .iter()
                 .map(|(k, v)| (k.clone(), v.value.clone()))
                 .collect(),
-            lists:  composed.lists().iter().map(RecordedList::of).collect(),
-            calls:  RecordedCalls::of(composed.calls()),
+            lists:  RecordedList::of_seat(composed),
+            calls:  RecordedCalls::of(composed),
         };
         Self::lay(cfg, rows, seat, hooks, by, from, out)
     }

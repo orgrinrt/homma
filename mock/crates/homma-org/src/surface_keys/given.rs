@@ -34,7 +34,7 @@ use super::{
     Writable,
     WrittenBy,
 };
-use crate::seats::{ComposedList, Items};
+use crate::seats::ComposedSeat;
 
 /// A guarded list's key as the binding record holds it, past the guard: the
 /// path in the user settings its items are set at. It is no key's levels, and
@@ -70,21 +70,29 @@ pub struct RecordedCalls {
 }
 
 impl RecordedList {
-    /// The guarded key of a composed seat in the form the binding record holds it, so a seat that
-    /// is not bound is given through the same guard and the same layout as the bound one.
-    pub fn of(list: &ComposedList) -> Self {
-        Self {
-            key:     list.key.clone(),
-            shape:   list.shape,
-            allowed: list.allowed.clone(),
-            denied:  list.denied.clone(),
-        }
+    /// Every guarded key of a composed seat in the form the binding record holds it, so a seat that
+    /// is not bound is given through the same guard and the same layout as the bound one. Built
+    /// from a composed seat alone: the items of a list a caller made itself are no seat's.
+    pub fn of_seat(seat: &ComposedSeat) -> Vec<Self> {
+        seat.lists()
+            .iter()
+            .map(|list| {
+                Self {
+                    key:     list.key.clone(),
+                    shape:   list.shape,
+                    allowed: list.allowed.clone(),
+                    denied:  list.denied.clone(),
+                }
+            })
+            .collect()
     }
 }
 
 impl RecordedCalls {
-    /// The calls of a composed seat in the form the binding record holds them.
-    pub fn of(calls: &Items<String>) -> Self {
+    /// The calls of a composed seat in the form the binding record holds them. Built from a
+    /// composed seat alone: the items a caller made itself are no seat's.
+    pub fn of(seat: &ComposedSeat) -> Self {
+        let calls = seat.calls();
         Self {
             allowed: calls.allowed.clone(),
             denied:  calls.denied.clone(),

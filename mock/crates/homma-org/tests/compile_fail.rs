@@ -60,6 +60,15 @@ fn a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrot
     t.compile_fail("tests/compile_fail/wrappers/*.rs");
 }
 
+// Fails if `RecordedCalls::of` or `RecordedList::of_seat` takes the items of a seat again, instead of
+// the composed seat: a case then compiles that hands them items made outside composition.
+#[test]
+fn the_recorded_lists_and_calls_are_built_only_from_a_composed_seat() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/recorded/a_composed_seat_gives_the_recorded_lists_and_calls.rs");
+    t.compile_fail("tests/compile_fail/recorded/*.rs");
+}
+
 // Fails if `ReachedPlace` gains a public field or a public constructor: the case builds a place by
 // hand and compiles. Also fails if the writer's place is the enum of `homma-api` again, since the
 // second case then compiles.
