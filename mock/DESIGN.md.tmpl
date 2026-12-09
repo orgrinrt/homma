@@ -2227,12 +2227,12 @@ What refuses a call is the host's own deny lines. Every denial writes its
 lines into the seat's `permissions.deny`, and a deny line is read by the host
 before any allow line, so a deny wins at the host whatever else allows the
 call. `homma seat denied`, which a hook row of the content repository runs
-before a call, refuses nothing the lines do not: it matches the same lines as
-the host's documentation says the host does and gives the refusal the
-denial's reason and allowed form. Where no hook row runs it, where it fails to
-start, where the call it is handed does not read, where no seat is bound,
-where the binding record does not read, and for a call of the shell tool until
-homma takes a reader of shell text, the lines refuse as they are written,
+before a call, refuses nothing the lines do not: it matches the lines with no
+parentheses as the host's documentation says the host does and gives the
+refusal the denial's reason and allowed form. Where no hook row runs it, where
+it fails to start, where the call it is handed does not read, where no seat is
+bound, where the binding record does not read, and for every line in
+parentheses, which it matches against no call, the lines refuse as they are written,
 with the host's own message, and only the reason and the form are missing;
 with no seat bound the lines are the ones the last seat's write left. The
 differences that remain between a line and the verb are said in the section on
@@ -2335,9 +2335,13 @@ after `homma` that run it: for a `host` row, its first word a built-in command
 and its second, where given, a verb of that command's group; for a `workspace`
 row, a tool homma finds and, where given, a verb its descriptor names, the
 words beginning with the tool where it is promoted and with `tools run` and the
-tool where it is not. A promoted tool given after `tools run`, and a tool not
-promoted given bare, are refused by the row's id, so a tool has one command and
-one line. Where the tools cannot be read, off unix, a `workspace` row is not
+tool where it is not. A promoted tool given after `tools run`, a tool not
+promoted given bare, and a `host` row whose verb begins `tools run`, which
+names a workspace tool, are refused by the row's id, so a tool has one command
+and one line. A tool whose descriptor changes whether it is promoted makes its
+row refused at the next check, at a start and in the commit hook alike, until
+the row's verb takes the other form, a change of what a seat is allowed listed
+and blessed as every one is. Where the tools cannot be read, off unix, a `workspace` row is not
 checked against them and the check says so once. Two rows with one verb are
 refused, naming both, and so are two rows whose `stands_for` share an entry,
 naming both and the entry, so no two verbs stand over one tool or one command
@@ -2421,53 +2425,24 @@ matches only a command that begins with them, so a word inside a commit
 message never matches it; a line with a wildcard before a word, an option's
 line or a line kept as written, matches that word wherever it follows the
 text the wildcard spans, a quoted message holding it after a space among
-them. Such a call is refused, and the refusal prints the denial's allowed form,
-which is the way on. Nothing forbids such a line.
+them. Such a call is refused, with the host's own message, since the verb below
+answers no line in parentheses. Nothing forbids such a line.
 
-`homma seat denied` gives a refusal its reason and allowed form. It reads the
-call the host hands a hook before every call, one JSON object on its input,
-through the one reader of what the host hands a program that the section on a
-start reads its payload through: the tool's name at the levels `[start]
-call_tool_field` names, and a shell command's text at the levels `[start]
-call_command_field` names, each a list of text with no default. It matches the
-call against the lines of the denials the binding record holds, as the host's
-documentation says the host matches a deny line:
+`homma seat denied` gives a refusal its reason and allowed form where a line
+with no parentheses refuses the call. It reads the call the host hands a hook
+before every call, one JSON object on its input, through the one reader of
+what the host hands a program that the section on a start reads its payload
+through: the tool's name at the levels `[start] call_tool_field` names, a list
+of text with no default. It matches that name against each line with no
+parentheses among the lines of the denials the binding record holds, as the
+host's documentation says the host matches such a line, through the one
+matcher: a wildcard in that position matching any text, and a server's name
+matching every tool of that server, the shell tool denied whole among them.
+homma reads no shell command's text and has no reader of it, and splits no
+text at a separator, a quote or a bracket, so a line in parentheses is matched
+by the verb against no call.
 
-- a line with no parentheses against the call's tool name, a wildcard in that
-  position matching any text, and a server's name matching every tool of that
-  server;
-- a line on the shell tool against each command of the call's text, with
-  every leading assignment taken off, since the host matches a deny line past
-  any, and each wrapper `[start] shell_wrappers` lists taken off its front,
-  each entry a word and the number of words it takes after it; then the
-  command's remaining words as written against the line, `*` standing for any
-  text, spaces included, a rule with no `*` matching one exact command, a
-  trailing ` *` that is the line's only wildcard matching the bare command too,
-  a trailing `:*` read as a trailing ` *`, and a `:` before a `*` anywhere else
-  a literal colon.
-
-The commands of a shell call's text are read by a reader made for reading
-shell, murre's language for shell, and by no reader of homma's own: homma
-splits no text at a separator, a quote or a bracket. `homma-org` walks the
-commands the reader hands it and hands each to the one matcher, and the
-reader's reading is the one the verb matches by. For a text that reads whole,
-the reader hands every simple command at any depth: each command of a list or
-a pipeline, whatever separates them, and each command nested in a subshell, a
-group, a command substitution, wherever the substitution stands, in a word, in
-quotes, in an assignment's value or in the body of a here-document whose
-delimiter is not quoted, and in the condition and the body of a loop or a
-branch, since the host applies a deny line to a nested command; each with its
-leading assignments apart from its words, and its words as written. A
-separator inside quotes, the body of a here-document and a substitution in the
-body of one whose delimiter is quoted hold no command. A text that does not
-read whole, a trailing `&&` or `||` with nothing after it and an unterminated
-quote among them, is a call the verb cannot read: it prints one line saying the
-command did not read and exits 1, as for a call that is no JSON object, and the
-host's lines refuse what they refuse. The sketch
-`202612092122_what-a-shell-parser-reads-of-the-cases-a-deny-line-meets` shows
-these cases under two parsers of shell.
-
-So the verb refuses what the lines refuse, as the documentation states the
+So the verb refuses what the lines it matches refuse, as the documentation states the
 host's matching, and refuses nothing alone. Where a line matches, it prints one
 line on its standard error, naming the denial, its reason and its allowed
 form, and exits 2, the code the host's documentation names for a hook that
@@ -2488,36 +2463,30 @@ The hook row that runs `seat denied` before every call is the content
 repository's, as the hook row that runs a start's `held` is; homma's part is
 the answer.
 
-The reader of shell text is owed by other work and homma does not take it yet.
-Until it does, the verb reads no shell text and leaves `[start]
-call_command_field` unread: it answers a call by the lines with no
-parentheses alone, a tool denied whole, by a wildcard or by its server's name,
-the shell tool among them, and a call of the shell tool that no such line
-matches gets no line from it, exit 0, so the shell tool's lines refuse it with
-the host's own message, the reason and the form missing, as where no hook row
-runs the verb.
-
-What differs between a line and the verb, said: the host's own parser of a
-command and the reader's may differ where the documentation is silent,
-a here-document, the body of a branch or a quoting the shell resolves among
-them, and where they
-differ the host's line is what refuses; a flag given to a bare `xargs` keeps it
-a command of its own for the host, and the entry of `shell_wrappers` says
-whether homma takes it off. What a line does not match, the verb does not
-either: the host matches text as it is written, so an option written in
-quotes, which the shell hands the program as the option, is matched by no
-option's line; nor a program's option before the leading words, a path to the
-program, or the command run through another shell. What the host does with a
-deny line and with a hook's exit is documented and unobserved here: a session
-of the host refusing a call under a line, and under the hook, would observe
-it.
+What differs between a line and the verb, said: the verb answers no line in
+parentheses. A call refused by one is refused with the host's own message and
+neither the reason nor the form, whatever the line is on: a line on the shell
+tool, of leading words, of an option or kept as written, which the host
+matches against each command of a compound command, after a leading assignment
+or a wrapper it takes off, and nested in a subshell, a command substitution or
+a control-flow body such as a loop's (the host's documentation names these and
+is silent on a loop's or a branch's condition and on a here-document's body);
+a line on another tool's argument, a path read or edited or a domain fetched;
+and a line naming one parameter of a call, `<tool>(<parameter>:<value>)`, which
+the host matches on any of its tools. The deny lines refuse every one of these
+at the host. What a line does not match, the host does not refuse either: it
+matches text as it is written, so an option written in quotes, which the shell
+hands the program as the option, is matched by no option's line; nor a
+program's option before the leading words, a path to the program, or the
+command run through another shell. What the host does with a deny line and
+with a hook's exit is documented and unobserved here: a session of the host
+refusing a call under a line, and under the hook, would observe it.
 
 The glob of a rule, the order of a deny line before an allow line and the exit
 that blocks a call are the host's rule language and are held in homma's
-reading of it; the separators and the nesting of a command are the shell's and
-the reader's, and no key, since a list of them could only disagree with the
-reader; every other fact of the host, its shell tool's name, its wrappers and
-the fields of what it hands a hook, is a key of the configuration. The keys sit
+reading of it; every other fact of the host homma reads, its shell tool's name
+and the field of a call's tool in what it hands a hook, is a key of the
+configuration. The keys sit
 in the table the section on a start reads what the host hands a start from, so
 one table and one reader hold what the host hands a program; the table keeps
 the name `[start]`, and holds what the host hands any program of homma's, a
@@ -2526,20 +2495,32 @@ start's payload and a hook's call alike.
 ### A command a rule names
 
 `homma tools uncovered` names every command a rule's text names that nothing
-covers. A code span of a rule's card or its elaboration is read into its
-commands by the reader and the walk the section on a denial reads a shell
-call's text by, and a command is each of them whose first word is `homma`, or
-a path to an executable file under the workspace root; a span that does not
-read whole is named with its rule as not read. It composes every seat and
-every role naming classes from the checked-out head, as `homma seat check`
-does, and a command is covered where a tool row's command is its first words,
-or where an allow line or a deny line of any of those seats matches it through
-the one matcher, as the section on a denial matches a command. Until homma
-takes the reader, a span is taken whole as one command, its words its text
-apart at white space: so a span of several commands is covered where its
-whole text is, which a line of leading words does for a span beginning with
-them though the host would not allow the command after a separator, and a span
-whose first command is no command named, as `cd` is, names nothing. It prints one line a command not covered, the
+covers. A command is a code span of a rule's card or its elaboration whose
+first word is `homma`, or a path to an executable file under the workspace
+root, its words being the span's text apart at white space, with no quote,
+escape or separator read, since homma reads no shell text. It composes every
+seat and every role naming classes from the checked-out head, as `homma seat
+check` does, and a command is covered where a tool row's command is its first
+words, or where an allow line or a deny line of any of those seats matches its
+whole text through the one matcher.
+
+The one matcher is `homma-org`'s, a function of its inputs: a line with no
+parentheses against a call's tool name, a wildcard there matching any text
+and a server's name every tool of that server; and a line on the shell tool
+against a command's text as written, whole, `*` standing for any text, spaces
+included, a rule with no `*` matching one exact text, a trailing ` *` or `:*`
+that is the line's only wildcard matching the bare command too, and a `:`
+before a `*` anywhere else a literal colon. It reads no word, quote,
+assignment or wrapper of the text.
+
+So a span is taken whole as one command. A span of several commands, or one
+holding a command in a subshell or a substitution, is covered where its whole
+text is, which a line of leading words does for a span beginning with them,
+though the host would let no command after a separator or nested in the span
+through that line; a span behind a wrapper or a leading assignment is matched
+as written, so a line of the command behind it does not cover it, where the
+host's would; and a span whose first word is neither, as `cd`, names nothing,
+whatever command follows it. It prints one line a command not covered, the
 rule's name and the command, and exits 1 on any; it prints nothing and exits 0
 where every command is covered. A command of a program that is neither is the
 host's to allow, and not named. The content repository runs it in its commit
@@ -2783,10 +2764,13 @@ key only for being there; each differing path is printed, with `differs`,
 the seat has and the file lacks and the count the file has and the seat lacks,
 each count beside the word of its side, and the verb exits 1 on any and 0 with
 nothing printed where the two are equal. A path is printed at the levels a read
-of keys gives it, of a key row, a guarded entry or a key of the vendor's list,
-as the printer builds levels; a hook registration of the user settings that
-differs is printed by its event, with `differs`, `missing` or `extra`; and a
-difference no read of keys names is counted under the nearest levels above it
+of keys gives it, of a key row, a guarded entry or, where `--list <list file>`
+names the vendor's list as `unlisted` takes it, a key of that list, read under
+the same roots as the file and contained; a hook registration of the user
+settings that differs is printed by its event, with `differs`, `missing` or
+`extra`, where a hook row of the rows is on that event, the event's word being
+the row's, and is otherwise counted under the levels of the key the
+registrations lie at; and a difference no read of keys names is counted under the nearest levels above it
 that a read names, one line those levels and the count, the path below them
 never printed and never taken for a difference at those levels, or, where no
 read names any key above it, counted in one line of its own. So a person
@@ -2805,8 +2789,9 @@ home, where adding takes nothing away; a line it writes both allowed and
 denied shows as one item of the file's allow lines the seat lacks, which the
 host never let through, since it reads a deny line first; and a hook
 registration it writes as a line of the shell, which a hook row of the user
-place cannot carry, shows by its event as a registration the seat lacks until
-the content repository's row carries it as a program.
+place cannot carry, shows as a registration the seat lacks, by its event where
+a hook row is on that event, until the content repository's row carries it as
+a program.
 
 ### When a value changes
 
@@ -2945,8 +2930,10 @@ Each runs over every member of its family, never a chosen few:
   `stands_for` share an entry; and a class's `tools` or `denies` naming no row;
   each refused by its id. A promoted tool's verb is the tool with its verb and
   an unpromoted one's `tools run` and the tool with its verb, the other form of
-  each refused by its id; a row's line is `homma` and its verb; and the command
-  of each line of a fixture runs.
+  each, and a `host` row beginning `tools run`, refused by its id; a tool whose
+  descriptor's promotion is flipped refuses its row until the verb changes; a
+  row's line is `homma` and its verb; and the command of each line of a fixture
+  runs.
 - A denial's fields: more or fewer than one of `tool`, `words` and `lines`,
   `options` beside `tool` or `lines`, and an empty `words` or `lines`, each
   refused by its id; a tool row or a denial whose lines need `[start]
@@ -2969,29 +2956,18 @@ Each runs over every member of its family, never a chosen few:
   option first, later and last, and a quoted message holding it after a space;
   a line with a wildcard before a word matches the word inside a message; a
   trailing `:*` matches as a trailing ` *` and a `:` before a `*` elsewhere
-  only a colon; in each case the one matcher, handed one command, matches
-  exactly what the lines match.
-- `seat denied` over every case of a call it answers without the reader of
-  shell text, each alone: a tool denied whole, a tool by a wildcard and a
-  server's every tool, the shell tool denied whole among them; a call of the
-  shell tool that only lines in parentheses could match, which gets nothing
-  and exit 0; a call no line matches; and no binding. Exit 2 and one line on
-  standard error naming the denial, its reason and its form, or exit 0 and
-  nothing; a call that is no object or lacks the tool's field, each key it
-  reads unset, and a binding record that does not read, each one line and exit
-  1; a denial committed after a start answering nothing before a new start.
-- Once homma takes the reader of shell text, `seat denied` over every case of a
-  shell call, each alone: the leading words; the words behind each wrapper of
-  `[start] shell_wrappers` and behind a leading assignment; the words in a
-  later command of a compound command after each separator, in a subshell, in
-  a command substitution in a word, in quotes, in an assignment's value and in
-  an unquoted here-document's body, and in the condition and body of a loop
-  and of a branch; an option first, later and last; an option written in
-  quotes, a separator in quotes and a quoted here-document's body, which no
-  line matches; a word inside a message under a line of leading words; and a
-  text that does not read whole, a trailing `&&` and an unterminated quote,
-  one line and exit 1. `tools uncovered` over a span of two commands names
-  the one nothing covers.
+  only a colon; a command behind an assignment or a wrapper matched as
+  written; in each case the one matcher, handed a command's text, matches
+  exactly what the lines match against that text.
+- `seat denied` over every case of a call, each alone: a tool denied whole, a
+  tool by a wildcard and a server's every tool, the shell tool denied whole
+  among them; a call that only a line in parentheses could match, on the shell
+  tool, on a path, on a domain or on a parameter, which gets nothing and exit
+  0; a call no line matches; and no binding. Exit 2 and one line on standard
+  error naming the denial, its reason and its form, or exit 0 and nothing; a
+  call that is no object or lacks the tool's field, the key it reads unset,
+  and a binding record that does not read, each one line and exit 1; a denial
+  committed after a start answering nothing before a new start.
 - A denial's reason and form are printed by `seat denied` alone: every other
   verb over rows whose denials carry sentinels prints neither; each built from
   a text does not compile, beside the read that builds it.
@@ -3002,10 +2978,11 @@ Each runs over every member of its family, never a chosen few:
 - `tools uncovered` over a fixture of rules and of two seats: a `homma`
   command a tool row covers, a path one seat's allow line covers and a command
   the other's deny line covers pass; one nothing covers is named with its rule,
-  exit 1; a fixture all covered prints nothing, exit 0; until homma takes the
-  reader of shell text, a span of two commands is covered where its whole text
-  is, and a span beginning with a command that is no `homma` and no path names
-  nothing. `tools rows` prints every row, its command and its line.
+  exit 1; a fixture all covered prints nothing, exit 0; a span of two
+  commands, and one holding a command in a substitution, covered where its
+  whole text is; a span behind a wrapper matched as written; and a span
+  beginning with `cd` naming nothing. `tools rows` prints every row, its
+  command and its line.
 - `unlisted` with `--host` newer than the list file's first line says so once,
   and the same or an older version says nothing; a list file with no version
   line is refused naming the file.
@@ -3014,9 +2991,11 @@ Each runs over every member of its family, never a chosen few:
   seat is bound for a session with none; `--against` the fixture of a present
   writer's file prints nothing and exits 0, and every path of it changed,
   taken out or added alone is named, no value, exit 1, a set's path with its
-  two counts each beside its side's word, a key of the vendor's list by its
-  levels, a hook registration by its event, and a path no read names counted
-  under the nearest levels above it that one names; a line the file both
+  two counts each beside its side's word, a key of the list `--list` names by
+  its levels and counted without it, a hook registration by its event where a
+  hook row is on it and counted under its key where none is, and a path no
+  read names counted under the nearest levels above it that one names; a list
+  file outside the roots refused; a line the file both
   allows and denies, and a registration the file holds as a line of the shell,
   each shown as the section says.
 - A write record of an earlier form refused by `write`, `put` and `check` with
