@@ -127,8 +127,12 @@ pub fn hooks_dir(root: &Path) -> Result<PathBuf, HookError> {
     Ok(PathBuf::from(out.stdout.trim()).join("hooks"))
 }
 
-/// The `core.hooksPath` in effect at `root`, made absolute against it, or
-/// `None` where git reads its own directory.
+/// The `core.hooksPath` in effect at `root`, read as the directory it names, or
+/// `None` where git reads its own directory. A relative value is taken against
+/// `root`; the longest ancestor that exists is resolved through links and the
+/// rest kept after it, so a directory not made yet reads inside the directory
+/// it will be made in, and a path through a link to the clone is the path
+/// git's common directory spells.
 pub fn hooks_path(root: &Path) -> Result<Option<PathBuf>, HookError> {
     let out = git::named(root, &["config", "--get", "core.hooksPath"], &[], None)
         .map_err(GitError::from)?;
@@ -137,7 +141,31 @@ pub fn hooks_path(root: &Path) -> Result<Option<PathBuf>, HookError> {
         return Ok(None);
     }
     let p = PathBuf::from(configured);
-    Ok(Some(if p.is_absolute() { p } else { root.join(p) }))
+    Ok(Some(resolved(&if p.is_absolute() {
+        p
+    } else {
+        root.join(p)
+    })))
+}
+
+/// `path` with its longest existing ancestor resolved through links and what
+/// follows that ancestor kept as written. A path with no ancestor that can be
+/// resolved is returned as it is.
+fn resolved(path: &Path) -> PathBuf {
+    let mut rest = Vec::new();
+    let mut at = path;
+    loop {
+        if let Ok(real) = at.canonicalize() {
+            return rest.iter().rev().fold(real, |p, part| p.join(part));
+        }
+        match (at.parent(), at.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name);
+                at = parent;
+            },
+            _ => return path.to_path_buf(),
+        }
+    }
 }
 
 /// The common git directory, absolute, which a linked worktree shares with the
