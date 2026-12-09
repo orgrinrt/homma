@@ -209,6 +209,21 @@ pub enum Command {
         op: SeatOp,
     },
 
+    /// What runs when a session begins: reads the host's payload on the
+    /// input, binds the session to its seat where the source binds, writes and
+    /// checks the surface of the seat, and hands each reported miss on once.
+    /// Every refusal is written into the start record before the exit.
+    Start {
+        /// The role to bind, over the variable and the key, as `seat bind` takes
+        /// it. A name no role row answers refuses the bind naming the roles
+        /// there are.
+        #[arg(long)]
+        role: Option<String>,
+
+        #[command(subcommand)]
+        op: Option<StartOp>,
+    },
+
     /// The surface of a seat: the host's settings and variables a seat is
     /// given, each a row, and the guarded keys no row may write.
     Surface {
@@ -661,12 +676,12 @@ pub enum LocalOp {
         #[arg(long)]
         replace: bool,
     },
-    /// Write one string at `instance.<key>` or `tools.<name>.<key>`.
+    /// Write one string at `instance.<key>`, `tools.<name>.<key>` or `session.role`.
     ///
     /// Keeps every comment, and refuses a value that would leave the file
     /// unable to load.
     Set {
-        /// `instance.<key>` or `tools.<name>.<key>`.
+        /// `instance.<key>`, `tools.<name>.<key>` or `session.role`.
         key:   String,
         /// The string to write.
         value: String,
@@ -790,6 +805,65 @@ pub enum SkillsOp {
         /// Take every `effort` key out and leave no mode skill.
         #[arg(long)]
         no_effort: bool,
+    },
+}
+
+/// `start` subcommands. With none, a start is run, its payload on the input.
+#[derive(Debug, Subcommand)]
+pub enum StartOp {
+    /// Print the order a seat's start runs where every step passes, one step a
+    /// line by its id, and write nothing. With no name, the bound seat's.
+    Plan {
+        /// A seat or a role, by id.
+        name: Option<String>,
+    },
+
+    /// Block until the steps of the start end or wait on a prompt, and print
+    /// how they ended: exit 0 where every step passed, 1 where a step failed,
+    /// 2 where the start stopped or its bind was refused, 3 where steps wait
+    /// on a prompt.
+    Wait {},
+
+    /// Print the start record.
+    Show {},
+
+    /// Whether the session's calls are held until its start has passed,
+    /// answered from the start record alone: nothing and exit 0 where they
+    /// pass, one line and exit 2 where they are held.
+    Held {},
+
+    /// The host's prompt event, its payload on the input. Reads the prompt for
+    /// the role of a session with no binding and for the fields the bound
+    /// seat asks for, and accepts it where it binds the session or finds it
+    /// bound and carries every field. A refused prompt exits 2 with one line
+    /// and leaves the next to be read the same way; after an accepted one it
+    /// prints nothing and exits 0 at once.
+    Prompt {
+        /// Read the prompt as the text on the input itself, where the host
+        /// runs no event for it.
+        #[arg(long)]
+        text: bool,
+
+        /// The role to bind a session no start bound, over the variable and
+        /// the key, as `seat bind` takes it; the prompt is read for a role only
+        /// where this, the variable and the key name none.
+        #[arg(long)]
+        role: Option<String>,
+    },
+
+    /// Print a field the accepted prompt carried, and exit 1 where it carried
+    /// none by that name.
+    Field {
+        /// The name of the field.
+        name: String,
+    },
+
+    /// Run the steps named, one at a time, in the order given. Called by a
+    /// start in a process of its own.
+    #[command(hide = true)]
+    Run {
+        /// The ids of the steps, in the plan's order.
+        ids: Vec<String>,
     },
 }
 

@@ -1,0 +1,430 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The start record: one file under the clone's common git directory, beside the binding record,
+//! that every verb of a start reads. A start writes it before anything else it does, so none means
+//! no start ran.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use homma_core::release::git;
+use serde::{Deserialize, Serialize};
+
+use crate::files::Lock;
+
+/// Where the record lies under the common git directory.
+const RECORD: &str = "homma/start.toml";
+
+/// How long a change of the record waits for another's.
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Who holds the lock of the record, for the refusal.
+const WRITER: &str = "a verb of `homma start`";
+
+/// Where the ids of the misses handed on lie, beside the record.
+const FILED: &str = "homma/start-filed";
+
+/// Where a start was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Refused {
+    /// A layer of the config does not read.
+    Config,
+    /// The payload is refused.
+    Payload,
+    /// The bind is refused.
+    Bind,
+}
+
+/// What became of a step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Outcome {
+    /// The process of the steps has not reached it.
+    Pending,
+    /// It runs.
+    Running,
+    /// It exited 0.
+    Passed,
+    /// It exited otherwise.
+    Failed,
+    /// It exited 2 and stopped the start.
+    Stopped,
+    /// Named and not run: it waits on a step that failed or holds no pass, or the start stopped.
+    NotRun,
+    /// It lies in the second part of the plan and no prompt has started it.
+    Waits,
+}
+
+impl Outcome {
+    /// How bad it is: a stop before a failure, a failure before a run, a run before a wait on
+    /// a prompt, which comes before a pass.
+    const fn rank(self) -> u8 {
+        match self {
+            Self::Passed => 0,
+            Self::Waits => 1,
+            Self::Pending | Self::Running => 2,
+            Self::Failed | Self::NotRun => 3,
+            Self::Stopped => 4,
+        }
+    }
+}
+
+/// A step the start names: its outcome, the seconds it took and the lines it keeps, which for a
+/// step not run is the one line naming why.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Step {
+    /// The step row's id.
+    pub(crate) id:      String,
+    /// What became of it.
+    pub(crate) outcome: Outcome,
+    /// How long it ran.
+    #[serde(default)]
+    pub(crate) seconds: f64,
+    /// Its kept lines.
+    #[serde(default)]
+    pub(crate) kept:    Vec<String>,
+}
+
+impl Step {
+    /// A step of `id` that holds `outcome` and nothing else.
+    pub(crate) fn of(id: &str, outcome: Outcome) -> Self {
+        Self {
+            id: id.to_string(),
+            outcome,
+            seconds: 0.0,
+            kept: Vec::new(),
+        }
+    }
+}
+
+/// A start stopped: the one line it says, and the step that made it where a step did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Stopped {
+    /// The one line of the stop.
+    pub(crate) line: String,
+    /// The step that exited 2, none for a stopping miss of the surface.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) step: Option<String>,
+}
+
+/// The record of a start. Tables come last, as the format wants.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Record {
+    /// A start is at work: the first write of every start, cleared by whatever ends its work.
+    pub(crate) running:     bool,
+    /// Where a refusal was made, none where nothing was refused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) refused:     Option<Refused>,
+    /// The sources of the start that began the record and of each later start that kept the
+    /// binding, in order.
+    pub(crate) sources:     Vec<String>,
+    /// A prompt was accepted.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) accepted:    bool,
+    /// A prompt let a session with no binding through, so no prompt of the start is read for a
+    /// role from then on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) let_through: bool,
+    /// The repositories the seat reads, a pushed one among them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) reads:       Vec<String>,
+    /// The repositories the seat pushes to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) pushes:      Vec<String>,
+    /// The lines the start prints after its steps, once each, which the process of the steps has
+    /// no output to print and `wait` prints.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) closing:     Vec<String>,
+    /// The start stopped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) stopped:     Option<Stopped>,
+    /// The fields of the accepted prompt, by name.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) fields:      BTreeMap<String, String>,
+    /// The steps the start names, in the plan's order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) steps:       Vec<Step>,
+    /// The repositories the start could not clone, each with the one line it printed for it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) uncloned:    Vec<Uncloned>,
+}
+
+/// A repository the start could not clone, and the line it printed for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Uncloned {
+    /// The repository row's id.
+    pub(crate) id:   String,
+    /// The one line printed for it.
+    pub(crate) line: String,
+}
+
+/// What a record answers with: the worst of what it holds.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum State {
+    /// The start was refused where `Refused` says.
+    Refused(Refused),
+    /// The start stopped.
+    Stopped(Stopped),
+    /// A step failed or was not run, the first of them by its id and outcome.
+    Failed(String, Outcome),
+    /// The steps run.
+    Running,
+    /// Steps wait on a prompt.
+    Waits,
+    /// Every step passed, or there is none to run.
+    Passed,
+}
+
+/// Where the record of the clone at `root` lies.
+pub(crate) fn path(root: &Path) -> Result<PathBuf> {
+    Ok(git::common_dir(root)?.join(RECORD))
+}
+
+/// Where the ids of the misses handed on lie for the clone at `root`.
+pub(crate) fn filed_path(root: &Path) -> Result<PathBuf> {
+    Ok(git::common_dir(root)?.join(FILED))
+}
+
+/// What the file of the record holds.
+pub(crate) enum Loaded {
+    /// There is no file: no start ran.
+    Missing,
+    /// There is a file that is not a record of the form the engine writes, and why.
+    Unreadable(String),
+    /// The record.
+    Record(Record),
+}
+
+impl Record {
+    /// The record the text `text` holds, or the one line saying why it is none: the engine always
+    /// writes the running mark, so a text without one is another form, and a key or an outcome word
+    /// the record does not have is another form too, never an empty record.
+    pub(super) fn parse(text: &str) -> Result<Self, String> {
+        let one_line = |e: toml::de::Error| e.message().replace('\n', " ");
+        let table: toml::Table = toml::from_str(text).map_err(one_line)?;
+        if !matches!(table.get("running"), Some(toml::Value::Boolean(_))) {
+            return Err("it holds no running mark".to_string());
+        }
+        table.try_into().map_err(one_line)
+    }
+
+    /// What the file at `path` holds.
+    pub(crate) fn load(path: &Path) -> Result<Loaded> {
+        match std::fs::read_to_string(path) {
+            Ok(text) => {
+                Ok(match Self::parse(&text) {
+                    Ok(record) => Loaded::Record(record),
+                    Err(why) => Loaded::Unreadable(why),
+                })
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Loaded::Missing),
+            Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+        }
+    }
+
+    /// The record at `path`, none where there is no file, and an error where the file is no
+    /// record of the form the engine writes.
+    pub(crate) fn read(path: &Path) -> Result<Option<Self>> {
+        match Self::load(path)? {
+            Loaded::Missing => Ok(None),
+            Loaded::Record(record) => Ok(Some(record)),
+            Loaded::Unreadable(why) => anyhow::bail!("{}", Self::refusal(path, &why)),
+        }
+    }
+
+    /// The line saying the record at `path` does not read, and why.
+    fn refusal(path: &Path, why: &str) -> String {
+        format!("the start record {} does not read: {why}", path.display())
+    }
+
+    /// The record as it now stands with `change` made to it, written back at once: it is read
+    /// again where the change is made, under the lock, so what the verbs that write it each
+    /// change meets as late as it can. A record that does not read is refused.
+    pub(crate) fn update<T>(path: &Path, change: impl FnOnce(&mut Self) -> T) -> Result<T> {
+        Ok(Self::changed(path, false, change)?.0)
+    }
+
+    /// [`Self::update`] where a record that does not read is replaced by an empty one, which only
+    /// the first write of a start and the end of a start that failed make.
+    pub(crate) fn update_replacing<T>(
+        path: &Path,
+        change: impl FnOnce(&mut Self) -> T,
+    ) -> Result<T> {
+        Ok(Self::changed(path, true, change)?.0)
+    }
+
+    /// The first write of a start: the running mark set on the record as it stands, an empty one
+    /// where it does not read. What it answers is why the record did not read, where it was replaced.
+    pub(crate) fn begin(path: &Path) -> Result<Option<String>> {
+        Ok(Self::changed(path, true, |rec| rec.running = true)?.1)
+    }
+
+    /// The change made and written, and why the record did not read where it was replaced.
+    fn changed<T>(
+        path: &Path,
+        replace: bool,
+        change: impl FnOnce(&mut Self) -> T,
+    ) -> Result<(T, Option<String>)> {
+        let dir = path.parent().context("the record has a directory")?;
+        std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
+        // Held while the record is read, changed and written, so what each writer changes is kept
+        // beside what another wrote.
+        let _held = Lock::take(path.with_extension("toml.lock"), LOCK_WAIT, WRITER)?;
+        let mut replaced = None;
+        let mut rec = match Self::load(path)? {
+            Loaded::Missing => Self::default(),
+            Loaded::Record(record) => record,
+            Loaded::Unreadable(why) if replace => {
+                replaced = Some(why);
+                Self::default()
+            },
+            Loaded::Unreadable(why) => anyhow::bail!("{}", Self::refusal(path, &why)),
+        };
+        let out = change(&mut rec);
+        rec.write(path)?;
+        Ok((out, replaced))
+    }
+
+    /// The ids of the steps that wait on a prompt a prompt has now accepted, in the plan's
+    /// order, each set pending.
+    pub(crate) fn release(&mut self) -> Vec<String> {
+        let mut ids = Vec::new();
+        // A start that stopped runs no step after it, the second part among them.
+        if self.accepted && self.stopped.is_none() {
+            for step in &mut self.steps {
+                if step.outcome == Outcome::Waits {
+                    step.outcome = Outcome::Pending;
+                    ids.push(step.id.clone());
+                }
+            }
+        }
+        ids
+    }
+
+    /// The repository `id` that could not be had, with its `line`, written once.
+    pub(crate) fn uncloned_add(&mut self, id: &str, line: String) {
+        if !self.uncloned.iter().any(|u| u.id == id) {
+            self.uncloned.push(Uncloned {
+                id: id.to_string(),
+                line,
+            });
+        }
+    }
+
+    /// Whether a step lies in the second part and no prompt has started it.
+    pub(crate) fn waits(&self) -> bool {
+        self.steps.iter().any(|s| s.outcome == Outcome::Waits)
+    }
+
+    /// Whether a step is pending or running in the record, which a process of the steps owes an end.
+    pub(crate) fn unfinished(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|s| matches!(s.outcome, Outcome::Pending | Outcome::Running))
+    }
+
+    /// The end of a process of the steps: the second part released where a prompt accepted one,
+    /// and the running mark kept while a step is pending or running, since another process of the
+    /// steps may hold it.
+    pub(crate) fn end_of_steps(&mut self) -> Vec<String> {
+        let next = self.release();
+        self.running = !next.is_empty() || self.unfinished();
+        next
+    }
+
+    /// The outcome of the step `id`, none where the record does not name it.
+    pub(crate) fn outcome(&self, id: &str) -> Option<Outcome> {
+        self.steps.iter().find(|s| s.id == id).map(|s| s.outcome)
+    }
+
+    /// `step` entered: a step the record does not name is added after the others, and one it
+    /// does name keeps the worse of the two, so nothing a record holds is cleared by a later
+    /// start.
+    pub(crate) fn absorb(&mut self, step: Step) {
+        match self.steps.iter_mut().find(|s| s.id == step.id) {
+            Some(old) if old.outcome.rank() > step.outcome.rank() => {},
+            Some(old) => *old = step,
+            None => self.steps.push(step),
+        }
+    }
+
+    /// What a step run now came to: it replaces what the record holds for it, unless the record
+    /// holds a failure, a stop or a step not run from an earlier start, which a later start
+    /// clears nothing of.
+    pub(crate) fn settle(&mut self, step: Step) {
+        let kept = |o: Outcome| matches!(o, Outcome::Failed | Outcome::NotRun | Outcome::Stopped);
+        match self.steps.iter_mut().find(|s| s.id == step.id) {
+            Some(old) if kept(old.outcome) => {},
+            Some(old) => *old = step,
+            None => self.steps.push(step),
+        }
+    }
+
+    /// What the record answers with, the worst of what it holds: a refusal or a stop, then a step
+    /// failed or not run, then the steps running, then steps waiting on a prompt, then a pass.
+    pub(crate) fn state(&self) -> State {
+        if let Some(place) = self.refused {
+            return State::Refused(place);
+        }
+        if let Some(stopped) = &self.stopped {
+            return State::Stopped(stopped.clone());
+        }
+        if let Some(step) = self.steps.iter().find(|s| {
+            matches!(
+                s.outcome,
+                Outcome::Failed | Outcome::NotRun | Outcome::Stopped
+            )
+        }) {
+            return State::Failed(step.id.clone(), step.outcome);
+        }
+        let unfinished = |o: Outcome| matches!(o, Outcome::Pending | Outcome::Running);
+        if self.running || self.steps.iter().any(|s| unfinished(s.outcome)) {
+            return State::Running;
+        }
+        if self.steps.iter().any(|s| s.outcome == Outcome::Waits) {
+            return State::Waits;
+        }
+        State::Passed
+    }
+
+    /// The record written whole to a file beside it, renamed over it.
+    pub(crate) fn write(&self, path: &Path) -> Result<()> {
+        let dir = path.parent().context("the record has a directory")?;
+        std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
+        let text = toml::to_string(self).context("the start record")?;
+        let new = path.with_extension(format!("toml.{}.new", std::process::id()));
+        std::fs::write(&new, text).with_context(|| format!("writing {}", new.display()))?;
+        std::fs::rename(&new, path).with_context(|| format!("writing {}", path.display()))
+    }
+}
+
+/// The ids already handed on, in the file beside the record.
+pub(crate) fn filed(path: &Path) -> Result<Vec<String>> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => Ok(text.lines().map(str::to_string).collect()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+    }
+}
+
+/// `id` added to the ids handed on.
+pub(crate) fn file(path: &Path, id: &str) -> Result<()> {
+    use std::io::Write;
+    let dir = path.parent().context("the file of ids has a directory")?;
+    std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .with_context(|| format!("opening {}", path.display()))?;
+    writeln!(f, "{id}").with_context(|| format!("writing {}", path.display()))
+}

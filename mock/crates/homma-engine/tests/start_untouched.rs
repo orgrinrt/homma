@@ -1,0 +1,291 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! A start leaves the tree as it found it: over a fixture whose clone has no file of its own and
+//! whose ignore file names none, after the start, the prompt and the terminal among them, the
+//! status, the index, every ignore file and the head of every clone are what they were, the records
+//! lie under the common git directory, the clone's own file was not made and no commit exists.
+
+mod support;
+
+use std::path::{Path, PathBuf};
+
+use support::repos::{cloned, remote, repository};
+use support::seats::{run_git, text};
+use support::start::{PROMPT_TABLE, run, said, without_a_role};
+use support::steps::{step, wait, with_steps};
+
+/// What a start must leave alone.
+#[derive(Debug, PartialEq, Eq)]
+struct Tree {
+    /// `git status --porcelain`.
+    status:  String,
+    /// The index, entry by entry.
+    index:   String,
+    /// Every ignore file, by path, with its bytes.
+    ignores: Vec<(PathBuf, Vec<u8>)>,
+    /// The head of the clone and of every clone under it.
+    heads:   Vec<(String, String)>,
+    /// The commits of the clone, all refs.
+    commits: String,
+    /// Whether the clone has a file of its own.
+    own:     bool,
+}
+
+/// Every ignore file under `dir`, the git directory's own `info/exclude` among them.
+fn ignore_files(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        if name == ".git" {
+            let exclude = path.join("info/exclude");
+            if exclude.exists() {
+                found.push(exclude);
+            }
+        } else if path.is_dir() {
+            ignore_files(&path, found);
+        } else if name == ".gitignore" {
+            found.push(path);
+        }
+    }
+}
+
+/// The tree at `root` as a start must leave it.
+fn tree(root: &Path) -> Tree {
+    let mut files = Vec::new();
+    ignore_files(root, &mut files);
+    files.sort();
+    let mut heads = vec![(
+        ".".to_string(),
+        run_git(root, &["rev-parse", "HEAD"]).trim().to_string(),
+    )];
+    let mut under: Vec<_> = std::fs::read_dir(root)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().join(".git").exists())
+        .collect();
+    under.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in under {
+        heads.push((
+            entry.file_name().to_string_lossy().into_owned(),
+            run_git(&entry.path(), &["rev-parse", "HEAD"])
+                .trim()
+                .to_string(),
+        ));
+    }
+    Tree {
+        status: run_git(root, &["status", "--porcelain"]),
+        index: run_git(root, &["ls-files", "-s"]),
+        ignores: files
+            .into_iter()
+            .map(|f| {
+                let bytes = std::fs::read(&f).unwrap();
+                (f, bytes)
+            })
+            .collect(),
+        heads,
+        commits: run_git(root, &["rev-list", "--all", "--count"]),
+        own: root.join("homma.local.toml").exists(),
+    }
+}
+
+/// The host's own config directory, outside the clone, so what the surface writes there is no part
+/// of the tree.
+fn host() -> tempfile::TempDir {
+    tempfile::tempdir().unwrap()
+}
+
+/// A start of `startup` with the host's config in `host`.
+fn started(root: &Path, host: &Path) -> std::process::Output {
+    run(root, &[], "{\"source\":\"startup\"}", &[(
+        "CLAUDE_CONFIG_DIR",
+        host.to_str().unwrap(),
+    )])
+}
+
+/// The fixture: the prompt table, the role `builder` by the key with two steps that write nothing,
+/// and the role `reviewer`, its surface holding keys that reach the clone's own `.claude`.
+fn keyed() -> tempfile::TempDir {
+    with_steps(
+        PROMPT_TABLE,
+        &[step("a", &["true"], ""), step("b", &["true"], "after = [\"a\"]")],
+        &[step("c", &["true"], "")],
+    )
+}
+
+/// [`keyed`] with a surface that holds no key and no value, so the clone's places have nothing
+/// written to them, committed.
+fn fixture() -> tempfile::TempDir {
+    let d = keyed();
+    without_keys(d.path());
+    d
+}
+
+/// The surface of the fixture at `root` holding no key and no value, committed.
+fn without_keys(root: &Path) {
+    for file in ["literals", "tables", "overlay", "values"] {
+        std::fs::write(root.join(format!("registry/{file}.toml")), "").unwrap();
+    }
+    support::surface::edit(
+        root,
+        "registry/classes.toml",
+        "values = [\"building_effort\", \"building_tone\", \"building_turns\", \"building_tools\"]\n",
+        "",
+    );
+    run_git(root, &["commit", "-qam", "a surface with no key"]);
+}
+
+/// The records of a start lie under the common git directory.
+fn records_lie_under_the_git_directory(root: &Path) {
+    for file in ["homma/start.toml", "homma/seat.toml"] {
+        assert!(root.join(".git").join(file).is_file(), "{file}");
+    }
+}
+
+#[test]
+fn a_start_leaves_the_tree_as_it_found_it() {
+    let d = fixture();
+    let host = host();
+    let before = tree(d.path());
+    let out = started(d.path(), host.path());
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    assert_eq!(tree(d.path()), before);
+    assert!(!before.own);
+    records_lie_under_the_git_directory(d.path());
+}
+
+#[test]
+fn where_the_surface_holds_keys_the_one_thing_a_start_adds_is_the_clone_s_project_settings() {
+    let d = keyed();
+    let host = host();
+    let before = tree(d.path());
+    let out = started(d.path(), host.path());
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let after = tree(d.path());
+    assert!(d.path().join(".claude/settings.local.json").is_file());
+    assert_eq!(after.status, format!("{}?? .claude/\n", before.status));
+    assert_eq!(
+        Tree {
+            status: before.status.clone(),
+            ..after
+        },
+        before,
+        "nothing else of the tree moved"
+    );
+}
+
+#[test]
+fn a_start_that_finds_its_clones_where_they_stand_leaves_them_as_they_are() {
+    let up = remote("thing", 2);
+    let a = step("a", &["true"], "repositories = [\"lib\"]");
+    let d = support::repos::fixture(
+        &support::repos::table(),
+        &format!("{}{}", repository("lib", &up.path, None), a.1),
+        &[("launching", "steps = [\"a\"]\nreads = [\"lib\"]")],
+    );
+    without_keys(d.path());
+    cloned(d.path(), &up.path, "thing");
+    let host = host();
+    let before = tree(d.path());
+    let out = started(d.path(), host.path());
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    assert_eq!(tree(d.path()), before);
+}
+
+/// The fixture with no role set, the start made and let through for lack of a role.
+fn unbound() -> (tempfile::TempDir, tempfile::TempDir) {
+    let d = fixture();
+    without_a_role(d.path());
+    (d, host())
+}
+
+#[test]
+fn a_prompt_that_binds_a_role_where_the_clone_has_no_file_leaves_the_tree_as_it_found_it() {
+    let (d, host) = unbound();
+    let before = tree(d.path());
+    let vars = [("CLAUDE_CONFIG_DIR", host.path().to_str().unwrap())];
+    let out = run(d.path(), &[], "{\"source\":\"startup\"}", &vars);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let out = run(d.path(), &["prompt", "--text"], "role: reviewer", &vars);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    assert!(
+        text(&out).contains("reviewer"),
+        "the role is bound: {}",
+        said(&out)
+    );
+    assert_eq!(tree(d.path()), before);
+    records_lie_under_the_git_directory(d.path());
+}
+
+#[test]
+fn a_prompt_that_is_refused_leaves_the_tree_as_it_found_it() {
+    let (d, host) = unbound();
+    let before = tree(d.path());
+    let vars = [("CLAUDE_CONFIG_DIR", host.path().to_str().unwrap())];
+    let out = run(d.path(), &[], "{\"source\":\"startup\"}", &vars);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let out = run(d.path(), &["prompt", "--text"], "role: nobody", &vars);
+    assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+    assert_eq!(tree(d.path()), before);
+}
+
+#[cfg(unix)]
+mod terminal {
+    use super::{Path, tree, unbound};
+    use crate::support::start::bound_role;
+    use crate::support::terminal::{self, END_OF_INPUT};
+
+    /// A start with a terminal for its input and `ask_seconds` set, answered by `then`.
+    fn asked(
+        root: &Path,
+        host: &Path,
+        then: impl FnOnce(&mut terminal::Terminal),
+    ) -> terminal::Ended {
+        let mut term = terminal::begin(root, &[], &[("CLAUDE_CONFIG_DIR", host.to_str().unwrap())]);
+        term.until(|seen| seen.iter().any(|l| l.trim() == "reviewer"));
+        then(&mut term);
+        term.end()
+    }
+
+    /// The fixture whose table sets `ask_seconds`.
+    fn asking() -> (tempfile::TempDir, tempfile::TempDir) {
+        let (d, host) = unbound();
+        super::support::surface::edit(
+            d.path(),
+            "homma.toml",
+            "binds = [\"startup\"]\n",
+            "binds = [\"startup\"]\nask_seconds = 20\n",
+        );
+        super::support::seats::run_git(d.path(), &["commit", "-qam", "ask"]);
+        (d, host)
+    }
+
+    #[test]
+    fn a_role_a_person_names_where_the_clone_has_no_file_leaves_the_tree_as_it_found_it() {
+        let (d, host) = asking();
+        let before = tree(d.path());
+        let ended = asked(d.path(), host.path(), |t| t.line("reviewer"));
+        assert_eq!(ended.code, Some(0), "{}", ended.said);
+        assert_eq!(bound_role(d.path()).as_deref(), Some("reviewer"));
+        assert_eq!(tree(d.path()), before);
+        assert!(!d.path().join("homma.local.toml").exists());
+    }
+
+    #[test]
+    fn an_ask_that_ends_as_no_role_leaves_the_tree_as_it_found_it() {
+        for end in [b"\n".as_slice(), END_OF_INPUT] {
+            let (d, host) = asking();
+            let before = tree(d.path());
+            let ended = asked(d.path(), host.path(), |t| t.type_in(end));
+            assert_eq!(ended.code, Some(0), "{}", ended.said);
+            assert_eq!(tree(d.path()), before);
+        }
+    }
+}

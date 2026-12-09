@@ -21,8 +21,8 @@ use mockspace_registry::{Kinds, Layer, RefDecl, RegistryEnv};
 use super::check::Refusal;
 use crate::surface_keys::Guarded;
 
-/// homma's one declaration layer: `seat`, `seat_class`, `role`, `surface_key`
-/// and `surface_value`.
+/// homma's one declaration layer: `seat`, `seat_class`, `role`, `surface_key`,
+/// `surface_value`, `start_step` and `repository`.
 pub const KINDS: &str = include_str!("../../data/kinds.toml");
 
 /// The directory the registry reads rows under, as git names a path in it:
@@ -64,6 +64,8 @@ pub struct Content {
     lists:    BTreeMap<String, String>,
     /// The guard a list's keys are read under.
     guarded:  Guarded,
+    /// The words `[start] sources` lists, none where the key is unset.
+    sources:  Option<Vec<String>>,
 }
 
 impl Content {
@@ -79,6 +81,7 @@ impl Content {
             no_names: BTreeSet::new(),
             lists: BTreeMap::new(),
             guarded: Guarded::shipped().clone(),
+            sources: None,
         }
     }
 
@@ -105,6 +108,19 @@ impl Content {
     pub fn lists(mut self, lists: BTreeMap<String, String>) -> Self {
         self.lists = lists;
         self
+    }
+
+    /// The same, with the words `[start] sources` lists, or none where the key
+    /// is unset, which the check holds every step's `when` words to.
+    #[must_use]
+    pub fn sources(mut self, sources: Option<Vec<String>>) -> Self {
+        self.sources = sources;
+        self
+    }
+
+    /// The words `[start] sources` lists, or none where the key is unset.
+    pub fn source_words(&self) -> Option<&[String]> {
+        self.sources.as_deref()
     }
 
     /// The guarded lists, each a name and its file under the root.

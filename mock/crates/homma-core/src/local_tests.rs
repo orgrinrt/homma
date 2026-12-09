@@ -250,7 +250,7 @@ fn set_leaves_another_tool_alone() {
 }
 
 #[test]
-fn set_refuses_every_key_outside_the_two_shapes() {
+fn set_refuses_every_key_outside_the_three_shapes() {
     for key in [
         "instance",
         "instance.",
@@ -260,6 +260,9 @@ fn set_refuses_every_key_outside_the_two_shapes() {
         "tools.dashboard.a.b",
         "workspace.name",
         "instance.work.deeper",
+        "session",
+        "session.",
+        "session.role.deeper",
         "",
     ] {
         let e = set(&skeleton("k"), key, "v").unwrap_err();

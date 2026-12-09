@@ -94,6 +94,46 @@ macro_rules! seat_families {
                     ),
                 ],
             }
+            set Steps {
+                name: "steps",
+                item: ::std::string::String,
+                denies: false,
+                samples: (
+                    ::std::string::String::from("fetch"),
+                    ::std::string::String::from("build"),
+                    ::std::string::String::from("verify"),
+                ),
+            }
+            set Reads {
+                name: "reads",
+                item: ::std::string::String,
+                denies: false,
+                samples: (
+                    ::std::string::String::from("notes"),
+                    ::std::string::String::from("tools"),
+                    ::std::string::String::from("site"),
+                ),
+            }
+            set Pushes {
+                name: "pushes",
+                item: ::std::string::String,
+                denies: false,
+                samples: (
+                    ::std::string::String::from("notes"),
+                    ::std::string::String::from("tools"),
+                    ::std::string::String::from("site"),
+                ),
+            }
+            set PromptFields {
+                name: "prompt fields",
+                item: ::std::string::String,
+                denies: false,
+                samples: (
+                    ::std::string::String::from("task"),
+                    ::std::string::String::from("branch"),
+                    ::std::string::String::from("goal"),
+                ),
+            }
             set GuardedLists {
                 name: "guarded lists",
                 item: $crate::surface_keys::ListItem,

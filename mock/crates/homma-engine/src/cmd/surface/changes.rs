@@ -247,9 +247,12 @@ fn side_at(
     // The manifest and the layers it names at that commit, lowest first.
     let mut layers = Vec::new();
     let mut paths = Vec::new();
+    let mut sources = None;
     if let Some(text) = show(manifest)? {
         let beside = Path::new(manifest).parent().unwrap_or(Path::new(""));
-        let named = Config::parse(&text)
+        let parsed = Config::parse(&text).ok();
+        sources = parsed.as_ref().and_then(|c| c.start.sources.clone());
+        let named = parsed
             .map(|c| c.layers.names().to_vec())
             .unwrap_or_default();
         paths.push(put(manifest, &text)?);
@@ -282,6 +285,7 @@ fn side_at(
     let content = Content::new(base.as_path(), layers)
         .named(cfg.workspace.name.as_str())
         .lists(lists.clone())
+        .sources(sources)
         .guarded(guarded.clone());
     let rows = match seats::load(&content) {
         Ok(rows) => rows,

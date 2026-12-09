@@ -576,8 +576,11 @@ workspace lives is compiled in.
 homma's layer of kinds is one declaration layer, `kinds.toml` of this crate's
 data, in the form upstream mockspace's registry crate takes a declaration in,
 `[[registry.namespace]]` with its fields. It declares `seat`, `seat_class` and
-`role`, and with the surface `surface_key` and `surface_value`, with the fields
-the root design gives, and only the kinds and fields homma's code reads.
+`role`, with the surface `surface_key` and `surface_value`, and with a start
+`start_step` and `repository`, with the fields the root design gives, and only
+the kinds and fields homma's code reads. A class's `steps`, `reads`, `pushes`
+and `prompt_fields` are set families of the composition with no denying side,
+declared by the one list of families beside `dispatches`.
 
 The rows are read through the registry's environment, which this crate
 implements over the content repository: its root as the repository root and as
@@ -591,8 +594,13 @@ After the registry's load, the checks it does not make, over the whole set of
 rows before anything is composed: each field of homma's kinds has the type and
 `required` homma's layer gives it, found by folding homma's layer alone and
 comparing each field with the fold of every layer, so a higher layer that
-changed either is refused; every reference to a `seat_class`, a `seat` or a `surface_key` answers
-to a row; a seat has a class; a role names exactly one of a seat and a non-empty
+changed either is refused; every reference to a `seat_class`, a `seat`, a `surface_key`, a
+`start_step` or a `repository` answers to a row; no cycle runs through the steps' `after`,
+the check naming the steps of one it finds; no seat holds a step whose `after` names a
+step the seat does not run, the check naming both; a step's `when` names only words
+`[start] sources` lists, and no word where that key is unset; a step's `repositories` names only repositories every seat
+holding it reads or pushes to; no two `repository` rows share a directory, and each
+directory is one plain name; a seat has a class; a role names exactly one of a seat and a non-empty
 list of classes; a seat's `agent` names a class it holds that carries a facet,
 and only where two or more do; a class dispatches only classes with a facet; no
 two classes name one persona template. The identity of a seat is checked through
@@ -610,7 +618,16 @@ Composition is the law of the root design, written once over the contracts of
 This crate brings the agent facet, keyed at the one key of the main thread, and
 `dispatches`, a set with no denying side, and with the surface the surface values
 and the guarded lists. The check composes every seat and every role naming
-classes and gives each refusal as a line, or the composed seats.
+classes and gives each refusal as a line, or the composed seats. A composed
+seat's steps are put in their order here, in two parts: the steps that do not
+wait on the prompt, then those that do, a step waiting on it where it is
+marked `prompt`, where it clones in a seat whose classes give a prompt field,
+or where its `after` names a step that waits on it, directly or through
+another. Within each part the next is always the least id among the steps not
+yet placed whose every `after` is placed. The order is a function of the
+composed steps alone, so the engine's start runs and plans the order this
+crate gives, holding the second part until a prompt is accepted, and orders
+nothing itself.
 
 Before a binding composes anything, two checks of where the rows came from: every
 row file of homma's kinds under `registry/` and every list file must equal
