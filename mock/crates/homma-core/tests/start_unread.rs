@@ -26,6 +26,6 @@ fn a_start_table_is_no_unread_entry_of_the_manifest() {
 #[test]
 fn a_table_the_engine_does_not_read_is_still_unread() {
     // The control: the same manifest with a table nobody reads names it, so the test above can fail.
-    let cfg = Config::parse(&MANIFEST.replace("[start]", "[starts]")).unwrap();
-    assert_eq!(cfg.unread, ["starts"]);
+    let cfg = Config::parse(&MANIFEST.replace("[start]", "[later_table]")).unwrap();
+    assert_eq!(cfg.unread, ["later_table"]);
 }

@@ -661,12 +661,12 @@ pub enum LocalOp {
         #[arg(long)]
         replace: bool,
     },
-    /// Write one string at `instance.<key>` or `tools.<name>.<key>`.
+    /// Write one string at `instance.<key>`, `tools.<name>.<key>` or `session.role`.
     ///
     /// Keeps every comment, and refuses a value that would leave the file
     /// unable to load.
     Set {
-        /// `instance.<key>` or `tools.<name>.<key>`.
+        /// `instance.<key>`, `tools.<name>.<key>` or `session.role`.
         key:   String,
         /// The string to write.
         value: String,

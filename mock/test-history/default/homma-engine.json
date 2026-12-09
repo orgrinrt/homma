@@ -38,11 +38,6 @@
       }
     },
     "homma-engine::surface_unbound": {
-      "a_regen_with_no_binding_writes_its_registrations_and_leaves_the_local_record": {
-        "secs": 5.3,
-        "passed": true,
-        "passed_at": "70ae6dd55c1d94e6f4e0cfd1f962a27da46e9ecaff916faa08d8723a27749f83"
-      },
       "check_with_no_binding_after_a_bound_write_names_only_what_the_rows_alone_give": {
         "secs": 5.9,
         "passed": true,

@@ -201,8 +201,9 @@ pub fn project_skeleton(project: &str) -> String {
 
 /// Write one string at `key` into the file's text and return the new text.
 ///
-/// `key` is `instance.<key>` or `tools.<name>.<key>`, and nothing else is
-/// writable: the file's other tables are nobody's. Comments and layout around
+/// `key` is `instance.<key>`, `tools.<name>.<key>` or `session.role`, and nothing
+/// else is writable: the file's other tables are nobody's, and the one key of
+/// `[session]` it writes is the role a start binds. Comments and layout around
 /// the value are kept, and a result that would not load is refused, so a
 /// string written where the schema wants a list never reaches the disk.
 pub fn set(text: &str, key: &str, value: &str) -> Result<String, LocalError> {
@@ -235,6 +236,16 @@ pub fn set(text: &str, key: &str, value: &str) -> Result<String, LocalError> {
                 .as_table_mut()
                 .ok_or_else(|| LocalError::Key(key.to_owned()))?;
             tool[*field] = toml_edit::value(value);
+        },
+        ["session", "role"] => {
+            homma_api::session::RoleName::new(value)
+                .map_err(|e| LocalError::Role(e.to_string()))?;
+            let session = doc
+                .entry("session")
+                .or_insert(toml_edit::table())
+                .as_table_mut()
+                .ok_or_else(|| LocalError::Key(key.to_owned()))?;
+            session["role"] = toml_edit::value(value);
         },
         _ => return Err(LocalError::Key(key.to_owned())),
     }
@@ -317,8 +328,10 @@ pub enum LocalError {
         path:   PathBuf,
         source: std::io::Error,
     },
-    /// A key outside `instance.<key>` and `tools.<name>.<key>`.
+    /// A key outside `instance.<key>`, `tools.<name>.<key>` and `session.role`.
     Key(String),
+    /// A value written as `session.role` that is no role name, with why.
+    Role(String),
     /// The text handed to `set` is not TOML at all.
     Edit(toml_edit::TomlError),
     /// The value would leave a file that does not load.
@@ -363,9 +376,11 @@ impl std::fmt::Display for LocalError {
             Self::Key(key) => {
                 write!(
                     f,
-                    "`{key}` is not writable: only `instance.<key>` and `tools.<name>.<key>` are"
+                    "`{key}` is not writable: only `instance.<key>`, `tools.<name>.<key>` and \
+                     `session.role` are"
                 )
             },
+            Self::Role(why) => write!(f, "`session.role` is written a role name only: {why}"),
             Self::Edit(_) => write!(f, "{LOCAL_FILE} is not TOML"),
             Self::Name(name) => {
                 write!(
@@ -434,6 +449,7 @@ impl std::error::Error for LocalError {
                 ..
             } => Some(source),
             Self::Key(_)
+            | Self::Role(_)
             | Self::DashboardWhereConsole(_)
             | Self::Name(_)
             | Self::Project {

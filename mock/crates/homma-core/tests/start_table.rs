@@ -50,13 +50,14 @@ fn a_manifest_with_no_start_table_holds_the_table_with_no_key_set() {
 #[test]
 fn a_binds_word_the_sources_do_not_list_refuses_the_manifest_naming_the_word() {
     let text = MANIFEST.replace("binds = [\"startup\"]", "binds = [\"startup\", \"clear\"]");
-    let err = Config::parse(&text).unwrap_err().to_string();
+    let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());
     assert!(err.contains("clear"), "{err}");
+    assert!(err.contains("[start] binds"), "{err}");
 }
 
 #[test]
 fn a_key_of_start_the_manifest_does_not_know_refuses_it_naming_the_key() {
     let text = MANIFEST.replace("kept_lines = 12", "kept_line = 12");
-    let err = Config::parse(&text).unwrap_err().to_string();
+    let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());
     assert!(err.contains("kept_line"), "{err}");
 }
