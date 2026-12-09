@@ -287,35 +287,58 @@ File: `mock/crates/homma-engine/src/cmd/start/plan.rs`, `.../run.rs`, `.../wait.
 
 ## CHANGE: a prompt FROM unread TO the verb `homma start prompt`, `--text` and `field`
 File: `mock/crates/homma-engine/src/cmd/start/prompt.rs`, `.../field.rs`, `.../role.rs` (new),
-`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cli.rs`,
-`mock/crates/homma-engine/tests/start_prompt.rs`, `.../start_role.rs`, `.../start_prompt_bind.rs` (new)
-- Read at the payload's field or, with `--text`, as the text itself; a field is a line opening with
-  `<name>:`, two lines of one name refused naming it; the role at `role_field`, and each field the
-  bound seat's classes give, every one required, exit 2 naming each missing; a refused prompt leaves
-  the next to be read the same way; a prompt after an accepted one, or after one that let an unbound
-  session through, exits 0 at once printing nothing; a role no row answers exits 2 naming the roles;
-  a bind refused at a prompt refuses it with the bind's lines.
+`mock/crates/homma-engine/src/cmd/start.rs`, `.../start/record.rs`, `.../start/run.rs`,
+`mock/crates/homma-engine/src/cmd/seat.rs`, `.../seat/record.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/tests/start_prompt.rs`,
+`.../start_role.rs`, `.../start_prompt_bind.rs` (new), `.../start_record.rs`, `.../start_held.rs`,
+`.../support/start.rs`, `.../support/steps.rs`
+- Read at the payload's field or, with `--text`, as the text itself; a payload that is no object or lacks
+  `prompt_field`, or a `prompt_field` unset, refuses the verb with one line naming the field and exit 1,
+  as a refused payload refuses a start. A field is a line opening with `<name>:` and holding the value
+  after it, trimmed; the names read are `role_field` and each field the seat's classes give, and two lines
+  of one of those names are refused naming it, since the design asks nothing of a line of another name.
+  The role is at `role_field`; each field the bound seat's classes give is required, exit 2 naming each
+  missing; a refused prompt leaves the next to be read the same way; a prompt after an accepted one, or
+  after one that let an unbound session through, exits 0 at once printing nothing; a role no row answers
+  exits 2 naming the roles; a bind refused at a prompt refuses it, exit 2, with the bind's lines.
 - A prompt that names a role has its seat composed and its fields checked first; the key is written and
-  the session bound only where every field is there, so a prompt lacking a field leaves no key.
+  the session bound only where every field is there, so a prompt lacking a field leaves no key. The
+  composing is `seat`'s own read of the layers, the rows at the head and the check, so a refusal of any
+  of them is a bind refused at the prompt, and a role no row answers is none.
 - The role defined locally where the clone has its file, bound as the option where it has none, with one
   line saying how it is kept; a prompt naming another role than one bound from the option, the variable or
-  the key, or than the key a prompt wrote, said in one line and not taken.
+  the key, or than the key a prompt wrote, said in one line naming both and not taken. The prompt is read
+  for a role only where the option, the variable and the key name none: a session bound, or one whose
+  bind they name, is only said to.
+- What a prompt writes into the record, each from a sentence of the design: `accepted` and the table
+  `fields`, "whether a prompt was accepted and its fields", holding the names it read that it carried;
+  `refused = bind` where a bind at the prompt was refused, from "the record says the bind was refused",
+  added to the record as it stands; a mark `let_through`, a flag, where a prompt let a session with no
+  binding through, from "the record says so"; a bind at a prompt begins the record afresh keeping its
+  sources, as a start that binds does, so the refusal of an earlier start is gone and the steps are the
+  seat's, `waits` where they lie in the second part and no prompt is accepted. A refused prompt writes
+  nothing else.
 - A prompt that binds an unbound session writes and checks the surface, refuses on a stopping miss, and
-  starts the seat's steps; one accepted for a bound session starts the steps marked `prompt`; the second
-  part of the plan after either; `field <name>` prints one and exits 1 for one not carried.
+  starts the seat's steps, those of the source of the start that began the record and, the prompt being
+  accepted, the second part of the plan after the first; one accepted for a bound session starts the
+  steps that waited on the prompt, the second part of the plan; `field <name>` prints one and exits 1 for
+  one not carried. The process of the steps that is still in its first part takes the second part up when
+  it ends, so two processes never run steps at once.
 - The tests of the design's bullets for the prompt, the bind at a prompt, the unbound session with no role,
   and every combination of the key, the variable, the option, a prompt's field and a terminal's answer,
-  the terminal's part held to Part 6.
+  the terminal's part held to Part 6. The tests of parts 3 and 4 that reach a prompt by a record written
+  by hand are moved onto the verb where it gives the same state.
 
 ## Part 6: asking at a terminal
 
 ## CHANGE: a start FROM never asking TO asking where its input is a terminal and `ask_seconds` is set
 File: `mock/crates/homma-engine/src/cmd/start/ask.rs` (new), `mock/crates/homma-engine/src/cmd/start/role.rs`,
-`mock/crates/homma-engine/tests/start_ask.rs` (new)
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/tests/start_ask.rs` (new)
 - Under a pseudo-terminal a test makes, with `ask_seconds` set, the roles are listed before the read, the
-  answer is bound as a prompt's role is, and an empty line, the end of input, a line no row answers and no
-  line within the limit each end the ask as no role; with the key unset, or the input from nothing or a pipe,
-  it never asks and never reads its input.
+  answer is bound as a prompt's role is, written where the clone has its file, and an empty line, the end
+  of input, a line no row answers, said naming the roles there are, and no line within the limit each end
+  the ask as no role; with the key unset, or the input from nothing or a pipe, it never asks and never
+  reads its input, and the start exits as a bind that finds no role does.
 
 ## Part 7: the repositories
 
