@@ -291,11 +291,24 @@ impl Update {
 
 impl WriteRecord {
     /// The record the file `file` holds, an empty one where there is none, or
-    /// its refusal by path, line and column, never by the reader's message.
+    /// its refusal by path, line and column, never by the reader's message,
+    /// with the way on: the record of a form this build does not read is
+    /// removed, and the next write records afresh.
     pub fn read(file: &ContainedPath) -> Result<Self, String> {
-        Ok(Self {
-            written: toml_at(file, "the record")?.unwrap_or_default(),
-        })
+        match toml_at(file, "the record") {
+            Ok(held) => {
+                Ok(Self {
+                    written: held.unwrap_or_default(),
+                })
+            },
+            Err(line) if line.ends_with(" does not read") => {
+                Err(format!(
+                    "{line}; removing it and writing again records afresh, and a key it held \
+                     that no row gives now is then left in its place as the person's"
+                ))
+            },
+            Err(line) => Err(line),
+        }
     }
 
     /// Write the record to `file` under `root`, by the root's replacing

@@ -216,8 +216,7 @@ fn a_binding_record_holding_no_key_rows_field_is_refused_and_a_new_start_writes_
 }
 
 #[test]
-fn a_write_record_of_an_earlier_build_is_refused_by_its_path_line_and_column_and_nothing_is_written()
- {
+fn a_write_record_of_an_earlier_build_is_refused_naming_the_way_on_and_nothing_is_written() {
     let d = present();
     support::seats::put(
         d.path(),
@@ -257,12 +256,23 @@ fn a_write_record_of_an_earlier_build_is_refused_by_its_path_line_and_column_and
             said.contains(&format!("{}:1:1 does not read", record.display())),
             "{said}"
         );
+        // Mutation: a line that names the record and no way on fails here.
+        assert!(
+            said.contains("removing it and writing again records afresh"),
+            "the line says what to do: {said}"
+        );
+        assert!(
+            said.contains("no row gives now") && said.contains("the person's"),
+            "the line says what is then the person's: {said}"
+        );
         let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
         assert_eq!(after, before, "nothing is written: {said}");
     }
-    // Removed by hand, the record is empty and every verb runs again.
+    // Removed by hand, the next write records afresh: a key a row still gives is laid again, and a
+    // key the record held that no row gives is left in its place.
     std::fs::remove_file(&record).unwrap();
     written(d.path());
+    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
 }
 
 #[test]
