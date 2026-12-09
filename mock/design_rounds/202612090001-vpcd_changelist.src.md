@@ -212,8 +212,14 @@ File: `mock/crates/homma-engine/src/cmd/start/record.rs` (new), `.../record_test
 ## CHANGE: `homma start` FROM no verb TO the verb with its payload, source, bind, surface and record
 File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
 `mock/crates/homma-engine/src/cmd/start.rs` (new), `mock/crates/homma-engine/src/cmd/start/payload.rs`,
-`.../source.rs`, `.../bind.rs`, `.../record.rs`, `.../miss.rs` (new), `mock/crates/homma-engine/tests/start_source.rs`,
-`.../start_record.rs`, `.../start_host_version.rs`, `.../start_file.rs` (new)
+`.../program.rs`, `.../record.rs`, `.../miss.rs` (new), `mock/crates/homma-engine/src/cmd/surface/mod.rs`,
+`.../surface/unlisted.rs`, `mock/crates/homma-engine/tests/start_source.rs`,
+`.../start_record.rs`, `.../start_host_version.rs`, `.../start_file.rs`, `.../support/start.rs` (new)
+- The bind of a start is `seat bind`'s own function called from the start, so no file of its own; the
+  source and the payload are one file, `payload.rs`. The design names no file or key for the vendor's
+  list that `unlisted` reads, so the start hands the host's version to the part of `unlisted` that
+  compares it with the guarded list's (`surface/unlisted.rs`, a function both share), and the
+  keys-against-rows part of `unlisted` is left unbuilt until the design names the list.
 - The payload read on input as one JSON object; `source_field` names the source; a start by hand with
   its input a terminal or empty has none; `sources` unset takes any source and `binds` unset binds at
   every source. A payload that is no object or lacks the field refuses the verb with one line naming
