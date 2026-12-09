@@ -1,0 +1,50 @@
+6880cbb chore: lock src changelist 202612090001-vpcd
+585e675 test: record the green runs of the engine and the org crate
+b8a14b0 docs: say the second reading's changes in the source changelist
+fb17894 test: assert the line said where the role sources differ
+c960dc8 test: say what the two starts on one clone test holds
+8117c13 fix: refuse a binding record that lacks a field of the start
+14b5aee fix: let a start go on where a surface verb exits one
+2be0c34 fix: settle a step the binding record does not plan as not run
+9425514 fix: stop a start that keeps the binding over an unreadable record
+89ce43a fix: check the catalogue after the start's first write
+fe3d974 chore: regenerate the documents
+6800710 test: show what two starts on one clone do while one runs
+1d7722a src: tighten the low items of the start's source
+165a9f1 test: take out red records of filtered runs that now pass
+6b82201 test: compare the record across both timings of the prompt
+94238d3 test: hold the plan over every order of the step rows
+37fcff8 src: keep the unix dev-dependency header after the others
+57e7c7b src: read a clone's origin as its own configuration writes it
+c0027a2 src: exit a wait over steps no process runs at two
+89d7347 src: run a start's clones from the repositories its record holds
+427e292 src: take the role option on a start and on its prompt
+e7ed69e src: keep the start record true under writers and failures
+bc56c37 src: amend the source changelist for the start's fixes
+b9e854f chore: record the test history of the engine run
+cf5bcc7 test: hold a start to leave the tree as it found it
+708db2b src: clone the repositories a start's seat needs and say what lacks
+55a6be7 test: clone the repositories a start's seat needs
+8ced744 src: ask a person for a role where a start's input is a terminal
+f916ade test: ask a start's role at a terminal of the tests
+128cd23 src: state the record lock and what parts six and seven write
+511d550 src: hold the start record's lock while a verb changes it
+688eac7 src: read a start's prompt, bind its role and start the steps it frees
+7e48aad test: ask for a start's prompt, its role, its fields and its bind
+ba348b3 src: state what a prompt writes and tighten parts five and six
+1cfdfb0 chore: record the test history of the runs of the engine and core
+5a727dc docs: name homma start in the command table of the readme
+f39f4a3 test: list start among the commands that take verbs
+1a02440 src: add the group list and the readme row of start to the changelist
+56403ea src: run a start's steps in a process of its own with the verbs on it
+4099bac test: count a step not run by the line that opens with its name
+b4307c4 test: ask for a start's plan, steps, wait, show and held
+5dc8503 src: add the binding record's read of a plan to the source changelist
+a0b5a31 src: name the files of part four and how its runner is called
+f32442b src: run a start's payload, bind, surface and filed misses and record
+37cf9a0 src: name the files of part three and the list unlisted is left without
+3213ce5 test: ask for a start's source, record, surface and filed misses
+fa258fe src: state the shape of a start's record in the source changelist
+2f6b08f test: move the session key tests of local set into a file of their own
+ca32a12 chore: record the test history of the runs of api and core
+337148f src: declare a start's kinds, check its rows and order its steps
