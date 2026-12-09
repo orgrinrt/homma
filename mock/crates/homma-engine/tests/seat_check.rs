@@ -46,6 +46,47 @@ fn check_prints_a_clash_as_one_line_and_exits_1() {
     ]);
 }
 
+/// Rows of a seat running one step that runs at the source `resume`.
+const STEP_AT_RESUME: &str = "\
+[[start_step]]
+id = \"greet\"
+description = \"Greets.\"
+run = [\"true\"]
+when = [\"resume\"]
+
+[[seat_class]]
+id = \"greeter\"
+description = \"Greets.\"
+steps = [\"greet\"]
+
+[[seat]]
+id = \"greeting\"
+description = \"Greets.\"
+classes = [\"greeter\"]
+";
+
+#[test]
+fn check_reads_the_sources_the_manifest_lists_for_a_step_s_when_word() {
+    // Listed: nothing to refuse.
+    let listed = check_with(
+        STEP_AT_RESUME,
+        Some("[start]\nsources = [\"startup\", \"resume\"]\n"),
+        &[],
+    );
+    assert_eq!(listed.status.code(), Some(0), "{}", text(&listed));
+    assert_eq!(text(&listed), "");
+    // Set and not listing the word: refused naming the step and the word.
+    let unlisted = check_with(
+        STEP_AT_RESUME,
+        Some("[start]\nsources = [\"startup\"]\n"),
+        &[],
+    );
+    one_line(&unlisted, &["`greet`", "resume"]);
+    // The key unset: every `when` word is refused.
+    let unset = check_with(STEP_AT_RESUME, None, &[]);
+    one_line(&unset, &["`greet`", "resume"]);
+}
+
 #[test]
 fn check_prints_a_reference_no_row_answers() {
     let out = check_with(
