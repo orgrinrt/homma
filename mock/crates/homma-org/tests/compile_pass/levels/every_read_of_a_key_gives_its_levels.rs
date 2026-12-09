@@ -24,7 +24,8 @@ fn of_a_guarded_entry(entry: &GuardEntry) -> &KeyLevels {
 }
 
 fn of_the_vendor_s_list(file: &ContainedPath) -> Result<Vec<KeyLevels>, String> {
-    Ok(VendorList::read(file)?.keys().to_vec())
+    let list = VendorList::read(file).map_err(|unread| unread.line().to_string())?;
+    Ok(list.keys().to_vec())
 }
 
 fn of_the_write_record(file: &ContainedPath) -> Result<Vec<KeyLevels>, String> {
