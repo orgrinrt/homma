@@ -20,8 +20,8 @@ pub(super) fn attaches(declared: bool, no_attach: bool) -> bool {
     declared && !no_attach
 }
 
-/// What a run says of the files it built: where it kept them, whether it attached them or why it
-/// attached nothing. Nothing where no file was declared.
+/// What a run says of the files it built: where it kept those it did not attach, and whether it
+/// attached them or why it attached nothing. Nothing where no file was declared.
 pub(super) fn lines(done: &Released, declared: bool, no_attach: bool) -> Vec<String> {
     said(
         &done.built,
@@ -32,8 +32,8 @@ pub(super) fn lines(done: &Released, declared: bool, no_attach: bool) -> Vec<Str
     )
 }
 
-/// The lines for the kept files `built`, and whether the run `attached` them to the release of
-/// `tag`.
+/// The lines for the built files `built`, kept where the run did not `attach` them to the release
+/// of `tag`.
 fn said(
     built: &[BuiltFile],
     attached: bool,
@@ -46,12 +46,9 @@ fn said(
     }
     let mut out = Vec::new();
     for f in built {
-        out.push(format!(
-            "built `{}` {}, kept at {}",
-            f.name,
-            f.sha256,
-            f.kept.display()
-        ));
+        // an attached file's copy is taken away, so only a file not attached is kept
+        let kept = if attached { String::new() } else { format!(", kept at {}", f.kept.display()) };
+        out.push(format!("built `{}` {}{kept}", f.name, f.sha256));
     }
     out.push(if attached {
         format!("attached {} file(s) to the release of `{tag}`", built.len())

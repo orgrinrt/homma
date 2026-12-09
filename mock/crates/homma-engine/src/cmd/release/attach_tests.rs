@@ -43,14 +43,19 @@ fn file(name: &str, sha: &str) -> BuiltFile {
 
 #[test]
 fn a_run_says_each_kept_file_what_became_of_it() {
-    // fails where a file's name, digest or kept path is dropped, or the attached line names
-    // another tag or count
+    // fails where a file's name, digest or, where it is not attached, kept path is dropped, a kept
+    // path is named for a file that is attached, or the attached line names another tag or count
     let built = [file("tool-v1-a", "aa"), file("tool-v1-b", "bb")];
     let got = said(&built, true, "v1", true, false);
     assert_eq!(got, [
+        "built `tool-v1-a` aa",
+        "built `tool-v1-b` bb",
+        "attached 2 file(s) to the release of `v1`",
+    ]);
+    let kept = said(&built, false, "v1", true, true);
+    assert_eq!(kept[.. 2], [
         "built `tool-v1-a` aa, kept at /cache/release/r/v1/tool-v1-a",
         "built `tool-v1-b` bb, kept at /cache/release/r/v1/tool-v1-b",
-        "attached 2 file(s) to the release of `v1`",
     ]);
 }
 

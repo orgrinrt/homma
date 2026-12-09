@@ -18,8 +18,9 @@ pub fn release_url(web: &str, tag: &str) -> String {
 }
 
 /// Step 7's attach: every kept file put on the forge release of the repo's
-/// tag, where the run attaches, and nothing otherwise. Returns whether any
-/// file was attached; a refusal stops the run, before the publish.
+/// tag, where the run attaches, and nothing otherwise. Each kept copy is taken
+/// away once its file is attached. Returns whether any file was attached; a
+/// refusal stops the run, before the publish, leaving the copies not attached.
 pub fn step_attach(
     setup: &Setup<'_>,
     root: &Path,
@@ -31,6 +32,9 @@ pub fn step_attach(
     }
     for f in files {
         setup.forge.attach(root, &plan.tag, &f.kept)?;
+        // the copy is kept until its file is attached; one that stays is a file
+        // not attached, which a later attach may still use
+        let _ = std::fs::remove_file(&f.kept);
     }
     Ok(true)
 }

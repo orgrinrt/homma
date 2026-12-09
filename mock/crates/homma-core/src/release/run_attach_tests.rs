@@ -134,3 +134,118 @@ fn through_the_route_the_tag_message_is_the_tag_and_each_file_is_attached_after_
         calls[tag]
     );
 }
+
+/// Every file the run keeps under the cache, by name.
+fn kept_names(r: &Run) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(r.kept())
+        .map(|d| {
+            d.map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// A forge that does what the recording client does, except that it refuses to attach the file
+/// whose name ends in `refused`.
+struct Refusing<'a> {
+    inner:   ByClient<'a>,
+    refuses: ByClient<'a>,
+    refused: &'static str,
+}
+
+impl ReleaseForge for Refusing<'_> {
+    fn tag(&self, root: &Path, tag: &str, sha: &str, message: &str) -> Result<(), ReleaseError> {
+        self.inner.tag(root, tag, sha, message)
+    }
+
+    fn release(&self, root: &Path, tag: &str, body: &str) -> Result<(), ReleaseError> {
+        self.inner.release(root, tag, body)
+    }
+
+    fn land(
+        &self,
+        root: &Path,
+        head: &str,
+        base: &str,
+        title: &str,
+        sha: &str,
+    ) -> Result<(), ReleaseError> {
+        self.inner.land(root, head, base, title, sha)
+    }
+
+    fn drop_branch(&self, root: &Path, branch: &str, head: &str) -> Result<(), ReleaseError> {
+        self.inner.drop_branch(root, branch, head)
+    }
+
+    fn attach(&self, root: &Path, tag: &str, file: &Path) -> Result<(), ReleaseError> {
+        if file.to_string_lossy().ends_with(self.refused) {
+            return self.refuses.attach(root, tag, file);
+        }
+        self.inner.attach(root, tag, file)
+    }
+}
+
+#[test]
+fn a_file_attached_is_no_longer_kept_and_a_file_not_attached_stays() {
+    // Mutation: a kept copy left after its file is attached, or taken away where the run
+    // attaches nothing, fails here.
+    let mut r = two();
+    r.attach = true;
+    let done = r.release().unwrap();
+    assert!(done.attached);
+    assert_eq!(r.forge.attached.borrow().len(), 2);
+    assert_eq!(
+        kept_names(&r),
+        Vec::<String>::new(),
+        "attached, so not kept"
+    );
+    let none = two();
+    none.release().unwrap();
+    assert_eq!(kept_names(&none), [
+        "eng-v0.1.1-x86_64-test",
+        "eng2-v0.1.1-x86_64-test"
+    ]);
+}
+
+#[test]
+fn where_the_attach_fails_the_kept_copy_is_left_for_a_later_attach() {
+    // Mutation: the copy taken away before the attach is made, or when it fails, leaves nothing
+    // kept here.
+    let mut r = two();
+    r.attach = true;
+    r.forge.attach_fails.set(true);
+    r.release().unwrap_err();
+    assert_eq!(kept_names(&r), [
+        "eng-v0.1.1-x86_64-test",
+        "eng2-v0.1.1-x86_64-test"
+    ]);
+}
+
+#[test]
+fn of_two_files_the_one_attached_is_taken_away_and_the_one_refused_stays() {
+    // Mutation: every copy taken away or kept once any attach fails, or only the last file's
+    // taken away, fails here.
+    let mut r = two();
+    r.attach = true;
+    let refusing = Recorder::default();
+    refusing.attach_fails.set(true);
+    let w = Refusing {
+        inner:   client(&r.forge),
+        refuses: client(&refusing),
+        refused: "eng2-v0.1.1-x86_64-test",
+    };
+    let tip = r.f.git(&["rev-parse", "dev"]);
+    let p = published();
+    let mut s = setup(&r.runner, &w, &p, "dev");
+    s.builder = &r.calls;
+    s.cache = r.cache.path();
+    s.attach = true;
+    release(&s, r.f.root(), Level::Patch, Some(&green_run(&tip)), false).unwrap_err();
+    assert_eq!(kept_names(&r), ["eng2-v0.1.1-x86_64-test"]);
+    assert_eq!(*r.forge.events.borrow(), [
+        "release v0.1.1",
+        "attach eng-v0.1.1-x86_64-test"
+    ]);
+}
