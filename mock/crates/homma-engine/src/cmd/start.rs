@@ -19,6 +19,7 @@ use crate::cli::LineFormat;
 use crate::cmd::seat::RecordedStep;
 use crate::cmd::{Outcome, seat, surface};
 
+mod ask;
 mod field;
 mod held;
 mod miss;
@@ -112,8 +113,15 @@ fn work(
     }
     rec.sources.extend(source.clone());
     rec.write(path)?;
-    if binds && !matches!(seat::bind(cfg, manifest, ws, None)?, Outcome::Ok) {
-        return refuse(path, rec, Refused::Bind);
+    if binds {
+        // The option, the variable and the key come first, a person at a terminal after them.
+        let bound = match ask::role(cfg, manifest, ws, terminal)? {
+            Some(role) => role::define(cfg, manifest, ws, &role)?,
+            None => seat::bind(cfg, manifest, ws, None)?,
+        };
+        if !matches!(bound, Outcome::Ok) {
+            return refuse(path, rec, Refused::Bind);
+        }
     }
     let rec = match checked_surface(cfg, manifest, path, rec)? {
         Ok(rec) => rec,

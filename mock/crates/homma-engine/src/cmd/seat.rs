@@ -367,6 +367,19 @@ pub(crate) fn composing(
     Ok(of_role(&rows, ws, role).map_err(Composing::Refused))
 }
 
+/// The ids of the role rows at the head, none where the layers or the rows do not read.
+///
+/// # Errors
+/// A file cannot be read or git cannot be asked.
+pub(crate) fn role_ids(cfg: &Config, manifest: &Path) -> Result<Option<Vec<String>>> {
+    let Ok(src) = layers_checked(cfg, manifest)? else {
+        return Ok(None);
+    };
+    Ok(rows_at_head(cfg, &src)?
+        .ok()
+        .map(|rows| rows.roles().keys().cloned().collect()))
+}
+
 /// `homma seat check [<seat or role>...]`: compose every seat and every role
 /// naming classes, or those named, and write nothing. One line a refusal and
 /// exit 1, or nothing and exit 0.
