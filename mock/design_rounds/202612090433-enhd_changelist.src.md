@@ -36,7 +36,12 @@ trailing slash, a `/./` step and a clone reached through a link all read as anot
   `homma agent status`, since a gate generated for one version of homma is run against another, and a
   status without the fact would leave the gate refusing every commit. The comment over the comparison
   says this.
-- ADD tests in `gates/tests.rs`, each committed failing before the change except the control:
+- ADD tests in `gates/tests.rs`, committed before the change and run against the script as it was.
+  The first and the third loop over their spellings and stop at the first that fails, so only the
+  relative spelling was seen failing; the others were not run alone against the old script. In the
+  third, the reader's side of the trailing slash and the current directory step holds without the
+  resolving, since a path comparison already takes those as equal, so those two spellings test the
+  gate. The control passes before the change too:
   - `gate_e2e_a_spelling_of_git_shooks_directory_is_git_shooks_in_a_repo_with_neither_surface`: a
     relative value, a trailing slash, a `/./` step and a clone reached through a link, each in a
     repository with neither the mock directory nor the pin, each allowed.
