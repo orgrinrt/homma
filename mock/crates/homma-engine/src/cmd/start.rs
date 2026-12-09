@@ -54,8 +54,8 @@ pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outc
     let path = record::path(&cfg.workspace.path)?;
     // The first write of a start, added to the record as it stands. Everything that can fail in a
     // start, the manifest's catalogue check among it, comes after it, so a failure leaves a stop.
-    Record::update_replacing(&path, |rec| rec.running = true)?;
-    match work(cfg, manifest, &path, option) {
+    let unread = Record::begin(&path)?;
+    match work(cfg, manifest, &path, option, unread) {
         Ok(outcome) => Ok(outcome),
         Err(failure) => {
             // A start that fails to go on is not at work, and the failure stays in the record as a
@@ -95,7 +95,13 @@ fn refuse(path: &Path, place: Refused) -> Result<Outcome> {
 }
 
 /// The five things of homma's own part, in their order.
-fn work(cfg: &Config, manifest: &Path, path: &Path, option: Option<&str>) -> Result<Outcome> {
+fn work(
+    cfg: &Config,
+    manifest: &Path,
+    path: &Path,
+    option: Option<&str>,
+    unread: Option<String>,
+) -> Result<Outcome> {
     // The manifest's catalogue, checked once the record says the start runs.
     let ws = org::load(manifest)?;
     let ws = &ws;
@@ -121,6 +127,15 @@ fn work(cfg: &Config, manifest: &Path, path: &Path, option: Option<&str>) -> Res
     };
     // 2. The bind, or the binding there is.
     let binds = payload::binds(&cfg.start, source.as_deref());
+    // A start that keeps the binding clears nothing in the record, so one that replaced a record
+    // that did not read cannot leave a passing one: it stops, and only a start that binds begins
+    // afresh.
+    let lost = unread.filter(|_| !binds).map(|why| {
+        format!(
+            "the start record did not read ({why}) and this start keeps the binding, so it stopped: \
+             a start that binds begins the record afresh"
+        )
+    });
     Record::update(path, |rec| {
         if binds {
             *rec = Record {
@@ -129,7 +144,18 @@ fn work(cfg: &Config, manifest: &Path, path: &Path, option: Option<&str>) -> Res
             };
         }
         rec.sources.extend(source.clone());
+        if let Some(line) = &lost {
+            rec.stopped = Some(Stopped {
+                line: line.clone(),
+                step: None,
+            });
+            rec.running = false;
+        }
     })?;
+    if let Some(line) = lost {
+        println!("{line}");
+        return Ok(Outcome::Exit(2));
+    }
     if binds {
         // The option, the variable and the key come first, a person at a terminal after them.
         let bound = match ask::role(cfg, manifest, ws, terminal, option)? {

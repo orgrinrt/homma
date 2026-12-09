@@ -250,7 +250,7 @@ impl Record {
     /// again where the change is made, under the lock, so what the verbs that write it each
     /// change meets as late as it can. A record that does not read is refused.
     pub(crate) fn update<T>(path: &Path, change: impl FnOnce(&mut Self) -> T) -> Result<T> {
-        Self::changed(path, false, change)
+        Ok(Self::changed(path, false, change)?.0)
     }
 
     /// [`Self::update`] where a record that does not read is replaced by an empty one, which only
@@ -259,24 +259,39 @@ impl Record {
         path: &Path,
         change: impl FnOnce(&mut Self) -> T,
     ) -> Result<T> {
-        Self::changed(path, true, change)
+        Ok(Self::changed(path, true, change)?.0)
     }
 
-    fn changed<T>(path: &Path, replace: bool, change: impl FnOnce(&mut Self) -> T) -> Result<T> {
+    /// The first write of a start: the running mark set on the record as it stands, an empty one
+    /// where it does not read. What it answers is why the record did not read, where it was replaced.
+    pub(crate) fn begin(path: &Path) -> Result<Option<String>> {
+        Ok(Self::changed(path, true, |rec| rec.running = true)?.1)
+    }
+
+    /// The change made and written, and why the record did not read where it was replaced.
+    fn changed<T>(
+        path: &Path,
+        replace: bool,
+        change: impl FnOnce(&mut Self) -> T,
+    ) -> Result<(T, Option<String>)> {
         let dir = path.parent().context("the record has a directory")?;
         std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
         // Held while the record is read, changed and written, so what each writer changes is kept
         // beside what another wrote.
         let _held = Lock::take(path.with_extension("toml.lock"), LOCK_WAIT, WRITER)?;
+        let mut replaced = None;
         let mut rec = match Self::load(path)? {
             Loaded::Missing => Self::default(),
             Loaded::Record(record) => record,
-            Loaded::Unreadable(_) if replace => Self::default(),
+            Loaded::Unreadable(why) if replace => {
+                replaced = Some(why);
+                Self::default()
+            },
             Loaded::Unreadable(why) => anyhow::bail!("{}", Self::refusal(path, &why)),
         };
         let out = change(&mut rec);
         rec.write(path)?;
-        Ok(out)
+        Ok((out, replaced))
     }
 
     /// The ids of the steps that wait on a prompt a prompt has now accepted, in the plan's

@@ -214,6 +214,25 @@ fn a_record_broken_by_a_hand_edit_holds_the_calls() {
 }
 
 #[test]
+fn a_start_that_keeps_the_binding_over_a_record_that_does_not_read_leaves_a_stop_until_one_binds() {
+    let d = rewritten(|text| format!("{}\nrunning = tru", &text[.. text.len() / 2]));
+    holds(d.path(), "the record before", &["does not read"]);
+    let kept = at(d.path(), "resume");
+    assert_eq!(kept.status.code(), Some(2), "{}", said(&kept));
+    holds(d.path(), "a start that keeps the binding", &[
+        "did not read",
+    ]);
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
+    // The stop stands across a second start that keeps the binding, and a start that binds ends it.
+    at(d.path(), "resume");
+    holds(d.path(), "a second start that keeps it", &["did not read"]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    passes(d.path(), "a start that binds");
+}
+
+#[test]
 fn wait_and_show_say_a_record_that_does_not_read_and_exit_by_their_own_codes() {
     let d = rewritten(|_| "an earlier = \"form\"\n".to_string());
     let waited = wait(d.path());
