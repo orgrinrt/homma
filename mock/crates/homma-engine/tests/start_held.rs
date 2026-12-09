@@ -94,6 +94,8 @@ fn the_calls_are_held_for_a_stopping_miss_of_the_surface() {
     )]);
     assert_eq!(out.status.code(), Some(2), "{}", said(&out));
     holds(d.path(), "a stopping miss", &["FIXTURE_TOKEN"]);
+    // Nothing is left running that a step could still come from.
+    assert_eq!(wait(d.path()).status.code(), Some(2));
     assert!(ran(d.path()).is_empty());
 }
 
@@ -120,6 +122,8 @@ fn the_calls_are_held_for_a_refused_config_payload_and_bind_and_no_step_runs() {
         let d = with_own(&[marks("a", "")]);
         assert_eq!(refuse(d.path()).status.code(), Some(1), "{what}");
         holds(d.path(), what, &["refused"]);
+        // Nothing is left running that a step could still come from.
+        assert_eq!(wait(d.path()).status.code(), Some(2), "{what}");
         assert!(ran(d.path()).is_empty(), "{what}: no step ran");
     }
 }

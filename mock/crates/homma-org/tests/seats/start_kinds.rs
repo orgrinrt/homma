@@ -145,3 +145,13 @@ fn a_step_with_an_empty_run_is_refused() {
     let ok = "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\nrun = [\"true\"]\n";
     assert!(loaded(ok).is_ok());
 }
+
+#[test]
+fn a_class_naming_a_step_with_an_empty_run_adds_no_refusal_of_its_own() {
+    let text = "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\nrun = []\n\n[[seat_class]]\nid = \
+                \"k\"\ndescription = \"d\"\nsteps = [\"idle\"]\n\n[[seat_class]]\nid = \"l\"\ndescription = \
+                \"d\"\nsteps = [\"idle\"]\n";
+    let refused = loaded(text).unwrap_err();
+    assert_eq!(refused.len(), 1, "one refusal, the empty run: {refused:?}");
+    assert!(refused[0].contains("empty"), "{refused:?}");
+}

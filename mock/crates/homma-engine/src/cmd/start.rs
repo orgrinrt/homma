@@ -274,18 +274,25 @@ fn steps(
 
 /// `homma start run <ids>` called in a process of its own, left to run when this one ends.
 fn spawn(manifest: &Path, ids: &[String]) -> Result<()> {
-    use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     let exe = std::env::current_exe().context("the engine's own path")?;
-    Command::new(exe)
+    let mut command = Command::new(exe);
+    command
         .arg("--config")
         .arg(manifest)
         .args(["start", "run"])
         .args(ids)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
+        .stderr(Stdio::null());
+    // Where the platform has process groups the process leads its own, so a signal to the start's
+    // group does not reach the steps; elsewhere it is a child like any other.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    command
         .spawn()
         .context("starting the process of the steps")?;
     Ok(())

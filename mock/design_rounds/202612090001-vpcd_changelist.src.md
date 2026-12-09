@@ -155,16 +155,18 @@ File: `mock/crates/homma-org/src/seats/steps.rs`, `mock/crates/homma-org/src/sea
 - A composed seat carries the rows of the repositories it needs, each with its id, remote and
   directory as the check read them, so the binding record holds what the process of the steps clones
   from. The check already refuses a reference no row answers, so none is missing.
-- `the_plan_is_one_order_for_every_order_of_classes_and_rows`, over every order of the rows, every
-  order of the classes' own files and every order of the seat's own list of classes of its fixture,
-  or over a count the test states with why it is enough.
+- `the_plan_is_one_order_for_every_order_of_classes_and_rows`, over every order of the five step
+  rows (120) with the class rows and the seat's list as first written, and every order of the three
+  class rows with every order of the seat's own list of classes (36) over the step rows as first
+  written: 156 compositions, each giving the one whole plan, its edges, parts and givers included.
+  The full product, 4320 compositions, takes over a minute, which the test says beside the count.
 - `b_c_and_a_after_c_plan_b_c_a`.
 - `the_prompt_marks_one_boundary_c_d_a_b`: `a` marked `prompt`, `b` after it, `c` and `d` waiting on
   nothing.
 - `a_step_with_repositories_lies_in_the_second_part_in_a_seat_giving_a_prompt_field` and
-  `a_step_with_repositories_lies_in_the_first_part_in_a_seat_giving_none`, and
-  `a_clone_that_stands_changes_neither_part_nor_order` with the repository's clone present in one
-  fixture and absent in the other.
+  `a_step_with_repositories_lies_in_the_first_part_in_a_seat_giving_none`. A clone that stands
+  moves no step, which the check cannot see since it reads rows alone, and the engine's
+  `a_step_with_repositories_waits_for_the_prompt_where_its_clone_already_stands` holds.
 - `a_step_after_a_step_that_waits_waits_through_another`,
   `a_step_after_a_cloning_step_of_a_seat_giving_a_prompt_field_waits_through_it`,
   `a_step_that_waits_may_wait_after_one_of_the_first_part` and `ids_are_compared_as_bytes`.

@@ -143,11 +143,42 @@ impl Terminal {
     }
 
     /// The start waited for until it ends, with all it printed.
+    ///
+    /// # Panics
+    /// The start printed nothing for [`OWED`] and did not end, or did not end within [`OWED`] of
+    /// its last line; it is killed first.
     pub fn end(mut self) -> Ended {
-        while let Ok(line) = self.lines.recv() {
-            self.seen.push(line);
+        loop {
+            match self.lines.recv_timeout(OWED) {
+                Ok(line) => self.seen.push(line),
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    self.child.kill().ok();
+                    panic!(
+                        "the start did not end within a minute; it printed {:?}",
+                        self.seen
+                    )
+                },
+            }
         }
-        let code = self.child.wait().expect("the start ends").code();
+        let waited = std::time::Instant::now();
+        let code = loop {
+            if let Some(status) = self
+                .child
+                .try_wait()
+                .expect("the start is asked for its end")
+            {
+                break status.code();
+            }
+            if waited.elapsed() >= OWED {
+                self.child.kill().ok();
+                panic!(
+                    "the start closed its output and did not end within a minute; it printed {:?}",
+                    self.seen
+                );
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
         Ended {
             code,
             said: self.seen.join("\n"),

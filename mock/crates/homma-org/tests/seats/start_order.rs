@@ -217,8 +217,9 @@ fn a_step_that_waits_may_wait_after_one_of_the_first_part() {
 }
 
 /// A seat with a step `g` needing a repository and a step `h` that needs none, with the seat's class
-/// giving the prompt fields `fields` and the clone's directory present or not.
-fn clone_plan(fields: &str, clone_present: bool) -> Vec<(String, bool)> {
+/// giving the prompt fields `fields`. Whether a clone stands is no input of the check, which reads
+/// rows alone; the engine's test of a clone that stands holds that it moves no step.
+fn clone_plan(fields: &str) -> Vec<(String, bool)> {
     let rows = [
         repo("notes", "git@example.invalid:glade/notes.git", ""),
         step("g", "repositories = [\"notes\"]"),
@@ -232,9 +233,6 @@ fn clone_plan(fields: &str, clone_present: bool) -> Vec<(String, bool)> {
     .concat();
     let d = tempfile::tempdir().unwrap();
     super::put(d.path(), "registry/rows.toml", &rows);
-    if clone_present {
-        std::fs::create_dir_all(d.path().join("notes/.git")).unwrap();
-    }
     let loaded =
         homma_org::seats::load(&homma_org::seats::Content::new(d.path(), Vec::new()).sources(None))
             .unwrap();
@@ -246,25 +244,14 @@ fn clone_plan(fields: &str, clone_present: bool) -> Vec<(String, bool)> {
 
 #[test]
 fn a_step_with_repositories_lies_in_the_second_part_in_a_seat_giving_a_prompt_field() {
-    let plan = clone_plan("prompt_fields = [\"task\"]", false);
+    let plan = clone_plan("prompt_fields = [\"task\"]");
     assert_eq!(plan, [("h".to_string(), false), ("g".to_string(), true)]);
 }
 
 #[test]
 fn a_step_with_repositories_lies_in_the_first_part_in_a_seat_giving_none() {
-    let plan = clone_plan("", false);
+    let plan = clone_plan("");
     assert_eq!(plan, [("g".to_string(), false), ("h".to_string(), false)]);
-}
-
-#[test]
-fn a_clone_that_stands_changes_neither_part_nor_order() {
-    for fields in ["", "prompt_fields = [\"task\"]"] {
-        assert_eq!(
-            clone_plan(fields, true),
-            clone_plan(fields, false),
-            "{fields}"
-        );
-    }
 }
 
 #[test]

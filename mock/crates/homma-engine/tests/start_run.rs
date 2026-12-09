@@ -371,5 +371,7 @@ fn two_roles_over_one_fixture_each_run_their_own_seat_s_steps_and_no_other() {
 fn a_refused_start_runs_no_step() {
     let d = with_own(&[marks("a", "")]);
     assert_eq!(run(d.path(), &[], "[1]", &[]).status.code(), Some(1));
+    // Nothing is left running that a step could still come from.
+    assert_eq!(wait(d.path()).status.code(), Some(2));
     assert!(ran(d.path()).is_empty());
 }
