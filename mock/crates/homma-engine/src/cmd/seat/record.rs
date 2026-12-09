@@ -12,7 +12,13 @@ use homma_api::session::RoleName;
 use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
 use homma_core::Config;
 use homma_org::seats::{ComposedSeat, Rows};
-use homma_org::surface_keys::{KeyRowForm, RecordedCalls, RecordedList, SurfaceValue};
+use homma_org::surface_keys::{
+    DenialRowForm,
+    KeyRowForm,
+    RecordedCalls,
+    RecordedList,
+    SurfaceValue,
+};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
@@ -32,6 +38,8 @@ pub(super) struct Record {
     /// The surface key rows the bind read, in their row form, written where
     /// there are none too.
     pub(super) keys:     Vec<KeyRowForm>,
+    /// The denial rows the bind read, in their row form, written where there are none too.
+    pub(super) denials:  Vec<DenialRowForm>,
 }
 
 /// A hook row of the user place as the record holds it: its event and the
@@ -90,6 +98,9 @@ pub(crate) struct Recorded {
     /// that the field is there.
     #[serde(rename = "keys")]
     _keys:               serde::de::IgnoredAny,
+    /// The denial rows, read as the key rows are and with no default.
+    #[serde(rename = "denials")]
+    _denials:            serde::de::IgnoredAny,
 }
 
 /// The composed seat as the record holds it.
@@ -218,12 +229,14 @@ impl Recorded {
         let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
         let root = Root::new(&dir, denied.permitting(&dir))?;
         let file = root.contain(&AbsPath::new(std::path::absolute(&path)?)?)?;
-        let forms = KeyRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
-        Rows::recorded(&forms).map_err(|refused| {
+        let keys = KeyRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
+        let denials =
+            DenialRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
+        Rows::recorded(&keys, &denials).map_err(|refused| {
             let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
             anyhow::anyhow!(
-                "the binding record holds a surface key row that does not read; a start \
-                 that binds writes it again:\n{}",
+                "the binding record holds a surface key row or a denial row that does not read; \
+                 a start that binds writes it again:\n{}",
                 lines.join("\n")
             )
         })

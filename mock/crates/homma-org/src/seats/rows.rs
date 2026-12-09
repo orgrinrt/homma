@@ -179,6 +179,8 @@ pub struct DenialRow {
     pub instead: String,
     /// The file the row was read from.
     pub file:    String,
+    /// The line the row begins at in its file.
+    pub line:    u32,
 }
 
 /// A `role` row.
@@ -219,18 +221,27 @@ pub struct Rows {
 }
 
 impl Rows {
-    /// The surface key rows a start read, from their row forms as the binding
-    /// record holds them, each read back through the read of a row; or each
-    /// refusal of them. Nothing else of the rows is held.
+    /// The surface key rows and the denial rows a start read, from their row
+    /// forms as the binding record holds them, each read back through the read
+    /// of a row; or each refusal of them. Nothing else of the rows is held.
     pub fn recorded(
-        forms: &[crate::surface_keys::KeyRowForm],
+        keys: &[crate::surface_keys::KeyRowForm],
+        denials: &[crate::surface_keys::DenialRowForm],
     ) -> Result<Self, Vec<super::Refusal>> {
         let mut rows = Self::default();
         let mut refused = Vec::new();
-        for form in forms {
+        for form in keys {
             match form.read() {
                 Ok(row) => {
                     rows.keys.insert(row.id().as_str().to_string(), row);
+                },
+                Err(r) => refused.extend(r),
+            }
+        }
+        for form in denials {
+            match form.read() {
+                Ok(row) => {
+                    rows.denials.insert(row.id.clone(), row);
                 },
                 Err(r) => refused.extend(r),
             }

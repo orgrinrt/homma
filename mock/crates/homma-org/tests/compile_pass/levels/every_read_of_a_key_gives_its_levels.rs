@@ -43,7 +43,7 @@ fn of_the_write_record_updated_by_a_place_s_set(
 
 fn of_a_key_row_the_binding_record_holds(file: &ContainedPath) -> Result<Vec<KeyLevels>, String> {
     let forms = KeyRowForm::recorded_in(file)?;
-    let rows = Rows::recorded(&forms).map_err(|_| "a row does not read".to_string())?;
+    let rows = Rows::recorded(&forms, &[]).map_err(|_| "a row does not read".to_string())?;
     Ok(rows.keys().values().map(|r| r.key().clone()).collect())
 }
 

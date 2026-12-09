@@ -20,7 +20,7 @@ use homma_api::session::RoleName;
 use homma_core::Config;
 use homma_core::release::git;
 use homma_org::seats::{self, ComposedSeat, Content, RoleTarget, Rows, SeatOf};
-use homma_org::surface_keys::{KeyRowForm, Said, Shown};
+use homma_org::surface_keys::{DenialRowForm, KeyRowForm, Said, Shown};
 
 use crate::cmd::Outcome;
 
@@ -307,6 +307,7 @@ fn bind_or_refuse(
         composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
         hooks:    RecordedHook::of_user_place(&cfg.agent.hooks),
         keys:     rows.keys().values().map(KeyRowForm::of).collect(),
+        denials:  rows.denials().values().map(DenialRowForm::of).collect(),
     };
     write(&path, &record)?;
     println!("{}", lines::bound(&rows, &record.role, &composed));

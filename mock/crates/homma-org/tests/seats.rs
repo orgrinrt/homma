@@ -22,6 +22,8 @@ mod head;
 mod layer_kinds;
 #[path = "seats/overlay.rs"]
 mod overlay;
+#[path = "seats/recorded_denials.rs"]
+mod recorded_denials;
 #[path = "seats/schema.rs"]
 mod schema;
 #[path = "seats/tools.rs"]

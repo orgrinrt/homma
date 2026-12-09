@@ -133,16 +133,9 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                 });
             },
             "denial" => {
-                rows.denials.insert(id.clone(), DenialRow {
-                    id,
-                    tool: text(&row, "tool"),
-                    words: list(&row, "words"),
-                    options: list(&row, "options").unwrap_or_default(),
-                    lines: list(&row, "lines"),
-                    reason: text(&row, "reason").unwrap_or_default(),
-                    instead: text(&row, "instead").unwrap_or_default(),
-                    file,
-                });
+                let line = row.place().line();
+                rows.denials
+                    .insert(id.clone(), denial_row(&row, id, file, line));
             },
             "role" => {
                 let target = match target(&id, text(&row, "seat"), list(&row, "classes")) {
@@ -366,6 +359,27 @@ fn default_directory(remote: &str) -> String {
         .next()
         .unwrap_or_default()
         .to_string()
+}
+
+/// The `denial` row `id` of `file` at `line` from its fields, as a row of the registry is read and
+/// as one in its row form is read back.
+pub(crate) fn denial_row<R: Fields + ?Sized>(
+    row: &R,
+    id: String,
+    file: String,
+    line: u32,
+) -> DenialRow {
+    DenialRow {
+        id,
+        tool: text(row, "tool"),
+        words: list(row, "words"),
+        options: list(row, "options").unwrap_or_default(),
+        lines: list(row, "lines"),
+        reason: text(row, "reason").unwrap_or_default(),
+        instead: text(row, "instead").unwrap_or_default(),
+        file,
+        line,
+    }
 }
 
 /// A field holding a list of texts or row keys, `None` where the row has none.

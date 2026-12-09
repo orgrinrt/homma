@@ -10,5 +10,5 @@ const TEXT: &str = "id = \"SENTINEL\"\nfile = \"SENTINEL\"\nline = 1\n\n[fields]
 
 fn main() {
     let form = toml::from_str::<KeyRowForm>(TEXT);
-    let _ = form.map(|f| Rows::recorded(&[f]));
+    let _ = form.map(|f| Rows::recorded(&[f], &[]));
 }
