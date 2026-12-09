@@ -276,8 +276,9 @@ what each gives is added up.
 
 ### Three kinds, and they are homma's
 
-The kinds are `seat`, `seat_class` and `role`, and with the surface of a seat
-`surface_key` and `surface_value`. homma declares them in one declaration layer,
+The kinds are `seat`, `seat_class` and `role`, with the surface of a seat
+`surface_key` and `surface_value`, and with a start `start_step` and
+`repository`. homma declares them in one declaration layer,
 `kinds.toml` of `homma-org`'s data, in the form a declaration takes in upstream
 mockspace's registry crate: `[[registry.namespace]]` tables with their
 `[[registry.namespace.field]]` tables. homma reads the content repository's rows
@@ -301,7 +302,8 @@ load, folds its own layer alone, compares each of its fields' type and
 `required` with the fold of every layer, and refuses a field that differs,
 naming the kind, the field and the layer; and it refuses
 every reference to a `seat_class`, a `seat` or a `surface_key` that no row
-answers.
+answers, and every reference to a `start_step` or a `repository` that no row
+answers, as the section on a start says.
 
 No upstream schema declares any of these, and a mockspace has no seat. A seat
 may reference a mockspace's rows; a row of a mockspace cannot reference a seat,
@@ -331,6 +333,31 @@ A `seat_class`:
 - `values`, `surface_value[]`, optional: the surface values the class gives.
 - `lists`, a list of text, optional: names of guarded lists under `[surface]
   lists`.
+- `steps`, `start_step[]`, optional: the steps a start runs for a seat holding
+  this class.
+- `reads`, `repository[]`, optional: the repositories a session of such a seat
+  reads.
+- `pushes`, `repository[]`, optional: the repositories it pushes to, each of
+  which it reads as well.
+- `prompt_fields`, a list of text, optional: the fields a start prompt of such
+  a seat must carry.
+- `description`, text, required.
+
+A `start_step`:
+
+- `run`, a non-empty list of text, required: the program and its arguments.
+- `after`, `start_step[]`, optional: the steps that must have passed before it.
+- `when`, a list of text, optional: the sources of a start it runs at.
+- `repositories`, `repository[]`, optional: the repositories it needs cloned
+  before it runs.
+- `prompt`, a flag, optional: it waits for the first prompt's fields.
+- `description`, text, required.
+
+A `repository`:
+
+- `remote`, text, required: the address git clones it from.
+- `directory`, text, optional: the directory under the root its clone lies in,
+  the remote's last segment without `.git` where absent.
 - `description`, text, required.
 
 A `role`: exactly one of `seat`, a `seat`, and `classes`, a non-empty
@@ -341,7 +368,9 @@ an empty list.
 
 The kinds and fields land in two steps: the seat, the class and the role with
 `dispatches` and `agent` first, then the surface kinds with `values`, `lists` and
-`answers`; the layer declares only what homma's code reads. The fields of a class
+`answers`; the layer declares only what homma's code reads. A start's kinds and
+the class's `steps`, `reads`, `pushes` and `prompt_fields` land with the start,
+in a third step. The fields of a class
 that give tools, hook rows, and rules and skills by audience are added to the
 kind by the layer that brings each of those kinds.
 
@@ -409,6 +438,10 @@ in a content repository that sets no role goes on as a session with no binding.
 A bind that is refused, for any reason this section gives, removes the record it
 would have replaced, prints its lines and exits 1, so no later verb answers from
 the seat of an earlier start; the session has no binding until a start binds it.
+Where the option, the variable and the key name no role, a start looks further,
+in the start prompt and to a person at a terminal, as the section on a start
+says, and only where neither names one does it go on as a session with no
+binding.
 
 A verb answering from the record first takes the digest of the same files as
 they now are. Where it equals the record's, the seat would be composed from what
@@ -736,6 +769,7 @@ homma search     one question across the indexes of the content repository and t
 homma summarise  a large text read by one isolated call of a small model, and its summary
 homma ask        a question answered over a command's output, with none of the output
 homma surface    the surface keys of a seat: written to every place homma reaches, checked at a start, listed
+homma start      a session's start: the binding, the surface, and the bound seat's steps and repositories, in order
 ```
 
 `homma --version` prints the revision the engine was built from where its build
@@ -2541,6 +2575,242 @@ Each runs over every member of its family, never a chosen few:
   reaches and refused without the list or the words; no line is generated for
   anything that is no tool row, and none before the kind lands.
 
+## A start
+
+A start is what runs when a session begins, before its work. It is one verb,
+`homma start`, the same at a desk and in a hosted container: the host's
+session-start event runs it, and a person may run it by hand. It binds the
+session to its seat, writes and checks the seat's surface, and runs the steps
+the seat's classes give, in an order the rows say, cloning or naming each
+repository the seat needs on the way. No step of it is an agent's turn: each is
+a program homma runs, and a session reads only the lines a start prints where
+something is owed.
+
+### Homma's own part
+
+Every start does the same five things first, in this order. They are no rows,
+since they are what reads the rows.
+
+1. It reads the config. A layer that does not read refuses the start, naming
+   the layer, as it refuses a bind.
+2. It binds, by the law of the section on a session's role and with the two
+   further sources below, at a start whose source is one `[start] binds` names,
+   or at every start where the key is unset. The source is the host's word for
+   how the session began, handed in as `--source <word>`. A start of any other
+   source keeps the binding there is.
+3. It runs `homma surface write`, `check` and `unlisted` for the bound seat; a
+   stopping miss stops the start with the check's exit 2 and its one line.
+   `unlisted` is handed the host's version, the first line of what the program
+   `[start] host_version` names prints; where the key is unset, it is not
+   handed one and says so once.
+4. It hands each reported miss to the program `[start] file` names, its id and
+   its line as arguments, once by its id: the ids handed lie in the start
+   record, and a later start skips each one there. Where the key is unset, a
+   reported miss is printed and handed nowhere.
+5. It runs the bound seat's steps.
+
+A session with no binding gets the first four as the design gives them for
+one and no step, since nothing is composed for it and no class gives it any.
+
+### A step
+
+A step is a row of the kind `start_step`, with its fields as the section on a
+seat lists them. A class gives steps by `steps`, a set with no denying side
+summed as `dispatches` is, and a seat runs the union of its classes' steps.
+`run` is the program and its arguments, the first item found on the path, run
+from the content repository's root with the session's environment; it is never
+a line handed to a shell, so nothing of a row is parsed twice. `when` names the
+sources a step runs at, the sources `[start] binds` names where it is absent.
+
+### The order
+
+The order of a seat's steps is the edges of `after`, and between two steps no
+edge orders, their ids compared as bytes. So it is one total order, the same for
+every order of the classes and of the rows, and a function of the composed
+steps alone. The check refuses a cycle of `after`, naming its steps, and a seat
+holding a step whose `after` names a step the seat does not run, naming both:
+running it without what it waits for, or dropping it, would each decide in
+silence. A number or a rank per step is not used, since two classes could give
+two and neither says why.
+
+`homma start plan [<seat or role>]` prints the order a seat's start runs, one
+step a line by its id, and writes nothing. Without a name it plans the bound
+seat. A content repository that moves to this start from one of its own shows
+the two equal by the plan of one seat against the steps its old start ran for
+it.
+
+### Where the role comes from
+
+The option, the variable and the key name the role as the section on a
+session's role says, each over the one after it and said where they differ.
+Where all three name none, a start looks in two more places, in this order:
+
+- the start prompt, at its field `[start] role_field`, read as the next section
+  says;
+- a person, where the start's input is a terminal.
+
+A role found in either is written into the clone's own file as `[session]
+role`, through the writer `homma local set` uses, and bound as the key is, so
+the next start on the clone finds it there. That file is the one version
+control ignores, which is how a person at a desk keeps their seat in place.
+Where a role is bound from one of the first three and the prompt names another,
+the prompt's is not taken, and the start says so in one line naming both; a
+later start takes the prompt's only where the first three name none. No two
+sources fail a start: each lower one is said where it differs. Where none names
+a role, the start goes on as a session with no binding, with the bind's one
+line, which names `homma local set session.role <role>`.
+
+### The start prompt
+
+The host hands a session its first prompt after its session-start hooks have
+run, and to a prompt event of its own. So a start cannot read the prompt at its
+beginning, and `homma start prompt` is the verb the host's prompt event runs.
+It reads the event's payload on its input, the prompt's text at the payload's
+field `[start] prompt_field`, or the text itself where the key is unset, which
+is how an agent hands its prompt in by hand where the host runs no event for
+it. It does its work for the first prompt after a start alone; at any later
+prompt it reads the start record, prints nothing and exits 0 at once.
+
+A field of a prompt is a line that opens with `<name>:` and holds the value
+after it, trimmed. Two lines of one name are refused, naming it, since taking
+either would choose in silence. The prompt's fields are read for two things:
+
+- the role, at `[start] role_field`, where the session has no binding;
+- the fields the bound seat's classes give by `prompt_fields`, every one of
+  which the prompt must carry.
+
+A prompt lacking a field the seat needs is refused: exit 2, one line naming
+each missing field, which the host's prompt event turns into a refusal of the
+prompt. A seat whose classes give any prompt field clones nothing and runs no
+step marked `prompt` before its first prompt is read and its fields found, so a
+prompt lacking one is refused before the first clone. The fields found lie in
+the start record, and `homma start field <name>` prints one, exit 1 where the
+prompt did not carry it, so a step reads what the prompt said through homma and
+never through a second reader. Where the steps wait on a prompt, the start's
+line says so and names `homma start prompt`.
+
+### Whether a person is there
+
+A start does not ask whether a person is there. It asks a person only where its
+input is a terminal, which a person running it by hand gives and a host's hook
+or an agent's shell call does not: there it lists the roles there are, reads
+one answer, and binds it as a prompt's role is bound. Anywhere else it never
+asks and never reads its input for an answer. Whether an agent asks the person
+operating its session, and with what, is the content repository's rule and no
+part of a start: the line a start prints names the command that sets a role.
+
+### The repositories a seat needs
+
+A directory under the root that is its own repository stays a member with
+nothing listing it. A seat's repositories are needs and not members: a class
+gives `reads` and `pushes`, each a set of `repository` rows with no denying
+side, and a seat that pushes to a repository reads it as well. Two sets and not
+one keyed by access, since a keyed access would make a class that reads and one
+that pushes a clash for the seat to answer, where the plain sum is a push.
+
+Before a step runs, each repository its `repositories` names has a clone at its
+directory whose `origin` is the row's remote. Where none is there, the start
+clones it, through homma's reader of git. Where the directory holds a clone of
+another remote, or the clone fails, that step does not run, nor any step after
+it by an edge, and the start prints one line for the repository: its id, its
+remote, whether the seat reads or pushes, the last line git said, and the text
+of `[start] attach`, which says how this host attaches a repository, since
+homma does not know. A repository the seat needs that no step names is cloned
+the same way after the steps that need none have run.
+
+After its steps a start prints at most two more lines, once each: the
+repositories the seat needs that still have no clone, and the clones under the
+root that neither the seat's repositories nor `[instance] repos` names. The
+second is no failure, since a hosted container holds more clones than the work
+uses; the start leaves those clones as they are.
+
+### Running, and the record
+
+A step passes on exit 0 and prints nothing; its lines go to the record. Any
+other exit fails it: its last `[start] kept_lines` lines are printed, and every
+step after it by an edge is named once and not run, while the steps it orders
+nothing of still run. A step that exits 2 stops the start: no step after it
+runs, and its one line is the start's.
+
+A start binds and checks in its own process and runs the steps in one of their
+own, which no limit on a hook or a tool call ends, returning at once with one
+line saying the steps run and how to wait for them. `homma start wait` blocks
+until they end and prints how they ended, exit 0 where every step passed;
+`homma start show` prints the record. The record lies under the clone's common
+git directory beside the binding record, never tracked, and holds the source of
+the start, per step its id, its outcome, the seconds it took and its kept
+lines, the ids of the misses handed on, and the prompt's fields once read.
+Nothing of a start is committed.
+
+### What a start leaves untouched
+
+A start commits nothing, stages nothing and changes no tracked file of any
+clone. Homma's own part writes the binding record and the start record, the
+places the surface writes, and `[session] role` in the clone's own file where
+a prompt or a person gave the role. A start removes no clone and moves none.
+What a step writes is that step's.
+
+### The floor
+
+A start begins where `homma start` answers in a clone of the content
+repository. Everything before that is the floor, and this design gives none of
+it: a shell, git and a route to the forge; the content repository cloned; the
+engine installed at the version the content repository pins; and the host's
+session-start event and prompt event registered to run `homma start` and
+`homma start prompt`, which the host reads before homma has run, so the floor
+writes them the first time and the surface keeps them after. Where a host runs
+a setup script before a session and hands it none of the environment's
+variables, that script is floor and carries nothing of a seat.
+
+### Open
+
+- Whether a start that finds no role, and has no terminal, goes on as a session
+  with no binding or stops with one line of what to set and where. It goes on,
+  as the section on a session's role holds, until that is decided.
+- Two starts of one seat run one at a time, and a start stopped after any step
+  runs again to its end: owed by the work on installing what a seat declares,
+  which builds on these rows.
+- The repository row as a shared members row, where the shared upstream gains
+  one.
+
+### The tests that hold it
+
+- The plan of a fixture's rows for one seat equals, step by step, the order a
+  list of the fixture's gives, and the record of a start of that seat names its
+  steps in the plan's order.
+- Every order of a seat's classes and of the rows gives one plan; ties fall by
+  id; a cycle is refused naming its steps; an `after` naming a step the seat
+  does not run is refused naming both.
+- Two roles over one fixture: each start runs its own seat's steps and no other.
+- A passing step prints nothing; a failed one prints its kept lines, and the
+  steps after it by an edge are named and not run while the rest run; a step's
+  exit 2 stops every step after it; `wait` and `show` read the record, which
+  holds an outcome and the seconds per step.
+- Every combination of the key, the variable, the option, a prompt's role field
+  and a terminal's answer: the prompt and the terminal consulted only where the
+  first three name none; a prompt's role written into the clone's own file and
+  found as the key by the next start; a prompt naming another role than the
+  bound one said in one line and not taken.
+- A seat whose classes give prompt fields clones nothing before the prompt; a
+  prompt lacking one exits 2 naming each, with nothing cloned; two lines of one
+  field are refused; `homma start field` reads one back; a later prompt passes
+  at once and prints nothing.
+- Under a pseudo-terminal a start with no role asks and binds the answer; with
+  its input from nothing or from a pipe it never asks, never reads its input,
+  and exits as a bind that finds no role does.
+- A clone made where none is; a directory of another remote and a failed clone
+  each print the repository's line with its access and the attach text, and
+  leave the steps that need it unrun; a repository one class reads and another
+  pushes to is named as pushed;
+  the two lines held against the tree, each once.
+- After a fixture start, `git status --porcelain`, the index and the head of
+  every clone equal what they were, both records lie under the common git
+  directory, and no commit was made.
+- `homma local set session.role` writes the key, and any other key under
+  `[session]` is refused.
+- A reported miss handed to the `[start] file` program once by its id over two
+  starts.
+
 ## A nudge
 
 A workspace that wants an agent stopped once before some kind of call, or told
@@ -2999,7 +3269,9 @@ temporary file `set` leaves behind when it dies halfway.
 `homma local show` prints it, the document whole with `--output json`, so a
 script reads it through homma's parser rather than a second one; no file is
 exit `1`, a command that ran and reported. `homma local set <table.key> <value>`
-writes one string under `instance` or under `tools.<name>` and nowhere else,
+writes one string under `instance`, under `tools.<name>`, or at `session.role`,
+the one key of `[session]` a clone's own file is given by a command, and
+nowhere else,
 keeps every comment around it, and refuses a result that would not parse, or that no longer loads where the text before it did. It
 exists so a hook can record what it learned without anybody editing the file,
 and a hook runs beside whatever else reads the file, so the read, edit and write
