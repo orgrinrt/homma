@@ -26,6 +26,7 @@ use homma_org::surface_keys::{
     Writable,
 };
 
+use super::against::compared;
 use super::compose::{composed, of_role};
 use super::rows_now;
 use crate::cmd::Outcome;
@@ -34,12 +35,14 @@ use crate::cmd::surface::{Given, Printer, entry_of, guard};
 /// `homma seat given [<id>]`: with no id, the bound seat from the binding record; with a seat's or
 /// a role's id, that seat composed from the checked-out head and nothing written. For each place
 /// the generator reaches, the user settings first: each key the layout gives it, a guarded key
-/// and each hook registration of the user settings.
+/// and each hook registration of the user settings. With `against`, the user settings the seat
+/// would be given are compared with that file instead, and only the differences are printed.
 pub fn given(
     cfg: &Config,
     manifest: &Path,
     ws: &Workspace,
     id: Option<&str>,
+    against: Option<&Path>,
     out: &mut Printer,
 ) -> Result<Outcome> {
     let given = match id {
@@ -85,6 +88,9 @@ pub fn given(
     // value are named by the rows as they now are, where they load.
     let head = id.is_none().then(|| rows_now(cfg, manifest)).flatten();
     let names = head.as_ref().unwrap_or(&given.rows);
+    if let Some(file) = against {
+        return compared(cfg, &given, names, &guarded, file, out);
+    }
     for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
         out.line(Shown::line().key_place(KeyPlace::Reachable(place)));
         keys(&given, names, place, out);

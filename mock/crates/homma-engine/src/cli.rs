@@ -906,10 +906,16 @@ pub enum SeatOp {
 
     /// Print what a seat is given, through the printer: the bound seat from the binding record, or
     /// the seat or role named, composed from the checked-out head with nothing written. `--output
-    /// json` prints the same lines as one array.
+    /// json` prints the same lines as one array. With `--against`, compare instead: print each
+    /// path at which the settings file differs from the user settings the seat would be given,
+    /// with no value, and exit 1 on any.
     Given {
         /// A seat's or a role's id; none means the bound seat.
-        id: Option<String>,
+        id:      Option<String>,
+        /// A settings file under the workspace root or the host's config directory to compare
+        /// the seat's user settings with.
+        #[arg(long)]
+        against: Option<PathBuf>,
     },
 }
 

@@ -312,7 +312,7 @@ pub(super) fn value_at<'a>(map: &'a Map<String, Value>, path: &[String]) -> Opti
 
 /// The object a settings file holds, an empty one where there is no file, or
 /// its refusal by path, line and column, never by the parser's message.
-pub(super) fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
+pub(crate) fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),

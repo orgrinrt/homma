@@ -63,7 +63,7 @@ pub(crate) fn writer(cfg: &Config) -> Result<Writer> {
 
 /// The path of `row`'s key in a settings file: a setting at its levels, a
 /// variable under `env`, an account setting nowhere.
-pub(super) fn path(row: &KeyRow) -> Option<Vec<String>> {
+pub(crate) fn path(row: &KeyRow) -> Option<Vec<String>> {
     match row.form() {
         Form::Setting => Some(row.key().as_slice().to_vec()),
         Form::Variable => {

@@ -20,6 +20,7 @@ use homma_org::seats::Rows;
 
 use crate::cmd::Outcome;
 
+mod against;
 mod bind;
 mod bound;
 mod compose;

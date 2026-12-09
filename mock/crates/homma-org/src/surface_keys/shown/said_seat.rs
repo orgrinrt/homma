@@ -111,6 +111,8 @@ impl Said {
     pub const OF_THE_MAIN_THREAD: Self = Self("of the main thread");
     /// After the count of the paths only the settings file holds, which no line can name.
     pub const PATHS_ONLY_THE_FILE_HOLDS: Self = Self("paths only the file holds");
+    /// After the count of the paths the seat gives that differ and which no line can name.
+    pub const PATHS_THAT_NO_LINE_CAN_NAME: Self = Self("paths of the seat that no line can name");
     /// Ahead of the count of the registrations on an event.
     pub const REGISTRATIONS_ON: Self = Self("registrations on");
     /// Where a key's value is its key row's own.
