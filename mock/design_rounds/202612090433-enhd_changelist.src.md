@@ -71,9 +71,9 @@ trailing slash, a `/./` step and a clone reached through a link all read as anot
 - CHANGE the round's one topic: the account of how the round came to be is cut, and what it says of
   the gate, the marker and the fault is limited to what a committed test holds.
 
-## mock/test-history/default/homma-core.json
+## mock/test-history/default/homma-core.json and homma-engine.json
 
-- The record a whole run of the crate leaves, committed after the tests above stand.
+- The record a whole run of each crate leaves, committed after the tests above stand.
 
 ## Nothing else
 
