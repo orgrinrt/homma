@@ -30,6 +30,8 @@ mod plan;
 mod program;
 mod prompt;
 mod record;
+#[cfg(test)]
+mod record_tests;
 mod repos;
 mod role;
 mod run;

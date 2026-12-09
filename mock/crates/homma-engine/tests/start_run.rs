@@ -37,6 +37,36 @@ fn started(root: &std::path::Path) -> (std::process::Output, std::process::Outpu
 }
 
 #[test]
+fn wait_exits_two_and_not_zero_where_the_start_ended_with_a_step_still_pending() {
+    let d = with_own(&[marks("a", ""), marks("b", "after = [\"a\"]")]);
+    let (start, waited) = started(d.path());
+    assert_eq!(start.status.code(), Some(0), "{}", said(&start));
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    // The record of a start whose process of the steps ended before its last step ran.
+    support::start::edit_record(d.path(), |table| {
+        let steps = table.get_mut("steps").unwrap().as_array_mut().unwrap();
+        steps[1].as_table_mut().unwrap().insert(
+            "outcome".to_string(),
+            toml::Value::String("pending".to_string()),
+        );
+    });
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
+    let printed = text(&waited);
+    assert_eq!(printed.lines().count(), 1, "one line: {printed}");
+    assert!(printed.contains("pending or running"), "{printed}");
+    // A running step reads the same where nothing runs it.
+    support::start::edit_record(d.path(), |table| {
+        let steps = table.get_mut("steps").unwrap().as_array_mut().unwrap();
+        steps[1].as_table_mut().unwrap().insert(
+            "outcome".to_string(),
+            toml::Value::String("running".to_string()),
+        );
+    });
+    assert_eq!(wait(d.path()).status.code(), Some(2));
+}
+
+#[test]
 fn a_passing_step_prints_nothing_and_its_lines_go_to_the_record_alone() {
     let d = with_own(&[step("a", &["sh", "-c", "echo hello; echo err >&2"], "")]);
     let (start, wait) = started(d.path());
