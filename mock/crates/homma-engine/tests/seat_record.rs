@@ -41,7 +41,7 @@ fn a_record_lacking_a_field_of_the_composed_seat_is_refused_as_one_of_an_earlier
         let said = text(&out);
         assert!(!out.status.success(), "{field}: {said}");
         assert!(
-            said.contains("does not read") && said.contains("a new start writes it again"),
+            said.contains("does not read") && said.contains("a start that binds writes it again"),
             "{field}: the record is refused as one that does not read: {said}"
         );
     }

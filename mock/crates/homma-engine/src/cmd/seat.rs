@@ -435,14 +435,15 @@ pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
                 match seats::fault_in(&text, &fault) {
                     Some((line, column)) => {
                         anyhow::anyhow!(
-                            "the binding record {}:{line}:{column} does not read; a new start \
-                             writes it again",
+                            "the binding record {}:{line}:{column} does not read; a start that \
+                             binds writes it again",
                             path.display()
                         )
                     },
                     None => {
                         anyhow::anyhow!(
-                            "the binding record {} does not read; a new start writes it again",
+                            "the binding record {} does not read; a start that binds writes it \
+                             again",
                             path.display()
                         )
                     },

@@ -192,7 +192,8 @@ impl Recorded {
                 .map(|row| (h.event.clone(), row))
                 .map_err(|e| {
                     anyhow::anyhow!(
-                        "the binding record holds a hook row of `{}` that does not read: {e}",
+                        "the binding record holds a hook row of `{}` that does not read; a start \
+                         that binds writes it again: {e}",
                         h.event
                     )
                 })
@@ -218,8 +219,8 @@ impl Recorded {
         Rows::recorded(&forms).map_err(|refused| {
             let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
             anyhow::anyhow!(
-                "the binding record holds a surface key row that does not read; a new start \
-                 writes it again:\n{}",
+                "the binding record holds a surface key row that does not read; a start \
+                 that binds writes it again:\n{}",
                 lines.join("\n")
             )
         })
