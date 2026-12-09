@@ -1,0 +1,165 @@
+## one command: "git push origin dev"
+documentation: commands ["git"]
+tree-sitter-bash: reads whole, names ["git"]: agrees
+  (program (command name: (command_name (word)) argument: (word) argument: (word) argument: (word)))
+brush-parser: reads whole, names ["git"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "push"}), Word(Word { value: "origin"}), Word(Word { value: "dev"})])) })] }, additional: [] }, Sequence)])] }
+
+## and: "cd /tmp && git clean -f"
+documentation: commands ["cd", "git"]
+tree-sitter-bash: reads whole, names ["cd", "git"]: agrees
+  (program (list (command name: (command_name (word)) argument: (word)) (command name: (command_name (word)) argument: (word) argument: (word))))
+brush-parser: reads whole, names ["cd", "git"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "cd"}), suffix: Some(CommandSuffix([Word(Word { value: "/tmp"})])) })] }, additional: [And(Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "clean"}), Word(Word { value: "-f"})])) })] })] }, Sequence)])] }
+
+## the other separators: "a || b; c | d |& e & f"
+documentation: commands ["a", "b", "c", "d", "e", "f"]
+tree-sitter-bash: reads whole, names ["a", "b", "c", "d", "e", "f"]: agrees
+  (program (list (command name: (command_name (word))) (command name: (command_name (word)))) (pipeline (command name: (command_name (word))) (command name: (command_name (word))) (command name: (command_name (word)))) (command name: (command_name (word))))
+brush-parser: reads whole, names ["a", "b", "c", "d", "e", "f"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "a"}), suffix: None })] }, additional: [Or(Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "b"}), suffix: None })] })] }, Sequence), CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "c"}), suffix: None }), Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "d"}), suffix: Some(CommandSuffix([IoRedirect(File(Some(2), DuplicateOutput, Fd(1)))])) }), Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "e"}), suffix: None })] }, additional: [] }, Async), CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "f"}), suffix: None })] }, additional: [] }, Sequence)])] }
+
+## a newline: "echo one\ngit clean -f"
+documentation: commands ["echo", "git"]
+tree-sitter-bash: reads whole, names ["echo", "git"]: agrees
+  (program (command name: (command_name (word)) argument: (word)) (command name: (command_name (word)) argument: (word) argument: (word)))
+brush-parser: reads whole, names ["echo", "git"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "echo"}), suffix: Some(CommandSuffix([Word(Word { value: "one"})])) })] }, additional: [] }, Sequence)]), CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "clean"}), Word(Word { value: "-f"})])) })] }, additional: [] }, Sequence)])] }
+
+## a subshell: "(cd x && git clean -f)"
+documentation: commands ["cd", "git"]
+tree-sitter-bash: reads whole, names ["cd", "git"]: agrees
+  (program (subshell (list (command name: (command_name (word)) argument: (word)) (command name: (command_name (word)) argument: (word) argument: (word)))))
+brush-parser: reads whole, names ["cd", "git"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Compound(Subshell(SubshellCommand { list: CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "cd"}), suffix: Some(CommandSuffix([Word(Word { value: "x"})])) })] }, additional: [And(Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "clean"}), Word(Word { value: "-f"})])) })] })] }, Sequence)])}), None)] }, additional: [] }, Sequence)])] }
+
+## a substitution in quotes: "echo \"$(git clean -f)\""
+documentation: commands ["echo", "git"]
+tree-sitter-bash: reads whole, names ["echo", "git"]: agrees
+  (program (command name: (command_name (word)) argument: (string (command_substitution (command name: (command_name (word)) argument: (word) argument: (word))))))
+brush-parser: reads whole, names ["echo"]: differs
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "echo"}), suffix: Some(CommandSuffix([Word(Word { value: "\"$(git clean -f)\""})])) })] }, additional: [] }, Sequence)])] }
+
+## a backtick substitution: "echo `git clean -f`"
+documentation: commands ["echo", "git"]
+tree-sitter-bash: reads whole, names ["echo", "git"]: agrees
+  (program (command name: (command_name (word)) argument: (command_substitution (command name: (command_name (word)) argument: (word) argument: (word)))))
+brush-parser: reads whole, names ["echo"]: differs
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "echo"}), suffix: Some(CommandSuffix([Word(Word { value: "`git clean -f`"})])) })] }, additional: [] }, Sequence)])] }
+
+## a for loop: "for f in a b; do git clean -f; done"
+documentation: commands ["git"]
+tree-sitter-bash: reads whole, names ["git"]: agrees
+  (program (for_statement variable: (variable_name) value: (word) value: (word) body: (do_group (command name: (command_name (word)) argument: (word) argument: (word)))))
+brush-parser: reads whole, names ["git"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Compound(ForClause(ForClauseCommand { variable_name: "f", values: Some([Word { value: "a"}, Word { value: "b"}]), body: DoGroupCommand { list: CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "clean"}), Word(Word { value: "-f"})])) })] }, additional: [] }, Sequence)])}}), None)] }, additional: [] }, Sequence)])] }
+
+## an if branch: "if true; then git clean -f; fi"
+documentation: silent
+tree-sitter-bash: reads whole, names ["true", "git"]: silent
+  (program (if_statement condition: (command name: (command_name (word))) (command name: (command_name (word)) argument: (word) argument: (word))))
+brush-parser: reads whole, names ["true", "git"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Compound(IfClause(IfClauseCommand { condition: CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "true"}), suffix: None })] }, additional: [] }, Sequence)]), then: CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "clean"}), Word(Word { value: "-f"})])) })] }, additional: [] }, Sequence)]), elses: None}), None)] }, additional: [] }, Sequence)])] }
+
+## a case branch: "case x in x) git clean -f;; esac"
+documentation: silent
+tree-sitter-bash: reads whole, names ["git"]: silent
+  (program (case_statement value: (word) (case_item value: (word) (command name: (command_name (word)) argument: (word) argument: (word)))))
+brush-parser: reads whole, names ["git"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Compound(CaseClause(CaseClauseCommand { value: Word { value: "x"}, cases: [CaseItem { patterns: [Word { value: "x"}], cmd: Some(CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "clean"}), Word(Word { value: "-f"})])) })] }, additional: [] }, Sequence)])), post_action: ExitCase}]}), None)] }, additional: [] }, Sequence)])] }
+
+## a leading assignment: "FOO=bar rm -rf tmp"
+documentation: commands ["rm"]
+tree-sitter-bash: reads whole, names ["rm"]: agrees
+  (program (command (variable_assignment name: (variable_name) value: (word)) name: (command_name (word)) argument: (word) argument: (word)))
+brush-parser: reads whole, names ["rm"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: Some(CommandPrefix([AssignmentWord(Assignment { name: VariableName("FOO"), value: Scalar(Word { value: "bar"}), append: false}, Word { value: "FOO=bar"})])), word_or_name: Some(Word { value: "rm"}), suffix: Some(CommandSuffix([Word(Word { value: "-rf"}), Word(Word { value: "tmp"})])) })] }, additional: [] }, Sequence)])] }
+
+## a wrapper: "timeout 30 npm test"
+documentation: commands ["npm"]
+tree-sitter-bash: reads whole, names ["timeout"]: differs
+  (program (command name: (command_name (word)) argument: (number) argument: (word) argument: (word)))
+brush-parser: reads whole, names ["timeout"]: differs
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "timeout"}), suffix: Some(CommandSuffix([Word(Word { value: "30"}), Word(Word { value: "npm"}), Word(Word { value: "test"})])) })] }, additional: [] }, Sequence)])] }
+
+## a trailing and: "npm test &&"
+documentation: unparseable
+tree-sitter-bash: error region, names ["npm", ""]: agrees
+  (program (list (command name: (command_name (word)) argument: (word)) (command name: (command_name (MISSING word)))))
+brush-parser: refuses: syntax error at end of input: agrees
+
+## a trailing or: "npm test ||"
+documentation: unparseable
+tree-sitter-bash: error region, names ["npm", ""]: agrees
+  (program (list (command name: (command_name (word)) argument: (word)) (command name: (command_name (MISSING word)))))
+brush-parser: refuses: syntax error at end of input: agrees
+
+## a trailing semicolon: "npm test ;"
+documentation: commands ["npm"]
+tree-sitter-bash: reads whole, names ["npm"]: agrees
+  (program (command name: (command_name (word)) argument: (word)))
+brush-parser: reads whole, names ["npm"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "npm"}), suffix: Some(CommandSuffix([Word(Word { value: "test"})])) })] }, additional: [] }, Sequence)])] }
+
+## a trailing ampersand: "npm test &"
+documentation: commands ["npm"]
+tree-sitter-bash: reads whole, names ["npm"]: agrees
+  (program (command name: (command_name (word)) argument: (word)))
+brush-parser: reads whole, names ["npm"]: agrees
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "npm"}), suffix: Some(CommandSuffix([Word(Word { value: "test"})])) })] }, additional: [] }, Async)])] }
+
+## a quoted separator: "git commit -m \"a; git clean -f\""
+documentation: silent
+tree-sitter-bash: reads whole, names ["git"]: silent
+  (program (command name: (command_name (word)) argument: (word) argument: (word) argument: (string (string_content))))
+brush-parser: reads whole, names ["git"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "commit"}), Word(Word { value: "-m"}), Word(Word { value: "\"a; git clean -f\""})])) })] }, additional: [] }, Sequence)])] }
+
+## a here-document: "cat <<EOF\ngit clean -f\nEOF"
+documentation: silent
+tree-sitter-bash: reads whole, names ["cat"]: silent
+  (program (redirected_statement body: (command name: (command_name (word))) redirect: (heredoc_redirect (heredoc_start) (heredoc_body) (heredoc_end))))
+brush-parser: reads whole, names ["cat"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "cat"}), suffix: Some(CommandSuffix([IoRedirect(HereDocument(None, IoHereDocument { remove_tabs: false, requires_expansion: true, here_end: Word { value: "EOF"}, doc: Word { value: "git clean -f\n"} }))])) })] }, additional: [] }, Sequence)])] }
+
+## a here-document with a substitution: "cat <<EOF\n$(git clean -f)\nEOF"
+documentation: silent
+tree-sitter-bash: reads whole, names ["cat", "git"]: silent
+  (program (redirected_statement body: (command name: (command_name (word))) redirect: (heredoc_redirect (heredoc_start) (heredoc_body (command_substitution (command name: (command_name (word)) argument: (word) argument: (word))) (heredoc_content)) (heredoc_end))))
+brush-parser: reads whole, names ["cat"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "cat"}), suffix: Some(CommandSuffix([IoRedirect(HereDocument(None, IoHereDocument { remove_tabs: false, requires_expansion: true, here_end: Word { value: "EOF"}, doc: Word { value: "$(git clean -f)\n"} }))])) })] }, additional: [] }, Sequence)])] }
+
+## a quoted here-document: "cat <<'EOF'\n$(git clean -f)\nEOF"
+documentation: silent
+tree-sitter-bash: reads whole, names ["cat"]: silent
+  (program (redirected_statement body: (command name: (command_name (word))) redirect: (heredoc_redirect (heredoc_start) (heredoc_body) (heredoc_end))))
+brush-parser: reads whole, names ["cat"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "cat"}), suffix: Some(CommandSuffix([IoRedirect(HereDocument(None, IoHereDocument { remove_tabs: false, requires_expansion: false, here_end: Word { value: "'EOF'"}, doc: Word { value: "$(git clean -f)\n"} }))])) })] }, additional: [] }, Sequence)])] }
+
+## an assignment alone: "x=$(git clean -f)"
+documentation: commands ["git"]
+tree-sitter-bash: reads whole, names ["git"]: agrees
+  (program (variable_assignment name: (variable_name) value: (command_substitution (command name: (command_name (word)) argument: (word) argument: (word)))))
+brush-parser: reads whole, names []: differs
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: Some(CommandPrefix([AssignmentWord(Assignment { name: VariableName("x"), value: Scalar(Word { value: "$(git clean -f)"}), append: false}, Word { value: "x=$(git clean -f)"})])), word_or_name: None, suffix: None })] }, additional: [] }, Sequence)])] }
+
+## an unterminated quote: "echo 'open"
+documentation: silent
+tree-sitter-bash: error region, names ["echo"]: silent
+  (program (command name: (command_name (word))) (ERROR (UNEXPECTED '\0')))
+brush-parser: refuses: unterminated single quote at 1,6 (detected near line 1 col 11): silent
+
+## a backslash newline: "git commit -m x \\\n  --amend"
+documentation: silent
+tree-sitter-bash: reads whole, names ["git"]: silent
+  (program (command name: (command_name (word)) argument: (word) argument: (word) argument: (word) argument: (word)))
+brush-parser: reads whole, names ["git"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "commit"}), Word(Word { value: "-m"}), Word(Word { value: "x"}), Word(Word { value: "--amend"})])) })] }, additional: [] }, Sequence)])] }
+
+## another shell: "bash -c \"git clean -f\""
+documentation: silent
+tree-sitter-bash: reads whole, names ["bash"]: silent
+  (program (command name: (command_name (word)) argument: (word) argument: (string (string_content))))
+brush-parser: reads whole, names ["bash"]: silent
+  Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "bash"}), suffix: Some(CommandSuffix([Word(Word { value: "-c"}), Word(Word { value: "\"git clean -f\""})])) })] }, additional: [] }, Sequence)])] }
+
