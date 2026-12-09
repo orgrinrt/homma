@@ -5,8 +5,15 @@
 //! Beside it, whether a matcher over shell words that keeps a quoted word
 //! whole refuses a denied option and passes the same word inside a message.
 //!
-//! Run with `cargo run`, and with `cargo run -- --break` to strip the quotes
-//! before an option is compared, which must make the message case refused.
+//! First, a deny line kept as written and the three lines an option gives
+//! beside its leading words, over a quoted option, a wrapper and a leading
+//! assignment, with the stripping the documentation names before a deny rule
+//! is matched and the rule that a trailing ` *` also matches the bare command.
+//!
+//! Run with `cargo run`; with `cargo run -- --no-strip` to match with nothing
+//! taken off, which must leave the wrapper and the assignment cases unmatched;
+//! and with `cargo run -- --break` to strip the quotes before an option is
+//! compared in the words matcher, which must make the message case refused.
 
 /// The documented glob: `*` matches any text, everything else as written.
 fn glob(pattern: &str, text: &str) -> bool {
@@ -90,7 +97,93 @@ fn denied(command: &str, lead: &[&str], options: &[&str], broken: bool) -> bool 
     })
 }
 
+/// The documented rule on a trailing ` *`: where it is the rule's only
+/// wildcard, it also matches the bare command.
+fn rule(pattern: &str, text: &str) -> bool {
+    if glob(pattern, text) {
+        return true;
+    }
+    match pattern.strip_suffix(" *") {
+        Some(bare) if !bare.contains('*') => bare == text,
+        _ => false,
+    }
+}
+
+/// What the host's documentation says it takes off a command before a deny
+/// rule is matched: any leading assignment, and the wrappers it names, with
+/// the duration `timeout` takes. With `strip` false nothing is taken off.
+fn stripped(command: &str, strip: bool) -> String {
+    if !strip {
+        return command.to_string();
+    }
+    let mut w: Vec<&str> = command.split(' ').collect();
+    loop {
+        match w.first().copied() {
+            Some(x) if x.contains('=') && !x.starts_with('-') => {
+                w.remove(0);
+            },
+            Some("timeout") => {
+                w.drain(.. 2.min(w.len()));
+            },
+            Some("time" | "nice" | "nohup" | "command" | "builtin" | "noglob" | "xargs") => {
+                w.remove(0);
+            },
+            _ => break,
+        }
+    }
+    w.join(" ")
+}
+
+/// The second part: a deny line kept as written and an option line, over a
+/// quoted option, a wrapper and an assignment, with the documented stripping
+/// and without it.
+fn second_part(strip: bool) {
+    println!(
+        "== a line as written, the stripping {}",
+        if strip { "on" } else { "off" }
+    );
+    let lines = ["git restore *", "git commit * --no-verify*", "*hooksPath*"];
+    let cmds = [
+        "git restore",
+        "timeout 30 git restore src/lib.rs",
+        "FOO=1 git restore src/lib.rs",
+        "git commit -m x --no-verify",
+        r#"git commit "--no-verify" -m x"#,
+        "git commit --no-verify -m x",
+        r#"git commit -m "say --no-verify here""#,
+        "git -c core.hooksPath=/x commit -m x",
+    ];
+    for cmd in cmds {
+        let text = stripped(cmd, strip);
+        let hit: Vec<&str> = lines.iter().copied().filter(|l| rule(l, &text)).collect();
+        println!("{:<42} {:?}", cmd, hit);
+    }
+    // The three lines an option gives beside its leading words: the option
+    // first, the option later with more after it, the option last.
+    let opt = [
+        "git commit --no-verify *",
+        "git commit * --no-verify *",
+        "git commit * --no-verify",
+    ];
+    println!("== the option lines {opt:?}");
+    for cmd in [
+        "git commit --no-verify",
+        "git commit --no-verify -m x",
+        "git commit -m x --no-verify",
+        "git commit -m x --no-verify -q",
+        r#"git commit "--no-verify" -m x"#,
+        r#"git commit -m "say --no-verify here""#,
+        "git commit -m x --no-verify-not",
+        "git commit -m x",
+    ] {
+        let text = stripped(cmd, strip);
+        let hit = opt.iter().any(|l| rule(l, &text));
+        println!("{:<42} {}", cmd, hit);
+    }
+}
+
 fn main() {
+    second_part(!std::env::args().any(|a| a == "--no-strip"));
     let broken = std::env::args().any(|a| a == "--break");
     let message = r#"git commit -m "fix: restore the file the last commit removed""#;
     let restore = "git restore src/lib.rs";
