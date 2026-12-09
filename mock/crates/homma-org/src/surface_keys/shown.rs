@@ -96,6 +96,12 @@ impl Said {
     /// Ahead of the host version homma's guarded list was taken at, where the
     /// host a start hands in is newer.
     pub const HOST_IS_NEWER: Self = Self("the host is newer than homma's guarded list, which was");
+    /// Where the host a start hands in is newer than the version the vendor's list
+    /// file names it was taken at, so a key the host gained since is in no list.
+    pub const HOST_IS_NEWER_THAN_THE_LIST_FILE: Self = Self(
+        "the host is newer than the list file, which names the host version it was taken at on \
+         its first line",
+    );
     /// The host version `--host` hands in has a part that is no number.
     pub const HOST_VERSION_IS_NO_VERSION: Self =
         Self("the host version given is no version, a number at each of its dots");

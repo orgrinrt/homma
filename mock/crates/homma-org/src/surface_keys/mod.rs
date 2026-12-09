@@ -62,7 +62,7 @@ pub use registrations::{
 pub use route::Writable;
 pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};
-pub use vendor::VendorList;
+pub use vendor::{VendorList, VendorUnread};
 
 /// A `surface_key` row as the read gives it, past the checks that span its
 /// fields.

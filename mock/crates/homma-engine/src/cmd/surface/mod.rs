@@ -63,6 +63,11 @@ impl Printer {
         self.lines.contains(line)
     }
 
+    /// Print the refusal `line`, a sentence naming a file by its path and holding none of its text.
+    fn refusal(&mut self, line: &str) {
+        self.refused.push(line.to_string());
+    }
+
     /// Print every refusal of a read of the rows.
     fn refused(&mut self, refused: &[seats::Refusal]) {
         self.refused
