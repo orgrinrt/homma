@@ -1,0 +1,156 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! A content repository for `homma start`: the fixture of the surface of a seat, committed, with
+//! the `[start]` table a test gives and the rows a test adds, and `homma start` run over it.
+
+use std::path::{Path, PathBuf};
+
+use super::bin;
+use super::seats::{put, run_git, text};
+use super::surface::{PRESENT, config};
+
+/// The table the tests read a payload with: the field `source`, three words, one of them binding.
+pub const TABLE: &str = "[start]\nsource_field = \"source\"\nsources = [\"startup\", \"resume\", \"clear\"]\nbinds = \
+     [\"startup\"]\n";
+
+/// The fixture committed with `table` after its manifest and `rows` appended to its classes, the
+/// role `builder` set by the key. The manifest holds `[session] role = "builder"` already.
+pub fn content(table: &str, rows: &str) -> tempfile::TempDir {
+    let d = tempfile::tempdir().unwrap();
+    for (rel, body) in PRESENT {
+        let body = match *rel {
+            "homma.toml" => format!("{body}\n{table}"),
+            "registry/classes.toml" => format!("{body}\n{rows}"),
+            _ => (*body).to_string(),
+        };
+        put(d.path(), rel, &body);
+    }
+    run_git(d.path(), &["init", "-q"]);
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-q", "-m", "rows"]);
+    d
+}
+
+/// A program file of the content repository that prints `body` as a script, made executable and
+/// committed.
+pub fn program(root: &Path, rel: &str, body: &str) {
+    put(root, rel, &format!("#!/bin/sh\n{body}\n"));
+    let path = root.join(rel);
+    let mut mode = std::fs::metadata(&path).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o755);
+    std::fs::set_permissions(&path, mode).unwrap();
+    run_git(root, &["add", rel]);
+    run_git(root, &["commit", "-q", "-m", rel]);
+}
+
+/// The variables the fixture's reported miss and stopping miss lie on: the token is set by every
+/// run unless a test removes it, and the region is left to be a reported miss.
+const TOKEN: (&str, &str) = ("FIXTURE_TOKEN", "set");
+
+/// `homma start <args>` over `root` with `payload` on its input, the host's config directory under
+/// `root`, and `vars` in the environment of the run.
+pub fn run(
+    root: &Path,
+    args: &[&str],
+    payload: &str,
+    vars: &[(&str, &str)],
+) -> std::process::Output {
+    std::fs::create_dir_all(config(root)).unwrap();
+    let mut cmd = bin();
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .arg("start")
+        .args(args)
+        .env("CLAUDE_CONFIG_DIR", config(root))
+        .env_remove("FIXTURE_REGION")
+        .env_remove("FIXTURE_TOKEN")
+        .env(TOKEN.0, TOKEN.1)
+        .write_stdin(payload.to_string());
+    for (name, value) in vars {
+        if *value == UNSET {
+            cmd.env_remove(name);
+        } else {
+            cmd.env(name, value);
+        }
+    }
+    cmd.output().unwrap()
+}
+
+/// The value that takes a variable out of a run's environment.
+pub const UNSET: &str = "\0unset";
+
+/// The record as a prompt accepted for the start will leave it: the accepted mark and its fields.
+pub fn accept_a_prompt(root: &Path) {
+    edit_record(root, |table| {
+        table.insert("accepted".into(), toml::Value::Boolean(true));
+        let mut fields = toml::value::Table::new();
+        fields.insert("ticket".into(), toml::Value::String("t-1".into()));
+        table.insert("fields".into(), toml::Value::Table(fields));
+    });
+}
+
+/// The record with `change` made to it, written back whole.
+pub fn edit_record(root: &Path, change: impl FnOnce(&mut toml::value::Table)) {
+    let mut value = record(root).expect("a record stands");
+    change(value.as_table_mut().unwrap());
+    std::fs::write(record_path(root), toml::to_string(&value).unwrap()).unwrap();
+}
+
+/// The manifest committed without its `[session] role`, so no role is found.
+pub fn without_a_role(root: &Path) {
+    super::surface::edit(root, "homma.toml", "role = \"builder\"\n", "");
+    run_git(root, &["commit", "-qam", "no role"]);
+}
+
+/// A start of `source` by the payload a host would hand.
+pub fn at(root: &Path, source: &str) -> std::process::Output {
+    run(root, &[], &format!("{{\"source\":\"{source}\"}}"), &[])
+}
+
+/// A start by hand: its input holds nothing.
+pub fn by_hand(root: &Path) -> std::process::Output {
+    run(root, &[], "", &[])
+}
+
+/// Where the start record of the clone at `root` lies.
+pub fn record_path(root: &Path) -> PathBuf {
+    root.join(".git/homma/start.toml")
+}
+
+/// The start record, parsed, where there is one.
+pub fn record(root: &Path) -> Option<toml::Value> {
+    let text = std::fs::read_to_string(record_path(root)).ok()?;
+    Some(toml::from_str(&text).unwrap())
+}
+
+/// The sources the record holds, in order.
+pub fn sources(root: &Path) -> Vec<String> {
+    record(root)
+        .and_then(|r| r.get("sources").cloned())
+        .map(|s| {
+            s.as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The text of a field of the record that is a word, where it is set.
+pub fn word(root: &Path, key: &str) -> Option<String> {
+    record(root)?.get(key)?.as_str().map(str::to_string)
+}
+
+/// Whether the binding record of the clone stands.
+pub fn bound(root: &Path) -> bool {
+    super::seats::record(root).is_some()
+}
+
+/// Exit and printed text of a run, for an assertion's message.
+pub fn said(out: &std::process::Output) -> String {
+    format!("exit {:?}: {}", out.status.code(), text(out))
+}
