@@ -14,8 +14,16 @@ use anyhow::{Context, Result};
 use homma_core::release::git;
 use serde::{Deserialize, Serialize};
 
+use crate::files::Lock;
+
 /// Where the record lies under the common git directory.
 const RECORD: &str = "homma/start.toml";
+
+/// How long a change of the record waits for another's.
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Who holds the lock of the record, for the refusal.
+const WRITER: &str = "a verb of `homma start`";
 
 /// Where the ids of the misses handed on lie, beside the record.
 const FILED: &str = "homma/start-filed";
@@ -182,6 +190,11 @@ impl Record {
     /// again where the change is made, so what the process of the steps and a prompt each write
     /// meets as late as it can.
     pub(crate) fn update<T>(path: &Path, change: impl FnOnce(&mut Self) -> T) -> Result<T> {
+        let dir = path.parent().context("the record has a directory")?;
+        std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
+        // Held while the record is read, changed and written, so what the process of the steps and
+        // a prompt each write is never lost to the other.
+        let _held = Lock::take(path.with_extension("toml.lock"), LOCK_WAIT, WRITER)?;
         let mut rec = Self::read(path)?.unwrap_or_default();
         let out = change(&mut rec);
         rec.write(path)?;
