@@ -10,6 +10,7 @@
 
 mod committed;
 mod denial_form;
+mod denied_text;
 mod given;
 mod guard;
 mod layout;
@@ -26,6 +27,7 @@ mod vendor;
 
 pub use committed::{Blessing, ListLine, UserRegistration, surface_of};
 pub use denial_form::DenialRowForm;
+pub use denied_text::{AllowedForm, DenialReason};
 pub use given::{ListGiven, ListKey, PermissionGiven, PlaceGiven, RecordedCalls, RecordedList};
 pub(crate) use guard::PERMISSIONS;
 pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};

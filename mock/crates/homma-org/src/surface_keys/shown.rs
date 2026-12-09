@@ -10,7 +10,9 @@
 //! text value or an item of a row's list. Three more are for `changes`
 //! alone, whose list is carried into a commit message: a line of a guarded
 //! list, a user hook registration and the words of the blessing, each built
-//! only by the read of its committed source.
+//! only by the read of its committed source. Two more are for `seat denied`
+//! alone: a denial's reason and the form allowed in its place, each given
+//! only by the rows a read of the denial rows gave.
 
 use std::fmt;
 
@@ -20,6 +22,7 @@ use homma_api::surface_keys::{Form, KeyPlace};
 use serde::Serialize;
 
 use super::committed::{Blessing, ListLine, UserRegistration};
+use super::denied_text::{AllowedForm, DenialReason};
 use super::names::{KeyLevels, RowId, RowPlace};
 use super::value::SurfaceValue;
 
@@ -266,6 +269,10 @@ enum Part {
     Registration(UserRegistration),
     /// The words of the blessing, which `changes` alone prints.
     Blessing(Blessing),
+    /// Why a call is denied, which `homma seat denied` alone prints.
+    Reason(DenialReason),
+    /// The form allowed in the place of a denied call, which `homma seat denied` alone prints.
+    Allowed(AllowedForm),
     /// Punctuation the next part follows with no space.
     Open(Mark),
     /// Punctuation that follows the part before it with no space.
@@ -386,6 +393,21 @@ impl Shown {
         self.with(Part::Blessing(blessing.clone()))
     }
 
+    /// The line with the reason a denial row gives after what it holds, as the
+    /// row writes it. `seat denied` alone takes one.
+    #[must_use]
+    pub fn reason(self, reason: &DenialReason) -> Self {
+        self.with(Part::Reason(reason.clone()))
+    }
+
+    /// The line with the form a denial row allows in the place of the denied
+    /// call after what it holds, as the row writes it. `seat denied` alone
+    /// takes one.
+    #[must_use]
+    pub fn allowed(self, form: &AllowedForm) -> Self {
+        self.with(Part::Allowed(form.clone()))
+    }
+
     /// The line with punctuation of homma's own that the next part follows
     /// with no space between.
     #[must_use]
@@ -431,6 +453,8 @@ impl fmt::Display for Shown {
                 },
                 Part::Registration(r) => registered(f, r)?,
                 Part::Blessing(b) => f.write_str(&b.lines().collect::<Vec<_>>().join("\n"))?,
+                Part::Reason(r) => f.write_str(r.as_str())?,
+                Part::Allowed(a) => f.write_str(a.as_str())?,
                 Part::Open(m) | Part::Close(m) => f.write_str(m.as_str())?,
             }
         }

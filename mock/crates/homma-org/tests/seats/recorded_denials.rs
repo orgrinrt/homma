@@ -8,7 +8,7 @@
 //! was made from.
 
 use homma_org::seats::{self, Content, Rows};
-use homma_org::surface_keys::DenialRowForm;
+use homma_org::surface_keys::{DenialRowForm, Shown};
 
 use super::put;
 
@@ -51,6 +51,26 @@ fn a_denial_row_in_its_row_form_reads_back_as_the_row_of_every_form_it_was_made_
             .expect("a form of a row reads");
         assert_eq!(&read, row);
     }
+}
+
+// Fails if a line carries anything but the two texts as their denial row writes them, or the
+// texts of another denial.
+#[test]
+fn a_line_carries_the_reason_and_the_allowed_form_of_the_denial_row_as_the_row_writes_them() {
+    let rows = loaded();
+    let line = |id: &str| {
+        Shown::line()
+            .reason(&rows.denial_reason(id).unwrap())
+            .allowed(&rows.allowed_form(id).unwrap())
+            .to_string()
+    };
+    assert_eq!(line("no_tool"), "A tool is denied whole. Use the other.");
+    assert_eq!(
+        line("no_words"),
+        "These words are denied. Say it another way."
+    );
+    assert!(rows.denial_reason("no_such_denial").is_none());
+    assert!(rows.allowed_form("no_such_denial").is_none());
 }
 
 // Fails if the rows a record is read into drop a denial, or keep one the record does not hold.

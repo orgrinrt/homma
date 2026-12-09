@@ -249,6 +249,22 @@ impl Rows {
         if refused.is_empty() { Ok(rows) } else { Err(refused) }
     }
 
+    /// Why the denial `id` denies, as its row writes it, none where no such row was read. Nothing
+    /// else gives the type, so a line carries only what a read of a denial row gave.
+    pub fn denial_reason(&self, id: &str) -> Option<crate::surface_keys::DenialReason> {
+        self.denials
+            .get(id)
+            .map(|d| crate::surface_keys::DenialReason::of_row(&d.reason))
+    }
+
+    /// The form allowed in the place of what the denial `id` denies, as its row writes it, none
+    /// where no such row was read.
+    pub fn allowed_form(&self, id: &str) -> Option<crate::surface_keys::AllowedForm> {
+        self.denials
+            .get(id)
+            .map(|d| crate::surface_keys::AllowedForm::of_row(&d.instead))
+    }
+
     /// The guarded lists `[surface] lists` names, read, by name.
     pub const fn lists(&self) -> &BTreeMap<String, crate::surface_keys::GuardedList> {
         &self.lists

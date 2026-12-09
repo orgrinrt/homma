@@ -28,6 +28,7 @@ fn a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks(
     t.pass("tests/compile_pass/the_guard_gives_a_writable_key.rs");
     t.pass("tests/compile_pass/the_config_read_adds_guard_entries.rs");
     t.pass("tests/compile_pass/a_line_takes_homma_s_own_sentences_and_marks.rs");
+    t.pass("tests/compile_pass/the_rows_give_a_denial_s_reason_and_allowed_form_to_a_line.rs");
     t.compile_fail("tests/compile_fail/*.rs");
 }
 
