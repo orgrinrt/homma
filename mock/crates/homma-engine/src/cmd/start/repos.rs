@@ -15,17 +15,16 @@ use std::path::{Path, PathBuf};
 use homma_core::Config;
 use homma_core::local::Local;
 use homma_core::release::git;
-use homma_org::seats::RepositoryRow;
 
 use super::role;
-use crate::cmd::seat;
+use crate::cmd::seat::RecordedRepository;
 
 /// What a seat needs of repositories, and what of it the start has had so far.
 pub(crate) struct Needs {
     /// The content repository's root, where the clones lie.
     root:     PathBuf,
-    /// The rows, by id.
-    rows:     BTreeMap<String, RepositoryRow>,
+    /// The rows the binding record holds, by id.
+    rows:     BTreeMap<String, RecordedRepository>,
     /// The ids the seat reads, a pushed one among them.
     reads:    Vec<String>,
     /// The ids the seat pushes to.
@@ -55,9 +54,15 @@ fn origin(dir: &Path) -> Option<String> {
 }
 
 impl Needs {
-    /// What the bound seat needs, `reads` and `pushes` as the record holds them, the rows as they
-    /// now are.
-    pub(crate) fn of(cfg: &Config, manifest: &Path, reads: &[String], pushes: &[String]) -> Self {
+    /// What the bound seat needs, `reads`, `pushes` and the repositories' `rows` as the binding
+    /// record holds them, so a row changed after the start changes nothing.
+    pub(crate) fn of(
+        cfg: &Config,
+        manifest: &Path,
+        reads: &[String],
+        pushes: &[String],
+        rows: &[RecordedRepository],
+    ) -> Self {
         let instance = Local::load(role::manifest_dir(manifest))
             .ok()
             .flatten()
@@ -65,7 +70,7 @@ impl Needs {
             .unwrap_or_default();
         Self {
             root: cfg.workspace.path.clone(),
-            rows: seat::repositories(cfg, manifest).unwrap_or_default(),
+            rows: rows.iter().map(|r| (r.id.clone(), r.clone())).collect(),
             reads: reads.to_vec(),
             pushes: pushes.to_vec(),
             attach: cfg.start.attach.clone(),
@@ -120,7 +125,10 @@ impl Needs {
     /// One try at having the repository `id`.
     fn attempt(&self, id: &str) -> Result<(), String> {
         let Some(row) = self.rows.get(id) else {
-            return Err(self.line(id, "the rows now hold no repository of this id"));
+            return Err(self.line(
+                id,
+                "the binding record holds no row of a repository of this id",
+            ));
         };
         let dir = self.root.join(&row.directory);
         if dir.join(".git").exists() {

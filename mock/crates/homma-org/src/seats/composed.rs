@@ -33,23 +33,38 @@ pub enum SeatOf {
 /// What a seat's classes add up to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComposedSeat {
-    of:            SeatOf,
-    classes:       ClassList,
-    identity:      Option<String>,
-    agent:         Option<Given<String>>,
-    dispatches:    Items<String>,
+    of:              SeatOf,
+    classes:         ClassList,
+    identity:        Option<String>,
+    agent:           Option<Given<String>>,
+    dispatches:      Items<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    values:        BTreeMap<String, Given<SurfaceValue>>,
+    values:          BTreeMap<String, Given<SurfaceValue>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    lists:         Vec<ComposedList>,
+    lists:           Vec<ComposedList>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    plan:          Vec<PlannedStep>,
+    plan:            Vec<PlannedStep>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    reads:         Vec<String>,
+    reads:           Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pushes:        Vec<String>,
+    pushes:          Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    prompt_fields: Vec<String>,
+    prompt_fields:   Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    repository_rows: Vec<ComposedRepository>,
+}
+
+/// A repository a seat needs as the check read its row: what a clone is made from, and where it
+/// lies, so a later verb answers from the binding record and never from the rows as they then
+/// stand.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ComposedRepository {
+    /// The `repository` row's id.
+    pub id:        String,
+    /// The address git clones it from.
+    pub remote:    String,
+    /// The directory under the content repository's root its clone lies in.
+    pub directory: String,
 }
 
 /// One guarded key of a seat's composed guarded lists: how it is spelled, the
@@ -90,23 +105,32 @@ impl ComposedSeat {
             reads: Vec::new(),
             pushes: Vec::new(),
             prompt_fields: Vec::new(),
+            repository_rows: Vec::new(),
         }
     }
 
     /// The same seat with what its classes give of a start: the plan of its steps, the
-    /// repositories it reads and pushes to, and the prompt fields. Not public, as `new`.
+    /// repositories it reads and pushes to with their rows, and the prompt fields. Not public, as
+    /// `new`.
     pub(crate) fn with_start(
         mut self,
         plan: Vec<PlannedStep>,
         reads: Vec<String>,
         pushes: Vec<String>,
         prompt_fields: Vec<String>,
+        repository_rows: Vec<ComposedRepository>,
     ) -> Self {
         self.plan = plan;
         self.reads = reads;
         self.pushes = pushes;
         self.prompt_fields = prompt_fields;
+        self.repository_rows = repository_rows;
         self
+    }
+
+    /// The rows of the repositories the seat needs, by id, as the check read them.
+    pub fn repository_rows(&self) -> &[ComposedRepository] {
+        &self.repository_rows
     }
 
     /// The steps a start of this seat runs, in the plan's order: the steps that do not wait on

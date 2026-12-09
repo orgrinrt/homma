@@ -407,6 +407,55 @@ fn in_a_seat_giving_a_prompt_field_a_step_that_clones_waits_for_the_prompt_and_c
 }
 
 #[test]
+fn a_row_changed_after_the_start_changes_nothing_the_process_of_the_steps_clones() {
+    let up = remote("thing", 1);
+    let elsewhere = remote("other", 1);
+    let a = sees("a", "thing", "repositories = [\"lib\"]");
+    let d = fixture(
+        &prompting(),
+        &format!("{}{}", repository("lib", &up.path, None), rows(&[&a])),
+        &[
+            (
+                "launching",
+                &format!("steps = [{}]\nreads = [\"lib\"]", list(&[&a])),
+            ),
+            ("asking", "prompt_fields = [\"ticket\"]"),
+        ],
+    );
+    let (_, waited) = go(d.path());
+    assert_eq!(waited.status.code(), Some(3), "{}", said(&waited));
+    // The row now names another remote, committed after the start bound the seat.
+    support::surface::edit(
+        d.path(),
+        "registry/classes.toml",
+        &up.path.to_string_lossy(),
+        &elsewhere.path.to_string_lossy(),
+    );
+    run_git(d.path(), &[
+        "commit",
+        "-qam",
+        "the row names another remote",
+    ]);
+    assert_eq!(prompt(d.path(), "ticket: 7").status.code(), Some(0));
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    assert_eq!(
+        state(d.path(), "thing"),
+        Some((
+            "trunk".to_string(),
+            1,
+            up.path.to_string_lossy().into_owned()
+        )),
+        "the clone is of the remote the record holds"
+    );
+    assert!(
+        !d.path().join("other").exists(),
+        "nothing is cloned of the remote the row names now"
+    );
+    assert_eq!(ran(d.path()), ["a:thing-present"]);
+}
+
+#[test]
 fn a_step_with_repositories_waits_for_the_prompt_where_its_clone_already_stands() {
     let up = remote("thing", 1);
     let a = needs("a", &["lib"], "");

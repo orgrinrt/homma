@@ -96,29 +96,44 @@ pub(crate) struct Recorded {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RecordedSeat {
-    pub(super) of:            RecordedOf,
-    classes:                  Vec<String>,
+    pub(super) of: RecordedOf,
+    classes: Vec<String>,
     #[serde(default)]
-    identity:                 Option<String>,
+    identity: Option<String>,
     #[serde(default)]
-    agent:                    Option<RecordedGiven>,
-    pub(super) dispatches:    RecordedItems,
+    agent: Option<RecordedGiven>,
+    pub(super) dispatches: RecordedItems,
     #[serde(default)]
-    values:                   BTreeMap<String, RecordedValue>,
+    values: BTreeMap<String, RecordedValue>,
     #[serde(default)]
-    lists:                    Vec<RecordedList>,
+    lists: Vec<RecordedList>,
     /// The steps of the plan, in the plan's order.
     #[serde(default)]
-    pub(crate) plan:          Vec<RecordedStep>,
+    pub(crate) plan: Vec<RecordedStep>,
     /// The repositories the seat reads, a pushed one among them.
     #[serde(default)]
-    pub(crate) reads:         Vec<String>,
+    pub(crate) reads: Vec<String>,
     /// The repositories the seat pushes to.
     #[serde(default)]
-    pub(crate) pushes:        Vec<String>,
+    pub(crate) pushes: Vec<String>,
     /// The fields the seat asks a prompt for.
     #[serde(default)]
     pub(crate) prompt_fields: Vec<String>,
+    /// The rows of the repositories the seat needs, as the bind read them.
+    #[serde(default)]
+    pub(crate) repository_rows: Vec<RecordedRepository>,
+}
+
+/// A repository the seat needs as the record holds its row.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecordedRepository {
+    /// The `repository` row's id.
+    pub(crate) id:        String,
+    /// The address git clones it from.
+    pub(crate) remote:    String,
+    /// The directory under the content repository's root its clone lies in.
+    pub(crate) directory: String,
 }
 
 /// A step of the plan as the record holds it.
@@ -280,5 +295,6 @@ impl RecordedSeat {
             && self.reads == other.reads
             && self.pushes == other.pushes
             && self.prompt_fields == other.prompt_fields
+            && self.repository_rows == other.repository_rows
     }
 }

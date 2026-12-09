@@ -28,7 +28,7 @@ mod steps;
 
 pub use check::{Refusal, check};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
-pub use composed::{ComposedList, ComposedSeat, SeatOf};
+pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, REGISTRY_DIR, kinds};
 pub use families::{
     AgentFacet,

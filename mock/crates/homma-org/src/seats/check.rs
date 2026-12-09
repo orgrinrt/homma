@@ -24,7 +24,7 @@ use homma_api::composition::{Answer, Union};
 
 use super::clash::{Clash, role_at, seat_line};
 use super::compose::{compose_keyed, compose_union};
-use super::composed::{ComposedList, ComposedSeat, SeatOf};
+use super::composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 use super::families::{
     AgentFacet,
     Dispatches,
@@ -337,6 +337,22 @@ fn compose(
     let plan = steps::plan(rows, &steps, !fields.is_empty());
     let reads = given_of::<Reads>(&held, |c| &c.reads);
     let pushes = given_of::<Pushes>(&held, |c| &c.pushes);
+    // The rows of every repository the seat needs; a reference no row answers is refused by the
+    // check of the references, so none is missing here.
+    let repository_rows: Vec<ComposedRepository> = reads
+        .keys()
+        .chain(pushes.keys())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .filter_map(|id| rows.repositories.get(id))
+        .map(|r| {
+            ComposedRepository {
+                id:        r.id.clone(),
+                remote:    r.remote.clone(),
+                directory: r.directory.clone(),
+            }
+        })
+        .collect();
     Ok(ComposedSeat::new(
         of,
         classes.clone(),
@@ -351,6 +367,7 @@ fn compose(
         reads.into_keys().collect(),
         pushes.into_keys().collect(),
         fields.into_keys().collect(),
+        repository_rows,
     ))
 }
 

@@ -103,17 +103,18 @@ pub fn run(cfg: &Config, manifest: &Path, ids: &[String]) -> Result<Outcome> {
         .as_ref()
         .map(|b| b.composed.plan.clone())
         .unwrap_or_default();
-    let (reads, pushes, asks) = bound.as_ref().map_or_else(
-        || (Vec::new(), Vec::new(), false),
+    let (reads, pushes, asks, rows) = bound.as_ref().map_or_else(
+        || (Vec::new(), Vec::new(), false, Vec::new()),
         |b| {
             (
                 b.composed.reads.clone(),
                 b.composed.pushes.clone(),
                 !b.composed.prompt_fields.is_empty(),
+                b.composed.repository_rows.clone(),
             )
         },
     );
-    let mut needs = Needs::of(cfg, manifest, &reads, &pushes);
+    let mut needs = Needs::of(cfg, manifest, &reads, &pushes, &rows);
     let named: BTreeSet<String> = plan
         .iter()
         .flat_map(|s| s.repositories.iter().cloned())
