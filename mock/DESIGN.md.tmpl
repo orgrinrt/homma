@@ -2513,6 +2513,16 @@ that is the line's only wildcard matching the bare command too, and a `:`
 before a `*` anywhere else a literal colon. It reads no word, quote,
 assignment or wrapper of the text.
 
+The host's documentation gives a line on the shell tool two forms one text can
+take: a command with a trailing `:*`, as `Bash(ls:*)`, and a line on one
+parameter of the call, `<tool>(<parameter>:<value>)`, its value allowed a `*`,
+as `Bash(run_in_background:true)`. It does not say how it reads a line such as
+`Bash(timeout:*)`, which is both. The matcher reads every trailing `:*` as a
+command's trailing wildcard, so `tools uncovered` takes such a line as
+covering a span beginning with that word, where the host may read it as a line
+on the parameter and cover no command; the verb answers neither form, both
+being in parentheses.
+
 So a span is taken whole as one command. A span of several commands, or one
 holding a command in a subshell or a substitution, is covered where its whole
 text is, which a line of leading words does for a span beginning with them,
@@ -2766,7 +2776,12 @@ each count beside the word of its side, and the verb exits 1 on any and 0 with
 nothing printed where the two are equal. A path is printed at the levels a read
 of keys gives it, of a key row, a guarded entry or, where `--list <list file>`
 names the vendor's list as `unlisted` takes it, a key of that list, read under
-the same roots as the file and contained; a hook registration of the user
+the same roots as the file and contained, its first line the version and every
+later line a key, and refused as `unlisted` refuses it where its first line
+names no version, naming the file, exit 1; a key of the list names a path only
+where no level of the path holds a dot, since the list joins its levels by a
+dot and could not tell such a level from two, and a path with a level holding a
+dot is counted as no read names it; a hook registration of the user
 settings that differs is printed by its event, with `differs`, `missing` or
 `extra`, where a hook row of the rows is on that event, the event's word being
 the row's, and is otherwise counted under the levels of the key the
@@ -2956,7 +2971,8 @@ Each runs over every member of its family, never a chosen few:
   option first, later and last, and a quoted message holding it after a space;
   a line with a wildcard before a word matches the word inside a message; a
   trailing `:*` matches as a trailing ` *` and a `:` before a `*` elsewhere
-  only a colon; a command behind an assignment or a wrapper matched as
+  only a colon; a line such as `Bash(timeout:*)` read as a command's trailing
+  wildcard; a command behind an assignment or a wrapper matched as
   written; in each case the one matcher, handed a command's text, matches
   exactly what the lines match against that text.
 - `seat denied` over every case of a call, each alone: a tool denied whole, a
@@ -2995,7 +3011,9 @@ Each runs over every member of its family, never a chosen few:
   its levels and counted without it, a hook registration by its event where a
   hook row is on it and counted under its key where none is, and a path no
   read names counted under the nearest levels above it that one names; a list
-  file outside the roots refused; a line the file both
+  file outside the roots, and one whose first line names no version, refused;
+  a path with a level holding a dot counted and never named by a list key; a
+  line the file both
   allows and denies, and a registration the file holds as a line of the shell,
   each shown as the section says.
 - A write record of an earlier form refused by `write`, `put` and `check` with
