@@ -319,9 +319,14 @@ fn the_bind_of_a_prompt_waits_for_the_lock_of_the_record_and_keeps_the_sources_i
 }
 
 #[test]
-fn a_second_start_while_the_first_runs_starts_a_process_of_its_own_and_the_record_says_they_run() {
-    // The design owes two starts on one clone run one at a time; until it says how, the tree runs
-    // the step in both processes, and the record keeps saying the steps run while either does.
+fn a_second_start_while_the_first_runs_runs_the_step_in_a_process_of_its_own_and_wait_may_return_first()
+ {
+    // The design owes two starts on one clone one at a time, and the tree does not give it: the
+    // second start starts a process of its own, so the step runs in both. While a step is pending
+    // or running the record says the steps run, but the first process to end can settle the step
+    // and clear the mark while the other still has the step to run, so `wait` returns and the calls
+    // pass before the second process has run it. This test holds that: it polls for the second
+    // run after `wait` has returned. It pins what the tree does, not what the design owes.
     let d = support::steps::with_own(&[support::steps::waits_for_go("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
