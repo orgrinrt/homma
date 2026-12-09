@@ -96,28 +96,29 @@ pub(crate) struct Recorded {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RecordedSeat {
-    pub(super) of:         RecordedOf,
-    classes:               Vec<String>,
+    pub(super) of:            RecordedOf,
+    classes:                  Vec<String>,
     #[serde(default)]
-    identity:              Option<String>,
+    identity:                 Option<String>,
     #[serde(default)]
-    agent:                 Option<RecordedGiven>,
-    pub(super) dispatches: RecordedItems,
+    agent:                    Option<RecordedGiven>,
+    pub(super) dispatches:    RecordedItems,
     #[serde(default)]
-    values:                BTreeMap<String, RecordedValue>,
+    values:                   BTreeMap<String, RecordedValue>,
     #[serde(default)]
-    lists:                 Vec<RecordedList>,
+    lists:                    Vec<RecordedList>,
     /// The steps of the plan, in the plan's order.
     #[serde(default)]
-    pub(crate) plan:       Vec<RecordedStep>,
+    pub(crate) plan:          Vec<RecordedStep>,
     /// The repositories the seat reads, a pushed one among them.
     #[serde(default)]
-    pub(crate) reads:      Vec<String>,
+    pub(crate) reads:         Vec<String>,
     /// The repositories the seat pushes to.
     #[serde(default)]
-    pub(crate) pushes:     Vec<String>,
+    pub(crate) pushes:        Vec<String>,
+    /// The fields the seat asks a prompt for.
     #[serde(default)]
-    prompt_fields:         Vec<String>,
+    pub(crate) prompt_fields: Vec<String>,
 }
 
 /// A step of the plan as the record holds it.

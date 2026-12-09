@@ -826,6 +826,26 @@ pub enum StartOp {
     /// pass, one line and exit 2 where they are held.
     Held {},
 
+    /// The host's prompt event, its payload on the input. Reads the prompt for
+    /// the role of a session with no binding and for the fields the bound
+    /// seat asks for, and accepts it where it binds the session or finds it
+    /// bound and carries every field. A refused prompt exits 2 with one line
+    /// and leaves the next to be read the same way; after an accepted one it
+    /// prints nothing and exits 0 at once.
+    Prompt {
+        /// Read the prompt as the text on the input itself, where the host
+        /// runs no event for it.
+        #[arg(long)]
+        text: bool,
+    },
+
+    /// Print a field the accepted prompt carried, and exit 1 where it carried
+    /// none by that name.
+    Field {
+        /// The name of the field.
+        name: String,
+    },
+
     /// Run the steps named, one at a time, in the order given. Called by a
     /// start in a process of its own.
     #[command(hide = true)]

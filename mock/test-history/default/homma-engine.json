@@ -22,6 +22,13 @@
         "passed_at": "a5b13a4909361a9f8aa9e2204f59a187ab51ed4fc86018bd9e2b6551aebb8539"
       }
     },
+    "homma-engine::start_role": {
+      "a_prompt_is_read_for_a_role_only_where_the_key_and_the_variable_name_none": {
+        "secs": 6.1,
+        "passed": true,
+        "passed_at": "a78bb196457746ea194e1099b1e3e8d4e0e751cf0db58b9ccf0193e816f50bf5"
+      }
+    },
     "homma-engine::surface_changes_allowed": {
       "every_field_of_a_user_hook_row_changed_alone_is_listed_and_refused_without_the_list": {
         "secs": 5.5,

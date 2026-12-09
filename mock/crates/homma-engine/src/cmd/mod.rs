@@ -643,6 +643,15 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 Some(StartOp::Wait {}) => start::wait(&cfg),
                 Some(StartOp::Show {}) => start::show(&cfg),
                 Some(StartOp::Held {}) => start::held(&cfg),
+                Some(StartOp::Prompt {
+                    text,
+                }) => {
+                    let ws = org::load(&manifest)?;
+                    start::prompt(&cfg, &manifest, &ws, *text)
+                },
+                Some(StartOp::Field {
+                    name,
+                }) => start::field(&cfg, name),
                 Some(StartOp::Run {
                     ids,
                 }) => start::run(&cfg, ids),

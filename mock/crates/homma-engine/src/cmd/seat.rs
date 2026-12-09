@@ -252,13 +252,7 @@ fn bind_or_refuse(
     // A layer that fails to read is dropped whole, its role with it, so the
     // role taken would hide the broken layer.
     if !cfg.layer_errors.is_empty() {
-        let mut refused = vec![
-            "a layer of the config does not read, so the role a start takes is not known: fix \
-             it and bind again"
-                .to_string(),
-        ];
-        refused.extend(cfg.layer_errors.iter().cloned());
-        return Ok(say(&refused));
+        return Ok(say(&layer_lines(cfg)));
     }
     // An untracked layer's refusal is made as the layers are read, ahead of
     // the role; the rows and the head are read only for a role, so a start
@@ -317,6 +311,60 @@ fn bind_or_refuse(
     write(&path, &record)?;
     println!("{}", lines::bound(&rows, &record.role, &composed));
     Ok(Outcome::Ok)
+}
+
+/// The lines a bind refuses with where a layer of the config does not read.
+fn layer_lines(cfg: &Config) -> Vec<String> {
+    let mut refused = vec![
+        "a layer of the config does not read, so the role a start takes is not known: fix it and \
+         bind again"
+            .to_string(),
+    ];
+    refused.extend(cfg.layer_errors.iter().cloned());
+    refused
+}
+
+/// Why the seat of a role was not composed.
+pub(crate) enum Composing {
+    /// No role row answers the name, the lines naming the roles there are.
+    NoRole(Vec<String>),
+    /// A bind of it would be refused, with these lines.
+    Refused(Vec<String>),
+}
+
+/// The seat the role `role` gives, composed as a bind composes it and nothing written: the
+/// layers, the rows at the head and the check.
+///
+/// # Errors
+/// A file cannot be read or git cannot be asked.
+pub(crate) fn composing(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    role: &str,
+) -> Result<Result<ComposedSeat, Composing>> {
+    let strings = |lines: Vec<seats::Refusal>| lines.iter().map(ToString::to_string).collect();
+    if !cfg.layer_errors.is_empty() {
+        return Ok(Err(Composing::Refused(layer_lines(cfg))));
+    }
+    let src = match layers_checked(cfg, manifest)? {
+        Ok(src) => src,
+        Err(refused) => return Ok(Err(Composing::Refused(strings(refused)))),
+    };
+    let rows = match rows_at_head(cfg, &src)? {
+        Ok(rows) => rows,
+        Err(refused) => return Ok(Err(Composing::Refused(strings(refused)))),
+    };
+    if RoleName::new(role)
+        .ok()
+        .and_then(|r| rows.roles().get(r.as_str()))
+        .is_none()
+    {
+        return Ok(Err(Composing::NoRole(vec![
+            lines::no_role(&rows).to_string(),
+        ])));
+    }
+    Ok(of_role(&rows, ws, role).map_err(Composing::Refused))
 }
 
 /// `homma seat check [<seat or role>...]`: compose every seat and every role

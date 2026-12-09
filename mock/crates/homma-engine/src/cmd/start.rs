@@ -19,18 +19,23 @@ use crate::cli::LineFormat;
 use crate::cmd::seat::RecordedStep;
 use crate::cmd::{Outcome, seat, surface};
 
+mod field;
 mod held;
 mod miss;
 mod payload;
 mod plan;
 mod program;
+mod prompt;
 mod record;
+mod role;
 mod run;
 mod show;
 mod wait;
 
+pub use field::field;
 pub use held::held;
 pub use plan::plan;
+pub use prompt::prompt;
 use record::{Outcome as Became, Record, Refused, Step, Stopped};
 pub use run::run;
 pub use show::show;
@@ -110,6 +115,23 @@ fn work(
     if binds && !matches!(seat::bind(cfg, manifest, ws, None)?, Outcome::Ok) {
         return refuse(path, rec, Refused::Bind);
     }
+    let rec = match checked_surface(cfg, manifest, path, rec)? {
+        Ok(rec) => rec,
+        Err(stopped) => return Ok(stopped),
+    };
+    // 5. The steps of the bound seat.
+    steps(cfg, manifest, path, rec, binds, source.as_deref())
+}
+
+/// Parts 3 and 4 of homma's own part: the surface's three verbs for the bound seat, and the
+/// reported misses handed on once by their ids. The record, or the exit of a start a stopping miss
+/// stopped, its record written.
+fn checked_surface(
+    cfg: &Config,
+    manifest: &Path,
+    path: &Path,
+    mut rec: Record,
+) -> Result<Result<Record, Outcome>> {
     // 3. The surface's three verbs for the bound seat.
     let mut out = surface::Printer::new(LineFormat::Text);
     surface::write(cfg, manifest, &mut out)?;
@@ -142,14 +164,13 @@ fn work(
             line,
             step: None,
         });
-        return end(path, rec, 2);
+        return Ok(Err(end(path, rec, 2)?));
     }
     // 4. The reported misses, handed on once by their ids.
     for line in miss::hand_on(cfg, &cfg.start, &misses)? {
         println!("{line}");
     }
-    // 5. The steps of the bound seat.
-    steps(cfg, manifest, path, rec, binds, source.as_deref())
+    Ok(Ok(rec))
 }
 
 /// Whether a step of the plan is one this start runs: one with no `when` at a start that binds,

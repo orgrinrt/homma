@@ -109,31 +109,35 @@ pub(crate) struct Stopped {
 #[serde(default)]
 pub(crate) struct Record {
     /// A start is at work: the first write of every start, cleared by whatever ends its work.
-    pub(crate) running:  bool,
+    pub(crate) running:     bool,
     /// Where a refusal was made, none where nothing was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) refused:  Option<Refused>,
+    pub(crate) refused:     Option<Refused>,
     /// The sources of the start that began the record and of each later start that kept the
     /// binding, in order.
-    pub(crate) sources:  Vec<String>,
+    pub(crate) sources:     Vec<String>,
     /// A prompt was accepted.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) accepted: bool,
+    pub(crate) accepted:    bool,
+    /// A prompt let a session with no binding through, so no prompt of the start is read for a
+    /// role from then on.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) let_through: bool,
     /// The repositories the seat reads, a pushed one among them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) reads:    Vec<String>,
+    pub(crate) reads:       Vec<String>,
     /// The repositories the seat pushes to.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) pushes:   Vec<String>,
+    pub(crate) pushes:      Vec<String>,
     /// The start stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) stopped:  Option<Stopped>,
+    pub(crate) stopped:     Option<Stopped>,
     /// The fields of the accepted prompt, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) fields:   BTreeMap<String, String>,
+    pub(crate) fields:      BTreeMap<String, String>,
     /// The steps the start names, in the plan's order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) steps:    Vec<Step>,
+    pub(crate) steps:       Vec<Step>,
 }
 
 /// What a record answers with: the worst of what it holds.
@@ -172,6 +176,32 @@ impl Record {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
         }
+    }
+
+    /// The record as it now stands with `change` made to it, written back at once: it is read
+    /// again where the change is made, so what the process of the steps and a prompt each write
+    /// meets as late as it can.
+    pub(crate) fn update<T>(path: &Path, change: impl FnOnce(&mut Self) -> T) -> Result<T> {
+        let mut rec = Self::read(path)?.unwrap_or_default();
+        let out = change(&mut rec);
+        rec.write(path)?;
+        Ok(out)
+    }
+
+    /// The ids of the steps that wait on a prompt a prompt has now accepted, in the plan's
+    /// order, each set pending.
+    pub(crate) fn release(&mut self) -> Vec<String> {
+        let mut ids = Vec::new();
+        // A start that stopped runs no step after it, the second part among them.
+        if self.accepted && self.stopped.is_none() {
+            for step in &mut self.steps {
+                if step.outcome == Outcome::Waits {
+                    step.outcome = Outcome::Pending;
+                    ids.push(step.id.clone());
+                }
+            }
+        }
+        ids
     }
 
     /// The outcome of the step `id`, none where the record does not name it.
