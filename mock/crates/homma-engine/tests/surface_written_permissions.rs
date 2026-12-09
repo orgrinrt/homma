@@ -56,7 +56,7 @@ fn held(settings: &serde_json::Value, side: &str) -> Vec<String> {
 }
 
 // Mutation that fails it: the place writer not setting the permission sides, which leaves both
-// lists empty (failed with `Bash(homma seat check) in []`).
+// lists empty (failed with `Bash(homma seat check *) in []`).
 #[test]
 fn a_write_puts_a_tool_row_s_lines_in_allow_and_a_denial_s_lines_in_deny() {
     let d = given();
@@ -64,9 +64,12 @@ fn a_write_puts_a_tool_row_s_lines_in_allow_and_a_denial_s_lines_in_deny() {
     assert!(out.status.success(), "{}", text(&out));
     let settings = user(d.path());
     let allow = held(&settings, "allow");
-    for line in ["Bash(homma seat check)", "Bash(homma seat check *)"] {
-        assert!(allow.iter().any(|l| l == line), "{line} in {allow:?}");
-    }
+    let line = "Bash(homma seat check *)";
+    assert!(allow.iter().any(|l| l == line), "{line} in {allow:?}");
+    assert!(
+        !allow.iter().any(|l| l == "Bash(homma seat check)"),
+        "the one line matches the bare command: {allow:?}"
+    );
     let deny = held(&settings, "deny");
     assert!(deny.iter().any(|l| l == "Bash(rm:*)"), "{deny:?}");
     assert!(

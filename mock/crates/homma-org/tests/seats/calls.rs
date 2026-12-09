@@ -78,11 +78,10 @@ fn keys<V>(m: &std::collections::BTreeMap<String, V>) -> Vec<&str> {
 fn the_lines_of_a_tool_row_are_the_allowed_items_and_those_of_each_form_of_a_denial_the_denied() {
     let seat = seat(checked(ROWS).unwrap(), "giving");
     let calls = seat.calls();
+    // One line a tool row, the one that matches the bare command as well.
     assert_eq!(keys(&calls.allowed), [
         "Bash(homma search *)",
-        "Bash(homma search)",
         "Bash(homma tools run *)",
-        "Bash(homma tools run)",
     ]);
     assert_eq!(keys(&calls.denied), [
         "Bash(*secret*)",
@@ -94,7 +93,7 @@ fn the_lines_of_a_tool_row_are_the_allowed_items_and_those_of_each_form_of_a_den
         "WebFetch",
     ]);
     // Each item carries the class that gave it.
-    assert_eq!(calls.allowed["Bash(homma search)"], ["giver"]);
+    assert_eq!(calls.allowed["Bash(homma search *)"], ["giver"]);
     assert_eq!(calls.denied["WebFetch"], ["giver"]);
 }
 
@@ -106,7 +105,7 @@ fn a_line_both_allowed_and_denied_is_written_denied_alone() {
 id = \"no_search\"
 reason = \"r\"
 instead = \"i\"
-lines = [\"Bash(homma search)\"]
+lines = [\"Bash(homma search *)\"]
 
 [[seat_class]]
 id = \"denier\"
@@ -121,18 +120,18 @@ classes = [\"giver\", \"denier\"]
     );
     let both = seat(checked(&rows).unwrap(), "both");
     let calls = both.calls();
-    assert!(!calls.allowed.contains_key("Bash(homma search)"));
-    assert_eq!(calls.denied["Bash(homma search)"], ["denier"]);
+    assert!(!calls.allowed.contains_key("Bash(homma search *)"));
+    assert_eq!(calls.denied["Bash(homma search *)"], ["denier"]);
     // The control: the line beside it, which nothing denies, stays allowed.
-    assert!(calls.allowed.contains_key("Bash(homma search *)"));
+    assert!(calls.allowed.contains_key("Bash(homma tools run *)"));
     assert!(
         !both
             .permission_allow()
-            .contains(&"Bash(homma search)".to_string())
+            .contains(&"Bash(homma search *)".to_string())
     );
     assert!(
         both.permission_deny()
-            .contains(&"Bash(homma search)".to_string())
+            .contains(&"Bash(homma search *)".to_string())
     );
 }
 
@@ -149,7 +148,6 @@ fn a_seat_s_permission_allow_is_its_lists_allow_lines_and_its_allowed_calls_less
         "Bash(homma search *)",
         "Bash(homma search)",
         "Bash(homma tools run *)",
-        "Bash(homma tools run)",
         "Bash(ls)",
         "Read",
     ]);

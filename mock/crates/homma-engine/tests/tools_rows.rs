@@ -79,7 +79,7 @@ fn the_table_and_the_json_of_two_rows_read_back_equal() {
     assert_eq!(json[0]["stands_for"], serde_json::json!(["Grep", "Glob"]));
     assert_eq!(
         json[0]["line"],
-        serde_json::json!(["Bash(homma seat check)", "Bash(homma seat check *)"])
+        serde_json::json!(["Bash(homma seat check *)"])
     );
 }
 
