@@ -330,6 +330,14 @@ fn a_path_through_a_link_to_the_clone_is_the_one_git_shook_generates() {
     let (_holder, link) = linked_to(d.path());
     // `.git/shook` is not made yet, which is where git-shook's path stands before its install
     assert!(!d.path().join(".git/shook").exists());
+    // a stand-in for git-shook that records that it was called
+    let bin = tempfile::tempdir().unwrap();
+    let log = bin.path().join("called");
+    homma_fixture::script(
+        &bin.path().join("git-shook"),
+        &format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n", log.display()),
+        0o755,
+    );
     for value in [
         ".git/shook/hooks".to_string(),
         link.join(".git/shook/hooks").to_string_lossy().into_owned(),
@@ -342,6 +350,14 @@ fn a_path_through_a_link_to_the_clone_is_the_one_git_shook_generates() {
             ),
             "{value}"
         );
+        // and an install takes the route through git-shook
+        let _ = std::fs::remove_file(&log);
+        let _ = install_on(&link, &table(&["pre-push"]), Some(bin.path()));
+        let called = std::fs::read_to_string(&log).unwrap_or_default();
+        assert!(
+            called.contains("install --yes --only homma"),
+            "git-shook was asked to register for {value}: {called:?}"
+        );
     }
     // a directory of that name that is not this clone's is not it, which is the control
     let elsewhere = tempfile::tempdir().unwrap();
@@ -351,6 +367,12 @@ fn a_path_through_a_link_to_the_clone_is_the_one_git_shook_generates() {
         reach(&link, "pre-push").unwrap(),
         Reach::Missing(_)
     ));
+    let _ = std::fs::remove_file(&log);
+    install_on(&link, &table(&["pre-push"]), Some(bin.path())).unwrap();
+    assert!(
+        !log.exists(),
+        "git-shook was not asked to register for a directory that is not its"
+    );
 }
 
 #[test]
