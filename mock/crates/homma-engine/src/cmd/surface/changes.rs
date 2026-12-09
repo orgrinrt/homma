@@ -248,10 +248,12 @@ fn side_at(
     let mut layers = Vec::new();
     let mut paths = Vec::new();
     let mut sources = None;
+    let mut shell_tool = None;
     if let Some(text) = show(manifest)? {
         let beside = Path::new(manifest).parent().unwrap_or(Path::new(""));
         let parsed = Config::parse(&text).ok();
         sources = parsed.as_ref().and_then(|c| c.start.sources.clone());
+        shell_tool = parsed.as_ref().and_then(|c| c.start.shell_tool.clone());
         let named = parsed
             .map(|c| c.layers.names().to_vec())
             .unwrap_or_default();
@@ -286,6 +288,7 @@ fn side_at(
         .named(cfg.workspace.name.as_str())
         .lists(lists.clone())
         .sources(sources)
+        .shell_tool(shell_tool)
         .guarded(guarded.clone());
     let rows = match seats::load(&content) {
         Ok(rows) => rows,

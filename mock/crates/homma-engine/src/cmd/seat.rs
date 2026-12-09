@@ -85,6 +85,7 @@ pub(crate) fn content_at(cfg: &Config, root: &Path, layers: Vec<(String, String)
         .named(cfg.workspace.name.as_str())
         .lists(cfg.surface.lists.clone())
         .sources(cfg.start.sources.clone())
+        .shell_tool(cfg.start.shell_tool.clone())
         .guarded(crate::cmd::surface::guard(cfg))
 }
 
