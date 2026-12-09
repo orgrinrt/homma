@@ -243,6 +243,36 @@ fn a_start_that_fails_after_its_first_write_leaves_a_stop_in_the_record_and_the_
 }
 
 #[test]
+fn a_start_whose_catalogue_does_not_hold_leaves_a_stop_and_does_not_leave_the_last_record_passing()
+{
+    let d = with_own(&[marks("a", "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    passes(d.path(), "the start before");
+    // Two spellings of one participant that disagree: the catalogue check of the manifest refuses
+    // it, and the config alone does not read it.
+    let manifest = d.path().join("homma.toml");
+    let mut body = std::fs::read_to_string(&manifest).unwrap();
+    body.push_str("\n[org.x]\nhandle = \"y\"\nrole = \"hand\"\n");
+    std::fs::write(&manifest, body).unwrap();
+    let out = at(d.path(), "startup");
+    assert_ne!(
+        out.status.code(),
+        Some(0),
+        "the start fails: {}",
+        said(&out)
+    );
+    assert!(
+        text(&out).contains("handle"),
+        "the catalogue is what failed: {}",
+        said(&out)
+    );
+    holds(d.path(), "a start whose catalogue failed", &["stopped"]);
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
+}
+
+#[test]
 fn the_start_that_is_given_a_table_with_no_steps_passes() {
     let d = support::start::content(TABLE, "");
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));

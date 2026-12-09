@@ -631,10 +631,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             let cfg = load_config(&cli)?;
             let manifest = config_path(&cli);
             match op {
-                None => {
-                    let ws = org::load(&manifest)?;
-                    start::start(&cfg, &manifest, &ws, role.as_deref())
-                },
+                None => start::start(&cfg, &manifest, role.as_deref()),
                 Some(StartOp::Plan {
                     name,
                 }) => {

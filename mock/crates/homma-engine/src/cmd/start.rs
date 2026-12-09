@@ -14,12 +14,11 @@ use std::io::IsTerminal;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use homma_api::Workspace;
 use homma_core::Config;
 
 use crate::cli::LineFormat;
 use crate::cmd::seat::RecordedStep;
-use crate::cmd::{Outcome, seat, surface};
+use crate::cmd::{Outcome, org, seat, surface};
 
 mod ask;
 mod field;
@@ -51,16 +50,12 @@ pub use wait::wait;
 ///
 /// # Errors
 /// A file of the start or of the surface cannot be read or written.
-pub fn start(
-    cfg: &Config,
-    manifest: &Path,
-    ws: &Workspace,
-    option: Option<&str>,
-) -> Result<Outcome> {
+pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outcome> {
     let path = record::path(&cfg.workspace.path)?;
-    // The first write of a start, added to the record as it stands.
+    // The first write of a start, added to the record as it stands. Everything that can fail in a
+    // start, the manifest's catalogue check among it, comes after it, so a failure leaves a stop.
     Record::update_replacing(&path, |rec| rec.running = true)?;
-    match work(cfg, manifest, ws, &path, option) {
+    match work(cfg, manifest, &path, option) {
         Ok(outcome) => Ok(outcome),
         Err(failure) => {
             // A start that fails to go on is not at work, and the failure stays in the record as a
@@ -100,13 +95,10 @@ fn refuse(path: &Path, place: Refused) -> Result<Outcome> {
 }
 
 /// The five things of homma's own part, in their order.
-fn work(
-    cfg: &Config,
-    manifest: &Path,
-    ws: &Workspace,
-    path: &Path,
-    option: Option<&str>,
-) -> Result<Outcome> {
+fn work(cfg: &Config, manifest: &Path, path: &Path, option: Option<&str>) -> Result<Outcome> {
+    // The manifest's catalogue, checked once the record says the start runs.
+    let ws = org::load(manifest)?;
+    let ws = &ws;
     // 1. The config.
     if !cfg.layer_errors.is_empty() {
         println!(
