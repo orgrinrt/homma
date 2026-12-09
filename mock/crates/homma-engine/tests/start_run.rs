@@ -105,10 +105,8 @@ fn a_step_that_waits_on_a_failed_one_is_named_once_and_not_run_directly_or_throu
     );
     let printed = text(&wait);
     for id in ["b", "d"] {
-        let named = printed
-            .lines()
-            .filter(|l| l.contains(&format!("`{id}`")))
-            .count();
+        let opening = format!("the step `{id}` ");
+        let named = printed.lines().filter(|l| l.starts_with(&opening)).count();
         assert_eq!(named, 1, "{id} named once: {printed}");
         assert_eq!(
             outcome(d.path(), id).map(|o| o.0).as_deref(),
