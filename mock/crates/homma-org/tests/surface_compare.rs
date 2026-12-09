@@ -28,7 +28,7 @@ fn the_permission_lines_are_compared_as_sets_and_the_two_counts_are_given() {
     let seat = json!({"permissions": {"allow": ["a", "b", "c"], "deny": ["x", "y"]}});
     let same = json!({"permissions": {"allow": ["c", "b", "a", "a"], "deny": ["y", "x"]}});
     assert_eq!(compare(&seat, &same, &Kinds::permissions()), []);
-    let file = json!({"permissions": {"allow": ["b", "c", "d", "e"], "deny": ["x", "y"]}});
+    let file = json!({"permissions": {"allow": ["b", "c", "d", "d", "e"], "deny": ["x", "y"]}});
     assert_eq!(paths(&compare(&seat, &file, &Kinds::permissions())), [(
         vec![key("permissions"), key("allow")],
         How::Set {
