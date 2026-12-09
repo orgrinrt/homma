@@ -29,7 +29,7 @@ mod record;
 
 use lines::Override;
 use record::{Record, RecordedSeat};
-pub(crate) use record::{Recorded, RecordedHook};
+pub(crate) use record::{Recorded, RecordedHook, RecordedStep};
 
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";
@@ -336,7 +336,11 @@ pub fn check(cfg: &Config, manifest: &Path, ws: &Workspace, names: &[String]) ->
 
 /// The seat the role `role` gives, composed by the check, or the check's
 /// lines.
-fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<String>> {
+pub(crate) fn of_role(
+    rows: &Rows,
+    ws: &Workspace,
+    role: &str,
+) -> Result<ComposedSeat, Vec<String>> {
     let Some(row) = rows.roles().get(role) else {
         return Err(vec![lines::no_role(rows).to_string()]);
     };

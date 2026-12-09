@@ -32,6 +32,68 @@ pub(crate) enum Refused {
     Bind,
 }
 
+/// What became of a step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Outcome {
+    /// The process of the steps has not reached it.
+    Pending,
+    /// It runs.
+    Running,
+    /// It exited 0.
+    Passed,
+    /// It exited otherwise.
+    Failed,
+    /// It exited 2 and stopped the start.
+    Stopped,
+    /// Named and not run: it waits on a step that failed or holds no pass, or the start stopped.
+    NotRun,
+    /// It lies in the second part of the plan and no prompt has started it.
+    Waits,
+}
+
+impl Outcome {
+    /// How bad it is: a stop before a failure, a failure before a run, a run before a wait on
+    /// a prompt, which comes before a pass.
+    const fn rank(self) -> u8 {
+        match self {
+            Self::Passed => 0,
+            Self::Waits => 1,
+            Self::Pending | Self::Running => 2,
+            Self::Failed | Self::NotRun => 3,
+            Self::Stopped => 4,
+        }
+    }
+}
+
+/// A step the start names: its outcome, the seconds it took and the lines it keeps, which for a
+/// step not run is the one line naming why.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Step {
+    /// The step row's id.
+    pub(crate) id:      String,
+    /// What became of it.
+    pub(crate) outcome: Outcome,
+    /// How long it ran.
+    #[serde(default)]
+    pub(crate) seconds: f64,
+    /// Its kept lines.
+    #[serde(default)]
+    pub(crate) kept:    Vec<String>,
+}
+
+impl Step {
+    /// A step of `id` that holds `outcome` and nothing else.
+    pub(crate) fn of(id: &str, outcome: Outcome) -> Self {
+        Self {
+            id: id.to_string(),
+            outcome,
+            seconds: 0.0,
+            kept: Vec::new(),
+        }
+    }
+}
+
 /// A start stopped: the one line it says, and the step that made it where a step did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Stopped {
@@ -43,7 +105,7 @@ pub(crate) struct Stopped {
 }
 
 /// The record of a start. Tables come last, as the format wants.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Record {
     /// A start is at work: the first write of every start, cleared by whatever ends its work.
@@ -57,12 +119,38 @@ pub(crate) struct Record {
     /// A prompt was accepted.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) accepted: bool,
+    /// The repositories the seat reads, a pushed one among them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) reads:    Vec<String>,
+    /// The repositories the seat pushes to.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) pushes:   Vec<String>,
     /// The start stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) stopped:  Option<Stopped>,
     /// The fields of the accepted prompt, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) fields:   BTreeMap<String, String>,
+    /// The steps the start names, in the plan's order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) steps:    Vec<Step>,
+}
+
+/// What a record answers with: the worst of what it holds.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum State {
+    /// The start was refused where `Refused` says.
+    Refused(Refused),
+    /// The start stopped.
+    Stopped(Stopped),
+    /// A step failed or was not run, the first of them by its id and outcome.
+    Failed(String, Outcome),
+    /// The steps run.
+    Running,
+    /// Steps wait on a prompt.
+    Waits,
+    /// Every step passed, or there is none to run.
+    Passed,
 }
 
 /// Where the record of the clone at `root` lies.
@@ -84,6 +172,61 @@ impl Record {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
         }
+    }
+
+    /// The outcome of the step `id`, none where the record does not name it.
+    pub(crate) fn outcome(&self, id: &str) -> Option<Outcome> {
+        self.steps.iter().find(|s| s.id == id).map(|s| s.outcome)
+    }
+
+    /// `step` entered: a step the record does not name is added after the others, and one it
+    /// does name keeps the worse of the two, so nothing a record holds is cleared by a later
+    /// start.
+    pub(crate) fn absorb(&mut self, step: Step) {
+        match self.steps.iter_mut().find(|s| s.id == step.id) {
+            Some(old) if old.outcome.rank() > step.outcome.rank() => {},
+            Some(old) => *old = step,
+            None => self.steps.push(step),
+        }
+    }
+
+    /// What a step run now came to: it replaces what the record holds for it, unless the record
+    /// holds a failure, a stop or a step not run from an earlier start, which a later start
+    /// clears nothing of.
+    pub(crate) fn settle(&mut self, step: Step) {
+        let kept = |o: Outcome| matches!(o, Outcome::Failed | Outcome::NotRun | Outcome::Stopped);
+        match self.steps.iter_mut().find(|s| s.id == step.id) {
+            Some(old) if kept(old.outcome) => {},
+            Some(old) => *old = step,
+            None => self.steps.push(step),
+        }
+    }
+
+    /// What the record answers with, the worst of what it holds: a refusal or a stop, then a step
+    /// failed or not run, then the steps running, then steps waiting on a prompt, then a pass.
+    pub(crate) fn state(&self) -> State {
+        if let Some(place) = self.refused {
+            return State::Refused(place);
+        }
+        if let Some(stopped) = &self.stopped {
+            return State::Stopped(stopped.clone());
+        }
+        if let Some(step) = self.steps.iter().find(|s| {
+            matches!(
+                s.outcome,
+                Outcome::Failed | Outcome::NotRun | Outcome::Stopped
+            )
+        }) {
+            return State::Failed(step.id.clone(), step.outcome);
+        }
+        let unfinished = |o: Outcome| matches!(o, Outcome::Pending | Outcome::Running);
+        if self.running || self.steps.iter().any(|s| unfinished(s.outcome)) {
+            return State::Running;
+        }
+        if self.steps.iter().any(|s| s.outcome == Outcome::Waits) {
+            return State::Waits;
+        }
+        State::Passed
     }
 
     /// The record written whole to a file beside it, renamed over it.

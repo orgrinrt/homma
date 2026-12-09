@@ -29,6 +29,7 @@ use crate::cli::{
     RulesOp,
     SeatOp,
     SkillsOp,
+    StartOp,
     SurfaceOp,
     ToolsOp,
 };
@@ -623,11 +624,29 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 },
             }
         },
-        Command::Start {} => {
+        Command::Start {
+            op,
+        } => {
             let cfg = load_config(&cli)?;
             let manifest = config_path(&cli);
-            let ws = org::load(&manifest)?;
-            start::start(&cfg, &manifest, &ws)
+            match op {
+                None => {
+                    let ws = org::load(&manifest)?;
+                    start::start(&cfg, &manifest, &ws)
+                },
+                Some(StartOp::Plan {
+                    name,
+                }) => {
+                    let ws = org::load(&manifest)?;
+                    start::plan(&cfg, &manifest, &ws, name.as_deref())
+                },
+                Some(StartOp::Wait {}) => start::wait(&cfg),
+                Some(StartOp::Show {}) => start::show(&cfg),
+                Some(StartOp::Held {}) => start::held(&cfg),
+                Some(StartOp::Run {
+                    ids,
+                }) => start::run(&cfg, ids),
+            }
         },
         Command::Surface {
             format,

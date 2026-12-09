@@ -213,7 +213,10 @@ pub enum Command {
     /// input, binds the session to its seat where the source binds, writes and
     /// checks the surface of the seat, and hands each reported miss on once.
     /// Every refusal is written into the start record before the exit.
-    Start {},
+    Start {
+        #[command(subcommand)]
+        op: Option<StartOp>,
+    },
 
     /// The surface of a seat: the host's settings and variables a seat is
     /// given, each a row, and the guarded keys no row may write.
@@ -796,6 +799,39 @@ pub enum SkillsOp {
         /// Take every `effort` key out and leave no mode skill.
         #[arg(long)]
         no_effort: bool,
+    },
+}
+
+/// `start` subcommands. With none, a start is run, its payload on the input.
+#[derive(Debug, Subcommand)]
+pub enum StartOp {
+    /// Print the order a seat's start runs where every step passes, one step a
+    /// line by its id, and write nothing. With no name, the bound seat's.
+    Plan {
+        /// A seat or a role, by id.
+        name: Option<String>,
+    },
+
+    /// Block until the steps of the start end or wait on a prompt, and print
+    /// how they ended: exit 0 where every step passed, 1 where a step failed,
+    /// 2 where the start stopped or its bind was refused, 3 where steps wait
+    /// on a prompt.
+    Wait {},
+
+    /// Print the start record.
+    Show {},
+
+    /// Whether the session's calls are held until its start has passed,
+    /// answered from the start record alone: nothing and exit 0 where they
+    /// pass, one line and exit 2 where they are held.
+    Held {},
+
+    /// Run the steps named, one at a time, in the order given. Called by a
+    /// start in a process of its own.
+    #[command(hide = true)]
+    Run {
+        /// The ids of the steps, in the plan's order.
+        ids: Vec<String>,
     },
 }
 

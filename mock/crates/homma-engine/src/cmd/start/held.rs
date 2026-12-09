@@ -1,0 +1,81 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma start held`: whether the session's calls are held until its start has passed, answered
+//! from the start record alone. Silent with exit 0 where they pass, one line and exit 2 where
+//! they are held, the line saying which and what repairs it or what is waited for.
+
+use anyhow::Result;
+use homma_core::Config;
+
+use super::record::{self, Outcome as Step, Record, State};
+use crate::cmd::Outcome;
+
+/// What a record that holds the calls says, one line, or none where they pass.
+pub(crate) fn line(record: Option<&Record>) -> Option<String> {
+    let Some(record) = record else {
+        return Some("the calls are held: no start ran, so run `homma start`".to_string());
+    };
+    let repair = "fix what it says and run `homma start` again";
+    match record.state() {
+        State::Passed => None,
+        State::Refused(place) => {
+            Some(format!(
+                "the calls are held: the start was refused at the {}, {repair}",
+                match place {
+                    record::Refused::Config => "config",
+                    record::Refused::Payload => "payload",
+                    record::Refused::Bind => "bind",
+                }
+            ))
+        },
+        State::Stopped(stopped) => {
+            Some(format!(
+                "the calls are held: the start stopped{}: {}; {repair}",
+                stopped
+                    .step
+                    .as_ref()
+                    .map_or(String::new(), |s| format!(" at `{s}`")),
+                stopped.line
+            ))
+        },
+        State::Failed(id, outcome) => {
+            let what = if outcome == Step::NotRun { "was not run" } else { "failed" };
+            Some(format!(
+                "the calls are held: the step `{id}` {what}, {repair}"
+            ))
+        },
+        State::Running => {
+            Some(
+                "the calls are held: the steps of the start run, wait for them with `homma start \
+                 wait`"
+                    .to_string(),
+            )
+        },
+        State::Waits => {
+            Some(
+                "the calls are held: steps wait on a prompt, send one with `homma start prompt \
+                 --text`"
+                    .to_string(),
+            )
+        },
+    }
+}
+
+/// `homma start held`.
+///
+/// # Errors
+/// The record cannot be read.
+pub fn held(cfg: &Config) -> Result<Outcome> {
+    let path = record::path(&cfg.workspace.path)?;
+    let record = Record::read(&path)?;
+    Ok(match line(record.as_ref()) {
+        None => Outcome::Ok,
+        Some(line) => {
+            println!("{line}");
+            Outcome::Exit(2)
+        },
+    })
+}
