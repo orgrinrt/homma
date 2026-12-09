@@ -62,12 +62,15 @@ fn a_binding_record_of_an_earlier_form_is_refused_by_every_verb_answering_from_i
     put(d.path(), "against.json", "{}");
     let against = d.path().join("against.json");
     // `surface show` and `by-hand` print the rows and answer nothing from the record.
-    let verbs: [(&str, std::process::Output); 7] = [
+    let verbs: [(&str, std::process::Output); 8] = [
         ("rules render", homma(d.path(), &["rules", "render"])),
         (
             "seat may-dispatch",
             seat(d.path(), None, &["may-dispatch", "building"]),
         ),
+        // Mutation: `seat denied` answering from the rows at the head where the record does not
+        // read, or reading the record's error as no binding, prints nothing and exits 0.
+        ("seat denied", seat(d.path(), None, &["denied"])),
         ("seat given", seat(d.path(), None, &["given"])),
         (
             "seat given --against",

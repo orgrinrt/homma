@@ -904,6 +904,12 @@ pub enum SeatOp {
         class: String,
     },
 
+    /// Answer the call the host hands a hook, one JSON object on standard input, from the denials
+    /// of the bound seat: where a line with no parentheses refuses it, print the denial's id, its
+    /// reason and its allowed form as one line on standard error and exit 2; where none does or no
+    /// seat is bound, print nothing and exit 0. A line in parentheses is matched against no call.
+    Denied {},
+
     /// Print what a seat is given, through the printer: the bound seat from the binding record, or
     /// the seat or role named, composed from the checked-out head with nothing written. `--output
     /// json` prints the same lines as one array. With `--against`, compare instead: print each

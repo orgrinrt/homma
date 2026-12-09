@@ -7,7 +7,7 @@
 //! fixture composing every seat and every role naming classes.
 
 use homma_api::Workspace;
-use homma_org::seats::{self, ComposedSeat, Content, SeatOf};
+use homma_org::seats::{self, ComposedSeat, Content, Rows, SeatOf};
 
 use super::put;
 
@@ -43,6 +43,15 @@ pub(super) fn checked_with(
     shell_tool: Option<&str>,
     lists: &[(&str, &str)],
 ) -> Result<Vec<ComposedSeat>, Vec<String>> {
+    checked_rows(rows, shell_tool, lists).map(|(_, seats)| seats)
+}
+
+/// [`checked_with`] with the rows it loaded beside the seats it composed.
+pub(super) fn checked_rows(
+    rows: &str,
+    shell_tool: Option<&str>,
+    lists: &[(&str, &str)],
+) -> Result<(Rows, Vec<ComposedSeat>), Vec<String>> {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/rows.toml", rows);
@@ -59,7 +68,8 @@ pub(super) fn checked_with(
         .lists(named)
         .shell_tool(shell_tool.map(str::to_string));
     let loaded = seats::load(&content).map_err(lines)?;
-    seats::check(&loaded, &ws(), &[]).map_err(lines)
+    let composed = seats::check(&loaded, &ws(), &[]).map_err(lines)?;
+    Ok((loaded, composed))
 }
 
 /// The one line `rows` is refused with, which carries every word of `words`.

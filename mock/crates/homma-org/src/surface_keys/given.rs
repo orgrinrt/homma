@@ -89,6 +89,11 @@ impl RecordedList {
 }
 
 impl RecordedCalls {
+    /// Whether the seat's calls deny the line `line`, written as the denial gives it.
+    pub fn denies(&self, line: &str) -> bool {
+        self.denied.contains_key(line)
+    }
+
     /// The calls of a composed seat in the form the binding record holds them. Built from a
     /// composed seat alone: the items a caller made itself are no seat's.
     pub fn of(seat: &ComposedSeat) -> Self {

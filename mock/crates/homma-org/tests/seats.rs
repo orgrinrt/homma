@@ -16,6 +16,8 @@ use homma_org::seats::{self, Content, RoleTarget};
 mod calls;
 #[path = "seats/check.rs"]
 mod check;
+#[path = "seats/denying.rs"]
+mod denying;
 #[path = "seats/head.rs"]
 mod head;
 #[path = "seats/layer_kinds.rs"]

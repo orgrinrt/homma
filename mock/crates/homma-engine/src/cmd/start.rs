@@ -24,7 +24,7 @@ mod ask;
 mod field;
 mod held;
 mod miss;
-mod payload;
+pub(crate) mod payload;
 mod plan;
 mod program;
 mod prompt;

@@ -1,0 +1,230 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma seat denied`: the call the host hands a hook on standard input, answered from the denials
+//! of the bound seat by the lines with no parentheses alone. A refusal is one line on standard error
+//! with exit 2, nothing and exit 0 where no such line refuses the call, and one line with exit 1
+//! where the call, a key or the record does not read.
+
+mod support;
+
+use std::path::Path;
+
+use support::seats::{MANIFEST, VAR, content, put, run_git, seat, text};
+
+/// The reason and the allowed form of the denials, each a sentinel no other verb may print.
+const REASON: &str = "REASONSENTINEL a fetch leaves the machine.";
+const INSTEAD: &str = "INSTEADSENTINEL read the stored page.";
+
+const DENIALS: &str = "[[denial]]\nid = \"no_fetch\"\nreason = \"REASONSENTINEL a fetch leaves the \
+                       machine.\"\ninstead = \"INSTEADSENTINEL read the stored page.\"\ntool = \
+                       \"WebFetch\"\n\n[[denial]]\nid = \"no_server\"\nreason = \"That server is \
+                       closed.\"\ninstead = \"Use the other.\"\nlines = [\"mcp__closed\", \
+                       \"Bash(rm:*)\"]\n\n[[denial]]\nid = \"no_restore\"\nreason = \"A restore \
+                       loses work.\"\ninstead = \"Commit first.\"\nwords = [\"git\", \
+                       \"restore\"]\n\n[[seat_class]]\nid = \"closer\"\ndescription = \"Denies \
+                       calls.\"\ndenies = [\"no_fetch\", \"no_server\", \
+                       \"no_restore\"]\n\n[[role]]\nid = \"closed\"\ndescription = \"Forms a seat \
+                       that denies.\"\nclasses = [\"closer\", \"plain\"]\n\n[[role]]\nid = \
+                       \"open\"\ndescription = \"Forms a seat that denies nothing.\"\nclasses = \
+                       [\"plain\"]\n";
+
+/// The key of the host's call, one level and then two.
+const START: &str = "\n[start]\ncall_tool_field = [\"tool_name\"]\nshell_tool = \"Bash\"\n";
+
+/// The fixture committed: the denials, the classes and roles that give them, and the host keys.
+fn fixture(start: &str) -> tempfile::TempDir {
+    let d = content(None);
+    put(d.path(), "homma.toml", &format!("{MANIFEST}{start}"));
+    put(d.path(), "registry/denials.toml", DENIALS);
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-q", "-m", "denials"]);
+    d
+}
+
+/// The fixture with the role `role` bound.
+fn bound(role: &str, start: &str) -> tempfile::TempDir {
+    let d = fixture(start);
+    let out = seat(d.path(), Some(role), &["bind"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    d
+}
+
+/// `homma seat denied` over `root`, `payload` on its standard input.
+fn denied(root: &Path, payload: &str) -> std::process::Output {
+    support::bin()
+        .arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(["seat", "denied"])
+        .env_remove(VAR)
+        .write_stdin(payload)
+        .output()
+        .unwrap()
+}
+
+fn call(tool: &str) -> String {
+    format!("{{\"tool_name\":\"{tool}\",\"tool_input\":{{\"command\":\"rm -rf x\"}}}}")
+}
+
+fn stderr(out: &std::process::Output) -> String {
+    String::from_utf8_lossy(&out.stderr).to_string()
+}
+
+fn stdout(out: &std::process::Output) -> String {
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+// Mutation that fails it: the exit 1 for a refusal (the host lets the call go on), the line on
+// standard output, a line that lacks the denial's id, reason or allowed form, or more than one line.
+#[test]
+fn a_call_a_line_with_no_parentheses_refuses_exits_2_with_one_line_on_standard_error() {
+    let d = bound("closed", START);
+    let out = denied(d.path(), &call("WebFetch"));
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), format!("`no_fetch` {REASON} {INSTEAD}\n"));
+    // A server's name refuses every tool of that server.
+    let out = denied(d.path(), &call("mcp__closed__read"));
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(stderr(&out).starts_with("`no_server` "), "{}", stderr(&out));
+}
+
+// Mutation that fails it: a line printed or an exit other than 0 where no line refuses the call, a
+// line in parentheses matched against the call, or the denials of every row looked at where the
+// seat's classes give some.
+#[test]
+fn a_call_no_line_with_no_parentheses_refuses_exits_0_and_prints_nothing() {
+    let d = bound("closed", START);
+    // The tool itself is no line's, and the lines in parentheses refuse the shell call at the host.
+    for tool in ["Read", "WebSearch", "Bash", "mcp__closed2__read"] {
+        let out = denied(d.path(), &call(tool));
+        assert_eq!(out.status.code(), Some(0), "{tool}: {}", text(&out));
+        assert_eq!(text(&out), "", "{tool}");
+    }
+    // A seat whose classes give no denial refuses no call, the rows holding the denials as they do.
+    let open = bound("open", START);
+    let out = denied(open.path(), &call("WebFetch"));
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(text(&out), "");
+}
+
+// Mutation that fails it: a seat read where none is bound, which prints a line or exits non-zero
+// over a call or a payload that does not read.
+#[test]
+fn with_no_seat_bound_it_prints_nothing_and_exits_0() {
+    let d = fixture(START);
+    for payload in [call("WebFetch"), "not json".to_string(), String::new()] {
+        let out = denied(d.path(), &payload);
+        assert_eq!(out.status.code(), Some(0), "{payload}: {}", text(&out));
+        assert_eq!(text(&out), "", "{payload}");
+    }
+}
+
+// Mutation that fails it: a payload that does not read answered with exit 2 or 0, a line that holds
+// the payload's text, or a field read as text where it is a number or an object.
+#[test]
+fn a_call_that_does_not_read_prints_one_line_naming_the_field_and_exits_1() {
+    let d = bound("closed", START);
+    for payload in [
+        "not json",
+        "[1]",
+        "{\"tool_input\":{}}",
+        "{\"tool_name\":3,\"secret\":\"PAYLOADSENTINEL\"}",
+        "{\"tool_name\":{\"x\":\"PAYLOADSENTINEL\"}}",
+    ] {
+        let out = denied(d.path(), payload);
+        assert_eq!(out.status.code(), Some(1), "{payload}: {}", text(&out));
+        assert_eq!(stdout(&out), "");
+        assert_eq!(stderr(&out).lines().count(), 1, "{}", stderr(&out));
+        assert!(stderr(&out).contains("`tool_name`"), "{}", stderr(&out));
+        assert!(!text(&out).contains("PAYLOADSENTINEL"), "{}", text(&out));
+    }
+}
+
+// Mutation that fails it: a key unset read as a default field, which answers a call without the
+// key, or a line that does not name the key.
+#[test]
+fn a_key_the_verb_needs_unset_prints_one_line_naming_it_and_exits_1() {
+    let d = bound("closed", "\n[start]\nshell_tool = \"Bash\"\n");
+    let out = denied(d.path(), &call("WebFetch"));
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(stderr(&out).lines().count(), 1, "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("`[start] call_tool_field`"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+// Mutation that fails it: the levels of the field read at the first level alone, which answers no
+// call of a host that nests the tool's name.
+#[test]
+fn the_tool_s_name_is_read_at_the_levels_the_key_names() {
+    let d = bound(
+        "closed",
+        "\n[start]\ncall_tool_field = [\"call\", \"tool\"]\nshell_tool = \"Bash\"\n",
+    );
+    let out = denied(d.path(), "{\"call\":{\"tool\":\"WebFetch\"}}");
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    let out = denied(d.path(), "{\"tool\":\"WebFetch\"}");
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+}
+
+// Mutation that fails it: another verb that prints a denial's reason or allowed form, which
+// carries the sentinels; or `seat denied` that prints neither.
+#[test]
+fn no_other_verb_prints_a_denial_s_reason_or_form() {
+    let d = bound("closed", START);
+    let refused = denied(d.path(), &call("WebFetch"));
+    assert!(
+        stderr(&refused).contains("REASONSENTINEL"),
+        "{}",
+        text(&refused)
+    );
+    assert!(
+        stderr(&refused).contains("INSTEADSENTINEL"),
+        "{}",
+        text(&refused)
+    );
+    let root = d.path();
+    let verbs: [(&str, std::process::Output); 7] = [
+        ("seat check", seat(root, None, &["check"])),
+        (
+            "seat may-dispatch",
+            seat(root, None, &["may-dispatch", "reviewer"]),
+        ),
+        ("seat given", seat(root, None, &["given"])),
+        ("seat given closed", seat(root, None, &["given", "closed"])),
+        ("seat bind", seat(root, Some("closed"), &["bind"])),
+        ("seat given --output json", {
+            support::bin()
+                .arg("--config")
+                .arg(root.join("homma.toml"))
+                .args(["--output", "json", "seat", "given"])
+                .output()
+                .unwrap()
+        }),
+        ("tools rows", {
+            support::bin()
+                .arg("--config")
+                .arg(root.join("homma.toml"))
+                .args(["tools", "rows"])
+                .output()
+                .unwrap()
+        }),
+    ];
+    for (verb, out) in &verbs {
+        assert!(
+            !text(out).contains("REASONSENTINEL"),
+            "{verb}: {}",
+            text(out)
+        );
+        assert!(
+            !text(out).contains("INSTEADSENTINEL"),
+            "{verb}: {}",
+            text(out)
+        );
+    }
+}
