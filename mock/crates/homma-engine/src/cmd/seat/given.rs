@@ -37,13 +37,15 @@ use crate::cmd::surface::{Given, Printer, entry_of, guard};
 /// a role's id, that seat composed from the checked-out head and nothing written. For each place
 /// the generator reaches, the user settings first: each key the layout gives it, a guarded key
 /// and each hook registration of the user settings. With `against`, the user settings the seat
-/// would be given are compared with that file instead, and only the differences are printed.
+/// would be given are compared with that file instead, and only the differences are printed; `list`
+/// names the vendor's list of keys, which names more of the paths that differ.
 pub fn given(
     cfg: &Config,
     manifest: &Path,
     ws: &Workspace,
     id: Option<&str>,
     against: Option<&Path>,
+    list: Option<&Path>,
     out: &mut Printer,
 ) -> Result<Outcome> {
     let given = match id {
@@ -90,7 +92,7 @@ pub fn given(
     let head = id.is_none().then(|| rows_now(cfg, manifest)).flatten();
     let names = head.as_ref().unwrap_or(&given.rows);
     if let Some(file) = against {
-        return compared(cfg, &given, names, &guarded, file, out);
+        return compared(cfg, &given, names, &guarded, file, list, out);
     }
     for place in given.laid.places() {
         out.line(Shown::line().key_place(KeyPlace::Reachable(place.reached())));

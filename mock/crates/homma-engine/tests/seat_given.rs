@@ -226,7 +226,8 @@ fn each_differing_path_is_printed_with_its_word_and_no_value() {
     // Mutation: the words of a difference swapped, or a value printed beside its path.
     assert_eq!(
         said(&out),
-        "fixtureModel differs\npermissions allowed 1 1\nsignCommits missing\nstaleNote extra\n"
+        "fixtureModel differs\npermissions allowed 1 only the seat holds 1 only the file \
+         holds\nsignCommits missing\nstaleNote extra\n"
     );
     assert!(!text(&out).contains("SENTINEL"), "{}", text(&out));
 }
@@ -242,8 +243,9 @@ fn a_set_is_compared_by_its_items_and_any_other_array_by_position() {
     let out = against(d.path(), &file, &[]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     // Mutation: a set compared by position counts the reordered permission lines too; an array
-    // compared as a set counts nothing for the reordered `shownTools`.
-    assert_eq!(said(&out), "2 paths of the seat that no line can name\n");
+    // compared as a set counts nothing for the reordered `shownTools`, whose two places that differ
+    // are counted under its levels.
+    assert_eq!(said(&out), "shownTools 2 paths below\n");
 }
 
 #[test]
@@ -274,8 +276,12 @@ fn a_path_no_line_can_name_is_counted_and_never_cut_to_a_key_above_it() {
     let out = against(d.path(), &file, &[]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     // Mutation: a path with its place in an array dropped, so the row above it names it, prints
-    // `shownTools extra` and counts one path fewer.
-    assert_eq!(said(&out), "4 paths only the file holds\n");
+    // `shownTools extra` and counts one path fewer; a path no read names counted under a key above
+    // it, which no key names, or printed.
+    assert_eq!(
+        said(&out),
+        "shownTools 1 paths below\n3 paths that no read of keys names\n"
+    );
     assert!(!text(&out).contains("SENTINEL"), "{}", text(&out));
 }
 
@@ -297,4 +303,103 @@ fn a_file_outside_the_root_and_the_config_directory_is_refused_and_one_not_there
     let out = against(d.path(), &d.path().join("none.json"), &[]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     assert!(said(&out).contains("is not a file"), "{}", text(&out));
+}
+
+/// A list file of the vendor's keys kept under the root, its text `body`.
+fn list_file(d: &tempfile::TempDir, body: &str) -> PathBuf {
+    let path = d.path().join("vendor.txt");
+    std::fs::write(&path, body).unwrap();
+    path
+}
+
+/// `homma seat given --against <file> --list <list>` over `root`.
+fn against_listed(root: &Path, file: &Path, list: &Path) -> std::process::Output {
+    let (file, list) = (file.to_str().unwrap(), list.to_str().unwrap());
+    given(root, "human", &["--against", file, "--list", list])
+}
+
+#[test]
+fn a_key_of_the_list_names_a_path_and_a_path_with_a_dot_in_a_level_is_counted() {
+    let d = with_produced();
+    let file = written(&d, |f| {
+        f["producedMark"] = json!(1);
+        f["listedKey"] = json!(true);
+        f["dotted.key"] = json!(true);
+        f["unlisted"] = json!(true);
+    });
+    // Without the list no read names any of the three, and they are counted in one line.
+    let out = against(d.path(), &file, &[]);
+    assert_eq!(
+        said(&out),
+        "3 paths that no read of keys names\n",
+        "{}",
+        text(&out)
+    );
+    // Mutation: a path with a dot in a level named by the key of the list that joins to it, which
+    // prints `dotted.key extra`, or a key of the list left unread, which counts all three.
+    let list = list_file(&d, "# 2.1.0\nlistedKey\ndotted.key\n");
+    let out = against_listed(d.path(), &file, &list);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        said(&out),
+        "listedKey extra\n2 paths that no read of keys names\n"
+    );
+}
+
+#[test]
+fn a_list_with_no_version_line_is_refused_naming_the_file_and_one_outside_the_roots_too() {
+    let d = with_produced();
+    let file = written(&d, |f| f["producedMark"] = json!(1));
+    let list = list_file(&d, "listedKey\n");
+    let out = against_listed(d.path(), &file, &list);
+    // Mutation: the first line read as a key, which reads the list and prints nothing.
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(said(&out).contains("vendor.txt"), "{}", text(&out));
+    assert!(
+        said(&out).contains("names no host version"),
+        "{}",
+        text(&out)
+    );
+    let elsewhere = tempfile::tempdir().unwrap();
+    let outside = elsewhere.path().join("vendor.txt");
+    std::fs::write(&outside, "# 2.1.0\nlistedKey\n").unwrap();
+    let out = against_listed(d.path(), &file, &outside);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(
+        said(&out).contains("lies under neither the workspace root nor the host's config"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn a_registration_that_differs_is_printed_by_its_event_where_a_hook_row_is_on_it() {
+    let d = support::surface::present();
+    let file = written(&d, |f| {
+        f["hooks"]["SessionStart"][0]["SENTINEL_field"] = json!(1);
+        f["hooks"]["Stop"] =
+            json!([{ "hooks": [{ "type": "command", "command": "SENTINEL_stop" }] }]);
+    });
+    let out = against(d.path(), &file, &[]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    // Mutation: a registration named by the path's own word and not the row's, which prints `Stop
+    // extra` too, or one counted where a row is on its event; the registration on `Stop`, no row
+    // being on it, is counted under the levels of the key the registrations lie at.
+    assert_eq!(said(&out), "SessionStart differs\nhooks 1 paths below\n");
+    assert!(!text(&out).contains("SENTINEL"), "{}", text(&out));
+}
+
+#[test]
+fn a_difference_below_a_named_key_is_counted_under_its_levels_and_never_printed_below_them() {
+    let d = with_produced();
+    let file = written(&d, |f| {
+        f["producedMark"] = json!(1);
+        f["shownTools"] = json!(["read", "edit", "SENTINEL_tool"]);
+    });
+    let out = against(d.path(), &file, &[]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    // Mutation: the path cut to a key above it and printed as a difference of that key, or counted
+    // in the line of no read, which prints `1 paths that no read of keys names`.
+    assert_eq!(said(&out), "shownTools 1 paths below\n");
+    assert!(!text(&out).contains("SENTINEL"), "{}", text(&out));
 }

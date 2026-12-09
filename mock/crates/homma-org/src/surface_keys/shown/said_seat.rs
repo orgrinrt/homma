@@ -109,10 +109,16 @@ impl Said {
         Self("no seat row and no role row answers a name given; the seats there are");
     /// After the agent facet's name.
     pub const OF_THE_MAIN_THREAD: Self = Self("of the main thread");
-    /// After the count of the paths only the settings file holds, which no line can name.
-    pub const PATHS_ONLY_THE_FILE_HOLDS: Self = Self("paths only the file holds");
-    /// After the count of the paths the seat gives that differ and which no line can name.
-    pub const PATHS_THAT_NO_LINE_CAN_NAME: Self = Self("paths of the seat that no line can name");
+    /// After the count of a set's items the seat lacks, the file having them.
+    pub const ONLY_THE_FILE_HOLDS: Self = Self("only the file holds");
+    /// After the count of a set's items the file lacks, the seat having them.
+    pub const ONLY_THE_SEAT_HOLDS: Self = Self("only the seat holds");
+    /// After the levels of a key and the count of the paths below it that differ and which no read
+    /// of keys names.
+    pub const PATHS_BELOW: Self = Self("paths below");
+    /// After the count of the paths that differ and which no read of keys names, nor any key
+    /// above them.
+    pub const PATHS_THAT_NO_READ_OF_KEYS_NAMES: Self = Self("paths that no read of keys names");
     /// Ahead of the count of the registrations on an event.
     pub const REGISTRATIONS_ON: Self = Self("registrations on");
     /// Where a key's value is its key row's own.

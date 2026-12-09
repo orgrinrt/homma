@@ -922,6 +922,10 @@ pub enum SeatOp {
         /// the seat's user settings with.
         #[arg(long)]
         against: Option<PathBuf>,
+        /// The vendor's list of settings keys, read under the same roots, which names a path that
+        /// differs by the levels of its key where no level of the path holds a dot.
+        #[arg(long, requires = "against")]
+        list:    Option<PathBuf>,
     },
 }
 

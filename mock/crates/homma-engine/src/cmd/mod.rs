@@ -638,6 +638,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 SeatOp::Given {
                     id,
                     against,
+                    list,
                 } => {
                     let ws = org::load(&manifest)?;
                     let mut out = surface::Printer::new(match cli.output {
@@ -650,6 +651,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                         &ws,
                         id.as_deref(),
                         against.as_deref(),
+                        list.as_deref(),
                         &mut out,
                     );
                     out.print()?;

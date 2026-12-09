@@ -190,6 +190,11 @@ impl HookEvent {
         counted
     }
 
+    /// Whether the event is spelled `word`, the word a settings file names an event by.
+    pub fn is(&self, word: &str) -> bool {
+        self.0 == word
+    }
+
     /// The event as printed.
     pub(super) fn as_str(&self) -> &str {
         &self.0
