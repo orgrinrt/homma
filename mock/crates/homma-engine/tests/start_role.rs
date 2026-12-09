@@ -257,6 +257,27 @@ fn combinations(at_start: bool) {
                     }
                     let out = run(d.path(), &args, "{\"source\":\"startup\"}", &vars);
                     assert_eq!(out.status.code(), Some(0), "{what}: {}", said(&out));
+                    // The line that says the variable and the key differ is printed where both
+                    // name a role and the two are not the same, and it names the option, taken
+                    // over both, only where the start was handed one.
+                    let printed = text(&out);
+                    let differ = v.is_some() && k.is_some() && v != k;
+                    assert_eq!(
+                        printed.contains("`[session] role_var` names the role"),
+                        differ,
+                        "{what}: the line of the variable and the key: {printed}"
+                    );
+                    let optioned = differ && at_start && o.is_some();
+                    assert_eq!(
+                        printed.contains("the variable's is taken"),
+                        differ && !optioned,
+                        "{what}: the line says the variable's is taken: {printed}"
+                    );
+                    assert_eq!(
+                        printed.contains("over both"),
+                        optioned,
+                        "{what}: the line says the option is taken over both: {printed}"
+                    );
                     let words = n.map_or_else(|| "a prompt".to_string(), |n| format!("role: {n}"));
                     let mut args = vec!["prompt", "--text"];
                     if !at_start {
@@ -282,6 +303,64 @@ fn combinations(at_start: bool) {
             }
         }
     }
+}
+
+/// Every combination of the key, the variable, the option and a prompt's role field, with no start
+/// before the prompt, so the prompt finds a session no start bound: the role it binds is the
+/// option's over the variable's over the key's, the prompt's only where those name none, and the
+/// lines say it where the role the prompt names or the three differ.
+fn prompts_alone() {
+    let key = [None, Some("builder")];
+    let var = [None, Some("reviewer")];
+    let option = [None, Some("builder"), Some("reviewer")];
+    let named = [None, Some("builder"), Some("reviewer")];
+    for k in key {
+        for v in var {
+            for o in option {
+                for n in named {
+                    let what = format!("key {k:?}, variable {v:?}, option {o:?}, prompt {n:?}");
+                    let d = with_steps(PROMPT_TABLE, &[marks("own", "")], &[marks("theirs", "")]);
+                    if k.is_none() {
+                        without_a_role(d.path());
+                    }
+                    own_file(d.path());
+                    let vars: Vec<(&str, &str)> = v.iter().map(|v| (ROLE, *v)).collect();
+                    let words = n.map_or_else(|| "a prompt".to_string(), |n| format!("role: {n}"));
+                    let mut args = vec!["prompt", "--text"];
+                    args.extend(o.iter().flat_map(|o| ["--role", *o]));
+                    let out = run(d.path(), &args, &words, &vars);
+                    assert_eq!(out.status.code(), Some(0), "{what}: {}", said(&out));
+                    let printed = text(&out);
+                    let first = o.or(v).or(k);
+                    assert_eq!(bound_role(d.path()).as_deref(), first.or(n), "{what}");
+                    let differs = first.is_some() && n.is_some() && n != first;
+                    assert_eq!(not_taken(&out), differs, "{what}: {printed}");
+                    let written = if first.is_none() { n } else { None };
+                    assert_eq!(
+                        local_role(d.path()).as_deref(),
+                        written,
+                        "{what}: the key written"
+                    );
+                    let differ = v.is_some() && k.is_some() && v != k;
+                    assert_eq!(
+                        printed.contains("`[session] role_var` names the role"),
+                        differ,
+                        "{what}: the line of the variable and the key: {printed}"
+                    );
+                    assert_eq!(
+                        printed.contains("over both"),
+                        differ && o.is_some(),
+                        "{what}: the line names the option taken over both: {printed}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_option_of_a_prompt_alone_is_over_the_variable_and_the_key_and_said_where_they_differ() {
+    prompts_alone();
 }
 
 #[test]
