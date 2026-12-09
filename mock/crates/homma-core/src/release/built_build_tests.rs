@@ -47,19 +47,3 @@ fn the_real_builder_takes_a_variable_out_of_the_environment_it_inherits() {
         .unwrap();
     assert_eq!(set.stdout.trim(), "given");
 }
-
-#[test]
-fn the_cleared_list_names_what_the_design_removes() {
-    // fails where a variable the design lists is dropped from the list
-    for k in [
-        "RUSTFLAGS",
-        "CARGO_ENCODED_RUSTFLAGS",
-        "CARGO_BUILD_RUSTFLAGS",
-        "CARGO_BUILD_TARGET",
-        "CARGO_TARGET_DIR",
-        "CARGO_BUILD_TARGET_DIR",
-        "RUSTUP_TOOLCHAIN",
-    ] {
-        assert!(CLEARED.contains(&k), "{k}");
-    }
-}

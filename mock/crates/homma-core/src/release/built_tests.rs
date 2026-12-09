@@ -212,6 +212,61 @@ fn two_declarations_of_one_binary_or_of_one_pin_key_are_refused() {
 }
 
 #[test]
+fn a_field_that_is_no_text_is_a_missing_field() {
+    // fails where a number, a boolean or an array in a field that takes text is read as some
+    // text, so the declaration goes on to a refusal that is not the field's, or none
+    for field in ["dir", "package", "bin", "pin_key"] {
+        let line = GOOD.lines().find(|l| l.starts_with(field)).unwrap();
+        for wrong in ["3", "true", "[\"a\"]"] {
+            let said = refused(&[&GOOD.replace(line, &format!("{field} = {wrong}"))]);
+            assert!(
+                said.contains(&format!("`{field}` is missing or empty")),
+                "{field} = {wrong}: {said}"
+            );
+        }
+    }
+    let said = refused(&[&format!("{GOOD}revision_var = 3\n")]);
+    assert!(said.contains("`revision_var` is empty"), "{said}");
+}
+
+#[test]
+fn rustflags_and_answers_that_are_no_arrays_of_text_are_refused() {
+    // fails where a text, a table or an array with a number in it is read as arguments, or
+    // where it is refused with the words of another fault
+    for field in ["rustflags", "answers"] {
+        for wrong in ["\"x\"", "3", "[1]", "[\"a\", 1]", "[[\"a\"]]", "{ a = \"b\" }"] {
+            let said = refused(&[&format!("{GOOD}{field} = {wrong}\n")]);
+            assert!(
+                said.contains(&format!("`{field}` is not an array of strings")),
+                "{field} = {wrong}: {said}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_built_that_is_no_array_of_tables_is_refused() {
+    // fails where `built` as a text, a table or a table of values, or an array holding no
+    // table, reads as no declaration or as a declaration with no fields
+    let d = tree(&[]);
+    for (wrong, why) in [
+        ("built = \"mock\"\n", "`built` is not an array of tables"),
+        ("built = 3\n", "`built` is not an array of tables"),
+        (
+            "built = { dir = \"mock\" }\n",
+            "`built` is not an array of tables",
+        ),
+        ("built = [1]\n", "it is not a table"),
+        ("built = [\"mock\"]\n", "it is not a table"),
+    ] {
+        let manifest = format!("[workspace]\nmembers = []\n\n[workspace.metadata.homma]\n{wrong}");
+        std::fs::write(d.path().join("Cargo.toml"), manifest).unwrap();
+        let said = declared(d.path()).unwrap_err().to_string();
+        assert!(said.contains(why), "{wrong}: {said}");
+    }
+}
+
+#[test]
 fn a_refusal_names_the_declaration_by_its_place() {
     // fails where the place of the declaration is left out of the words
     let tool = "dir = \"mock\"\npackage = \"lib\"\nbin = \"tool\"\npin_key = \"eng_built\"\n";
