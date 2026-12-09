@@ -34,7 +34,7 @@ pub use given::{ListGiven, ListKey, PermissionGiven, PlaceGiven, RecordedCalls, 
 pub(crate) use guard::PERMISSIONS;
 pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
-pub use layout::{Laid, Layout, Put, layout};
+pub use layout::{Laid, Layout, Put, ReachedPlace, layout};
 pub use lists::{GuardedList, ListShape};
 pub use members::{
     HookCall,
@@ -59,6 +59,7 @@ pub use record::{
 pub use registrations::{
     MANAGED_MARK,
     REGISTERED,
+    SharedFile,
     SharedSweep,
     WrapperSet,
     Wrappers,

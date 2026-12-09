@@ -1,0 +1,7 @@
+error[E0451]: field `reached` of struct `ReachedPlace` is private
+  --> tests/compile_fail/places/a_place_built_outside_the_layout.rs:11:9
+   |
+10 |     let _by_hand = ReachedPlace {
+   |                    ------------ in this type
+11 |         reached: Reachable::UserSettings,
+   |         ^^^^^^^ private field

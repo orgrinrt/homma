@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::surface_keys::{Form, PlaceWriter, Reachable, SharedSettings};
+use homma_api::surface_keys::{Form, PlaceWriter};
 use homma_api::{AbsPath, AgentHook};
 use homma_core::Config;
 use homma_core::release::git;
@@ -27,6 +27,7 @@ use homma_org::surface_keys::{
     ListGiven,
     PermissionGiven,
     PlaceGiven,
+    ReachedPlace,
     RecordedCalls,
     RecordedList,
     Said,
@@ -221,7 +222,7 @@ impl Given {
 
     /// The whole set the seat gives `place`, the user settings' naming this
     /// clone and this seat in the home's record.
-    pub(crate) fn owned(&self, place: Reachable) -> PlaceGiven {
+    pub(crate) fn owned(&self, place: ReachedPlace) -> PlaceGiven {
         let by = self.by.clone();
         self.laid.given(
             place,
@@ -253,10 +254,10 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
     // The run of the user settings names this clone's seat in the home's
     // record for the other clones on the home, under the same lock.
     let writer = writer(cfg)?;
-    for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
+    for place in given.laid.places() {
         writer
             .write(place, given.owned(place))
-            .with_context(|| format!("writing {}", place.as_str()))?;
+            .with_context(|| format!("writing {}", place.reached().as_str()))?;
     }
     Ok(Outcome::Ok)
 }
@@ -277,7 +278,7 @@ pub(crate) fn register(cfg: &Config, rewritten: Vec<String>) -> Result<()> {
     let wrappers = Wrappers::read(&writer.hooks()?);
     writer.regen(
         wrappers.local(rewritten),
-        SharedSettings,
+        wrappers.shared_file(),
         &wrappers.shared(),
     )
 }

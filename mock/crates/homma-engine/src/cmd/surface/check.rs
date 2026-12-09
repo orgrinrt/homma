@@ -110,9 +110,10 @@ fn bound(
     };
     let writer = writer(cfg)?;
     let guarded = guard(cfg);
-    for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
+    for at in given.laid.places() {
+        let place = at.reached();
         let held = writer.held(place)?;
-        let owned = given.owned(place);
+        let owned = given.owned(at);
         for laid in owned.laid() {
             let Some(row) = given.rows.keys().get(laid.row().as_str()) else {
                 continue;
@@ -145,7 +146,7 @@ fn bound(
             }
         }
     }
-    for laid in given.laid.at(Reachable::UserSettings) {
+    for laid in given.laid.at(given.laid.user()) {
         let Some(row) = given.rows.keys().get(laid.row().as_str()) else {
             continue;
         };

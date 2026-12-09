@@ -16,13 +16,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use homma_api::surface_keys::Reachable;
 use serde::Deserialize;
 
 use super::record::Held;
 use super::registrations::WrapperSet;
 use super::route::{List, Permission, Side, UserHook};
-use super::{Guarded, Laid, Layout, ListShape, PERMISSIONS, Put, Said, Shown, Writable, WrittenBy};
+use super::{
+    Guarded,
+    Laid,
+    Layout,
+    ListShape,
+    PERMISSIONS,
+    Put,
+    ReachedPlace,
+    Said,
+    Shown,
+    Writable,
+    WrittenBy,
+};
 use crate::seats::{ComposedList, Items};
 
 /// A guarded list's key as the binding record holds it, past the guard: the
@@ -365,13 +376,13 @@ impl Layout {
     /// `hooks` and the clone and the seat `by` the home's record names.
     pub fn given(
         &self,
-        place: Reachable,
+        place: ReachedPlace,
         lists: Vec<ListGiven>,
         permissions: Vec<PermissionGiven>,
         hooks: Vec<Writable<UserHook>>,
         by: WrittenBy,
     ) -> PlaceGiven {
-        let user = place == Reachable::UserSettings;
+        let user = place == self.user();
         PlaceGiven {
             laid:        self.at(place).to_vec(),
             lists:       if user { lists } else { Vec::new() },
@@ -386,7 +397,7 @@ impl Layout {
 
     /// The set a `put` of the row `id` gives `place`: its key alone, added to
     /// what the record holds.
-    pub fn one(&self, place: Reachable, id: &str) -> PlaceGiven {
+    pub fn one(&self, place: ReachedPlace, id: &str) -> PlaceGiven {
         PlaceGiven {
             laid:        self
                 .at(place)

@@ -22,12 +22,14 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::surface_keys::{PlaceWriter, Reachable, SharedSettings};
+use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, ContainedPath, Denied, Root};
 use homma_org::surface_keys::{
     KeyLevels,
     PlaceGiven,
     Put,
+    ReachedPlace,
+    SharedFile,
     SharedSweep,
     SurfaceValue,
     Update,
@@ -194,7 +196,7 @@ impl ClonePlaces {
     pub(crate) fn regen(
         &self,
         local: PlaceGiven,
-        file: SharedSettings,
+        file: SharedFile,
         sweep: &SharedSweep,
     ) -> Result<()> {
         read(self.project.file.as_path())?;
@@ -256,14 +258,16 @@ impl Writer {
 
 impl PlaceWriter for Writer {
     type Error = anyhow::Error;
+    type Place = ReachedPlace;
     type Set = PlaceGiven;
+    type Shared = SharedFile;
     type Sweep = SharedSweep;
 
-    fn write(&self, place: Reachable, set: PlaceGiven) -> Result<()> {
-        self.place(place).write(set)
+    fn write(&self, place: ReachedPlace, set: PlaceGiven) -> Result<()> {
+        self.place(place.reached()).write(set)
     }
 
-    fn sweep(&self, file: SharedSettings, sweep: SharedSweep) -> Result<()> {
+    fn sweep(&self, file: SharedFile, sweep: SharedSweep) -> Result<()> {
         self.clone.shared.sweep(file, &sweep)
     }
 }

@@ -2,17 +2,10 @@
 //! of keys, guarded lists, permission lines and registrations, which only the
 //! reads of this crate hand it.
 
-use homma_api::surface_keys::Reachable;
 use homma_org::surface_keys::{Layout, PlaceGiven, WrittenBy};
 
 fn given(layout: &Layout, by: WrittenBy) -> PlaceGiven {
-    layout.given(
-        Reachable::UserSettings,
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        by,
-    )
+    layout.given(layout.user(), Vec::new(), Vec::new(), Vec::new(), by)
 }
 
 fn main() {

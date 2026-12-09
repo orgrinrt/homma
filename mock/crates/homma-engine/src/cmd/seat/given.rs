@@ -9,7 +9,7 @@ use std::path::Path;
 
 use anyhow::Result;
 use homma_api::Workspace;
-use homma_api::surface_keys::{KeyPlace, Reachable};
+use homma_api::surface_keys::KeyPlace;
 use homma_core::Config;
 use homma_org::seats::Rows;
 use homma_org::seats::named::{self, Named};
@@ -19,6 +19,7 @@ use homma_org::surface_keys::{
     HookEvent,
     PlaceGiven,
     Put,
+    ReachedPlace,
     Said,
     Shown,
     SurfaceValue,
@@ -91,8 +92,8 @@ pub fn given(
     if let Some(file) = against {
         return compared(cfg, &given, names, &guarded, file, out);
     }
-    for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
-        out.line(Shown::line().key_place(KeyPlace::Reachable(place)));
+    for place in given.laid.places() {
+        out.line(Shown::line().key_place(KeyPlace::Reachable(place.reached())));
         keys(&given, names, place, out);
         let owned = given.owned(place);
         guarded_keys(&guarded, &owned, out);
@@ -106,7 +107,7 @@ pub fn given(
 /// One line each key the layout gives `place`: its levels, its value where it is a number, a flag,
 /// `absent` or `produced` and the word `text` or `items` where it is not, and the classes that
 /// gave it or the word `row` where it is the key row's own value.
-fn keys(given: &Given, names: &Rows, place: Reachable, out: &mut Printer) {
+fn keys(given: &Given, names: &Rows, place: ReachedPlace, out: &mut Printer) {
     for laid in given.laid.at(place) {
         let Some(row) = given.rows.keys().get(laid.row().as_str()) else {
             continue;

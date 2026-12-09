@@ -60,6 +60,28 @@ fn a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrot
     t.compile_fail("tests/compile_fail/wrappers/*.rs");
 }
 
+// Fails if `ReachedPlace` gains a public field or a public constructor: the case builds a place by
+// hand and compiles. Also fails if the writer's place is the enum of `homma-api` again, since the
+// second case then compiles.
+#[test]
+fn a_place_built_outside_the_layout_does_not_compile() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/places/the_layout_and_the_regen_give_the_writer_its_places.rs");
+    t.compile_fail("tests/compile_fail/places/a_place_built_outside_the_layout.rs");
+    t.compile_fail(
+        "tests/compile_fail/places/a_reachable_place_handed_where_the_writer_takes_one_of_the_layout.rs",
+    );
+}
+
+// Fails if `SharedFile` gains a public field or a public constructor: the case builds the shared
+// file by hand and compiles.
+#[test]
+fn a_shared_file_built_outside_the_regen_does_not_compile() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/places/the_layout_and_the_regen_give_the_writer_its_places.rs");
+    t.compile_fail("tests/compile_fail/places/a_shared_file_built_outside_the_regen.rs");
+}
+
 #[test]
 fn what_changes_alone_takes_is_built_only_by_the_read_of_its_committed_source() {
     let t = trybuild::TestCases::new();

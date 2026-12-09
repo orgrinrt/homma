@@ -9,7 +9,6 @@
 use std::path::Path;
 
 use anyhow::Result;
-use homma_api::surface_keys::Reachable;
 use homma_api::{AbsPath, ContainedPath, Root};
 use homma_core::Config;
 use homma_org::seats::Rows;
@@ -56,7 +55,7 @@ pub(super) fn compared(
     }
     let held = Value::Object(read(file.as_path())?);
     let mut seat = Map::new();
-    lay(&mut seat, &given.owned(Reachable::UserSettings), None);
+    lay(&mut seat, &given.owned(given.laid.user()), None);
     let kinds = Kinds::of(names);
     let differences = compare(&Value::Object(seat), &held, &kinds);
     let (mut only_file, mut no_line) = (0, 0);
