@@ -51,14 +51,8 @@ pub fn unlisted(
         .with_context(|| format!("the list {} lies outside the workspace", list.display()))?;
     let listed = VendorList::read(&file).map_err(anyhow::Error::msg)?;
     let guarded = guard(cfg);
-    let taken = version(guarded.host_version()).unwrap_or_default();
-    if host.is_some_and(|h| h > taken) {
-        out.line(
-            Shown::line()
-                .said(Said::HOST_IS_NEWER)
-                .said(Said::TAKEN_AT_HOST_VERSION)
-                .said(Said::host_version()),
-        );
+    if let Some(line) = host.and_then(|h| newer(cfg, &h)) {
+        out.line(line);
     }
     let joined = |levels: &[String]| levels.join(".");
     for key in listed.keys() {
@@ -81,6 +75,28 @@ pub fn unlisted(
         out.line(Shown::line().levels(row.key()).said(Said::NOT_IN_THE_LIST));
     }
     Ok(Outcome::Ok)
+}
+
+/// The line saying `host` is newer than the version homma's guarded list was taken at, where it
+/// is.
+fn newer(cfg: &Config, host: &[u64]) -> Option<Shown> {
+    let taken = version(guard(cfg).host_version()).unwrap_or_default();
+    (host > taken.as_slice()).then(|| {
+        Shown::line()
+            .said(Said::HOST_IS_NEWER)
+            .said(Said::TAKEN_AT_HOST_VERSION)
+            .said(Said::host_version())
+    })
+}
+
+/// What a start hands the check of the vendor's keys of the host's version `host`: the line saying
+/// the host is newer than the guarded list where it is, or the one line a version with a part
+/// that is no number is refused with, which does not print it.
+pub(crate) fn note_host(cfg: &Config, host: &str) -> Option<Shown> {
+    match version(host) {
+        Some(v) => newer(cfg, &v),
+        None => Some(Shown::line().said(Said::HOST_VERSION_IS_NO_VERSION)),
+    }
 }
 
 /// The version `v` as its numbers at its dots, compared number by number, with

@@ -29,6 +29,7 @@ use crate::cli::{
     RulesOp,
     SeatOp,
     SkillsOp,
+    StartOp,
     SurfaceOp,
     ToolsOp,
 };
@@ -67,6 +68,7 @@ pub mod search;
 pub mod seat;
 pub mod skills;
 pub mod stand;
+pub mod start;
 pub mod status;
 pub mod stray_targets;
 pub mod summary;
@@ -620,6 +622,38 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     let ws = org::load(&manifest)?;
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
                 },
+            }
+        },
+        Command::Start {
+            role,
+            op,
+        } => {
+            let cfg = load_config(&cli)?;
+            let manifest = config_path(&cli);
+            match op {
+                None => start::start(&cfg, &manifest, role.as_deref()),
+                Some(StartOp::Plan {
+                    name,
+                }) => {
+                    let ws = org::load(&manifest)?;
+                    start::plan(&cfg, &manifest, &ws, name.as_deref())
+                },
+                Some(StartOp::Wait {}) => start::wait(&cfg),
+                Some(StartOp::Show {}) => start::show(&cfg),
+                Some(StartOp::Held {}) => start::held(&cfg),
+                Some(StartOp::Prompt {
+                    text,
+                    role: prompt_role,
+                }) => {
+                    let ws = org::load(&manifest)?;
+                    start::prompt(&cfg, &manifest, &ws, *text, prompt_role.as_deref())
+                },
+                Some(StartOp::Field {
+                    name,
+                }) => start::field(&cfg, name),
+                Some(StartOp::Run {
+                    ids,
+                }) => start::run(&cfg, &manifest, ids),
             }
         },
         Command::Surface {

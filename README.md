@@ -59,6 +59,7 @@ Where a credential lives somewhere other than an environment variable, a forge c
 | `homma agent <op>` | which member repos have adopted mockspace, and regenerating their surfaces |
 | `homma agents <op>` | lists the agent personas and generates them |
 | `homma seat <op>` | binds a session to its seat, checks that every seat's classes add up with no clash left open, and says which classes the bound seat may dispatch |
+| `homma start` | what runs when a session begins: binds it to its seat, writes and checks the seat's surface, and runs the steps the seat's classes give, with `plan`, `wait`, `show` and `held` to answer from its record, and `prompt` and `field` to take the session's first prompt and read back what it carried |
 | `homma surface <op>` | the host's settings and variables a seat is given, one row a key, and the guarded keys no row may write, which `guarded` prints whole |
 | `homma identity <op>` | generates an identity's agent definition and starts a session as it |
 | `homma docs status` | which documentation surfaces each repo has |

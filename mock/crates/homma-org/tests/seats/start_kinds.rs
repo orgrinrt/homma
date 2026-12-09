@@ -1,0 +1,157 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! A start's two kinds and a class's four fields in homma's layer, and the rows of them as read.
+
+use homma_org::seats::{self, Content};
+
+use super::put;
+
+/// The type of `field` of `kind` in homma's layer, and whether it is required.
+fn declared(kind: &str, field: &str) -> (String, bool) {
+    let kinds = seats::kinds().unwrap();
+    let k = kinds
+        .get(kind)
+        .unwrap_or_else(|| panic!("`{kind}` is declared"));
+    let f = k
+        .field(field)
+        .unwrap_or_else(|| panic!("`{kind}` has `{field}`"));
+    (f.ty.to_string(), f.required)
+}
+
+#[test]
+fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
+    let fields = [
+        ("start_step", "run", "string[]", true),
+        ("start_step", "after", "start_step[]", false),
+        ("start_step", "when", "string[]", false),
+        ("start_step", "repositories", "repository[]", false),
+        ("start_step", "prompt", "boolean", false),
+        ("start_step", "description", "string", true),
+        ("repository", "remote", "string", true),
+        ("repository", "directory", "string", false),
+        ("repository", "description", "string", true),
+        ("seat_class", "steps", "start_step[]", false),
+        ("seat_class", "reads", "repository[]", false),
+        ("seat_class", "pushes", "repository[]", false),
+        ("seat_class", "prompt_fields", "string[]", false),
+    ];
+    for (kind, field, ty, required) in fields {
+        assert_eq!(
+            declared(kind, field),
+            (ty.to_string(), required),
+            "{kind}.{field}"
+        );
+    }
+    // The control: the declaration names no field the design does not give a step.
+    let kinds = seats::kinds().unwrap();
+    let step = kinds.get("start_step").unwrap();
+    assert_eq!(step.fields.len(), 6, "{:?}", step.fields);
+    assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
+}
+
+const ROWS: &str = "\
+[[repository]]
+id = \"notes\"
+description = \"The notes.\"
+remote = \"git@example.invalid:glade/notes.git\"
+
+[[repository]]
+id = \"tools\"
+description = \"The tools.\"
+remote = \"https://example.invalid/glade/tools/\"
+directory = \"kit\"
+
+[[start_step]]
+id = \"fetch\"
+description = \"Fetches.\"
+run = [\"git\", \"fetch\"]
+after = [\"prepare\"]
+when = [\"startup\"]
+repositories = [\"notes\", \"tools\"]
+prompt = true
+
+[[start_step]]
+id = \"prepare\"
+description = \"Prepares.\"
+run = [\"true\"]
+
+[[seat_class]]
+id = \"worker\"
+description = \"Works.\"
+steps = [\"fetch\", \"prepare\"]
+reads = [\"notes\"]
+pushes = [\"tools\"]
+prompt_fields = [\"task\", \"branch\"]
+";
+
+fn loaded(rows: &str) -> Result<seats::Rows, Vec<String>> {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/rows.toml", rows);
+    seats::load(&Content::new(d.path(), Vec::new()))
+        .map_err(|r| r.iter().map(|l| l.line().to_string()).collect())
+}
+
+#[test]
+fn a_step_and_a_repository_are_read_with_their_fields_and_the_default_directory() {
+    let rows = loaded(ROWS).unwrap();
+    let fetch = &rows.steps()["fetch"];
+    assert_eq!(fetch.run, ["git", "fetch"]);
+    assert_eq!(fetch.after, ["prepare"]);
+    assert_eq!(fetch.when, ["startup"]);
+    assert_eq!(fetch.repositories, ["notes", "tools"]);
+    assert!(fetch.prompt);
+    let prepare = &rows.steps()["prepare"];
+    assert!(!prepare.prompt && prepare.after.is_empty() && prepare.when.is_empty());
+    assert!(prepare.repositories.is_empty());
+    // A directory left out is the remote's last segment without `.git`; one written is kept.
+    assert_eq!(rows.repositories()["notes"].directory, "notes");
+    assert_eq!(rows.repositories()["tools"].directory, "kit");
+    let class = &rows.classes()["worker"];
+    assert_eq!(class.steps, ["fetch", "prepare"]);
+    assert_eq!(class.reads, ["notes"]);
+    assert_eq!(class.pushes, ["tools"]);
+    assert_eq!(class.prompt_fields, ["task", "branch"]);
+}
+
+#[test]
+fn the_default_directory_is_the_last_segment_of_the_remote_without_git() {
+    for (remote, dir) in [
+        ("git@example.invalid:glade/notes.git", "notes"),
+        ("https://example.invalid/glade/notes", "notes"),
+        ("https://example.invalid/glade/notes/", "notes"),
+        ("ssh://git@example.invalid/glade/notes.git/", "notes"),
+        ("notes.git", "notes"),
+    ] {
+        let text =
+            format!("[[repository]]\nid = \"r\"\ndescription = \"d\"\nremote = \"{remote}\"\n");
+        let rows = loaded(&text).unwrap();
+        assert_eq!(rows.repositories()["r"].directory, dir, "{remote}");
+    }
+}
+
+#[test]
+fn a_step_with_an_empty_run_is_refused() {
+    let text = "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\nrun = []\n";
+    let refused = loaded(text).unwrap_err();
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].contains("idle") && refused[0].contains("run"),
+        "{refused:?}"
+    );
+    // The control: the same step with a program loads.
+    let ok = "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\nrun = [\"true\"]\n";
+    assert!(loaded(ok).is_ok());
+}
+
+#[test]
+fn a_class_naming_a_step_with_an_empty_run_adds_no_refusal_of_its_own() {
+    let text = "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\nrun = []\n\n[[seat_class]]\nid = \
+                \"k\"\ndescription = \"d\"\nsteps = [\"idle\"]\n\n[[seat_class]]\nid = \"l\"\ndescription = \
+                \"d\"\nsteps = [\"idle\"]\n";
+    let refused = loaded(text).unwrap_err();
+    assert_eq!(refused.len(), 1, "one refusal, the empty run: {refused:?}");
+    assert!(refused[0].contains("empty"), "{refused:?}");
+}

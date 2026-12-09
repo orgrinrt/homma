@@ -77,16 +77,62 @@ pub struct SeatRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassRow {
     /// The row's id.
-    pub id:          String,
+    pub id:            String,
     /// The persona template its agent file is generated from, its agent facet.
-    pub agent:       Option<String>,
+    pub agent:         Option<String>,
     /// The classes a seat holding it may dispatch.
-    pub dispatches:  Vec<String>,
+    pub dispatches:    Vec<String>,
     /// The surface values it gives, ids of `surface_value` rows.
-    pub values:      Vec<String>,
+    pub values:        Vec<String>,
     /// The guarded lists it gives, names under `[surface] lists`.
-    pub lists:       Vec<String>,
+    pub lists:         Vec<String>,
+    /// The steps a start runs for a seat holding it, ids of `start_step` rows.
+    pub steps:         Vec<String>,
+    /// The repositories a session of such a seat reads, ids of `repository` rows.
+    pub reads:         Vec<String>,
+    /// The repositories it pushes to, each read as well.
+    pub pushes:        Vec<String>,
+    /// The fields a start prompt of such a seat must carry.
+    pub prompt_fields: Vec<String>,
     /// What it gives.
+    pub description:   String,
+    /// The file the row was read from.
+    pub file:          String,
+}
+
+/// A `start_step` row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepRow {
+    /// The row's id.
+    pub id:           String,
+    /// The program and its arguments, never empty.
+    pub run:          Vec<String>,
+    /// The steps that must have passed before it, ids of `start_step` rows.
+    pub after:        Vec<String>,
+    /// The sources of a start it runs at; none says every start that binds.
+    pub when:         Vec<String>,
+    /// The repositories it needs cloned, ids of `repository` rows.
+    pub repositories: Vec<String>,
+    /// It waits for the session's first accepted prompt.
+    pub prompt:       bool,
+    /// What it does.
+    pub description:  String,
+    /// The file the row was read from.
+    pub file:         String,
+}
+
+/// A `repository` row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepositoryRow {
+    /// The row's id.
+    pub id:          String,
+    /// The address git clones it from.
+    pub remote:      String,
+    /// The directory under the content repository's root its clone lies in:
+    /// the one written, or the remote's last segment without `.git`. Whether it
+    /// is one plain name is the check's to say.
+    pub directory:   String,
+    /// What it is.
     pub description: String,
     /// The file the row was read from.
     pub file:        String,
@@ -112,12 +158,16 @@ pub struct RoleRow {
 /// seat's classes a [`ClassList`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Rows {
-    pub(crate) seats:   BTreeMap<String, SeatRow>,
-    pub(crate) classes: BTreeMap<String, ClassRow>,
-    pub(crate) roles:   BTreeMap<String, RoleRow>,
-    pub(crate) keys:    BTreeMap<String, crate::surface_keys::KeyRow>,
-    pub(crate) values:  BTreeMap<String, crate::surface_keys::ValueRow>,
-    pub(crate) lists:   BTreeMap<String, crate::surface_keys::GuardedList>,
+    pub(crate) seats:        BTreeMap<String, SeatRow>,
+    pub(crate) classes:      BTreeMap<String, ClassRow>,
+    pub(crate) roles:        BTreeMap<String, RoleRow>,
+    pub(crate) keys:         BTreeMap<String, crate::surface_keys::KeyRow>,
+    pub(crate) values:       BTreeMap<String, crate::surface_keys::ValueRow>,
+    pub(crate) lists:        BTreeMap<String, crate::surface_keys::GuardedList>,
+    pub(crate) steps:        BTreeMap<String, StepRow>,
+    pub(crate) repositories: BTreeMap<String, RepositoryRow>,
+    /// The words `[start] sources` lists, or none where the key is unset.
+    pub(crate) sources:      Option<Vec<String>>,
 }
 
 impl Rows {
@@ -168,5 +218,20 @@ impl Rows {
     /// The roles, by id.
     pub const fn roles(&self) -> &BTreeMap<String, RoleRow> {
         &self.roles
+    }
+
+    /// The start steps, by id.
+    pub const fn steps(&self) -> &BTreeMap<String, StepRow> {
+        &self.steps
+    }
+
+    /// The repositories, by id.
+    pub const fn repositories(&self) -> &BTreeMap<String, RepositoryRow> {
+        &self.repositories
+    }
+
+    /// The words `[start] sources` lists, or none where the key is unset.
+    pub fn sources(&self) -> Option<&[String]> {
+        self.sources.as_deref()
     }
 }

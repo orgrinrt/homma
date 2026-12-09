@@ -8,8 +8,44 @@
 
 mod support;
 
-use support::seats::{put, record_path, seat, text};
+use support::seats::{put, record, record_path, seat, text};
+use support::start::at;
+use support::steps::{marks, with_own};
 use support::surface::{over, present};
+
+/// The fields of the composed seat a record of an earlier form lacks: the record's own rule is to
+/// refuse such a record, never to read a missing field as none.
+const FIELDS: [&str; 5] = ["plan", "reads", "pushes", "prompt_fields", "repository_rows"];
+
+#[test]
+fn a_record_lacking_a_field_of_the_composed_seat_is_refused_as_one_of_an_earlier_build() {
+    for field in FIELDS {
+        let d = with_own(&[marks("a", "")]);
+        assert_eq!(at(d.path(), "startup").status.code(), Some(0), "{field}");
+        let text_of = record(d.path()).expect("a start bound the seat");
+        let mut table: toml::Table = toml::from_str(&text_of).unwrap();
+        let composed = table
+            .get_mut("composed")
+            .and_then(toml::Value::as_table_mut)
+            .unwrap();
+        assert!(
+            composed.remove(field).is_some(),
+            "the record a bind writes holds `{field}`, empty or not: {text_of}"
+        );
+        put(
+            d.path(),
+            ".git/homma/seat.toml",
+            &toml::to_string(&table).unwrap(),
+        );
+        let out = seat(d.path(), None, &["may-dispatch", "building"]);
+        let said = text(&out);
+        assert!(!out.status.success(), "{field}: {said}");
+        assert!(
+            said.contains("does not read") && said.contains("a new start writes it again"),
+            "{field}: the record is refused as one that does not read: {said}"
+        );
+    }
+}
 
 /// A word the record's text holds and no refusal may print.
 const SENTINEL: &str = "sentinel-held-in-the-record";

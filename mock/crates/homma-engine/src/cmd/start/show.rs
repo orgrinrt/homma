@@ -1,0 +1,35 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `homma start show`: the start record as it lies.
+
+use anyhow::{Context, Result};
+use homma_core::Config;
+
+use super::record::{self, Record};
+use crate::cmd::Outcome;
+
+/// The record printed whole, or one line and exit 1 where no start ran.
+///
+/// # Errors
+/// The record cannot be read.
+pub fn show(cfg: &Config) -> Result<Outcome> {
+    let path = record::path(&cfg.workspace.path)?;
+    match std::fs::read_to_string(&path) {
+        Ok(text) => {
+            if let Err(why) = Record::parse(&text) {
+                println!("the start record does not read ({why}), so run `homma start` again");
+                return Ok(Outcome::Exit(1));
+            }
+            print!("{text}");
+            Ok(Outcome::Ok)
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            println!("no start ran, so there is no record to show");
+            Ok(Outcome::Exit(1))
+        },
+        Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+    }
+}
