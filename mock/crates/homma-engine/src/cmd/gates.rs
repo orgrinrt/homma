@@ -239,6 +239,36 @@ fix=""
 # ways is told how to fix both.
 add_fix() {{ if [ -n "$fix" ]; then fix+=$'\n'"$1"; else fix="$1"; fi; }}
 
+# The directory a configured hooks value names, read the way homma's own reader
+# of that value reads it: a relative value against the repository's root ($2),
+# a trailing slash and a `.` step dropped, and the longest ancestor that exists
+# resolved through links with what follows it kept as written. A directory not
+# made yet therefore reads inside the directory it will be made in, and a
+# clone reached through a link reads as the directory git's common directory
+# spells. A value that starts with `~`, a `..` after a component that is not
+# there, and a link that points nowhere are not read specially by either.
+read_as_directory() {{
+    local path="$1" rest="" real="" name
+    case "$path" in
+        /*) ;;
+        *) path="$2/$path" ;;
+    esac
+    while [ -n "$path" ] && [ "$path" != "/" ]; do
+        case "$path" in
+            */) path="${{path%/}}"; continue ;;
+            */.) path="${{path%/.}}"; continue ;;
+        esac
+        if [ -d "$path" ] && real="$(cd -P -- "$path" 2>/dev/null && pwd -P)"; then
+            printf '%s%s' "$real" "$rest"
+            return 0
+        fi
+        name="${{path##*/}}"
+        path="${{path%/*}}"
+        rest="/$name$rest"
+    done
+    printf '%s' "$rest"
+}}
+
 if [ -f "$WS/homma.toml" ]; then
     if ! command -v homma >/dev/null 2>&1; then
         problems+=("homma is not on PATH, so the mockspace surfaces and the shared tool configs could not be checked")
@@ -282,11 +312,17 @@ if [ -f "$WS/homma.toml" ]; then
                 # reads the repository as half-adopted and refuses every commit
                 # in it with an instruction that cannot help.
                 #
-                # Compared against the directory git-shook generates rather
-                # than matched by spelling, since a repository is free to name a
-                # directory `shook` and mean nothing by it. git-shook writes the
-                # path absolute and this resolves the same way, so the two agree
-                # exactly or the path is somebody else's.
+                # The value is read as the directory it names, by
+                # `read_as_directory` above, and that is compared with the
+                # directory git-shook generates inside git's common directory,
+                # which git prints resolved. A repository is free to name a
+                # directory `shook` and mean nothing by it, so the spelling
+                # decides nothing: a relative value, a trailing slash, a `.`
+                # step and a clone reached through a link all name git-shook's
+                # directory when they resolve to it, and a directory elsewhere
+                # that is spelled alike does not. homma's own reader of the
+                # value resolves it the same way, and a test holds the two to
+                # one answer over the same spellings.
                 #
                 # In a repository that did adopt mockspace, its hooks reach git
                 # through git-shook's dispatcher, so there the same path is the
@@ -294,7 +330,7 @@ if [ -f "$WS/homma.toml" ]; then
                 # directory nor the launcher pin reads it as git-shook's alone.
                 common="$(git -C "$match_path" rev-parse --path-format=absolute \
                     --git-common-dir 2>/dev/null)"
-                if [ "$hooks_path" != "$common/shook/hooks" ]; then
+                if [ "$(read_as_directory "$hooks_path" "$match_path")" != "$common/shook/hooks" ]; then
                     has_hooks_path=1
                 elif [ "$has_mock_dir" = "true" ] || [ "$has_pin" = "true" ]; then
                     has_hooks_path=1
