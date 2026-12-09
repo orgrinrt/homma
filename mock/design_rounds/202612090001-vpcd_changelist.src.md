@@ -1,0 +1,259 @@
+# source changelist
+
+Descends from the locked doc changelist of this round, which names its six topics and adds `## A start`
+to the root design, with the start's kinds in `homma-org` and the verb in `homma-engine`. The source is
+built in the eight parts that changelist gives, each landing green alone, each change below a test
+committed failing first and the code after it. An entry of a later part says so and is not built before
+its part. Where a sentence below names a test, the test fails when the sentence is broken.
+
+The topics of the round, each carried by the parts below: `what-a-start-does-before-this-round` (a record
+of the start this round replaces, changing no source), `the-design-sentences-this-round-may-not-break`
+(the sentences Part 1 and Part 2 keep: the keys `homma local set` writes and the order of the kinds'
+steps), `a-start-is-steps-declared-as-rows` (Parts 2, 3 and 4), `where-a-role-comes-from-at-a-start`
+(Parts 5 and 6), `the-repositories-a-seat-needs` (Parts 2 and 7) and `the-floor-under-a-start` (the edge
+of the start, held by Part 8 and writing no source).
+
+Five sentences fill silences of the locked text, each with a test in the part named:
+
+- Part 1: a `[start] binds` word that a set `[start] sources` does not list is refused where the table is
+  read, with one line naming the word.
+- Parts 2 and 7: in the rule of the two parts, a step clones where its `repositories` is not empty,
+  whether a clone stands or not; in a seat whose classes give a prompt field, the repositories no step
+  names are cloned after the second part.
+- Part 3: the first write of a start is a running mark added to the record as it stands; a start whose
+  source binds begins the record afresh once the config and the payload are read, whether or not it
+  finds a role; a start refused at the config or at the payload exits 1, as a refused bind does.
+- Part 4: a step's `after` is met by that step's pass held in the record of the binding; where the
+  record holds no pass of it, the step is named and not run, as a step waiting on a failed one.
+- Part 5: a prompt that names a role has its seat composed and its fields checked first; the key is
+  written and the session bound only where every field is there.
+
+## Part 1: the `[start]` table and `homma local set session.role`
+
+## CHANGE: the manifest FROM no `[start]` table TO a `[start]` table read with its other tables
+File: `mock/crates/homma-api/src/config/start.rs` (new), `mock/crates/homma-api/src/config/mod.rs`,
+`mock/crates/homma-api/src/lib.rs`, `mock/crates/homma-api/tests/start_table.rs` (new),
+`mock/crates/homma-core/src/config.rs`, `mock/crates/homma-core/tests/start_table.rs` (new)
+- `StartConfig` is the table, `deny_unknown_fields`, every key optional with no default value:
+  `source_field`, `prompt_field` and `role_field` (text), `sources` and `binds` (lists of text),
+  `host_version` and `file` (a program and its arguments, a list of text, never a line for a shell),
+  `ask_seconds` and `kept_lines` (numbers), and `attach` (text). A key unset reads as none, which is
+  how each later part tells its key is unset.
+- `Config` gains `start: StartConfig`, so the table is read where `[session]` and `[surface]` are, the
+  probe of keys the manifest reads includes its keys, and a key it does not know is refused naming it.
+  The table is the manifest's alone: a layer file carries no `[start]` and the layers' own read refuses
+  one as it refuses any table it does not take.
+- A `binds` word that a set `sources` does not list is refused at the read with one line naming the
+  word and no line break; with `sources` unset no `binds` word is refused.
+- `a_start_table_reads_every_key_the_design_names` (api): all ten keys read to their values.
+- `a_start_table_with_no_key_set_holds_none_of_them` (api): each key unset reads as none, and the
+  table equals the default of the type.
+- `a_start_table_refuses_a_key_it_does_not_know_naming_it` (api), with `rows` and a near miss among
+  the keys.
+- `a_binds_word_the_sources_do_not_list_is_refused_naming_the_word` (api), with the control that a
+  `binds` over an unset `sources` reads, and one over a `sources` that lists it reads.
+- `a_start_table_is_read_with_the_manifests_other_tables` (core): `Config::parse` of a manifest with
+  `[session]`, `[surface]` and `[start]` holds all three; the same manifest with a refused `binds` word
+  fails the parse naming the word.
+- `a_start_key_is_not_an_unread_entry_of_the_manifest` (core): a manifest with `[start]` names no
+  entry in the config's unread list.
+
+## CHANGE: `homma local set` FROM two writable key families TO those and `session.role`
+File: `mock/crates/homma-core/src/local.rs`, `mock/crates/homma-core/src/local_tests.rs`,
+`mock/crates/homma-engine/src/cmd/local_tests.rs`
+- `set` takes `session.role` and writes it as a string under `[session]`, and no other key of
+  `[session]`; a value that is no role name, by the one standard `RoleName` holds, is refused with the
+  file unchanged, since the file would otherwise stop loading as a layer.
+- `session_role_is_written_under_the_session_table` (core), keeping the comments around it.
+- `any_other_session_key_is_refused_naming_it` (core), over `cloud_var`, `role_var` and a name that is
+  none.
+- `a_session_role_that_is_no_role_name_is_refused_and_the_text_is_unchanged` (core).
+- `local_set_session_role_is_read_back_as_the_role_of_the_layer` (engine): after the write the layers'
+  read gives the role.
+
+## Part 2: homma-org, the kinds, the families, the check and the order
+
+## CHANGE: homma's layer of kinds FROM five kinds TO seven, and a class FROM four start-less fields TO eight
+File: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/rows.rs`,
+`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/tests/seats/schema.rs`,
+`mock/crates/homma-org/tests/seats/layer_kinds.rs`
+- `start_step` with `run` (a non-empty list of text, required), `after` (`start_step[]`), `when`
+  (list of text), `repositories` (`repository[]`), `prompt` (a flag) and `description` (required);
+  `repository` with `remote` (required), `directory` and `description` (required). The class gains
+  `steps` (`start_step[]`), `reads` and `pushes` (`repository[]`) and `prompt_fields` (list of text).
+- `StepRow` and `RepositoryRow` join `Rows`, and `ClassRow` its four fields; a `repository` with no
+  `directory` has the last segment of its remote without `.git`.
+- The load refuses an empty `run`, as it refuses a seat with no class.
+- `the_layer_declares_the_start_kinds_with_the_fields_the_design_gives`: each field's type and
+  `required` as the design lists them.
+- `a_higher_layer_retyping_a_start_field_is_refused_naming_the_layer`.
+- `a_step_and_a_repository_are_read_with_their_fields_and_the_default_directory`.
+- `a_step_with_an_empty_run_is_refused`.
+
+## CHANGE: the families FROM two sets and two keyed TO six, four sets with no denying side
+File: `mock/crates/homma-org/src/seats/families.rs`, `mock/crates/homma-org/src/seats/check.rs`,
+`mock/crates/homma-org/src/seats/composed.rs`, `mock/crates/homma-org/tests/composition_law.rs`
+- `Steps`, `Reads`, `Pushes` and `PromptFields` join the one list, each `denies: false`, with samples;
+  the generated test of the law runs over them with no edit of its own.
+- A composed seat gives its steps, the union of its classes' steps, in the plan's order; its reads, its
+  pushes, each a read as well, and its prompt fields.
+- `the_law_runs_over_every_family_of_the_list`: the list's families equal the families the test
+  covers, so a family left out fails.
+- `a_seat_s_start_gifts_are_the_union_of_its_classes_for_every_order`.
+- `a_repository_a_class_reads_and_another_pushes_to_is_pushed`.
+- `an_answer_of_a_set_family_does_not_compile` stays as it is, over the new sets.
+
+## CHANGE: the check FROM refusing references to three kinds TO refusing every start row it names
+File: `mock/crates/homma-org/src/seats/check.rs`, `mock/crates/homma-org/src/seats/steps.rs` (new),
+`mock/crates/homma-org/src/seats/mod.rs`, `mock/crates/homma-org/src/seats/load.rs`,
+`mock/crates/homma-engine/src/cmd/seat.rs` and every other caller of the check,
+`mock/crates/homma-org/tests/seats/start_check.rs` (new), `mock/crates/homma-org/tests/seats.rs`,
+`mock/crates/homma-org/tests/fixtures/start/*.toml` (new)
+- The check takes the words `[start] sources` lists, or that the key is unset, from its caller, and
+  refuses, one line each naming what it names: a `when` word the set does not list; any `when` word
+  where the key is unset; a cycle of `after` naming its steps; a seat holding a step whose `after`
+  names a step the seat does not run, naming both; a step's repository its seat neither reads nor
+  pushes to; two repositories in one directory; a directory that is no plain name, a separator, `.`
+  and `..` among them; and every reference of `after`, `steps`, `reads`, `pushes` and a step's
+  `repositories` to no row.
+- One test a refusal, each with its control, the row that passes, over `seat check`'s whole output:
+  `a_when_word_the_sources_do_not_list_is_refused`,
+  `any_when_word_is_refused_where_sources_is_unset`, `a_cycle_of_after_is_refused_naming_its_steps`,
+  `an_after_the_seat_does_not_run_is_refused_naming_both`,
+  `a_step_repository_the_seat_neither_reads_nor_pushes_to_is_refused`,
+  `two_repositories_of_one_directory_are_refused`, `a_directory_that_is_no_plain_name_is_refused`
+  (a separator, `.`, `..`, empty), and `every_start_reference_no_row_answers_is_refused_by_name`
+  over `after`, `steps`, `reads`, `pushes` and `repositories`.
+
+## CHANGE: the order of a seat's steps FROM none TO two parts, least id first
+File: `mock/crates/homma-org/src/seats/steps.rs`, `mock/crates/homma-org/src/seats/composed.rs`,
+`mock/crates/homma-org/tests/seats/start_order.rs` (new)
+- The plan is the steps that do not wait on the prompt, then those that do. A step waits where it is
+  marked `prompt`, where its `repositories` is not empty in a seat whose classes give a prompt field,
+  or where its `after` names a step that waits, directly or through another. Within a part the next
+  is the least id, compared as bytes, of the steps not yet placed whose every `after` is placed.
+- A step clones where its `repositories` is not empty, whether a clone stands or not, so the part a
+  step lies in is a function of the composed steps alone.
+- `the_plan_is_one_order_for_every_order_of_classes_and_rows`.
+- `b_c_and_a_after_c_plan_b_c_a`.
+- `the_prompt_marks_one_boundary_c_d_a_b`: `a` marked `prompt`, `b` after it, `c` and `d` waiting on
+  nothing.
+- `a_step_with_repositories_lies_in_the_second_part_in_a_seat_giving_a_prompt_field_and_in_the_first_in_one_giving_none`,
+  with the repository's clone present in one fixture and absent in the other, the part the same.
+- `a_step_after_a_step_that_waits_waits_through_another`.
+
+## Part 3: the engine's fixed part
+
+## CHANGE: `homma start` FROM no verb TO the verb with its payload, source, bind, surface and record
+File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
+`mock/crates/homma-engine/src/cmd/start.rs` (new), `mock/crates/homma-engine/src/cmd/start/payload.rs`,
+`.../source.rs`, `.../bind.rs`, `.../record.rs`, `.../miss.rs` (new), `mock/crates/homma-engine/tests/start_source.rs`,
+`.../start_record.rs`, `.../start_host_version.rs`, `.../start_file.rs` (new)
+- The payload read on input as one JSON object; `source_field` names the source; a start by hand with
+  its input a terminal or empty has none; `sources` unset takes any source and `binds` unset binds at
+  every source. A payload that is no object or lacks the field refuses the verb with one line naming
+  the field; a source `sources` does not list refuses the start naming the word.
+- The five things of homma's own part in their order. The first write of a start is the running mark,
+  added to the record as it stands; once the config and the payload are read, a start whose source
+  binds begins the record afresh, whether or not a role is found; a start whose source does not bind
+  keeps the binding and adds its source. A refusal at the config, at the payload or at the bind is
+  written into the record before the exit, and exits 1.
+- The surface's three verbs for the bound seat, `unlisted` handed the first line of `host_version`'s
+  program or none with one line saying so; each reported miss handed once by its id to `file`'s program,
+  the ids in a file of their own beside the record, never reset.
+- The tests named by the design's bullets: the source from the payload, the start by hand, a source
+  outside `binds`, `binds` unset, `when`, a payload that is no object or lacks the field, a source
+  `sources` does not list, that key unset; a config layer that does not read, a refused payload and a
+  refused bind each written into the record, run no step and leave `held` at 2 (held is Part 4's, so
+  these assert the record's contents until then); the record across a later start that keeps the
+  binding, after a failure and after an accepted prompt (the record written as Part 5 will write it),
+  and begun afresh by a start that binds; `host_version` handed to `unlisted`, and unset; `file` once
+  by id over two starts, and unset; and `a_refused_config_or_payload_exits_one`.
+
+## Part 4: the runner
+
+## CHANGE: a start FROM no steps TO the first part run in its own process, with `plan`, `wait`, `show` and `held`
+File: `mock/crates/homma-engine/src/cmd/start/plan.rs`, `.../run.rs`, `.../wait.rs`, `.../show.rs`,
+`.../held.rs` (new), `mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/tests/start_plan.rs`, `.../start_run.rs`, `.../start_held.rs`,
+`.../start_wait.rs` (new)
+- `plan [<seat or role>]` prints the order a seat's start runs where every step passes, one id a line,
+  writing nothing; with no name it plans the bound seat. The record of a start names its steps in the
+  plan's order.
+- A step is a program, its first item looked up on the session's path or run as an absolute path or a
+  path from the content repository's root, from that root with the session's environment, never a line
+  for a shell. It passes on exit 0 printing nothing, fails on any other exit with its last `kept_lines`
+  lines kept and printed, every line where unset; steps waiting on a failed one, directly or through
+  another, are named once and not run, the rest run; exit 2 stops the start. A step's `after` is met by
+  that step's pass held in the record of the binding, and where the record holds no pass of it the step
+  is named and not run as a step waiting on a failed one.
+- The start returns while the steps run in a process of their own with one line saying how to wait;
+  `wait` exits 0, 1, 2 or 3; `show` prints the record; `held` reads the record alone, silent exit 0 or
+  one line and exit 2, the second part held for a prompt no source yet accepts, which the tests reach by a
+  record written as Part 5 writes it.
+- The tests of the design's bullets for the plan, `run`, running, `held` and the two roles of one
+  fixture, and `an_after_with_no_pass_in_the_record_is_named_and_not_run`.
+
+## Part 5: the prompt
+
+## CHANGE: a prompt FROM unread TO the verb `homma start prompt`, `--text` and `field`
+File: `mock/crates/homma-engine/src/cmd/start/prompt.rs`, `.../field.rs`, `.../role.rs` (new),
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/tests/start_prompt.rs`, `.../start_role.rs`, `.../start_prompt_bind.rs` (new)
+- Read at the payload's field or, with `--text`, as the text itself; a field is a line opening with
+  `<name>:`, two lines of one name refused naming it; the role at `role_field`, and each field the
+  bound seat's classes give, every one required, exit 2 naming each missing; a refused prompt leaves
+  the next to be read the same way; a prompt after an accepted one, or after one that let an unbound
+  session through, exits 0 at once printing nothing; a role no row answers exits 2 naming the roles;
+  a bind refused at a prompt refuses it with the bind's lines.
+- A prompt that names a role has its seat composed and its fields checked first; the key is written and
+  the session bound only where every field is there, so a prompt lacking a field leaves no key.
+- The role defined locally where the clone has its file, bound as the option where it has none, with one
+  line saying how it is kept; a prompt naming another role than one bound from the option, the variable or
+  the key, or than the key a prompt wrote, said in one line and not taken.
+- A prompt that binds an unbound session writes and checks the surface, refuses on a stopping miss, and
+  starts the seat's steps; one accepted for a bound session starts the steps marked `prompt`; the second
+  part of the plan after either; `field <name>` prints one and exits 1 for one not carried.
+- The tests of the design's bullets for the prompt, the bind at a prompt, the unbound session with no role,
+  and every combination of the key, the variable, the option, a prompt's field and a terminal's answer,
+  the terminal's part held to Part 6.
+
+## Part 6: asking at a terminal
+
+## CHANGE: a start FROM never asking TO asking where its input is a terminal and `ask_seconds` is set
+File: `mock/crates/homma-engine/src/cmd/start/ask.rs` (new), `mock/crates/homma-engine/src/cmd/start/role.rs`,
+`mock/crates/homma-engine/tests/start_ask.rs` (new)
+- Under a pseudo-terminal a test makes, with `ask_seconds` set, the roles are listed before the read, the
+  answer is bound as a prompt's role is, and an empty line, the end of input, a line no row answers and no
+  line within the limit each end the ask as no role; with the key unset, or the input from nothing or a pipe,
+  it never asks and never reads its input.
+
+## Part 7: the repositories
+
+## CHANGE: a start FROM cloning nothing TO cloning each repository a step names
+File: `mock/crates/homma-engine/src/cmd/start/repos.rs` (new), `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/tests/start_repos.rs` (new)
+- Each repository a step's `repositories` names has a clone at its directory under the content
+  repository's root with `origin` the row's remote, made through homma's reader of git on the remote's
+  default branch with its whole history; a directory of another remote and a failed clone each print the
+  repository's line with its access and `attach`, and leave the steps that need it, and those after them
+  by an edge, unrun. A repository no step names is cloned after the steps that need none have run, and in
+  a seat whose classes give a prompt field after the second part. The two closing lines held against the
+  tree, each once.
+- The tests of the design's bullet: the default branch and history, the directory under the root, the
+  repository no step names cloned last in each kind of seat, the access in the line, the pushed over the
+  read, and the two lines against the tree.
+
+## Part 8: the untouched tree
+
+## CHANGE: the whole start FROM unproven TO held to leave the tree as it found it
+File: `mock/crates/homma-engine/tests/start_untouched.rs` (new)
+- Over a fixture whose clone has no file of its own and whose ignore file names none, the prompt and the
+  terminal cases among them: after the start `git status --porcelain`, the index, every ignore file and
+  the head of every clone equal what they were, the records lie under the common git directory, the clone's
+  own file was not made and no commit exists.
+
+## Checks
+`cargo mock test` for the crates of the part, `cargo mock --lint-only --commit`, `cargo mock`, with what
+it regenerates committed, and `cargo check` in `mock/`. The test history the runs write is committed with
+the work. A test that changes its process's state runs through `own_process` of `homma-fixture`.
