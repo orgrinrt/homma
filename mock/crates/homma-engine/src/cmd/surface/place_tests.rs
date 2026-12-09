@@ -15,7 +15,15 @@ use std::time::{Duration, Instant};
 use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, Denied};
 use homma_org::seats::{self, Content};
-use homma_org::surface_keys::{Guarded, Layout, PlaceGiven, RecordedList, WrittenBy, layout};
+use homma_org::surface_keys::{
+    Guarded,
+    Layout,
+    PlaceGiven,
+    RecordedCalls,
+    RecordedList,
+    WrittenBy,
+    layout,
+};
 use serde_json::{Value, json};
 
 use super::place::Writer;
@@ -76,6 +84,9 @@ pub(super) fn owned(laid: &Layout, place: Reachable, lists: &[RecordedList]) -> 
     laid.given(
         place,
         Guarded::shipped().lists(lists).unwrap(),
+        Guarded::shipped()
+            .permissions(lists, &RecordedCalls::default())
+            .unwrap(),
         Vec::new(),
         by,
     )

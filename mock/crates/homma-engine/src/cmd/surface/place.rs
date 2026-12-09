@@ -123,6 +123,9 @@ impl Place {
         for list in set.lists() {
             set_at(&mut new, list.key().path().as_slice(), list.items().clone());
         }
+        for side in set.permissions() {
+            set_at(&mut new, &side.key().path(), side.items().clone());
+        }
         if let Some(given) = set.hooks() {
             let none = BTreeSet::new();
             register(

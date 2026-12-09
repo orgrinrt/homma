@@ -25,6 +25,7 @@ use homma_org::surface_keys::{
     KeyRow,
     Layout,
     ListGiven,
+    PermissionGiven,
     PlaceGiven,
     Said,
     Shown,
@@ -83,6 +84,8 @@ pub(crate) struct Given {
     /// The guarded keys of the seat's lists, each passed by the guard again
     /// as the record was read.
     lists:             Vec<ListGiven>,
+    /// The two sides of the permission lines, passed by the guard as the record was read.
+    permissions:       Vec<PermissionGiven>,
     pub(crate) hooks:  Vec<Writable<UserHook>>,
     pub(crate) root:   PathBuf,
 }
@@ -123,11 +126,19 @@ impl Given {
                 return Ok(None);
             },
         };
+        let permissions = match guarded.permissions(record.lists(), record.calls()) {
+            Ok(p) => p,
+            Err(refused) => {
+                out.line(refused);
+                return Ok(None);
+            },
+        };
         Ok(Some(Self {
             rows,
             record,
             laid,
             lists,
+            permissions,
             hooks,
             root,
         }))
@@ -137,8 +148,13 @@ impl Given {
     /// clone and this seat in the home's record.
     pub(crate) fn owned(&self, place: Reachable) -> PlaceGiven {
         let by = written_by(&self.record, self.root.display().to_string());
-        self.laid
-            .given(place, self.lists.clone(), self.hooks.clone(), by)
+        self.laid.given(
+            place,
+            self.lists.clone(),
+            self.permissions.clone(),
+            self.hooks.clone(),
+            by,
+        )
     }
 }
 

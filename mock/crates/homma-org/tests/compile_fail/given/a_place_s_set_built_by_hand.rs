@@ -6,12 +6,13 @@ use homma_org::surface_keys::PlaceGiven;
 
 fn main() {
     let _by_hand = PlaceGiven {
-        laid:     Vec::new(),
-        lists:    Vec::new(),
-        hooks:    None,
-        wrappers: None,
-        whole:    true,
-        by:       None,
-        kept:     Vec::new(),
+        laid:        Vec::new(),
+        lists:       Vec::new(),
+        permissions: Vec::new(),
+        hooks:       None,
+        wrappers:    None,
+        whole:       true,
+        by:          None,
+        kept:        Vec::new(),
     };
 }

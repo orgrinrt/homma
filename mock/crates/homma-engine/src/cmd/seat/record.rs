@@ -12,7 +12,7 @@ use homma_api::session::RoleName;
 use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
 use homma_core::Config;
 use homma_org::seats::{ComposedSeat, Rows};
-use homma_org::surface_keys::{KeyRowForm, RecordedList, SurfaceValue};
+use homma_org::surface_keys::{KeyRowForm, RecordedCalls, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
@@ -107,6 +107,9 @@ pub(crate) struct RecordedSeat {
     values: BTreeMap<String, RecordedValue>,
     #[serde(default)]
     lists: Vec<RecordedList>,
+    /// The calls the seat is given, the lines of its tool rows allowed and the lines of its denials
+    /// denied. Read with no default, as the hook rows are.
+    calls: RecordedCalls,
     /// The steps of the plan, in the plan's order. Read with no default, as the hook rows are.
     pub(crate) plan: Vec<RecordedStep>,
     /// The repositories the seat reads, a pushed one among them.
@@ -230,6 +233,12 @@ impl Recorded {
     /// handed to the guard again where it is read back.
     pub(crate) fn lists(&self) -> &[RecordedList] {
         &self.composed.lists
+    }
+
+    /// The calls the seat is given as the record holds them, whose lines the permission lines are
+    /// written from.
+    pub(crate) const fn calls(&self) -> &RecordedCalls {
+        &self.composed.calls
     }
 }
 

@@ -252,6 +252,14 @@ fn guarded_drift(
             Some(_) => {},
         }
     }
+    for side in owned.permissions() {
+        let path = side.key().path();
+        match value_at(held, &path) {
+            None => drift(&path, Word::Missing),
+            Some(now) if !same_set(now, side.items()) => drift(&path, Word::Differs),
+            Some(_) => {},
+        }
+    }
     if let Some(given) = owned.hooks() {
         let hooks_at = ["hooks".to_string()];
         if given

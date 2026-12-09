@@ -24,7 +24,7 @@ mod value;
 mod vendor;
 
 pub use committed::{Blessing, ListLine, UserRegistration, surface_of};
-pub use given::{ListGiven, ListKey, PlaceGiven, RecordedList};
+pub use given::{ListGiven, ListKey, PermissionGiven, PlaceGiven, RecordedCalls, RecordedList};
 pub(crate) use guard::PERMISSIONS;
 pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};

@@ -16,7 +16,7 @@ use homma_api::AddedEntry;
 use homma_api::surface_keys::Form;
 use serde::Deserialize;
 
-use super::route::{List, Route, Row};
+use super::route::{List, Permission, Route, Row, Side};
 use super::{KeyLevels, KeyRow, ListKey, Mark, Registered, Said, Shown, Writable};
 use crate::seats::Rows;
 
@@ -168,8 +168,17 @@ impl Guarded {
     /// where it lies under a setting entry, and none where it lies under
     /// none.
     pub(super) fn pass_list(&self, key: ListKey) -> Option<Writable<List>> {
-        self.covers_setting(key.as_slice())
-            .then(|| Writable::passed(key, Answered(())))
+        // A permission line has a route of its own, so no list's key lies under `permissions`.
+        let own = key.as_slice().first().map(String::as_str) == Some(PERMISSIONS);
+        (!own && self.covers_setting(key.as_slice())).then(|| Writable::passed(key, Answered(())))
+    }
+
+    /// A side of the permission lines as a key of its route the writer takes,
+    /// where `permissions` lies under a setting entry, and none where it lies
+    /// under none.
+    pub(super) fn pass_permission(&self, side: Side) -> Option<Writable<Permission>> {
+        self.covers_setting(&[PERMISSIONS.to_string(), side.level().to_string()])
+            .then(|| Writable::passed(side, Answered(())))
     }
 
     /// A registration as a key of its route `R`, a user hook registration's

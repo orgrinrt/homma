@@ -281,6 +281,21 @@ fn sources() -> Vec<Source> {
     for row in rows.iter().flat_map(|t| of(t, "surface_value")) {
         out.extend(value(&row, &keys[row["key"].as_str().unwrap()]));
     }
+    // A denial's lines are the deny lines under `permissions`.
+    for row in rows.iter().flat_map(|t| of(t, "denial")) {
+        for line in row
+            .get("lines")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(toml::Value::as_str)
+        {
+            out.push((
+                vec!["permissions".to_string(), "deny".to_string()],
+                line.into(),
+            ));
+        }
+    }
     for (_, text) in PRESENT.iter().filter(|(rel, _)| rel.starts_with("lists/")) {
         leaves(
             &mut Vec::new(),

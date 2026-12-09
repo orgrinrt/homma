@@ -15,7 +15,7 @@ use support::surface::{over, present};
 
 /// The fields of the composed seat a record of an earlier form lacks: the record's own rule is to
 /// refuse such a record, never to read a missing field as none.
-const FIELDS: [&str; 5] = ["plan", "reads", "pushes", "prompt_fields", "repository_rows"];
+const FIELDS: [&str; 6] = ["plan", "reads", "pushes", "prompt_fields", "repository_rows", "calls"];
 
 #[test]
 fn a_record_lacking_a_field_of_the_composed_seat_is_refused_as_one_of_an_earlier_build() {
