@@ -464,6 +464,12 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     let cfg = load_config(&cli)?;
                     tools::listing::run(&cfg, &config_path(&cli), cli.output)
                 },
+                Some(ToolsOp::Uncovered {}) => {
+                    let cfg = load_config(&cli)?;
+                    let manifest = config_path(&cli);
+                    let ws = org::load(&manifest)?;
+                    tools::uncovered::run(&cfg, &manifest, &ws)
+                },
                 Some(ToolsOp::Run {
                     name,
                     words,

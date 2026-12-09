@@ -394,16 +394,32 @@ pub(crate) fn role_ids(cfg: &Config, manifest: &Path) -> Result<Option<Vec<Strin
 /// naming classes, or those named, and write nothing. One line a refusal and
 /// exit 1, or nothing and exit 0.
 pub fn check(cfg: &Config, manifest: &Path, ws: &Workspace, names: &[String]) -> Result<Outcome> {
+    Ok(match composed(cfg, manifest, ws, names)? {
+        Ok(_) => Outcome::Ok,
+        Err(lines) => say(&lines),
+    })
+}
+
+/// The seats and roles `check` composes, or those `names`, with the rows they were composed from;
+/// otherwise every line refusing the rows, the tool rows or the composing.
+pub(crate) fn composed(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    names: &[String],
+) -> Result<Result<(Rows, Vec<ComposedSeat>), Vec<String>>> {
     let src = source(cfg, manifest)?;
     let rows = match seats::load(&src.content) {
         Ok(rows) => rows,
-        Err(refused) => return Ok(say(&refused)),
+        Err(refused) => return Ok(Err(refused.iter().map(ToString::to_string).collect())),
     };
     let mut lines = tool_rows(manifest, &rows, true);
-    if let Err(refused) = seats::check(&rows, ws, names) {
-        lines.extend(refused.iter().map(ToString::to_string));
+    match seats::check(&rows, ws, names) {
+        Ok(seats) if lines.is_empty() => return Ok(Ok((rows, seats))),
+        Ok(_) => {},
+        Err(refused) => lines.extend(refused.iter().map(ToString::to_string)),
     }
-    if lines.is_empty() { Ok(Outcome::Ok) } else { Ok(say(&lines)) }
+    Ok(Err(lines))
 }
 
 /// The lines refusing the tool rows that name no command that runs, the workspace's tools read from

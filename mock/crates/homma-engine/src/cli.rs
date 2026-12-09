@@ -491,6 +491,9 @@ pub enum ToolsOp {
     /// The tool rows of the content repository: id, verb, reach, command, what each stands in for and
     /// the lines a seat is given for it.
     Rows {},
+    /// Every command a rule names that no tool row and no line of any seat covers: one line a
+    /// command, the rule's name and the command; non-zero while there is any.
+    Uncovered {},
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.
