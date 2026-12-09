@@ -89,6 +89,7 @@ pub fn check(
     let wanted = |id: &str| only.is_empty() || only.iter().any(|o| o == id);
     let mut refused = classes(rows);
     refused.extend(steps::rows_refusals(rows));
+    refused.extend(super::calls::rows_refusals(rows));
     for name in only {
         if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
             let line = Shown::line().said(Said::NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN);

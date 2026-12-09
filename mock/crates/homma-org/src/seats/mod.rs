@@ -12,6 +12,7 @@
 //! where it has one, its answers. A class is what is given, and a sub-agent
 //! type. A role is what a session is started with, and names a seat or classes.
 
+mod calls;
 mod check;
 mod clash;
 mod compose;
@@ -46,5 +47,16 @@ pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
 pub use refused::fault_in;
-pub use rows::{ClassList, ClassRow, RepositoryRow, RoleRow, RoleTarget, Rows, SeatRow, StepRow};
+pub use rows::{
+    ClassList,
+    ClassRow,
+    DenialRow,
+    RepositoryRow,
+    RoleRow,
+    RoleTarget,
+    Rows,
+    SeatRow,
+    StepRow,
+    ToolRow,
+};
 pub use steps::{Access, PlannedStep};

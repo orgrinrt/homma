@@ -94,6 +94,10 @@ pub struct ClassRow {
     pub pushes:        Vec<String>,
     /// The fields a start prompt of such a seat must carry.
     pub prompt_fields: Vec<String>,
+    /// The verbs it offers, ids of `tool` rows.
+    pub tools:         Vec<String>,
+    /// The denials it gives, ids of `denial` rows.
+    pub denies:        Vec<String>,
     /// What it gives.
     pub description:   String,
     /// The file the row was read from.
@@ -138,6 +142,45 @@ pub struct RepositoryRow {
     pub file:        String,
 }
 
+/// A `tool` row: one verb of homma.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolRow {
+    /// The row's id.
+    pub id:          String,
+    /// The words after `homma` that run it, as written.
+    pub verb:        Vec<String>,
+    /// `host` or `workspace`, as written; the check says whether it is one.
+    pub reach:       String,
+    /// The host's tools or programs it stands in for.
+    pub stands_for:  Vec<String>,
+    /// What it is.
+    pub description: String,
+    /// The file the row was read from.
+    pub file:        String,
+}
+
+/// A `denial` row: one deny line with why it is there. A field that is
+/// absent is `None`, so the check tells an empty list from none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DenialRow {
+    /// The row's id.
+    pub id:      String,
+    /// A host tool denied whole.
+    pub tool:    Option<String>,
+    /// The leading words of a shell command.
+    pub words:   Option<Vec<String>>,
+    /// Option words that make a call denied after the leading words.
+    pub options: Vec<String>,
+    /// Deny lines kept exactly as written.
+    pub lines:   Option<Vec<String>>,
+    /// Why the call is denied.
+    pub reason:  String,
+    /// The form that is allowed in its place.
+    pub instead: String,
+    /// The file the row was read from.
+    pub file:    String,
+}
+
 /// A `role` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoleRow {
@@ -166,6 +209,8 @@ pub struct Rows {
     pub(crate) lists:        BTreeMap<String, crate::surface_keys::GuardedList>,
     pub(crate) steps:        BTreeMap<String, StepRow>,
     pub(crate) repositories: BTreeMap<String, RepositoryRow>,
+    pub(crate) tools:        BTreeMap<String, ToolRow>,
+    pub(crate) denials:      BTreeMap<String, DenialRow>,
     /// The words `[start] sources` lists, or none where the key is unset.
     pub(crate) sources:      Option<Vec<String>>,
 }
@@ -228,6 +273,16 @@ impl Rows {
     /// The repositories, by id.
     pub const fn repositories(&self) -> &BTreeMap<String, RepositoryRow> {
         &self.repositories
+    }
+
+    /// The tool rows, by id.
+    pub const fn tools(&self) -> &BTreeMap<String, ToolRow> {
+        &self.tools
+    }
+
+    /// The denial rows, by id.
+    pub const fn denials(&self) -> &BTreeMap<String, DenialRow> {
+        &self.denials
     }
 
     /// The words `[start] sources` lists, or none where the key is unset.

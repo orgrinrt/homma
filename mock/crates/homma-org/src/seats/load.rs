@@ -15,12 +15,14 @@ use super::fields::is_homma_kind;
 use super::rows::{
     ClassList,
     ClassRow,
+    DenialRow,
     RepositoryRow,
     RoleRow,
     RoleTarget,
     Rows,
     SeatRow,
     StepRow,
+    ToolRow,
 };
 use crate::surface_keys::read::{self, Fields};
 use crate::surface_keys::{GuardedList, ListShape, RowId, RowPlace};
@@ -82,6 +84,8 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     reads: list(&row, "reads").unwrap_or_default(),
                     pushes: list(&row, "pushes").unwrap_or_default(),
                     prompt_fields: list(&row, "prompt_fields").unwrap_or_default(),
+                    tools: list(&row, "tools").unwrap_or_default(),
+                    denies: list(&row, "denies").unwrap_or_default(),
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
@@ -115,6 +119,28 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     remote,
                     directory,
                     description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "tool" => {
+                rows.tools.insert(id.clone(), ToolRow {
+                    id,
+                    verb: list(&row, "verb").unwrap_or_default(),
+                    reach: text(&row, "reach").unwrap_or_default(),
+                    stands_for: list(&row, "stands_for").unwrap_or_default(),
+                    description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "denial" => {
+                rows.denials.insert(id.clone(), DenialRow {
+                    id,
+                    tool: text(&row, "tool"),
+                    words: list(&row, "words"),
+                    options: list(&row, "options").unwrap_or_default(),
+                    lines: list(&row, "lines"),
+                    reason: text(&row, "reason").unwrap_or_default(),
+                    instead: text(&row, "instead").unwrap_or_default(),
                     file,
                 });
             },

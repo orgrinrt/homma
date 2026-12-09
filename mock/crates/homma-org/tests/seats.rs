@@ -22,6 +22,8 @@ mod layer_kinds;
 mod overlay;
 #[path = "seats/schema.rs"]
 mod schema;
+#[path = "seats/tools.rs"]
+mod tools;
 
 /// Write `text` at `rel` under `root`, making its directories.
 fn put(root: &Path, rel: &str, text: &str) {
@@ -81,6 +83,7 @@ fn homma_s_layer_declares_the_seat_the_class_and_the_role_with_the_fields_its_co
     ]);
     assert_eq!(fields("seat_class"), [
         "agent",
+        "denies",
         "description",
         "dispatches",
         "lists",
@@ -88,6 +91,7 @@ fn homma_s_layer_declares_the_seat_the_class_and_the_role_with_the_fields_its_co
         "pushes",
         "reads",
         "steps",
+        "tools",
         "values"
     ]);
     assert_eq!(fields("role"), ["classes", "description", "seat"]);
@@ -288,8 +292,8 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_and_the_field_a
         .collect();
     assert_eq!(
         refs.len(),
-        10,
-        "every reference field of the three kinds: {refs:?}"
+        12,
+        "every reference field of homma's kinds: {refs:?}"
     );
     for (kind, field, ty, _) in refs {
         let list = ty.ends_with("[]");
@@ -313,10 +317,15 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_and_the_field_a
             "surface_value" => "effort_high",
             "start_step" => "warm",
             "repository" => "stash",
+            "tool" => "search",
+            "denial" => "no_restore",
             _ => "reviewer",
         };
         let rows_there = "[[start_step]]\nid = \"warm\"\ndescription = \"d\"\nrun = [\"true\"]\n\n\
-                          [[repository]]\nid = \"stash\"\ndescription = \"d\"\nremote = \"x/y\"\n\n";
+                          [[repository]]\nid = \"stash\"\ndescription = \"d\"\nremote = \"x/y\"\n\n\
+                          [[tool]]\nid = \"search\"\ndescription = \"d\"\nverb = [\"search\"]\nreach \
+                          = \"host\"\n\n[[denial]]\nid = \"no_restore\"\nreason = \"r\"\ninstead = \
+                          \"i\"\ntool = \"Bash\"\n\n";
         let kept = refusals_with(&format!(
             "{rows_there}{}",
             probe(&kind, &field, list, target)

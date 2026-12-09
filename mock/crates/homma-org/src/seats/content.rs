@@ -22,7 +22,7 @@ use super::check::Refusal;
 use crate::surface_keys::Guarded;
 
 /// homma's one declaration layer: `seat`, `seat_class`, `role`, `surface_key`,
-/// `surface_value`, `start_step` and `repository`.
+/// `surface_value`, `start_step`, `repository`, `tool` and `denial`.
 pub const KINDS: &str = include_str!("../../data/kinds.toml");
 
 /// The directory the registry reads rows under, as git names a path in it:
