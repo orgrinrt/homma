@@ -28,6 +28,7 @@ mod plan;
 mod program;
 mod prompt;
 mod record;
+mod repos;
 mod role;
 mod run;
 mod show;
@@ -221,9 +222,13 @@ fn steps(
             ids.push(step.id.clone());
         }
     }
-    rec.running = !ids.is_empty();
+    // The process of the steps is also owed where the seat needs repositories to be had: what no
+    // step names is cloned after the steps, and in a seat that asks a prompt for a field only once
+    // a prompt is accepted.
+    let owed = !seat.reads.is_empty() && (seat.prompt_fields.is_empty() || rec.accepted);
+    rec.running = !ids.is_empty() || owed;
     rec.write(path)?;
-    if !ids.is_empty() {
+    if rec.running {
         spawn(manifest, &ids)?;
         println!("the steps of the start run: wait for them with `homma start wait`");
     }

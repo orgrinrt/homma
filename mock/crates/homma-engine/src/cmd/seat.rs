@@ -11,7 +11,7 @@
 //! session's record. Every verb that answers for a session after its start
 //! answers from that record.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -365,6 +365,14 @@ pub(crate) fn composing(
         ])));
     }
     Ok(of_role(&rows, ws, role).map_err(Composing::Refused))
+}
+
+/// The `repository` rows as they now are, none where the rows do not load.
+pub(crate) fn repositories(
+    cfg: &Config,
+    manifest: &Path,
+) -> Option<BTreeMap<String, seats::RepositoryRow>> {
+    rows_now(cfg, manifest).map(|rows| rows.repositories().clone())
 }
 
 /// The ids of the role rows at the head, none where the layers or the rows do not read.

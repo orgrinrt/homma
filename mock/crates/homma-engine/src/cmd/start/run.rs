@@ -9,6 +9,7 @@
 //! the start on exit 2, and fails on any other exit with its last lines kept in the record. A step
 //! that waits on one that holds no pass in the record is named and not run.
 
+use std::collections::BTreeSet;
 use std::io::{Read, Seek};
 use std::path::Path;
 use std::process::Stdio;
@@ -19,6 +20,7 @@ use homma_core::Config;
 
 use super::program;
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
+use super::repos::Needs;
 use crate::cmd::{Outcome, seat};
 
 /// What came of running a program: how it ended, and the lines it wrote.
@@ -87,25 +89,57 @@ fn unmet(rec: &Record, id: &str, after: &[String]) -> Option<String> {
     ))
 }
 
-/// The steps `ids`, in the order given, run and written into the record as they go.
+/// The steps `ids`, in the order given, run and written into the record as they go; and, once no
+/// step waits on a prompt any more, the repositories no step names are had and the two closing
+/// lines written.
 ///
 /// # Errors
 /// The record, or a file of the run, cannot be read or written.
-pub fn run(cfg: &Config, ids: &[String]) -> Result<Outcome> {
+pub fn run(cfg: &Config, manifest: &Path, ids: &[String]) -> Result<Outcome> {
     let root = &cfg.workspace.path;
     let path = record::path(root)?;
-    let plan = seat::bound_record(root)?
-        .map(|b| b.composed.plan)
+    let bound = seat::bound_record(root)?;
+    let plan = bound
+        .as_ref()
+        .map(|b| b.composed.plan.clone())
         .unwrap_or_default();
+    let (reads, pushes, asks) = bound.as_ref().map_or_else(
+        || (Vec::new(), Vec::new(), false),
+        |b| {
+            (
+                b.composed.reads.clone(),
+                b.composed.pushes.clone(),
+                !b.composed.prompt_fields.is_empty(),
+            )
+        },
+    );
+    let mut needs = Needs::of(cfg, manifest, &reads, &pushes);
+    let named: BTreeSet<String> = plan
+        .iter()
+        .flat_map(|s| s.repositories.iter().cloned())
+        .collect();
     let mut stopped_at: Option<String> = None;
     let mut ids = ids.to_vec();
     loop {
         for id in &ids {
-            run_one(cfg, &path, &plan, id, &mut stopped_at)?;
+            run_one(cfg, &path, &plan, id, &mut stopped_at, &mut needs)?;
         }
         // A prompt accepted while the steps ran releases the second part to this process, the
-        // one that runs them, so no two processes run steps at once; where none was, the record
-        // says the steps no longer run.
+        // one that runs them, so no two processes run steps at once.
+        let next = Record::update(&path, Record::release)?;
+        if !next.is_empty() {
+            ids = next;
+            continue;
+        }
+        // The steps are over where none waits on a prompt, and in a seat that asks for a field
+        // where one has been accepted: what no step names is had last, and the lines closing the
+        // start are written. A start that stopped has no more to run.
+        let rec = Record::read(&path)?.unwrap_or_default();
+        let stopped = rec.stopped.is_some();
+        if stopped || (!rec.waits() && (!asks || rec.accepted)) {
+            finish(&path, &mut needs, &named, stopped)?;
+        }
+        // Where none was released meanwhile, the record says the steps no longer run.
         ids = Record::update(&path, |rec| {
             let next = rec.release();
             rec.running = !next.is_empty();
@@ -117,6 +151,19 @@ pub fn run(cfg: &Config, ids: &[String]) -> Result<Outcome> {
     }
 }
 
+/// The repositories no step names had, unless the start stopped, and the closing lines, written
+/// into the record. A repository that could not be had is written there with its line.
+fn finish(path: &Path, needs: &mut Needs, named: &BTreeSet<String>, stopped: bool) -> Result<()> {
+    let lacking = if stopped { Vec::new() } else { needs.rest(named) };
+    let closing = needs.closing();
+    Record::update(path, |rec| {
+        for (id, line) in lacking {
+            rec.uncloned_add(&id, line);
+        }
+        rec.closing = closing;
+    })
+}
+
 /// The step `id` of `plan` run, or named and not run, and what came of it written into the record.
 fn run_one(
     cfg: &Config,
@@ -124,6 +171,7 @@ fn run_one(
     plan: &[seat::RecordedStep],
     id: &String,
     stopped_at: &mut Option<String>,
+    needs: &mut Needs,
 ) -> Result<()> {
     let root = &cfg.workspace.path;
     let Some(step) = plan.iter().find(|p| &p.id == id) else {
@@ -144,6 +192,29 @@ fn run_one(
         return Record::update(path, |rec| {
             rec.settle(Step {
                 kept: vec![line],
+                ..Step::of(id, Became::NotRun)
+            });
+        });
+    }
+    // The repositories the step names have a clone before it runs; each one that cannot be had
+    // is one line for the repository, and the step is not run.
+    let lacking: Vec<(String, String)> = step
+        .repositories
+        .iter()
+        .filter_map(|r| needs.have(r).err().map(|line| (r.clone(), line)))
+        .collect();
+    if !lacking.is_empty() {
+        let ids: Vec<&str> = lacking.iter().map(|(r, _)| r.as_str()).collect();
+        let kept = format!(
+            "the step `{id}` is not run: the repositories it needs have no clone: {}",
+            ids.join(", ")
+        );
+        return Record::update(path, |rec| {
+            for (repo, line) in lacking {
+                rec.uncloned_add(&repo, line);
+            }
+            rec.settle(Step {
+                kept: vec![kept],
                 ..Step::of(id, Became::NotRun)
             });
         });

@@ -54,6 +54,13 @@ pub fn wait(cfg: &Config) -> Result<Outcome> {
             _ => {},
         }
     }
+    // The repositories that could not be had, one line each, and the closing lines of the start.
+    for uncloned in &record.uncloned {
+        println!("{}", uncloned.line);
+    }
+    for line in &record.closing {
+        println!("{line}");
+    }
     // A step that failed or was not run has been said by its lines above.
     if !matches!(state, State::Failed(..)) {
         if let Some(line) = held::line(Some(&record)) {

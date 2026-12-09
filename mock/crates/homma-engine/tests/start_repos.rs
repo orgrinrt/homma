@@ -352,6 +352,37 @@ fn in_a_seat_giving_a_prompt_field_a_repository_no_step_names_is_cloned_after_th
 }
 
 #[test]
+fn in_a_seat_giving_no_prompt_field_a_repository_no_step_names_waits_for_a_step_marked_prompt() {
+    let extra = remote("extra", 1);
+    let s1 = sees("s1", "extra", "");
+    let s2 = sees("s2", "extra", "prompt = true");
+    let d = fixture(
+        &prompting(),
+        &format!(
+            "{}{}",
+            repository("extra", &extra.path, None),
+            rows(&[&s1, &s2])
+        ),
+        &[(
+            "launching",
+            &format!("steps = [{}]\nreads = [\"extra\"]", list(&[&s1, &s2])),
+        )],
+    );
+    let (_, waited) = go(d.path());
+    assert_eq!(waited.status.code(), Some(3), "{}", said(&waited));
+    assert_eq!(ran(d.path()), ["s1:extra-absent"]);
+    assert!(
+        !d.path().join("extra").exists(),
+        "the step marked prompt has not run yet"
+    );
+    assert_eq!(prompt(d.path(), "any words").status.code(), Some(0));
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    assert_eq!(ran(d.path()), ["s1:extra-absent", "s2:extra-absent"]);
+    assert_eq!(state(d.path(), "extra").map(|s| s.1), Some(1));
+}
+
+#[test]
 fn in_a_seat_giving_a_prompt_field_a_step_that_clones_waits_for_the_prompt_and_clones_after_it() {
     let up = remote("thing", 1);
     let a = sees("a", "thing", "repositories = [\"lib\"]");
@@ -481,7 +512,7 @@ fn closing() -> (tempfile::TempDir, support::repos::Remote) {
 
 #[test]
 fn the_two_closing_lines_are_held_against_the_tree_each_once() {
-    let (d, _) = closing();
+    let (d, _up) = closing();
     // A clone of the clone's own file, and another no list names.
     let mine = remote("mine", 1);
     cloned(d.path(), &mine.path, "mine");

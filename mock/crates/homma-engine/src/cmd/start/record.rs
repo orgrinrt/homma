@@ -137,6 +137,10 @@ pub(crate) struct Record {
     /// The repositories the seat pushes to.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) pushes:      Vec<String>,
+    /// The lines the start prints after its steps, once each, which the process of the steps has
+    /// no output to print and `wait` prints.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) closing:     Vec<String>,
     /// The start stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) stopped:     Option<Stopped>,
@@ -146,6 +150,18 @@ pub(crate) struct Record {
     /// The steps the start names, in the plan's order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) steps:       Vec<Step>,
+    /// The repositories the start could not clone, each with the one line it printed for it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) uncloned:    Vec<Uncloned>,
+}
+
+/// A repository the start could not clone, and the line it printed for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Uncloned {
+    /// The repository row's id.
+    pub(crate) id:   String,
+    /// The one line printed for it.
+    pub(crate) line: String,
 }
 
 /// What a record answers with: the worst of what it holds.
@@ -215,6 +231,21 @@ impl Record {
             }
         }
         ids
+    }
+
+    /// The repository `id` that could not be had, with its `line`, written once.
+    pub(crate) fn uncloned_add(&mut self, id: &str, line: String) {
+        if !self.uncloned.iter().any(|u| u.id == id) {
+            self.uncloned.push(Uncloned {
+                id: id.to_string(),
+                line,
+            });
+        }
+    }
+
+    /// Whether a step lies in the second part and no prompt has started it.
+    pub(crate) fn waits(&self) -> bool {
+        self.steps.iter().any(|s| s.outcome == Outcome::Waits)
     }
 
     /// The outcome of the step `id`, none where the record does not name it.

@@ -40,7 +40,7 @@ pub(crate) fn named(cfg: &Config) -> Named {
 }
 
 /// The directory the manifest lies in, where the clone's own file lies.
-fn manifest_dir(manifest: &Path) -> &Path {
+pub(super) fn manifest_dir(manifest: &Path) -> &Path {
     manifest
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

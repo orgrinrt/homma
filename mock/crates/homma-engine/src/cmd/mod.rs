@@ -654,7 +654,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 }) => start::field(&cfg, name),
                 Some(StartOp::Run {
                     ids,
-                }) => start::run(&cfg, ids),
+                }) => start::run(&cfg, &manifest, ids),
             }
         },
         Command::Surface {

@@ -110,7 +110,16 @@ pub fn prompt(cfg: &Config, manifest: &Path, ws: &Workspace, as_text: bool) -> R
     match seat::bound_record(&cfg.workspace.path)? {
         Some(bound) => {
             let wanted = bound.composed.prompt_fields.clone();
-            bound_session(cfg, manifest, &path, &text, bound.role.as_str(), &wanted)
+            let owes_clone = !bound.composed.reads.is_empty();
+            bound_session(
+                cfg,
+                manifest,
+                &path,
+                &text,
+                bound.role.as_str(),
+                &wanted,
+                owes_clone,
+            )
         },
         None => unbound_session(cfg, manifest, ws, &path, rec, &text),
     }
@@ -125,6 +134,7 @@ fn bound_session(
     text: &str,
     bound: &str,
     wanted: &[String],
+    owes_clone: bool,
 ) -> Result<Outcome> {
     let found = match read(text, &names(cfg, wanted)) {
         Ok(found) => found,
@@ -138,14 +148,18 @@ fn bound_session(
         println!("{}", not_taken(named, bound));
     }
     // Where the process of the steps still runs the first part it takes the second up itself.
-    let ids = Record::update(path, |rec| {
+    let (ids, spawns) = Record::update(path, |rec| {
         rec.accepted = true;
         rec.fields = found;
+        let started = !rec.running;
         let ids = if rec.running { Vec::new() } else { rec.release() };
-        rec.running |= !ids.is_empty();
-        ids
+        // The seat's repositories no step names are had once the second part has run, which
+        // the process of the steps does, so it is started where nothing else was.
+        let spawns = started && (!ids.is_empty() || owes_clone);
+        rec.running |= spawns;
+        (ids, spawns)
     })?;
-    if !ids.is_empty() {
+    if spawns {
         spawn(manifest, &ids)?;
         println!("the steps of the start run: wait for them with `homma start wait`");
     }
