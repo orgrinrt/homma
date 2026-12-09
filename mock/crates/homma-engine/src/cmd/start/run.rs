@@ -172,7 +172,16 @@ fn run_one(
 ) -> Result<()> {
     let root = &cfg.workspace.path;
     let Some(step) = plan.iter().find(|p| &p.id == id) else {
-        return Ok(());
+        // The binding record was bound again after the start wrote its steps: the step is named
+        // and has no row to run, so it is settled and does not keep the start running.
+        return Record::update(path, |rec| {
+            rec.settle(Step {
+                kept: vec![format!(
+                    "the step `{id}` is not run: it is not in the plan of the binding record"
+                )],
+                ..Step::of(id, Became::NotRun)
+            });
+        });
     };
     let line = match stopped_at {
         Some(at) => {

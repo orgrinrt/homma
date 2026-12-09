@@ -67,6 +67,50 @@ fn wait_exits_two_and_not_zero_where_the_start_ended_with_a_step_still_pending()
 }
 
 #[test]
+fn a_step_the_binding_record_does_not_plan_is_settled_as_not_run_so_wait_returns() {
+    let d = with_own(&[marks("a", "")]);
+    let (start, waited) = started(d.path());
+    assert_eq!(start.status.code(), Some(0), "{}", said(&start));
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    // The record of a start whose steps named one that the binding record, bound again meanwhile,
+    // no longer plans: it is pending and the start runs.
+    support::start::edit_record(d.path(), |table| {
+        table.insert("running".to_string(), toml::Value::Boolean(true));
+        let mut ghost = toml::value::Table::new();
+        ghost.insert("id".to_string(), toml::Value::String("ghost".to_string()));
+        ghost.insert(
+            "outcome".to_string(),
+            toml::Value::String("pending".to_string()),
+        );
+        table
+            .get_mut("steps")
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .push(toml::Value::Table(ghost));
+    });
+    let ran_it = verb(d.path(), &["run", "ghost"]);
+    assert_eq!(ran_it.status.code(), Some(0), "{}", said(&ran_it));
+    // Read from the record, so a step left pending cannot make this wait for ever.
+    let (became, kept) = outcome(d.path(), "ghost").expect("the record names it");
+    assert_eq!(became, "not-run", "{kept:?}");
+    assert_eq!(kept.len(), 1, "one line: {kept:?}");
+    assert!(
+        kept[0].contains("ghost") && kept[0].contains("not in the plan"),
+        "{kept:?}"
+    );
+    let record = record(d.path()).unwrap();
+    assert_eq!(
+        record.get("running").and_then(toml::Value::as_bool),
+        Some(false),
+        "the running mark is cleared"
+    );
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(1), "{}", said(&waited));
+    assert!(text(&waited).contains("ghost"), "{}", said(&waited));
+}
+
+#[test]
 fn a_passing_step_prints_nothing_and_its_lines_go_to_the_record_alone() {
     let d = with_own(&[step("a", &["sh", "-c", "echo hello; echo err >&2"], "")]);
     let (start, wait) = started(d.path());
