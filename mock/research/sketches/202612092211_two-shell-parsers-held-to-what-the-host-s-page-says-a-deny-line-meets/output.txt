@@ -157,9 +157,9 @@ brush-parser: reads whole, names ["git"]: silent
   Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "git"}), suffix: Some(CommandSuffix([Word(Word { value: "commit"}), Word(Word { value: "-m"}), Word(Word { value: "x"}), Word(Word { value: "--amend"})])) })] }, additional: [] }, Sequence)])] }
 
 ## another shell: "bash -c \"git clean -f\""
-documentation: silent
-tree-sitter-bash: reads whole, names ["bash"]: silent
+documentation: commands ["bash"]
+tree-sitter-bash: reads whole, names ["bash"]: agrees
   (program (command name: (command_name (word)) argument: (word) argument: (string (string_content))))
-brush-parser: reads whole, names ["bash"]: silent
+brush-parser: reads whole, names ["bash"]: agrees
   Program { complete_commands: [CompoundList([CompoundListItem(AndOrList { first: Pipeline { timed: None, bang: false, seq: [Simple(SimpleCommand { prefix: None, word_or_name: Some(Word { value: "bash"}), suffix: Some(CommandSuffix([Word(Word { value: "-c"}), Word(Word { value: "\"git clean -f\""})])) })] }, additional: [] }, Sequence)])] }
 
