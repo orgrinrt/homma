@@ -59,12 +59,23 @@ fn a_binding_record_of_an_earlier_form_is_refused_by_every_verb_answering_from_i
         config(d.path()).join("homma/written.toml"),
     ];
     let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+    put(d.path(), "against.json", "{}");
+    let against = d.path().join("against.json");
     // `surface show` and `by-hand` print the rows and answer nothing from the record.
-    let verbs: [(&str, std::process::Output); 5] = [
+    let verbs: [(&str, std::process::Output); 7] = [
         ("rules render", homma(d.path(), &["rules", "render"])),
         (
             "seat may-dispatch",
             seat(d.path(), None, &["may-dispatch", "building"]),
+        ),
+        ("seat given", seat(d.path(), None, &["given"])),
+        (
+            "seat given --against",
+            seat(d.path(), None, &[
+                "given",
+                "--against",
+                against.to_str().unwrap(),
+            ]),
         ),
         ("surface write", over(d.path(), &["write"])),
         ("surface check", over(d.path(), &["check"])),
@@ -73,7 +84,9 @@ fn a_binding_record_of_an_earlier_form_is_refused_by_every_verb_answering_from_i
     for (verb, out) in verbs {
         let said = text(&out);
         // Mutation: a verb that reads a missing field as none answers, and fails here; a line that
-        // names another repair than the start that binds fails on its sentence.
+        // names another repair than the start that binds fails on its sentence; `seat given`
+        // answering from the rows at the head where the record does not read prints the seat and
+        // exits 0.
         assert!(!out.status.success(), "{verb}: {said}");
         assert!(
             said.contains("binding record") && said.contains("does not read"),

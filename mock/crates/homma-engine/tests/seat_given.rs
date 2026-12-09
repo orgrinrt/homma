@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use support::seats::{put, run_git, seat, text};
-use support::surface::{PRESENT, over, user};
+use support::surface::{PRESENT, given, over, user};
 
 /// The value of every text row and list item of the fixture, none of which a line may carry.
 const VALUES: [&str; 12] = [
@@ -41,18 +41,6 @@ fn unbound() -> tempfile::TempDir {
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-q", "-m", "rows"]);
     d
-}
-
-/// `homma seat given <args>` over `root`, in the format given.
-fn given(root: &Path, output: &str, args: &[&str]) -> std::process::Output {
-    support::bin()
-        .arg("--config")
-        .arg(root.join("homma.toml"))
-        .args(["--output", output, "seat", "given"])
-        .args(args)
-        .env_remove(support::seats::VAR)
-        .output()
-        .unwrap()
 }
 
 fn said(out: &std::process::Output) -> String {
