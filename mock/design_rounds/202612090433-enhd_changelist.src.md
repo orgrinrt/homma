@@ -62,8 +62,14 @@ trailing slash, a `/./` step and a clone reached through a link all read as anot
 
 ## mock/crates/homma-core/src/release/git_named_tests.rs
 
-- CHANGE the one assertion on `hooks_path` to compare against the canonical form of the temporary
-  directory, since the value is now read as the directory it names.
+- CHANGE the two assertions on `hooks_dir` and `hooks_path` to compare against the canonical form of
+  the temporary directory, since the value is now read as the directory it names. On a host with no
+  link in the temporary directory's path the test passes before and after.
+
+## mock/design_rounds/202612090433-enhd_topic.a-hooks-path-is-read-as-the-directory-it-names.md
+
+- CHANGE the round's one topic: the account of how the round came to be is cut, and what it says of
+  the gate, the marker and the fault is limited to what a committed test holds.
 
 ## mock/test-history/default/homma-core.json
 
