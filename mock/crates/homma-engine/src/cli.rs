@@ -488,6 +488,9 @@ pub enum ToolsOp {
     List {},
     /// Print the descriptors that cannot be used, and exit non-zero while there are any.
     Check {},
+    /// The tool rows of the content repository: id, verb, reach, command, what each stands in for and
+    /// the lines a seat is given for it.
+    Rows {},
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.

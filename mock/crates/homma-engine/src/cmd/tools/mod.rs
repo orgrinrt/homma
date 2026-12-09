@@ -29,6 +29,7 @@ pub mod dispatch;
 pub mod groups;
 #[cfg(unix)]
 mod host;
+pub mod listing;
 #[cfg(not(unix))]
 mod refused;
 pub mod rows;

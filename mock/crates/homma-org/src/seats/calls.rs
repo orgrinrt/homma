@@ -25,7 +25,7 @@ pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
 
 /// The lines of a tool row: `homma <verb>` alone and with arguments after it,
 /// each as a rule on the host's shell tool `shell`.
-fn tool_lines(shell: &str, t: &ToolRow) -> Vec<String> {
+pub fn tool_lines(shell: &str, t: &ToolRow) -> Vec<String> {
     let command = format!("homma {}", t.verb.join(" "));
     vec![format!("{shell}({command})"), format!("{shell}({command} *)")]
 }

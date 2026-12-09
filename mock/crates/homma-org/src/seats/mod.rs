@@ -28,6 +28,7 @@ mod refused;
 mod rows;
 mod steps;
 
+pub use calls::tool_lines;
 pub use check::{Refusal, check};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};

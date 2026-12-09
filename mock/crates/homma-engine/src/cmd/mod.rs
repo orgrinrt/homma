@@ -460,6 +460,10 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             match op {
                 None | Some(ToolsOp::List {}) => tools::list(&root, cli.output),
                 Some(ToolsOp::Check {}) => tools::check(&root, cli.output),
+                Some(ToolsOp::Rows {}) => {
+                    let cfg = load_config(&cli)?;
+                    tools::listing::run(&cfg, &config_path(&cli), cli.output)
+                },
                 Some(ToolsOp::Run {
                     name,
                     words,
