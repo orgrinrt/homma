@@ -82,15 +82,15 @@ fn a_repository_one_class_reads_and_another_pushes_to_is_pushed() {
 }
 
 #[test]
-fn a_seat_whose_classes_give_nothing_of_a_start_holds_none_of_it() {
+fn a_seat_whose_classes_give_nothing_of_a_start_holds_none_of_it_and_the_record_says_so() {
     let rows = [class("plain", ""), seat("s", &["plain"])].concat();
     let seats = checked(&rows, None).unwrap();
     let s = one(&seats, "s");
     assert!(s.plan().is_empty() && s.prompt_fields().is_empty() && s.needs().is_empty());
-    // The record of such a seat carries none of the start's keys, so a record written before them
-    // is the record written after.
+    // The record of such a seat names each of the start's keys, empty, so that a record lacking one
+    // is told from it: the read of the record refuses a record that lacks a key.
     let text = serde_json::to_string(s).unwrap();
-    for key in ["plan", "prompt_fields", "reads", "pushes"] {
-        assert!(!text.contains(key), "`{key}` in {text}");
+    for key in ["plan", "prompt_fields", "reads", "pushes", "repository_rows"] {
+        assert!(text.contains(&format!("\"{key}\":[]")), "`{key}` in {text}");
     }
 }

@@ -42,15 +42,12 @@ pub struct ComposedSeat {
     values:          BTreeMap<String, Given<SurfaceValue>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     lists:           Vec<ComposedList>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    // The fields a start reads back are always written, empty or not: a record that holds none of
+    // them is one an earlier build wrote, and the read refuses it.
     plan:            Vec<PlannedStep>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     reads:           Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     pushes:          Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     prompt_fields:   Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
     repository_rows: Vec<ComposedRepository>,
 }
 

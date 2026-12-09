@@ -107,20 +107,15 @@ pub(crate) struct RecordedSeat {
     values: BTreeMap<String, RecordedValue>,
     #[serde(default)]
     lists: Vec<RecordedList>,
-    /// The steps of the plan, in the plan's order.
-    #[serde(default)]
+    /// The steps of the plan, in the plan's order. Read with no default, as the hook rows are.
     pub(crate) plan: Vec<RecordedStep>,
     /// The repositories the seat reads, a pushed one among them.
-    #[serde(default)]
     pub(crate) reads: Vec<String>,
     /// The repositories the seat pushes to.
-    #[serde(default)]
     pub(crate) pushes: Vec<String>,
     /// The fields the seat asks a prompt for.
-    #[serde(default)]
     pub(crate) prompt_fields: Vec<String>,
     /// The rows of the repositories the seat needs, as the bind read them.
-    #[serde(default)]
     pub(crate) repository_rows: Vec<RecordedRepository>,
 }
 
