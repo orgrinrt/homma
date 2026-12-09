@@ -49,11 +49,16 @@ pub use wait::wait;
 ///
 /// # Errors
 /// A file of the start or of the surface cannot be read or written.
-pub fn start(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
+pub fn start(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    option: Option<&str>,
+) -> Result<Outcome> {
     let path = record::path(&cfg.workspace.path)?;
     // The first write of a start, added to the record as it stands.
     Record::update_replacing(&path, |rec| rec.running = true)?;
-    match work(cfg, manifest, ws, &path) {
+    match work(cfg, manifest, ws, &path, option) {
         Ok(outcome) => Ok(outcome),
         Err(failure) => {
             // A start that fails to go on is not at work, and the failure stays in the record as a
@@ -93,7 +98,13 @@ fn refuse(path: &Path, place: Refused) -> Result<Outcome> {
 }
 
 /// The five things of homma's own part, in their order.
-fn work(cfg: &Config, manifest: &Path, ws: &Workspace, path: &Path) -> Result<Outcome> {
+fn work(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    path: &Path,
+    option: Option<&str>,
+) -> Result<Outcome> {
     // 1. The config.
     if !cfg.layer_errors.is_empty() {
         println!(
@@ -127,9 +138,9 @@ fn work(cfg: &Config, manifest: &Path, ws: &Workspace, path: &Path) -> Result<Ou
     })?;
     if binds {
         // The option, the variable and the key come first, a person at a terminal after them.
-        let bound = match ask::role(cfg, manifest, ws, terminal)? {
+        let bound = match ask::role(cfg, manifest, ws, terminal, option)? {
             Some(role) => role::define(cfg, manifest, ws, &role)?,
-            None => seat::bind(cfg, manifest, ws, None)?,
+            None => seat::bind(cfg, manifest, ws, option)?,
         };
         if !matches!(bound, Outcome::Ok) {
             return refuse(path, Refused::Bind);

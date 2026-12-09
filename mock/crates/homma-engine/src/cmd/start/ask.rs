@@ -46,11 +46,12 @@ pub(crate) fn role(
     manifest: &Path,
     ws: &Workspace,
     terminal: bool,
+    option: Option<&str>,
 ) -> Result<Option<String>> {
     let Some(seconds) = cfg.start.ask_seconds.filter(|_| terminal) else {
         return Ok(None);
     };
-    if !matches!(role::named(cfg), Named::None) {
+    if !matches!(role::named(cfg, option), Named::None) {
         return Ok(None);
     }
     // Rows that do not read are a bind's to say, once the bind is made without a role.

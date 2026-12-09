@@ -93,7 +93,13 @@ fn not_taken(prompt: &str, bound: &str) -> String {
 ///
 /// # Errors
 /// A file of the start, of the rows or of the clone cannot be read or written.
-pub fn prompt(cfg: &Config, manifest: &Path, ws: &Workspace, as_text: bool) -> Result<Outcome> {
+pub fn prompt(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    as_text: bool,
+    option: Option<&str>,
+) -> Result<Outcome> {
     let path = record::path(&cfg.workspace.path)?;
     let rec = Record::read(&path)?.unwrap_or_default();
     // After a prompt that was accepted or let an unbound session through, the record alone says so.
@@ -121,7 +127,7 @@ pub fn prompt(cfg: &Config, manifest: &Path, ws: &Workspace, as_text: bool) -> R
                 owes_clone,
             )
         },
-        None => unbound_session(cfg, manifest, ws, &path, &text),
+        None => unbound_session(cfg, manifest, ws, &path, &text, option),
     }
 }
 
@@ -174,6 +180,7 @@ fn unbound_session(
     ws: &Workspace,
     path: &Path,
     text: &str,
+    option: Option<&str>,
 ) -> Result<Outcome> {
     let refuse_bind = || -> Result<Outcome> {
         Record::update(path, |rec| rec.refused = Some(Refused::Bind))?;
@@ -190,10 +197,10 @@ fn unbound_session(
         Err(refused) => return Ok(refused),
     };
     // The option, the variable and the key come first, and the prompt only where they name none.
-    let (role, from_prompt) = match (role::named(cfg), prompt_role.clone()) {
+    let (role, from_prompt) = match (role::named(cfg, option), prompt_role.clone()) {
         (Named::Unreadable, _) => {
             // The bind says why it refuses.
-            seat::bind(cfg, manifest, ws, None)?;
+            seat::bind(cfg, manifest, ws, option)?;
             return refuse_bind();
         },
         (Named::Role(role), _) => (role, false),
@@ -231,7 +238,7 @@ fn unbound_session(
     let bound = if from_prompt {
         role::define(cfg, manifest, ws, &role)?
     } else {
-        seat::bind(cfg, manifest, ws, None)?
+        seat::bind(cfg, manifest, ws, option)?
     };
     if !matches!(bound, Outcome::Ok) {
         return refuse_bind();

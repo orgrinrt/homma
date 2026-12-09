@@ -24,14 +24,18 @@ pub(crate) enum Named {
     Unreadable,
 }
 
-/// What the key and the variable of `cfg` name.
-pub(crate) fn named(cfg: &Config) -> Named {
+/// What the option, the variable and the key of `cfg` name, the option over the variable over the
+/// key. A variable that is set and reads as no role is refused by the bind whether an option is
+/// given or not, so it is named first.
+pub(crate) fn named(cfg: &Config, option: Option<&str>) -> Named {
     let set = cfg.session.role_var.as_ref().and_then(std::env::var_os);
-    if let Some(value) = set {
-        return match value.to_str() {
-            Some(role) if !role.is_empty() => Named::Role(role.to_string()),
-            _ => Named::Unreadable,
-        };
+    let var = match set.as_ref().map(|v| v.to_str()) {
+        Some(Some(role)) if !role.is_empty() => Some(role),
+        Some(_) => return Named::Unreadable,
+        None => None,
+    };
+    if let Some(role) = option.or(var) {
+        return Named::Role(role.to_string());
     }
     cfg.session
         .role

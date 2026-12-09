@@ -227,6 +227,104 @@ fn a_prompt_is_read_for_a_role_only_where_the_key_and_the_variable_name_none() {
     }
 }
 
+/// Every combination of the key, the variable, the option and a prompt's role field, the option
+/// handed to `homma start` where `at_start` and to `homma start prompt` otherwise: the option over
+/// the variable over the key, a prompt read for a role only where those name none, and a role a
+/// prompt wrote the key for alone.
+fn combinations(at_start: bool) {
+    let key = [None, Some("builder")];
+    let var = [None, Some("reviewer")];
+    let option = [None, Some("builder"), Some("reviewer")];
+    let named = [None, Some("builder"), Some("reviewer")];
+    for k in key {
+        for v in var {
+            for o in option {
+                for n in named {
+                    let what = format!(
+                        "key {k:?}, variable {v:?}, option {o:?} at {}, prompt {n:?}",
+                        if at_start { "the start" } else { "the prompt" }
+                    );
+                    let d = with_steps(PROMPT_TABLE, &[marks("own", "")], &[marks("theirs", "")]);
+                    if k.is_none() {
+                        without_a_role(d.path());
+                    }
+                    own_file(d.path());
+                    let vars: Vec<(&str, &str)> = v.iter().map(|v| (ROLE, *v)).collect();
+                    let flag: Vec<&str> = o.iter().flat_map(|o| ["--role", *o]).collect();
+                    let mut args = Vec::new();
+                    if at_start {
+                        args.extend(&flag);
+                    }
+                    let out = run(d.path(), &args, "{\"source\":\"startup\"}", &vars);
+                    assert_eq!(out.status.code(), Some(0), "{what}: {}", said(&out));
+                    let words = n.map_or_else(|| "a prompt".to_string(), |n| format!("role: {n}"));
+                    let mut args = vec!["prompt", "--text"];
+                    if !at_start {
+                        args.extend(&flag);
+                    }
+                    let out = run(d.path(), &args, &words, &vars);
+                    assert_eq!(out.status.code(), Some(0), "{what}: {}", said(&out));
+                    // At the start the option binds with the variable and the key; at the
+                    // prompt it binds only a session that no start bound.
+                    let at_the_start = if at_start { o.or(v).or(k) } else { v.or(k) };
+                    let first = at_the_start.or(if at_start { None } else { o });
+                    let wanted = first.or(n);
+                    assert_eq!(bound_role(d.path()).as_deref(), wanted, "{what}");
+                    let differs = first.is_some() && n.is_some() && n != first;
+                    assert_eq!(not_taken(&out), differs, "{what}: {}", said(&out));
+                    let written = if first.is_none() { n } else { None };
+                    assert_eq!(
+                        local_role(d.path()).as_deref(),
+                        written,
+                        "{what}: the key written"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_line_of_a_start_that_finds_no_role_says_how_a_role_is_set() {
+    let d = unbound();
+    let out = support::start::by_hand(d.path());
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let printed = text(&out);
+    let line = printed
+        .lines()
+        .find(|l| l.contains("no role is set"))
+        .unwrap_or_else(|| panic!("the bind says no role is set: {printed}"));
+    for how in ["homma local set session.role <role>", "--role"] {
+        assert!(line.contains(how), "`{how}` is in the line: {line}");
+    }
+}
+
+#[test]
+fn the_fields_a_prompt_owes_are_those_of_the_seat_the_option_names_over_the_variable() {
+    let d = unbound();
+    asks(d.path(), &["ticket"]);
+    own_file(d.path());
+    let vars = [(ROLE, "reviewer")];
+    let flags = ["prompt", "--text", "--role", "builder"];
+    let out = run(d.path(), &flags, "some work", &vars);
+    assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+    assert!(text(&out).contains("ticket"), "{}", said(&out));
+    assert!(!bound(d.path()), "no seat is bound");
+    let out = run(d.path(), &flags, "ticket: t-1", &vars);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(bound_role(d.path()).as_deref(), Some("builder"));
+}
+
+#[test]
+fn the_option_the_variable_and_the_key_name_the_role_of_a_start_in_that_order() {
+    combinations(true);
+}
+
+#[test]
+fn the_option_of_a_prompt_binds_a_session_no_start_bound_over_the_variable_and_the_key() {
+    combinations(false);
+}
+
 #[test]
 fn a_session_with_no_binding_whose_first_prompt_names_no_role_lets_it_through() {
     let d = unbound();

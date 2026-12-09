@@ -214,6 +214,12 @@ pub enum Command {
     /// checks the surface of the seat, and hands each reported miss on once.
     /// Every refusal is written into the start record before the exit.
     Start {
+        /// The role to bind, over the variable and the key, as `seat bind` takes
+        /// it. A name no role row answers refuses the bind naming the roles
+        /// there are.
+        #[arg(long)]
+        role: Option<String>,
+
         #[command(subcommand)]
         op: Option<StartOp>,
     },
@@ -837,6 +843,12 @@ pub enum StartOp {
         /// runs no event for it.
         #[arg(long)]
         text: bool,
+
+        /// The role to bind a session no start bound, over the variable and
+        /// the key, as `seat bind` takes it; the prompt is read for a role only
+        /// where this, the variable and the key name none.
+        #[arg(long)]
+        role: Option<String>,
     },
 
     /// Print a field the accepted prompt carried, and exit 1 where it carried

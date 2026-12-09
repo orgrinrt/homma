@@ -625,6 +625,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             }
         },
         Command::Start {
+            role,
             op,
         } => {
             let cfg = load_config(&cli)?;
@@ -632,7 +633,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             match op {
                 None => {
                     let ws = org::load(&manifest)?;
-                    start::start(&cfg, &manifest, &ws)
+                    start::start(&cfg, &manifest, &ws, role.as_deref())
                 },
                 Some(StartOp::Plan {
                     name,
@@ -645,9 +646,10 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 Some(StartOp::Held {}) => start::held(&cfg),
                 Some(StartOp::Prompt {
                     text,
+                    role: prompt_role,
                 }) => {
                     let ws = org::load(&manifest)?;
-                    start::prompt(&cfg, &manifest, &ws, *text)
+                    start::prompt(&cfg, &manifest, &ws, *text, prompt_role.as_deref())
                 },
                 Some(StartOp::Field {
                     name,
