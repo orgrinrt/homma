@@ -470,3 +470,7 @@ impl std::error::Error for LocalError {
 #[cfg(test)]
 #[path = "local_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "local_session_tests.rs"]
+mod session_tests;
