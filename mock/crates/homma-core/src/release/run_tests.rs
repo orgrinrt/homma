@@ -40,7 +40,12 @@ impl Runner for Fake {
 
 #[derive(Default)]
 struct Recorder {
-    releases: RefCell<Vec<(String, String)>>,
+    releases:     RefCell<Vec<(String, String)>>,
+    /// Each forge release and each attach, in the order they were asked.
+    events:       RefCell<Vec<String>>,
+    /// Each file attached: the tag, its name and its bytes.
+    attached:     RefCell<Vec<(String, String, Vec<u8>)>>,
+    attach_fails: std::cell::Cell<bool>,
 }
 
 impl Forge for Recorder {
@@ -84,6 +89,25 @@ impl Forge for Recorder {
 
     fn create_release(&self, _: &str, _: &str, tag: &str, body: &str) -> Result<(), ForgeError> {
         self.releases.borrow_mut().push((tag.into(), body.into()));
+        self.events.borrow_mut().push(format!("release {tag}"));
+        Ok(())
+    }
+
+    fn attach_asset(
+        &self,
+        _: &str,
+        _: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError> {
+        if self.attach_fails.get() {
+            return Err(ForgeError::Backend("the forge refuses the upload".into()));
+        }
+        self.events.borrow_mut().push(format!("attach {file}"));
+        self.attached
+            .borrow_mut()
+            .push((tag.into(), file.into(), bytes.to_vec()));
         Ok(())
     }
 }

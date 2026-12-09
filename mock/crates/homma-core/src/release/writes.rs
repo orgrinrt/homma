@@ -40,6 +40,11 @@ pub trait ReleaseForge {
     /// The branch `branch` deleted on the remote, which holds it at `head`:
     /// what a landed pull request leaves behind.
     fn drop_branch(&self, root: &Path, branch: &str, head: &str) -> Result<(), ReleaseError>;
+
+    /// The file at `file` put on the forge release of `tag` under its own
+    /// name. A release already holding a file of that name has it made
+    /// already, as a release that exists is.
+    fn attach(&self, root: &Path, tag: &str, file: &Path) -> Result<(), ReleaseError>;
 }
 
 /// Git tags in the clone and pushes the tag to `remote`; the forge client
@@ -82,6 +87,19 @@ impl ReleaseForge for ByClient<'_> {
     /// error it was.
     fn drop_branch(&self, root: &Path, branch: &str, head: &str) -> Result<(), ReleaseError> {
         git::delete_branch(root, self.remote, branch, head)?;
+        Ok(())
+    }
+
+    /// The file's bytes read and uploaded through the forge client under the
+    /// file's own name.
+    fn attach(&self, _root: &Path, tag: &str, file: &Path) -> Result<(), ReleaseError> {
+        let bytes = std::fs::read(file)?;
+        let name = file
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.forge
+            .attach_asset(self.owner, self.name, tag, &name, &bytes)?;
         Ok(())
     }
 }
@@ -143,5 +161,10 @@ impl ReleaseForge for ByRoute<'_> {
     fn drop_branch(&self, root: &Path, branch: &str, head: &str) -> Result<(), ReleaseError> {
         let at = root.to_string_lossy();
         self.ask(root, &["delete-branch", &at, branch, head], &[])
+    }
+
+    fn attach(&self, root: &Path, tag: &str, file: &Path) -> Result<(), ReleaseError> {
+        let at = root.to_string_lossy();
+        self.ask(root, &["attach", &at, tag, &file.to_string_lossy()], &[])
     }
 }

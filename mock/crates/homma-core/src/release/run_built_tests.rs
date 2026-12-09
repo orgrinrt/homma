@@ -484,3 +484,73 @@ fn a_repository_declaring_nothing_calls_no_builder() {
     assert!(r.calls.log.borrow().is_empty());
     assert!(!r.cache.path().join("release").exists());
 }
+
+/// A runner whose every call exits 1 saying why.
+struct Refusing;
+
+impl Runner for Refusing {
+    fn run(
+        &self,
+        _: &Path,
+        program: &str,
+        args: &[&str],
+        _: &[(&str, &str)],
+    ) -> Result<sh::Output, sh::Spawn> {
+        Ok(sh::Output {
+            program: program.into(),
+            args:    args.iter().map(|a| a.to_string()).collect(),
+            status:  Some(1),
+            stdout:  String::new(),
+            stderr:  "the route could not attach\n".into(),
+        })
+    }
+}
+
+#[test]
+fn the_route_is_asked_to_attach_with_the_root_the_tag_and_the_file() {
+    // Mutation: another verb, another order of the arguments or a file name where the path
+    // belongs fails the line; a refusal swallowed fails the second half.
+    let runner = Fake(RefCell::new(Vec::new()));
+    let route = ByRoute {
+        route:  Path::new("/r/forge_route"),
+        runner: &runner,
+    };
+    route
+        .attach(Path::new("/w/x"), "v1.2.3", Path::new("/k/eng-v1.2.3-t"))
+        .unwrap();
+    assert_eq!(*runner.0.borrow(), [
+        "/r/forge_route attach /w/x v1.2.3 /k/eng-v1.2.3-t"
+    ]);
+    let refused = ByRoute {
+        route:  Path::new("/r/forge_route"),
+        runner: &Refusing,
+    }
+    .attach(Path::new("/w/x"), "v1.2.3", Path::new("/k/eng"))
+    .unwrap_err();
+    assert!(
+        matches!(&refused, ReleaseError::Route(said) if said == "the route could not attach"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn the_client_attaches_the_files_bytes_under_the_files_own_name() {
+    // Mutation: another name, other bytes, or an attach that sends nothing fails here; a file
+    // that cannot be read is an error and not an empty upload.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("eng-v1.2.3-t");
+    std::fs::write(&file, BYTES).unwrap();
+    let forge = Recorder::default();
+    let by = client(&forge);
+    by.attach(Path::new("/w/x"), "v1.2.3", &file).unwrap();
+    assert_eq!(*forge.attached.borrow(), [(
+        "v1.2.3".to_string(),
+        "eng-v1.2.3-t".to_string(),
+        BYTES.to_vec()
+    )]);
+    let missing = by
+        .attach(Path::new("/w/x"), "v1.2.3", &dir.path().join("none"))
+        .unwrap_err();
+    assert!(matches!(missing, ReleaseError::Io(_)), "{missing}");
+    assert_eq!(forge.attached.borrow().len(), 1);
+}

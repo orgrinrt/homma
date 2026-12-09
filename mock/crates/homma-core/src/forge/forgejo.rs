@@ -25,6 +25,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::trait_def::{ReleaseHeld, query_encode};
 use super::url::api_root;
 use super::{CommitStatus, CreateRepoSpec, Forge, ForgeError, OwnerKind, RepoMetadata, Visibility};
 use crate::config::ForgeConfig;
@@ -284,6 +285,65 @@ impl Forge for ForgejoClient {
             Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
     }
+
+    /// The release of `tag` is read for its id and the files it holds, and the
+    /// bytes are posted to its assets as a multipart form, which ureq has no
+    /// writer for: the one part is written here.
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/releases/tags/{tag}", self.repo_path(owner, name));
+        let held: ReleaseHeld = self
+            .get(&url)
+            .map_err(|e| map_ureq_error(*e, owner, name))?
+            .into_json()
+            .map_err(box_backend)?;
+        if held.holds(file) {
+            return Ok(());
+        }
+        let url = format!(
+            "{}/releases/{}/assets?name={}",
+            self.repo_path(owner, name),
+            held.id,
+            query_encode(file)
+        );
+        let boundary = form_boundary(bytes);
+        let mut body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"attachment\"; \
+             filename=\"{file}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let mut req = self.agent.post(&url).set(
+            "Content-Type",
+            &format!("multipart/form-data; boundary={boundary}"),
+        );
+        if let Some((k, v)) = self.auth_header() {
+            req = req.set(k, &v);
+        }
+        req.send_bytes(&body)
+            .map(|_| ())
+            .map_err(|e| map_ureq_error(e, owner, name))
+    }
+}
+
+/// A multipart boundary no part of `bytes` holds: the boundary is lengthened
+/// until the bytes do not contain it.
+fn form_boundary(bytes: &[u8]) -> String {
+    let mut boundary = String::from("homma-attachment-boundary");
+    while bytes
+        .windows(boundary.len())
+        .any(|w| w == boundary.as_bytes())
+    {
+        boundary.push_str("-x");
+    }
+    boundary
 }
 
 /// Wire shape of `GET /repos/{owner}/{name}` (and the response of create-repo
