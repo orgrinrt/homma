@@ -300,6 +300,30 @@ fn a_declaration_that_is_refused_refuses_the_plan() {
 }
 
 #[test]
+fn a_declaration_that_is_refused_refuses_the_plan_that_keeps_the_repositorys_own_lines() {
+    // Mutation: the declarations read after the return of the plan that keeps the repository's
+    // own lines, or not read there, plans here and the malformed declaration passes.
+    let r = crate::release::lines::tests::Repo::new();
+    let root = std::fs::read_to_string(r.root().join("Cargo.toml")).unwrap();
+    r.write(
+        "Cargo.toml",
+        &format!(
+            "{root}\n[[package.metadata.homma.built]]\ndir = \"mock\"\npackage = \"eng\"\nbin = \"eng\"\n"
+        ),
+    );
+    let err = r.plan(Aim::OwnLines).unwrap_err();
+    assert!(matches!(err, PlanError::Built(_)), "{err}");
+    assert!(
+        err.to_string().contains("`pin_key` is missing or empty"),
+        "{err}"
+    );
+    // control: the same repository with no declaration plans, building nothing
+    r.write("Cargo.toml", &root);
+    let p = r.plan(Aim::OwnLines).unwrap();
+    assert!(p.built.is_empty());
+}
+
+#[test]
 fn a_repository_declaring_none_plans_with_no_built_file_and_says_nothing_of_one() {
     // fails where an empty list of declarations prints a heading
     let d = repo("0.1.0");

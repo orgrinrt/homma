@@ -101,9 +101,9 @@ pub struct Plan {
     pub version_files: Vec<String>,
     /// What publishes, in the order it publishes, at the version it publishes.
     pub publishes:     Vec<(Registry, String, Version)>,
-    /// The files the repository declares its release builds, which the run
-    /// builds and checks after the bump and before the merge. None where the
-    /// repo's own line stays, since no tag of it is made for a file to report.
+    /// The files the repository declares its release builds, built and checked
+    /// after the bump and before the merge. None where the repo's own line
+    /// stays, though the declarations are read and refused there too.
     pub built:         Vec<Built>,
 }
 
@@ -322,6 +322,7 @@ pub fn plan(
         Aim::OwnLines => None,
     };
     let tags = git::tags(root)?;
+    let built = built::declared(root)?;
     let Some(target) = target else {
         let publishes = publishes_of(root, repo_kind, &layout, &[], &lines, None)?;
         return Ok(Plan {
@@ -342,7 +343,6 @@ pub fn plan(
             built: Vec::new(),
         });
     };
-    let built = built::declared(root)?;
     let next = next_version(&current, last.as_ref().map(|(_, v)| v), &target)?;
     let tag = check::tag_name(&tags, &next);
     let riders = rides(root, &layout, last.as_ref().map(|(t, _)| t.as_str()), head)?;
