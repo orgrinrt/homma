@@ -20,6 +20,8 @@ mod check;
 mod head;
 #[path = "seats/layer_kinds.rs"]
 mod layer_kinds;
+#[path = "seats/matching.rs"]
+mod matching;
 #[path = "seats/overlay.rs"]
 mod overlay;
 #[path = "seats/recorded_denials.rs"]

@@ -22,6 +22,7 @@ mod families;
 mod fields;
 mod head;
 pub(crate) mod load;
+mod matching;
 pub mod named;
 mod refused;
 mod rows;
@@ -47,6 +48,7 @@ pub use fields::homma_kinds;
 pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
+pub use matching::{Call, Wrapper, line_matches};
 pub use refused::fault_in;
 pub use rows::{
     ClassList,
