@@ -598,7 +598,7 @@ changed either is refused; every reference to a `seat_class`, a `seat`, a `surfa
 `start_step` or a `repository` answers to a row; no cycle runs through the steps' `after`,
 the check naming the steps of one it finds; no seat holds a step whose `after` names a
 step the seat does not run, the check naming both; a step's `when` names only words
-`[start] sources` lists; a step's `repositories` names only repositories every seat
+`[start] sources` lists, and no word where that key is unset; a step's `repositories` names only repositories every seat
 holding it reads or pushes to; no two `repository` rows share a directory, and each
 directory is one plain name; a seat has a class; a role names exactly one of a seat and a non-empty
 list of classes; a seat's `agent` names a class it holds that carries a facet,
@@ -619,10 +619,15 @@ This crate brings the agent facet, keyed at the one key of the main thread, and
 `dispatches`, a set with no denying side, and with the surface the surface values
 and the guarded lists. The check composes every seat and every role naming
 classes and gives each refusal as a line, or the composed seats. A composed
-seat's steps are put in their order here, the next always the least id among
-the steps not yet placed whose every `after` is placed, a function of the
+seat's steps are put in their order here, in two parts: the steps that do not
+wait on the prompt, then those that do, a step waiting on it where it is
+marked `prompt`, where it clones in a seat whose classes give a prompt field,
+or where its `after` names a step that waits on it, directly or through
+another. Within each part the next is always the least id among the steps not
+yet placed whose every `after` is placed. The order is a function of the
 composed steps alone, so the engine's start runs and plans the order this
-crate gives and orders nothing itself.
+crate gives, holding the second part until a prompt is accepted, and orders
+nothing itself.
 
 Before a binding composes anything, two checks of where the rows came from: every
 row file of homma's kinds under `registry/` and every list file must equal

@@ -2594,9 +2594,14 @@ read as one JSON object. `[start] source_field` names the payload's field
 holding the source, the host's word for how the session began, and `[start]
 prompt_field` the field holding a prompt's text. Every word a source may be is
 listed in `[start] sources`. A start run by hand, with its input a terminal or
-empty, is given no payload, and its source is the first word of `[start]
-binds`. A payload that is not a JSON object, or lacks the field a verb reads,
-refuses that verb with one line naming the field.
+empty, is given no payload and has no source: it binds, and runs every step
+whose `when` is absent, as a start of a source that binds does. A payload that
+is not a JSON object, or lacks the field a verb reads, refuses that verb with
+one line naming the field. Where `[start] sources` is set, a payload's source it
+does not list refuses the start the same way, naming the word, since a host
+that renamed its words would otherwise leave every step unrun with nothing
+said; where it is unset, a payload's source is taken as given, and no step may
+name one.
 
 ### Homma's own part
 
@@ -2605,12 +2610,16 @@ since they are what reads the rows.
 
 1. It reads the config. A layer that does not read refuses the start, naming
    the layer, as it refuses a bind.
-2. Where its source is one `[start] binds` names, or at every source where that
-   key is unset, it binds, by the law of the section on a session's role and
-   with the two further sources below. A start of any other source keeps the
-   binding there is. A bind that is refused, for any reason that section
-   gives, refuses the start: its lines are printed, no step runs, the start
-   record says the bind was refused, and the start exits 1.
+2. Where its source is one `[start] binds` names, or it is run by hand, or at
+   every source where that key is unset, it binds, by the law of the section on
+   a session's role and with the two further sources below. A start of any
+   other source keeps the binding there is. A bind that is refused, for any
+   reason that section gives, refuses the start: its lines are printed, no step
+   runs, the start record says the bind was refused, and the start exits 1.
+
+Every refusal of a start, at the config, at the payload or at the bind, is
+written into the start record before the start exits, so what answers from the
+record sees it.
 3. It runs `homma surface write`, `check` and `unlisted` for the bound seat; a
    stopping miss stops the start with the check's exit 2 and its one line, and
    no step runs. `unlisted` is handed the host's version, the first line of
@@ -2625,8 +2634,8 @@ since they are what reads the rows.
 
 A session with no binding gets the first four as the design gives them for
 one and no step, since nothing is composed for it and no class gives it any.
-Where a later prompt binds it, the start's prompt verb does parts 3 to 5 then,
-as the section on the start prompt says.
+Where a prompt of the start binds it, the start's prompt verb does parts 3 to
+5 then, as the section on the start prompt says.
 
 ### A step
 
@@ -2638,24 +2647,32 @@ up on the session's path, or a path, an absolute one as it is and any other
 from the content repository's root; the step runs from that root with the
 session's environment. It is never a line handed to a shell, so nothing of a
 row is parsed twice. `when` names the sources a step runs at, each one of
-`[start] sources`, and the words of `[start] binds` where it is absent. A step
-marked `prompt` waits for the session's first accepted prompt, whether or not
-its seat asks the prompt for fields.
+`[start] sources`. A step with no `when` runs at every start that binds: at the
+words of `[start] binds`, at a start by hand, and at every start where `[start]
+binds` is unset. A step marked `prompt` waits for the session's first accepted
+prompt, whether or not its seat asks the prompt for fields.
 
 The check refuses, beyond the refusals of the section on a seat: a `when`
-word `[start] sources` does not list, since a misspelt source would leave its
-step never run and nothing said; a step whose `repositories` names a
+word `[start] sources` does not list, every `when` word where that key is
+unset, since a misspelt source would leave its step never run and nothing said; a step whose `repositories` names a
 repository the seat holding it neither reads nor pushes to; two `repository`
 rows whose clones would lie in one directory; and a `directory` that is not
 one plain name, a separator, `.` or `..` among what it refuses.
 
 ### The order
 
-The steps run one at a time. The next to run is the step with the least id,
-ids compared as bytes, among the steps not yet run whose every `after` has
-passed. So the order is one total order, the same for every order of the
-classes and of the rows, and a function of the composed steps alone: a step
-waits for what it names, and for nothing else. The check refuses a cycle of
+A step waits on the prompt where it is marked `prompt`, where it clones in a
+seat whose classes give a prompt field, or where its `after` names a step that
+waits on the prompt, directly or through another. The plan is two parts: every
+step that does not wait on the prompt, then every step that does. Within each
+part the next is the step with the least id, ids compared as bytes, among the
+steps not yet placed whose every `after` is placed. The runner runs the plan in
+that order, one step at a time; it runs the first part at once and the second
+once a prompt is accepted, so the prompt is one boundary the plan places and no
+step waits on anything the plan does not show. So the order is one total
+order, the same for every order of the classes and of the rows, and a
+function of the composed steps alone, which is the same order whenever the
+prompt comes. The check refuses a cycle of
 `after`, naming its steps, and a seat holding a step whose `after` names a step
 the seat does not run, naming both: running it without what it waits for, or
 dropping it, would each decide in silence. A number or a rank per step is not
@@ -2694,8 +2711,10 @@ Where a role is bound from one of the first three and the prompt names another,
 the prompt's is not taken, and the start says so in one line naming both. A
 role a prompt or a person wrote into the clone's file is the key from then on,
 so a later prompt naming another role is said and not taken in the same way,
-until the key is changed by hand: what is defined locally stays defined, and
-the bind of the key it wrote is the last bind until another start binds. No
+until the key is changed by hand. Decided: what is defined locally stays
+defined until it is changed by hand, as a local copy of credentials kept in
+place does, and the bind of the key it wrote is the last bind until another
+start binds. No
 two sources fail a start: each lower one is said where it differs. Where none
 names a role, the start goes on as a session with no binding, with the bind's
 one line, which names `homma local set session.role <role>`.
@@ -2713,9 +2732,17 @@ It does its work for every prompt until one is accepted. A prompt is accepted
 where it binds the session or finds it bound, and carries every field the
 bound seat asks for; a prompt that is refused leaves the next one to be read
 the same way. Once one is accepted, the start record says so, and at any later
-prompt the verb reads the record, prints nothing and exits 0 at once. A
-session with no binding whose prompt names no role has nothing to accept: the
-verb prints nothing, and reads the next prompt the same way.
+prompt the verb reads the record, prints nothing and exits 0 at once.
+
+A prompt is read for a role only while no prompt of the start has been let
+through. A session with no binding whose first prompt names no role lets that
+prompt through, and from then on no prompt is read for a role: the record says
+so, at a later prompt the verb exits 0 at once as after an accepted one, and
+the session stays without a binding until a new start. A later prompt is work, and a line
+in it that opens with the role's field may be quoted text, so binding on it
+would bind in the middle of the work. So a start lasts from its session-start
+event to the first prompt it lets through, and what a prompt says after that
+changes the binding no more than a change of the key after a start does.
 
 A field of a prompt is a line that opens with `<name>:` and holds the value
 after it, trimmed. Two lines of one name are refused, naming it, since taking
@@ -2730,7 +2757,11 @@ each missing field. Exit 2 is the refusal of a prompt the host this was written
 against documents for its prompt event; a host that refuses a prompt otherwise
 turns the exit into its own refusal in the row that runs the verb. A role a
 prompt names that no row answers is refused the same way, naming the roles
-there are. A seat whose classes give any prompt field clones nothing and runs
+there are, and so is a bind at a prompt refused for any other reason the
+section on a session's role gives, a row file differing from the head or a
+layer that does not read among them: the prompt is refused with the bind's
+lines, the record says the bind was refused, and the next prompt is read the
+same way. A seat whose classes give any prompt field clones nothing and runs
 no step marked `prompt` before a prompt is accepted, so a prompt lacking a
 field is refused before the first clone. The steps that wait on a prompt wait
 until one is accepted, for as long as that takes: until then the start is not
@@ -2808,8 +2839,8 @@ other exit fails it: its last `[start] kept_lines` lines are kept and printed,
 every line where the key is unset, and every step that waits on it by `after`,
 directly or through another, is named once and not run, while the steps that
 do not wait on it still run. A step that exits 2 stops the start: no step after
-it runs, the record says the start stopped at that step with its one line, and
-`wait` and `held` give that line and exit 2.
+it runs, the record says the start stopped at that step with its one line,
+`wait` gives that line and exits 2, and `held` gives it and holds the calls.
 
 A start binds and checks in its own process and runs the steps in one of their
 own, which no limit on a hook or a tool call ends, returning before they end
@@ -2823,21 +2854,40 @@ whether its bind was refused, per step its id, its outcome, the seconds it took
 and its kept lines, whether a prompt was accepted and its fields, and the
 repositories the seat reads and pushes to. Nothing of a start is committed.
 
+A start writes the record, saying it runs, before anything else it does. The
+record is the binding's: a start that binds begins it afresh, and a start that
+keeps the binding adds its own source and its steps' outcomes to it and clears
+nothing in it, so a failed, stopped or refused outcome and an accepted prompt
+stay until a start binds again. The outcome the record answers with is the
+worst of what it holds, refused or stopped before failed, failed before
+running, running before passed.
+
 Owed to the work that builds on these rows: two starts on one clone, a
 compaction's steps among them, run one at a time, and a start stopped after any
 step runs again to its end.
 
 ### Holding the session's calls
 
-Nothing works until a start is confirmed: a session's calls are held until its
-start has passed. A start passes where its bind was not refused and every
-step its seat runs has passed, the last of them being whatever step a
-content repository's rows make the confirmation. `homma start held` answers
-that and nothing else: it reads the start record alone, prints nothing and
-exits 0 where the start passed or the session has no binding, and otherwise
-prints one line and exits 1 while steps run or wait on a prompt, 2 where the
-start failed, stopped or was refused, with the line saying what and what
-repairs it. It is the verb a hook before every tool call runs.
+homma answers whether a session's calls are to be held until its start has
+passed; a content repository that registers a hook row before every tool call
+holds them, and one that registers none is not held. A start passes where its
+bind was not refused and every step its seat runs has passed, the last of them
+being whatever step a content repository's rows make the confirmation.
+
+`homma start held` answers that and nothing else. It reads the start record
+alone. It prints nothing and exits 0 where the calls pass: the start passed, or
+it bound nothing and refused nothing, the case of a session with no binding.
+It prints one line and exits 2 where the calls are held, whatever the reason:
+steps run, steps wait on a prompt, a step failed, the start stopped, the start
+was refused, or there is no record, since a start writes its record first and
+none means no start ran. The line says which, and what repairs it or what is
+waited for, a prompt waited for naming `homma start prompt --text`. One answer
+and one code, since the only thing the row does with it is pass or hold; 2 is
+the code the host this was written against documents as refusing a call at its
+event before every tool call, so its row hands the exit on unchanged, and a
+host that refuses a call otherwise turns 2 into its own refusal in its row.
+`wait` answers another question, how the steps ended, and keeps its four
+codes.
 
 Which calls pass while a start is held is the content repository's, not homma's:
 the reads, the wait, the repairs and the line that says a session is blocked
@@ -2878,10 +2928,6 @@ variables, that script is floor and carries nothing of a seat.
   the content repository's config declares as the default for such a start, or
   lets that config say which of these. It goes on, as the section on a
   session's role holds, until that is decided.
-- What a later prompt naming another role does on a clone whose file a prompt
-  wrote: it is said and not taken until the key is changed by hand, as above,
-  until it is decided whether the later prompt replaces it, or whether a
-  prompt's role binds its session alone and is written nowhere.
 - Left to the source, each because no sentence above turns on it: the type
   homma's layer gives the `prompt` flag beyond being a flag; how the steps'
   process learns that a prompt was accepted; the wording of each line.
@@ -2897,20 +2943,36 @@ variables, that script is floor and carries nothing of a seat.
   `b`, `c` and `a` after `c`, the plan is `b`, `c`, `a`; a cycle is refused
   naming its steps; an `after` naming a step the seat does not run is refused
   naming both.
-- The check: a `when` word `[start] sources` does not list; a step's
+- The prompt's boundary: of `a` marked `prompt`, `b` after `a`, and `c` and `d`
+  waiting on nothing, the plan is `c`, `d`, `a`, `b`; a step that clones in a
+  seat giving a prompt field lies in the second part and in a seat giving none
+  in the first; the record of a start whose prompt comes before the first part
+  ends and of one whose prompt comes after it names the steps in the same
+  order, the plan's.
+- `run`: a bare name found on the session's path, a relative path run from the
+  content repository's root, and an absolute path, each run with the root as
+  its directory.
+- The check: a `when` word `[start] sources` does not list, and any `when` word
+  with that key unset; a step's
   repository the seat neither reads nor pushes to; two repositories of one
   directory; a directory that is no plain name; a `start_step` or a
   `repository` reference no row answers, over every such field: each refused by
   name.
 - Two roles over one fixture: each start runs its own seat's steps and no other.
 - The source: read from the payload's field; a start by hand with no payload
-  takes the first word of `[start] binds`; a source outside `[start] binds`
+  binds and runs the steps with no `when`; a source outside `[start] binds`
   keeps the binding there is and binds nothing; with `[start] binds` unset
-  every source binds; a step runs only at the sources its `when` names, and at
-  those of `[start] binds` with no `when`; a payload that is no object, or
-  lacks the field, refuses the verb.
-- A config layer that does not read refuses the start; a refused bind refuses
-  the start, runs no step, and leaves `held` exiting 2.
+  every source binds and a step with no `when` runs at every start; a step runs
+  only at the sources its `when` names, and at every start that binds with no
+  `when`; a payload that is no object, or lacks the field, refuses the verb; a
+  payload source `[start] sources` does not list refuses the start, and with
+  that key unset any source is taken.
+- A config layer that does not read, a payload refused and a refused bind each
+  refuse the start, run no step, are written into the record, and leave `held`
+  exiting 2.
+- The record across starts: a failed start followed by a start of a source
+  that keeps the binding leaves `held` at 2; an accepted prompt stays accepted
+  across it; a start that binds begins the record afresh.
 - `unlisted` is handed the first line of the `[start] host_version` program's
   output, and with the key unset is handed none and says so once.
 - A reported miss handed to the `[start] file` program once by its id over two
@@ -2922,9 +2984,11 @@ variables, that script is floor and carries nothing of a seat.
   of a fixture that waits on a file the test writes afterwards is still
   running; `wait` exits 0, 1, 2 and 3 in the four cases; `show` reads the
   record, which holds an outcome and the seconds per step.
-- `held`: exit 0 for a passed start and for a session with no binding, 1 while
-  steps run or wait on a prompt, 2 for a failed, stopped or refused start, each
-  with its line; it reads nothing but the record.
+- `held`: exit 0 and nothing printed for a passed start and for a start that
+  bound nothing and refused nothing; exit 2 and its line while steps run, while
+  they wait on a prompt, the line then naming `homma start prompt --text`, for
+  a failed, a stopped and a refused start, and where there is no record; it
+  reads nothing but the record.
 - Every combination of the key, the variable, the option, a prompt's role field
   and a terminal's answer: the prompt and the terminal consulted only where the
   first three name none; a found role written into the clone's own file where
@@ -2937,13 +3001,20 @@ variables, that script is floor and carries nothing of a seat.
   prompt is accepted; a prompt lacking one exits 2 naming each, with nothing
   cloned, and the next prompt is read again and accepted where it carries
   them; a prompt after an accepted one passes at once and prints nothing; a
-  role no row answers exits 2 naming the roles; two lines of one field are
-  refused; `homma start field` reads one back and exits 1 for one not carried.
+  role no row answers exits 2 naming the roles; a bind at a prompt refused
+  for a row file differing from the head and for a layer that does not read
+  each refuses the prompt with the bind's lines, and the next prompt is read
+  again; two lines of one field are refused; `homma start field` reads one
+  back and exits 1 for one not carried.
+- A session with no binding whose first prompt names no role lets it through,
+  and a second prompt carrying the role's field binds nothing and is let
+  through with nothing printed.
 - A prompt that binds an unbound session writes and checks the surface, refuses
   the prompt on a stopping miss, and starts the seat's steps; one accepted for
   a bound session starts the steps marked `prompt`.
 - Asking: under a pseudo-terminal with `ask_seconds` set, a start with no role
-  asks and binds the answer, written where the clone has its file; an empty
+  lists every role row's id before it reads, and binds the answer, written
+  where the clone has its file; an empty
   line, the end of input, a line no row answers and no line within the limit
   each end the ask as no role; with `ask_seconds` unset, or its input from
   nothing or from a pipe, it never asks, never reads its input, and exits as a
