@@ -140,6 +140,54 @@ fn a_command_nothing_covers_is_named_with_its_rule_and_exits_1() {
     );
 }
 
+/// The lines `uncovered` printed over a fixture whose one rule has the card `card`, and its exit.
+fn run_over(card: &str) -> (Option<i32>, Vec<String>) {
+    let d = fixture(&rule(card, ""), true);
+    let out = uncovered(d.path());
+    (out.status.code(), lines(&out))
+}
+
+// Mutation that fails it: a span cut to its first word or at a separator, which names the span
+// covered by the line of its leading words for want of the rest, or covers the span that begins
+// with a command no line covers because a later one is.
+#[test]
+fn a_span_of_two_commands_or_with_a_substitution_is_covered_where_its_whole_text_is() {
+    // The whole text begins with the words of the allow line `Bash(tools/lint/run *)` and of the
+    // deny line `Bash(homma drop *)`, so the later command and the substitution are no matter.
+    let covered = "`tools/lint/run --fast && tools/lint/other`, `homma drop now; rm x`, \
+                   `tools/lint/run $(tools/lint/other)` and `homma drop $(git status)`.";
+    assert_eq!(run_over(covered), (Some(0), Vec::new()));
+    // The whole text is matched by no line, though its later command is the one a line covers.
+    let (code, said) = run_over("`tools/lint/other && tools/lint/run --fast`");
+    assert_eq!(code, Some(1));
+    assert_eq!(said, ["one\ttools/lint/other && tools/lint/run --fast"]);
+}
+
+// Mutation that fails it: an assignment or a wrapper taken off the span before it is matched, which
+// covers the span behind the wrapper by the line of the command behind it.
+#[test]
+fn a_span_behind_a_wrapper_is_matched_as_written() {
+    // `tools/lint/other` is a path under the root, so the span is a command, and the allow line
+    // covers `tools/lint/run --fast`, which is the text only behind that wrapper.
+    let (code, said) = run_over("`tools/lint/other tools/lint/run --fast`");
+    assert_eq!(code, Some(1));
+    assert_eq!(said, ["one\ttools/lint/other tools/lint/run --fast"]);
+    // The same text with the allowed command first is covered as written.
+    assert_eq!(
+        run_over("`tools/lint/run tools/lint/other`"),
+        (Some(0), Vec::new())
+    );
+}
+
+// Mutation that fails it: the first word of a span not looked at, which names a span that begins
+// with `cd` or with an assignment, whatever command follows it.
+#[test]
+fn a_span_beginning_with_cd_or_an_assignment_names_nothing() {
+    let card = "`cd tools && tools/lint/other`, `cd tools; homma unknown verb`, `FOO=1 \
+                tools/lint/other` and `timeout 5 homma unknown verb`.";
+    assert_eq!(run_over(card), (Some(0), Vec::new()));
+}
+
 // Mutation that fails it: the key not looked at, which leaves the command no tool row covers
 // named or covered by no line at all, and the line that names the key missing.
 #[test]
