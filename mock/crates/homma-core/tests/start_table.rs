@@ -1,0 +1,62 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! `[start]` is read with the manifest's other tables, and a refusal of it refuses the manifest.
+
+use homma_core::Config;
+
+const MANIFEST: &str = r#"
+[workspace]
+name = "glade-root"
+
+[session]
+role_var = "GLADE_ROLE"
+
+[surface]
+blessing = "blessed"
+
+[start]
+source_field = "source"
+prompt_field = "prompt"
+role_field = "role"
+sources = ["startup", "resume"]
+binds = ["startup"]
+kept_lines = 12
+"#;
+
+#[test]
+fn a_start_table_is_read_with_the_manifests_other_tables() {
+    let cfg = Config::parse(MANIFEST).unwrap();
+    assert_eq!(cfg.session.role_var.as_deref(), Some("GLADE_ROLE"));
+    assert_eq!(cfg.surface.blessing.as_deref(), Some("blessed"));
+    assert_eq!(cfg.start.source_field.as_deref(), Some("source"));
+    assert_eq!(cfg.start.prompt_field.as_deref(), Some("prompt"));
+    assert_eq!(cfg.start.role_field.as_deref(), Some("role"));
+    assert_eq!(cfg.start.kept_lines, Some(12));
+    assert_eq!(
+        cfg.start.binds.as_deref(),
+        Some(&["startup".to_string()][..])
+    );
+}
+
+#[test]
+fn a_manifest_with_no_start_table_holds_the_table_with_no_key_set() {
+    let cfg = Config::parse("[workspace]\nname = \"glade-root\"\n").unwrap();
+    assert_eq!(cfg.start, homma_api::StartConfig::default());
+}
+
+#[test]
+fn a_binds_word_the_sources_do_not_list_refuses_the_manifest_naming_the_word() {
+    let text = MANIFEST.replace("binds = [\"startup\"]", "binds = [\"startup\", \"clear\"]");
+    let err = Config::parse(&text).unwrap_err().to_string();
+    assert!(err.contains("clear"), "{err}");
+}
+
+#[test]
+fn a_key_of_start_the_manifest_does_not_know_refuses_it_naming_the_key() {
+    let text = MANIFEST.replace("kept_lines = 12", "kept_line = 12");
+    let err = Config::parse(&text).unwrap_err().to_string();
+    assert!(err.contains("kept_line"), "{err}");
+}
