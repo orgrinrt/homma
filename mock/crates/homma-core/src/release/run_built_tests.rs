@@ -112,7 +112,8 @@ impl Builder for Calls {
                     .unwrap();
                 let release = PathBuf::from(&target.1).join("release");
                 std::fs::create_dir_all(&release).unwrap();
-                std::fs::write(release.join("eng"), BYTES).unwrap();
+                let at = call.args.iter().position(|a| a == "--bin").unwrap();
+                std::fs::write(release.join(&call.args[at + 1]), BYTES).unwrap();
                 let checkout = PathBuf::from(&target.1).parent().unwrap().to_path_buf();
                 let mut files = Vec::new();
                 files_under(&checkout, "", &mut files);
@@ -142,9 +143,11 @@ fn declaring(manifest: &str) -> Fixture {
     put("mock/Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n");
     put(
         "mock/crates/eng/Cargo.toml",
-        "[package]\nname = \"eng\"\nversion = \"0.1.0\"\npublish = false\n",
+        "[package]\nname = \"eng\"\nversion = \"0.1.0\"\npublish = false\n\n\
+         [[bin]]\nname = \"eng\"\npath = \"src/main.rs\"\n\n[[bin]]\nname = \"eng2\"\npath = \"src/two.rs\"\n",
     );
     put("mock/crates/eng/src/main.rs", "fn main() {}\n");
+    put("mock/crates/eng/src/two.rs", "fn main() {}\n");
     f.git(&["add", "mock"]);
     f.git(&["commit", "--quiet", "-m", "feat: the engine"]);
     f.git(&["push", "--quiet", "origin", "dev"]);
@@ -157,6 +160,8 @@ struct Run {
     runner: Fake,
     forge:  Recorder,
     cache:  tempfile::TempDir,
+    /// Whether the run attaches, as the workspace declaring it and no flag against it make it.
+    attach: bool,
 }
 
 impl Run {
@@ -171,6 +176,7 @@ impl Run {
             runner: Fake(RefCell::new(Vec::new())),
             forge: Recorder::default(),
             cache: tempfile::tempdir().unwrap(),
+            attach: false,
         }
     }
 
@@ -181,6 +187,7 @@ impl Run {
         let mut s = setup(&self.runner, &w, &p, "dev");
         s.builder = &self.calls;
         s.cache = self.cache.path();
+        s.attach = self.attach;
         release(
             &s,
             self.f.root(),
@@ -459,7 +466,11 @@ fn step_five_refuses_a_merge_of_another_tree_and_tags_nothing() {
     let s = setup(&r.runner, &w, &p, "dev");
     // the merge makes the trunk's tree, since the release line holds nothing the trunk lacks
     let wrong = f.git(&["rev-parse", "main^{tree}"]);
-    let err = step_merge_and_tag(&s, f.root(), &plan, None, Some(&wrong)).unwrap_err();
+    let built = built_build::BuiltRun {
+        tree:  wrong,
+        files: Vec::new(),
+    };
+    let err = step_merge_and_tag(&s, f.root(), &plan, None, Some(&built)).unwrap_err();
     assert!(matches!(err, ReleaseError::NotBuilt { .. }), "{err}");
     assert_eq!(
         f.git(&["rev-parse", "main"]),
@@ -554,3 +565,6 @@ fn the_client_attaches_the_files_bytes_under_the_files_own_name() {
     assert!(matches!(missing, ReleaseError::Io(_)), "{missing}");
     assert_eq!(forge.attached.borrow().len(), 1);
 }
+
+#[path = "run_attach_tests.rs"]
+mod attach;

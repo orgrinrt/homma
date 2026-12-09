@@ -28,6 +28,7 @@ use crate::cmd::util::{branches_for, resolve_repo};
 use crate::cmd::{Outcome, config_path, load_config, load_config_whole};
 use crate::output::{HumanRender, emit};
 
+mod attach;
 mod auth;
 mod commands;
 mod estate;
@@ -217,6 +218,7 @@ pub fn run(cli: &Cli, op: &ReleaseOp) -> Result<Outcome> {
             repo,
             target,
             dry_run,
+            no_attach,
         } => {
             run_cmd(
                 cli,
@@ -224,6 +226,7 @@ pub fn run(cli: &Cli, op: &ReleaseOp) -> Result<Outcome> {
                 repo.as_deref(),
                 aimed(repo.as_deref(), target)?,
                 *dry_run,
+                *no_attach,
             )
         },
         ReleaseOp::Badges {
@@ -329,6 +332,7 @@ fn run_cmd(
     repo: Option<&str>,
     aim: Aim,
     dry_run: bool,
+    no_attach: bool,
 ) -> Result<Outcome> {
     // a version named outright is one repo's next version, never every repo's
     if repo.is_none() && matches!(aim, Aim::Repo(Target::Version(_))) {
@@ -338,6 +342,7 @@ fn run_cmd(
         ));
     }
     let store = store(cli);
+    let declared = attach::declared(cfg.release.as_ref())?;
     let token = token_source(cfg);
     let forge_route = forge_route_of(&config_path(cli))?;
     let history_scan = history_scan_of(&config_path(cli))?;
@@ -405,6 +410,17 @@ fn run_cmd(
         let (client, owner, kind) = forge_for(cfg, r)?;
         let published = published_for(cfg, root)?;
         let date = clock::today();
+        // the repository's address on its forge, where its release's files are served from
+        let web = homma_core::forge::url::web(
+            crate::cmd::forge::resolve_forge(
+                cfg,
+                r.forge
+                    .as_deref()
+                    .ok_or_else(|| anyhow!("the repository's origin names no configured forge"))?,
+            )?,
+            &owner,
+            name,
+        );
         // where a built file is kept; a repository declaring none needs none
         let cache = match crate::cmd::tools::cache::root() {
             Ok(cache) => cache,
@@ -435,6 +451,8 @@ fn run_cmd(
             markers: &cfg.markers,
             builder: &RealBuild,
             cache: &cache,
+            web: &web,
+            attach: attach::attaches(declared, no_attach),
         };
         match run::release(
             &setup,
@@ -458,6 +476,7 @@ fn run_cmd(
                         .join(", "),
                     &done.tag_sha[.. 7]
                 ));
+                lines.extend(attach::lines(&done, declared, no_attach));
             },
             Ok(Err(p)) => lines.push(format!("{name}: {}\n{p}", branches_line(cfg, root))),
             Err(e) => {

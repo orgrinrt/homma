@@ -18,7 +18,7 @@ use super::publish::{self, Served, TokenSource};
 use super::registry::Registry;
 use super::workspace::{self, Layout};
 use super::writes::ReleaseForge;
-use super::{badges, changelog, git, version, version_lines};
+use super::{badges, built_attach, changelog, git, version, version_lines};
 
 /// Everything a release needs to know that is not in the tree.
 pub struct Setup<'a> {
@@ -45,6 +45,12 @@ pub struct Setup<'a> {
     /// homma's cache directory, under which a built file is kept in
     /// `release/<repo>/<tag>/`.
     pub cache:     &'a Path,
+    /// The repository's address on its forge, which a release's files are
+    /// served from.
+    pub web:       &'a str,
+    /// Whether step 7 attaches the built files: the workspace declares it and
+    /// the run was not told not to.
+    pub attach:    bool,
 }
 
 pub use super::run_error::ReleaseError;
@@ -58,6 +64,10 @@ pub struct Released {
     pub badges_sha: String,
     /// The files the release built and kept, in declaration order.
     pub built:      Vec<BuiltFile>,
+    /// The rows of those files as the tag's message holds them, printed last.
+    pub rows:       String,
+    /// Whether the files were attached to the forge release.
+    pub attached:   bool,
 }
 
 /// Step 1: the check, refusing on anything blocking.
@@ -219,8 +229,9 @@ pub fn step_merge_and_tag(
     root: &Path,
     plan: &Plan,
     landed: Option<&Landed>,
-    built: Option<&str>,
+    built: Option<&BuiltRun>,
 ) -> Result<String, ReleaseError> {
+    let tree = built.map(|b| b.tree.as_str());
     let sha = if setup.trunk == setup.release {
         git::head(root)?
     } else if let Some(Landed::Release(merge)) = landed {
@@ -243,7 +254,7 @@ pub fn step_merge_and_tag(
         // tree than the one built never reaches the remote
         let local = git::merge_no_ff(root, setup.trunk, &format!("release: {}", plan.name()))
             .map_err(ReleaseError::from)
-            .and_then(|sha| built_build::refuse_other_tree(root, &sha, built).map(|_| sha))
+            .and_then(|sha| built_build::refuse_other_tree(root, &sha, tree).map(|_| sha))
             .and_then(|sha| {
                 git::push(root, setup.remote, setup.release, false)
                     .map(|_| sha)
@@ -264,12 +275,21 @@ pub fn step_merge_and_tag(
             },
         }
     };
-    // every line the release moves is tagged on the one commit, the repo's first
-    let tagged = built_build::refuse_other_tree(root, &sha, built).and_then(|_| {
+    // every line the release moves is tagged on the one commit, the repo's first,
+    // whose message holds the rows of the files built, where there are some
+    let message = |tag: &str| {
+        match built {
+            Some(b) if tag == plan.tag => {
+                built_attach::tag_message(tag, &built_attach::rows_of(setup, plan, &b.files, &sha))
+            },
+            _ => tag.to_string(),
+        }
+    };
+    let tagged = built_build::refuse_other_tree(root, &sha, tree).and_then(|_| {
         plan.tags().iter().try_for_each(|tag| {
             setup
                 .forge
-                .tag(root, tag, &sha, tag)
+                .tag(root, tag, &sha, &message(tag))
                 .and_then(|_| step_hold_tag(setup, root, tag, &sha))
         })
     });
@@ -441,17 +461,23 @@ pub fn release(
     let bump_sha = step_bump(setup, root, &plan, pending.as_ref())?;
     let landed = pending.as_ref().map(|p| &p.landed);
     let built = built_build::step_build(setup, root, &plan, landed)?;
-    let tree = built.as_ref().map(|b: &BuiltRun| b.tree.as_str());
-    let tag_sha = step_merge_and_tag(setup, root, &plan, landed, tree)?;
+    let tag_sha = step_merge_and_tag(setup, root, &plan, landed, built.as_ref())?;
     step_forge_release(setup, root, &plan)?;
+    let files = built.map(|b| b.files).unwrap_or_default();
+    // the files go on the release before anything is published, so a publish
+    // that fails leaves them there
+    let attached = built_attach::step_attach(setup, root, &plan, &files)?;
     step_publish(setup, root, &plan)?;
     let badges_sha = step_badges(setup, root, run, &plan)?;
+    let rows = built_attach::rows_of(setup, &plan, &files, &tag_sha);
     Ok(Ok(Released {
         plan,
         bump_sha,
         tag_sha,
         badges_sha,
-        built: built.map(|b| b.files).unwrap_or_default(),
+        built: files,
+        rows,
+        attached,
     }))
 }
 
