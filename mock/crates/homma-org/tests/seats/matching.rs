@@ -153,6 +153,10 @@ fn assignments_and_listed_wrappers_are_taken_off_and_a_quoted_word_counts_whole(
     // A wrapper that lacks the words it takes is not taken off.
     assert!(!on("timeout", &wrappers));
     assert!(!on("env", &wrappers));
+    // A wrapper that lacks the words it takes stays on the command as written.
+    let stays = |line: &str, text: &str| line_matches(line, &Call::shell(SHELL, text), &wrappers);
+    assert!(stays("Bash(timeout)", "timeout"));
+    assert!(!stays("Bash(timeout)", "timeout 5 git restore ."));
 }
 
 // Fails if a server's name does not match each of its tools, or matches another server's.
