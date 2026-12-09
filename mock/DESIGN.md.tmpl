@@ -399,6 +399,14 @@ start. The binding is a function of the config, the variable, the option and the
 rows, so the same inputs give the same seat; a role naming both a seat and
 classes is refused rather than one of the two read.
 
+A landing of homma's engine is no commit of the content repository, and it
+changes what a live session can ask. A binding record whose form the new build
+does not read is refused by every verb that answers from it, with the line
+that the binding record does not read and a new start writes it again, so a
+session bound by an earlier build answers nothing of its seat until it starts
+again. No verb binds again in its place: a bind reads the start's option along
+with the key and the variable, and a later key is never a session's role.
+
 `bind` refuses while any layer of the config does not read, naming each layer's
 error: a layer that fails to read is dropped whole and the layers under it still
 apply, so the role would be taken from a lower layer with nothing said, which is
@@ -541,8 +549,10 @@ is, so an answer never reaches a key that grants or loads anything.
 
 A guarded key reaches a seat only from guarded lists: a class names the lists it
 gives by `lists`, and the seat gets the items of every list its classes name,
-together, the denies of the permissions written as denies, each list sorted and
-without repeats.
+together, the denies of a list written as denies, each list sorted and
+without repeats. A list's deny side under `permissions` is refused by name,
+since a deny line is a denial row, with its reason and its allowed form, as the
+section on a denial says.
 
 A value that differs by role is a value that differs by class: a class every seat
 holds gives what every seat gets, and a class of the coordinating role gives its
@@ -723,14 +733,14 @@ homma rules      the corpus: what governs a subject, generating the cards of a s
 homma skills     what is authored, and generating the tree a session finds
 homma agents     the personas: what is authored, and generating the ones a session dispatches
 homma identity   the identities: generating a character's agent definition, and starting a session as it
-homma seat       the seats: a session bound to its seat at a start, every seat's classes summed with no clash left open, and what the bound seat may dispatch
+homma seat       the seats: a session bound to its seat at a start, every seat's classes summed with no clash left open, what a seat is given, and what the bound seat may dispatch and denies
 homma sauna      correspondence and work
 homma serve      the daemon and its surfaces
 homma release    the gate, the run record, and dev onto main as a release
 homma milestone  where the current milestone began, and the reports over the range since
 homma capture    what the person said to a session, copied into the capture store
 homma answers    what was left on a page or a channel, into the capture store and onto the rows it answers
-homma tools      the content repository's tools, and the promoted ones as commands
+homma tools      the content repository's tools, the promoted ones as commands, the tool rows, and the commands a rule names that nothing covers
 homma what       which tool, script, verb, skill or rule does a thing, found by words
 homma search     one question across the indexes of the content repository and the members
 homma summarise  a large text read by one isolated call of a small model, and its summary
@@ -2153,7 +2163,8 @@ MCP servers and the plugin switch become guarded lists.
 A seat's composed allow and deny lines, every other guarded key it composes from
 its lists, and the hook registrations of its user settings change by more routes
 than one file: a list's lines, a class's `lists`, a seat's or a role's classes,
-the verbs whose allow lines are generated, a hook row of the user place in any
+the verbs whose allow lines are generated, the denial rows whose deny lines
+are generated, a hook row of the user place in any
 layer of the manifest, the seat or the classes a role row names, and the role a
 session is bound to. Each is a change of a permission or a registration, and
 none is made by rule.
@@ -2207,10 +2218,9 @@ are not written for permissions: what the person allowed at a clone stays there.
 The allow lines made for verbs are blessed once, as a rule, and each change they
 make is listed. A verb row of the configuration is a row of the tool kind: one
 verb of homma, named by its domain, with what it stands in for, whether it is
-host wide or the workspace's, and its caps and thresholds as values. The kind is
-owed to the work that lands it, as the other kinds a class gives are, and its
-rows lie in the registry's place and join every check of homma's kinds when the
-kind joins homma's layer. A seat comes by
+host wide or the workspace's, and its caps and thresholds as values, as the
+section on a verb as a tool row says. Its rows lie in the registry's place and
+join every check of homma's kinds with the kind. A seat comes by
 a line as it comes by everything, through its classes: the tools offered is a
 set family given by class, and a seat gets the allow line of each verb its
 classes offer, less the ones a class denies, which are written denied, so a
@@ -2222,8 +2232,139 @@ commits, and a row added, taken out or changed is listed by each line it adds or
 takes out for each seat it reaches, and refused without the list and the
 blessing's words, as every route of what a seat is allowed is. Nothing that is
 no tool row gets a generated line: any other allow line comes from a guarded
-list, a change blessed by hand in its commit. Until the tool kind lands, no
-allow line is generated for any verb.
+list, a change blessed by hand in its commit. A denial row added, taken out or
+changed is listed the same way, by each deny line it adds or takes out for each
+seat it reaches; a change of its reason or its allowed form alone changes no
+line and lists nothing.
+
+### A verb is a tool row
+
+The kind `tool` is homma's, declared in homma's layer with the seat's kinds,
+and its rows lie in the registry's place. A row is one verb of homma:
+
+- `verb`, a non-empty list of text, required: the words after `homma` that run
+  it, as `search` or `surface check`.
+- `reach`, `host` or `workspace`, required: a built-in command of homma, or a
+  tool of the content repository the section on the workspace's tools
+  describes.
+- `stands_for`, a list of text, optional: the host's tools or the programs the
+  verb stands in for.
+- `description`, text, required.
+
+The layer declares only what homma's code reads, so a verb's caps and
+thresholds, and what a call continued across calls needs, join the kind with
+the work that reads them.
+
+A row names a command that exists, and the check refuses one that does not, by
+the row's id: a `host` row whose first word is no built-in command, or whose
+second word is no verb of that command's group; a `workspace` row whose first
+word is no tool homma finds, or whose second word is no verb its descriptor
+names. Where the tools cannot be read, off unix, a `workspace` row is not
+checked against them and the check says so once. So a row adds to a command
+what the command does not hold, what it stands in for and which seats are
+offered it, and is no second list of commands.
+
+A class gives the calls of a seat by two fields beside its others: `tools`,
+`tool[]`, the verbs it offers, and `denies`, `denial[]`, the denials it gives.
+The calls a seat is given are one set family of the composition with a denying
+side, declared by the one list of families: the lines of each tool row its
+classes offer are its allowed items, the lines of each denial its classes give
+its denied items. The lines of a tool row are the command `homma` and its verb,
+alone and with any arguments after it, each in the form the host spells a rule
+on its shell tool, `<tool>(<command>)` and `<tool>(<command> *)`, the tool being
+the name `[surface] shell_tool` gives; a tool row or a denial by words with
+that key unset is refused, naming the key.
+
+A seat's `permissions.allow` is the allow lines of its guarded lists with its
+allowed calls, less every line among its denied calls; its `permissions.deny`
+is its denied calls. A verb a class denies by a denial whose words are the
+verb's command gives its lines on the denying side, so a deny wins over the
+class offering it and over a list allowing it.
+
+Every list of tools homma writes is generated from the rows: the allow lines,
+and `homma tools rows`, which prints each tool row a line, its id, its verb,
+its reach, what it stands in for and its two lines, and with `--format json`
+the same. A content repository generates any list of its own from that print.
+
+### A denial
+
+The kind `denial` is homma's, declared in the same layer. A row is one deny
+line with why it is there:
+
+- `tool`, text, optional: a host tool denied whole, by the name the host gives
+  it.
+- `words`, a non-empty list of text, optional: the leading words of a shell
+  command, as `git`, `restore`.
+- `options`, a list of text, optional, only beside `words`: option words any
+  one of which, standing as a word of its own after the leading words, makes
+  the call denied.
+- `reason`, text, required: why the call is denied.
+- `instead`, text, required: the form that is allowed in its place.
+
+Exactly one of `tool` and `words`; `options` beside `tool`, or an empty
+`words`, is refused by the row's id.
+
+The lines of a denial are made from it and never written by hand: for `tool`,
+the tool's name; for `words`, `<tool>(<words>)` and `<tool>(<words> *)`, the
+tool being the shell tool, so no wildcard stands before a word. Under the
+matching the host documents for a shell rule, the whole command text with `*`
+standing for any text, a line with a wildcard before a word matches that word
+inside a commit message, and these two lines match only a command that begins
+with the words. A denial with `options` writes no line:
+the host's matching cannot say an option stands as a word of its own without a
+wildcard before it, so such a denial is held by the refusal below alone.
+
+`homma seat denied` answers whether the bound seat denies a call. It reads the
+call as the host hands it to a hook before every call, one JSON object on its
+input, the tool's name at the levels `[seat] call_tool` names and a shell
+command's text at the levels `[seat] call_command` names. It matches the call
+against the denials the binding record holds: a denial by `tool` where the
+call's tool is that name; a denial by `words` where the call is of the shell
+tool and a subcommand of its command, split at the separators the host
+documents for a compound command, `&&`, `||`, `;`, `|`, `|&`, `&` and a new
+line, outside quotes, begins with the words, a quoted word kept whole with its
+quotes; and, with `options`, where one of that subcommand's later words is one
+of them. A word written inside quotes is never a leading word and never an
+option, so a word inside a commit message matches no denial. Where a denial
+matches, it prints one line naming the denial, its reason and its allowed form,
+and exits 2; where none does, or no seat is bound, it prints nothing and exits
+0. A payload that is no JSON object, or lacks the tool's field, is refused with
+one line naming the key, exit 1. The binding record holds the denial rows of
+the seat's classes in their row form, as it holds the key rows, read back
+through the read of a row, so a denial committed after a start reaches no
+answer before a new start.
+
+The hook row that runs `seat denied` before every call is the content
+repository's, as the hook row that runs a start's `held` is; homma's part is
+the answer. Exit 2 is the code the host's documentation names for a hook that
+blocks a call before its permission rules are read, so the line is what the
+session reads; a host that refuses otherwise turns the code into its own
+refusal in its row. What the host does with a deny line and with such a hook is
+documented and unobserved here: a session of the host refusing a call under a
+line and under the hook would observe it.
+
+Said, and not closed: a command run behind a wrapper, through another shell,
+by a path to the program, or with an option of the program before the words
+matches no denial by `words`, as the host's documentation says of its own
+lines; the guard is steering, as the section above says.
+
+Open: whether a denial with `options` writes a line as well, accepting that the
+line can refuse a call whose quoted argument holds the option as a word; or
+whether a denial may carry no `options`, the content repository writing each
+form by its leading words. Until it is answered a denial with `options` writes
+no line.
+
+### A command a rule names
+
+`homma tools uncovered` names every command a rule's text names that nothing
+covers. A command is a code span of a rule's card or its elaboration whose
+first word is `homma`, or a path to an executable file under the workspace
+root. It is covered where a tool row's verb is its first words after `homma`,
+where a line of a composed seat's allow lines matches it under the host's
+documented matching, or where a denial's words are its first words. It prints
+one line a command not covered, the rule's name and the command, and exits 1
+on any; it prints nothing and exits 0 where every command is covered. A
+command of a program that is neither is the host's to allow, and not named.
 
 ### What is printable
 
@@ -2255,6 +2396,13 @@ a hook row of a tracked layer and the configuration's blessing, each read by
 three; every verb being the engine's, no type holds that, and a test does: every
 other verb over rows whose lists, hook rows and blessing carry sentinels prints
 none of them.
+
+`homma seat denied` alone takes two more, a denial's reason and its allowed
+form, since its line is what a session reads in place of the call it made;
+each is a type of its own that only the read of a denial row builds, from the
+binding record's copy of the row read back through the read of a row, and
+neither is a value of a surface row. No other verb takes either, and a test
+holds it as it holds the three of `changes`.
 
 `homma seat` prints through the same printer. Every seat, role or class a line of
 it names is the id of the row the name answers in the rows the verb reads, so a
@@ -2321,10 +2469,12 @@ a root: a new file beside the old, flushed, renamed over it with its mode, so a
 reader sees one file or the other and never half. A second run on the same rows
 renames nothing. The user settings file lies outside the workspace root, so it is
 written under a root over the host's config directory, contained as the
-workspace's is. The writer takes only a key the guard passed for its route and
-only a place the generator reaches or the shared file, each a type no other
-code builds; the shared file is a type of its own, which the writer only sweeps,
-and a person's place is still none it takes. The guard answers by route: a
+workspace's is. The writer takes only a key the guard passed for its route, a
+`Writable`, which only the guard builds, and only a place the generator
+reaches, a `Reachable`, or the shared file, a `SharedSettings`, which it only
+sweeps. Any code names and builds a `Reachable` or a `SharedSettings`; what
+keeps a person's place from the writer is that it is a `ByHand`, a type the
+writer never takes, and not that a place is hard to make. The guard answers by route: a
 row's key passes where it lies under no entry, a guarded list's key where it
 lies under a setting entry, a user hook registration lies under `hooks`, and so
 does a wrapper's registration, the regen's into the local file; each is a
@@ -2368,6 +2518,14 @@ record holds, its row there or gone. A key no write of homma's set is never
 taken away. For a session with no binding no write runs, so neither record is
 written and nothing is stale: no seat is there for a key to be given by.
 
+A write record whose form the build does not read is refused by `write`, `put`
+and `check`, under the lock and before anything is written, and no build keeps
+code for the form of an earlier one. Its line names the record and the way on:
+removing it and writing again records afresh, and a key the record held that no
+row gives now is then left in its place as the person's, never taken away or
+named stale. Every key a row still gives is laid and recorded again by that
+write, so removing the record loses only the keys taken out of the rows since.
+
 Two clones on one home share the home's record, and the home's user settings
 are one seat's at a time: the last start to write them wins, and takes away what
 the other's seat gave and its own does not. The home's record names the clone
@@ -2410,6 +2568,35 @@ blessed or made to vanish. Then the present writer's settings half, the
 overlay's applier, the drift script of the cloud variables and the setup
 script's write of a variable are taken down in the content repository.
 
+### What a seat is given, printed
+
+`homma seat given [<seat or role>]` prints what a seat is given, through the
+printer. With no argument it answers for the bound seat from the binding
+record, and for a session with no binding prints the one line that no seat is
+bound; with a seat's or a role's id it composes that seat from the checked-out
+head, as `homma seat check` does, and writes nothing. For each place the
+generator reaches, the user settings first, it prints each key the layout
+gives that place by its levels, with its value where it is a number, a flag,
+`absent` or `produced` and the word `text` or `items` where it is not, and the
+classes that gave it, or the word `row` where it is the key row's own value; a
+guarded key by its levels and the counts of its allowed and denied items, the
+permission lines among them; and each hook registration of the user settings
+by its event and the count of its entries. `--format json` carries the same and
+no more.
+
+`--against <file>` compares instead. It lays the user settings the seat would
+be given over an empty file, as `write` would on an empty home, the produced
+values excepted, and compares them with the settings file named, which is read
+under the workspace root or the host's config directory, contained as every
+read is. Both are parsed; the permission lines and every list of a guarded key
+that is a set are compared as sets, every other array by position, a produced
+key only for being there; each differing path is printed, with `differs`,
+`missing` or `extra`, and no value, and the verb exits 1 on any and 0 with
+nothing printed where the two are equal. So a content repository shows a seat
+of each role equal to what its present writer writes by capturing that
+writer's file and handing it here, key by key, and the comparison is a verb's
+and not a test file's alone.
+
 ### When a value changes
 
 `homma surface changes` lists every row whose value, places or miss rule differs
@@ -2449,6 +2636,13 @@ checked. A secret is checked by its name alone, present or missing. Each miss is
 printed once a run, and `--format json` carries it with its key as a stable id;
 filing a reported miss for later, once, is the start's, which files by that id
 and skips one it has filed.
+
+A produced key's value is laid by `put` alone, into both places; `write` lays
+none and leaves the key as the last `put` left it. So `check` compares a
+produced key at the project's local file against its value in the user
+settings, which `put` writes first: the local file lacking it where the user
+settings hold it is `missing` there, holding another value `differs` there,
+and a produced row no `put` wrote is a miss as above.
 
 For a session with no binding nothing is composed, so `check` compares no place
 with a seat: it names no drift of a seat and no stale key, and a produced row is
@@ -2534,6 +2728,54 @@ Each runs over every member of its family, never a chosen few:
   and `git status` of the clone clean; a person's user registration the record
   does not hold is never taken away; a setting under `env` and a list key named
   like a guarded variable are refused.
+- A tool row is checked against what exists: a `host` row naming no built-in
+  command, or a second word no verb of its group, and a `workspace` row naming
+  no tool, or a verb its descriptor lacks, each refused by its id; every row of
+  a fixture naming a real command passes.
+- A denial's fields: both or neither of `tool` and `words`, `options` beside
+  `tool` and an empty `words`, each refused by its id; a tool row or a denial
+  by words with `[surface] shell_tool` unset refused naming the key.
+- The calls a seat is given, in the matrix of the set families: a verb's two
+  lines for a seat whose classes offer it and none for one whose classes do
+  not; a verb one class offers and another denies written denied; a list's
+  allow line equal to a denied line taken out of the allow lines; a denial of a
+  tool written as its name; a denial with `options` writing no line; a list's
+  deny side under `permissions` refused by name.
+- No line of a denial matches a word inside a message: for every denial by
+  words of a fixture, a command of the same program whose quoted argument
+  holds each of its words and options is matched by none of its lines under
+  the host's documented matching and passes `seat denied`, and the command
+  beginning with the words is matched and refused.
+- `seat denied` over every case of a call, each alone: a tool denied whole,
+  the leading words, an option as a word of its own, the option quoted, a word
+  inside a message, the words in a later subcommand of a compound command, a
+  call no denial matches, and no binding; exit 2 and one line naming the
+  denial, its reason and its form, or exit 0 and nothing; a payload that is no
+  object or lacks the field refused, exit 1; a denial committed after a start
+  answering nothing before a new start.
+- A denial's reason and form are printed by `seat denied` alone: every other
+  verb over rows whose denials carry sentinels prints neither; each built from
+  a text does not compile, beside the read that builds it.
+- `changes` lists a tool row and a denial row added, taken out or changed, by
+  each line for each seat it reaches, and refuses either without the list or
+  the words; a denial whose reason or form alone changed lists nothing.
+- `tools uncovered` over a fixture of rules: a `homma` command a tool row
+  covers, a path an allow line covers and a command a denial covers pass; one
+  nothing covers is named with its rule, exit 1; a fixture all covered prints
+  nothing, exit 0. `tools rows` prints every row and its two lines.
+- `seat given` names every key of every place the layout gives, with its
+  givers and no text value, for the bound seat and for a named one, and says no
+  seat is bound for a session with none; `--against` the fixture of a present
+  writer's file prints nothing and exits 0, and every path of it changed,
+  taken out or added alone is named, no value, exit 1.
+- A write record and a binding record of an earlier form: the first refused by
+  `write`, `put` and `check` with its line naming the record and the way on,
+  nothing written; removed, the next write records afresh, every key a row
+  gives laid again and a key no row gives left as it was; the second refused
+  by every verb answering from it with the line of a new start.
+- A produced key after a `put`: its value at the local file changed alone is
+  `differs` there, taken out alone is `missing` there, and a `write` after the
+  `put` leaves it in both places as the `put` left it.
 - The allow lines made for verbs, once the tool kind lands: a seat gets the line
   of each verb its classes offer, host wide and the workspace's, and none of a
   verb no class of it offers; a line a class denies is written denied; a tool
