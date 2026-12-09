@@ -68,7 +68,7 @@ pub use config::paths::Paths;
 pub use config::presets::Preset;
 pub use config::session::SessionConfig;
 pub use config::surface::{AddedEntry, SurfaceConfig};
-pub use config::tables::{AskConfig, SearchConfig, SummaryConfig, WhatConfig};
+pub use config::tables::{AskConfig, ReleaseConfig, SearchConfig, SummaryConfig, WhatConfig};
 pub use config::unreadable::{UNREADABLE, Unreadable};
 pub use contained::{ContainedPath, Escapes, Root};
 pub use denied::{Denied, Forbidden, NoHome, Standing};
