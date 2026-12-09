@@ -5,10 +5,10 @@
 
 //! The matcher of a permission line under the host's rule language: a tool's name against a line
 //! with no parentheses, a server's name, and a command's text against a line on the shell tool,
-//! its assignments and wrappers taken off, a quoted word whole, the glob and the trailing
-//! wildcard, each held against the lines every form of a denial gives.
+//! as written and whole, the glob, the trailing wildcard and the colon, each held against the
+//! lines every form of a denial gives.
 
-use homma_org::seats::{Call, Wrapper, line_matches};
+use homma_org::seats::{Call, line_matches};
 
 use super::check::checked;
 
@@ -56,7 +56,7 @@ classes = ["giver"]
 fn command(lines: &[String], text: &str) -> bool {
     lines
         .iter()
-        .any(|l| line_matches(l, &Call::shell(SHELL, text), &[]))
+        .any(|l| line_matches(l, &Call::shell(SHELL, text)))
 }
 
 fn denied_lines() -> Vec<String> {
@@ -97,26 +97,22 @@ fn the_lines_of_every_form_of_a_denial_match_what_the_form_denies_and_nothing_el
     assert!(
         lines
             .iter()
-            .any(|l| line_matches(l, &Call::tool("WebFetch"), &[]))
+            .any(|l| line_matches(l, &Call::tool("WebFetch")))
     );
     assert!(
         !lines
             .iter()
-            .any(|l| line_matches(l, &Call::tool("WebSearch"), &[]))
+            .any(|l| line_matches(l, &Call::tool("WebSearch")))
     );
     // A line on another tool holds no command of a shell call.
-    assert!(!line_matches(
-        "Edit(/x/**)",
-        &Call::shell(SHELL, "/x/file"),
-        &[]
-    ));
+    assert!(!line_matches("Edit(/x/**)", &Call::shell(SHELL, "/x/file")));
 }
 
 // Fails if a rule with no `*` matches more than one exact command, or the bare command is not
 // matched by a rule whose only wildcard trails.
 #[test]
 fn a_rule_with_no_wildcard_matches_one_exact_command_and_a_trailing_one_the_bare_command_too() {
-    let on = |line: &str, text: &str| line_matches(line, &Call::shell(SHELL, text), &[]);
+    let on = |line: &str, text: &str| line_matches(line, &Call::shell(SHELL, text));
     assert!(on("Bash(git status)", "git status"));
     assert!(!on("Bash(git status)", "git status -s"));
     assert!(on("Bash(git status *)", "git status"));
@@ -130,39 +126,76 @@ fn a_rule_with_no_wildcard_matches_one_exact_command_and_a_trailing_one_the_bare
     // A line on another tool, and a line whose parentheses do not close, match nothing.
     assert!(!line_matches(
         "Write(git status)",
-        &Call::shell(SHELL, "git status"),
-        &[]
+        &Call::shell(SHELL, "git status")
     ));
     assert!(!on("Bash(git status", "git status"));
 }
 
-// Fails if a quoted word is split into two where the words are counted, or an assignment or a
-// wrapper is left on the command, or one is taken off that the configuration does not list.
+/// Whether `line` matches the command `text` of a shell call.
+fn matches(line: &str, text: &str) -> bool {
+    line_matches(line, &Call::shell(SHELL, text))
+}
+
+// Mutation that fails it: the matcher takes a leading assignment or a wrapper off the text before
+// it matches, as it did, or reads a quoted word as a unit that changes what a `*` spans.
 #[test]
-fn assignments_and_listed_wrappers_are_taken_off_and_a_quoted_word_counts_whole() {
-    let wrappers = [Wrapper::new("timeout", 1), Wrapper::new("env", 0), Wrapper::new("nice", 1)];
-    let on = |text: &str, wrappers: &[Wrapper]| {
-        line_matches("Bash(git restore *)", &Call::shell(SHELL, text), wrappers)
-    };
-    assert!(on("FOO=\"a b\" git restore .", &[]));
-    assert!(on("timeout 5 git restore .", &wrappers));
-    assert!(!on("timeout 5 git restore .", &[]));
-    assert!(on("env A=1 B=\"x y\" git restore .", &wrappers));
-    assert!(on("nice \"-n 5\" git restore .", &wrappers));
-    assert!(on("A=1 timeout 5 env B=2 git restore .", &wrappers));
-    // A wrapper that lacks the words it takes is not taken off.
-    assert!(!on("timeout", &wrappers));
-    assert!(!on("env", &wrappers));
-    // A wrapper that lacks the words it takes stays on the command as written.
-    let stays = |line: &str, text: &str| line_matches(line, &Call::shell(SHELL, text), &wrappers);
-    assert!(stays("Bash(timeout)", "timeout"));
-    assert!(!stays("Bash(timeout)", "timeout 5 git restore ."));
+fn a_command_behind_an_assignment_or_a_wrapper_is_matched_as_written() {
+    // The text is matched whole, so a line of the command behind a prefix does not match it.
+    assert!(!matches("Bash(git restore *)", "FOO=1 git restore ."));
+    assert!(!matches("Bash(git restore *)", "FOO=\"a b\" git restore ."));
+    assert!(!matches("Bash(git restore *)", "timeout 5 git restore ."));
+    assert!(!matches("Bash(git restore *)", "env A=1 git restore ."));
+    // A line that spells the prefix matches it, and a wildcard before the command spans it.
+    assert!(matches("Bash(FOO=1 git restore *)", "FOO=1 git restore ."));
+    assert!(matches(
+        "Bash(timeout 5 git restore *)",
+        "timeout 5 git restore ."
+    ));
+    assert!(matches("Bash(* git restore *)", "timeout 5 git restore ."));
+    assert!(matches("Bash(*git restore *)", "A=1 B=2 git restore ."));
+    // A command that is only the prefix word matches the line that names it.
+    assert!(matches("Bash(timeout)", "timeout"));
+    assert!(!matches("Bash(timeout)", "timeout 5 git restore ."));
+    // A quoted word is part of the text like any other, whole, with its spaces.
+    assert!(matches(
+        "Bash(git commit -m \"a b\")",
+        "git commit -m \"a b\""
+    ));
+    assert!(!matches(
+        "Bash(git commit -m \"a\")",
+        "git commit -m \"a b\""
+    ));
+}
+
+// Mutation that fails it: a `:*` read as a trailing ` *` anywhere in a line and not at its end, or
+// a trailing `:*` read as a colon, or a line such as `timeout:*` read as anything but a command's
+// trailing wildcard.
+#[test]
+fn a_colon_is_a_literal_colon_except_in_a_trailing_colon_star_read_as_a_trailing_wildcard() {
+    // A trailing `:*` matches the bare command and the command with anything after a space.
+    assert!(matches("Bash(ls:*)", "ls"));
+    assert!(matches("Bash(ls:*)", "ls -l"));
+    assert!(!matches("Bash(ls:*)", "lsx"));
+    assert!(!matches("Bash(ls:*)", "ls:x"));
+    // The line both forms of the host's documentation spell is read as the trailing wildcard.
+    assert!(matches("Bash(timeout:*)", "timeout"));
+    assert!(matches("Bash(timeout:*)", "timeout 5 git restore ."));
+    assert!(!matches("Bash(timeout:*)", "git restore ."));
+    // A `:` before a `*` that is not at the end is a colon of the text.
+    assert!(matches("Bash(a:* b)", "a:x b"));
+    assert!(!matches("Bash(a:* b)", "a b"));
+    assert!(!matches("Bash(a:* b)", "a x b"));
+    assert!(matches("Bash(a:*b)", "a:xb"));
+    assert!(!matches("Bash(a:*b)", "a xb"));
+    // A trailing `:*` after another wildcard is no trailing wildcard of the bare command.
+    assert!(!matches("Bash(* a:*)", "a"));
+    assert!(matches("Bash(* a:*)", "x a:y"));
 }
 
 // Fails if a server's name does not match each of its tools, or matches another server's.
 #[test]
 fn a_line_with_no_parentheses_names_a_tool_a_wildcard_or_a_server() {
-    let on = |line: &str, tool: &str| line_matches(line, &Call::tool(tool), &[]);
+    let on = |line: &str, tool: &str| line_matches(line, &Call::tool(tool));
     assert!(on("WebFetch", "WebFetch"));
     assert!(!on("WebFetch", "WebFetchAll"));
     assert!(on("mcp__srv", "mcp__srv__read"));
@@ -172,9 +205,5 @@ fn a_line_with_no_parentheses_names_a_tool_a_wildcard_or_a_server() {
     assert!(on("Web*", "WebSearch"));
     assert!(!on("Web*", "Edit"));
     // The shell tool's own name is a line with no parentheses, denying every command of it.
-    assert!(line_matches(
-        SHELL,
-        &Call::shell(SHELL, "anything at all"),
-        &[]
-    ));
+    assert!(line_matches(SHELL, &Call::shell(SHELL, "anything at all")));
 }

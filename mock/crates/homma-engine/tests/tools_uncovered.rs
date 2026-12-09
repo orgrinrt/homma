@@ -30,8 +30,7 @@ const SEATS: &str = "[[seat]]\nid = \"one\"\ndescription = \"Allowed.\"\nclasses
 const ROWS: &str = "[[tool]]\nid = \"checks\"\ndescription = \"Checks.\"\nverb = [\"seat\", \
                     \"check\"]\nreach = \"host\"\n";
 
-const START: &str = "\n[start]\nshell_tool = \"Bash\"\n\n[[start.shell_wrappers]]\nword = \
-                     \"timeout\"\ntakes = 1\n";
+const START: &str = "\n[start]\nshell_tool = \"Bash\"\n";
 
 const SURFACE: &str = "\n[surface]\nlists = { scripts = \"lists/scripts.json\" }\n";
 

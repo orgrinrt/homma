@@ -9,9 +9,9 @@
 //! path to an executable file under the workspace root. The words of a span are its text apart at
 //! white space, and a span whose first word begins with a quote is no command named. A command is
 //! covered where a tool row's command is its first words, or where an allow line or a deny line of
-//! a composed seat matches the span as one command of the host's shell tool, through
-//! [`homma_org::seats::line_matches`], the one matcher. No text is split at a separator, a quote or
-//! a nested command here.
+//! a composed seat matches the span's whole text as written, as one command of the host's shell
+//! tool, through [`homma_org::seats::line_matches`], the one matcher. No text is split at a
+//! separator, a quote or a nested command here, and no assignment or wrapper is taken off it.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -19,7 +19,7 @@ use std::path::Path;
 use anyhow::Result;
 use homma_api::Workspace;
 use homma_core::Config;
-use homma_org::seats::{Call, ComposedSeat, Rows, Wrapper, line_matches};
+use homma_org::seats::{Call, ComposedSeat, Rows, line_matches};
 
 use crate::cmd::{Outcome, rules, seat};
 
@@ -94,29 +94,14 @@ fn run_by_a_row(rows: &Rows, words: &[&str]) -> bool {
 
 /// Whether an allow line or a deny line of one of `seats` matches `command` as one command of the
 /// shell tool `shell`.
-fn matched_by_a_seat(
-    seats: &[ComposedSeat],
-    shell: &str,
-    wrappers: &[Wrapper],
-    command: &str,
-) -> bool {
+fn matched_by_a_seat(seats: &[ComposedSeat], shell: &str, command: &str) -> bool {
     let call = Call::shell(shell, command);
     seats.iter().any(|s| {
         s.permission_allow()
             .iter()
             .chain(&s.permission_deny())
-            .any(|line| line_matches(line, &call, wrappers))
+            .any(|line| line_matches(line, &call))
     })
-}
-
-/// The words `[start] shell_wrappers` lists, none where it is unset.
-fn wrappers(cfg: &Config) -> Vec<Wrapper> {
-    cfg.start
-        .shell_wrappers
-        .iter()
-        .flatten()
-        .map(|w| Wrapper::new(w.word.clone(), w.takes))
-        .collect()
 }
 
 /// `homma tools uncovered`: one line a command not covered, the rule's name and the command apart
@@ -132,7 +117,7 @@ pub fn run(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
         Err(lines) => return Ok(said(&lines)),
     };
     let corpus = rules::authored(cfg)?;
-    let (root, wrappers) = (&cfg.workspace.path, wrappers(cfg));
+    let root = &cfg.workspace.path;
     let mut named = BTreeSet::new();
     let mut unset = false;
     for rule in &corpus.rules {
@@ -151,7 +136,7 @@ pub fn run(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
                 unset = true;
                 continue;
             };
-            if !matched_by_a_seat(&seats, shell, &wrappers, command) {
+            if !matched_by_a_seat(&seats, shell, command) {
                 named.insert((rule.name.clone(), command.to_string()));
             }
         }
