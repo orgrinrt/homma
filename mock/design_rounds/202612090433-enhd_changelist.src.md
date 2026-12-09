@@ -17,6 +17,13 @@ Descends from `202612090433-enhd_changelist.doc.lock.md`.
     relative and absolute, on a clone reached through a link and with `.git/shook` not made yet; the
     reach is the unregistered kind, and an install in the clone takes the route through git-shook.
 
+## mock/crates/homma-core/src/hooks/install.rs and install/tests.rs
+
+- MOVE the test module of `install.rs` into `install/tests.rs`, declared as `#[cfg(test)] mod tests;`
+  the way `shook.rs` declares its own, so `install.rs` counts under the file-size line. The text of
+  the tests moves alone: no test is added, removed or changed, and no behaviour changes. A name a
+  moved test needs from the parent is raised only as far as `pub(super)`.
+
 ## Nothing else
 
 `homma hook run`, the readiness gate script and the nudge marker are not changed. No dependency is
