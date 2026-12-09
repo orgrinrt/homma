@@ -16,7 +16,10 @@ of the start, held by Part 8 and writing no source).
 Five sentences fill silences of the locked text, each with a test in the part named:
 
 - Part 1: a `[start] binds` word that a set `[start] sources` does not list is refused where the table is
-  read, with one line naming the word.
+  read, with one line naming the word. The table is read with the whole manifest, so the refusal
+  reaches every verb that loads the manifest, `status`, `seat` and `held` among them, and not the start
+  alone; `held` holds the calls on it. No locked line places the refusal there, and the design puts a
+  misspelt `when` word in the check: where the refusal belongs is left to the design.
 - Parts 2 and 7: in the rule of the two parts, a step clones where its `repositories` is not empty,
   whether a clone stands or not; in a seat whose classes give a prompt field, the repositories no step
   names are cloned after the second part.
@@ -149,7 +152,12 @@ File: `mock/crates/homma-org/src/seats/steps.rs`, `mock/crates/homma-org/src/sea
   is the least id, compared as bytes, of the steps not yet placed whose every `after` is placed.
 - A step clones where its `repositories` is not empty, whether a clone stands or not, so the part a
   step lies in is a function of the composed steps alone.
-- `the_plan_is_one_order_for_every_order_of_classes_and_rows`.
+- A composed seat carries the rows of the repositories it needs, each with its id, remote and
+  directory as the check read them, so the binding record holds what the process of the steps clones
+  from. The check already refuses a reference no row answers, so none is missing.
+- `the_plan_is_one_order_for_every_order_of_classes_and_rows`, over every order of the rows, every
+  order of the classes' own files and every order of the seat's own list of classes of its fixture,
+  or over a count the test states with why it is enough.
 - `b_c_and_a_after_c_plan_b_c_a`.
 - `the_prompt_marks_one_boundary_c_d_a_b`: `a` marked `prompt`, `b` after it, `c` and `d` waiting on
   nothing.
@@ -211,12 +219,26 @@ File: `mock/crates/homma-engine/src/cmd/start/record.rs` (new), `.../record_test
   steps has no output to print them on, so the record is where they lie and `wait` is what prints them,
   after the lines of the steps. Each of them is a line of the part's own changelist entry and a field
   here only when its part builds it.
-- The lock of the record's writer, added by part 5 and built there: a verb that changes the record
-  through `Record::update`, the process of the steps and a prompt, takes `homma/start.toml.lock`, a file
-  beside it, waiting up to five seconds and refused naming "a verb of `homma start`" where it is not
-  got, while it reads the record, makes its change and writes it whole, so what each of them writes is
-  never lost to the other. The first write of a start and its refusals are made by the start alone and
-  take no lock.
+- The lock of the record's writer: every write of the record through `Record::update` takes
+  `homma/start.toml.lock`, a file beside it, waiting up to five seconds and refused naming "a verb of
+  `homma start`" where it is not got, while it reads the record as it stands, makes its change and
+  writes it whole. The writers are the process of the steps, the bind path of a prompt and the start's
+  own writes: its running mark, its record begun afresh, its source added, its refusals, its stopping
+  miss, its steps and the failure that ends it. None writes a copy it read earlier, so what each writes
+  is kept beside what another wrote. Two starts on one clone while an earlier start's process of the
+  steps still runs are not held to one at a time, which the design owes: a start that binds begins the
+  record afresh and starts a process of its own, the earlier process goes on settling the steps it
+  was given into whatever the record then holds, and the record says the steps run until no step of it
+  is pending or running, so neither process ends the other's run in the record.
+- A record that does not read: a file that is not TOML, lacks the running mark the engine always
+  writes, holds a key the record does not have or an outcome word it does not know is read as a record
+  that does not read, never as an empty one. `held` holds the calls on it with one line saying so, `wait`
+  prints that line and exits 2, `show` prints it and exits 1, and the process of the steps and a prompt
+  refuse to change it. A start replaces it with a record begun afresh, as it replaces a missing one.
+- A start that fails after its first write, at the surface, at a program or at the process of the
+  steps, writes the failure into the record as a stop with one line and no step, clears the running
+  mark and then fails as it did, so `held` holds the calls and `wait` exits 2 where it would have
+  passed an empty record.
 
 ## CHANGE: `homma start` FROM no verb TO the verb with its payload, source, bind, surface and record
 File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
@@ -245,7 +267,15 @@ File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/m
   written into the record before the exit, and exits 1.
 - The surface's three verbs for the bound seat, `unlisted` handed the first line of `host_version`'s
   program or none with one line saying so; each reported miss handed once by its id to `file`'s program,
-  the ids in a file of their own beside the record, never reset.
+  the ids in a file of their own beside the record, never reset. A reported miss is a by-hand key
+  whose row says `miss = report` and which the session lacks; a line of drift in a generated place
+  and a produced value that is missing are printed and handed nowhere. What a miss is comes from the
+  type the check hands back, `Checked`, which holds its outcome, its reported misses by id and line
+  and its stopping misses, and not from a word or a prefix of a printed line; the printed lines are
+  what they were. The check's exit 2 is a stopping miss and stops the start with the first of its
+  lines. Its exit 1, and the same exit of the write before it, mean the rows or the lists of the
+  seat did not read at the surface, with the reason printed: the start stops there with that exit,
+  one line in the record saying the surface did not read, and no step runs.
 - The tests named by the design's bullets: the source from the payload, the start by hand, a source
   outside `binds`, `binds` unset, `when`, a payload that is no object or lacks the field, a source
   `sources` does not list, that key unset; a config layer that does not read, a refused payload and a
@@ -272,9 +302,19 @@ File: `mock/crates/homma-engine/src/cmd/start/plan.rs`, `.../run.rs`, `.../wait.
 - The start record's `reads` and `pushes` are the composed seat's two lists as it gives them, the pushed
   repositories being in both. The record gains them and `[[steps]]` as the entry on the record states. The runner is
   the verb `homma start run <ids>` that the start calls in a process of its own, hidden from the help; it
-  composes the bound seat from the binding record's role, so it takes its plan from the rows as the bind
-  did. The second part of the plan is written `waits` and left for the prompt that part 5 builds; where the
-  record already holds an accepted prompt, a start runs the steps of the second part too.
+  reads the plan, the repositories the seat needs and each repository's remote and directory from the
+  binding record, so a row committed after the start changes nothing it runs or clones, as every verb
+  that answers after the start answers from the record. The composed seat carries the rows of the
+  repositories it needs for that, and the binding record writes them. The second part of the plan is
+  written `waits` and left for the prompt that part 5 builds; where the record already holds an
+  accepted prompt, a start runs the steps of the second part too.
+- The exits of `wait`: 0 where every step passed or the start has no step to run, 1 where a step
+  failed or was not run, 2 where the start stopped, was refused or ended while a step was still
+  pending or running in the record, 3 where steps wait on a prompt. The last case of 2 is the one the
+  design's four exits leave uncovered, and it is not 0, which is the exit of a start whose every step
+  passed alone. A process of the steps that died is left as it is: the record keeps saying the steps
+  run, `wait` polls for ever and `held` holds, since nothing in the record bounds a process that was
+  never heard from again, and the design owes that.
 - `plan [<seat or role>]` prints the order a seat's start runs where every step passes, one id a line,
   writing nothing; with no name it plans the bound seat. The record of a start names its steps in the
   plan's order.
@@ -314,6 +354,15 @@ File: `mock/crates/homma-engine/src/cmd/start/prompt.rs`, `.../field.rs`, `.../r
   the session bound only where every field is there, so a prompt lacking a field leaves no key. The
   composing is `seat`'s own read of the layers, the rows at the head and the check, so a refusal of any
   of them is a bind refused at the prompt, and a role no row answers is none.
+- The option is `--role <role>`, spelled as `homma seat bind` spells it, on `homma start` and on
+  `homma start prompt`, over the variable and the key and said where they differ, as the section on a
+  session's role says; the start's bind and a prompt's bind are `seat bind`'s function called with it,
+  and a prompt is read for a role only where the option, the variable and the key name none.
+- A prompt that binds an unbound session and is then refused on a stopping miss of the surface keeps
+  its binding and, where the role came from the prompt, its key. The locked line that a refused prompt
+  leaves the next to be read the same way is not built for it: the next prompt finds the session bound
+  and is accepted if it carries the seat's fields, with no new check of the surface, while `held` stays
+  at 2 because the record keeps saying the start stopped.
 - The role defined locally where the clone has its file, bound as the option where it has none, with one
   line saying how it is kept; a prompt naming another role than one bound from the option, the variable or
   the key, or than the key a prompt wrote, said in one line naming both and not taken. The prompt is read
@@ -333,6 +382,8 @@ File: `mock/crates/homma-engine/src/cmd/start/prompt.rs`, `.../field.rs`, `.../r
   steps that waited on the prompt, the second part of the plan; `field <name>` prints one and exits 1 for
   one not carried. The process of the steps that is still in its first part takes the second part up when
   it ends, so two processes never run steps at once.
+- `the_record_names_the_steps_in_the_same_order_whether_the_prompt_comes_before_or_after_the_first_part_ends`
+  runs both timings over one fixture and compares the two records' step ids.
 - The tests of the design's bullets for the prompt, the bind at a prompt, the unbound session with no role,
   and every combination of the key, the variable, the option, a prompt's field and a terminal's answer,
   the terminal's part held to Part 6. The tests of parts 3 and 4 that reach a prompt by a record written
@@ -357,7 +408,10 @@ the lock file (the `pty` feature of `rustix` for the tests alone)
   asks nothing. The time limit is a thread's read of the one line, given up after `ask_seconds`.
 - The pseudo-terminal of the tests is made by `rustix::pty` in the engine's tests, a dev-dependency of
   the engine, since no other crate of the repository makes one and the fixture crate holds no
-  dependency.
+  dependency. Its header, `[target.'cfg(unix)'.dev-dependencies]`, stands after the entries of
+  `[dev-dependencies]` that were there, so none of them moves under it. The line a bind prints where
+  no role is named says how a role is set: `homma local set session.role <role>`, the variable
+  `[session] role_var` names, or `--role`.
 
 ## Part 7: the repositories
 
@@ -380,6 +434,11 @@ runner takes the manifest, to read the rows)
   names has run, and where the seat's classes give a prompt field only once a prompt is accepted, so
   after the second part; a stopped start clones none. A start whose seat needs repositories and holds no
   step to run, and a prompt that accepts one, start the process of the steps for that clone.
+- Whether a directory holds the clone of a row's remote is decided from the remote as the clone's
+  own configuration writes it, `remote.origin.url` of the clone, and never from the address git
+  resolves after the rewrites of the machine's configuration, so a rewrite of addresses does not
+  make homma's own clone a foreign one. The rows are those the binding record holds, not the rows as
+  they stand when the process runs.
 - After its steps the process writes into `closing`, where no step waits on a prompt any more, at most
   two lines, once each: the repositories the seat needs that still have no clone, by id, and the
   directories under the root that are a repository of their own and are neither a directory of the
@@ -395,9 +454,17 @@ File: `mock/crates/homma-engine/tests/start_untouched.rs` (new)
 - Over a fixture whose clone has no file of its own and whose ignore file names none, the prompt and the
   terminal cases among them: after the start `git status --porcelain`, the index, every ignore file and
   the head of every clone equal what they were, the records lie under the common git directory, the clone's
-  own file was not made and no commit exists.
+  own file was not made and no commit exists. The fixture's surface writes no place in the clone: the
+  bullet is held over that surface alone. Where the surface holds a key whose place is the clone's own
+  project settings, a start writes `.claude/settings.local.json` there, a file and a directory that
+  `git status --porcelain` shows as untracked where the clone's ignore file names neither, and the
+  index, the ignore files and the heads still equal what they were; a second test holds that difference.
+- The surface's list comparison of `unlisted`, keys against the vendor's list, is not run by a start,
+  since the design names no file or key for that list; only the host version's half is. A process of
+  the steps that died is left as it is, as the entry on `wait` says.
 
 ## Checks
 `cargo mock test` for the crates of the part, `cargo mock --lint-only --commit`, `cargo mock`, with what
 it regenerates committed, and `cargo check` in `mock/`. The test history the runs write is committed with
-the work. A test that changes its process's state runs through `own_process` of `homma-fixture`.
+the work, except a record under a directory named by a filter that holds a red state for a test that
+now passes, which is taken out. A test that changes its process's state runs through `own_process` of `homma-fixture`.
