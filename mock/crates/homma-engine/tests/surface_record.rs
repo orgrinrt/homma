@@ -309,6 +309,30 @@ fn a_write_record_of_an_earlier_build_is_refused_naming_the_way_on_and_nothing_i
     assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
 }
 
+// Mutation: a refusal of a record that cannot be opened given the way on of one that does not parse
+// fails the second assertion; one of a record that does not parse given none fails the test above.
+#[test]
+fn a_write_record_that_cannot_be_opened_is_refused_by_its_path_with_no_way_on() {
+    let d = present();
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    let record = config(d.path()).join("homma/written.toml");
+    std::fs::remove_file(&record).unwrap();
+    std::fs::create_dir(&record).unwrap();
+    let out = over(d.path(), &["write"]);
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(2), "{said}");
+    assert!(
+        said.contains(&format!("{} does not read: ", record.display())),
+        "{said}"
+    );
+    assert!(
+        !said.contains("removing it and writing again"),
+        "a record that cannot be opened is not one of an earlier form: {said}"
+    );
+}
+
 #[test]
 fn a_list_key_read_back_from_the_binding_record_that_the_guard_refuses_reaches_no_place() {
     let d = present();

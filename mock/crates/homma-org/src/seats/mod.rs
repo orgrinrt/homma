@@ -55,6 +55,7 @@ pub use rows::{
     ClassList,
     ClassRow,
     DenialRow,
+    Reach,
     RepositoryRow,
     RoleRow,
     RoleTarget,

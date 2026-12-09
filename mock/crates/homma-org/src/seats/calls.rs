@@ -17,7 +17,7 @@ use super::rows::{ClassRow, DenialRow, Rows, ToolRow};
 /// id and the file it lies in.
 pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
     let mut refused: Vec<Refusal> = rows.denials.values().flat_map(shape).collect();
-    refused.extend(rows.tools.values().filter_map(reach));
+    refused.extend(rows.tools.values().filter_map(verb));
     refused.extend(pairs(rows));
     refused.extend(unset_shell_tool(rows));
     refused
@@ -151,21 +151,15 @@ fn shape(d: &DenialRow) -> Vec<Refusal> {
     refused
 }
 
-/// A tool row's `reach` is `host` or `workspace`, and its `verb` is not empty.
-fn reach(t: &ToolRow) -> Option<Refusal> {
-    if t.verb.is_empty() {
-        return Some(Refusal::new(format!(
+/// A tool row's `verb` is not empty. Its `reach` is one of two values by the row's read, so there
+/// is none to check here.
+fn verb(t: &ToolRow) -> Option<Refusal> {
+    t.verb.is_empty().then(|| {
+        Refusal::new(format!(
             "the tool `{}` in {} has an empty `verb`, and a verb is the words that run it",
             t.id, t.file
-        )));
-    }
-    if t.reach == "host" || t.reach == "workspace" {
-        return None;
-    }
-    Some(Refusal::new(format!(
-        "the tool `{}` in {} has a `reach` that is neither `host` nor `workspace`",
-        t.id, t.file
-    )))
+        ))
+    })
 }
 
 /// Two tool rows with one verb, and two whose `stands_for` share an entry,

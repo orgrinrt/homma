@@ -142,6 +142,36 @@ pub struct RepositoryRow {
     pub file:        String,
 }
 
+/// Where a tool row's verb comes from: a built-in command of homma, or a tool
+/// of the content repository. The two values a row's `reach` holds, read once
+/// at the read of the row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// A built-in command of homma.
+    Host,
+    /// A tool of the content repository.
+    Workspace,
+}
+
+impl Reach {
+    /// The reach a row's word names, none for any other word.
+    pub fn read(word: &str) -> Option<Self> {
+        match word {
+            "host" => Some(Self::Host),
+            "workspace" => Some(Self::Workspace),
+            _ => None,
+        }
+    }
+
+    /// The word a row spells it by.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Workspace => "workspace",
+        }
+    }
+}
+
 /// A `tool` row: one verb of homma.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolRow {
@@ -149,8 +179,8 @@ pub struct ToolRow {
     pub id:          String,
     /// The words after `homma` that run it, as written.
     pub verb:        Vec<String>,
-    /// `host` or `workspace`, as written; the check says whether it is one.
-    pub reach:       String,
+    /// Where the verb comes from, as the read of the row gave it.
+    pub reach:       Reach,
     /// The host's tools or programs it stands in for.
     pub stands_for:  Vec<String>,
     /// What it is.

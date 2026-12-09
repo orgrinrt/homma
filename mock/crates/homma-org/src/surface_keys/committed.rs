@@ -20,23 +20,48 @@ use serde::{Deserialize, Serialize};
 
 use super::{Guarded, GuardedList, Registration, registration_of};
 
+/// Why a TOML file was not read: the file could not be opened, or its text does
+/// not parse. The kind is the maker's, so a caller that answers the two
+/// differently matches on it and never on the line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum TomlRefused {
+    /// The file exists and cannot be read, by path and the kind of the failure.
+    Unopened(String),
+    /// The text does not parse, by path and, where the parser gives them, line
+    /// and column.
+    Unparsed(String),
+}
+
+impl From<TomlRefused> for String {
+    fn from(refused: TomlRefused) -> Self {
+        match refused {
+            TomlRefused::Unopened(line) | TomlRefused::Unparsed(line) => line,
+        }
+    }
+}
+
 /// The TOML the file `file` holds, none where there is no such file, or its
 /// refusal: by path where it does not read, and by path, line and column,
 /// after `what`, where it does not parse, never by the parser's message.
 pub(super) fn toml_at<T: DeserializeOwned>(
     file: &ContainedPath,
     what: &str,
-) -> Result<Option<T>, String> {
+) -> Result<Option<T>, TomlRefused> {
     let text = match std::fs::read_to_string(file.as_path()) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("{file} does not read: {}", e.kind())),
+        Err(e) => {
+            return Err(TomlRefused::Unopened(format!(
+                "{file} does not read: {}",
+                e.kind()
+            )));
+        },
     };
     toml::from_str(&text).map(Some).map_err(|fault| {
-        match crate::seats::fault_in(&text, &fault) {
+        TomlRefused::Unparsed(match crate::seats::fault_in(&text, &fault) {
             Some((line, column)) => format!("{what} {file}:{line}:{column} does not read"),
             None => format!("{what} {file} does not read"),
-        }
+        })
     })
 }
 

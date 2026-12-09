@@ -7,7 +7,7 @@
 //! gives them by `tools` and `denies`, and the check refuses every reference
 //! to no row and every pair, each by the row's id.
 
-use homma_org::seats::{self, Content};
+use homma_org::seats::{self, Content, Reach};
 
 use super::check::checked;
 use super::{CLASSES, SEATS, put};
@@ -51,7 +51,7 @@ fn a_tool_row_and_a_denial_row_load_with_their_fields() {
 
     let tool = &rows.tools()["search"];
     assert_eq!(tool.verb, ["search"]);
-    assert_eq!(tool.reach, "host");
+    assert_eq!(tool.reach, Reach::Host);
     assert_eq!(tool.stands_for, ["Grep", "Glob"]);
     assert_eq!(tool.file, "registry/calls.toml");
 
@@ -132,6 +132,37 @@ fn a_denial_with_more_or_fewer_than_one_of_tool_words_and_lines_is_refused_by_it
             denial(body)
         ))
         .unwrap_or_else(|e| panic!("{body}: {e:?}"));
+    }
+}
+
+/// A reach other than the two, or none, is refused at the row's read by the row's id, whichever way
+/// it is spelled. A mutation that reads any word as a reach, or none as one, fails the loop; the
+/// control reads both.
+#[test]
+fn a_reach_outside_host_and_workspace_or_none_is_refused_at_the_read_by_the_rows_id() {
+    for reach in ["reach = \"elsewhere\"\n", "reach = \"Host\"\n", "reach = \"\"\n", ""] {
+        let tool =
+            format!("[[tool]]\nid = \"search\"\ndescription = \"s\"\nverb = [\"search\"]\n{reach}");
+        let refused = refused_with(&format!("{tool}{}", denial("tool = \"Bash\"")));
+        assert!(
+            refused
+                .iter()
+                .any(|l| l.contains("search") && l.contains("`reach`")),
+            "{reach:?}: {refused:?}"
+        );
+    }
+    for reach in ["host", "workspace"] {
+        let tool = format!(
+            "[[tool]]\nid = \"search\"\ndescription = \"s\"\nverb = [\"search\"]\nreach = \
+             \"{reach}\"\n"
+        );
+        let rows = format!(
+            "{tool}{}\n[[seat_class]]\nid = \"giver\"\ndescription = \"g\"\ntools = \
+             [\"search\"]\ndenies = [\"no_restore\"]\n[[seat]]\nid = \"giving\"\ndescription = \
+             \"h\"\nclasses = [\"giver\"]\n",
+            denial("tool = \"Bash\"")
+        );
+        checked(&rows).unwrap_or_else(|e| panic!("{reach}: {e:?}"));
     }
 }
 

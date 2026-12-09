@@ -17,7 +17,7 @@ use homma_api::surface_keys::Form;
 use homma_api::{AgentHook, ContainedPath, HandlerValue, HookPlace, Root};
 use serde::{Deserialize, Serialize};
 
-use super::committed::toml_at;
+use super::committed::{TomlRefused, toml_at};
 use super::route::{Route, UserHook};
 use super::{Guarded, KeyLevels, PlaceGiven, Writable};
 
@@ -301,13 +301,13 @@ impl WriteRecord {
                     written: held.unwrap_or_default(),
                 })
             },
-            Err(line) if line.ends_with(" does not read") => {
+            Err(TomlRefused::Unparsed(line)) => {
                 Err(format!(
                     "{line}; removing it and writing again records afresh, and a key it held \
                      that no row gives now is then left in its place as the person's"
                 ))
             },
-            Err(line) => Err(line),
+            Err(refused) => Err(refused.into()),
         }
     }
 

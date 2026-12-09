@@ -58,7 +58,7 @@ fn printed(shell: Option<&str>, t: &ToolRow) -> Printed {
         command: format!("homma {verb}"),
         id: t.id.clone(),
         line: shell.map(|s| seats::tool_lines(s, t)),
-        reach: t.reach.clone(),
+        reach: t.reach.as_str().to_string(),
         stands_for: t.stands_for.clone(),
         verb,
     }

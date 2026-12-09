@@ -15,7 +15,7 @@
 use std::path::Path;
 
 use clap::CommandFactory;
-use homma_org::seats::{Rows, ToolRow};
+use homma_org::seats::{Reach, Rows, ToolRow};
 
 use crate::cli::Cli;
 
@@ -85,7 +85,7 @@ pub fn check(root: &Path, rows: &Rows) -> Checked {
     let mut refused = Vec::new();
     let mut note = None;
     for t in rows.tools().values() {
-        if cfg!(not(unix)) && t.reach == "workspace" {
+        if cfg!(not(unix)) && t.reach == Reach::Workspace {
             note = Some(
                 "the tool rows of reach `workspace` are not checked against the tools: they run on \
                  renki, which builds on unix only",
@@ -107,11 +107,12 @@ pub fn check(root: &Path, rows: &Rows) -> Checked {
 /// Why `t` names no command that runs, none where it does or where its shape is the check of the
 /// rows alone.
 fn refusal(host: &clap::Command, tools: &Tools, t: &ToolRow) -> Option<String> {
-    match t.reach.as_str() {
-        "host" => host_why(host, tools, &t.verb),
+    match t.reach {
+        Reach::Host => host_why(host, tools, &t.verb),
         #[cfg(unix)]
-        "workspace" => workspace_why(tools, &t.verb),
-        _ => None,
+        Reach::Workspace => workspace_why(tools, &t.verb),
+        #[cfg(not(unix))]
+        Reach::Workspace => None,
     }
 }
 

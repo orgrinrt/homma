@@ -16,6 +16,7 @@ use super::rows::{
     ClassList,
     ClassRow,
     DenialRow,
+    Reach,
     RepositoryRow,
     RoleRow,
     RoleTarget,
@@ -123,10 +124,17 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                 });
             },
             "tool" => {
+                let Some(reach) = text(&row, "reach").as_deref().and_then(Reach::read) else {
+                    refused.push(Refusal::new(format!(
+                        "the tool `{id}` in {file} has a `reach` that is neither `host` nor \
+                         `workspace`"
+                    )));
+                    continue;
+                };
                 rows.tools.insert(id.clone(), ToolRow {
                     id,
                     verb: list(&row, "verb").unwrap_or_default(),
-                    reach: text(&row, "reach").unwrap_or_default(),
+                    reach,
                     stands_for: list(&row, "stands_for").unwrap_or_default(),
                     description: text(&row, "description").unwrap_or_default(),
                     file,

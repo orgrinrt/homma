@@ -7,7 +7,7 @@
 //! promoted tool and an unpromoted one run by `tools run`, and the refusal of each that names none.
 
 use clap::CommandFactory;
-use homma_org::seats::ToolRow;
+use homma_org::seats::{Reach, ToolRow};
 
 use super::super::descriptor::{self, Entry};
 use super::{Tools, refusal};
@@ -42,7 +42,7 @@ fn row(reach: &str, verb: &[&str]) -> ToolRow {
     ToolRow {
         id:          "a_row".to_string(),
         verb:        verb.iter().map(ToString::to_string).collect(),
-        reach:       reach.to_string(),
+        reach:       Reach::read(reach).expect("one of the two reaches of a row"),
         stands_for:  Vec::new(),
         description: "A row.".to_string(),
         file:        "registry/tools.toml".to_string(),
