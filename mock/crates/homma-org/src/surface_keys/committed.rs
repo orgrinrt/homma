@@ -94,6 +94,23 @@ impl ListLine {
             .collect())
     }
 
+    /// The line of a permission the host holds, allowed or denied: the item
+    /// at the key `permissions`, as a seat's calls give it.
+    pub fn permission(denied: bool, item: &str) -> Self {
+        Self {
+            key: vec![super::guard::PERMISSIONS.to_string()],
+            denied,
+            item: item.to_string(),
+        }
+    }
+
+    /// Whether the line lies at the key of the host's permissions or beneath it.
+    pub fn is_permission(&self) -> bool {
+        self.key
+            .first()
+            .is_some_and(|k| k == super::guard::PERMISSIONS)
+    }
+
     /// The guarded key the item lies at.
     pub fn key(&self) -> &[String] {
         &self.key

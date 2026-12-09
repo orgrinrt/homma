@@ -30,6 +30,16 @@ const BUILDING_OFF: [&str; 6] = [
     "taken out permissions deny Bash(rm:*)",
 ];
 
+/// The lines a seat's composed lists lose when the list `building` is taken
+/// off its class alone: the class still denies `Bash(rm:*)`, a denial no list
+/// gives, so that line stays denied and is not allowed.
+const BUILDING_LIST_OFF: [&str; 4] = [
+    "taken out enabledPlugins allow fixture-tools@fixture-market",
+    "taken out enabledPlugins deny old-tools@fixture-market",
+    "taken out permissions allow Bash(make:*)",
+    "taken out permissions allow Edit",
+];
+
 /// The lines of the seat `seat` for each of `lines`, `swap` turning each line
 /// added into one taken out and back.
 fn seat_lines(seat: &str, lines: &[&str], swap: bool) -> Vec<String> {
@@ -99,14 +109,23 @@ fn a_line_of_a_list_file_is_listed_by_each_seat_it_reaches_and_refused_without_t
 }
 
 #[test]
-fn a_deny_item_of_a_list_file_is_listed_by_each_seat_it_reaches_and_refused_without_the_list() {
+fn a_line_of_a_denial_row_a_class_gives_is_listed_by_each_seat_it_reaches_and_refused_without_the_list()
+ {
+    // Fails if `changes` takes a seat's permission lines from its lists alone:
+    // a denial row's lines lie in no list file.
     held(
         |root| {
             edit(
                 root,
-                "lists/base.json",
-                "\"deny\": [\"Write(/etc/**)\"]",
-                "\"deny\": [\"Write(/etc/**)\", \"Write(/usr/**)\"]",
+                "registry/classes.toml",
+                "denies = [\"no_etc_write\"]",
+                "denies = [\"no_etc_write\", \"no_usr_write\"]",
+            );
+            edit(
+                root,
+                "registry/classes.toml",
+                "[[seat_class]]\nid = \"building\"",
+                "[[denial]]\nid = \"no_usr_write\"\nreason = \"The user directory is not written.\"\ninstead = \"Write under the working tree.\"\nlines = [\"Write(/usr/**)\"]\n\n[[seat_class]]\nid = \"building\"",
             );
         },
         &seat_lines(
@@ -128,7 +147,7 @@ fn a_class_s_lists_changed_are_listed_and_refused_without_the_list() {
                 "lists = [\"base\"]",
             );
         },
-        &seat_lines("builder_seat", &BUILDING_OFF, false),
+        &seat_lines("builder_seat", &BUILDING_LIST_OFF, false),
     );
 }
 
