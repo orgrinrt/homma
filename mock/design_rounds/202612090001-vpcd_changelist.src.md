@@ -246,11 +246,17 @@ File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/m
 ## CHANGE: a start FROM no steps TO the first part run in its own process, with `plan`, `wait`, `show` and `held`
 File: `mock/crates/homma-engine/src/cmd/start/plan.rs`, `.../run.rs`, `.../wait.rs`, `.../show.rs`,
 `.../held.rs` (new), `mock/crates/homma-engine/src/cmd/start.rs`, `.../start/record.rs`,
-`mock/crates/homma-engine/src/cmd/seat.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/src/cmd/seat.rs`, `.../seat/record.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/tests/start_binding.rs`,
 `mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/tests/start_plan.rs`,
 `.../start_run.rs` (which holds the tests of `wait`'s four exits and of `show`), `.../start_held.rs`,
 `.../support/steps.rs` (new)
-- The record gains `reads`, `pushes` and `[[steps]]` as the entry on the record states them. The runner is
+- The binding record's typed read refuses a composed seat that holds a plan, reads, pushes or prompt
+  fields, since part 2 composed them into the record and the read, which names every field, was left
+  without them; `seat/record.rs` takes them with the plan's steps, and the runner reads the plan from
+  there. `a_seat_whose_classes_give_steps_binds_and_the_record_reads_back` holds it.
+- The start record's `reads` and `pushes` are the composed seat's two lists as it gives them, the pushed
+  repositories being in both. The record gains them and `[[steps]]` as the entry on the record states. The runner is
   the verb `homma start run <ids>` that the start calls in a process of its own, hidden from the help; it
   composes the bound seat from the binding record's role, so it takes its plan from the rows as the bind
   did. The second part of the plan is written `waits` and left for the prompt that part 5 builds; where the
