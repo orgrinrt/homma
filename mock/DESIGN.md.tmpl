@@ -2953,6 +2953,130 @@ older engine, having no such field, fails. A new key inside a table an engine
 knows is still refused by that engine, so it lands once every clone's status
 lists it under `reads`.
 
+## The engine at a pin
+
+A repository names the engine it runs by a pin, and may name a built file of
+that engine beside it, so a machine that has never built the engine runs the
+pinned one without building it. Where no built file can be had, the launcher
+builds the pinned commit from source, as it does without one, and says why in
+one line. Neither path asks anything of whoever started the command.
+
+### The pin and its built file
+
+The commit is named by the pin as it is: `homma_rev` names it, and a
+`homma_tag` or a `homma_branch` resolves to it. A `homma_version` resolves to
+no commit and takes no built file.
+
+A built file is a row for each target under `homma_built`, keyed by the target
+triple the file runs on:
+
+```toml
+homma_rev = "<the full commit>"
+
+[homma_built.x86_64-unknown-linux-gnu]
+rev    = "<the full commit>"
+url    = "https://<where the file is held>"
+sha256 = "<the digest of the file's bytes>"
+```
+
+`rev` is the full commit the file is a build of, `url` the address it is read
+from, https or `file:`, and `sha256` the digest of its bytes. The file is the
+executable itself, so the digest is of what runs and nothing is unpacked
+between the check and the run. The digest lives in the repository that pins,
+so the place holding the file is trusted with nothing: whoever can change the
+row can change the pin already. The row names its own commit, so a pin moved
+without its row, or a row moved without its pin, is seen rather than run.
+
+The engine declares `homma_built` beside the five pin keys and reads none of
+it, so its strict parse takes the file the launcher has just read. It is a new
+entry of the top level, so the paragraph above on such entries holds for it: a
+manifest takes the table once every engine its clones run lists it.
+
+Under a pin of a commit, a tag or a version, a landing of the engine reaches a
+clone when the pin moves, which is a change of the manifest that holds it.
+Under a branch pin it reaches the clone at its next run with the network.
+
+### What the launcher does with a pin
+
+The launcher resolves the pin to its commit. Where the engine of that commit is
+already there, it runs it and prints nothing. Where it is not:
+
+- no row for the target the launcher runs on: one line saying so, then the
+  build;
+- a row whose `rev` is not the commit: one line naming both, then the build;
+- the file cannot be read: one line naming the address and the reason, then
+  the build;
+- the file's digest is not the row's: the file is refused, never kept and never
+  run, with one line naming both digests, then the build;
+- the digest is the row's: the file is kept where the engine of the pin is
+  kept, and run, with one line naming the commit and the address.
+
+The build is the build from source of the commit, the one a pin with no row
+gets. Where it fails, the run is refused in one line naming the pin's key, its
+value and the build's cause. A row that does not read, a `rev` that is no full
+commit, a `sha256` that is no digest, or an address that is neither https nor
+`file:`, refuses the run as a manifest error naming the key, before anything is
+read or built. A tag or a branch that does not resolve is refused as it is
+without a row. A `homma_rev` that names no commit of the source still runs from
+a built file whose row passes, since the digest is what is trusted, and is
+refused at the build where none does. Every line goes to standard error.
+
+### What renki owes
+
+Reading a pin and materialising its engine are renki's, so the work above is
+renki's to do and homma's launcher takes it by the renki version that carries
+it: a pin key for the built file under the tool's prefix, beside the five; a
+way to materialise an engine from a file at an address with its digest
+checked, beside the build from source, taken for a pin where a row of the
+resolved commit for the running target is there; a key for such an engine that
+does not turn on the consuming repository's toolchain, since the file was built
+by another; the lines and the refusals above. The launcher's descriptor
+declares no more than renki asks of a tool that takes built files.
+
+### What a consumer owes
+
+A repository that pins the engine writes its own rows: the commit, and for each
+target it wants served a row of that commit, copied from what the release that
+built the file prints, and it moves the two together. What runs on a fresh
+machine before the launcher can, installing the launcher and running one
+command of it, is the consumer's. Where a built file is held, and the right to
+put it there, are the holder's and the consumer's: a release attaches it to
+the forge release where it may, and builds it without attaching where it may
+not, as `CORE_RELEASE.md` says under a built file.
+
+### Open
+
+- A built file for a target other than the host of the machine that releases.
+- A launcher installed from a built file the same way, which a release can
+  build and a consumer would fetch before any launcher exists.
+- A release that stopped after its tag and before its forge release has no
+  step that finishes it, and so none that attaches its files.
+
+### The tests that hold it
+
+In `launcher/tests/`, over a built file held at a `file:` address and a
+`cargo` on `PATH` that records its calls and exits as it is told, with no
+network:
+
+- a row of the pin's commit whose digest is the file's: the engine runs from
+  the file with no `cargo` on `PATH`, and the one line names the commit and the
+  address;
+- a digest that differs: the recording `cargo` is called, the line names both
+  digests, and nothing of the file is under the cache root afterwards;
+- a row of another commit, an address that cannot be read, and no row for the
+  running target: each its own line, then the recording `cargo` is called;
+- a `rev` that is no full commit, a `sha256` that is no digest, an address
+  that is neither https nor `file:`, and a table that does not read: each
+  refused naming the key, with `cargo` never called;
+- an engine already there for the commit: nothing printed and nothing read from
+  the address;
+- the build after a refused file failing: the refusal names the pin's key, its
+  value and the build's cause;
+- the engine taking `homma_built` with rows, and refusing a misspelt
+  `homma_bulit`, beside the string pin keys the engine already takes;
+- the `pin_key` this repository's root manifest declares for its engine equal
+  to the built key the descriptor names.
+
 ## What a clone is for
 
 The manifest is committed and every clone of the content repository shares it,
