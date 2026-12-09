@@ -7,9 +7,12 @@
 //!
 //! A `host` row names a command when the first word of its verb is a built-in command of homma and
 //! the second, where given, a verb of that command's group. A `workspace` row names one when its
-//! verb is a tool homma finds and promoted, or `tools run` and a tool homma finds, and the word after
-//! the tool, where given, is a verb its descriptor names or the tool has a default command that takes
-//! every word. Tools are found by reading, which renki does on unix only, so off unix a `workspace`
+//! verb is a tool homma finds and promoted, or `tools run` and a tool homma finds that is not, and the
+//! word after the tool, where given, is a verb its descriptor names or the tool has a default command
+//! that takes every word. A promoted tool given after `tools run`, an unpromoted tool given bare and a
+//! `host` row whose verb begins `tools run` are refused, so a tool has one command; a tool whose
+//! descriptor flips its promotion has its row refused until the verb takes the other form. Tools are
+//! found by reading, which renki does on unix only, so off unix a `workspace`
 //! row is not checked and the check says so.
 
 use std::path::Path;
@@ -122,6 +125,12 @@ fn host_why(host: &clap::Command, tools: &Tools, words: &[String]) -> Option<Str
         return Some(format!("`{first}` is no built-in command of homma"));
     };
     let second = words.get(1)?;
+    if first == "tools" && second == "run" {
+        return Some(
+            "`tools run` runs a tool of the workspace, which a row of reach `workspace` names"
+                .to_string(),
+        );
+    }
     let handed = tools
         .find(first)
         .is_some_and(|t| t.verbs.iter().any(|v| v == second));
@@ -147,6 +156,12 @@ fn workspace_why(tools: &Tools, words: &[String]) -> Option<String> {
         return Some(format!(
             "the tool `{name}` is not promoted, so a bare verb runs nothing; `tools run {name}` \
              runs it"
+        ));
+    }
+    if by_run && tool.promoted {
+        return Some(format!(
+            "the tool `{name}` is promoted, so it runs as `{name}`, and `tools run` is the form of a \
+             tool that is not"
         ));
     }
     let verb = rest.first()?;

@@ -110,6 +110,55 @@ fn an_unpromoted_tool_given_as_a_bare_verb_is_refused_and_run_by_tools_run_is_no
     assert_eq!(why("workspace", &["tools", "run", "quiet", "go"]), None);
 }
 
+// Mutation that fails it: the promoted flag not looked at where the verb begins `tools run`, which
+// passes a promoted tool given the other way.
+#[test]
+fn a_promoted_tool_given_after_tools_run_is_refused_and_the_bare_verb_is_not() {
+    let line = why("workspace", &["tools", "run", "bare", "list"]).expect("refused");
+    assert!(
+        line.contains("`bare`") && line.contains("is promoted") && line.contains("runs as `bare`"),
+        "{line}"
+    );
+    assert_eq!(why("workspace", &["bare", "list"]), None);
+    // A promoted tool with a default command is as refused after `tools run`.
+    assert!(why("workspace", &["tools", "run", "msg", "show"]).is_some());
+}
+
+// Mutation that fails it: the first two words of a host verb looked at as the group and its verb
+// alone, which passes `tools run`, a verb of the group `tools` that names a workspace tool.
+#[test]
+fn a_host_row_beginning_tools_run_is_refused_and_another_verb_of_that_group_is_not() {
+    for verb in [&["tools", "run"][..], &["tools", "run", "bare", "list"], &[
+        "tools", "run", "quiet", "go",
+    ]] {
+        let line = why("host", verb).expect("refused");
+        assert!(
+            line.contains("`tools run`") && line.contains("workspace"),
+            "{verb:?}: {line}"
+        );
+    }
+    assert_eq!(why("host", &["tools", "rows"]), None);
+    assert_eq!(why("host", &["tools"]), None);
+}
+
+// Mutation that fails it: the tools read once and kept, or a tool's promotion read from the row
+// and not from the descriptor, which leaves a row passing after the flip.
+#[test]
+fn a_flipped_promotion_refuses_the_row_until_the_verb_takes_the_other_form() {
+    let of = |promote: bool, verb: &[&str]| {
+        refusal(
+            &Cli::command(),
+            &Tools::of(vec![tool("flip", promote, &["go"])]),
+            &row("workspace", verb),
+        )
+    };
+    let (bare, run) = (&["flip", "go"][..], &["tools", "run", "flip", "go"][..]);
+    assert_eq!(of(true, bare), None);
+    assert!(of(false, bare).is_some());
+    assert!(of(true, run).is_some());
+    assert_eq!(of(false, run), None);
+}
+
 #[test]
 fn a_tool_with_a_default_command_takes_every_word_after_it() {
     assert_eq!(why("workspace", &["msg", "kiosk", "board"]), None);
