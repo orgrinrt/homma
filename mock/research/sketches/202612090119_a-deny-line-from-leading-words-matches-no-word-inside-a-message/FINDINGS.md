@@ -12,7 +12,7 @@ The host's permission documentation says a shell rule matches the whole command 
 
 `src/main.rs`, no dependencies, built and run with `cargo run -q` from this directory under the repository's toolchain (`rustc 1.98.0-nightly (57d06900f 2026-05-27)`).
 
-1. The first run used the message `git commit -m "restore the file the last commit removed"`. Here `git * restore*` gave `false`, because the word follows the opening quote and the pattern needs a space before it. The case is real, but it is not the fault's. The message was changed to `git commit -m "fix: restore the file the last commit removed"`, where the word follows a space inside the quotes.
+1. The first run used the message `git commit -m "restore the file the last commit removed"`. Here `git * restore*` gave `false`, because the word follows the opening quote and the pattern needs a space before it. The case is real, but it is not the one the hypothesis names. The message was changed to `git commit -m "fix: restore the file the last commit removed"`, where the word follows a space inside the quotes.
 
 2. The run, whole:
 
