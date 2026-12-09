@@ -209,6 +209,12 @@ pub enum Command {
         op: SeatOp,
     },
 
+    /// What runs when a session begins: reads the host's payload on the
+    /// input, binds the session to its seat where the source binds, writes and
+    /// checks the surface of the seat, and hands each reported miss on once.
+    /// Every refusal is written into the start record before the exit.
+    Start {},
+
     /// The surface of a seat: the host's settings and variables a seat is
     /// given, each a row, and the guarded keys no row may write.
     Surface {

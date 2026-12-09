@@ -67,6 +67,7 @@ pub mod search;
 pub mod seat;
 pub mod skills;
 pub mod stand;
+pub mod start;
 pub mod status;
 pub mod stray_targets;
 pub mod summary;
@@ -621,6 +622,12 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
                 },
             }
+        },
+        Command::Start {} => {
+            let cfg = load_config(&cli)?;
+            let manifest = config_path(&cli);
+            let ws = org::load(&manifest)?;
+            start::start(&cfg, &manifest, &ws)
         },
         Command::Surface {
             format,
