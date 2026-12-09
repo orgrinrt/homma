@@ -3,25 +3,25 @@ error[E0451]: fields `laid`, `lists`, `permissions`, `hooks`, `wrappers`, `whole
    |
  8 |     let _by_hand = PlaceGiven {
    |                    ---------- in this type
- 9 |         laid:     Vec::new(),
+ 9 |         laid:        Vec::new(),
    |         ^^^^ private field
-10 |         lists:    Vec::new(),
+10 |         lists:       Vec::new(),
    |         ^^^^^ private field
 11 |         permissions: Vec::new(),
    |         ^^^^^^^^^^^ private field
-12 |         hooks:    None,
+12 |         hooks:       None,
    |         ^^^^^ private field
-13 |         wrappers: None,
+13 |         wrappers:    None,
    |         ^^^^^^^^ private field
-14 |         whole:    true,
+14 |         whole:       true,
    |         ^^^^^ private field
-15 |         by:       None,
+15 |         by:          None,
    |         ^^ private field
-16 |         kept:     Vec::new(),
+16 |         kept:        Vec::new(),
    |         ^^^^ private field
 
 error: type `surface_keys::record::Held` is private
-  --> tests/compile_fail/given/a_place_s_set_built_by_hand.rs:16:19
+  --> tests/compile_fail/given/a_place_s_set_built_by_hand.rs:16:22
    |
-16 |         kept:     Vec::new(),
-   |                   ^^^^^^^^^^ private type
+16 |         kept:        Vec::new(),
+   |                      ^^^^^^^^^^ private type
