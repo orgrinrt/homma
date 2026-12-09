@@ -41,8 +41,6 @@ File: `mock/crates/homma-api/src/config/start.rs` (new), `mock/crates/homma-api/
   how each later part tells its key is unset.
 - `Config` gains `start: StartConfig`, so the table is read where `[session]` and `[surface]` are, the
   probe of keys the manifest reads includes its keys, and a key it does not know is refused naming it.
-  The table is the manifest's alone: a layer file carries no `[start]` and the layers' own read refuses
-  one as it refuses any table it does not take.
 - A `binds` word that a set `sources` does not list is refused at the read with one line naming the
   word and no line break; with `sources` unset no `binds` word is refused.
 - `a_start_table_reads_every_key_the_design_names` (api): all ten keys read to their values.
@@ -50,33 +48,40 @@ File: `mock/crates/homma-api/src/config/start.rs` (new), `mock/crates/homma-api/
   table equals the default of the type.
 - `a_start_table_refuses_a_key_it_does_not_know_naming_it` (api), with `rows` and a near miss among
   the keys.
-- `a_binds_word_the_sources_do_not_list_is_refused_naming_the_word` (api), with the control that a
-  `binds` over an unset `sources` reads, and one over a `sources` that lists it reads.
+- `a_binds_word_the_sources_do_not_list_is_refused_naming_the_word` (api), and
+  `a_binds_word_is_read_where_sources_lists_it_and_where_sources_is_unset` as its controls;
+  `a_start_key_of_the_wrong_type_is_refused` (api).
 - `a_start_table_is_read_with_the_manifests_other_tables` (core): `Config::parse` of a manifest with
-  `[session]`, `[surface]` and `[start]` holds all three; the same manifest with a refused `binds` word
-  fails the parse naming the word.
-- `a_start_key_is_not_an_unread_entry_of_the_manifest` (core): a manifest with `[start]` names no
-  entry in the config's unread list.
+  `[session]`, `[surface]` and `[start]` holds all three, with
+  `a_manifest_with_no_start_table_holds_the_table_with_no_key_set`,
+  `a_binds_word_the_sources_do_not_list_refuses_the_manifest_naming_the_word` and
+  `a_key_of_start_the_manifest_does_not_know_refuses_it_naming_the_key`.
+- `a_start_table_is_no_unread_entry_of_the_manifest` (core, `start_unread.rs`): a manifest with
+  `[start]` names no entry in the config's unread list, and
+  `a_table_the_engine_does_not_read_is_still_unread` is its control.
 
 ## CHANGE: `homma local set` FROM two writable key families TO those and `session.role`
 File: `mock/crates/homma-core/src/local.rs`, `mock/crates/homma-core/src/local_tests.rs`,
-`mock/crates/homma-engine/src/cmd/local_tests.rs`
+`mock/crates/homma-engine/src/cli.rs` (the verb's help), `mock/crates/homma-engine/src/cmd/local_tests.rs`
 - `set` takes `session.role` and writes it as a string under `[session]`, and no other key of
   `[session]`; a value that is no role name, by the one standard `RoleName` holds, is refused with the
   file unchanged, since the file would otherwise stop loading as a layer.
-- `session_role_is_written_under_the_session_table` (core), keeping the comments around it.
-- `any_other_session_key_is_refused_naming_it` (core), over `cloud_var`, `role_var` and a name that is
-  none.
-- `a_session_role_that_is_no_role_name_is_refused_and_the_text_is_unchanged` (core).
-- `local_set_session_role_is_read_back_as_the_role_of_the_layer` (engine): after the write the layers'
-  read gives the role.
+- `set_writes_the_session_role_under_the_session_table` (core), keeping the comments around it.
+- `set_refuses_every_other_key_of_the_session_table_naming_it` (core), over `cloud_var`, `role_var`
+  and a name that is none, and `set_refuses_every_key_outside_the_three_shapes`, which replaces the
+  test of the two shapes.
+- `set_refuses_a_session_role_that_is_no_role_name_and_gives_no_text` (core).
+- `set_session_role_is_read_back_as_the_role_of_the_layer` and
+  `a_refused_session_key_leaves_the_file_as_it_was` (engine): after the write the layers' read gives
+  the role, and a refused key or value leaves the file as it was.
 
 ## Part 2: homma-org, the kinds, the families, the check and the order
 
 ## CHANGE: homma's layer of kinds FROM five kinds TO seven, and a class FROM four start-less fields TO eight
 File: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/rows.rs`,
-`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/tests/seats/schema.rs`,
-`mock/crates/homma-org/tests/seats/layer_kinds.rs`
+`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs` (new),
+`mock/crates/homma-org/tests/seats.rs`; the generic tests of `layer_kinds.rs` run over the new kinds
+as the layer declares them and need no change
 - `start_step` with `run` (a non-empty list of text, required), `after` (`start_step[]`), `when`
   (list of text), `repositories` (`repository[]`), `prompt` (a flag) and `description` (required);
   `repository` with `remote` (required), `directory` and `description` (required). The class gains
@@ -97,20 +102,25 @@ File: `mock/crates/homma-org/src/seats/families.rs`, `mock/crates/homma-org/src/
   the generated test of the law runs over them with no edit of its own.
 - A composed seat gives its steps, the union of its classes' steps, in the plan's order; its reads, its
   pushes, each a read as well, and its prompt fields.
-- `the_law_runs_over_every_family_of_the_list`: the list's families equal the families the test
-  covers, so a family left out fails.
-- `a_seat_s_start_gifts_are_the_union_of_its_classes_for_every_order`.
-- `a_repository_a_class_reads_and_another_pushes_to_is_pushed`.
+- `the_law_holds_for_every_family_the_source_declares` names each family of the list, so a family
+  added to the list and not to the test does not compile; and
+  `the_source_declares_the_four_families_of_a_start_as_sets_with_no_denying_side`.
+- `a_seat_s_start_gifts_are_the_union_of_its_classes_for_every_order`, `a_step_given_by_two_classes_names_both_givers`,
+  `a_repository_one_class_reads_and_another_pushes_to_is_pushed` and
+  `a_seat_whose_classes_give_nothing_of_a_start_holds_none_of_it`, in `start_gifts.rs`.
 - `an_answer_of_a_set_family_does_not_compile` stays as it is, over the new sets.
 
 ## CHANGE: the check FROM refusing references to three kinds TO refusing every start row it names
 File: `mock/crates/homma-org/src/seats/check.rs`, `mock/crates/homma-org/src/seats/steps.rs` (new),
-`mock/crates/homma-org/src/seats/mod.rs`, `mock/crates/homma-org/src/seats/load.rs`,
-`mock/crates/homma-engine/src/cmd/seat.rs` and every other caller of the check,
-`mock/crates/homma-org/tests/seats/start_check.rs` (new), `mock/crates/homma-org/tests/seats.rs`,
-`mock/crates/homma-org/tests/fixtures/start/*.toml` (new)
-- The check takes the words `[start] sources` lists, or that the key is unset, from its caller, and
-  refuses, one line each naming what it names: a `when` word the set does not list; any `when` word
+`mock/crates/homma-org/src/seats/mod.rs`, `mock/crates/homma-org/src/seats/content.rs`,
+`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/src/seats/rows.rs`,
+`mock/crates/homma-engine/src/cmd/seat.rs`, `mock/crates/homma-engine/src/cmd/surface/changes.rs`,
+`mock/crates/homma-org/tests/seats_start.rs` (new), `mock/crates/homma-org/tests/seats/start_check.rs`
+(new), `mock/crates/homma-engine/tests/seat_check.rs`, `mock/crates/homma-engine/tests/surface_changes.rs`
+- The check takes the words `[start] sources` lists, or that the key is unset, from the content it
+  reads, as it takes the guarded lists: the content carries them from the config, and the places the
+  engine builds a content from (the bind and the check, and the read of a commit's rows) hand them on.
+  It refuses, one line each naming what it names: a `when` word the set does not list; any `when` word
   where the key is unset; a cycle of `after` naming its steps; a seat holding a step whose `after`
   names a step the seat does not run, naming both; a step's repository its seat neither reads nor
   pushes to; two repositories in one directory; a directory that is no plain name, a separator, `.`
@@ -124,10 +134,15 @@ File: `mock/crates/homma-org/src/seats/check.rs`, `mock/crates/homma-org/src/sea
   `two_repositories_of_one_directory_are_refused`, `a_directory_that_is_no_plain_name_is_refused`
   (a separator, `.`, `..`, empty), and `every_start_reference_no_row_answers_is_refused_by_name`
   over `after`, `steps`, `reads`, `pushes` and `repositories`.
+- In the engine: `check_reads_the_sources_the_manifest_lists_for_a_step_s_when_word` over the binary,
+  and, for the read of a commit's rows, `a_step_at_a_source_the_manifest_lists_is_no_refusal_of_the_commit_adding_it`
+  with its counterpart for a word the manifest does not list.
+- The tests of the layer that held the three kinds' counts and field lists
+  (`tests/seats.rs`) take the new fields and references into them.
 
 ## CHANGE: the order of a seat's steps FROM none TO two parts, least id first
 File: `mock/crates/homma-org/src/seats/steps.rs`, `mock/crates/homma-org/src/seats/composed.rs`,
-`mock/crates/homma-org/tests/seats/start_order.rs` (new)
+`mock/crates/homma-org/tests/seats/start_order.rs` (new), `mock/crates/homma-org/tests/seats/start_gifts.rs` (new)
 - The plan is the steps that do not wait on the prompt, then those that do. A step waits where it is
   marked `prompt`, where its `repositories` is not empty in a seat whose classes give a prompt field,
   or where its `after` names a step that waits, directly or through another. Within a part the next
@@ -138,9 +153,13 @@ File: `mock/crates/homma-org/src/seats/steps.rs`, `mock/crates/homma-org/src/sea
 - `b_c_and_a_after_c_plan_b_c_a`.
 - `the_prompt_marks_one_boundary_c_d_a_b`: `a` marked `prompt`, `b` after it, `c` and `d` waiting on
   nothing.
-- `a_step_with_repositories_lies_in_the_second_part_in_a_seat_giving_a_prompt_field_and_in_the_first_in_one_giving_none`,
-  with the repository's clone present in one fixture and absent in the other, the part the same.
-- `a_step_after_a_step_that_waits_waits_through_another`.
+- `a_step_with_repositories_lies_in_the_second_part_in_a_seat_giving_a_prompt_field` and
+  `a_step_with_repositories_lies_in_the_first_part_in_a_seat_giving_none`, and
+  `a_clone_that_stands_changes_neither_part_nor_order` with the repository's clone present in one
+  fixture and absent in the other.
+- `a_step_after_a_step_that_waits_waits_through_another`,
+  `a_step_after_a_cloning_step_of_a_seat_giving_a_prompt_field_waits_through_it`,
+  `a_step_that_waits_may_wait_after_one_of_the_first_part` and `ids_are_compared_as_bytes`.
 
 ## Part 3: the engine's fixed part
 

@@ -16,6 +16,7 @@ use serde::Serialize;
 
 use super::compose::{Given, Items};
 use super::rows::ClassList;
+use super::steps::{Access, PlannedStep};
 use crate::surface_keys::{ListShape, RowId, SurfaceValue};
 
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
@@ -32,15 +33,23 @@ pub enum SeatOf {
 /// What a seat's classes add up to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComposedSeat {
-    of:         SeatOf,
-    classes:    ClassList,
-    identity:   Option<String>,
-    agent:      Option<Given<String>>,
-    dispatches: Items<String>,
+    of:            SeatOf,
+    classes:       ClassList,
+    identity:      Option<String>,
+    agent:         Option<Given<String>>,
+    dispatches:    Items<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    values:     BTreeMap<String, Given<SurfaceValue>>,
+    values:        BTreeMap<String, Given<SurfaceValue>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    lists:      Vec<ComposedList>,
+    lists:         Vec<ComposedList>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    plan:          Vec<PlannedStep>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    reads:         Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pushes:        Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    prompt_fields: Vec<String>,
 }
 
 /// One guarded key of a seat's composed guarded lists: how it is spelled, the
@@ -77,7 +86,52 @@ impl ComposedSeat {
             dispatches,
             values,
             lists: Vec::new(),
+            plan: Vec::new(),
+            reads: Vec::new(),
+            pushes: Vec::new(),
+            prompt_fields: Vec::new(),
         }
+    }
+
+    /// The same seat with what its classes give of a start: the plan of its steps, the
+    /// repositories it reads and pushes to, and the prompt fields. Not public, as `new`.
+    pub(crate) fn with_start(
+        mut self,
+        plan: Vec<PlannedStep>,
+        reads: Vec<String>,
+        pushes: Vec<String>,
+        prompt_fields: Vec<String>,
+    ) -> Self {
+        self.plan = plan;
+        self.reads = reads;
+        self.pushes = pushes;
+        self.prompt_fields = prompt_fields;
+        self
+    }
+
+    /// The steps a start of this seat runs, in the plan's order: the steps that do not wait on
+    /// the prompt, then those that do.
+    pub fn plan(&self) -> &[PlannedStep] {
+        &self.plan
+    }
+
+    /// The fields a start prompt of this seat must carry, sorted.
+    pub fn prompt_fields(&self) -> &[String] {
+        &self.prompt_fields
+    }
+
+    /// The repositories the seat needs, each with how: pushed where any class pushes to it, and
+    /// read otherwise.
+    pub fn needs(&self) -> BTreeMap<String, Access> {
+        let mut needs: BTreeMap<String, Access> = self
+            .reads
+            .iter()
+            .map(|r| (r.clone(), Access::Read))
+            .collect();
+        for r in &self.pushes {
+            needs.insert(r.clone(), Access::Push);
+        }
+        needs
     }
 
     /// The same seat with its composed guarded lists. Not public, as `new`.

@@ -24,15 +24,27 @@ pub(crate) mod load;
 pub mod named;
 mod refused;
 mod rows;
+mod steps;
 
 pub use check::{Refusal, check};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedList, ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, REGISTRY_DIR, kinds};
-pub use families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
+pub use families::{
+    AgentFacet,
+    Dispatches,
+    GuardedLists,
+    MainThread,
+    PromptFields,
+    Pushes,
+    Reads,
+    Steps,
+    SurfaceValues,
+};
 pub use fields::homma_kinds;
 pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
 pub use refused::fault_in;
-pub use rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
+pub use rows::{ClassList, ClassRow, RepositoryRow, RoleRow, RoleTarget, Rows, SeatRow, StepRow};
+pub use steps::{Access, PlannedStep};

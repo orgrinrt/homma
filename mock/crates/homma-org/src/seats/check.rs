@@ -20,14 +20,25 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use homma_api::Workspace;
-use homma_api::composition::Answer;
+use homma_api::composition::{Answer, Union};
 
 use super::clash::{Clash, role_at, seat_line};
 use super::compose::{compose_keyed, compose_union};
 use super::composed::{ComposedList, ComposedSeat, SeatOf};
-use super::families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
+use super::families::{
+    AgentFacet,
+    Dispatches,
+    GuardedLists,
+    MainThread,
+    PromptFields,
+    Pushes,
+    Reads,
+    Steps,
+    SurfaceValues,
+};
 use super::named::{self, Named};
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
+use super::steps;
 use crate::catalogue::{is_agent, resolve};
 use crate::surface_keys::{ListItem, ListShape, Mark, Said, Shown, SurfaceValue};
 
@@ -77,6 +88,7 @@ pub fn check(
 ) -> Result<Vec<ComposedSeat>, Vec<Refusal>> {
     let wanted = |id: &str| only.is_empty() || only.iter().any(|o| o == id);
     let mut refused = classes(rows);
+    refused.extend(steps::rows_refusals(rows));
     for name in only {
         if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
             let line = Shown::line().said(Said::NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN);
@@ -122,6 +134,11 @@ pub fn check(
                 continue;
             },
         };
+        refused.extend(start_lines(
+            rows,
+            &format!("the seat `{}`", seat.id),
+            &seat.classes,
+        ));
         match one_seat(rows, seat, identity) {
             Ok(s) => seats.push(s),
             Err(mut r) => refused.append(&mut r),
@@ -132,6 +149,13 @@ pub fn check(
         .values()
         .filter(|r| wanted(&r.id) && !RESERVED.contains(&r.id.as_str()))
     {
+        if let RoleTarget::Classes(c) = &role.target {
+            refused.extend(start_lines(
+                rows,
+                &format!("the seat the role `{}` forms", role.id),
+                c,
+            ));
+        }
         match one_role(rows, role) {
             Ok(Some(s)) => seats.push(s),
             Ok(None) => {},
@@ -308,6 +332,11 @@ fn compose(
         .iter()
         .map(|c| (c.id.as_str(), c.dispatches.as_slice(), &[][..]))
         .collect();
+    let steps = given_of::<Steps>(&held, |c| &c.steps);
+    let fields = given_of::<PromptFields>(&held, |c| &c.prompt_fields);
+    let plan = steps::plan(rows, &steps, !fields.is_empty());
+    let reads = given_of::<Reads>(&held, |c| &c.reads);
+    let pushes = given_of::<Pushes>(&held, |c| &c.pushes);
     Ok(ComposedSeat::new(
         of,
         classes.clone(),
@@ -316,7 +345,32 @@ fn compose(
         compose_union::<Dispatches>(&dispatches),
         values,
     )
-    .with_lists(lists(rows, &held)))
+    .with_lists(lists(rows, &held))
+    .with_start(
+        plan,
+        reads.into_keys().collect(),
+        pushes.into_keys().collect(),
+        fields.into_keys().collect(),
+    ))
+}
+
+/// What the classes `held` give in a set family of text items with no denying side, each item
+/// with the classes that gave it, `pick` taking the gift of a class.
+fn given_of<F: Union<Item = String>>(
+    held: &[&ClassRow],
+    pick: impl Fn(&ClassRow) -> &[String],
+) -> BTreeMap<String, Vec<String>> {
+    let gifts: Vec<(&str, &[String], &[String])> = held
+        .iter()
+        .map(|c| (c.id.as_str(), pick(c), &[][..]))
+        .collect();
+    compose_union::<F>(&gifts).allowed
+}
+
+/// The refusals of a start's rows a seat holding `classes` is given, `who` naming the seat.
+fn start_lines(rows: &Rows, who: &str, classes: &ClassList) -> Vec<Refusal> {
+    let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
+    steps::seat_refusals(rows, who, &held)
 }
 
 /// The guarded lists the classes `held` give, composed by the law of a set

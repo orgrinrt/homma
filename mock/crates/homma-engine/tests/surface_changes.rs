@@ -222,6 +222,45 @@ fn a_row_added_and_a_row_taken_out_are_listed() {
     );
 }
 
+/// The fixture with a commit adding a step that runs at `resume`, and `[start] sources` as `sources`.
+fn step_committed(sources: &str) -> tempfile::TempDir {
+    let d = present();
+    put(
+        d.path(),
+        "registry/greet.toml",
+        "[[start_step]]\nid = \"greet\"\ndescription = \"Greets.\"\nrun = [\"true\"]\nwhen = \
+         [\"resume\"]\n",
+    );
+    let manifest = std::fs::read_to_string(d.path().join("homma.toml")).unwrap();
+    put(
+        d.path(),
+        "homma.toml",
+        &format!("{manifest}\n[start]\nsources = [{sources}]\n"),
+    );
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &["commit", "-qm", "a step"]);
+    d
+}
+
+#[test]
+fn a_step_at_a_source_the_manifest_lists_is_no_refusal_of_the_commit_adding_it() {
+    let d = step_committed("\"startup\", \"resume\"");
+    let out = over(d.path(), &["changes", "HEAD~1..HEAD"]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
+#[test]
+fn a_step_at_a_source_the_manifest_does_not_list_is_refused_where_it_is_added() {
+    let d = step_committed("\"startup\"");
+    let out = over(d.path(), &["changes", "HEAD~1..HEAD"]);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("`greet`") && text(&out).contains("resume"),
+        "{}",
+        text(&out)
+    );
+}
+
 #[test]
 fn two_commits_with_the_same_rows_list_nothing() {
     let d = present();

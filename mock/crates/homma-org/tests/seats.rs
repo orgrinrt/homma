@@ -84,6 +84,10 @@ fn homma_s_layer_declares_the_seat_the_class_and_the_role_with_the_fields_its_co
         "description",
         "dispatches",
         "lists",
+        "prompt_fields",
+        "pushes",
+        "reads",
+        "steps",
         "values"
     ]);
     assert_eq!(fields("role"), ["classes", "description", "seat"]);
@@ -284,7 +288,7 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_and_the_field_a
         .collect();
     assert_eq!(
         refs.len(),
-        7,
+        10,
         "every reference field of the three kinds: {refs:?}"
     );
     for (kind, field, ty, _) in refs {
@@ -307,9 +311,16 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_and_the_field_a
         let target = match target_kind {
             "seat" => "coord",
             "surface_value" => "effort_high",
+            "start_step" => "warm",
+            "repository" => "stash",
             _ => "reviewer",
         };
-        let kept = refusals_with(&probe(&kind, &field, list, target));
+        let rows_there = "[[start_step]]\nid = \"warm\"\ndescription = \"d\"\nrun = [\"true\"]\n\n\
+                          [[repository]]\nid = \"stash\"\ndescription = \"d\"\nremote = \"x/y\"\n\n";
+        let kept = refusals_with(&format!(
+            "{rows_there}{}",
+            probe(&kind, &field, list, target)
+        ));
         assert!(
             !kept.contains(&line),
             "{kind}.{field} naming `{target}`: {kept:?}"

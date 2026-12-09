@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "flavour": "--test seats_start",
+  "member": "homma-org",
+  "green": null,
+  "tests": {},
+  "bins": {},
+  "red": {
+    "homma-org::seats_start": {
+      "at": "a5ef9f65809bad0964b479b50d6b082392a6d9403c0c112486cec946fe2d29fe",
+      "names": [
+        "start_order::a_step_after_a_cloning_step_of_a_seat_giving_a_prompt_field_waits_through_it",
+        "start_order::a_step_after_a_step_that_waits_waits_through_another",
+        "start_order::the_prompt_marks_one_boundary_c_d_a_b"
+      ],
+      "listed": "800bff7fa5b8c3cb"
+    }
+  }
+}

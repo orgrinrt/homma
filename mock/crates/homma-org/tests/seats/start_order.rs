@@ -50,16 +50,17 @@ fn b_c_and_a_after_c_plan_b_c_a() {
 #[test]
 fn ids_are_compared_as_bytes() {
     let rows = [
+        step("ab", ""),
+        step("a_x", ""),
+        step("a1", ""),
         step("a", ""),
-        step("B", ""),
-        step("_", ""),
-        class("k", "steps = [\"a\", \"B\", \"_\"]"),
+        class("k", "steps = [\"ab\", \"a_x\", \"a1\", \"a\"]"),
         seat("s", &["k"]),
     ]
     .concat();
-    // `B` is 0x42, `_` 0x5f and `a` 0x61.
+    // After the shared `a`, `1` is 0x31, `_` is 0x5f and `b` is 0x62.
     assert_eq!(plan_of(&checked(&rows, None).unwrap(), "s"), [
-        "B", "_", "a"
+        "a", "a1", "a_x", "ab"
     ]);
 }
 
