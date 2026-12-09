@@ -597,7 +597,10 @@ comparing each field with the fold of every layer, so a higher layer that
 changed either is refused; every reference to a `seat_class`, a `seat`, a `surface_key`, a
 `start_step` or a `repository` answers to a row; no cycle runs through the steps' `after`,
 the check naming the steps of one it finds; no seat holds a step whose `after` names a
-step the seat does not run, the check naming both; a seat has a class; a role names exactly one of a seat and a non-empty
+step the seat does not run, the check naming both; a step's `when` names only words
+`[start] sources` lists; a step's `repositories` names only repositories every seat
+holding it reads or pushes to; no two `repository` rows share a directory, and each
+directory is one plain name; a seat has a class; a role names exactly one of a seat and a non-empty
 list of classes; a seat's `agent` names a class it holds that carries a facet,
 and only where two or more do; a class dispatches only classes with a facet; no
 two classes name one persona template. The identity of a seat is checked through
@@ -616,10 +619,10 @@ This crate brings the agent facet, keyed at the one key of the main thread, and
 `dispatches`, a set with no denying side, and with the surface the surface values
 and the guarded lists. The check composes every seat and every role naming
 classes and gives each refusal as a line, or the composed seats. A composed
-seat's steps are put in their order here, by the edges of `after` and by id
-where no edge orders two, a function of the composed steps alone, so the
-engine's start runs and plans the order this crate gives and orders nothing
-itself.
+seat's steps are put in their order here, the next always the least id among
+the steps not yet placed whose every `after` is placed, a function of the
+composed steps alone, so the engine's start runs and plans the order this
+crate gives and orders nothing itself.
 
 Before a binding composes anything, two checks of where the rows came from: every
 row file of homma's kinds under `registry/` and every list file must equal
