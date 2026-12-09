@@ -205,9 +205,18 @@ File: `mock/crates/homma-engine/src/cmd/start/record.rs` (new), `.../record_test
   record is its own case, held at 2.
 - What parts 5 to 7 add, from the design and not built here: part 5 the accepted prompt's writes into
   `accepted` and `fields`, the same fields with `refused = bind` for a bind refused at a prompt, and the mark
-  that a prompt let an unbound session through; part 6 nothing; part 7 the repositories a start could not
-  clone, as lines of the record the closing lines are held against. Each of them is a line of the part's
-  own changelist entry and a field here only when its part builds it.
+  that a prompt let an unbound session through; part 6 nothing; part 7 `[[uncloned]]`, one entry for
+  each repository a start could not clone, with its `id` and the one `line` the start printed for it,
+  and `closing`, the closing lines the start printed after its steps, each once. The process of the
+  steps has no output to print them on, so the record is where they lie and `wait` is what prints them,
+  after the lines of the steps. Each of them is a line of the part's own changelist entry and a field
+  here only when its part builds it.
+- The lock of the record's writer, added by part 5 and built there: a verb that changes the record
+  through `Record::update`, the process of the steps and a prompt, takes `homma/start.toml.lock`, a file
+  beside it, waiting up to five seconds and refused naming "a verb of `homma start`" where it is not
+  got, while it reads the record, makes its change and writes it whole, so what each of them writes is
+  never lost to the other. The first write of a start and its refusals are made by the start alone and
+  take no lock.
 
 ## CHANGE: `homma start` FROM no verb TO the verb with its payload, source, bind, surface and record
 File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
@@ -333,25 +342,48 @@ File: `mock/crates/homma-engine/src/cmd/start/prompt.rs`, `.../field.rs`, `.../r
 
 ## CHANGE: a start FROM never asking TO asking where its input is a terminal and `ask_seconds` is set
 File: `mock/crates/homma-engine/src/cmd/start/ask.rs` (new), `mock/crates/homma-engine/src/cmd/start/role.rs`,
-`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/tests/start_ask.rs` (new)
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cmd/seat.rs` (the ids of the
+rows' roles), `mock/crates/homma-engine/tests/start_ask.rs` (new),
+`mock/crates/homma-engine/tests/support/terminal.rs` (new), `mock/crates/homma-engine/Cargo.toml` and
+the lock file (the `pty` feature of `rustix` for the tests alone)
 - Under a pseudo-terminal a test makes, with `ask_seconds` set, the roles are listed before the read, the
-  answer is bound as a prompt's role is, written where the clone has its file, and an empty line, the end
-  of input, a line no row answers, said naming the roles there are, and no line within the limit each end
-  the ask as no role; with the key unset, or the input from nothing or a pipe, it never asks and never
-  reads its input, and the start exits as a bind that finds no role does.
+  answer is bound as a prompt's role is, written where the clone has its file and, where it has none,
+  bound as the option and written nowhere with the line saying how it is kept, and an empty line, the
+  end of input, a line no row answers, said naming the roles there are, and no line within the limit each
+  end the ask as no role; with the key unset, or the input from nothing or a pipe, it never asks and
+  never reads its input, and the start exits as a bind that finds no role does.
+- The ask is made by `homma start` only, where the start binds, the option, the variable and the key
+  name no role and the start's input is a terminal; `homma start prompt` reads its input as a prompt and
+  asks nothing. The time limit is a thread's read of the one line, given up after `ask_seconds`.
+- The pseudo-terminal of the tests is made by `rustix::pty` in the engine's tests, a dev-dependency of
+  the engine, since no other crate of the repository makes one and the fixture crate holds no
+  dependency.
 
 ## Part 7: the repositories
 
 ## CHANGE: a start FROM cloning nothing TO cloning each repository a step names
 File: `mock/crates/homma-engine/src/cmd/start/repos.rs` (new), `mock/crates/homma-engine/src/cmd/start/run.rs`,
-`mock/crates/homma-engine/tests/start_repos.rs` (new)
+`mock/crates/homma-engine/tests/start_repos.rs` (new), `.../support/repos.rs` (new),
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `.../wait.rs`, `.../prompt.rs`,
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cmd/seat.rs` (the rows'
+repositories), `mock/crates/homma-engine/src/cli.rs` and `mock/crates/homma-engine/src/cmd/mod.rs` (the
+runner takes the manifest, to read the rows)
 - Each repository a step's `repositories` names has a clone at its directory under the content
-  repository's root with `origin` the row's remote, made through homma's reader of git on the remote's
-  default branch with its whole history; a directory of another remote and a failed clone each print the
-  repository's line with its access and `attach`, and leave the steps that need it, and those after them
-  by an edge, unrun. A repository no step names is cloned after the steps that need none have run, and in
-  a seat whose classes give a prompt field after the second part. The two closing lines held against the
-  tree, each once.
+  repository's root with `origin` the row's remote, made through homma's reader of git (`git::named`
+  of `homma-core`, `git clone <remote> <directory>` from the root, so the remote's default branch and
+  its whole history, with git told not to ask for a credential) before the step runs; a directory
+  that holds a clone of another remote, and a failed clone, each print one line for the repository,
+  naming its id, its remote, `reads` or `pushes`, the last line git said and the text of `[start]
+  attach`, and leave the steps that need it, and those after them by an edge, unrun. The line is
+  written once for the repository into `[[uncloned]]`, and into the `kept` of each step not run for it.
+  A repository the seat needs that no step names is cloned the same way after every step the start
+  names has run, and where the seat's classes give a prompt field only once a prompt is accepted, so
+  after the second part; a stopped start clones none. A start whose seat needs repositories and holds no
+  step to run, and a prompt that accepts one, start the process of the steps for that clone.
+- After its steps the process writes into `closing`, where no step waits on a prompt any more, at most
+  two lines, once each: the repositories the seat needs that still have no clone, by id, and the
+  directories under the root that are a repository of their own and are neither a directory of the
+  seat's repositories nor a name `[instance] repos` lists. A clone is left as it is.
 - The tests of the design's bullet: the default branch and history, the directory under the root, the
   repository no step names cloned last in each kind of seat, the access in the line, the pushed over the
   read, and the two lines against the tree.
