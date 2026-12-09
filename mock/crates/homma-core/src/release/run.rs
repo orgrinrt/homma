@@ -64,8 +64,6 @@ pub struct Released {
     pub badges_sha: String,
     /// The files the release built and kept, in declaration order.
     pub built:      Vec<BuiltFile>,
-    /// The rows of those files as the tag's message holds them, printed last.
-    pub rows:       String,
     /// Whether the files were attached to the forge release.
     pub attached:   bool,
 }
@@ -275,21 +273,12 @@ pub fn step_merge_and_tag(
             },
         }
     };
-    // every line the release moves is tagged on the one commit, the repo's first,
-    // whose message holds the rows of the files built, where there are some
-    let message = |tag: &str| {
-        match built {
-            Some(b) if tag == plan.tag => {
-                built_attach::tag_message(tag, &built_attach::rows_of(setup, plan, &b.files, &sha))
-            },
-            _ => tag.to_string(),
-        }
-    };
+    // every line the release moves is tagged on the one commit, the repo's first
     let tagged = built_build::refuse_other_tree(root, &sha, tree).and_then(|_| {
         plan.tags().iter().try_for_each(|tag| {
             setup
                 .forge
-                .tag(root, tag, &sha, &message(tag))
+                .tag(root, tag, &sha, tag)
                 .and_then(|_| step_hold_tag(setup, root, tag, &sha))
         })
     });
@@ -469,14 +458,12 @@ pub fn release(
     let attached = built_attach::step_attach(setup, root, &plan, &files)?;
     step_publish(setup, root, &plan)?;
     let badges_sha = step_badges(setup, root, run, &plan)?;
-    let rows = built_attach::rows_of(setup, &plan, &files, &tag_sha);
     Ok(Ok(Released {
         plan,
         bump_sha,
         tag_sha,
         badges_sha,
         built: files,
-        rows,
         attached,
     }))
 }

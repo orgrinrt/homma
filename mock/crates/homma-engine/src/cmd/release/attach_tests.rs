@@ -42,16 +42,15 @@ fn file(name: &str, sha: &str) -> BuiltFile {
 }
 
 #[test]
-fn a_run_says_each_kept_file_what_became_of_it_and_the_rows_last() {
-    // fails where a file's name, digest or kept path is dropped, the attached line names another
-    // tag or count, or the rows are not the last line, trimmed
+fn a_run_says_each_kept_file_what_became_of_it() {
+    // fails where a file's name, digest or kept path is dropped, or the attached line names
+    // another tag or count
     let built = [file("tool-v1-a", "aa"), file("tool-v1-b", "bb")];
-    let got = said(&built, true, "v1", "[tool.a]\nrev = \"x\"\n", true, false);
+    let got = said(&built, true, "v1", true, false);
     assert_eq!(got, [
         "built `tool-v1-a` aa, kept at /cache/release/r/v1/tool-v1-a",
         "built `tool-v1-b` bb, kept at /cache/release/r/v1/tool-v1-b",
         "attached 2 file(s) to the release of `v1`",
-        "[tool.a]\nrev = \"x\"",
     ]);
 }
 
@@ -59,19 +58,19 @@ fn a_run_says_each_kept_file_what_became_of_it_and_the_rows_last() {
 fn a_run_that_attached_nothing_says_why_by_the_flag_or_the_declaration() {
     // fails where the two reasons are swapped or merged, or the flag is named with no declaration
     let built = [file("tool-v1-a", "aa")];
-    let flag = said(&built, false, "v1", "r", true, true);
+    let flag = said(&built, false, "v1", true, true);
     assert_eq!(flag[1], "attached nothing: `--no-attach` was given");
-    let none = said(&built, false, "v1", "r", false, false);
+    let none = said(&built, false, "v1", false, false);
     assert_eq!(
         none[1],
         "attached nothing: the workspace declares no `[release] attach = true`"
     );
-    let no_flag_no_decl = said(&built, false, "v1", "r", false, true);
+    let no_flag_no_decl = said(&built, false, "v1", false, true);
     assert_eq!(no_flag_no_decl[1], none[1]);
 }
 
 #[test]
 fn a_run_that_built_nothing_says_nothing() {
     // fails where a repository declaring no file gets an attached-nothing line
-    assert!(said(&[], false, "v1", "", false, false).is_empty());
+    assert!(said(&[], false, "v1", false, false).is_empty());
 }

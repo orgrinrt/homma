@@ -1,4 +1,4 @@
-//! What the release does with the files it built: the rows it writes into the tag, and the
+//! What the release does with the files it built: the tag it makes, and the
 //! attach of step 7 where the workspace declares it, before anything is published.
 
 use super::*;
@@ -10,16 +10,14 @@ fn two() -> Run {
     Run::on(declaring(&format!("{MANIFEST}{TWO}")), Calls::new())
 }
 
-const BASE: &str = "https://forge.test/o/x/releases/download/v0.1.1";
-
 /// The whole message of the tag the clone holds.
 fn contents(f: &Fixture) -> String {
     f.git(&["for-each-ref", "--format=%(contents)", "refs/tags/v0.1.1"])
 }
 
 #[test]
-fn the_address_of_a_releases_downloads_ignores_a_trailing_slash_and_no_rows_leave_the_tag_alone() {
-    // Mutation: a doubled slash in every address, or a blank line and nothing after the tag.
+fn the_address_of_a_releases_downloads_ignores_a_trailing_slash() {
+    // Mutation: a doubled slash in every address.
     assert_eq!(
         built_attach::release_url("https://h/o/x/", "v1"),
         "https://h/o/x/releases/download/v1"
@@ -28,14 +26,12 @@ fn the_address_of_a_releases_downloads_ignores_a_trailing_slash_and_no_rows_leav
         built_attach::release_url("https://h/o/x", "v1"),
         "https://h/o/x/releases/download/v1"
     );
-    assert_eq!(built_attach::tag_message("v1", ""), "v1");
-    assert_eq!(built_attach::tag_message("v1", "[a.b]\n"), "v1\n\n[a.b]\n");
 }
 
 #[test]
-fn with_no_declaration_nothing_is_attached_and_the_files_are_kept_and_named_in_the_tag() {
+fn with_no_declaration_nothing_is_attached_and_the_files_are_kept_and_the_tag_is_the_tag_alone() {
     // Mutation: attaching where nothing declares it records an attach here; a tag message
-    // that leaves the rows out, or gives a url for a file not attached, fails the message.
+    // that holds anything after the tag fails the message.
     let r = two();
     let done = r.release().unwrap();
     assert!(!done.attached);
@@ -44,38 +40,13 @@ fn with_no_declaration_nothing_is_attached_and_the_files_are_kept_and_named_in_t
     for f in &done.built {
         assert!(f.kept.is_file(), "{} is kept", f.kept.display());
     }
-    let message = contents(&r.f);
-    assert!(
-        message.starts_with("v0.1.1\n\n[eng_built.x86_64-test]\n"),
-        "{message}"
-    );
-    assert!(
-        message.contains("\n\n[eng2_built.x86_64-test]\nrev = \""),
-        "{message}"
-    );
-    assert!(
-        !message.contains("url ="),
-        "no url where the file is not attached: {message}"
-    );
-    assert!(
-        message.contains(&format!("rev = \"{}\"", done.tag_sha)),
-        "{message}"
-    );
-    assert!(
-        message.contains(&format!("sha256 = \"{}\"", done.built[0].sha256)),
-        "{message}"
-    );
-    assert!(done.rows.contains("[eng_built.x86_64-test]") && !done.rows.contains("url ="));
-    assert_eq!(
-        message.trim_end(),
-        format!("v0.1.1\n\n{}", done.rows.trim_end())
-    );
+    assert_eq!(contents(&r.f).trim_end(), "v0.1.1");
 }
 
 #[test]
-fn where_the_workspace_attaches_each_file_follows_the_release_and_the_rows_hold_their_address() {
-    // Mutation: an attach before the release, one for a single file, bytes other than the kept
-    // copy's, or rows with no address fails here.
+fn where_the_workspace_attaches_each_file_follows_the_release() {
+    // Mutation: an attach before the release, one for a single file, or bytes other than the kept
+    // copy's fails here.
     let mut r = two();
     r.attach = true;
     let done = r.release().unwrap();
@@ -88,15 +59,6 @@ fn where_the_workspace_attaches_each_file_follows_the_release_and_the_rows_hold_
     for (_, _, bytes) in r.forge.attached.borrow().iter() {
         assert_eq!(bytes, BYTES);
     }
-    let message = contents(&r.f);
-    assert!(
-        message.contains(&format!("url = \"{BASE}/eng-v0.1.1-x86_64-test\"")),
-        "{message}"
-    );
-    assert!(
-        message.contains(&format!("url = \"{BASE}/eng2-v0.1.1-x86_64-test\"")),
-        "{message}"
-    );
     assert!(
         r.runner.0.borrow().iter().any(|l| l.contains("publish")),
         "the publish still ran"
@@ -127,9 +89,9 @@ fn a_failing_attach_stops_the_run_before_the_publish_with_what_the_forge_said() 
 }
 
 #[test]
-fn through_the_route_the_tag_message_holds_the_rows_and_each_file_is_attached_after_the_release() {
-    // Mutation: the route's last argument at the tag being the tag alone where there are rows,
-    // or an attach asked before the release or not at all, fails the calls.
+fn through_the_route_the_tag_message_is_the_tag_and_each_file_is_attached_after_the_release() {
+    // Mutation: the route's last argument at the tag being more than the tag, or an attach
+    // asked before the release or not at all, fails the calls.
     let r = Run::on(declaring(MANIFEST), Calls::new());
     let tip = r.f.git(&["rev-parse", "dev"]);
     let route = Routed::new(&r.f);
@@ -166,14 +128,9 @@ fn through_the_route_the_tag_message_holds_the_rows_and_each_file_is_attached_af
         .position(|c| *c == format!("{ROUTE} attach {root} v0.1.1 {kept}"))
         .unwrap_or_else(|| panic!("{calls:?}"));
     assert!(tag < rel && rel < attach, "{calls:?}");
-    let message = format!("v0.1.1\n\n{}", done.rows);
     assert!(
-        calls[tag].ends_with(&format!("{} {message}", done.tag_sha)),
+        calls[tag].ends_with(&format!("{} v0.1.1", done.tag_sha)),
         "{}",
         calls[tag]
-    );
-    assert!(
-        done.rows
-            .contains(&format!("url = \"{BASE}/eng-v0.1.1-x86_64-test\""))
     );
 }

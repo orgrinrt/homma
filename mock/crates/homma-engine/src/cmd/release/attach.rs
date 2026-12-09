@@ -21,25 +21,23 @@ pub(super) fn attaches(declared: bool, no_attach: bool) -> bool {
 }
 
 /// What a run says of the files it built: where it kept them, whether it attached them or why it
-/// attached nothing, and the rows last. Nothing where no file was declared.
+/// attached nothing. Nothing where no file was declared.
 pub(super) fn lines(done: &Released, declared: bool, no_attach: bool) -> Vec<String> {
     said(
         &done.built,
         done.attached,
         &done.plan.tag,
-        &done.rows,
         declared,
         no_attach,
     )
 }
 
-/// The lines for the kept files `built`, whether the run `attached` them to the release of `tag`,
-/// and its `rows`.
+/// The lines for the kept files `built`, and whether the run `attached` them to the release of
+/// `tag`.
 fn said(
     built: &[BuiltFile],
     attached: bool,
     tag: &str,
-    rows: &str,
     declared: bool,
     no_attach: bool,
 ) -> Vec<String> {
@@ -62,7 +60,6 @@ fn said(
     } else {
         "attached nothing: the workspace declares no `[release] attach = true`".to_string()
     });
-    out.push(rows.trim_end().to_string());
     out
 }
 
