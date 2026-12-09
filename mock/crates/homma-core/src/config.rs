@@ -105,6 +105,11 @@ pub struct Config {
     #[serde(default)]
     pub session: homma_api::SessionConfig,
 
+    /// `[start]`: the words of the host's events and the programs and limits a
+    /// session's start runs with.
+    #[serde(default)]
+    pub start: homma_api::StartConfig,
+
     /// `[surface]`: the entries a workspace adds to the guarded list, the
     /// guarded lists by name, and the words of the blessing.
     #[serde(default)]

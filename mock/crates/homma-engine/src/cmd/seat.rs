@@ -29,7 +29,7 @@ mod record;
 
 use lines::Override;
 use record::{Record, RecordedSeat};
-pub(crate) use record::{Recorded, RecordedHook};
+pub(crate) use record::{Recorded, RecordedHook, RecordedRepository, RecordedStep};
 
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";
@@ -84,6 +84,7 @@ pub(crate) fn content_at(cfg: &Config, root: &Path, layers: Vec<(String, String)
     Content::new(root, layers)
         .named(cfg.workspace.name.as_str())
         .lists(cfg.surface.lists.clone())
+        .sources(cfg.start.sources.clone())
         .guarded(crate::cmd::surface::guard(cfg))
 }
 
@@ -251,13 +252,7 @@ fn bind_or_refuse(
     // A layer that fails to read is dropped whole, its role with it, so the
     // role taken would hide the broken layer.
     if !cfg.layer_errors.is_empty() {
-        let mut refused = vec![
-            "a layer of the config does not read, so the role a start takes is not known: fix \
-             it and bind again"
-                .to_string(),
-        ];
-        refused.extend(cfg.layer_errors.iter().cloned());
-        return Ok(say(&refused));
+        return Ok(say(&layer_lines(cfg)));
     }
     // An untracked layer's refusal is made as the layers are read, ahead of
     // the role; the rows and the head are read only for a role, so a start
@@ -318,6 +313,73 @@ fn bind_or_refuse(
     Ok(Outcome::Ok)
 }
 
+/// The lines a bind refuses with where a layer of the config does not read.
+fn layer_lines(cfg: &Config) -> Vec<String> {
+    let mut refused = vec![
+        "a layer of the config does not read, so the role a start takes is not known: fix it and \
+         bind again"
+            .to_string(),
+    ];
+    refused.extend(cfg.layer_errors.iter().cloned());
+    refused
+}
+
+/// Why the seat of a role was not composed.
+pub(crate) enum Composing {
+    /// No role row answers the name, the lines naming the roles there are.
+    NoRole(Vec<String>),
+    /// A bind of it would be refused, with these lines.
+    Refused(Vec<String>),
+}
+
+/// The seat the role `role` gives, composed as a bind composes it and nothing written: the
+/// layers, the rows at the head and the check.
+///
+/// # Errors
+/// A file cannot be read or git cannot be asked.
+pub(crate) fn composing(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    role: &str,
+) -> Result<Result<ComposedSeat, Composing>> {
+    let strings = |lines: Vec<seats::Refusal>| lines.iter().map(ToString::to_string).collect();
+    if !cfg.layer_errors.is_empty() {
+        return Ok(Err(Composing::Refused(layer_lines(cfg))));
+    }
+    let src = match layers_checked(cfg, manifest)? {
+        Ok(src) => src,
+        Err(refused) => return Ok(Err(Composing::Refused(strings(refused)))),
+    };
+    let rows = match rows_at_head(cfg, &src)? {
+        Ok(rows) => rows,
+        Err(refused) => return Ok(Err(Composing::Refused(strings(refused)))),
+    };
+    if RoleName::new(role)
+        .ok()
+        .and_then(|r| rows.roles().get(r.as_str()))
+        .is_none()
+    {
+        return Ok(Err(Composing::NoRole(vec![
+            lines::no_role(&rows).to_string(),
+        ])));
+    }
+    Ok(of_role(&rows, ws, role).map_err(Composing::Refused))
+}
+
+/// The ids of the role rows at the head, none where the layers or the rows do not read.
+///
+/// # Errors
+/// A file cannot be read or git cannot be asked.
+pub(crate) fn role_ids(cfg: &Config, manifest: &Path) -> Result<Option<Vec<String>>> {
+    let Ok(src) = layers_checked(cfg, manifest)? else {
+        return Ok(None);
+    };
+    Ok(rows_at_head(cfg, &src)?
+        .ok()
+        .map(|rows| rows.roles().keys().cloned().collect()))
+}
+
 /// `homma seat check [<seat or role>...]`: compose every seat and every role
 /// naming classes, or those named, and write nothing. One line a refusal and
 /// exit 1, or nothing and exit 0.
@@ -335,7 +397,11 @@ pub fn check(cfg: &Config, manifest: &Path, ws: &Workspace, names: &[String]) ->
 
 /// The seat the role `role` gives, composed by the check, or the check's
 /// lines.
-fn of_role(rows: &Rows, ws: &Workspace, role: &str) -> Result<ComposedSeat, Vec<String>> {
+pub(crate) fn of_role(
+    rows: &Rows,
+    ws: &Workspace,
+    role: &str,
+) -> Result<ComposedSeat, Vec<String>> {
     let Some(row) = rows.roles().get(role) else {
         return Err(vec![lines::no_role(rows).to_string()]);
     };

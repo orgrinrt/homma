@@ -72,6 +72,11 @@ rusqlite = { version = "0.41", features = ["bundled"] }
 # outside a test.
 homma = { path = "../../../launcher" }
 
+# The pseudo-terminal a test gives a start for its input, so a start that asks is run where a
+# person is, in the tests alone.
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1.1.6", features = ["pty"] }
+
 [features]
 default = ["search"]
 # `homma search`, one question across every index of the workspace.

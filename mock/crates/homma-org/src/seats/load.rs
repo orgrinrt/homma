@@ -12,7 +12,16 @@ use mockspace_registry::{Closed, Registry, Scalar, Unresolved, Value, load_regis
 use super::check::Refusal;
 use super::content::Content;
 use super::fields::is_homma_kind;
-use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
+use super::rows::{
+    ClassList,
+    ClassRow,
+    RepositoryRow,
+    RoleRow,
+    RoleTarget,
+    Rows,
+    SeatRow,
+    StepRow,
+};
 use crate::surface_keys::read::{self, Fields};
 use crate::surface_keys::{GuardedList, ListShape, RowId, RowPlace};
 
@@ -69,6 +78,42 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     dispatches: list(&row, "dispatches").unwrap_or_default(),
                     values: list(&row, "values").unwrap_or_default(),
                     lists: list(&row, "lists").unwrap_or_default(),
+                    steps: list(&row, "steps").unwrap_or_default(),
+                    reads: list(&row, "reads").unwrap_or_default(),
+                    pushes: list(&row, "pushes").unwrap_or_default(),
+                    prompt_fields: list(&row, "prompt_fields").unwrap_or_default(),
+                    description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "start_step" => {
+                let run = list(&row, "run").unwrap_or_default();
+                if run.is_empty() {
+                    refused.push(Refusal::new(format!(
+                        "the start_step `{id}` in {file} has an empty `run`, and a step is a \
+                         program"
+                    )));
+                    continue;
+                }
+                rows.steps.insert(id.clone(), StepRow {
+                    id,
+                    run,
+                    after: list(&row, "after").unwrap_or_default(),
+                    when: list(&row, "when").unwrap_or_default(),
+                    repositories: list(&row, "repositories").unwrap_or_default(),
+                    prompt: flag(&row, "prompt"),
+                    description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "repository" => {
+                let remote = text(&row, "remote").unwrap_or_default();
+                let directory =
+                    text(&row, "directory").unwrap_or_else(|| default_directory(&remote));
+                rows.repositories.insert(id.clone(), RepositoryRow {
+                    id,
+                    remote,
+                    directory,
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
@@ -118,6 +163,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
         Ok(read) => rows.lists = read,
         Err(r) => refused.extend(r),
     }
+    rows.sources = content.source_words().map(<[String]>::to_vec);
     if refused.is_empty() { Ok(rows) } else { Err(refused) }
 }
 
@@ -263,6 +309,26 @@ pub(crate) fn text<R: Fields + ?Sized>(row: &R, field: &str) -> Option<String> {
     row.field(field)
         .and_then(Value::<Unresolved>::as_str)
         .map(str::to_string)
+}
+
+/// A field holding a flag; false where the row has none.
+fn flag<R: Fields + ?Sized>(row: &R, field: &str) -> bool {
+    row.field(field)
+        .and_then(Value::<Unresolved>::as_bool)
+        .unwrap_or(false)
+}
+
+/// The directory a repository lies in where its row writes none: the last
+/// segment of the remote, a trailing separator and a `.git` taken off.
+fn default_directory(remote: &str) -> String {
+    let trimmed = remote.trim_end_matches('/');
+    let trimmed = trimmed.strip_suffix(".git").unwrap_or(trimmed);
+    let trimmed = trimmed.trim_end_matches('/');
+    trimmed
+        .rsplit(['/', ':'])
+        .next()
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// A field holding a list of texts or row keys, `None` where the row has none.

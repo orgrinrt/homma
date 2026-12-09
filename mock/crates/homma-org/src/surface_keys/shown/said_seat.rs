@@ -87,8 +87,8 @@ impl Said {
     pub const NOTHING: Self = Self("nothing");
     /// A start that finds no role binds no seat.
     pub const NO_ROLE_IS_SET: Self = Self(
-        "no role is set, so no seat is bound: a start binds one where `[session] role`, the \
-         variable `[session] role_var` names, or `--role` gives a role",
+        "no role is set, so no seat is bound: set one with `homma local set session.role <role>`, \
+         with the variable `[session] role_var` names, or with `--role`, and a start binds it",
     );
     /// `may-dispatch` for a session no start bound.
     pub const NO_SEAT_IS_BOUND_SO_NO_CLASS_MAY_BE_DISPATCHED: Self = Self(

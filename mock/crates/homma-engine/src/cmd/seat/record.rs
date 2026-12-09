@@ -80,7 +80,7 @@ pub(crate) struct Recorded {
     /// The digest of the files the seat was composed from, read first by a
     /// verb answering from the record.
     pub(super) digest:   String,
-    pub(super) composed: RecordedSeat,
+    pub(crate) composed: RecordedSeat,
     /// Read with no default: a record holding no field of hook rows, or of
     /// key rows, is one an earlier build wrote, and is refused rather than
     /// read as a seat given none.
@@ -95,18 +95,61 @@ pub(crate) struct Recorded {
 /// The composed seat as the record holds it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RecordedSeat {
-    pub(super) of:         RecordedOf,
-    classes:               Vec<String>,
+pub(crate) struct RecordedSeat {
+    pub(super) of: RecordedOf,
+    classes: Vec<String>,
     #[serde(default)]
-    identity:              Option<String>,
+    identity: Option<String>,
     #[serde(default)]
-    agent:                 Option<RecordedGiven>,
+    agent: Option<RecordedGiven>,
     pub(super) dispatches: RecordedItems,
     #[serde(default)]
-    values:                BTreeMap<String, RecordedValue>,
+    values: BTreeMap<String, RecordedValue>,
     #[serde(default)]
-    lists:                 Vec<RecordedList>,
+    lists: Vec<RecordedList>,
+    /// The steps of the plan, in the plan's order. Read with no default, as the hook rows are.
+    pub(crate) plan: Vec<RecordedStep>,
+    /// The repositories the seat reads, a pushed one among them.
+    pub(crate) reads: Vec<String>,
+    /// The repositories the seat pushes to.
+    pub(crate) pushes: Vec<String>,
+    /// The fields the seat asks a prompt for.
+    pub(crate) prompt_fields: Vec<String>,
+    /// The rows of the repositories the seat needs, as the bind read them.
+    pub(crate) repository_rows: Vec<RecordedRepository>,
+}
+
+/// A repository the seat needs as the record holds its row.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecordedRepository {
+    /// The `repository` row's id.
+    pub(crate) id:        String,
+    /// The address git clones it from.
+    pub(crate) remote:    String,
+    /// The directory under the content repository's root its clone lies in.
+    pub(crate) directory: String,
+}
+
+/// A step of the plan as the record holds it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecordedStep {
+    /// The step row's id.
+    pub(crate) id:              String,
+    /// The program and its arguments.
+    pub(crate) run:             Vec<String>,
+    /// The steps that must have passed before it.
+    pub(crate) after:           Vec<String>,
+    /// The sources it runs at; none says every start that binds.
+    pub(crate) when:            Vec<String>,
+    /// The repositories it needs cloned before it runs.
+    pub(crate) repositories:    Vec<String>,
+    /// It is marked to wait for the first accepted prompt.
+    pub(crate) prompt:          bool,
+    /// It lies in the second part of the plan.
+    pub(crate) waits_on_prompt: bool,
+    given_by:                   Vec<String>,
 }
 
 /// A composed surface value as the record holds it.
@@ -243,5 +286,10 @@ impl RecordedSeat {
             && self.dispatches.denied == other.dispatches.denied
             && self.values == other.values
             && self.lists == other.lists
+            && self.plan == other.plan
+            && self.reads == other.reads
+            && self.pushes == other.pushes
+            && self.prompt_fields == other.prompt_fields
+            && self.repository_rows == other.repository_rows
     }
 }
