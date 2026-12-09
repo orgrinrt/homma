@@ -10,7 +10,8 @@ use std::cell::RefCell;
 use homma_api::{Level, Step, StepOutcome, Version};
 
 use super::*;
-use crate::forge::{CommitStatus, CreateRepoSpec, Forge, RepoMetadata};
+use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, RepoMetadata};
+use crate::release::git::GitError;
 use crate::release::sh;
 use crate::release::writes::{ByClient, ByRoute};
 
@@ -212,6 +213,9 @@ fn setup<'a>(
         served: &served,
         published,
         markers: homma_api::Markers::defaults(),
+        builder: &crate::release::built_build::RealBuild,
+        // a repository declaring nothing builds nothing, so nothing is kept here
+        cache: Path::new("/nonexistent-cache"),
     }
 }
 
@@ -475,7 +479,7 @@ fn a_push_that_fails_mid_release_hands_the_tree_back_to_the_trunk_clean() {
     // the remote refuses the push of main, which is what a ruleset does
     let main_before = f.git(&["rev-parse", "main"]);
     f.git(&["config", "remote.origin.pushurl", "/nonexistent/nowhere.git"]);
-    let err = step_merge_and_tag(&s, f.root(), &plan, None).unwrap_err();
+    let err = step_merge_and_tag(&s, f.root(), &plan, None, None).unwrap_err();
     assert!(matches!(err, ReleaseError::Git(_)), "{err}");
     assert_eq!(
         git::current_branch(f.root()).unwrap().as_deref(),
@@ -880,3 +884,6 @@ mod own_lines;
 
 #[path = "run_version_lines_tests.rs"]
 mod version_lines;
+
+#[path = "run_built_tests.rs"]
+mod built;
