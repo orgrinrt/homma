@@ -616,6 +616,166 @@ fn gate_e2e_a_hooks_path_that_is_not_git_shooks_still_counts() {
     );
 }
 
+/// `repo` made a git repository, with `core.hooksPath` set to `value` as written.
+fn set_hooks_path_value(repo: &Path, value: &str) {
+    for args in [vec!["init", "--quiet"], vec!["config", "core.hooksPath", value]] {
+        let out = std::process::Command::new("git")
+            .args(&args)
+            .current_dir(repo)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}");
+    }
+}
+
+/// git's common directory for `repo`, absolute, which is where git-shook
+/// generates its dispatcher directory.
+fn common_dir_of(repo: &Path) -> String {
+    let out = std::process::Command::new("git")
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .current_dir(repo)
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// A link named `clone` to `target`, in a directory of its own which the
+/// caller keeps.
+fn linked_clone(target: &Path) -> (tempfile::TempDir, std::path::PathBuf) {
+    let holder = tempfile::tempdir().unwrap();
+    let link = holder.path().join("clone");
+    std::os::unix::fs::symlink(target, &link).unwrap();
+    (holder, link)
+}
+
+/// Whether the gate lets a commit in `repo` through, run on the repository as
+/// it is reached by `reached`.
+fn gate_allows(name: &str, reached: &Path) -> bool {
+    let repos = vec![(name.to_string(), reached.to_string_lossy().to_string())];
+    let input = input_json("git commit -m hi", &reached.to_string_lossy());
+    !run_gate(&repos, &input).contains("\"permissionDecision\":\"deny\"")
+}
+
+#[test]
+fn gate_e2e_a_spelling_of_git_shooks_directory_is_git_shooks_in_a_repo_with_neither_surface() {
+    // The same directory spelled four other ways than git-shook writes it:
+    // each is git-shook's alone in a repository with neither the mock
+    // directory nor the pin, so none of them is a surface and none is drift.
+    for spelling in ["relative", "trailing slash", "current directory step", "through a link"] {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = fake_repo(dir.path(), "acre", false, false);
+        fs::write(repo.join("mockspace.toml"), "mock_dir = \"mock\"\n").unwrap();
+        set_hooks_path_value(&repo, "unset");
+        let common = common_dir_of(&repo);
+        let (_holder, link) = linked_clone(&repo);
+        let (value, reached) = match spelling {
+            "relative" => (".git/shook/hooks".to_string(), repo.clone()),
+            "trailing slash" => (format!("{common}/shook/hooks/"), repo.clone()),
+            "current directory step" => (format!("{common}/./shook/hooks"), repo.clone()),
+            _ => (format!("{}/.git/shook/hooks", link.display()), link.clone()),
+        };
+        set_hooks_path_value(&repo, &value);
+        assert!(
+            gate_allows("acre", &reached),
+            "{spelling}: {value} is git-shook's directory and counts as no surface"
+        );
+    }
+}
+
+#[test]
+fn gate_e2e_git_shooks_directory_with_the_pin_and_no_mock_dir_names_the_mock_dir() {
+    // The control, held as it was: the pin and git-shook's directory without
+    // the mock directory is two surfaces of three, and the gate names the
+    // directory that is missing and not the hooks path.
+    let dir = tempfile::tempdir().unwrap();
+    let repo = fake_repo(dir.path(), "applets", false, false);
+    fs::write(
+        repo.join("mockspace.toml"),
+        "mock_dir = \"mock\"\nmockspace_branch = \"dev\"\n",
+    )
+    .unwrap();
+    point_hooks_path_at_shook(&repo);
+    let repos = vec![("applets".to_string(), repo.to_string_lossy().to_string())];
+    let input = input_json("git commit -m hi", &repo.to_string_lossy());
+    let out = run_gate(&repos, &input);
+    assert!(
+        out.contains("\"permissionDecision\":\"deny\"") && out.contains("is missing but other"),
+        "the missing mock directory is drift; got: {out}",
+    );
+    assert!(
+        !out.contains("core.hooksPath is not set"),
+        "git-shook's path in a repo with the pin is the hooks surface; got: {out}",
+    );
+}
+
+#[test]
+fn the_gate_and_the_hooks_reader_agree_over_every_spelling() {
+    // The gate is shell and the reader is homma-core's `hooks_path`, and they
+    // answer one question: is the configured value git-shook's directory.
+    // Over each spelling both are held to the answer the spelling has, so
+    // neither can drift from the other, and in a repository with neither
+    // surface the gate allows exactly where the reader says it is git-shook's.
+    let spellings: [(&str, bool); 9] = [
+        ("as git-shook writes it", true),
+        ("relative", true),
+        ("trailing slash", true),
+        ("current directory step", true),
+        ("through a link to the clone", true),
+        ("through a link to the git directory", true),
+        ("outside the clone with no link", false),
+        ("a lookalike relative", false),
+        ("relative with a parent not made", false),
+    ];
+    for (spelling, is_shook) in spellings {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = fake_repo(dir.path(), "acre", false, false);
+        fs::write(repo.join("mockspace.toml"), "mock_dir = \"mock\"\n").unwrap();
+        set_hooks_path_value(&repo, "unset");
+        let common = common_dir_of(&repo);
+        let (_holder, link) = linked_clone(&repo);
+        let alias = dir.path().join("alias");
+        std::os::unix::fs::symlink(repo.join(".git"), &alias).unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        fs::create_dir_all(outside.path().join("shook/hooks")).unwrap();
+        let (value, reached) = match spelling {
+            "as git-shook writes it" => (format!("{common}/shook/hooks"), repo.clone()),
+            "relative" => (".git/shook/hooks".to_string(), repo.clone()),
+            "trailing slash" => (format!("{common}/shook/hooks/"), repo.clone()),
+            "current directory step" => (format!("{common}/./shook/hooks"), repo.clone()),
+            "through a link to the clone" => {
+                (format!("{}/.git/shook/hooks", link.display()), link.clone())
+            },
+            "through a link to the git directory" => {
+                (format!("{}/shook/hooks", alias.display()), repo.clone())
+            },
+            "outside the clone with no link" => {
+                (
+                    format!(
+                        "{}/shook/hooks",
+                        outside.path().canonicalize().unwrap().display()
+                    ),
+                    repo.clone(),
+                )
+            },
+            "a lookalike relative" => ("shook/hooks".to_string(), repo.clone()),
+            _ => ("tooling/hooks".to_string(), repo.clone()),
+        };
+        set_hooks_path_value(&repo, &value);
+        let read = homma_core::hooks::install::hooks_path(&reached).unwrap();
+        let shook = homma_core::hooks::shook::hooks_dir(&reached).unwrap();
+        assert_eq!(
+            read.as_ref() == Some(&shook),
+            is_shook,
+            "reader, {spelling}: {value}"
+        );
+        assert_eq!(
+            gate_allows("acre", &reached),
+            is_shook,
+            "gate, {spelling}: {value}"
+        );
+    }
+}
+
 #[test]
 fn gate_e2e_an_alias_does_not_stand_in_for_the_launcher_pin() {
     // The legacy `cargo mock` alias is not a surface: the launcher answers
