@@ -5,7 +5,7 @@
 
 //! The order of a seat's steps: two parts, the least id first within each.
 
-use homma_org::seats::{ComposedSeat, SeatOf};
+use homma_org::seats::{ComposedSeat, PlannedStep, SeatOf};
 
 use super::start_check::{checked, class, repo, seat, step};
 
@@ -19,6 +19,16 @@ fn plan_of(seats: &[ComposedSeat], of: &str) -> Vec<String> {
         .iter()
         .map(|p| p.id.clone())
         .collect()
+}
+
+/// The whole plan of the seat `of`.
+fn whole_plan(seats: &[ComposedSeat], of: &str) -> Vec<PlannedStep> {
+    seats
+        .iter()
+        .find(|s| s.of() == &SeatOf::Seat(of.to_string()))
+        .unwrap()
+        .plan()
+        .to_vec()
 }
 
 /// Whether each step of the plan of `of` waits on the prompt, in the plan's order.
@@ -85,20 +95,77 @@ fn the_plan_is_one_order_for_every_order_of_classes_and_rows() {
             })
             .collect()
     };
-    let mut plans = Vec::new();
-    for (rows_order, class_order) in [
-        ([0, 1, 2, 3, 4], ["one", "two", "three"]),
-        ([4, 3, 2, 1, 0], ["three", "two", "one"]),
-        ([2, 4, 0, 3, 1], ["two", "three", "one"]),
-    ] {
-        let mut text: String = rows_order.iter().map(|i| steps[*i].clone()).collect();
-        text.push_str(&classes(&class_order).concat());
-        text.push_str(&seat("s", &["one", "two", "three"]));
-        plans.push(plan_of(&checked(&text, None).unwrap(), "s"));
+    // Every order of the step rows (120) with the class rows and the seat's own list of classes as
+    // they are first written, then every order of the class rows (6) with every order of the
+    // seat's list (6) over the step rows as first written. The full product, 4320 compositions,
+    // takes over a minute, and the three orders are read apart: the step rows and the class rows
+    // are rows of kinds the load keys by id, and the seat's list is the one list among them, so
+    // what one order can change in the plan it changes without the others, which is what the 156
+    // compositions cover.
+    let rows_orders = permutations(&[0, 1, 2, 3, 4]);
+    let class_orders = permutations(&["one", "two", "three"]);
+    let written = [0, 1, 2, 3, 4];
+    let first_classes = ["one", "two", "three"];
+    let mut cases: Vec<(Vec<usize>, Vec<&str>, Vec<&str>)> = Vec::new();
+    for rows_order in &rows_orders {
+        cases.push((
+            rows_order.clone(),
+            first_classes.to_vec(),
+            first_classes.to_vec(),
+        ));
     }
-    assert_eq!(plans[0], ["b", "c", "d", "a", "e"]);
-    assert_eq!(plans[0], plans[1]);
-    assert_eq!(plans[0], plans[2]);
+    for class_order in &class_orders {
+        for listed in &class_orders {
+            cases.push((written.to_vec(), class_order.clone(), listed.clone()));
+        }
+    }
+    assert_eq!(cases.len(), 156);
+    let mut first: Option<Vec<PlannedStep>> = None;
+    for (rows_order, class_order, listed) in &cases {
+        let mut text: String = rows_order.iter().map(|i| steps[*i].clone()).collect();
+        text.push_str(&classes(class_order).concat());
+        text.push_str(&seat("s", listed));
+        let seats = checked(&text, None).unwrap();
+        let which = format!(
+            "step rows {rows_order:?}, class rows {class_order:?}, seat's classes {listed:?}"
+        );
+        assert_eq!(plan_of(&seats, "s"), ["b", "c", "d", "a", "e"], "{which}");
+        // The whole plan is one: each step's program, its edges, its part and the classes that
+        // give it, not its ids alone.
+        let whole = whole_plan(&seats, "s");
+        assert_eq!(
+            &whole,
+            first.get_or_insert_with(|| whole.clone()),
+            "{which}"
+        );
+    }
+}
+
+/// Every order of `items`.
+fn permutations<T: Clone>(items: &[T]) -> Vec<Vec<T>> {
+    if items.len() <= 1 {
+        return vec![items.to_vec()];
+    }
+    let mut all = Vec::new();
+    for at in 0 .. items.len() {
+        let mut rest = items.to_vec();
+        let first = rest.remove(at);
+        for mut order in permutations(&rest) {
+            order.insert(0, first.clone());
+            all.push(order);
+        }
+    }
+    all
+}
+
+#[test]
+fn every_order_is_enumerated_once() {
+    let all = permutations(&[1, 2, 3, 4]);
+    assert_eq!(all.len(), 24);
+    let mut seen = all.clone();
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 24, "no order is made twice");
 }
 
 #[test]
