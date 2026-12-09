@@ -568,6 +568,71 @@ mod tests {
         ));
     }
 
+    /// A link to `target` in a directory of its own, which the caller keeps.
+    fn linked_to(target: &Path) -> (tempfile::TempDir, PathBuf) {
+        let holder = tempfile::tempdir().unwrap();
+        let link = holder.path().join("clone");
+        std::os::unix::fs::symlink(target, &link).unwrap();
+        (holder, link)
+    }
+
+    #[test]
+    fn a_path_whose_parent_is_missing_is_read_inside_the_clone() {
+        let d = repo();
+        let real = d.path().canonicalize().unwrap();
+        let (_holder, link) = linked_to(d.path());
+        // relative, with a parent nobody has made, reached through a link to the clone
+        set_hooks_path(&link, "tooling/hooks");
+        assert_eq!(
+            hooks_path(&link).unwrap(),
+            Some(real.join("tooling/hooks")),
+            "the clone's own path, with the part not made yet kept after it"
+        );
+        assert_eq!(
+            reach(&link, "pre-push").unwrap(),
+            Reach::Missing(real.join("tooling/hooks/pre-push"))
+        );
+        // absolute, spelled through the link, with two directories not made
+        set_hooks_path(&link, link.join("a/b/hooks").to_str().unwrap());
+        assert_eq!(hooks_path(&link).unwrap(), Some(real.join("a/b/hooks")));
+        // a path that exists is resolved the same way, which is the control
+        std::fs::create_dir_all(d.path().join("made")).unwrap();
+        set_hooks_path(&link, "made");
+        assert_eq!(hooks_path(&link).unwrap(), Some(real.join("made")));
+        // and no value at all is no path
+        let bare = repo();
+        assert_eq!(hooks_path(bare.path()).unwrap(), None);
+    }
+
+    #[test]
+    fn a_path_through_a_link_to_the_clone_is_the_one_git_shook_generates() {
+        let d = repo();
+        let (_holder, link) = linked_to(d.path());
+        // `.git/shook` is not made yet, which is where git-shook's path stands before its install
+        assert!(!d.path().join(".git/shook").exists());
+        for value in [
+            ".git/shook/hooks".to_string(),
+            link.join(".git/shook/hooks").to_string_lossy().into_owned(),
+        ] {
+            set_hooks_path(&link, &value);
+            assert!(
+                matches!(
+                    reach(&link, "pre-push").unwrap(),
+                    Reach::ShookUnregistered(_)
+                ),
+                "{value}"
+            );
+        }
+        // a directory of that name that is not this clone's is not it, which is the control
+        let elsewhere = tempfile::tempdir().unwrap();
+        let (_other, other_link) = linked_to(elsewhere.path());
+        set_hooks_path(&link, other_link.join(".git/shook/hooks").to_str().unwrap());
+        assert!(matches!(
+            reach(&link, "pre-push").unwrap(),
+            Reach::Missing(_)
+        ));
+    }
+
     #[test]
     fn a_foreign_hook_is_refused_and_nothing_is_written() {
         let d = repo();
