@@ -319,6 +319,38 @@ fn the_bind_of_a_prompt_waits_for_the_lock_of_the_record_and_keeps_the_sources_i
 }
 
 #[test]
+fn a_second_start_while_the_first_runs_starts_a_process_of_its_own_and_the_record_says_they_run() {
+    // The design owes two starts on one clone run one at a time; until it says how, the tree runs
+    // the step in both processes, and the record keeps saying the steps run while either does.
+    let d = support::steps::with_own(&[support::steps::waits_for_go("a", "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    let held = support::steps::held(d.path());
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+    assert!(text(&held).contains("run"), "{}", said(&held));
+    assert_eq!(
+        record(d.path())
+            .unwrap()
+            .get("running")
+            .and_then(|v| v.as_bool()),
+        Some(true)
+    );
+    std::fs::write(d.path().join("go"), "").unwrap();
+    assert_eq!(support::steps::wait(d.path()).status.code(), Some(0));
+    // The step ran in each of the two processes, one after the other's start.
+    let owed = std::time::Instant::now();
+    while support::steps::ran(d.path()).len() < 2 {
+        assert!(
+            owed.elapsed() < std::time::Duration::from_secs(30),
+            "the second process ran the step: {:?}",
+            support::steps::ran(d.path())
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
+}
+
+#[test]
 fn a_surface_whose_rows_do_not_read_stops_the_start_at_exit_one_with_a_stop_in_the_record() {
     let d = content(TABLE, "");
     let overlay = d.path().join("registry/overlay.toml");
