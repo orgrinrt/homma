@@ -175,12 +175,11 @@ fn work(
 
 /// Parts 3 and 4 of homma's own part: the surface's three verbs for the bound seat, and the
 /// reported misses handed on once by their ids. The exit of a start the surface stopped, its
-/// record written: a stopping miss stops it with exit 2, and a surface whose rows or lists did not
-/// read stops it with the exit 1 the check gives.
+/// record written: a stopping miss stops it with exit 2.
 fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<(), Outcome>> {
     // 3. The surface's three verbs for the bound seat.
     let mut out = surface::Printer::new(LineFormat::Text);
-    let wrote = surface::write(cfg, manifest, &mut out)?;
+    surface::write(cfg, manifest, &mut out)?;
     let checked = surface::checked(cfg, manifest, &mut out)?;
     match miss::host_version(cfg) {
         Some(host) => {
@@ -199,7 +198,10 @@ fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<
         },
     }
     out.print()?;
-    let stop = |line: String, code: u8| -> Result<Result<(), Outcome>> {
+    // A verb of the surface that exits 1 has printed its lines and the start goes on: the design
+    // gives a start no exit for it, and a session with no binding goes on as one.
+    if let (Outcome::Exit(2), Some(line)) = (&checked.outcome, checked.stopping.first()) {
+        let line = line.to_string();
         Record::update(path, |rec| {
             rec.stopped = Some(Stopped {
                 line,
@@ -207,18 +209,7 @@ fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<
             });
             rec.running = false;
         })?;
-        Ok(Err(Outcome::Exit(code)))
-    };
-    if matches!(wrote, Outcome::Exit(1)) || matches!(checked.outcome, Outcome::Exit(1)) {
-        return stop(
-            "the surface did not read, so the start stopped: the lines above say which rows or \
-             lists, and a new start reads them again"
-                .to_string(),
-            1,
-        );
-    }
-    if let (Outcome::Exit(2), Some(line)) = (&checked.outcome, checked.stopping.first()) {
-        return stop(line.to_string(), 2);
+        return Ok(Err(Outcome::Exit(2)));
     }
     // 4. The reported misses, handed on once by their ids.
     for line in miss::hand_on(cfg, &cfg.start, &checked.reported)? {

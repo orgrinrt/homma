@@ -350,33 +350,58 @@ fn a_second_start_while_the_first_runs_starts_a_process_of_its_own_and_the_recor
     assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
 }
 
-#[test]
-fn a_surface_whose_rows_do_not_read_stops_the_start_at_exit_one_with_a_stop_in_the_record() {
-    let d = content(TABLE, "");
-    let overlay = d.path().join("registry/overlay.toml");
+/// A key under a guarded entry committed to the surface's rows, which the surface refuses.
+fn guarded_key(root: &Path) {
+    let overlay = root.join("registry/overlay.toml");
     let mut rows = std::fs::read_to_string(&overlay).unwrap();
-    // A key under a guarded entry is refused by the surface, whatever the bind found.
     rows.push_str(
         "\n[[surface_key]]\nid = \"guarded\"\nkey = [\"permissions\", \"allow\"]\nform = \"setting\"\ntext = \
          \"x\"\n",
     );
     std::fs::write(&overlay, rows).unwrap();
-    support::seats::run_git(d.path(), &["commit", "-qam", "a key under a guarded entry"]);
-    let out = at(d.path(), "startup");
-    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
-    let r = record(d.path()).unwrap();
-    let line = r
-        .get("stopped")
-        .and_then(|s| s.get("line"))
-        .and_then(|l| l.as_str())
-        .unwrap_or_else(|| panic!("the record says the start stopped: {r}"));
-    assert!(line.contains("did not read"), "{line}");
-    assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
-    let held = support::steps::held(d.path());
-    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+    support::seats::run_git(root, &["commit", "-qam", "a key under a guarded entry"]);
+}
+
+#[test]
+fn a_start_of_a_session_with_no_binding_goes_on_where_the_surface_rows_do_not_read() {
+    let d = content(TABLE, "");
+    // A row the surface does not read, committed.
+    let overlay = d.path().join("registry/overlay.toml");
+    let mut rows = std::fs::read_to_string(&overlay).unwrap();
+    rows.push_str("\n[[surface_key]]\nid = \"broken\"\nbogus = 1\n");
+    std::fs::write(&overlay, rows).unwrap();
+    support::seats::run_git(d.path(), &["commit", "-qam", "a row that does not read"]);
+    without_a_role(d.path());
+    let out = by_hand(d.path());
+    // The design lets a start with no role go on as a session with no binding, and the surface
+    // says its line.
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     assert!(
-        text(&held).contains("did not read"),
-        "the line says which: {}",
-        said(&held)
+        text(&out).contains("bogus"),
+        "the surface says why: {}",
+        said(&out)
     );
+    let r = record(d.path()).unwrap();
+    assert!(r.get("stopped").is_none(), "no stop in the record: {r}");
+    assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
+}
+
+#[test]
+fn a_start_of_a_bound_seat_goes_on_past_a_surface_whose_rows_do_not_read_and_says_its_line() {
+    // The design gives a bound seat's start no exit for a surface verb that does not read its rows;
+    // the start does there what the check's own lines say and goes on, its steps run.
+    let d = support::steps::with_own(&[support::steps::marks("a", "")]);
+    guarded_key(d.path());
+    let out = at(d.path(), "startup");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert!(
+        text(&out).contains("refused permissions.allow"),
+        "the surface says why: {}",
+        said(&out)
+    );
+    assert_eq!(support::steps::wait(d.path()).status.code(), Some(0));
+    assert_eq!(support::steps::ran(d.path()), ["a"]);
+    let r = record(d.path()).unwrap();
+    assert!(r.get("stopped").is_none(), "no stop in the record: {r}");
 }
