@@ -215,6 +215,11 @@ File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/m
 `.../program.rs`, `.../record.rs`, `.../miss.rs` (new), `mock/crates/homma-engine/src/cmd/surface/mod.rs`,
 `.../surface/unlisted.rs`, `mock/crates/homma-engine/tests/start_source.rs`,
 `.../start_record.rs`, `.../start_host_version.rs`, `.../start_file.rs`, `.../support/start.rs` (new)
+- A command that takes verbs is a group of `homma tools`, so `start` joins the list the test of the groups
+  holds (`mock/crates/homma-engine/src/cmd/tools/groups_tests.rs`), and the root `README.md` names every
+  command the cli has, so its table gains a row for `homma start`; the two tests that hold them,
+  `the_groups_are_the_commands_that_take_verbs_and_tools_is_not_one` and
+  `every_command_the_cli_has_is_one_the_readme_names`, failed on the verb until then.
 - The bind of a start is `seat bind`'s own function called from the start, so no file of its own; the
   source and the payload are one file, `payload.rs`. The design names no file or key for the vendor's
   list that `unlisted` reads, so the start hands the host's version to the part of `unlisted` that
