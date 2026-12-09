@@ -212,7 +212,7 @@ fn two_declarations_of_one_binary_or_of_one_pin_key_are_refused() {
 }
 
 #[test]
-fn a_field_that_is_no_text_is_a_missing_field() {
+fn a_field_that_is_no_text_is_refused_by_its_kind() {
     // fails where a number, a boolean or an array in a field that takes text is read as some
     // text, so the declaration goes on to a refusal that is not the field's, or none
     for field in ["dir", "package", "bin", "pin_key"] {
@@ -225,8 +225,15 @@ fn a_field_that_is_no_text_is_a_missing_field() {
             );
         }
     }
-    let said = refused(&[&format!("{GOOD}revision_var = 3\n")]);
-    assert!(said.contains("`revision_var` is empty"), "{said}");
+    // a field that may be left out is none when left out, and refused as no string when it is
+    // some other kind of value, not as an empty one
+    for wrong in ["3", "true", "[\"a\"]"] {
+        let said = refused(&[&format!("{GOOD}revision_var = {wrong}\n")]);
+        assert!(
+            said.contains("`revision_var` is not a string"),
+            "{wrong}: {said}"
+        );
+    }
 }
 
 #[test]

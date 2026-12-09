@@ -162,11 +162,11 @@ fn read_one(item: &Entry<'_, '_>) -> Result<Built, (String, String)> {
     let revision_var = match item.child("revision_var") {
         None => None,
         Some(e) => {
-            Some(
-                toml_doc::string(&e)
-                    .filter(|s| !s.is_empty())
-                    .ok_or_else(|| fault("`revision_var` is empty".into()))?,
-            )
+            match toml_doc::string(&e) {
+                None => return Err(fault("`revision_var` is not a string".into())),
+                Some(s) if s.is_empty() => return Err(fault("`revision_var` is empty".into())),
+                Some(s) => Some(s),
+            }
         },
     };
     let rustflags = match item.child("rustflags") {
