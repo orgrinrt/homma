@@ -13,7 +13,7 @@ use anyhow::Result;
 use homma_core::Config;
 
 use super::held;
-use super::record::{self, Outcome as Step, Record, State};
+use super::record::{self, Loaded, Outcome as Step, Record, State};
 use crate::cmd::Outcome;
 
 /// How often the record is read while the steps run.
@@ -26,9 +26,14 @@ const POLL: Duration = Duration::from_millis(50);
 pub fn wait(cfg: &Config) -> Result<Outcome> {
     let path = record::path(&cfg.workspace.path)?;
     let record = loop {
-        match Record::read(&path)? {
-            Some(r) if r.running => std::thread::sleep(POLL),
-            other => break other,
+        match Record::load(&path)? {
+            Loaded::Record(r) if r.running => std::thread::sleep(POLL),
+            Loaded::Record(r) => break Some(r),
+            Loaded::Missing => break None,
+            Loaded::Unreadable(why) => {
+                println!("{}", held::unreadable(&why));
+                return Ok(Outcome::Exit(2));
+            },
         }
     };
     let Some(record) = record else {
@@ -61,6 +66,15 @@ pub fn wait(cfg: &Config) -> Result<Outcome> {
     for line in &record.closing {
         println!("{line}");
     }
+    // The mark of a run is cleared and a step is still pending or running: the start ended before
+    // its steps, which no process of the steps is left to run.
+    if state == State::Running {
+        println!(
+            "the start ended while steps of it were still pending or running, so they were not \
+             run: run `homma start` again"
+        );
+        return Ok(Outcome::Exit(2));
+    }
     // A step that failed or was not run has been said by its lines above.
     if !matches!(state, State::Failed(..)) {
         if let Some(line) = held::line(Some(&record)) {
@@ -68,9 +82,9 @@ pub fn wait(cfg: &Config) -> Result<Outcome> {
         }
     }
     Ok(match state {
-        State::Refused(_) | State::Stopped(_) => Outcome::Exit(2),
+        State::Refused(_) | State::Stopped(_) | State::Running => Outcome::Exit(2),
         State::Failed(..) => Outcome::Exit(1),
         State::Waits => Outcome::Exit(3),
-        State::Running | State::Passed => Outcome::Ok,
+        State::Passed => Outcome::Ok,
     })
 }

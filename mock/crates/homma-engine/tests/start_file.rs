@@ -11,7 +11,7 @@ mod support;
 
 use std::path::Path;
 
-use support::seats::text;
+use support::seats::{run_git, text};
 use support::start::{TABLE, at, content, program, run, said};
 
 /// What the program `scripts/file-miss` was handed, a line a call: the id, then the line.
@@ -68,6 +68,41 @@ fn a_miss_that_is_not_there_is_handed_nowhere() {
     )]);
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     assert!(filed(d.path()).is_empty(), "{:?}", filed(d.path()));
+}
+
+/// A produced row no `put` wrote and whose miss is to report, which the check prints as a produced
+/// value that is missing.
+const LATE_PRODUCED: &str = "\n[[surface_key]]\nid = \"late\"\nkey = [\"lateProduced\"]\nform = \"setting\"\nproduced = \
+     true\nmiss = \"report\"\n";
+
+#[test]
+fn a_produced_value_that_is_missing_is_printed_and_never_handed_on() {
+    let d = with_file();
+    let overlay = d.path().join("registry/overlay.toml");
+    let mut rows = std::fs::read_to_string(&overlay).unwrap();
+    rows.push_str(LATE_PRODUCED);
+    std::fs::write(&overlay, rows).unwrap();
+    run_git(d.path(), &["commit", "-qam", "a produced row"]);
+    let out = at(d.path(), "startup");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert!(
+        text(&out)
+            .lines()
+            .any(|l| l.contains("lateProduced") && l.contains("missing")),
+        "the line is printed: {}",
+        said(&out)
+    );
+    let ids: Vec<String> = filed(d.path())
+        .iter()
+        .map(|l| l.split('|').next().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        ids,
+        ["FIXTURE_REGION"],
+        "only the key set by hand is handed on"
+    );
+    let kept = std::fs::read_to_string(d.path().join(".git/homma/start-filed")).unwrap();
+    assert_eq!(kept.lines().collect::<Vec<_>>(), ["FIXTURE_REGION"]);
 }
 
 #[test]

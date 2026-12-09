@@ -6,8 +6,10 @@
 //! `homma start`: what runs when a session begins. Homma's own part comes first, in its order:
 //! the record's running mark, the config, the payload and its source, the bind, the surface's
 //! three verbs, and the reported misses handed on. Every refusal is written into the record
-//! before the exit.
+//! before the exit, and so is a failure that ends the start. Each write of the record is a change
+//! of the record as it stands under its lock.
 
+use std::collections::BTreeMap;
 use std::io::IsTerminal;
 use std::path::Path;
 
@@ -49,41 +51,49 @@ pub use wait::wait;
 /// A file of the start or of the surface cannot be read or written.
 pub fn start(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
     let path = record::path(&cfg.workspace.path)?;
-    let mut rec = Record::read(&path)?.unwrap_or_default();
     // The first write of a start, added to the record as it stands.
-    rec.running = true;
-    rec.write(&path)?;
-    let done = work(cfg, manifest, ws, &path, rec);
-    if done.is_err() {
-        // A start that fails to go on is not at work.
-        let mut rec = Record::read(&path)?.unwrap_or_default();
-        rec.running = false;
-        rec.write(&path)?;
+    Record::update_replacing(&path, |rec| rec.running = true)?;
+    match work(cfg, manifest, ws, &path) {
+        Ok(outcome) => Ok(outcome),
+        Err(failure) => {
+            // A start that fails to go on is not at work, and the failure stays in the record as a
+            // stop, so no record that passes is left behind.
+            let line = format!("the start failed: {}", one_line(&failure));
+            let written = Record::update_replacing(&path, |rec| {
+                rec.running = false;
+                rec.stopped = Some(Stopped {
+                    line,
+                    step: None,
+                });
+            });
+            match written {
+                Ok(()) => Err(failure),
+                Err(e) => Err(failure.context(format!("and the record could not say so: {e:#}"))),
+            }
+        },
     }
-    done
 }
 
-/// The record `rec` written with the start's work ended, and the exit `code`.
-fn end(path: &Path, mut rec: Record, code: u8) -> Result<Outcome> {
-    rec.running = false;
-    rec.write(path)?;
-    Ok(Outcome::Exit(code))
+/// `failure` and what it was caused by, on one line.
+fn one_line(failure: &anyhow::Error) -> String {
+    format!("{failure:#}")
+        .lines()
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A refusal at `place`: written into the record, and the exit 1.
-fn refuse(path: &Path, mut rec: Record, place: Refused) -> Result<Outcome> {
-    rec.refused = Some(place);
-    end(path, rec, 1)
+fn refuse(path: &Path, place: Refused) -> Result<Outcome> {
+    Record::update(path, |rec| {
+        rec.refused = Some(place);
+        rec.running = false;
+    })?;
+    Ok(Outcome::Exit(1))
 }
 
 /// The five things of homma's own part, in their order.
-fn work(
-    cfg: &Config,
-    manifest: &Path,
-    ws: &Workspace,
-    path: &Path,
-    mut rec: Record,
-) -> Result<Outcome> {
+fn work(cfg: &Config, manifest: &Path, ws: &Workspace, path: &Path) -> Result<Outcome> {
     // 1. The config.
     if !cfg.layer_errors.is_empty() {
         println!(
@@ -92,7 +102,7 @@ fn work(
         for line in &cfg.layer_errors {
             println!("{line}");
         }
-        return refuse(path, rec, Refused::Config);
+        return refuse(path, Refused::Config);
     }
     // The payload, and with it the source.
     let stdin = std::io::stdin();
@@ -101,19 +111,20 @@ fn work(
         Ok(source) => source,
         Err(line) => {
             println!("{line}");
-            return refuse(path, rec, Refused::Payload);
+            return refuse(path, Refused::Payload);
         },
     };
     // 2. The bind, or the binding there is.
     let binds = payload::binds(&cfg.start, source.as_deref());
-    if binds {
-        rec = Record {
-            running: true,
-            ..Record::default()
-        };
-    }
-    rec.sources.extend(source.clone());
-    rec.write(path)?;
+    Record::update(path, |rec| {
+        if binds {
+            *rec = Record {
+                running: true,
+                ..Record::default()
+            };
+        }
+        rec.sources.extend(source.clone());
+    })?;
     if binds {
         // The option, the variable and the key come first, a person at a terminal after them.
         let bound = match ask::role(cfg, manifest, ws, terminal)? {
@@ -121,30 +132,25 @@ fn work(
             None => seat::bind(cfg, manifest, ws, None)?,
         };
         if !matches!(bound, Outcome::Ok) {
-            return refuse(path, rec, Refused::Bind);
+            return refuse(path, Refused::Bind);
         }
     }
-    let rec = match checked_surface(cfg, manifest, path, rec)? {
-        Ok(rec) => rec,
-        Err(stopped) => return Ok(stopped),
-    };
+    if let Err(stopped) = checked_surface(cfg, manifest, path)? {
+        return Ok(stopped);
+    }
     // 5. The steps of the bound seat.
-    steps(cfg, manifest, path, rec, binds, source.as_deref())
+    steps(cfg, manifest, path, binds, source.as_deref(), None)
 }
 
 /// Parts 3 and 4 of homma's own part: the surface's three verbs for the bound seat, and the
-/// reported misses handed on once by their ids. The record, or the exit of a start a stopping miss
-/// stopped, its record written.
-fn checked_surface(
-    cfg: &Config,
-    manifest: &Path,
-    path: &Path,
-    mut rec: Record,
-) -> Result<Result<Record, Outcome>> {
+/// reported misses handed on once by their ids. The exit of a start the surface stopped, its
+/// record written: a stopping miss stops it with exit 2, and a surface whose rows or lists did not
+/// read stops it with the exit 1 the check gives.
+fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<(), Outcome>> {
     // 3. The surface's three verbs for the bound seat.
     let mut out = surface::Printer::new(LineFormat::Text);
-    surface::write(cfg, manifest, &mut out)?;
-    let checked = surface::check(cfg, manifest, &mut out)?;
+    let wrote = surface::write(cfg, manifest, &mut out)?;
+    let checked = surface::checked(cfg, manifest, &mut out)?;
     match miss::host_version(cfg) {
         Some(host) => {
             if let Some(line) = surface::note_host(cfg, &host) {
@@ -161,25 +167,33 @@ fn checked_surface(
             println!("the program `[start] host_version` names gave no version, so none is handed");
         },
     }
-    let misses = miss::reported(out.lines());
-    let stop = out
-        .lines()
-        .iter()
-        .map(ToString::to_string)
-        .find(|l| l.starts_with("set "));
     out.print()?;
-    if let (Outcome::Exit(2), Some(line)) = (&checked, stop) {
-        rec.stopped = Some(Stopped {
-            line,
-            step: None,
-        });
-        return Ok(Err(end(path, rec, 2)?));
+    let stop = |line: String, code: u8| -> Result<Result<(), Outcome>> {
+        Record::update(path, |rec| {
+            rec.stopped = Some(Stopped {
+                line,
+                step: None,
+            });
+            rec.running = false;
+        })?;
+        Ok(Err(Outcome::Exit(code)))
+    };
+    if matches!(wrote, Outcome::Exit(1)) || matches!(checked.outcome, Outcome::Exit(1)) {
+        return stop(
+            "the surface did not read, so the start stopped: the lines above say which rows or \
+             lists, and a new start reads them again"
+                .to_string(),
+            1,
+        );
+    }
+    if let (Outcome::Exit(2), Some(line)) = (&checked.outcome, checked.stopping.first()) {
+        return stop(line.to_string(), 2);
     }
     // 4. The reported misses, handed on once by their ids.
-    for line in miss::hand_on(cfg, &cfg.start, &misses)? {
+    for line in miss::hand_on(cfg, &cfg.start, &checked.reported)? {
         println!("{line}");
     }
-    Ok(Ok(rec))
+    Ok(Ok(()))
 }
 
 /// Whether a step of the plan is one this start runs: one with no `when` at a start that binds,
@@ -193,42 +207,52 @@ fn selected(step: &RecordedStep, binds: bool, source: Option<&str>) -> bool {
 }
 
 /// The steps the start names written into the record in the plan's order, and those that wait on
-/// nothing started in a process of their own.
+/// nothing started in a process of their own. `prompt` holds the fields of a prompt this start
+/// accepts, written into the same change of the record.
 fn steps(
     cfg: &Config,
     manifest: &Path,
     path: &Path,
-    mut rec: Record,
     binds: bool,
     source: Option<&str>,
+    prompt: Option<BTreeMap<String, String>>,
 ) -> Result<Outcome> {
-    let Some(bound) = seat::bound_record(&cfg.workspace.path)? else {
-        // A session with no binding has no step.
-        rec.running = false;
-        rec.write(path)?;
-        return Ok(Outcome::Ok);
-    };
-    let seat = &bound.composed;
-    rec.reads.clone_from(&seat.reads);
-    rec.pushes.clone_from(&seat.pushes);
-    let mut ids = Vec::new();
-    for step in seat.plan.iter().filter(|s| selected(s, binds, source)) {
-        let held = step.waits_on_prompt && !rec.accepted;
-        rec.absorb(Step::of(
-            &step.id,
-            if held { Became::Waits } else { Became::Pending },
-        ));
-        if !held {
-            ids.push(step.id.clone());
+    let bound = seat::bound_record(&cfg.workspace.path)?;
+    let spawns = Record::update(path, |rec| {
+        if let Some(fields) = prompt {
+            rec.accepted = true;
+            rec.fields = fields;
         }
-    }
-    // The process of the steps is also owed where the seat needs repositories to be had: what no
-    // step names is cloned after the steps, and in a seat that asks a prompt for a field only once
-    // a prompt is accepted.
-    let owed = !seat.reads.is_empty() && (seat.prompt_fields.is_empty() || rec.accepted);
-    rec.running = !ids.is_empty() || owed;
-    rec.write(path)?;
-    if rec.running {
+        let Some(bound) = &bound else {
+            // A session with no binding has no step.
+            rec.running = rec.unfinished();
+            return None;
+        };
+        let seat = &bound.composed;
+        rec.reads.clone_from(&seat.reads);
+        rec.pushes.clone_from(&seat.pushes);
+        let mut ids = Vec::new();
+        for step in seat.plan.iter().filter(|s| selected(s, binds, source)) {
+            let held = step.waits_on_prompt && !rec.accepted;
+            rec.absorb(Step::of(
+                &step.id,
+                if held { Became::Waits } else { Became::Pending },
+            ));
+            if !held {
+                ids.push(step.id.clone());
+            }
+        }
+        // The process of the steps is also owed where the seat needs repositories to be had: what
+        // no step names is cloned after the steps, and in a seat that asks a prompt for a field
+        // only once a prompt is accepted.
+        let owed = !seat.reads.is_empty() && (seat.prompt_fields.is_empty() || rec.accepted);
+        let spawn = !ids.is_empty() || owed;
+        // The mark stays while a step of the record is pending or running, which another process
+        // of the steps may hold.
+        rec.running = spawn || rec.unfinished();
+        spawn.then_some(ids)
+    })?;
+    if let Some(ids) = spawns {
         spawn(manifest, &ids)?;
         println!("the steps of the start run: wait for them with `homma start wait`");
     }

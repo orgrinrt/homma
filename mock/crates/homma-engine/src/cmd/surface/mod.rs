@@ -29,6 +29,7 @@ mod write;
 
 pub use changes::changes;
 pub use check::check;
+pub(crate) use check::{Reported, checked};
 pub use put::put;
 pub(crate) use unlisted::note_host;
 pub use unlisted::unlisted;
@@ -55,11 +56,6 @@ impl Printer {
     /// Print `line`.
     pub fn line(&mut self, line: Shown) {
         self.lines.push(line);
-    }
-
-    /// The lines gathered so far, before they are printed.
-    pub(crate) fn lines(&self) -> &[Shown] {
-        &self.lines
     }
 
     /// Whether `line` is printed already.

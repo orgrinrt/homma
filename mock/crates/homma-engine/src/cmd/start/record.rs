@@ -77,6 +77,7 @@ impl Outcome {
 /// A step the start names: its outcome, the seconds it took and the lines it keeps, which for a
 /// step not run is the one line naming why.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Step {
     /// The step row's id.
     pub(crate) id:      String,
@@ -104,6 +105,7 @@ impl Step {
 
 /// A start stopped: the one line it says, and the step that made it where a step did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Stopped {
     /// The one line of the stop.
     pub(crate) line: String,
@@ -114,7 +116,7 @@ pub(crate) struct Stopped {
 
 /// The record of a start. Tables come last, as the format wants.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub(crate) struct Record {
     /// A start is at work: the first write of every start, cleared by whatever ends its work.
     pub(crate) running:     bool,
@@ -157,6 +159,7 @@ pub(crate) struct Record {
 
 /// A repository the start could not clone, and the line it printed for it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Uncloned {
     /// The repository row's id.
     pub(crate) id:   String,
@@ -191,27 +194,86 @@ pub(crate) fn filed_path(root: &Path) -> Result<PathBuf> {
     Ok(git::common_dir(root)?.join(FILED))
 }
 
+/// What the file of the record holds.
+pub(crate) enum Loaded {
+    /// There is no file: no start ran.
+    Missing,
+    /// There is a file that is not a record of the form the engine writes, and why.
+    Unreadable(String),
+    /// The record.
+    Record(Record),
+}
+
 impl Record {
-    /// The record at `path`, none where there is no file. A file that does not read is a record
-    /// that holds nothing, which the start about to write replaces.
-    pub(crate) fn read(path: &Path) -> Result<Option<Self>> {
+    /// The record the text `text` holds, or the one line saying why it is none: the engine always
+    /// writes the running mark, so a text without one is another form, and a key or an outcome word
+    /// the record does not have is another form too, never an empty record.
+    pub(super) fn parse(text: &str) -> Result<Self, String> {
+        let one_line = |e: toml::de::Error| e.message().replace('\n', " ");
+        let table: toml::Table = toml::from_str(text).map_err(one_line)?;
+        if !matches!(table.get("running"), Some(toml::Value::Boolean(_))) {
+            return Err("it holds no running mark".to_string());
+        }
+        table.try_into().map_err(one_line)
+    }
+
+    /// What the file at `path` holds.
+    pub(crate) fn load(path: &Path) -> Result<Loaded> {
         match std::fs::read_to_string(path) {
-            Ok(text) => Ok(Some(toml::from_str(&text).unwrap_or_default())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Ok(text) => {
+                Ok(match Self::parse(&text) {
+                    Ok(record) => Loaded::Record(record),
+                    Err(why) => Loaded::Unreadable(why),
+                })
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Loaded::Missing),
             Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
         }
     }
 
+    /// The record at `path`, none where there is no file, and an error where the file is no
+    /// record of the form the engine writes.
+    pub(crate) fn read(path: &Path) -> Result<Option<Self>> {
+        match Self::load(path)? {
+            Loaded::Missing => Ok(None),
+            Loaded::Record(record) => Ok(Some(record)),
+            Loaded::Unreadable(why) => anyhow::bail!("{}", Self::refusal(path, &why)),
+        }
+    }
+
+    /// The line saying the record at `path` does not read, and why.
+    fn refusal(path: &Path, why: &str) -> String {
+        format!("the start record {} does not read: {why}", path.display())
+    }
+
     /// The record as it now stands with `change` made to it, written back at once: it is read
-    /// again where the change is made, so what the process of the steps and a prompt each write
-    /// meets as late as it can.
+    /// again where the change is made, under the lock, so what the verbs that write it each
+    /// change meets as late as it can. A record that does not read is refused.
     pub(crate) fn update<T>(path: &Path, change: impl FnOnce(&mut Self) -> T) -> Result<T> {
+        Self::changed(path, false, change)
+    }
+
+    /// [`Self::update`] where a record that does not read is replaced by an empty one, which only
+    /// the first write of a start and the end of a start that failed make.
+    pub(crate) fn update_replacing<T>(
+        path: &Path,
+        change: impl FnOnce(&mut Self) -> T,
+    ) -> Result<T> {
+        Self::changed(path, true, change)
+    }
+
+    fn changed<T>(path: &Path, replace: bool, change: impl FnOnce(&mut Self) -> T) -> Result<T> {
         let dir = path.parent().context("the record has a directory")?;
         std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
-        // Held while the record is read, changed and written, so what the process of the steps and
-        // a prompt each write is never lost to the other.
+        // Held while the record is read, changed and written, so what each writer changes is kept
+        // beside what another wrote.
         let _held = Lock::take(path.with_extension("toml.lock"), LOCK_WAIT, WRITER)?;
-        let mut rec = Self::read(path)?.unwrap_or_default();
+        let mut rec = match Self::load(path)? {
+            Loaded::Missing => Self::default(),
+            Loaded::Record(record) => record,
+            Loaded::Unreadable(_) if replace => Self::default(),
+            Loaded::Unreadable(why) => anyhow::bail!("{}", Self::refusal(path, &why)),
+        };
         let out = change(&mut rec);
         rec.write(path)?;
         Ok(out)
@@ -246,6 +308,22 @@ impl Record {
     /// Whether a step lies in the second part and no prompt has started it.
     pub(crate) fn waits(&self) -> bool {
         self.steps.iter().any(|s| s.outcome == Outcome::Waits)
+    }
+
+    /// Whether a step is pending or running in the record, which a process of the steps owes an end.
+    pub(crate) fn unfinished(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|s| matches!(s.outcome, Outcome::Pending | Outcome::Running))
+    }
+
+    /// The end of a process of the steps: the second part released where a prompt accepted one,
+    /// and the running mark kept while a step is pending or running, since another process of the
+    /// steps may hold it.
+    pub(crate) fn end_of_steps(&mut self) -> Vec<String> {
+        let next = self.release();
+        self.running = !next.is_empty() || self.unfinished();
+        next
     }
 
     /// The outcome of the step `id`, none where the record does not name it.

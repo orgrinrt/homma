@@ -140,11 +140,7 @@ pub fn run(cfg: &Config, manifest: &Path, ids: &[String]) -> Result<Outcome> {
             finish(&path, &mut needs, &named, stopped)?;
         }
         // Where none was released meanwhile, the record says the steps no longer run.
-        ids = Record::update(&path, |rec| {
-            let next = rec.release();
-            rec.running = !next.is_empty();
-            next
-        })?;
+        ids = Record::update(&path, Record::end_of_steps)?;
         if ids.is_empty() {
             return Ok(Outcome::Ok);
         }

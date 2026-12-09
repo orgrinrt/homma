@@ -8,7 +8,7 @@
 use anyhow::{Context, Result};
 use homma_core::Config;
 
-use super::record;
+use super::record::{self, Record};
 use crate::cmd::Outcome;
 
 /// The record printed whole, or one line and exit 1 where no start ran.
@@ -19,6 +19,10 @@ pub fn show(cfg: &Config) -> Result<Outcome> {
     let path = record::path(&cfg.workspace.path)?;
     match std::fs::read_to_string(&path) {
         Ok(text) => {
+            if let Err(why) = Record::parse(&text) {
+                println!("the start record does not read ({why}), so run `homma start` again");
+                return Ok(Outcome::Exit(1));
+            }
             print!("{text}");
             Ok(Outcome::Ok)
         },

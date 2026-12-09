@@ -39,17 +39,55 @@ use super::write::{Given, home_moved, path, writer};
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, seat};
 
+/// A miss the check reports and hands on: a key set by hand whose row says `miss = report`, by the
+/// levels of its key joined by a dot, which is its stable id, with the line the check printed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Reported {
+    /// The stable id of the miss.
+    pub(crate) id:   String,
+    /// The line as printed.
+    pub(crate) line: Shown,
+}
+
+/// What a check hands back beside the lines it printed: how it ended, and the misses it found by
+/// their kind, so no caller tells a miss from a word or a prefix of a printed line.
+pub(crate) struct Checked {
+    /// Exit 0, or 1 where the rows or lists of the seat did not read, or 2 where a stopping miss
+    /// was found.
+    pub(crate) outcome:  Outcome,
+    /// The misses of `miss = report`, each key once.
+    pub(crate) reported: Vec<Reported>,
+    /// The lines of the misses of `miss = stop`, in the rows' order.
+    pub(crate) stopping: Vec<Shown>,
+}
+
+impl Checked {
+    /// A check that found nothing to hand on, ended with `outcome`.
+    const fn ended(outcome: Outcome) -> Self {
+        Self {
+            outcome,
+            reported: Vec::new(),
+            stopping: Vec::new(),
+        }
+    }
+}
+
 /// `homma surface check`.
 pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome> {
+    Ok(checked(cfg, manifest, out)?.outcome)
+}
+
+/// `homma surface check`, with the misses it found handed back by their kind.
+pub(crate) fn checked(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Checked> {
     if let Some(record) = seat::bound_record(&cfg.workspace.path)? {
         return bound(cfg, manifest, record, out);
     }
     let Some(rows) = rows(cfg, manifest, out)? else {
-        return Ok(Outcome::Exit(1));
+        return Ok(Checked::ended(Outcome::Exit(1)));
     };
     shared(cfg, &rows, out)?;
     not_checked(&rows, out);
-    Ok(if misses(&rows, None, out) { Outcome::Exit(2) } else { Outcome::Ok })
+    Ok(misses(&rows, None, out))
 }
 
 /// The check of the seat `record` binds, from the key rows and the hook rows
@@ -63,12 +101,12 @@ fn bound(
     manifest: &Path,
     record: seat::Recorded,
     out: &mut Printer,
-) -> Result<Outcome> {
+) -> Result<Checked> {
     if home_moved(cfg)? {
         out.line(Shown::line().said(Said::HOME_IS_ANOTHER_SEAT_S));
     }
     let Some(given) = Given::read(cfg, manifest, record, out)? else {
-        return Ok(Outcome::Exit(1));
+        return Ok(Checked::ended(Outcome::Exit(1)));
     };
     let writer = writer(cfg)?;
     let guarded = guard(cfg);
@@ -131,11 +169,7 @@ fn bound(
     shared(cfg, &given.rows, out)?;
     not_checked(&given.rows, out);
     let user = writer.held(Reachable::UserSettings)?;
-    Ok(if misses(&given.rows, Some(&user), out) {
-        Outcome::Exit(2)
-    } else {
-        Outcome::Ok
-    })
+    Ok(misses(&given.rows, Some(&user), out))
 }
 
 /// `line` with the value `v` after it where it is a number or a flag.
@@ -228,9 +262,10 @@ fn same_set(a: &Value, b: &Value) -> bool {
 /// Each miss once, a line each: a variable of `env_dialog` the session's
 /// environment lacks, a secret by its name alone, and, for a bound seat, a
 /// produced row whose value no `put` wrote to the user settings `user`.
-/// Whether a miss of `miss = stop` was among them.
-fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> bool {
-    let mut stops = false;
+/// Handed back with the misses of `miss = report` and those of `miss = stop` by their kind, and
+/// the exit 2 where a stopping miss was among them.
+fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> Checked {
+    let mut found = Checked::ended(Outcome::Ok);
     for row in rows.keys().values() {
         let produced = row.value() == Some(&SurfaceValue::Produced);
         let missing = match user {
@@ -259,26 +294,32 @@ fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> 
         }
         match row.miss() {
             Some(Miss::Stop(place)) => {
-                stops = true;
-                out.line(
-                    Shown::line()
-                        .said(Said::SET)
-                        .levels(row.key())
-                        .said(Said::IN)
-                        .key_place(KeyPlace::ByHand(place)),
-                );
+                let line = Shown::line()
+                    .said(Said::SET)
+                    .levels(row.key())
+                    .said(Said::IN)
+                    .key_place(KeyPlace::ByHand(place));
+                found.outcome = Outcome::Exit(2);
+                found.stopping.push(line.clone());
+                out.line(line);
             },
-            _ => {
-                out.line(
-                    Shown::line()
-                        .levels(row.key())
-                        .key_place(KeyPlace::ByHand(ByHand::EnvDialog))
-                        .word(Word::Missing),
-                );
+            other => {
+                let line = Shown::line()
+                    .levels(row.key())
+                    .key_place(KeyPlace::ByHand(ByHand::EnvDialog))
+                    .word(Word::Missing);
+                let id = row.key().as_slice().join(".");
+                if other == Some(Miss::Report) && !found.reported.iter().any(|r| r.id == id) {
+                    found.reported.push(Reported {
+                        id,
+                        line: line.clone(),
+                    });
+                }
+                out.line(line);
             },
         }
     }
-    stops
+    found
 }
 
 /// Once each place of the rows that no session can read, as not checked.

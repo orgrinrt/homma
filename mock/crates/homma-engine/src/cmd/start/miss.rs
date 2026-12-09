@@ -10,44 +10,9 @@
 use anyhow::Result;
 use homma_api::StartConfig;
 use homma_core::Config;
-use homma_org::surface_keys::Shown;
 
 use super::{program, record};
-
-/// A miss the check reported, by the key it names.
-pub(crate) struct Miss {
-    /// The key's levels joined by a dot, the stable id of the miss.
-    pub(crate) id:   String,
-    /// The line as printed.
-    pub(crate) line: String,
-}
-
-/// Each line of `lines` that reports a key missing, by its key, once each.
-pub(crate) fn reported(lines: &[Shown]) -> Vec<Miss> {
-    let mut found: Vec<Miss> = Vec::new();
-    for line in lines {
-        let Ok(serde_json::Value::Array(parts)) = serde_json::to_value(line) else {
-            continue;
-        };
-        let part = |name: &str| parts.iter().find_map(|p| p.get(name));
-        let missing = part("word").and_then(|w| w.as_str()) == Some("missing");
-        let levels = part("levels").and_then(|l| l.as_array()).map(|l| {
-            l.iter()
-                .filter_map(|v| v.as_str())
-                .collect::<Vec<_>>()
-                .join(".")
-        });
-        if let (true, Some(id)) = (missing, levels) {
-            if !found.iter().any(|m| m.id == id) {
-                found.push(Miss {
-                    id,
-                    line: line.to_string(),
-                });
-            }
-        }
-    }
-    found
-}
+use crate::cmd::surface::Reported;
 
 /// The first line of what the program `[start] host_version` names prints, none where the key is
 /// unset, the program does not run, fails, or prints nothing.
@@ -69,7 +34,11 @@ pub(crate) fn host_version(cfg: &Config) -> Option<String> {
 /// line as arguments, and its id kept in the file beside the record where the program succeeded.
 /// Where the key is unset nothing is handed anywhere. Returns the lines to print, one for each
 /// program that did not run or failed.
-pub(crate) fn hand_on(cfg: &Config, start: &StartConfig, misses: &[Miss]) -> Result<Vec<String>> {
+pub(crate) fn hand_on(
+    cfg: &Config,
+    start: &StartConfig,
+    misses: &[Reported],
+) -> Result<Vec<String>> {
     let Some(argv) = &start.file else {
         return Ok(Vec::new());
     };
@@ -80,7 +49,7 @@ pub(crate) fn hand_on(cfg: &Config, start: &StartConfig, misses: &[Miss]) -> Res
     for miss in misses.iter().filter(|m| !done.contains(&m.id)) {
         let handed = program::command(root, argv).and_then(|mut c| {
             c.arg(&miss.id)
-                .arg(&miss.line)
+                .arg(miss.line.to_string())
                 .status()
                 .ok()
                 .filter(|s| s.success())

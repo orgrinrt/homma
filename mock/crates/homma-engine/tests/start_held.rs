@@ -169,6 +169,75 @@ fn held_reads_nothing_but_the_record() {
     ]);
 }
 
+/// A passed start of one step whose record is then rewritten by `change`, the record's text going
+/// in and the text it is left holding coming out.
+fn rewritten(change: impl FnOnce(String) -> String) -> tempfile::TempDir {
+    let d = with_own(&[marks("a", "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    passes(d.path(), "before the record is rewritten");
+    let path = record_path(d.path());
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, change(text)).unwrap();
+    d
+}
+
+#[test]
+fn a_record_of_another_form_holds_the_calls_and_says_it_does_not_read() {
+    let d = rewritten(|_| "an earlier = \"form\"\n".to_string());
+    holds(d.path(), "a record of another form", &["does not read"]);
+}
+
+#[test]
+fn an_empty_record_holds_the_calls_and_says_it_does_not_read() {
+    let d = rewritten(|_| String::new());
+    holds(d.path(), "an empty record", &["does not read"]);
+}
+
+#[test]
+fn a_record_with_an_outcome_word_it_does_not_know_holds_the_calls() {
+    let d = rewritten(|text| {
+        assert!(text.contains("outcome = \"passed\""), "{text}");
+        text.replace("outcome = \"passed\"", "outcome = \"done\"")
+    });
+    holds(d.path(), "an unknown outcome word", &["does not read"]);
+}
+
+#[test]
+fn a_record_broken_by_a_hand_edit_holds_the_calls() {
+    let d = rewritten(|text| format!("{}\nrunning = tru", &text[.. text.len() / 2]));
+    holds(d.path(), "a hand edit", &["does not read"]);
+}
+
+#[test]
+fn wait_and_show_say_a_record_that_does_not_read_and_exit_by_their_own_codes() {
+    let d = rewritten(|_| "an earlier = \"form\"\n".to_string());
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
+    assert!(text(&waited).contains("does not read"), "{}", said(&waited));
+    let shown = support::steps::show(d.path());
+    assert_eq!(shown.status.code(), Some(1), "{}", said(&shown));
+    assert!(text(&shown).contains("does not read"), "{}", said(&shown));
+}
+
+#[test]
+fn a_start_that_fails_after_its_first_write_leaves_a_stop_in_the_record_and_the_calls_held() {
+    let d = with_own(&[marks("a", "")]);
+    // The host's user settings are no JSON, so the surface cannot be written.
+    put(d.path(), "host-config/settings.json", "{ this is not json");
+    let out = at(d.path(), "startup");
+    assert_ne!(
+        out.status.code(),
+        Some(0),
+        "the start fails: {}",
+        said(&out)
+    );
+    holds(d.path(), "a start that failed", &["stopped"]);
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
+    assert!(ran(d.path()).is_empty(), "no step ran");
+}
+
 #[test]
 fn the_start_that_is_given_a_table_with_no_steps_passes() {
     let d = support::start::content(TABLE, "");

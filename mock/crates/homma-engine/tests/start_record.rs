@@ -239,3 +239,112 @@ fn a_session_with_no_binding_gets_the_surface_verbs_as_for_one() {
     assert_eq!(record.get("refused"), None, "nothing is refused: {record}");
     assert_eq!(record.get("stopped"), None, "{record}");
 }
+
+/// The lock of the record held, as another writer of the record holds it.
+fn hold(root: &Path) -> std::fs::File {
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(root.join(".git/homma/start.toml.lock"))
+        .unwrap();
+    file.lock().unwrap();
+    file
+}
+
+/// How long a writer is given to show that it waits for the lock.
+const WAITS: std::time::Duration = std::time::Duration::from_millis(600);
+
+#[test]
+fn a_start_waits_for_the_lock_of_the_record_and_keeps_what_another_writer_wrote() {
+    let d = content(TABLE, "");
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    let lock = hold(d.path());
+    let root = d.path().to_path_buf();
+    let later = std::thread::spawn(move || at(&root, "resume"));
+    std::thread::sleep(WAITS);
+    assert!(
+        !later.is_finished(),
+        "a start that keeps the binding waits for the lock of the record"
+    );
+    // Another writer changes the record while it holds the lock.
+    edit_record(d.path(), |table| {
+        table.insert(
+            "closing".to_string(),
+            toml::Value::Array(vec![toml::Value::String(
+                "a line another writer wrote".to_string(),
+            )]),
+        );
+    });
+    drop(lock);
+    let out = later.join().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let r = record(d.path()).unwrap();
+    assert_eq!(
+        r.get("closing").and_then(|c| c.as_array()).map(Vec::len),
+        Some(1),
+        "the other writer's change is kept: {r}"
+    );
+    assert_eq!(sources(d.path()), ["startup", "resume"]);
+}
+
+#[test]
+fn the_bind_of_a_prompt_waits_for_the_lock_of_the_record_and_keeps_the_sources_it_holds() {
+    let d = content(support::start::PROMPT_TABLE, "");
+    without_a_role(d.path());
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert!(!bound(d.path()));
+    let lock = hold(d.path());
+    let root = d.path().to_path_buf();
+    let later = std::thread::spawn(move || prompt(&root, "role: builder"));
+    std::thread::sleep(WAITS);
+    assert!(
+        !later.is_finished(),
+        "a prompt that binds waits for the lock of the record"
+    );
+    // Another writer adds a source of a start to the record while it holds the lock.
+    edit_record(d.path(), |table| {
+        table.insert(
+            "sources".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::String("startup".to_string()),
+                toml::Value::String("resume".to_string()),
+            ]),
+        );
+    });
+    drop(lock);
+    let out = later.join().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(sources(d.path()), ["startup", "resume"]);
+}
+
+#[test]
+fn a_surface_whose_rows_do_not_read_stops_the_start_at_exit_one_with_a_stop_in_the_record() {
+    let d = content(TABLE, "");
+    let overlay = d.path().join("registry/overlay.toml");
+    let mut rows = std::fs::read_to_string(&overlay).unwrap();
+    // A key under a guarded entry is refused by the surface, whatever the bind found.
+    rows.push_str(
+        "\n[[surface_key]]\nid = \"guarded\"\nkey = [\"permissions\", \"allow\"]\nform = \"setting\"\ntext = \
+         \"x\"\n",
+    );
+    std::fs::write(&overlay, rows).unwrap();
+    support::seats::run_git(d.path(), &["commit", "-qam", "a key under a guarded entry"]);
+    let out = at(d.path(), "startup");
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    let r = record(d.path()).unwrap();
+    let line = r
+        .get("stopped")
+        .and_then(|s| s.get("line"))
+        .and_then(|l| l.as_str())
+        .unwrap_or_else(|| panic!("the record says the start stopped: {r}"));
+    assert!(line.contains("did not read"), "{line}");
+    assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
+    let held = support::steps::held(d.path());
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+    assert!(
+        text(&held).contains("did not read"),
+        "the line says which: {}",
+        said(&held)
+    );
+}

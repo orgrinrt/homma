@@ -121,7 +121,7 @@ pub fn prompt(cfg: &Config, manifest: &Path, ws: &Workspace, as_text: bool) -> R
                 owes_clone,
             )
         },
-        None => unbound_session(cfg, manifest, ws, &path, rec, &text),
+        None => unbound_session(cfg, manifest, ws, &path, &text),
     }
 }
 
@@ -173,7 +173,6 @@ fn unbound_session(
     manifest: &Path,
     ws: &Workspace,
     path: &Path,
-    old: Record,
     text: &str,
 ) -> Result<Outcome> {
     let refuse_bind = || -> Result<Outcome> {
@@ -243,19 +242,18 @@ fn unbound_session(
     {
         println!("{}", not_taken(named, &role));
     }
-    // A bind at a prompt is a start's bind: the record begins afresh, keeping its sources.
-    let rec = Record {
-        running: true,
-        sources: old.sources,
-        ..Record::default()
-    };
-    rec.write(path)?;
-    let mut rec = match checked_surface(cfg, manifest, path, rec)? {
-        Ok(rec) => rec,
-        Err(stopped) => return Ok(stopped),
-    };
-    rec.accepted = true;
-    rec.fields = found;
-    let source = rec.sources.first().cloned();
-    steps(cfg, manifest, path, rec, true, source.as_deref())
+    // A bind at a prompt is a start's bind: the record, as it stands under the lock, begins
+    // afresh, keeping its sources.
+    let source = Record::update(path, |rec| {
+        *rec = Record {
+            running: true,
+            sources: std::mem::take(&mut rec.sources),
+            ..Record::default()
+        };
+        rec.sources.first().cloned()
+    })?;
+    if let Err(stopped) = checked_surface(cfg, manifest, path)? {
+        return Ok(stopped);
+    }
+    steps(cfg, manifest, path, true, source.as_deref(), Some(found))
 }

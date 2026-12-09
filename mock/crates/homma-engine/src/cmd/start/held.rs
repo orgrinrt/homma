@@ -10,7 +10,7 @@
 use anyhow::Result;
 use homma_core::Config;
 
-use super::record::{self, Outcome as Step, Record, State};
+use super::record::{self, Loaded, Outcome as Step, Record, State};
 use crate::cmd::Outcome;
 
 /// What a record that holds the calls says, one line, or none where they pass.
@@ -64,14 +64,25 @@ pub(crate) fn line(record: Option<&Record>) -> Option<String> {
     }
 }
 
+/// The line of a record that does not read, which holds the calls as a missing one does.
+pub(crate) fn unreadable(why: &str) -> String {
+    format!(
+        "the calls are held: the start record does not read ({why}), so run `homma start` again"
+    )
+}
+
 /// `homma start held`.
 ///
 /// # Errors
 /// The record cannot be read.
 pub fn held(cfg: &Config) -> Result<Outcome> {
     let path = record::path(&cfg.workspace.path)?;
-    let record = Record::read(&path)?;
-    Ok(match line(record.as_ref()) {
+    let line = match Record::load(&path)? {
+        Loaded::Missing => line(None),
+        Loaded::Unreadable(why) => Some(unreadable(&why)),
+        Loaded::Record(record) => line(Some(&record)),
+    };
+    Ok(match line {
         None => Outcome::Ok,
         Some(line) => {
             println!("{line}");
