@@ -23,6 +23,7 @@ use super::record::Held;
 use super::registrations::WrapperSet;
 use super::route::{List, Permission, Side, UserHook};
 use super::{Guarded, Laid, Layout, ListShape, PERMISSIONS, Put, Said, Shown, Writable, WrittenBy};
+use crate::seats::{ComposedList, Items};
 
 /// A guarded list's key as the binding record holds it, past the guard: the
 /// path in the user settings its items are set at. It is no key's levels, and
@@ -55,6 +56,29 @@ pub struct RecordedList {
 pub struct RecordedCalls {
     allowed: BTreeMap<String, Vec<String>>,
     denied:  BTreeMap<String, Vec<String>>,
+}
+
+impl RecordedList {
+    /// The guarded key of a composed seat in the form the binding record holds it, so a seat that
+    /// is not bound is given through the same guard and the same layout as the bound one.
+    pub fn of(list: &ComposedList) -> Self {
+        Self {
+            key:     list.key.clone(),
+            shape:   list.shape,
+            allowed: list.allowed.clone(),
+            denied:  list.denied.clone(),
+        }
+    }
+}
+
+impl RecordedCalls {
+    /// The calls of a composed seat in the form the binding record holds them.
+    pub fn of(calls: &Items<String>) -> Self {
+        Self {
+            allowed: calls.allowed.clone(),
+            denied:  calls.denied.clone(),
+        }
+    }
 }
 
 /// One side of the permission lines the guard passed, with its lines as a

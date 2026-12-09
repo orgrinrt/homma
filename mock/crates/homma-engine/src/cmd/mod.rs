@@ -24,7 +24,9 @@ use crate::cli::{
     ForgeOp,
     IdentityOp,
     LeaseOp,
+    LineFormat,
     OrgOp,
+    OutputFormat,
     RepoOp,
     RulesOp,
     SeatOp,
@@ -631,6 +633,18 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 } => {
                     let ws = org::load(&manifest)?;
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
+                },
+                SeatOp::Given {
+                    id,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    let mut out = surface::Printer::new(match cli.output {
+                        OutputFormat::Human => LineFormat::Text,
+                        OutputFormat::Json => LineFormat::Json,
+                    });
+                    let outcome = seat::given(&cfg, &manifest, &ws, id.as_deref(), &mut out);
+                    out.print()?;
+                    outcome
                 },
             }
         },

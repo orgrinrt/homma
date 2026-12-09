@@ -23,15 +23,17 @@ use crate::cmd::Outcome;
 mod bind;
 mod bound;
 mod compose;
+mod given;
 mod lines;
 mod record;
 mod source;
 
 pub use bind::bind;
 pub use bound::may_dispatch;
-pub(crate) use bound::{OTHERWISE, bound_record, otherwise};
+pub(crate) use bound::{OTHERWISE, bound_record, otherwise, rows_now};
 pub use compose::check;
 pub(crate) use compose::{Composing, composed, composing, of_role, role_ids};
+pub use given::given;
 pub(crate) use record::{Recorded, RecordedRepository, RecordedStep};
 pub(crate) use source::{content, source};
 

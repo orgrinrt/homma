@@ -191,6 +191,15 @@ impl Recorded {
             .collect()
     }
 
+    /// The classes that gave each surface value, by the id of the key row.
+    pub(crate) fn from(&self) -> BTreeMap<String, Vec<String>> {
+        self.composed
+            .values
+            .iter()
+            .map(|(k, v)| (k.clone(), v.from.clone()))
+            .collect()
+    }
+
     /// The hook rows of the user place the bind read, each its event and its
     /// row, read again as a row is, or the first that does not read.
     pub(crate) fn user_hooks(&self) -> Result<Vec<(String, AgentHook)>> {

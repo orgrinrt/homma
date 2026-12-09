@@ -26,7 +26,7 @@ mod shown;
 mod value;
 mod vendor;
 
-pub use committed::{Blessing, ListLine, UserRegistration, surface_of};
+pub use committed::{Blessing, HookEvent, ListLine, UserRegistration, surface_of};
 pub use compare::{Difference, How, Kinds, Step, compare};
 pub use denial_form::DenialRowForm;
 pub use denied_text::{AllowedForm, DenialReason};

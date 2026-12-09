@@ -21,7 +21,7 @@ mod said_seat;
 use homma_api::surface_keys::{Form, KeyPlace};
 use serde::Serialize;
 
-use super::committed::{Blessing, ListLine, UserRegistration};
+use super::committed::{Blessing, HookEvent, ListLine, UserRegistration};
 use super::denied_text::{AllowedForm, DenialReason};
 use super::names::{KeyLevels, RowId, RowPlace};
 use super::value::SurfaceValue;
@@ -46,6 +46,8 @@ pub enum Word {
     Missing,
     /// A key homma set that no row gives any more.
     Stale,
+    /// A key a settings file holds that the seat is not given.
+    Extra,
 }
 
 impl Word {
@@ -60,6 +62,7 @@ impl Word {
             Word::Differs => "differs",
             Word::Missing => "missing",
             Word::Stale => "stale",
+            Word::Extra => "extra",
         }
     }
 }
@@ -267,6 +270,8 @@ enum Part {
     Line(ListLine),
     /// A user hook registration, which `changes` alone prints.
     Registration(UserRegistration),
+    /// The event of a hook registration, which `seat given` prints beside a count.
+    Event(HookEvent),
     /// The words of the blessing, which `changes` alone prints.
     Blessing(Blessing),
     /// Why a call is denied, which `homma seat denied` alone prints.
@@ -386,6 +391,12 @@ impl Shown {
         self.with(Part::Registration(registration.clone()))
     }
 
+    /// The line with the event of a hook registration after what it holds.
+    #[must_use]
+    pub fn event(self, event: &HookEvent) -> Self {
+        self.with(Part::Event(event.clone()))
+    }
+
     /// The line with the words of the blessing, one printed line a line of
     /// the words. `changes` alone takes them.
     #[must_use]
@@ -452,6 +463,7 @@ impl fmt::Display for Shown {
                     write!(f, "{} {side} {}", l.key().join("."), l.item())?;
                 },
                 Part::Registration(r) => registered(f, r)?,
+                Part::Event(e) => f.write_str(e.as_str())?,
                 Part::Blessing(b) => f.write_str(&b.lines().collect::<Vec<_>>().join("\n"))?,
                 Part::Reason(r) => f.write_str(r.as_str())?,
                 Part::Allowed(a) => f.write_str(a.as_str())?,

@@ -29,12 +29,12 @@ mod write;
 
 pub use changes::changes;
 pub use check::check;
-pub(crate) use check::{Reported, checked};
+pub(crate) use check::{Reported, checked, entry_of};
 pub use put::put;
 pub(crate) use unlisted::note_host;
 pub use unlisted::unlisted;
 pub use write::write;
-pub(crate) use write::{home_moved, register};
+pub(crate) use write::{Given, home_moved, register};
 
 /// What a verb prints, gathered and printed once in the format asked for.
 pub struct Printer {
@@ -64,7 +64,7 @@ impl Printer {
     }
 
     /// Print the refusal `line`, a sentence naming a file by its path and holding none of its text.
-    fn refusal(&mut self, line: &str) {
+    pub(crate) fn refusal(&mut self, line: &str) {
         self.refused.push(line.to_string());
     }
 

@@ -139,6 +139,38 @@ pub fn surface_of(manifest: &ContainedPath) -> Result<(BTreeMap<String, String>,
     Ok((surface.lists, guarded))
 }
 
+/// The event a registration of the user settings is on and nothing else of it: what a line that
+/// counts the registrations of an event carries, so no matcher and no command reaches it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct HookEvent(String);
+
+impl HookEvent {
+    /// The event `registration` is on.
+    pub fn of(registration: &Registration) -> Self {
+        Self(registration.event().to_string())
+    }
+
+    /// Each event the registrations `hooks` are on, in the order the events first appear, with
+    /// how many registrations are on it.
+    pub fn counted(hooks: &[super::Writable<super::route::UserHook>]) -> Vec<(Self, usize)> {
+        let mut counted: Vec<(Self, usize)> = Vec::new();
+        for hook in hooks {
+            let event = Self::of(hook.registered().registration());
+            match counted.iter_mut().find(|(e, _)| *e == event) {
+                Some((_, n)) => *n += 1,
+                None => counted.push((event, 1)),
+            }
+        }
+        counted
+    }
+
+    /// The event as printed.
+    pub(super) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// A registration of the user settings a hook row of the user place gives,
 /// as `changes` lists it: its event, matcher and command, and the host's
 /// handler fields the row carries onto it, each by its name and its value as

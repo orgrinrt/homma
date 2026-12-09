@@ -903,6 +903,14 @@ pub enum SeatOp {
         /// The class to dispatch.
         class: String,
     },
+
+    /// Print what a seat is given, through the printer: the bound seat from the binding record, or
+    /// the seat or role named, composed from the checked-out head with nothing written. `--output
+    /// json` prints the same lines as one array.
+    Given {
+        /// A seat's or a role's id; none means the bound seat.
+        id: Option<String>,
+    },
 }
 
 /// `surface` subcommands.

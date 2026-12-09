@@ -215,7 +215,7 @@ fn shown(line: Shown, v: &SurfaceValue) -> Shown {
 
 /// The guarded entry `path` lies under: a key of a guarded list, or the
 /// hooks.
-fn entry_of<'g>(guarded: &'g Guarded, path: &[String]) -> Option<&'g GuardEntry> {
+pub(crate) fn entry_of<'g>(guarded: &'g Guarded, path: &[String]) -> Option<&'g GuardEntry> {
     guarded
         .entries()
         .iter()

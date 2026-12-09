@@ -73,7 +73,7 @@ fn composes_as_recorded(
 }
 
 /// The rows as they now are, where they load.
-fn rows_now(cfg: &Config, manifest: &Path) -> Option<Rows> {
+pub(crate) fn rows_now(cfg: &Config, manifest: &Path) -> Option<Rows> {
     source(cfg, manifest)
         .ok()
         .and_then(|src| seats::load(&src.content).ok())

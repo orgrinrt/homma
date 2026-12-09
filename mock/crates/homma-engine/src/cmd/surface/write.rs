@@ -15,11 +15,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::AbsPath;
 use homma_api::surface_keys::{Form, PlaceWriter, Reachable, SharedSettings};
+use homma_api::{AbsPath, AgentHook};
 use homma_core::Config;
 use homma_core::release::git;
-use homma_org::seats::Rows;
+use homma_org::seats::{ComposedSeat, Rows, SeatOf};
 use homma_org::surface_keys::route::UserHook;
 use homma_org::surface_keys::{
     KeyRow,
@@ -27,8 +27,11 @@ use homma_org::surface_keys::{
     ListGiven,
     PermissionGiven,
     PlaceGiven,
+    RecordedCalls,
+    RecordedList,
     Said,
     Shown,
+    SurfaceValue,
     Wrappers,
     Writable,
     WrittenBy,
@@ -74,20 +77,30 @@ pub(super) fn path(row: &KeyRow) -> Option<Vec<String>> {
     }
 }
 
+/// What a seat gives of its values, its guarded lists and its calls, whether the binding record
+/// holds it or the head composes it.
+struct Seat {
+    values: BTreeMap<String, SurfaceValue>,
+    lists:  Vec<RecordedList>,
+    calls:  RecordedCalls,
+}
+
 /// What the bound seat gives the places the generator reaches, from the
 /// binding record alone: the key rows it holds, the record, the layout of
 /// those rows under the guard, and the registrations its hook rows give.
 pub(crate) struct Given {
-    pub(crate) rows:   Rows,
-    pub(crate) record: seat::Recorded,
-    pub(crate) laid:   Layout,
+    pub(crate) rows:  Rows,
+    /// What the home's record names of a write of this seat.
+    by:               WrittenBy,
+    /// The classes that gave each value, by the id of its key row.
+    pub(crate) from:  BTreeMap<String, Vec<String>>,
+    pub(crate) laid:  Layout,
     /// The guarded keys of the seat's lists, each passed by the guard again
     /// as the record was read.
-    lists:             Vec<ListGiven>,
+    lists:            Vec<ListGiven>,
     /// The two sides of the permission lines, passed by the guard as the record was read.
-    permissions:       Vec<PermissionGiven>,
-    pub(crate) hooks:  Vec<Writable<UserHook>>,
-    pub(crate) root:   PathBuf,
+    permissions:      Vec<PermissionGiven>,
+    pub(crate) hooks: Vec<Writable<UserHook>>,
 }
 
 impl Given {
@@ -106,11 +119,73 @@ impl Given {
         let rows = record.rows(cfg)?;
         let root = std::path::absolute(&cfg.workspace.path)?;
         let hooks = user_registrations(&record.user_hooks()?, &root);
+        let by = written_by(&record, root.display().to_string());
+        let from = record.from();
+        let seat = Seat {
+            values: record.values(),
+            lists:  record.lists().to_vec(),
+            calls:  record.calls().clone(),
+        };
+        Self::lay(cfg, rows, seat, hooks, by, from, out)
+    }
+
+    /// What the seat `composed` gives, composed from the checked-out head and read from no
+    /// record: the same guard and the same layout as the bound seat's, over the rows the seat
+    /// was composed from.
+    pub(crate) fn of_composed(
+        cfg: &Config,
+        rows: Rows,
+        composed: &ComposedSeat,
+        out: &mut Printer,
+    ) -> Result<Option<Self>> {
+        let root = std::path::absolute(&cfg.workspace.path)?;
+        let hooks: Vec<(String, AgentHook)> = cfg
+            .agent
+            .hooks
+            .iter()
+            .map(|(event, row)| (event.to_string(), row.clone()))
+            .collect();
+        let hooks = user_registrations(&hooks, &root);
+        let clone = root.display().to_string();
+        let by = match composed.of() {
+            SeatOf::Seat(id) => WrittenBy::new(clone, id.clone(), None),
+            SeatOf::Formed(role) => {
+                WrittenBy::new(clone, seat::FORMED.to_string(), Some(role.clone()))
+            },
+        };
+        let from = composed
+            .values()
+            .iter()
+            .map(|(k, v)| (k.clone(), v.from.clone()))
+            .collect();
+        let seat = Seat {
+            values: composed
+                .values()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.value.clone()))
+                .collect(),
+            lists:  composed.lists().iter().map(RecordedList::of).collect(),
+            calls:  RecordedCalls::of(composed.calls()),
+        };
+        Self::lay(cfg, rows, seat, hooks, by, from, out)
+    }
+
+    /// The layout of `rows` under the guard with what `seat` gives, or nothing where the guard
+    /// refused, each refusal printed.
+    fn lay(
+        cfg: &Config,
+        rows: Rows,
+        seat: Seat,
+        hooks: Vec<Writable<UserHook>>,
+        by: WrittenBy,
+        from: BTreeMap<String, Vec<String>>,
+        out: &mut Printer,
+    ) -> Result<Option<Self>> {
         // A produced value is kept as `put` wrote it: the layout lays its key
         // to be kept, and the place writer reads it under its lock, so no
         // value is read here, outside the lock.
         let guarded = guard(cfg);
-        let laid = match layout(&guarded, &rows, &record.values(), &BTreeMap::new()) {
+        let laid = match layout(&guarded, &rows, &seat.values, &BTreeMap::new()) {
             Ok(l) => l,
             Err(refused) => {
                 for line in refused {
@@ -119,14 +194,14 @@ impl Given {
                 return Ok(None);
             },
         };
-        let lists = match guarded.lists(record.lists()) {
+        let lists = match guarded.lists(&seat.lists) {
             Ok(l) => l,
             Err(refused) => {
                 out.line(refused);
                 return Ok(None);
             },
         };
-        let permissions = match guarded.permissions(record.lists(), record.calls()) {
+        let permissions = match guarded.permissions(&seat.lists, &seat.calls) {
             Ok(p) => p,
             Err(refused) => {
                 out.line(refused);
@@ -135,19 +210,19 @@ impl Given {
         };
         Ok(Some(Self {
             rows,
-            record,
+            by,
+            from,
             laid,
             lists,
             permissions,
             hooks,
-            root,
         }))
     }
 
     /// The whole set the seat gives `place`, the user settings' naming this
     /// clone and this seat in the home's record.
     pub(crate) fn owned(&self, place: Reachable) -> PlaceGiven {
-        let by = written_by(&self.record, self.root.display().to_string());
+        let by = self.by.clone();
         self.laid.given(
             place,
             self.lists.clone(),
