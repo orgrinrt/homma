@@ -163,6 +163,52 @@ File: `mock/crates/homma-org/src/seats/steps.rs`, `mock/crates/homma-org/src/sea
 
 ## Part 3: the engine's fixed part
 
+## CHANGE: a start's record FROM none TO one file under the common git directory that every verb of a start reads
+File: `mock/crates/homma-engine/src/cmd/start/record.rs` (new), `.../record_tests.rs` (new),
+`mock/crates/homma-engine/tests/start_record.rs`
+- Where it lies: `homma/start.toml` under the clone's common git directory, beside the binding record
+  `homma/seat.toml`, never tracked, written whole to a file beside it and renamed over it. The reported
+  misses a start has handed on lie in `homma/start-filed`, a line each id, kept across starts and never
+  reset, since the design gives them "a file of their own beside the start record".
+- What it holds, each field from a sentence of the design:
+  - `running`, a flag: the mark "saying it runs", the first write of a start, cleared by whatever ends the
+    start's work (a refusal, a stopping miss, a start with no step to run, or the process of the steps).
+  - `sources`, the words of the start that began the record and of each later start that kept the binding,
+    in order; a start by hand adds none. From "holds the source of the start" and "adds its own source".
+  - `refused`, none or one of `config`, `payload`, `bind`, the place a refusal was made at. From "every
+    refusal of a start, at the config, at the payload or at the bind, is written into the start record" and
+    "whether its bind was refused"; `held` needs the place to say what repairs it.
+  - `stopped`, none or a `line` and, where a step made it, its `step`. From "the record says the start
+    stopped at that step with its one line"; a stopping miss of the surface is a stop with no step, from "a
+    stopping miss stops the start with the check's exit 2 and its one line".
+  - `accepted` and the table `fields`, a prompt's accepted mark and its fields by name. From "whether a
+    prompt was accepted and its fields". Parts 3 and 4 only read them and clear them with the record.
+  - `reads` and `pushes`, the repository ids the seat reads and those it pushes to, as the composed seat
+    splits its needs. From "the repositories the seat reads and pushes to".
+  - `[[steps]]`, one entry a step the start names, in the plan's order, each with `id`, `outcome`, `seconds`
+    and `kept`. From "per step its id, its outcome, the seconds it took and its kept lines". The outcome is
+    one of `pending` (the process of the steps has not reached it), `running`, `passed`, `failed`,
+    `stopped` (it exited 2), `not-run` (named and not run, its one line in `kept`), `waits` (it lies in the
+    second part and no prompt is accepted). The words are the record's own, the design leaving them.
+- What a start writes and when: the running mark first, added to the record as it stands; then, once the
+  config and the payload are read, either the record begun afresh with the source, where the source binds or
+  there is none, or the source added to it, where it does not; then, from the bound seat, `reads`, `pushes`
+  and its steps in the plan's order, each `pending`, or `waits` in the second part. A refusal sets `refused`
+  and clears `running` before the exit. A start of a source that keeps the binding adds the source and the
+  steps it names that the record lacks, and sets a step it runs to the worse of what the record holds for it
+  and the new outcome, since it "clears nothing in it".
+- What survives a later start that keeps the binding: everything. `refused`, `stopped`, a failed step and
+  `accepted` with its fields stay until a start that binds begins the record afresh.
+- What each verb reads from it: `held` the record alone, as the design says. `wait` the record alone, by
+  polling it while `running`. `show` the record whole. The record's outcome is the worst of what it holds,
+  `refused` or `stopped`, then a failed or `not-run` step, then `running`, then `waits`, then passed; no
+  record is its own case, held at 2.
+- What parts 5 to 7 add, from the design and not built here: part 5 the accepted prompt's writes into
+  `accepted` and `fields`, the same fields with `refused = bind` for a bind refused at a prompt, and the mark
+  that a prompt let an unbound session through; part 6 nothing; part 7 the repositories a start could not
+  clone, as lines of the record the closing lines are held against. Each of them is a line of the part's
+  own changelist entry and a field here only when its part builds it.
+
 ## CHANGE: `homma start` FROM no verb TO the verb with its payload, source, bind, surface and record
 File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
 `mock/crates/homma-engine/src/cmd/start.rs` (new), `mock/crates/homma-engine/src/cmd/start/payload.rs`,
