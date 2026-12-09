@@ -228,19 +228,36 @@ File: `mock/crates/homma-engine/src/cmd/start/record.rs` (new), `.../record_test
   own writes: its running mark, its record begun afresh, its source added, its refusals, its stopping
   miss, its steps and the failure that ends it. None writes a copy it read earlier, so what each writes
   is kept beside what another wrote. Two starts on one clone while an earlier start's process of the
-  steps still runs are not held to one at a time, which the design owes: a start that binds begins the
-  record afresh and starts a process of its own, the earlier process goes on settling the steps it
-  was given into whatever the record then holds, and the record says the steps run until no step of it
-  is pending or running, so neither process ends the other's run in the record.
+  steps still runs are not held to one at a time, which the design owes and the tree does not give: a
+  start that binds begins the record afresh and starts a process of its own, and the step runs in both
+  processes. The record says the steps run while a step of it is pending or running, but the first
+  process to end can settle the step and clear the running mark while the other process still has the
+  step to run, so `wait` returns and `held` lets the calls pass in that window. The test that shows it,
+  `a_second_start_while_the_first_runs_runs_the_step_in_a_process_of_its_own_and_wait_may_return_first`,
+  holds what the tree does and not what the design owes; one at a time goes to a further round.
 - A record that does not read: a file that is not TOML, lacks the running mark the engine always
   writes, holds a key the record does not have or an outcome word it does not know is read as a record
   that does not read, never as an empty one. `held` holds the calls on it with one line saying so, `wait`
   prints that line and exits 2, `show` prints it and exits 1, and the process of the steps and a prompt
-  refuse to change it. A start replaces it with a record begun afresh, as it replaces a missing one.
+  refuse to change it. A start that binds replaces it with a record begun afresh, as it replaces a
+  missing one. A start that keeps the binding clears nothing in the binding's record, so it does not
+  begin one afresh: where its first write replaced a record that did not read, it records a stop with one
+  line saying the record did not read and that a start that binds begins it afresh, prints the line and
+  exits 2 with no step run, and the calls stay held until a start that binds.
+  `a_start_that_keeps_the_binding_over_a_record_that_does_not_read_leaves_a_stop_until_one_binds` holds it.
 - A start that fails after its first write, at the surface, at a program or at the process of the
   steps, writes the failure into the record as a stop with one line and no step, clears the running
   mark and then fails as it did, so `held` holds the calls and `wait` exits 2 where it would have
-  passed an empty record.
+  passed an empty record. Whatever can fail in a start comes after the first write, the check of the
+  manifest's catalogue among it: `start` takes the manifest's path and `work` loads it after the
+  record says the start runs, so a catalogue that does not hold leaves a stop and not the last start's
+  record (`a_start_whose_catalogue_does_not_hold_leaves_a_stop_and_does_not_leave_the_last_record_passing`).
+  Three things still come before the first write and cannot be said in the record: the config's own
+  load in `cmd/mod.rs`, which gives no workspace root to find the record by, the path of the common git
+  directory, and the first write itself, refused when its lock is not got in five seconds or when the
+  file cannot be written. A start that fails at one of them leaves the last record as it stands, and
+  `held` answers from it. A hold on a record whose lock is taken for longer than a start waits is a
+  further round's.
 
 ## CHANGE: `homma start` FROM no verb TO the verb with its payload, source, bind, surface and record
 File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
@@ -275,9 +292,15 @@ File: `mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/src/cmd/m
   type the check hands back, `Checked`, which holds its outcome, its reported misses by id and line
   and its stopping misses, and not from a word or a prefix of a printed line; the printed lines are
   what they were. The check's exit 2 is a stopping miss and stops the start with the first of its
-  lines. Its exit 1, and the same exit of the write before it, mean the rows or the lists of the
-  seat did not read at the surface, with the reason printed: the start stops there with that exit,
-  one line in the record saying the surface did not read, and no step runs.
+  lines. Its exit 1, and the same exit of the write before it, mean the rows or the lists did not read
+  at the surface, with the reason printed. The start goes on past it, its line printed and the steps
+  run, which is what it did before this round and what the design lets a session with no binding do:
+  the design says a start with no role goes on as a session with no binding, and that a row file
+  differing from the head stops no such start. The locked text gives a bound seat's start no exit for
+  a surface verb that does not read its rows, and it is not filled here: the start does what it did,
+  and where the design should place a stop or an exit for it is left to a further round
+  (`a_start_of_a_session_with_no_binding_goes_on_where_the_surface_rows_do_not_read` and
+  `a_start_of_a_bound_seat_goes_on_past_a_surface_whose_rows_do_not_read_and_says_its_line`).
 - The tests named by the design's bullets: the source from the payload, the start by hand, a source
   outside `binds`, `binds` unset, `when`, a payload that is no object or lacks the field, a source
   `sources` does not list, that key unset; a config layer that does not read, a refused payload and a
@@ -300,7 +323,16 @@ File: `mock/crates/homma-engine/src/cmd/start/plan.rs`, `.../run.rs`, `.../wait.
 - The binding record's typed read refuses a composed seat that holds a plan, reads, pushes or prompt
   fields, since part 2 composed them into the record and the read, which names every field, was left
   without them; `seat/record.rs` takes them with the plan's steps, and the runner reads the plan from
-  there. `a_seat_whose_classes_give_steps_binds_and_the_record_reads_back` holds it.
+  there. `a_seat_whose_classes_give_steps_binds_and_the_record_reads_back` holds it. The record's own
+  rule, that a record lacking a field is one an earlier build wrote and is refused, holds for these
+  fields too: the plan, the reads, the pushes, the prompt fields and the repository rows are written
+  always, empty or not, and read with no default, and none of the five is optional. A seat that
+  gives no start writes them empty (`a_seat_whose_classes_give_nothing_of_a_start_holds_none_of_it_and_the_record_says_so`),
+  and a record lacking any one is refused as one that does not read
+  (`a_record_lacking_a_field_of_the_composed_seat_is_refused_as_one_of_an_earlier_build`). The fields
+  that still read as none where the record lacks them are the identity and the agent, which are
+  absent in the record where the seat has none, and the values and the lists of the surface, which
+  the record omits where empty and which the surface's verbs read, not the start's.
 - The start record's `reads` and `pushes` are the composed seat's two lists as it gives them, the pushed
   repositories being in both. The record gains them and `[[steps]]` as the entry on the record states. The runner is
   the verb `homma start run <ids>` that the start calls in a process of its own, hidden from the help; it
@@ -316,7 +348,11 @@ File: `mock/crates/homma-engine/src/cmd/start/plan.rs`, `.../run.rs`, `.../wait.
   design's four exits leave uncovered, and it is not 0, which is the exit of a start whose every step
   passed alone. A process of the steps that died is left as it is: the record keeps saying the steps
   run, `wait` polls for ever and `held` holds, since nothing in the record bounds a process that was
-  never heard from again, and the design owes that.
+  never heard from again, and the design owes that. A step the process of the steps is given that
+  the binding record it reads does not plan, as when the seat was bound again between the start's
+  write of its steps and the process's read, is settled as not run with one line saying it is not in
+  the plan of the binding record, so the running mark clears and `wait` exits 1 and does not poll
+  without end (`a_step_the_binding_record_does_not_plan_is_settled_as_not_run_so_wait_returns`).
 - `plan [<seat or role>]` prints the order a seat's start runs where every step passes, one id a line,
   writing nothing; with no name it plans the bound seat. The record of a start names its steps in the
   plan's order.
@@ -359,7 +395,16 @@ File: `mock/crates/homma-engine/src/cmd/start/prompt.rs`, `.../field.rs`, `.../r
 - The option is `--role <role>`, spelled as `homma seat bind` spells it, on `homma start` and on
   `homma start prompt`, over the variable and the key and said where they differ, as the section on a
   session's role says; the start's bind and a prompt's bind are `seat bind`'s function called with it,
-  and a prompt is read for a role only where the option, the variable and the key name none.
+  and a prompt is read for a role only where the option, the variable and the key name none. The line
+  that says where they differ is `seat bind`'s own and is printed where the variable and the key both
+  name a role and the two differ, naming the option taken over both where one is given; the
+  combination tests assert it in each combination, at a start and at a prompt that finds no start's
+  binding (`the_option_the_variable_and_the_key_name_the_role_of_a_start_in_that_order` and
+  `the_option_of_a_prompt_alone_is_over_the_variable_and_the_key_and_said_where_they_differ`), the second
+  killing the mutant that takes the variable over the option in the start's own naming of the role.
+  Where the option differs from a variable and a key that agree, or from a variable alone, no line is
+  said: the locked sentence reads wider ("each over the one after it and said where they differ"), and
+  the width is left to a further round, not built.
 - A prompt that binds an unbound session and is then refused on a stopping miss of the surface keeps
   its binding and, where the role came from the prompt, its key. The locked line that a refused prompt
   leaves the next to be read the same way is not built for it: the next prompt finds the session bound
@@ -464,6 +509,24 @@ File: `mock/crates/homma-engine/tests/start_untouched.rs` (new)
 - The surface's list comparison of `unlisted`, keys against the vendor's list, is not run by a start,
   since the design names no file or key for that list; only the host version's half is. A process of
   the steps that died is left as it is, as the entry on `wait` says.
+
+## Not built, left to a further round
+
+- The stop's place among the exits where the design is silent. A start's exit 1 is given to its
+  refusals and exit 2 to a stopping miss; the design gives a start no exit for a surface verb that does
+  not read its rows, for a start that keeps the binding over a record that did not read (built here as a
+  stop with exit 2, the exit of a stopping miss), or for `wait` returning where the record ends with a
+  step pending or running (2). Each is built as the entries above say, and none is a decision of the
+  design.
+- One start at a time. Two starts on one clone run the step in two processes, and `wait` and `held`
+  can answer for the first to end while the other still has the step to run.
+- A process of the steps that died. The record keeps saying the steps run, so `wait` polls for ever
+  and `held` holds; nothing in the record bounds a process never heard from again.
+- A start that fails at the config's own load, at the path of the common git directory or at the first
+  write of the record leaves the last record standing; the record cannot say it, and a hold that
+  does not rest on the record is the design's to give.
+- The line said where the option differs from a variable and a key that agree, or from a variable
+  alone, as Part 5's entry on the option says.
 
 ## Checks
 `cargo mock test` for the crates of the part, `cargo mock --lint-only --commit`, `cargo mock`, with what
