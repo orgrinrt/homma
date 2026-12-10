@@ -52,7 +52,10 @@ pub use wait::wait;
 /// # Errors
 /// A file of the start or of the surface cannot be read or written.
 pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outcome> {
-    let path = record::path()?;
+    // A start writes nothing in a tree that is not the clone's or a linked worktree of it.
+    let Some(path) = record::path(&cfg.workspace.path)? else {
+        return Ok(Outcome::Ok);
+    };
     // The first write of a start, added to the record as it stands. Everything that can fail in a
     // start, the manifest's catalogue check among it, comes after it, so a failure leaves a stop.
     let unread = Record::begin(&path)?;
@@ -187,7 +190,8 @@ fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<
     // of any of its steps is a refusal at the surface. The tree is the one the start runs in, which
     // is the clone's own in the common case and a linked worktree of it where the session is in one.
     let mut tree_cfg = cfg.clone();
-    tree_cfg.workspace.path = record::tree()?;
+    tree_cfg.workspace.path = record::tree(&cfg.workspace.path)?
+        .context("the tree of a start is the clone's, which its first write checked")?;
     let mut out = surface::Printer::new(LineFormat::Text);
     if let Err(refused) = tree::lay(&tree_cfg, manifest, path, &mut out)? {
         return Ok(Err(refused));

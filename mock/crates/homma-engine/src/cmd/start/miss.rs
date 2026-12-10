@@ -43,7 +43,9 @@ pub(crate) fn hand_on(
         return Ok(Vec::new());
     };
     let root = &cfg.workspace.path;
-    let kept = record::filed_path()?;
+    let Some(kept) = record::filed_path(root)? else {
+        return Ok(Vec::new());
+    };
     let done = record::filed(&kept)?;
     let mut said = Vec::new();
     for miss in misses.iter().filter(|m| !done.contains(&m.id)) {

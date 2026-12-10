@@ -200,15 +200,24 @@ pub(crate) enum State {
 /// session's current one, which follows the session into another tree, and the variable as the
 /// project's root where the session started.
 ///
+/// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
+/// directory is the clone's. A tree of another repository, a member under the clone's root among
+/// them, is not judged: none, and nothing of a start is written there.
+///
 /// # Errors
-/// The directory lies in no git work tree.
-pub(crate) fn tree() -> Result<PathBuf> {
+/// The directory lies in no git work tree, or the clone at `clone` has no git directory.
+pub(crate) fn tree(clone: &Path) -> Result<Option<PathBuf>> {
     let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir),
         None => std::env::current_dir().context("the working directory of the verb")?,
     };
-    git::work_tree::toplevel(&from)
-        .with_context(|| format!("the tree {} lies in is no git work tree", from.display()))
+    let top = git::work_tree::toplevel(&from)
+        .with_context(|| format!("the tree {} lies in is no git work tree", from.display()))?;
+    let own = git::common_dir(clone)
+        .with_context(|| format!("the git directory of the clone {}", clone.display()))?;
+    let there = git::common_dir(&top)
+        .with_context(|| format!("the git directory of the tree {}", top.display()))?;
+    Ok((own == there).then_some(top))
 }
 
 /// The digest of the bytes of the binding record of the clone at `root`, none where there is no
@@ -225,14 +234,20 @@ pub(crate) fn binding_digest(root: &Path) -> Result<Option<String>> {
     }
 }
 
-/// Where the record of the tree judged lies, in the tree's own git directory.
-pub(crate) fn path() -> Result<PathBuf> {
-    Ok(git::git_dir(&tree()?)?.join(RECORD))
+/// Where the record of the tree judged lies, in the tree's own git directory, none where the tree
+/// is not the clone's.
+pub(crate) fn path(clone: &Path) -> Result<Option<PathBuf>> {
+    tree(clone)?
+        .map(|top| Ok(git::git_dir(&top)?.join(RECORD)))
+        .transpose()
 }
 
-/// Where the ids of the misses handed on lie for the tree judged, in its own git directory.
-pub(crate) fn filed_path() -> Result<PathBuf> {
-    Ok(git::git_dir(&tree()?)?.join(FILED))
+/// Where the ids of the misses handed on lie for the tree judged, in its own git directory, none
+/// where the tree is not the clone's.
+pub(crate) fn filed_path(clone: &Path) -> Result<Option<PathBuf>> {
+    tree(clone)?
+        .map(|top| Ok(git::git_dir(&top)?.join(FILED)))
+        .transpose()
 }
 
 /// What the file of the record holds.

@@ -64,8 +64,10 @@ pub(crate) fn lacking(names: &[&str]) -> String {
 ///
 /// # Errors
 /// The record cannot be read.
-pub fn field(_cfg: &Config, name: &str) -> Result<Outcome> {
-    let path = record::path()?;
+pub fn field(cfg: &Config, name: &str) -> Result<Outcome> {
+    let Some(path) = record::path(&cfg.workspace.path)? else {
+        return Ok(Outcome::Exit(1));
+    };
     Ok(
         match Record::read(&path)?.and_then(|r| r.fields.get(name).cloned()) {
             Some(value) => {

@@ -282,3 +282,24 @@ pub fn with_agent_classes(root: &Path) {
     run_git(root, &["add", ".shared", "registry"]);
     run_git(root, &["commit", "-qm", "two classes with an agent facet"]);
 }
+
+/// Every entry under `dir`, git's own among them, as its path below `dir` with the bytes of a file,
+/// sorted: a listing a test takes before and after a run to show that it wrote nothing.
+pub fn listing(dir: &Path) -> Vec<(String, Option<Vec<u8>>)> {
+    fn walk(base: &Path, at: &Path, out: &mut Vec<(String, Option<Vec<u8>>)>) {
+        for entry in std::fs::read_dir(at).unwrap() {
+            let path = entry.unwrap().path();
+            let rel = path.strip_prefix(base).unwrap().display().to_string();
+            if path.is_dir() && !path.is_symlink() {
+                out.push((rel, None));
+                walk(base, &path, out);
+            } else {
+                out.push((rel, Some(std::fs::read(&path).unwrap_or_default())));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
+}

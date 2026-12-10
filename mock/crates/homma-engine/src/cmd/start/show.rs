@@ -15,8 +15,11 @@ use crate::cmd::Outcome;
 ///
 /// # Errors
 /// The record cannot be read.
-pub fn show(_cfg: &Config) -> Result<Outcome> {
-    let path = record::path()?;
+pub fn show(cfg: &Config) -> Result<Outcome> {
+    let Some(path) = record::path(&cfg.workspace.path)? else {
+        println!("this tree is not the clone's, so no start is kept for it");
+        return Ok(Outcome::Exit(1));
+    };
     match std::fs::read_to_string(&path) {
         Ok(text) => {
             if let Err(why) = Record::parse(&text) {

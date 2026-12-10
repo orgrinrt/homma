@@ -106,7 +106,10 @@ pub(crate) fn unreadable(why: &str) -> String {
 /// # Errors
 /// The record cannot be read.
 pub fn held(cfg: &Config) -> Result<Outcome> {
-    let path = record::path()?;
+    // A tree that is not the clone's has no start to wait for and no repair to name: nothing is held.
+    let Some(path) = record::path(&cfg.workspace.path)? else {
+        return Ok(Outcome::Ok);
+    };
     let line = match Record::load(&path)? {
         Loaded::Missing => line(None),
         Loaded::Unreadable(why) => Some(unreadable(&why)),

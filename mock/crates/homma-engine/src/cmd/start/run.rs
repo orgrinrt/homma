@@ -97,7 +97,9 @@ fn unmet(rec: &Record, id: &str, after: &[String]) -> Option<String> {
 /// The record, or a file of the run, cannot be read or written.
 pub fn run(cfg: &Config, manifest: &Path, ids: &[String]) -> Result<Outcome> {
     let root = &cfg.workspace.path;
-    let path = record::path()?;
+    let Some(path) = record::path(root)? else {
+        return Ok(Outcome::Ok);
+    };
     let bound = seat::bound_record(root)?;
     let plan = bound
         .as_ref()

@@ -103,7 +103,10 @@ pub fn prompt(
     as_text: bool,
     option: Option<&str>,
 ) -> Result<Outcome> {
-    let path = record::path()?;
+    // A prompt in a tree that is not the clone's is accepted and does nothing there.
+    let Some(path) = record::path(&cfg.workspace.path)? else {
+        return Ok(Outcome::Ok);
+    };
     let rec = Record::read(&path)?.unwrap_or_default();
     // After a prompt that was accepted or let an unbound session through, the record alone says so.
     if rec.accepted || rec.let_through {
