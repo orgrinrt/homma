@@ -8,9 +8,10 @@
 //! the denial's id, its reason and its allowed form as the row writes them.
 
 use homma_org::seats::{ComposedSeat, RecordedRows};
-use homma_org::surface_keys::{DenialRowForm, RecordedCalls};
+use homma_org::surface_keys::RecordedCalls;
 
 use super::check::checked_rows;
+use super::recorded;
 
 /// One denial of each form that gives a line with no parentheses, one that gives lines in
 /// parentheses only, and one a class the seat is not given gives; two seats.
@@ -106,12 +107,7 @@ fn calls_of(id: &str) -> (RecordedRows, RecordedCalls) {
         .iter()
         .find(|s| s.row_id().as_str() == id)
         .expect("the seat");
-    let calls = RecordedCalls::of(seat);
-    let forms: Vec<DenialRowForm> = rows.denials().values().map(DenialRowForm::of).collect();
-    (
-        RecordedRows::read(&[], &forms).expect("the forms read"),
-        calls,
-    )
+    (recorded(&rows, seat), RecordedCalls::of(seat))
 }
 
 /// The line printed for a call of `tool` under the seat `id`, none where nothing refuses it.
@@ -160,7 +156,8 @@ fn a_call_only_a_line_in_parentheses_could_match_is_refused_by_no_denial() {
     }
 }
 
-// Mutation that fails it: the denials of every row looked at, not those the seat's classes give.
+// Mutation that fails it: the denials of every row recorded and looked at, not those the seat's
+// classes give.
 #[test]
 fn a_denial_of_a_class_the_seat_is_not_given_refuses_nothing() {
     assert_eq!(refused("giving", "WebSearch"), None);

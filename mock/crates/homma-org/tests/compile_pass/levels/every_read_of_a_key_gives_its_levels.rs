@@ -5,15 +5,7 @@
 
 use homma_api::ContainedPath;
 use homma_org::seats::RecordedRows;
-use homma_org::surface_keys::{
-    GuardEntry,
-    KeyLevels,
-    KeyRow,
-    KeyRowForm,
-    PlaceGiven,
-    VendorList,
-    WriteRecord,
-};
+use homma_org::surface_keys::{GuardEntry, KeyLevels, KeyRow, PlaceGiven, VendorList, WriteRecord};
 
 fn of_a_row(row: &KeyRow) -> &KeyLevels {
     row.key()
@@ -42,8 +34,7 @@ fn of_the_write_record_updated_by_a_place_s_set(
 }
 
 fn of_a_key_row_the_binding_record_holds(file: &ContainedPath) -> Result<Vec<KeyLevels>, String> {
-    let forms = KeyRowForm::recorded_in(file)?;
-    let rows = RecordedRows::read(&forms, &[]).map_err(|_| "a row does not read".to_string())?;
+    let rows = RecordedRows::recorded_in(file).map_err(|_| "a row does not read".to_string())?;
     Ok(rows.keys().values().map(|r| r.key().clone()).collect())
 }
 

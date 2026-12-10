@@ -8,10 +8,10 @@
 //! to no row and every pair, each by the row's id.
 
 use homma_org::seats::{self, Content, Reach, RecordedRows};
-use homma_org::surface_keys::{AllowedForm, DenialReason, DenialRowForm};
+use homma_org::surface_keys::{AllowedForm, DenialReason};
 
-use super::check::checked;
-use super::{CLASSES, SEATS, put};
+use super::check::{checked, checked_rows};
+use super::{CLASSES, SEATS, put, recorded};
 
 /// A class giving the tool `search` and the denial `no_restore`, a seat
 /// holding it, and the two rows.
@@ -85,7 +85,12 @@ fn a_tool_row_and_a_denial_row_load_with_their_fields() {
     );
     assert_eq!(denial.options, ["--force"]);
     assert_eq!(denial.lines, None);
-    let recorded = RecordedRows::read(&[], &[DenialRowForm::of(denial)]).unwrap();
+    let (checked, seats) = checked_rows(GOOD, Some("Bash"), &[]).expect("the rows check");
+    let giving = seats
+        .iter()
+        .find(|s| s.row_id().as_str() == "giving")
+        .expect("the seat");
+    let recorded: RecordedRows = recorded(&checked, giving);
     let reason: DenialReason = recorded.denial_reason("no_restore").unwrap();
     let form: AllowedForm = recorded.allowed_form("no_restore").unwrap();
     assert_eq!(reason.as_str(), "It overwrites a working tree.");

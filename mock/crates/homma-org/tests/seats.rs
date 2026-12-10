@@ -10,7 +10,8 @@
 use std::fs;
 use std::path::Path;
 
-use homma_org::seats::{self, Content, RoleTarget};
+use homma_api::{AbsPath, Denied, Root};
+use homma_org::seats::{self, ComposedSeat, Content, RecordedRows, RoleTarget, Rows};
 
 #[path = "seats/calls.rs"]
 mod calls;
@@ -38,6 +39,23 @@ fn put(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
+}
+
+/// The rows `rows` give the seat `seat` as a bind writes them into a binding record, read back
+/// from the record by the read a later verb makes. The record holds no key rows.
+fn recorded(rows: &Rows, seat: &ComposedSeat) -> RecordedRows {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().canonicalize().unwrap();
+    let file = dir.join("seat.toml");
+    let mut record = toml::Table::new();
+    record.insert("keys".into(), toml::Value::Array(Vec::new()));
+    RecordedRows::write(&file, &record, rows, seat).unwrap();
+    // A real deny list, of a home somewhere else, so the read is the one that ships.
+    let home = tempfile::tempdir().unwrap();
+    let home = AbsPath::new(home.path().canonicalize().unwrap()).unwrap();
+    let root = Root::new(&AbsPath::new(dir).unwrap(), Denied::under_home(&home)).unwrap();
+    let file = root.contain(&AbsPath::new(file).unwrap()).unwrap();
+    RecordedRows::recorded_in(&file).expect("the record reads")
 }
 
 const CLASSES: &str = "\

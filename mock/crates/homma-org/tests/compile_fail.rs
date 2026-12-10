@@ -60,6 +60,16 @@ fn a_wrapper_s_registration_is_built_only_by_the_read_of_the_wrappers_homma_wrot
     t.compile_fail("tests/compile_fail/wrappers/*.rs");
 }
 
+// Fails if the row form of a denial row is public again with its `of`, or the read of the recorded
+// rows from forms a caller hands in is: a case then compiles that writes a loaded row's text out,
+// or that takes a denial's reason and allowed form from a loaded set.
+#[test]
+fn a_denial_s_text_leaves_a_loaded_set_only_through_the_binding_record() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/compile_pass/denials/the_record_s_write_and_read_give_a_denial_s_text.rs");
+    t.compile_fail("tests/compile_fail/denials/*.rs");
+}
+
 // Fails if `RecordedCalls::of` or `RecordedList::of_seat` takes the items of a seat again, instead of
 // the composed seat: a case then compiles that hands them items made outside composition.
 #[test]

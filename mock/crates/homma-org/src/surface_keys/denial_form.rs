@@ -17,13 +17,14 @@ use crate::seats::load::denial_row;
 use crate::seats::{DenialRow, Refusal};
 
 /// A `denial` row in its row form: its id, its file and line, and its fields as a row writes them.
-/// It is made from a row the read gave and read back through the same read. It is written by
-/// `Serialize`, and only [`DenialRowForm::recorded_in`], a read of the binding record's file under
-/// a contained root, reads one: it has no `Deserialize` of its own, no `Default` and no `From` of
-/// anything.
+/// It is made from a row the read gave and read back through the same read. It is private to the
+/// crate, as the text of a denial row is: only the bind's write of the binding record writes one,
+/// by `Serialize`, and only [`DenialRowForm::recorded_in`], a read of the binding record's file
+/// under a contained root, reads one. It has no `Deserialize` of its own, no `Default` and no
+/// `From` of anything.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(transparent)]
-pub struct DenialRowForm(RowForm);
+pub(crate) struct DenialRowForm(RowForm);
 
 /// What the binding record holds that the read of its denial rows takes: the denial rows the start
 /// read, a field the record always carries; every other field is the engine's.
@@ -46,7 +47,7 @@ impl DenialRowForm {
     /// The denial rows the binding record at `file` holds, in their row form; none where there is
     /// no record; or its refusal by path, line and column, never by the reader's message, a record
     /// that holds no field of denial rows among them.
-    pub fn recorded_in(file: &ContainedPath) -> Result<Vec<Self>, String> {
+    pub(crate) fn recorded_in(file: &ContainedPath) -> Result<Vec<Self>, String> {
         let held: Option<HeldDenials> = super::committed::toml_at(file, "the binding record")?;
         Ok(held
             .map(|h| h.denials.into_iter().map(Self).collect())
@@ -54,7 +55,7 @@ impl DenialRowForm {
     }
 
     /// The row form of `row`.
-    pub fn of(row: &DenialRow) -> Self {
+    pub(crate) fn of(row: &DenialRow) -> Self {
         let words = |w: &[String]| {
             toml::Value::Array(w.iter().map(|s| toml::Value::from(s.as_str())).collect())
         };
@@ -83,7 +84,7 @@ impl DenialRowForm {
 
     /// The row this form holds, read as the registry's row is read, or each refusal of it: a field
     /// a denial row does not hold, or one of the wrong kind.
-    pub fn read(&self) -> Result<DenialRow, Vec<Refusal>> {
+    pub(crate) fn read(&self) -> Result<DenialRow, Vec<Refusal>> {
         let Self(form) = self;
         let mut refused = Vec::new();
         for (name, value) in &form.fields {

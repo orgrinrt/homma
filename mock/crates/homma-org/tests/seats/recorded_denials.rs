@@ -3,16 +3,19 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! A denial row in its row form, as the binding record holds it: read back through the read of a
-//! row it is the row of every form it was made from, and the rows a record holds are the rows it
-//! was made from.
+//! A denial row in its row form, as the binding record holds it: written by the bind's write of the
+//! record and read back through the read of a row it is the row of every form it was made from,
+//! the rows a record holds are the denials of the seat's classes and no others, and the debug form
+//! of a row carries neither of its texts.
 
-use homma_org::seats::{self, Content, RecordedRows, Rows};
-use homma_org::surface_keys::{DenialRowForm, Shown};
+use homma_org::seats::{ComposedSeat, RecordedRows, Rows};
+use homma_org::surface_keys::Shown;
 
-use super::put;
+use super::check::checked_rows;
+use super::recorded;
 
-/// One denial of each of the forms a denial takes.
+/// One denial of each of the forms a denial takes, a class denying all three and a class denying
+/// one, and a seat holding each.
 const DENIALS: &str = "
 [[denial]]
 id = \"no_tool\"
@@ -32,38 +35,60 @@ id = \"no_lines\"
 reason = \"These lines are denied.\"
 instead = \"Write them down.\"
 lines = [\"Bash(rm:*)\", \"Write(/etc/**)\"]
+
+[[seat_class]]
+id = \"denier\"
+description = \"Denies all three.\"
+denies = [\"no_tool\", \"no_words\", \"no_lines\"]
+
+[[seat_class]]
+id = \"one_denier\"
+description = \"Denies one.\"
+denies = [\"no_words\"]
+
+[[seat]]
+id = \"denying\"
+description = \"Holds the three.\"
+classes = [\"denier\"]
+
+[[seat]]
+id = \"denying_one\"
+description = \"Holds the one.\"
+classes = [\"one_denier\"]
 ";
 
-fn loaded() -> Rows {
-    let d = tempfile::tempdir().unwrap();
-    put(d.path(), "registry/denials.toml", DENIALS);
-    seats::load(&Content::new(d.path(), Vec::new())).unwrap()
+/// The rows the denials load into, and the seat `id`.
+fn loaded(id: &str) -> (Rows, ComposedSeat) {
+    let (rows, seats) = checked_rows(DENIALS, Some("Bash"), &[]).expect("the rows check");
+    let seat = seats
+        .into_iter()
+        .find(|s| s.row_id().as_str() == id)
+        .expect("the seat");
+    (rows, seat)
+}
+
+/// The rows the seat `id` is given as the binding record holds them.
+fn recorded_of(id: &str) -> RecordedRows {
+    let (rows, seat) = loaded(id);
+    recorded(&rows, &seat)
 }
 
 // Fails if the form drops or reorders a field of a row: the row read back is then another row.
 #[test]
 fn a_denial_row_in_its_row_form_reads_back_as_the_row_of_every_form_it_was_made_from() {
-    let rows = loaded();
+    let (rows, seat) = loaded("denying");
     assert_eq!(rows.denials().len(), 3);
+    let back = recorded(&rows, &seat);
     for row in rows.denials().values() {
-        let read = DenialRowForm::of(row)
-            .read()
-            .expect("a form of a row reads");
-        assert_eq!(&read, row);
+        assert_eq!(back.denials().get(&row.id), Some(row));
     }
-}
-
-/// The rows `rows` made into their row forms and read back, as a binding record holds them.
-fn recorded(rows: &Rows) -> RecordedRows {
-    let forms: Vec<DenialRowForm> = rows.denials().values().map(DenialRowForm::of).collect();
-    RecordedRows::read(&[], &forms).expect("the forms read")
 }
 
 // Fails if a line carries anything but the two texts as their denial row writes them, or the
 // texts of another denial.
 #[test]
 fn a_line_carries_the_reason_and_the_allowed_form_of_the_denial_row_as_the_row_writes_them() {
-    let rows = recorded(&loaded());
+    let rows = recorded_of("denying");
     let line = |id: &str| {
         Shown::line()
             .reason(&rows.denial_reason(id).unwrap())
@@ -79,14 +104,30 @@ fn a_line_carries_the_reason_and_the_allowed_form_of_the_denial_row_as_the_row_w
     assert!(rows.allowed_form("no_such_denial").is_none());
 }
 
-// Fails if the rows a record is read into drop a denial, or keep one the record does not hold.
+// Fails if the write records a denial the seat's classes do not give, or drops one they give.
 #[test]
-fn the_rows_a_record_holds_are_the_denials_it_was_made_from_and_no_others() {
-    let rows = loaded();
-    let forms: Vec<DenialRowForm> = rows.denials().values().map(DenialRowForm::of).collect();
-    let back = RecordedRows::read(&[], &forms).expect("the forms read");
-    assert_eq!(back.denials(), rows.denials());
-    let fewer = RecordedRows::read(&[], &forms[1 ..]).expect("the forms read");
-    assert_eq!(fewer.denials().len(), 2);
-    assert!(RecordedRows::read(&[], &[]).unwrap().denials().is_empty());
+fn the_rows_a_record_holds_are_the_denials_of_the_seat_s_classes_and_no_others() {
+    let (rows, seat) = loaded("denying");
+    assert_eq!(recorded(&rows, &seat).denials(), rows.denials());
+    let one = recorded_of("denying_one");
+    assert_eq!(
+        one.denials().keys().map(String::as_str).collect::<Vec<_>>(),
+        ["no_words"]
+    );
+    assert!(one.denial_reason("no_tool").is_none());
+}
+
+// Mutation that fails it: `Debug` derived again on a denial row, which prints its reason and its
+// allowed form as text.
+#[test]
+fn the_debug_form_of_a_denial_row_carries_neither_of_its_texts() {
+    let (rows, _) = loaded("denying");
+    let loaded = format!("{rows:?}");
+    let held = format!("{:?}", recorded_of("denying"));
+    for shown in [loaded, held] {
+        assert!(shown.contains("no_words"), "{shown}");
+        for text in ["These words are denied.", "Say it another way.", "A tool is denied whole."] {
+            assert!(!shown.contains(text), "{shown}");
+        }
+    }
 }

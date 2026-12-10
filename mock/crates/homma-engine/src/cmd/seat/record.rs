@@ -11,19 +11,14 @@ use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
 use homma_core::Config;
-use homma_org::seats::{ComposedSeat, RecordedRows};
-use homma_org::surface_keys::{
-    DenialRowForm,
-    KeyRowForm,
-    RecordedCalls,
-    RecordedList,
-    SurfaceValue,
-};
+use homma_org::seats::{ComposedSeat, RecordUnread, RecordedRows};
+use homma_org::surface_keys::{KeyRowForm, RecordedCalls, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
 /// role's classes, the composed seat whole and a digest of the bytes of every
-/// row file it was composed from.
+/// row file it was composed from. The denial rows of the seat's classes are
+/// written beside these fields by `homma-org`'s write of the record alone.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(super) struct Record {
     pub(super) role:     String,
@@ -38,8 +33,6 @@ pub(super) struct Record {
     /// The surface key rows the bind read, in their row form, written where
     /// there are none too.
     pub(super) keys:     Vec<KeyRowForm>,
-    /// The denial rows the bind read, in their row form, written where there are none too.
-    pub(super) denials:  Vec<DenialRowForm>,
 }
 
 /// A hook row of the user place as the record holds it: its event and the
@@ -238,17 +231,18 @@ impl Recorded {
         let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
         let root = Root::new(&dir, denied.permitting(&dir))?;
         let file = root.contain(&AbsPath::new(std::path::absolute(&path)?)?)?;
-        let keys = KeyRowForm::recorded_in(&file)
-            .map_err(|line| super::RecordUnread::says(line.to_string()))?;
-        let denials = DenialRowForm::recorded_in(&file)
-            .map_err(|line| super::RecordUnread::says(line.to_string()))?;
-        RecordedRows::read(&keys, &denials).map_err(|refused| {
-            let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
-            super::RecordUnread::says(format!(
-                "the binding record holds a surface key row or a denial row that does not read; \
-                 a start that binds writes it again:\n{}",
-                lines.join("\n")
-            ))
+        RecordedRows::recorded_in(&file).map_err(|unread| {
+            match unread {
+                RecordUnread::File(line) => super::RecordUnread::says(line),
+                RecordUnread::Refused(refused) => {
+                    let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
+                    super::RecordUnread::says(format!(
+                        "the binding record holds a surface key row or a denial row that does not \
+                     read; a start that binds writes it again:\n{}",
+                        lines.join("\n")
+                    ))
+                },
+            }
         })
     }
 

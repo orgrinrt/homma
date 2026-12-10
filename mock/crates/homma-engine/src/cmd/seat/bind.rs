@@ -5,15 +5,14 @@
 
 //! `homma seat bind`: the role a start binds, the seat it composes and the record it writes.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use homma_api::Workspace;
 use homma_api::session::RoleName;
 use homma_core::Config;
-use homma_org::seats::RoleTarget;
-use homma_org::surface_keys::{DenialRowForm, KeyRowForm, Said, Shown};
+use homma_org::seats::{RecordedRows, RoleTarget};
+use homma_org::surface_keys::{KeyRowForm, Said, Shown};
 
 use super::compose::{of_role, tool_rows};
 use super::lines::{self, Override};
@@ -135,13 +134,6 @@ fn bind_or_refuse(
         Ok(c) => c,
         Err(refused) => return Ok(say(&refused)),
     };
-    // The denials the seat's classes give, and no other row's.
-    let denies: BTreeSet<&str> = composed
-        .classes()
-        .iter()
-        .filter_map(|c| rows.classes().get(c.as_str()))
-        .flat_map(|c| c.denies.iter().map(String::as_str))
-        .collect();
     let record = Record {
         role:     row.id.clone(),
         seat:     match &row.target {
@@ -156,14 +148,10 @@ fn bind_or_refuse(
         composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
         hooks:    RecordedHook::of_user_place(&cfg.agent.hooks),
         keys:     rows.keys().values().map(KeyRowForm::of).collect(),
-        denials:  rows
-            .denials()
-            .values()
-            .filter(|d| denies.contains(d.id.as_str()))
-            .map(DenialRowForm::of)
-            .collect(),
     };
-    write(&path, &record)?;
+    // The denial rows the seat's classes give, and no other row's, are written with the record by
+    // the read's own write, the only writer of a denial row's text.
+    RecordedRows::write(&path, &record, &rows, &composed).map_err(anyhow::Error::msg)?;
     println!("{}", lines::bound(&rows, &record.role, &composed));
     Ok(Outcome::Ok)
 }
@@ -174,15 +162,4 @@ fn remove(path: &Path) -> Result<()> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e).with_context(|| format!("removing {}", path.display())),
     }
-}
-
-/// Write the record whole: a new file beside it, renamed over it.
-fn write(path: &Path, record: &Record) -> Result<()> {
-    let dir = path.parent().context("the record has a directory")?;
-    std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
-    let text = toml::to_string(record).context("the binding record")?;
-    // One a process, so two binds at once never rename each other's half.
-    let new = path.with_extension(format!("toml.{}.new", std::process::id()));
-    std::fs::write(&new, text).with_context(|| format!("writing {}", new.display()))?;
-    std::fs::rename(&new, path).with_context(|| format!("writing {}", path.display()))
 }

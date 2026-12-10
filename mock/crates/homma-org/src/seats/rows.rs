@@ -208,8 +208,9 @@ impl ToolRow {
 }
 
 /// A `denial` row: one deny line with why it is there. A field that is
-/// absent is `None`, so the check tells an empty list from none.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// absent is `None`, so the check tells an empty list from none. Its `Debug` prints the word of
+/// the reason and of the allowed form in place of their text.
+#[derive(Clone, PartialEq, Eq)]
 pub struct DenialRow {
     /// The row's id.
     pub id:             String,
@@ -231,6 +232,22 @@ pub struct DenialRow {
     pub file:           String,
     /// The line the row begins at in its file.
     pub line:           u32,
+}
+
+impl std::fmt::Debug for DenialRow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DenialRow")
+            .field("id", &self.id)
+            .field("tool", &self.tool)
+            .field("words", &self.words)
+            .field("options", &self.options)
+            .field("lines", &self.lines)
+            .field("reason", &format_args!("reason"))
+            .field("instead", &format_args!("instead"))
+            .field("file", &self.file)
+            .field("line", &self.line)
+            .finish()
+    }
 }
 
 /// A `role` row.

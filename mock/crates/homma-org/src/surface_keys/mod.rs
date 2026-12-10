@@ -28,7 +28,7 @@ mod vendor;
 
 pub use committed::{Blessing, HookEvent, ListLine, UserRegistration, surface_of};
 pub use compare::{Difference, How, Kinds, Step, compare};
-pub use denial_form::DenialRowForm;
+pub(crate) use denial_form::DenialRowForm;
 pub use denied_text::{AllowedForm, DenialReason};
 pub use given::{ListGiven, ListKey, PermissionGiven, PlaceGiven, RecordedCalls, RecordedList};
 pub(crate) use guard::PERMISSIONS;
