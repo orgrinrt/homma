@@ -12,7 +12,16 @@ mod support;
 use std::path::Path;
 
 use support::seats::{put, text};
-use support::start::{at, by_hand, environment, record, said, with_agent_classes, without_a_role};
+use support::start::{
+    at,
+    by_hand,
+    environment,
+    listing,
+    record,
+    said,
+    with_agent_classes,
+    without_a_role,
+};
 use support::steps::{held, ran, show, step, wait, with_own};
 
 /// A verb of the engine other than `start`, run over the fixture at `root` from its directory.
@@ -208,6 +217,54 @@ fn a_start_after_the_repair_runs_part_3_again_and_ends_the_refusal() {
     assert_eq!(wait(d.path()).status.code(), Some(0));
     assert_eq!(held(d.path()).status.code(), Some(0));
     assert!(causes(d.path()).is_empty(), "the causes are cleared");
+}
+
+// Mutation: a generation that renders every file before it asks git swallows the render's error in
+// the dry run, so the surface's write goes ahead and the local settings are written, which fails the
+// listing; one that does not ask of the agent files at all fails the cause.
+#[test]
+fn a_path_git_does_not_ignore_and_a_template_that_does_not_render_leave_the_tree_as_it_was() {
+    let d = fixture();
+    put(
+        d.path(),
+        ".shared/agents/reviewing.md.tmpl",
+        "---\nname: reviewing\ndescription: d\n---\n\nBody of {{ unclosed.\n",
+    );
+    put(
+        d.path(),
+        ".gitignore",
+        "/.claude/settings.local.json\n/.claude/hooks/\n/homma.local.toml\n",
+    );
+    let before = (
+        listing(&d.path().join(".claude")),
+        listing(&d.path().join(".git/homma")),
+    );
+    let out = at(d.path(), "startup");
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    assert!(
+        causes(d.path())
+            .iter()
+            .any(|c| c.contains(".claude/agents/")),
+        "{:?}",
+        causes(d.path())
+    );
+    assert_eq!(
+        listing(&d.path().join(".claude")),
+        before.0,
+        "no file of the tree was written"
+    );
+    let after = listing(&d.path().join(".git/homma"));
+    let kept = |l: &[(String, Option<Vec<u8>>)]| {
+        l.iter()
+            .filter(|(p, _)| !p.starts_with("start.toml") && !p.starts_with("seat.toml"))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        kept(&after),
+        kept(&before.1),
+        "no record of the generation was written"
+    );
 }
 
 // Mutation: a start that goes on past a template that does not render exits 0, which fails the

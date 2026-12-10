@@ -228,6 +228,20 @@ fn full_run(
     } else {
         Personas::default()
     };
+    // Git is asked of every file name the rows give and of every one the record holds before
+    // anything is rendered, so a template that does not render, or a class that names none, leaves
+    // a path git does not ignore refused first: the names are known from the rows alone.
+    let recorded = old
+        .iter()
+        .flat_map(|r| r.written.keys().map(String::as_str));
+    let named: Vec<&str> = rows
+        .classes()
+        .values()
+        .filter_map(|c| c.agent.as_deref())
+        .collect();
+    if !named.is_empty() || recorded.clone().next().is_some() {
+        ask(at, named.iter().copied().chain(recorded))?;
+    }
     let (files, unnamed) = corpus
         .files(&rows)
         .with_context(|| format!("generating the agent files into {}", at.dst.display()))?;
@@ -238,12 +252,6 @@ fn full_run(
         unnamed,
         ..Report::default()
     };
-    let recorded = old
-        .iter()
-        .flat_map(|r| r.written.keys().map(String::as_str));
-    if !files.is_empty() || recorded.clone().next().is_some() {
-        ask(at, files.iter().map(|(n, _)| n.as_str()).chain(recorded))?;
-    }
     // A run that only asks has asked, and makes and writes nothing.
     if !write {
         return Ok(report);
