@@ -22,8 +22,8 @@ pub(crate) fn line(record: Option<&Record>) -> Option<String> {
     match record.state() {
         State::Passed => None,
         State::Refused(place) => {
-            // A refusal at the surface is met by a start that keeps the binding, so only a start
-            // that binds repairs it.
+            // A refusal at the surface is lifted by any start whose part 3 passes, so its line
+            // names `homma start` in this tree.
             let (at, repair) = match place {
                 record::Refused::Config => ("config", repair),
                 record::Refused::Payload => ("payload", repair),
@@ -86,8 +86,27 @@ fn surface_line(causes: &[String]) -> String {
 /// The line saying the clone was bound again from another tree since the start of `record`, where
 /// the binding record's bytes are no longer the ones the record names the digest of.
 fn bound_again(record: &Record, root: &std::path::Path) -> Option<String> {
-    let now = record::binding_digest(root).ok()?;
-    (now != record.binding).then(|| {
+    // A binding record that is there and cannot be read holds the calls, whatever the reason.
+    let now = match record::binding_digest(root) {
+        Ok(now) => now,
+        Err(why) => {
+            return Some(format!(
+                "the calls are held: the binding record does not read ({why:#}), so run `homma \
+                 start`"
+            ));
+        },
+    };
+    if now == record.binding {
+        return None;
+    }
+    // A start record that names no binding is told from a clone bound again from another tree: it
+    // is the record of a session with no binding, or one written before records named the binding,
+    // and the clone has a binding record now that it does not name.
+    Some(if record.binding.is_none() {
+        "the calls are held: the clone has a binding record this tree's start record does not name, \
+         so run `homma start`"
+            .to_string()
+    } else {
         "the calls are held: the clone was bound again from another tree since this tree's start, \
          so run `homma start`"
             .to_string()

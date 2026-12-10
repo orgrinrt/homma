@@ -177,6 +177,44 @@ fn held_reads_nothing_but_the_record_and_the_binding_digest() {
     ]);
 }
 
+// Mutation: a verb that lets the calls pass where the binding record cannot be read, the state a
+// read that failed is taken for none, passes here and fails the exit.
+#[test]
+fn a_binding_record_that_is_there_and_cannot_be_read_holds_the_calls() {
+    let d = with_own(&[marks("a", "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    passes(d.path(), "the binding as the start left it");
+    // A directory where the file was: it is there, and it does not read as a file.
+    let file = d.path().join(".git/homma/seat.toml");
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    holds(d.path(), "an unreadable binding record", &[
+        "binding record does not read",
+        "homma start",
+    ]);
+}
+
+// Mutation: a verb that takes a start record with no binding for one the clone was bound again
+// since says the clone was bound again from another tree, which fails the second assertion.
+#[test]
+fn a_start_record_that_names_no_binding_is_told_from_a_clone_bound_again_elsewhere() {
+    let d = with_own(&[marks("a", "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    support::start::edit_record(d.path(), |table| {
+        table.remove("binding");
+    });
+    holds(d.path(), "a record naming no binding", &[
+        "does not name",
+        "homma start",
+    ]);
+    assert!(
+        !text(&held(d.path())).contains("bound again"),
+        "no other tree bound the clone"
+    );
+}
+
 /// A passed start of one step whose record is then rewritten by `change`, the record's text going
 /// in and the text it is left holding coming out.
 fn rewritten(change: impl FnOnce(String) -> String) -> tempfile::TempDir {
