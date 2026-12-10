@@ -30,6 +30,7 @@ mod lines;
 mod record;
 mod source;
 
+pub(crate) use against::contained;
 pub use bind::bind;
 pub use bound::may_dispatch;
 pub(crate) use bound::{OTHERWISE, RecordUnread, bound_record, otherwise, rows_now};

@@ -99,6 +99,7 @@ pub mod list {
 }
 
 pub mod render {
+    use homma_org::agents::{How, compare};
     use homma_org::seats;
 
     use super::*;
@@ -148,8 +149,14 @@ pub mod render {
     }
 
     /// `homma agents render`: the class rows of the content repository at
-    /// the manifest `manifest` say which personas are generated.
-    pub fn run(cfg: &Config, manifest: &Path, format: OutputFormat) -> Result<Outcome> {
+    /// the manifest `manifest` say which personas are generated. With `against`, nothing is
+    /// written and the files the classes give are compared with that directory instead.
+    pub fn run(
+        cfg: &Config,
+        manifest: &Path,
+        against: Option<&Path>,
+        format: OutputFormat,
+    ) -> Result<Outcome> {
         let src = authored_dir(cfg);
         let dst = cfg.workspace.path.join(GENERATED);
         let corpus = load(&src)?;
@@ -168,6 +175,9 @@ pub mod render {
                 return Ok(Outcome::Exit(1));
             },
         };
+        if let Some(dir) = against {
+            return compared(cfg, &corpus, &rows, &identities, dir);
+        }
         let rendered = corpus
             .render(&rows, &dst)
             .with_context(|| format!("generating the agent files into {}", dst.display()))?;
@@ -188,5 +198,45 @@ pub mod render {
             format,
         )?;
         Ok(Outcome::Ok)
+    }
+
+    /// The files the classes give compared with the agent files of `dir`, which lies under the
+    /// workspace root or the host's config directory: one line a file that differs, its name and
+    /// `differs`, `missing` or `extra`, no text of a file, exit 1 where any is printed. An
+    /// identity's definition in `dir` is not extra.
+    fn compared(
+        cfg: &Config,
+        corpus: &Personas,
+        rows: &seats::Rows,
+        identities: &[String],
+        dir: &Path,
+    ) -> Result<Outcome> {
+        let Some(dir) = crate::cmd::seat::contained(cfg, dir)? else {
+            println!(
+                "{} lies under neither the workspace root nor the host's config directory",
+                dir.display()
+            );
+            return Ok(Outcome::Exit(1));
+        };
+        if !dir.as_path().is_dir() {
+            println!("{dir} is not a directory");
+            return Ok(Outcome::Exit(1));
+        }
+        let (files, _) = corpus
+            .files(rows)
+            .context("rendering the agent files the classes give")?;
+        let differences = compare(&files, dir.as_path(), |stem| {
+            identities.iter().any(|n| n == stem)
+        })
+        .with_context(|| format!("comparing the agent files with {dir}"))?;
+        for d in &differences {
+            let word = match d.how {
+                How::Differs => "differs",
+                How::Missing => "missing",
+                How::Extra => "extra",
+            };
+            println!("{} {word}", d.file);
+        }
+        Ok(if differences.is_empty() { Outcome::Ok } else { Outcome::Exit(1) })
     }
 }

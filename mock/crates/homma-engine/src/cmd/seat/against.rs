@@ -198,7 +198,7 @@ fn readable(cfg: &Config, file: &Path, out: &mut Printer) -> Result<Option<Conta
 }
 
 /// The file under the workspace root or the host's config directory, whichever holds it.
-fn contained(cfg: &Config, file: &Path) -> Result<Option<ContainedPath>> {
+pub(crate) fn contained(cfg: &Config, file: &Path) -> Result<Option<ContainedPath>> {
     let file = AbsPath::new(std::path::absolute(file)?)?;
     let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
     let denied = agent::denied_for_aggregating(cfg, &clone)?;

@@ -612,9 +612,11 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     agents::list::run(&cfg, cli.output)?;
                     Ok(Outcome::Ok)
                 },
-                AgentsOp::Render {} => {
+                AgentsOp::Render {
+                    against,
+                } => {
                     let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, &config_path(&cli), cli.output)
+                    agents::render::run(&cfg, &config_path(&cli), against.as_deref(), cli.output)
                 },
             }
         },

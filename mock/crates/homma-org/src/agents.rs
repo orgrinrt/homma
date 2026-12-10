@@ -32,6 +32,10 @@ use serde::Serialize;
 
 use crate::seats::Rows;
 
+mod compare;
+
+pub use self::compare::{Difference, How, compare, is_agent_file};
+
 /// Suffix of an authored persona.
 const SUFFIX: &str = ".md.tmpl";
 /// Suffix of a generated one.
@@ -274,6 +278,44 @@ impl Personas {
     /// a template that is not authored. Every file is rendered before any is
     /// written, so a refusal leaves `dst` as it was.
     pub fn render(&self, rows: &Rows, dst: &Path) -> Result<Rendered, AgentsError> {
+        let (files, unnamed) = self.files(rows)?;
+        let rendered: Vec<(PathBuf, String)> = files
+            .into_iter()
+            .map(|(name, out)| (dst.join(format!("{name}{GENERATED_SUFFIX}")), out))
+            .collect();
+        let mut done = Rendered {
+            written: Vec::with_capacity(rendered.len()),
+            unnamed,
+        };
+        if rendered.is_empty() {
+            return Ok(done);
+        }
+        fs::create_dir_all(dst).map_err(|cause| {
+            AgentsError::Write {
+                path: dst.to_path_buf(),
+                cause,
+            }
+        })?;
+        for (target, out) in rendered {
+            fs::write(&target, out).map_err(|cause| {
+                AgentsError::Write {
+                    path: target.clone(),
+                    cause,
+                }
+            })?;
+            done.written.push(target);
+        }
+        Ok(done)
+    }
+
+    /// What the generation gives, nothing written: the name and the bytes of each agent file, one
+    /// a class with an agent facet and each ending in exactly one newline, in the order of their
+    /// names, and the templates no class names.
+    ///
+    /// The one rendering the generation writes and `--against` compares, so the two cannot differ.
+    /// Two classes naming one template are refused, and so is a class naming a template that is not
+    /// authored.
+    pub fn files(&self, rows: &Rows) -> Result<(Vec<(String, String)>, Vec<String>), AgentsError> {
         let mut named: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for class in rows.classes().values() {
             if let Some(t) = &class.agent {
@@ -306,37 +348,16 @@ impl Personas {
                         reason: e.to_string(),
                     }
                 })?;
-            rendered.push((dst.join(format!("{}{GENERATED_SUFFIX}", p.name)), out));
-        }
-        let mut done = Rendered {
-            written: Vec::with_capacity(rendered.len()),
-            unnamed: self
-                .personas
-                .iter()
-                .filter(|p| !named.contains_key(p.name.as_str()))
-                .map(|p| p.name.clone())
-                .collect(),
-        };
-        if rendered.is_empty() {
-            return Ok(done);
-        }
-        fs::create_dir_all(dst).map_err(|cause| {
-            AgentsError::Write {
-                path: dst.to_path_buf(),
-                cause,
-            }
-        })?;
-        for (target, out) in rendered {
             // One trailing newline, whatever the template ended on.
-            fs::write(&target, format!("{}\n", out.trim_end())).map_err(|cause| {
-                AgentsError::Write {
-                    path: target.clone(),
-                    cause,
-                }
-            })?;
-            done.written.push(target);
+            rendered.push((p.name.clone(), format!("{}\n", out.trim_end())));
         }
-        Ok(done)
+        let unnamed = self
+            .personas
+            .iter()
+            .filter(|p| !named.contains_key(p.name.as_str()))
+            .map(|p| p.name.clone())
+            .collect();
+        Ok((rendered, unnamed))
     }
 
     /// Generated personas in `dst` that no class of `rows` names, or whose
