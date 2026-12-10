@@ -5,7 +5,8 @@
 
 //! The generation of the agent files of the tree a verb runs in, as `homma agents render` and a
 //! start both run it: the paths and the record of the tree given, and the rows, the corpus and the
-//! identities read only where the generation finds something moved.
+//! identities read only where the generation finds something moved, the rows first, then git asked
+//! of every path they name, then the templates and the identities.
 
 use std::path::{Path, PathBuf};
 
@@ -13,7 +14,7 @@ use anyhow::Result;
 use homma_core::Config;
 use homma_org::seats;
 
-use super::generation::{self, Loaded, Report, Where};
+use super::generation::{self, Gathered, Loaded, Report, Where};
 use super::{GENERATED, authored_dir, load};
 
 /// The rows of the content repository do not load: one line a refusal.
@@ -112,15 +113,6 @@ pub(crate) fn generate(cfg: &Config, manifest: &Path, write: bool) -> Result<Gen
     let report = generation::generate(
         &at,
         || {
-            // An identity's definition sits in the same directory and is neither a persona's to
-            // overwrite nor stray.
-            let corpus =
-                if src.is_dir() { load(&src)? } else { homma_org::agents::Personas::default() };
-            let (identities, hands) = crate::cmd::identity::with_layout(cfg, |layout| {
-                crate::cmd::identity::refuse_collisions(layout, &corpus)?;
-                let hands = layout.hands().ok().map(|h| h.as_path().to_path_buf());
-                Ok((homma_org::character::claimed_names(layout), hands))
-            })?;
             let rows = match seats::load(&crate::cmd::seat::content(cfg, manifest)?) {
                 Ok(rows) => rows,
                 Err(refused) => {
@@ -129,10 +121,24 @@ pub(crate) fn generate(cfg: &Config, manifest: &Path, write: bool) -> Result<Gen
                 },
             };
             let read = files_read(cfg, manifest, &rows);
-            let dirs = dirs_listed(root, &src, &dst, hands, manifest, cfg);
             Ok(Loaded {
                 rows,
                 read,
+            })
+        },
+        || {
+            let corpus =
+                if src.is_dir() { load(&src)? } else { homma_org::agents::Personas::default() };
+            // An identity's definition sits in the same directory and is neither a persona's to
+            // overwrite nor stray.
+            let (identities, hands) = crate::cmd::identity::with_layout(cfg, |layout| {
+                crate::cmd::identity::refuse_collisions(layout, &corpus)?;
+                let hands = layout.hands().ok().map(|h| h.as_path().to_path_buf());
+                Ok((homma_org::character::claimed_names(layout), hands))
+            })?;
+            let dirs = dirs_listed(root, &src, &dst, hands, manifest, cfg);
+            Ok(Gathered {
+                corpus,
                 dirs,
                 identities,
             })

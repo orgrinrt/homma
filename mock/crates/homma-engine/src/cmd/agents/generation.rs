@@ -42,12 +42,20 @@ pub(crate) struct Where<'a> {
     pub denied: &'a Denied,
 }
 
-/// What a full run reads, given by the caller once it has read the rows.
+/// What a full run reads first, given by the caller: the rows, which name every file before any
+/// template is opened.
 pub(crate) struct Loaded {
     /// The rows of the classes.
-    pub rows:       Rows,
+    pub rows: Rows,
     /// The files read to know which files there are: the manifest, its layers and the row files.
-    pub read:       Vec<PathBuf>,
+    pub read: Vec<PathBuf>,
+}
+
+/// What a full run reads once git has been asked of every path, given by the caller: the templates
+/// and what the check of a persona against an identity reads.
+pub(crate) struct Gathered {
+    /// The templates of the corpus, none where its directory is absent.
+    pub corpus:     Personas,
     /// The directories whose entries decide which files there are.
     pub dirs:       Vec<PathBuf>,
     /// The names of the identities, whose definitions share the agents directory.
@@ -116,8 +124,9 @@ fn global_moved(at: &Where, record: &Record, written_at: &Stat) -> bool {
 }
 
 /// Generate the agent files of the tree: only what moved, or every file where the record is not
-/// there or something every file rests on moved. `load` reads the rows, and is called only for a
-/// full run.
+/// there or something every file rests on moved. `load` reads the rows and `gather` the templates
+/// and the identities; both are called only for a full run, `load` first, then git is asked of
+/// every path the rows and the record name, then `gather`.
 ///
 /// # Errors
 /// A template, a row or the record does not read, a template does not render, two classes name one
@@ -125,6 +134,7 @@ fn global_moved(at: &Where, record: &Record, written_at: &Stat) -> bool {
 pub(crate) fn generate(
     at: &Where,
     load: impl FnOnce() -> Result<Loaded>,
+    gather: impl FnOnce() -> Result<Gathered>,
     write: bool,
 ) -> Result<Report> {
     let old = at.record.map(Record::read).transpose()?.flatten();
@@ -157,10 +167,10 @@ pub(crate) fn generate(
         _ => true,
     };
     if full {
-        return full_run(at, old, load, write);
+        return full_run(at, old, load, gather, write);
     }
     let Some(mut record) = old else {
-        return full_run(at, None, load, write);
+        return full_run(at, None, load, gather, write);
     };
     ask(at, record.written.keys().map(String::as_str))?;
     let mut report = Report {
@@ -213,24 +223,17 @@ fn full_run(
     at: &Where,
     old: Option<Record>,
     load: impl FnOnce() -> Result<Loaded>,
+    gather: impl FnOnce() -> Result<Gathered>,
     write: bool,
 ) -> Result<Report> {
     let Loaded {
         rows,
         read,
-        dirs,
-        identities,
     } = load()?;
-    // A tree with no corpus directory has no template, so a class naming one is refused below.
-    let corpus = if at.corpus.is_dir() {
-        Personas::load(at.corpus)
-            .with_context(|| format!("reading the agent corpus at {}", at.corpus.display()))?
-    } else {
-        Personas::default()
-    };
-    // Git is asked of every file name the rows give and of every one the record holds before
-    // anything is rendered, so a template that does not render, or a class that names none, leaves
-    // a path git does not ignore refused first: the names are known from the rows alone.
+    // Git is asked of every file name the rows give and of every one the record holds before any
+    // template is opened or any identity compared, so a template that does not read, or a class that
+    // names none, leaves a path git does not ignore refused first: the names are known from the
+    // rows alone.
     let recorded = old
         .iter()
         .flat_map(|r| r.written.keys().map(String::as_str));
@@ -242,6 +245,12 @@ fn full_run(
     if !named.is_empty() || recorded.clone().next().is_some() {
         ask(at, named.iter().copied().chain(recorded))?;
     }
+    // A tree with no corpus directory has no template, so a class naming one is refused below.
+    let Gathered {
+        corpus,
+        dirs,
+        identities,
+    } = gather()?;
     let (files, unnamed) = corpus
         .files(&rows)
         .with_context(|| format!("generating the agent files into {}", at.dst.display()))?;

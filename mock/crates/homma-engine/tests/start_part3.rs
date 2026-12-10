@@ -371,12 +371,26 @@ fn a_start_after_the_repair_runs_part_3_again_and_ends_the_refusal() {
 // listing; one that does not ask of the agent files at all fails the cause.
 #[test]
 fn a_path_git_does_not_ignore_and_a_template_that_does_not_render_leave_the_tree_as_it_was() {
-    let d = fixture();
-    put(
-        d.path(),
-        ".shared/agents/reviewing.md.tmpl",
+    leaves_the_tree_as_it_was(
         "---\nname: reviewing\ndescription: d\n---\n\nBody of {{ unclosed.\n",
     );
+}
+
+// Mutation: a generation that loads the corpus of templates before it asks git meets the template
+// whose frontmatter does not read first, which the dry run swallows, so the surface's write goes
+// ahead and the local settings are written, which fails the listing.
+#[test]
+fn a_path_git_does_not_ignore_and_a_template_whose_frontmatter_does_not_read_leave_the_tree_as_it_was()
+ {
+    leaves_the_tree_as_it_was("A body with no frontmatter block at all.\n");
+}
+
+/// A start over the fixture whose template `reviewing` holds `template` and whose ignore file lacks
+/// the agents directory: refused with the agents directory named, and nothing in the tree or the
+/// generation's record written.
+fn leaves_the_tree_as_it_was(template: &str) {
+    let d = fixture();
+    put(d.path(), ".shared/agents/reviewing.md.tmpl", template);
     put(
         d.path(),
         ".gitignore",
