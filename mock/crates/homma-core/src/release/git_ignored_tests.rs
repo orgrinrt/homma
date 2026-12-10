@@ -73,7 +73,9 @@ fn a_directory_that_is_no_work_tree_is_asked_nothing() {
     );
 }
 
-// Mutation: an empty list that runs git anyway and takes its refusal as the answer.
+// Mutation: an empty list answered as no work tree, by none instead of an empty list, fails the
+// assertion. Whether git is run for it cannot be told from the answer, since git answers an empty
+// input with nothing and exit 1, so the test does not claim that.
 #[test]
 fn no_path_asked_is_no_path_left() {
     let d = ignoring();

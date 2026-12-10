@@ -120,8 +120,9 @@ fn a_bind_from_another_tree_holds_this_one() {
     );
 }
 
-// Mutation: a digest of the record that a start keeps and does not take afresh leaves the second
-// start's tree held after the first tree binds back, which fails the last assertion.
+// Mutation: a `held` that never compares the digest of the binding record with the one the tree's
+// record names leaves the main tree passing after the worktree bound the other role, which fails the
+// first assertion.
 #[test]
 fn two_roles_hold_each_other_in_turn() {
     let (d, _parent, linked) = main_and_linked();
