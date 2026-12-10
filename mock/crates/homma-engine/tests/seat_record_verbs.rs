@@ -138,7 +138,7 @@ fn a_start_that_keeps_the_binding_over_a_record_of_an_earlier_form_is_refused_at
 }
 
 #[test]
-fn a_start_that_keeps_the_binding_over_a_key_the_guard_refuses_is_refused_at_the_surface() {
+fn a_start_that_keeps_the_binding_over_a_key_the_guard_refuses_prints_the_refusal_and_goes_on() {
     let d = with_own(&[marks("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     // A hand edit of the record: a guarded list under no entry of the guard.
@@ -161,16 +161,17 @@ fn a_start_that_keeps_the_binding_over_a_key_the_guard_refuses_is_refused_at_the
         .insert("lists".to_string(), toml::Value::Array(lists));
     std::fs::write(&path, toml::to_string(&table).unwrap()).unwrap();
     let kept = at(d.path(), "resume");
-    // Mutation: a start that goes on past a write the guard refuses exits 0 and leaves the calls
-    // passing.
-    assert_eq!(kept.status.code(), Some(1), "{}", said(&kept));
-    let blocked = held(d.path());
-    assert_eq!(blocked.status.code(), Some(2), "{}", said(&blocked));
+    // Mutation: a start that keeps the binding refused on any exit 1 of the surface's write, which
+    // exits 1 and holds the calls, so the start that binds that `held` names meets the same
+    // refusal and goes on.
+    assert_eq!(kept.status.code(), Some(0), "{}", said(&kept));
     assert!(
-        text(&blocked).contains("refused at the surface"),
-        "{}",
-        text(&blocked)
+        said(&kept).contains("under no setting entry of the guard"),
+        "the write's refusal is printed: {}",
+        said(&kept)
     );
+    let calls = held(d.path());
+    assert_eq!(calls.status.code(), Some(0), "{}", said(&calls));
 }
 
 #[test]
