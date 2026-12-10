@@ -42,6 +42,27 @@ description = \"Holds it.\"
 classes = [\"giver\"]
 ";
 
+// Mutation that fails it: a command that is the verb alone, or `runs` taking a command that stops
+// short of the row's words, or one that does not begin with `homma`.
+#[test]
+fn a_tool_row_s_command_is_homma_and_its_verb_and_is_run_by_the_commands_that_begin_with_it() {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), "registry/seats.toml", SEATS);
+    put(d.path(), "registry/calls.toml", GOOD);
+    let rows = seats::load(&Content::new(d.path(), Vec::new())).unwrap();
+    let tool = &rows.tools()["search"];
+    assert_eq!(tool.command(), "homma search");
+    assert_eq!(tool.command_words().collect::<Vec<_>>(), [
+        "homma", "search"
+    ]);
+    assert!(tool.runs(&["homma", "search"]));
+    assert!(tool.runs(&["homma", "search", "words"]));
+    for not in [&["homma"][..], &["search"], &["homma", "sear"], &["x", "homma", "search"], &[]] {
+        assert!(!tool.runs(not), "{not:?}");
+    }
+}
+
 #[test]
 fn a_tool_row_and_a_denial_row_load_with_their_fields() {
     let d = tempfile::tempdir().unwrap();

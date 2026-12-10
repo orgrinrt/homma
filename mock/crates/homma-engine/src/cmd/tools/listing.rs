@@ -55,7 +55,7 @@ impl Listing {
 fn printed(shell: Option<&str>, t: &ToolRow) -> Printed {
     let verb = t.verb.join(" ");
     Printed {
-        command: format!("homma {verb}"),
+        command: t.command(),
         id: t.id.clone(),
         line: shell.map(|s| seats::tool_lines(s, t)),
         reach: t.reach.as_str().to_string(),

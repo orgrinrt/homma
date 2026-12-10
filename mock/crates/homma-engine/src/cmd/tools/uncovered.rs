@@ -85,11 +85,7 @@ fn command<'a>(root: &Path, span: &'a str) -> Option<&'a str> {
 
 /// Whether the command of `words` begins with the words `homma` and a tool row's verb.
 fn run_by_a_row(rows: &Rows, words: &[&str]) -> bool {
-    rows.tools().values().any(|t| {
-        words.first() == Some(&"homma")
-            && words[1 ..].len() >= t.verb.len()
-            && words[1 ..].iter().zip(&t.verb).all(|(w, v)| w == v)
-    })
+    rows.tools().values().any(|t| t.runs(words))
 }
 
 /// Whether an allow line or a deny line of one of `seats` matches `command` as one command of the

@@ -189,6 +189,24 @@ pub struct ToolRow {
     pub file:        String,
 }
 
+impl ToolRow {
+    /// The words of the row's command: `homma` and then its verb.
+    pub fn command_words(&self) -> impl Iterator<Item = &str> {
+        std::iter::once("homma").chain(self.verb.iter().map(String::as_str))
+    }
+
+    /// The row's command, its words apart by one space.
+    pub fn command(&self) -> String {
+        self.command_words().collect::<Vec<_>>().join(" ")
+    }
+
+    /// Whether the command that `words` make begins with the row's command: the words of it first.
+    pub fn runs(&self, words: &[&str]) -> bool {
+        words.len() >= self.command_words().count()
+            && self.command_words().zip(words).all(|(own, w)| own == *w)
+    }
+}
+
 /// A `denial` row: one deny line with why it is there. A field that is
 /// absent is `None`, so the check tells an empty list from none.
 #[derive(Debug, Clone, PartialEq, Eq)]

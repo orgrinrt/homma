@@ -26,8 +26,7 @@ pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
 /// The line of a tool row: `homma <verb>` with arguments after it, as a rule on the host's shell
 /// tool `shell`, which the host reads as matching the bare command as well.
 pub fn tool_lines(shell: &str, t: &ToolRow) -> Vec<String> {
-    let command = format!("homma {}", t.verb.join(" "));
-    vec![format!("{shell}({command} *)")]
+    vec![format!("{shell}({} *)", t.command())]
 }
 
 /// The lines of a denial, one of three forms. A host tool is its name; deny
