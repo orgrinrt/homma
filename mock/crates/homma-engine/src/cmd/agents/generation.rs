@@ -143,9 +143,12 @@ pub(crate) fn generate(
 ) -> Result<Report> {
     // A record that does not read is taken as no record: the run begins it afresh, takes nothing
     // away and names each file it cannot tell is homma's, as after the record is removed.
+    // One that cannot be read at all, a directory in its place among them, is an error, said as
+    // what it is.
     let (old, unread) = match at.record.map(Record::read).transpose() {
         Ok(old) => (old.flatten(), None),
-        Err(why) => (None, Some(why.to_string())),
+        Err(why) if why.is_text() => (None, Some(why.to_string())),
+        Err(why) => return Err(why.into()),
     };
     let written_at = old.as_ref().and(at.record).and_then(Stat::of);
     let mut dirty: Vec<String> = Vec::new();

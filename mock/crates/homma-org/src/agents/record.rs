@@ -22,9 +22,27 @@ use serde::{Deserialize, Serialize};
 /// Why a record could not be read or written.
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// A record that does not read, or a write of it that is refused, by path and cause.
+/// A record that does not read, or one that cannot be read or written, by path and cause.
 #[derive(Debug)]
-pub struct Error(String);
+pub struct Error(String, Failed);
+
+/// Which of the two failures an [`Error`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Failed {
+    /// The file was read and its text is no record.
+    Text,
+    /// The file could not be read or written.
+    File,
+}
+
+impl Error {
+    /// Whether the file was read and its text is no record, as against a file that could not be
+    /// read or written at all.
+    #[must_use]
+    pub fn is_text(&self) -> bool {
+        self.1 == Failed::Text
+    }
+}
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -121,16 +139,30 @@ impl Record {
     /// does not read.
     ///
     /// # Errors
-    /// The file is there and does not read, or does not hold a record.
+    /// The file is there and its text holds no record ([`Error::is_text`]), or it cannot be read.
     pub fn read(path: &Path) -> Result<Option<Self>> {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(Error(format!("{}: {e}", path.display()))),
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
+                return Err(Error(
+                    format!("{} does not read ({e})", path.display()),
+                    Failed::Text,
+                ));
+            },
+            Err(e) => {
+                return Err(Error(
+                    format!("{} cannot be read ({e})", path.display()),
+                    Failed::File,
+                ));
+            },
         };
         toml::from_str(&text).map(Some).map_err(|e| {
             let why = e.message().replace('\n', " ");
-            Error(format!("{} does not read ({why})", path.display()))
+            Error(
+                format!("{} does not read ({why})", path.display()),
+                Failed::Text,
+            )
         })
     }
 
@@ -140,17 +172,19 @@ impl Record {
     /// # Errors
     /// The directory cannot be made, the root refuses the path or the write is refused.
     pub fn write(&self, path: &Path, denied: &Denied) -> Result<()> {
-        let said = |e: &dyn std::fmt::Display| Error(format!("writing {}: {e}", path.display()));
+        let file_error = |line: String| Error(line, Failed::File);
+        let said =
+            |e: &dyn std::fmt::Display| file_error(format!("writing {}: {e}", path.display()));
         let dir = path
             .parent()
-            .ok_or_else(|| Error(format!("{} has no directory", path.display())))?;
+            .ok_or_else(|| file_error(format!("{} has no directory", path.display())))?;
         std::fs::create_dir_all(dir)
-            .map_err(|e| Error(format!("making {}: {e}", dir.display())))?;
+            .map_err(|e| file_error(format!("making {}: {e}", dir.display())))?;
         let dir = AbsPath::new(dir).map_err(|e| said(&e))?;
         let root = Root::new(&dir, denied.clone().permitting(&dir)).map_err(|e| said(&e))?;
         let name = path
             .file_name()
-            .ok_or_else(|| Error(format!("{} names no file", path.display())))?;
+            .ok_or_else(|| file_error(format!("{} names no file", path.display())))?;
         let file = root.contain(&dir.join(name)).map_err(|e| said(&e))?;
         let text = toml::to_string(self).map_err(|e| said(&e))?;
         root.write(&file, text).map_err(|e| said(&e))

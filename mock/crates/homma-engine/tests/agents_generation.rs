@@ -519,6 +519,29 @@ fn a_record_that_does_not_read_is_begun_afresh_and_each_file_it_held_is_named_an
     }
 }
 
+// Mutation: a read of the record that fails for a cause that is not its text, taken as a record
+// that does not read, is begun afresh and said so, which fails the words; the write that follows
+// then fails on the directory.
+#[test]
+fn a_record_that_cannot_be_read_is_said_so_and_never_begun_afresh() {
+    let d = tree();
+    render(d.path());
+    fs::remove_file(record(d.path())).unwrap();
+    fs::create_dir_all(record(d.path())).unwrap();
+    let out = support::bin()
+        .arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["agents", "render"])
+        .output()
+        .unwrap();
+    let said = text(&out);
+    assert!(!out.status.success(), "{said}");
+    assert!(
+        said.contains("generated.toml cannot be read") && !said.contains("begun afresh"),
+        "{said}"
+    );
+}
+
 #[test]
 fn the_directory_is_kept_where_no_class_has_a_facet() {
     let d = tree();
