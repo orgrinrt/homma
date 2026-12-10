@@ -61,6 +61,7 @@ pub struct Subject {
 
 mod ignored;
 mod vars;
+pub mod work_tree;
 pub use ignored::not_ignored;
 use vars::local_vars;
 

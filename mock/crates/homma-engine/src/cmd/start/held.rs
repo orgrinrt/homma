@@ -73,6 +73,17 @@ pub(crate) fn line(record: Option<&Record>) -> Option<String> {
     }
 }
 
+/// The line saying the clone was bound again from another tree since the start of `record`, where
+/// the binding record's bytes are no longer the ones the record names the digest of.
+fn bound_again(record: &Record, root: &std::path::Path) -> Option<String> {
+    let now = record::binding_digest(root).ok()?;
+    (now != record.binding).then(|| {
+        "the calls are held: the clone was bound again from another tree since this tree's start, \
+         so run `homma start`"
+            .to_string()
+    })
+}
+
 /// The line of a record that does not read, which holds the calls as a missing one does.
 pub(crate) fn unreadable(why: &str) -> String {
     format!(
@@ -85,11 +96,13 @@ pub(crate) fn unreadable(why: &str) -> String {
 /// # Errors
 /// The record cannot be read.
 pub fn held(cfg: &Config) -> Result<Outcome> {
-    let path = record::path(&cfg.workspace.path)?;
+    let path = record::path()?;
     let line = match Record::load(&path)? {
         Loaded::Missing => line(None),
         Loaded::Unreadable(why) => Some(unreadable(&why)),
-        Loaded::Record(record) => line(Some(&record)),
+        Loaded::Record(record) => {
+            line(Some(&record)).or_else(|| bound_again(&record, &cfg.workspace.path))
+        },
     };
     Ok(match line {
         None => Outcome::Ok,

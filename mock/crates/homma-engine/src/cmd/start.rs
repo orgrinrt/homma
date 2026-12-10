@@ -51,7 +51,7 @@ pub use wait::wait;
 /// # Errors
 /// A file of the start or of the surface cannot be read or written.
 pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outcome> {
-    let path = record::path(&cfg.workspace.path)?;
+    let path = record::path()?;
     // The first write of a start, added to the record as it stands. Everything that can fail in a
     // start, the manifest's catalogue check among it, comes after it, so a failure leaves a stop.
     let unread = Record::begin(&path)?;
@@ -166,6 +166,10 @@ fn work(
             return refuse(path, Refused::Bind);
         }
     }
+    // The binding record as it stands now, named by its digest: a bind of the clone from another
+    // tree changes it, and `held` holds this tree until a start here.
+    let digest = record::binding_digest(&cfg.workspace.path)?;
+    Record::update(path, |rec| rec.binding = digest)?;
     if let Err(stopped) = checked_surface(cfg, manifest, path, binds)? {
         return Ok(stopped);
     }

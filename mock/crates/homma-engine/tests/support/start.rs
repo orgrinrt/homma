@@ -59,13 +59,31 @@ pub fn run(
     payload: &str,
     vars: &[(&str, &str)],
 ) -> std::process::Output {
+    run_in(root, root, None, args, payload, vars)
+}
+
+/// The same run from the working directory `cwd`, with `CLAUDE_PROJECT_DIR` naming `project` where
+/// it is given and unset where it is not, for the child process alone.
+pub fn run_in(
+    root: &Path,
+    cwd: &Path,
+    project: Option<&Path>,
+    args: &[&str],
+    payload: &str,
+    vars: &[(&str, &str)],
+) -> std::process::Output {
     std::fs::create_dir_all(config(root)).unwrap();
     let mut cmd = bin();
     cmd.arg("--config")
         .arg(root.join("homma.toml"))
         .arg("start")
         .args(args)
+        .current_dir(cwd)
         .write_stdin(payload.to_string());
+    match project {
+        Some(dir) => cmd.env("CLAUDE_PROJECT_DIR", dir),
+        None => cmd.env_remove("CLAUDE_PROJECT_DIR"),
+    };
     for (name, value) in environment(root, vars) {
         match value {
             Some(value) => cmd.env(name, value),

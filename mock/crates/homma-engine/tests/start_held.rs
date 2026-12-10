@@ -154,14 +154,18 @@ fn a_failure_stays_held_across_a_start_that_keeps_the_binding_and_a_start_that_b
 }
 
 #[test]
-fn held_reads_nothing_but_the_record() {
+fn held_reads_nothing_but_the_record_and_the_binding_digest() {
     let d = with_own(&[marks("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     assert_eq!(wait(d.path()).status.code(), Some(0));
-    // The rows, the binding record and the surface are gone; the record answers alone.
+    // The rows and the surface are gone; the tree's record and the digest of the binding record,
+    // which is still as the start left it, answer alone.
     std::fs::remove_dir_all(d.path().join("registry")).unwrap();
+    passes(d.path(), "the record and the binding's digest");
+    // Mutation: a verb that reads no digest passes here. The binding record gone is a change of the
+    // bytes the start named the digest of.
     std::fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
-    passes(d.path(), "the record alone");
+    holds(d.path(), "the binding record changed", &["bound again"]);
     // The control: a record with steps waiting on a prompt, the rows and the binding gone too.
     let d = with_own(&[marks("b", "prompt = true")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));

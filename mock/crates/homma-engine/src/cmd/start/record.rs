@@ -125,6 +125,11 @@ pub(crate) struct Record {
     /// Where a refusal was made, none where nothing was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) refused:     Option<Refused>,
+    /// The digest of the bytes of the clone's binding record as the start left it, none where the
+    /// clone had no binding record. A binding record that now has other bytes was written by a bind
+    /// from another tree since, which holds this tree until a start here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) binding:     Option<String>,
     /// The sources of the start that began the record and of each later start that kept the
     /// binding, in order.
     pub(crate) sources:     Vec<String>,
@@ -186,14 +191,45 @@ pub(crate) enum State {
     Passed,
 }
 
-/// Where the record of the clone at `root` lies.
-pub(crate) fn path(root: &Path) -> Result<PathBuf> {
-    Ok(git::common_dir(root)?.join(RECORD))
+/// The tree a verb of a start judges: the innermost one git resolves from the directory
+/// `CLAUDE_PROJECT_DIR` names wherever that variable is set, else from the working directory, which
+/// is the case of a run by hand. The host's hooks page gives a handler's working directory as the
+/// session's current one, which follows the session into another tree, and the variable as the
+/// project's root where the session started.
+///
+/// # Errors
+/// The directory lies in no git work tree.
+pub(crate) fn tree() -> Result<PathBuf> {
+    let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
+        Some(dir) => PathBuf::from(dir),
+        None => std::env::current_dir().context("the working directory of the verb")?,
+    };
+    git::work_tree::toplevel(&from)
+        .with_context(|| format!("the tree {} lies in is no git work tree", from.display()))
 }
 
-/// Where the ids of the misses handed on lie for the clone at `root`.
-pub(crate) fn filed_path(root: &Path) -> Result<PathBuf> {
-    Ok(git::common_dir(root)?.join(FILED))
+/// The digest of the bytes of the binding record of the clone at `root`, none where there is no
+/// such file.
+///
+/// # Errors
+/// The file is there and cannot be read.
+pub(crate) fn binding_digest(root: &Path) -> Result<Option<String>> {
+    let file = crate::cmd::seat::record_path(root)?;
+    match std::fs::read(&file) {
+        Ok(bytes) => Ok(Some(blake3::hash(&bytes).to_hex().to_string())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e).with_context(|| format!("reading {}", file.display())),
+    }
+}
+
+/// Where the record of the tree judged lies, in the tree's own git directory.
+pub(crate) fn path() -> Result<PathBuf> {
+    Ok(git::git_dir(&tree()?)?.join(RECORD))
+}
+
+/// Where the ids of the misses handed on lie for the tree judged, in its own git directory.
+pub(crate) fn filed_path() -> Result<PathBuf> {
+    Ok(git::git_dir(&tree()?)?.join(FILED))
 }
 
 /// What the file of the record holds.

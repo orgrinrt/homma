@@ -93,7 +93,7 @@ pub fn prompt(
     as_text: bool,
     option: Option<&str>,
 ) -> Result<Outcome> {
-    let path = record::path(&cfg.workspace.path)?;
+    let path = record::path()?;
     let rec = Record::read(&path)?.unwrap_or_default();
     // After a prompt that was accepted or let an unbound session through, the record alone says so.
     if rec.accepted || rec.let_through {
@@ -244,9 +244,11 @@ fn unbound_session(
     }
     // A bind at a prompt is a start's bind: the record, as it stands under the lock, begins
     // afresh, keeping its sources.
+    let digest = record::binding_digest(&cfg.workspace.path)?;
     let source = Record::update(path, |rec| {
         *rec = Record {
             running: true,
+            binding: digest,
             sources: std::mem::take(&mut rec.sources),
             ..Record::default()
         };
