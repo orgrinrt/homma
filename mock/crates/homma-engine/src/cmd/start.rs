@@ -160,19 +160,22 @@ fn work(
         println!("{line}");
         return Ok(Outcome::Exit(2));
     }
-    if binds {
+    // The binding named by its digest: a bind of the clone from another tree changes the record, and
+    // `held` holds this tree until a start here. A start that binds takes it from the bytes its own
+    // bind wrote, at the bind; one that keeps the binding takes it of the record as it stands.
+    let digest = if binds {
         // The option, the variable and the key come first, a person at a terminal after them.
-        let bound = match ask::role(cfg, manifest, ws, terminal, option)? {
+        let (bound, digest) = match ask::role(cfg, manifest, ws, terminal, option)? {
             Some(role) => role::define(cfg, manifest, ws, &role)?,
-            None => seat::bind(cfg, manifest, ws, option)?,
+            None => seat::bind_written(cfg, manifest, ws, option)?,
         };
         if !matches!(bound, Outcome::Ok) {
             return refuse(path, Refused::Bind);
         }
-    }
-    // The binding record as it stands now, named by its digest: a bind of the clone from another
-    // tree changes it, and `held` holds this tree until a start here.
-    let digest = record::binding_digest(&cfg.workspace.path)?;
+        digest
+    } else {
+        record::binding_digest(&cfg.workspace.path)?
+    };
     Record::update(path, |rec| rec.binding = digest)?;
     if let Err(stopped) = checked_surface(cfg, manifest, path)? {
         return Ok(stopped);

@@ -71,19 +71,35 @@ pub fn bind(
     ws: &Workspace,
     option: Option<&str>,
 ) -> Result<Outcome> {
-    let outcome = bind_or_refuse(cfg, manifest, ws, option)?;
-    if matches!(outcome, Outcome::Exit(_)) {
-        remove(&record_path(&cfg.workspace.path)?)?;
-    }
-    Ok(outcome)
+    Ok(bind_written(cfg, manifest, ws, option)?.0)
 }
 
-/// The bind, or its refusal printed.
+/// [`bind`], and with it the digest of the bytes the bind wrote into the binding record, none
+/// where it wrote none: a start takes the digest of its binding from here, at the bind, and never
+/// from a later read of the file, which another tree's bind may have changed since.
+pub(crate) fn bind_written(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    option: Option<&str>,
+) -> Result<(Outcome, Option<String>)> {
+    let mut written = None;
+    let outcome = bind_or_refuse(cfg, manifest, ws, option, &mut written)?;
+    if matches!(outcome, Outcome::Exit(_)) {
+        remove(&record_path(&cfg.workspace.path)?)?;
+        written = None;
+    }
+    Ok((outcome, written))
+}
+
+/// The bind, or its refusal printed. The digest of the bytes of the record it wrote is set in
+/// `written`.
 fn bind_or_refuse(
     cfg: &Config,
     manifest: &Path,
     ws: &Workspace,
     option: Option<&str>,
+    written: &mut Option<String>,
 ) -> Result<Outcome> {
     let root = &cfg.workspace.path;
     // A layer that fails to read is dropped whole, its role with it, so the
@@ -151,7 +167,8 @@ fn bind_or_refuse(
     };
     // The denial rows the seat's classes give, and no other row's, are written with the record by
     // the read's own write, the only writer of a denial row's text.
-    RecordedRows::write(&path, &record, &rows, &composed).map_err(anyhow::Error::msg)?;
+    let text = RecordedRows::write(&path, &record, &rows, &composed).map_err(anyhow::Error::msg)?;
+    *written = Some(blake3::hash(text.as_bytes()).to_hex().to_string());
     println!("{}", lines::bound(&rows, &record.role, &composed));
     Ok(Outcome::Ok)
 }

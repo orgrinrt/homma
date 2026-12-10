@@ -77,13 +77,14 @@ impl RecordedRows {
     /// of `seat` give and no other row's, each in its row form, written where there are none too.
     /// The row form of a denial row is written by this alone, so a denial's text leaves the rows a
     /// load gave only into a binding record. A record that is no table, or a write that fails, is
-    /// refused naming the file.
+    /// refused naming the file. What it answers is the text it wrote, the very bytes of the file
+    /// the write left.
     pub fn write<R: Serialize>(
         file: &Path,
         record: &R,
         rows: &Rows,
         seat: &ComposedSeat,
-    ) -> Result<(), String> {
+    ) -> Result<String, String> {
         let refused = |what: &str| format!("the binding record {}: {what}", file.display());
         let given: BTreeSet<&str> = seat
             .classes()
@@ -109,8 +110,9 @@ impl RecordedRows {
         std::fs::create_dir_all(dir).map_err(|e| refused(&e.to_string()))?;
         // One a process, so two binds at once never rename each other's half.
         let new = file.with_extension(format!("toml.{}.new", std::process::id()));
-        std::fs::write(&new, text).map_err(|e| refused(&e.to_string()))?;
-        std::fs::rename(&new, file).map_err(|e| refused(&e.to_string()))
+        std::fs::write(&new, &text).map_err(|e| refused(&e.to_string()))?;
+        std::fs::rename(&new, file).map_err(|e| refused(&e.to_string()))?;
+        Ok(text)
     }
 
     /// Why the denial `id` denies, as its row writes it, none where the record holds no such row.

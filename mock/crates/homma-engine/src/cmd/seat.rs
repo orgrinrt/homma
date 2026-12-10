@@ -32,6 +32,7 @@ mod source;
 
 pub(crate) use against::contained;
 pub use bind::bind;
+pub(crate) use bind::bind_written;
 pub use bound::may_dispatch;
 pub(crate) use bound::{OTHERWISE, RecordUnread, bound_record, otherwise, read_record, rows_now};
 pub use compose::check;

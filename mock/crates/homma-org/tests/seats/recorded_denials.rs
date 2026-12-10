@@ -119,6 +119,23 @@ fn the_rows_a_record_holds_are_the_denials_of_the_seat_s_classes_and_no_others()
 
 // Mutation that fails it: `Debug` derived again on a denial row, which prints its reason and its
 // allowed form as text.
+// Fails if the write answers any text but the one it wrote, which a start takes the digest of its
+// binding from: the answer then names bytes the file never held.
+#[test]
+fn the_write_of_a_record_answers_the_bytes_it_wrote() {
+    let (rows, seat) = loaded("denying");
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("seat.toml");
+    let mut record = toml::Table::new();
+    record.insert("keys".into(), toml::Value::Array(Vec::new()));
+    let text = RecordedRows::write(&file, &record, &rows, &seat).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    assert!(
+        text.contains("no_words"),
+        "the answer is the whole record: {text}"
+    );
+}
+
 #[test]
 fn the_debug_form_of_a_denial_row_carries_neither_of_its_texts() {
     let (rows, _) = loaded("denying");

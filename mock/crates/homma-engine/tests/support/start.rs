@@ -284,10 +284,13 @@ pub fn with_agent_classes(root: &Path) {
 }
 
 /// Every entry under `dir`, git's own among them, as its path below `dir` with the bytes of a file,
-/// sorted: a listing a test takes before and after a run to show that it wrote nothing.
+/// sorted, none for a directory that is not there: a listing a test takes before and after a run to show that it wrote nothing.
 pub fn listing(dir: &Path) -> Vec<(String, Option<Vec<u8>>)> {
     fn walk(base: &Path, at: &Path, out: &mut Vec<(String, Option<Vec<u8>>)>) {
-        for entry in std::fs::read_dir(at).unwrap() {
+        let Ok(entries) = std::fs::read_dir(at) else {
+            return;
+        };
+        for entry in entries {
             let path = entry.unwrap().path();
             let rel = path.strip_prefix(base).unwrap().display().to_string();
             if path.is_dir() && !path.is_symlink() {

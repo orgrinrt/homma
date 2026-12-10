@@ -268,10 +268,10 @@ fn unbound_session(
     if let Some(refused) = complete(&found, &wanted) {
         return Ok(refused);
     }
-    let bound = if from_prompt {
+    let (bound, digest) = if from_prompt {
         role::define(cfg, manifest, ws, &role)?
     } else {
-        seat::bind(cfg, manifest, ws, option)?
+        seat::bind_written(cfg, manifest, ws, option)?
     };
     if !matches!(bound, Outcome::Ok) {
         return refuse_bind();
@@ -283,8 +283,7 @@ fn unbound_session(
         println!("{}", not_taken(named, &role));
     }
     // A bind at a prompt is a start's bind: the record, as it stands under the lock, begins
-    // afresh, keeping its sources.
-    let digest = record::binding_digest(&cfg.workspace.path)?;
+    // afresh, keeping its sources, and names the binding by the bytes its own bind wrote.
     let source = Record::update(path, |rec| {
         *rec = Record {
             running: true,

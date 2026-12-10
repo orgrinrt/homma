@@ -56,12 +56,20 @@ pub(super) fn manifest_dir(manifest: &Path) -> &Path {
 /// through the writer `homma local set` uses so the next start finds it as the key; where it has
 /// none, nothing is written and one line says how the role is kept.
 ///
+/// What it answers with the outcome is the digest of the bytes the bind wrote into the binding
+/// record, none where it wrote none.
+///
 /// # Errors
 /// The clone's own file cannot be read or written.
-pub(crate) fn define(cfg: &Config, manifest: &Path, ws: &Workspace, role: &str) -> Result<Outcome> {
-    let bound = seat::bind(cfg, manifest, ws, Some(role))?;
+pub(crate) fn define(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    role: &str,
+) -> Result<(Outcome, Option<String>)> {
+    let (bound, digest) = seat::bind_written(cfg, manifest, ws, Some(role))?;
     if !matches!(bound, Outcome::Ok) {
-        return Ok(bound);
+        return Ok((bound, digest));
     }
     let dir = manifest_dir(manifest);
     if homma_core::resolve::written(dir)?.is_some() {
@@ -79,7 +87,7 @@ pub(crate) fn define(cfg: &Config, manifest: &Path, ws: &Workspace, role: &str) 
                  ignored in this tree, so it is not written; keep the role with `homma local set \
                  session.role {role}` once an ignore file of the tree names it"
             );
-            return Ok(Outcome::Ok);
+            return Ok((Outcome::Ok, digest));
         }
         local::set(dir, "session.role", role)?;
     } else {
@@ -88,5 +96,5 @@ pub(crate) fn define(cfg: &Config, manifest: &Path, ws: &Workspace, role: &str) 
              session.role {role}` once the clone has its own file"
         );
     }
-    Ok(Outcome::Ok)
+    Ok((Outcome::Ok, digest))
 }
