@@ -6,8 +6,10 @@
 //! prints for each tree: its own git directory and the clone's common one,
 //! whether the first lies under the second, what `check-ignore` answers for
 //! each path a start would write, before and after the file is there, and what
-//! `status --porcelain` shows once they are written. Last it shows where the
-//! worktree's `info/exclude` lies, and what a line there does.
+//! `status --porcelain` shows once they are written. It does the same for
+//! trees cut by other routes: a worktree on no branch, a sparse worktree and a
+//! clone of the clone made from its directory. Last it shows where the
+//! worktree's `info/exclude` lies, and what a line there does in every tree.
 //!
 //! Every git it starts has the variables git names as local to a repository
 //! taken out, as homma's reader of git does.
@@ -139,6 +141,49 @@ fn main() {
     report("clone", &clone);
     report("tree", &tree);
 
+    // Trees cut by other routes: a worktree on no branch, a worktree that
+    // checks out only the root's files, and a clone of the clone made from
+    // its directory, which shares its objects and has a git directory of its
+    // own.
+    let detached = base.join("detached");
+    ok(&clone, &[
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        detached.to_str().unwrap(),
+    ]);
+    report("detached", &detached);
+    let sparse = base.join("sparse");
+    ok(&clone, &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "sparse",
+        sparse.to_str().unwrap(),
+    ]);
+    ok(&sparse, &[
+        "sparse-checkout",
+        "set",
+        "--no-cone",
+        "/.gitignore",
+    ]);
+    println!(
+        "sparse: tracked .claude/settings.json in the working tree once sparse: {}",
+        sparse.join(".claude/settings.json").exists()
+    );
+    report("sparse", &sparse);
+    let copy = base.join("copy");
+    ok(&base, &[
+        "clone",
+        "-q",
+        "--shared",
+        clone.to_str().unwrap(),
+        copy.to_str().unwrap(),
+    ]);
+    report("copy", &copy);
+
     // A file under an ignored pattern that is tracked all the same.
     put(&clone, ".claude/agents/tracked.md", "kept\n");
     ok(&clone, &["add", "--force", ".claude/agents/tracked.md"]);
@@ -177,7 +222,13 @@ fn main() {
     );
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
     std::fs::write(&exclude, "/.claude/hooks/\n").unwrap();
-    for (name, root) in [("clone", &clone), ("tree", &tree)] {
+    for (name, root) in [
+        ("clone", &clone),
+        ("tree", &tree),
+        ("detached", &detached),
+        ("sparse", &sparse),
+        ("copy", &copy),
+    ] {
         let status = ok(root, &["status", "--porcelain", "--untracked-files=all"]);
         println!("{name}: status with a line in that exclude file: {status:?}");
     }
