@@ -50,7 +50,7 @@ fn said(out: &std::process::Output) -> String {
 #[test]
 fn the_bound_seat_is_printed_by_levels_and_words_and_no_value_of_text() {
     let d = support::surface::present();
-    let out = given(d.path(), "human", &[]);
+    let out = given(d.path(), "text", &[]);
     assert!(out.status.success(), "{}", text(&out));
     let said = said(&out);
     // Mutation: a line that carries the text of a value fails on the fixture's values below.
@@ -106,7 +106,7 @@ fn a_guarded_list_is_counted_by_the_side_it_was_on_and_never_by_the_name_of_its_
          \"enabledPlugins\"",
     );
     run_git(d.path(), &["commit", "-qam", "a guarded key named deny"]);
-    let out = given(d.path(), "human", &["builder_seat"]);
+    let out = given(d.path(), "text", &["builder_seat"]);
     assert!(out.status.success(), "{}", text(&out));
     let said = said(&out);
     let lines: Vec<&str> = said.lines().collect();
@@ -131,10 +131,10 @@ fn a_guarded_list_is_counted_by_the_side_it_was_on_and_never_by_the_name_of_its_
 #[test]
 fn a_seat_named_is_given_what_the_bound_seat_is_given() {
     let d = support::surface::present();
-    let bound = said(&given(d.path(), "human", &[]));
+    let bound = said(&given(d.path(), "text", &[]));
     // Mutation: a composed seat laid by a layout or a guard of its own gives other lines.
     for id in ["builder_seat", "builder"] {
-        let out = given(d.path(), "human", &[id]);
+        let out = given(d.path(), "text", &[id]);
         assert!(out.status.success(), "{}", text(&out));
         assert_eq!(said(&out), bound, "the seat {id}");
     }
@@ -144,7 +144,7 @@ fn a_seat_named_is_given_what_the_bound_seat_is_given() {
 fn a_seat_named_is_composed_where_no_seat_is_bound_and_nothing_is_written() {
     let d = unbound();
     let before = run_git(d.path(), &["status", "--porcelain", "--ignored"]);
-    let out = given(d.path(), "human", &["builder_seat"]);
+    let out = given(d.path(), "text", &["builder_seat"]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(
         said(&out).contains("tidyAfterDays 30 row"),
@@ -159,7 +159,7 @@ fn a_seat_named_is_composed_where_no_seat_is_bound_and_nothing_is_written() {
 #[test]
 fn a_session_with_no_binding_prints_the_one_line_that_none_is_bound() {
     let d = unbound();
-    let out = given(d.path(), "human", &[]);
+    let out = given(d.path(), "text", &[]);
     // Mutation: a verb answering from the rows at the head prints the seat.
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(said(&out), "no seat is bound, so nothing is given\n");
@@ -168,7 +168,7 @@ fn a_session_with_no_binding_prints_the_one_line_that_none_is_bound() {
 #[test]
 fn an_id_no_row_answers_is_refused_naming_the_seats_and_the_roles() {
     let d = support::surface::present();
-    let out = given(d.path(), "human", &["no_such_seat"]);
+    let out = given(d.path(), "text", &["no_such_seat"]);
     // Mutation: an unknown id read as the bound seat prints it and exits 0.
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     let said = said(&out);
@@ -182,7 +182,7 @@ fn an_id_no_row_answers_is_refused_naming_the_seats_and_the_roles() {
 #[test]
 fn the_json_form_carries_the_same_lines_and_no_value_of_text() {
     let d = support::surface::present();
-    let human = said(&given(d.path(), "human", &[]));
+    let human = said(&given(d.path(), "text", &[]));
     let out = given(d.path(), "json", &[]);
     assert!(out.status.success(), "{}", text(&out));
     let said = said(&out);
@@ -196,6 +196,26 @@ fn the_json_form_carries_the_same_lines_and_no_value_of_text() {
         human.lines().count(),
         "one entry a printed line"
     );
+}
+
+#[test]
+fn the_print_is_set_by_the_format_flag_of_the_verb_and_by_no_other_flag() {
+    let d = support::surface::present();
+    let out = support::bin()
+        .arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["--output", "json", "seat", "given"])
+        .env_remove(support::seats::VAR)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", text(&out));
+    // Mutation: a print that follows the global `--output` is one JSON array, and parses as one.
+    assert!(
+        serde_json::from_slice::<Value>(&out.stdout).is_err(),
+        "{}",
+        said(&out)
+    );
+    assert_eq!(said(&out), said(&given(d.path(), "text", &[])));
 }
 
 /// What the bound seat's `write` put in the user settings, edited by `edit` and kept as a file
@@ -213,7 +233,7 @@ fn written(d: &tempfile::TempDir, edit: impl FnOnce(&mut Value)) -> PathBuf {
 /// `homma seat given <args> --against <file>` over `root`.
 fn against(root: &Path, file: &Path, args: &[&str]) -> std::process::Output {
     let file = file.to_str().unwrap();
-    given(root, "human", &[args, &["--against", file]].concat())
+    given(root, "text", &[args, &["--against", file]].concat())
 }
 
 /// The fixture with one row of a produced value added, the role bound.
@@ -377,7 +397,7 @@ fn list_file(d: &tempfile::TempDir, body: &str) -> PathBuf {
 /// `homma seat given --against <file> --list <list>` over `root`.
 fn against_listed(root: &Path, file: &Path, list: &Path) -> std::process::Output {
     let (file, list) = (file.to_str().unwrap(), list.to_str().unwrap());
-    given(root, "human", &["--against", file, "--list", list])
+    given(root, "text", &["--against", file, "--list", list])
 }
 
 #[test]

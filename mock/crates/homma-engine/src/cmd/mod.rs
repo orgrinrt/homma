@@ -462,9 +462,15 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             match op {
                 None | Some(ToolsOp::List {}) => tools::list(&root, cli.output),
                 Some(ToolsOp::Check {}) => tools::check(&root, cli.output),
-                Some(ToolsOp::Rows {}) => {
+                Some(ToolsOp::Rows {
+                    format,
+                }) => {
                     let cfg = load_config(&cli)?;
-                    tools::listing::run(&cfg, &config_path(&cli), cli.output)
+                    let shown = match format {
+                        LineFormat::Text => OutputFormat::Human,
+                        LineFormat::Json => OutputFormat::Json,
+                    };
+                    tools::listing::run(&cfg, &config_path(&cli), shown)
                 },
                 Some(ToolsOp::Uncovered {}) => {
                     let cfg = load_config(&cli)?;
@@ -636,15 +642,13 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 },
                 SeatOp::Denied {} => seat::denied(&cfg, &mut std::io::stdin().lock()),
                 SeatOp::Given {
+                    format,
                     id,
                     against,
                     list,
                 } => {
                     let ws = org::load(&manifest)?;
-                    let mut out = surface::Printer::new(match cli.output {
-                        OutputFormat::Human => LineFormat::Text,
-                        OutputFormat::Json => LineFormat::Json,
-                    });
+                    let mut out = surface::Printer::new(*format);
                     let outcome = seat::given(
                         &cfg,
                         &manifest,

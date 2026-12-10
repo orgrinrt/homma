@@ -198,11 +198,11 @@ fn no_other_verb_prints_a_denial_s_reason_or_form() {
         ("seat given", seat(root, None, &["given"])),
         ("seat given closed", seat(root, None, &["given", "closed"])),
         ("seat bind", seat(root, Some("closed"), &["bind"])),
-        ("seat given --output json", {
+        ("seat given --format json", {
             support::bin()
                 .arg("--config")
                 .arg(root.join("homma.toml"))
-                .args(["--output", "json", "seat", "given"])
+                .args(["seat", "given", "--format", "json"])
                 .output()
                 .unwrap()
         }),

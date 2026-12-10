@@ -47,7 +47,7 @@ fn the_fixture_seat_of_a_role_is_equal_to_the_seat_the_present_chain_wrote() {
     // The verb prints the path of each difference and nothing where the two are equal. Mutation: a
     // class's value that differs from the present chain's, or a verb that compares nothing, fails
     // on the paths it prints or on its exit.
-    let out = given(d.path(), "human", &["--against", file.to_str().unwrap()]);
+    let out = given(d.path(), "text", &["--against", file.to_str().unwrap()]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(text(&out), "", "the paths that differ");
     for (path, literal) in BY_CLASS {

@@ -489,8 +489,12 @@ pub enum ToolsOp {
     /// Print the descriptors that cannot be used, and exit non-zero while there are any.
     Check {},
     /// The tool rows of the content repository: id, verb, reach, command, what each stands in for and
-    /// the lines a seat is given for it.
-    Rows {},
+    /// the lines a seat is given for it. `--format json` prints the same as a list of objects.
+    Rows {
+        /// How the rows are printed: as a table, or as JSON.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+    },
     /// Every command a rule names that no tool row and no line of any seat covers: one line a
     /// command, the rule's name and the command; non-zero while there is any.
     Uncovered {},
@@ -911,11 +915,15 @@ pub enum SeatOp {
     Denied {},
 
     /// Print what a seat is given, through the printer: the bound seat from the binding record, or
-    /// the seat or role named, composed from the checked-out head with nothing written. `--output
+    /// the seat or role named, composed from the checked-out head with nothing written. `--format
     /// json` prints the same lines as one array. With `--against`, compare instead: print each
     /// path at which the settings file differs from the user settings the seat would be given,
     /// with no value, and exit 1 on any.
     Given {
+        /// How the lines are printed: as text, or as JSON serialised from the same lines and
+        /// nothing else.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format:  LineFormat,
         /// A seat's or a role's id; none means the bound seat.
         id:      Option<String>,
         /// A settings file under the workspace root or the host's config directory to compare

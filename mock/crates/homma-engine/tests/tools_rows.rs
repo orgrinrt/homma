@@ -35,10 +35,11 @@ fn fixture(key: bool) -> tempfile::TempDir {
 fn rows(root: &Path, json: bool) -> std::process::Output {
     let mut cmd = bin();
     cmd.arg("--config").arg(root.join("homma.toml"));
+    cmd.args(["tools", "rows"]);
     if json {
-        cmd.args(["--output", "json"]);
+        cmd.args(["--format", "json"]);
     }
-    cmd.args(["tools", "rows"]).output().unwrap()
+    cmd.output().unwrap()
 }
 
 fn list(s: &str) -> Vec<&str> {
@@ -81,6 +82,22 @@ fn the_table_and_the_json_of_two_rows_read_back_equal() {
         json[0]["line"],
         serde_json::json!(["Bash(homma seat check *)"])
     );
+}
+
+// Mutation that fails it: a print that follows the global `--output` is json where the verb's own
+// flag is not given.
+#[test]
+fn the_rows_are_printed_as_json_by_the_format_flag_of_the_verb_and_by_no_other_flag() {
+    let d = fixture(true);
+    let out = bin()
+        .arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["--output", "json", "tools", "rows"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(serde_json::from_slice::<serde_json::Value>(&out.stdout).is_err());
+    assert_eq!(table(&out).len(), 2);
 }
 
 #[test]

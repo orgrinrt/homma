@@ -162,7 +162,7 @@ fn printed_rows(root: &std::path::Path) -> Vec<serde_json::Value> {
     let out = support::bin()
         .arg("--config")
         .arg(root.join("homma.toml"))
-        .args(["--output", "json", "tools", "rows"])
+        .args(["tools", "rows", "--format", "json"])
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
