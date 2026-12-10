@@ -16,16 +16,30 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use anyhow::{Context, Result, anyhow};
 use homma_api::{AbsPath, Denied, Root};
 use serde::{Deserialize, Serialize};
 
+/// Why a record could not be read or written.
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// A record that does not read, or a write of it that is refused, by path and cause.
+#[derive(Debug)]
+pub struct Error(String);
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
 /// Where the record lies under the tree's git directory, beside the other records of homma's.
-pub(crate) const RECORD: &str = "homma/generated.toml";
+pub const RECORD: &str = "homma/generated.toml";
 
 /// A file as last seen: its size, its modification time and its inode.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Stat {
+pub struct Stat {
     size:  u64,
     sec:   i64,
     nsec:  i64,
@@ -34,7 +48,8 @@ pub(crate) struct Stat {
 
 impl Stat {
     /// The file `path` as it is now, none where it cannot be read.
-    pub(crate) fn of(path: &Path) -> Option<Self> {
+    #[must_use]
+    pub fn of(path: &Path) -> Option<Self> {
         let meta = std::fs::metadata(path).ok()?;
         #[cfg(unix)]
         {
@@ -64,7 +79,8 @@ impl Stat {
 
     /// Whether the file was modified at or after `than`, the time of the record's own write: its
     /// bytes may have changed within the same tick of the clock with nothing here to show it.
-    pub(crate) fn not_older_than(&self, than: &Self) -> bool {
+    #[must_use]
+    pub fn not_older_than(&self, than: &Self) -> bool {
         (self.sec, self.nsec) >= (than.sec, than.nsec)
     }
 }
@@ -72,74 +88,87 @@ impl Stat {
 /// A file the generation wrote: the template it was made from, the file as last seen and the
 /// digest of its bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Written {
-    pub(crate) template: String,
-    pub(crate) stat:     Stat,
-    pub(crate) digest:   String,
+pub struct Written {
+    /// The name of the template the file was made from.
+    pub template: String,
+    /// The file as last seen.
+    pub stat:     Stat,
+    /// The digest of the bytes written.
+    pub digest:   String,
 }
 
 /// What the generation last saw and wrote.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Record {
+pub struct Record {
     /// The revision of the engine that wrote it.
-    pub(crate) engine:    String,
+    pub engine:    String,
     /// The files read to know which files there are, by their path under the tree.
     #[serde(default)]
-    pub(crate) read:      BTreeMap<String, Stat>,
+    pub read:      BTreeMap<String, Stat>,
     /// The directories whose entries decide which files there are, each with the names it lists.
     #[serde(default)]
-    pub(crate) listings:  BTreeMap<String, Vec<String>>,
+    pub listings:  BTreeMap<String, Vec<String>>,
     /// The templates the files were made from, by their name.
     #[serde(default)]
-    pub(crate) templates: BTreeMap<String, Stat>,
+    pub templates: BTreeMap<String, Stat>,
     /// The files written, by their name in the agents directory.
     #[serde(default)]
-    pub(crate) written:   BTreeMap<String, Written>,
+    pub written:   BTreeMap<String, Written>,
 }
 
 impl Record {
     /// The record at `path`, none where there is no file, and its refusal by path where the file
     /// does not read.
-    pub(crate) fn read(path: &Path) -> Result<Option<Self>> {
+    ///
+    /// # Errors
+    /// The file is there and does not read, or does not hold a record.
+    pub fn read(path: &Path) -> Result<Option<Self>> {
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(anyhow!("{}: {e}", path.display())),
+            Err(e) => return Err(Error(format!("{}: {e}", path.display()))),
         };
         toml::from_str(&text).map(Some).map_err(|e| {
-            anyhow!(
+            Error(format!(
                 "{} does not read ({e}): remove it, and the next generation records afresh, \
                      reporting and leaving each file it cannot tell is homma's",
                 path.display()
-            )
+            ))
         })
     }
 
     /// Replace the record at `path` by the replacing write of a root over its directory, made
     /// where it is not there.
-    pub(crate) fn write(&self, path: &Path, denied: &Denied) -> Result<()> {
+    ///
+    /// # Errors
+    /// The directory cannot be made, the root refuses the path or the write is refused.
+    pub fn write(&self, path: &Path, denied: &Denied) -> Result<()> {
+        let said = |e: &dyn std::fmt::Display| Error(format!("writing {}: {e}", path.display()));
         let dir = path
             .parent()
-            .ok_or_else(|| anyhow!("{} has no directory", path.display()))?;
-        std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
-        let dir = AbsPath::new(dir)?;
-        let root = Root::new(&dir, denied.clone().permitting(&dir))?;
+            .ok_or_else(|| Error(format!("{} has no directory", path.display())))?;
+        std::fs::create_dir_all(dir)
+            .map_err(|e| Error(format!("making {}: {e}", dir.display())))?;
+        let dir = AbsPath::new(dir).map_err(|e| said(&e))?;
+        let root = Root::new(&dir, denied.clone().permitting(&dir)).map_err(|e| said(&e))?;
         let name = path
             .file_name()
-            .ok_or_else(|| anyhow!("{} names no file", path.display()))?;
-        let file = root.contain(&dir.join(name))?;
-        root.write(&file, toml::to_string(self)?)
-            .with_context(|| format!("writing {}", path.display()))
+            .ok_or_else(|| Error(format!("{} names no file", path.display())))?;
+        let file = root.contain(&dir.join(name)).map_err(|e| said(&e))?;
+        let text = toml::to_string(self).map_err(|e| said(&e))?;
+        root.write(&file, text).map_err(|e| said(&e))
     }
 }
 
 /// The digest of `bytes`, as a hex string.
-pub(crate) fn digest(bytes: &[u8]) -> String {
+#[must_use]
+pub fn digest(bytes: &[u8]) -> String {
     blake3::hash(bytes).to_hex().to_string()
 }
 
 /// The names a directory lists, sorted; none where it is not there.
-pub(crate) fn listing(dir: &Path) -> Vec<String> {
+#[must_use]
+pub fn listing(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -151,7 +180,8 @@ pub(crate) fn listing(dir: &Path) -> Vec<String> {
 }
 
 /// The key of `path` in a record: under the tree it is relative to it, else as it is.
-pub(crate) fn key(root: &Path, path: &Path) -> String {
+#[must_use]
+pub fn key(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
         .to_string_lossy()

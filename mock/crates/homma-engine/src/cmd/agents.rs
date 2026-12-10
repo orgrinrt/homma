@@ -25,7 +25,6 @@ pub const AUTHORED: &str = ".shared/agents";
 pub const GENERATED: &str = ".claude/agents";
 
 pub(crate) mod generation;
-mod record;
 
 /// The authored corpus of the workspace `cfg` resolved.
 pub fn authored_dir(cfg: &Config) -> PathBuf {
@@ -206,7 +205,7 @@ pub mod render {
         // keeps none.
         let record = homma_core::release::git::git_dir(root)
             .ok()
-            .map(|dir| dir.join(record::RECORD));
+            .map(|dir| dir.join(homma_org::agents::RECORD));
         let at = generation::Where {
             root,
             corpus: &src,

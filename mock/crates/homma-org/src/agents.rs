@@ -33,8 +33,20 @@ use serde::Serialize;
 use crate::seats::Rows;
 
 mod compare;
+mod record;
 
 pub use self::compare::{Difference, How, compare, is_agent_file};
+pub use self::record::{
+    Error as RecordError,
+    RECORD,
+    Record,
+    Result as RecordResult,
+    Stat,
+    Written,
+    digest,
+    key,
+    listing,
+};
 
 /// Suffix of an authored persona.
 const SUFFIX: &str = ".md.tmpl";

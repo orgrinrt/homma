@@ -19,10 +19,9 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use homma_api::{AbsPath, Denied, Root};
-use homma_org::agents::{Persona, Personas};
+use homma_org::agents::{Persona, Personas, Record, Stat, Written, digest, key, listing};
 use homma_org::seats::Rows;
 
-use super::record::{Record, Stat, Written, digest, key, listing};
 use crate::files::Lock;
 
 /// How long a run waits for another to finish with the agents directory.
