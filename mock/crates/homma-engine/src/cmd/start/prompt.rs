@@ -116,7 +116,23 @@ pub fn prompt(
     option: Option<&str>,
 ) -> Result<Outcome> {
     // A prompt in a tree that is not the clone's is accepted and does nothing there.
-    let Some(tree) = record::judged(&cfg.workspace.path)? else {
+    // A prompt the host's event refuses never reaches the session's agent, so where the directory the
+    // host named for the session is no directory, which nothing inside the session mends, the prompt
+    // is let through with the line and the calls stay held by `held`.
+    let tree = match record::judged(&cfg.workspace.path) {
+        Ok(tree) => tree,
+        Err(failure) => {
+            let Some(none) = failure.downcast_ref::<record::NoProjectDirectory>() else {
+                return Err(failure);
+            };
+            println!(
+                "{none}: the prompt is let through, and the session's calls are held until the \
+                 host names a directory there is"
+            );
+            return Ok(Outcome::Ok);
+        },
+    };
+    let Some(tree) = tree else {
         return Ok(Outcome::Ok);
     };
     let rec = Record::read(&tree.record())?.unwrap_or_default();

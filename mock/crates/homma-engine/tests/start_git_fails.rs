@@ -172,6 +172,42 @@ fn a_worktree_run_by_its_own_manifest_after_its_clone_moved_has_its_calls_held()
     held_and_nothing_written(&tree, &tree, "not a git repository:");
 }
 
+// Mutation: a prompt that meets the directory gone as any other failure exits 2, which the host
+// takes as a refused prompt that never reaches the session's agent, failing the exit; one that
+// passes the calls as well fails `held`.
+#[test]
+fn a_prompt_whose_project_directory_is_gone_is_accepted_with_the_line_and_the_calls_stay_held() {
+    let d = started();
+    let clone = d.path();
+    let gone = clone.join("gone");
+    let prompt = run_in(clone, clone, Some(&gone), &["prompt", "--text"], "go", &[]);
+    assert_eq!(prompt.status.code(), Some(0), "{}", said(&prompt));
+    assert!(
+        out(&prompt).contains("CLAUDE_PROJECT_DIR")
+            && out(&prompt).contains(&gone.display().to_string()),
+        "the prompt's line names the variable and the directory: {}",
+        said(&prompt)
+    );
+    let held = run_in(clone, clone, Some(&gone), &["held"], "", &[]);
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+}
+
+// Mutation: a line that says the directory is not there wherever it is no directory names a file
+// that is there as gone, which fails the words.
+#[test]
+fn a_project_variable_naming_a_file_is_said_as_no_directory() {
+    let d = started();
+    let clone = d.path();
+    let file = clone.join("homma.toml");
+    let held = run_in(clone, clone, Some(&file), &["held"], "", &[]);
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+    assert!(
+        out(&held).contains("which is no directory") && !out(&held).contains("is not there"),
+        "{}",
+        said(&held)
+    );
+}
+
 // Mutation: a judge that hands git a directory that is not there says git could not be run, which
 // fails the assertion that the line names the variable and the directory.
 #[test]

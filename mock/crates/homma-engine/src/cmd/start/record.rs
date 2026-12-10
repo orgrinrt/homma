@@ -254,12 +254,17 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
     let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
         Some(dir) => {
             let dir = PathBuf::from(dir);
-            if !dir.is_dir() {
-                anyhow::bail!(
-                    "the directory `CLAUDE_PROJECT_DIR` names, {}, is not there, so the tree to \
-                     judge is not known",
+            let what = match std::fs::metadata(&dir) {
+                Ok(meta) if meta.is_dir() => None,
+                Ok(_) => Some("which is no directory"),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some("which is not there"),
+                Err(_) => Some("which cannot be read"),
+            };
+            if let Some(what) = what {
+                return Err(anyhow::Error::new(NoProjectDirectory(format!(
+                    "`CLAUDE_PROJECT_DIR` names {}, {what}, so the tree to judge is not known",
                     dir.display()
-                );
+                ))));
             }
             dir
         },
@@ -299,6 +304,20 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
     }
     Ok(None)
 }
+
+/// The directory `CLAUDE_PROJECT_DIR` names is no directory there is: gone, a file, or one that cannot
+/// be read. The host sets the variable, so nothing a session does from inside mends it; the prompt
+/// verb tells it from every other failure of the judge.
+#[derive(Debug)]
+pub(crate) struct NoProjectDirectory(pub(crate) String);
+
+impl std::fmt::Display for NoProjectDirectory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NoProjectDirectory {}
 
 /// Whether `a` and `b` name one directory, each resolved; where either cannot be resolved, as given.
 fn same_dir(a: &Path, b: &Path) -> bool {
