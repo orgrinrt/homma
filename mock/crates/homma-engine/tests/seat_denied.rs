@@ -217,12 +217,65 @@ fn the_tool_s_name_is_read_at_the_levels_the_key_names() {
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
 }
 
+/// `homma <args>` over `root`, `stdin` on its standard input where one is given, the host's config
+/// directory under the root and no role in the environment.
+fn homma(root: &Path, args: &[&str], stdin: Option<&str>) -> std::process::Output {
+    std::fs::create_dir_all(root.join("host-config")).unwrap();
+    let mut cmd = support::bin();
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(args)
+        .env_remove(VAR)
+        .env("CLAUDE_CONFIG_DIR", root.join("host-config"));
+    if let Some(stdin) = stdin {
+        cmd.write_stdin(stdin);
+    }
+    cmd.output().unwrap()
+}
+
+/// The verbs of `homma <family>`, as its help names them.
+fn verbs_of(root: &Path, family: &str) -> Vec<String> {
+    let out = homma(root, &[family, "--help"], None);
+    assert!(out.status.success(), "{}", text(&out));
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .skip_while(|l| !l.starts_with("Commands:"))
+        .skip(1)
+        .take_while(|l| l.starts_with("  "))
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|v| *v != "help")
+        .map(str::to_string)
+        .collect()
+}
+
+/// Every run of `homma <family> <verb>` the test makes, each its arguments after the verb; none for
+/// `seat denied`, the one verb that prints the two.
+fn runs(family: &str, verb: &str) -> Vec<Vec<&'static str>> {
+    match (family, verb) {
+        ("seat", "denied") => vec![],
+        ("seat", "bind") => vec![vec!["--role", "closed"]],
+        ("seat", "check") => vec![vec![], vec!["closed"]],
+        ("seat", "may-dispatch") => vec![vec!["reviewer"]],
+        ("seat", "given") => vec![vec![], vec!["closed"], vec!["--against", "against.json"]],
+        ("surface", "guarded" | "by-hand" | "write" | "check") => vec![vec![]],
+        ("surface", "show") => vec![vec![], vec!["no_fetch"]],
+        ("surface", "put") => vec![vec!["handed"]],
+        ("surface", "unlisted") => vec![vec!["vendor-keys.txt"]],
+        ("surface", "changes") => vec![vec!["HEAD~1..HEAD"], vec![]],
+        (family, other) => panic!("the test names no run of `{family} {other}`; add one"),
+    }
+}
+
 // Mutation that fails it: another verb that prints a denial's reason or allowed form, which
-// carries the sentinels; or `seat denied` that prints neither.
+// carries the sentinels; or `seat denied` that prints neither. Seen red with `surface check`, a
+// verb this test holds that the one before it did not, printing the reason of each denial the
+// binding record holds.
 #[test]
 fn no_other_verb_prints_a_denial_s_reason_or_form() {
     let d = bound("closed", START);
-    let refused = denied(d.path(), &call("WebFetch"));
+    let root = d.path();
+    let refused = denied(root, &call("WebFetch"));
     assert!(
         stderr(&refused).contains("REASONSENTINEL"),
         "{}",
@@ -233,43 +286,57 @@ fn no_other_verb_prints_a_denial_s_reason_or_form() {
         "{}",
         text(&refused)
     );
-    let root = d.path();
-    let verbs: [(&str, std::process::Output); 7] = [
-        ("seat check", seat(root, None, &["check"])),
-        (
-            "seat may-dispatch",
-            seat(root, None, &["may-dispatch", "reviewer"]),
-        ),
-        ("seat given", seat(root, None, &["given"])),
-        ("seat given closed", seat(root, None, &["given", "closed"])),
-        ("seat bind", seat(root, Some("closed"), &["bind"])),
-        ("seat given --format json", {
-            support::bin()
-                .arg("--config")
-                .arg(root.join("homma.toml"))
-                .args(["seat", "given", "--format", "json"])
-                .output()
-                .unwrap()
-        }),
-        ("tools rows", {
-            support::bin()
-                .arg("--config")
-                .arg(root.join("homma.toml"))
-                .args(["tools", "rows"])
-                .output()
-                .unwrap()
-        }),
-    ];
-    for (verb, out) in &verbs {
+    // `changes` reads committed rows: the denial's two texts changed, still carrying the sentinels.
+    put(
+        root,
+        "registry/denials.toml",
+        &DENIALS
+            .replace("REASONSENTINEL", "REASONSENTINEL later")
+            .replace("INSTEADSENTINEL", "INSTEADSENTINEL later"),
+    );
+    run_git(root, &["commit", "-qam", "the denial's texts changed"]);
+    put(root, "against.json", "{}");
+    put(root, "vendor-keys.txt", "# 2.0.0\nmodel\n");
+    // `rules` and `tools uncovered` read the corpus of the rules.
+    std::fs::create_dir_all(root.join(".shared/rules")).unwrap();
+    let mut all: Vec<Vec<String>> = [["rules", "render"], ["rules", "load"], ["tools", "rows"], [
+        "tools",
+        "uncovered",
+    ]]
+    .iter()
+    .map(|run| run.iter().map(ToString::to_string).collect())
+    .collect();
+    for family in ["seat", "surface"] {
+        let verbs = verbs_of(root, family);
         assert!(
-            !text(out).contains("REASONSENTINEL"),
-            "{verb}: {}",
-            text(out)
+            verbs.iter().any(|v| v == "given" || v == "show"),
+            "{verbs:?}"
         );
-        assert!(
-            !text(out).contains("INSTEADSENTINEL"),
-            "{verb}: {}",
-            text(out)
-        );
+        for verb in &verbs {
+            for args in runs(family, verb) {
+                let mut run = vec![family.to_string(), verb.clone()];
+                // The file `--against` names lies under the root; `unlisted` reads its own there.
+                run.extend(args.iter().map(|a| {
+                    if *a == "against.json" {
+                        root.join(a).display().to_string()
+                    } else {
+                        a.to_string()
+                    }
+                }));
+                all.push(run.clone());
+                if family == "surface" || verb == "given" {
+                    run.extend(["--format".to_string(), "json".to_string()]);
+                    all.push(run);
+                }
+            }
+        }
+    }
+    for run in &all {
+        let args: Vec<&str> = run.iter().map(String::as_str).collect();
+        let stdin = (args[1] == "put").then_some("4321");
+        let out = homma(root, &args, stdin);
+        for sentinel in ["REASONSENTINEL", "INSTEADSENTINEL"] {
+            assert!(!text(&out).contains(sentinel), "{run:?}: {}", text(&out));
+        }
     }
 }
