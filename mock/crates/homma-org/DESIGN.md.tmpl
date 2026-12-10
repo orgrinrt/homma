@@ -696,9 +696,10 @@ create or change in a git work tree, and refuses one git does not ignore; it
 writes a file only where its bytes differ from the one there, by the replacing
 write of a root under the lock of its directory; and it keeps the tree's
 generation record, read and written here: for each file it wrote and each it
-read to make it, the size, modification time and inode last seen, and the
-digest of each file's bytes it wrote. Where every entry of a file is as
-recorded, the file is not made again; a file the record holds as written, its
+read to make it, the size, modification time and inode last seen; for each
+directory whose entries decide which files those are, the names it lists; and
+the digest of each file's bytes it wrote. Where every entry and listing a file
+rests on is as recorded, the file is not made again; a file the record holds as written, its
 bytes still those recorded, that no class names any more is taken away, and any
 other file no class names is reported and left. The comparer of the files the
 classes give with a directory, which `homma agents render --against` runs, is

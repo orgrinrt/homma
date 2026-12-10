@@ -1951,10 +1951,12 @@ is present, and one somebody wrote by hand takes another name or another
 directory, since a file homma did not write under such a name is the only
 thing that keeps it. Nothing in
 `settings.local.json` that is not homma's is touched, since that file also
-holds what the person at that clone allowed and prefers. Both files are read
-and swept before either is written, so one that does not parse leaves both as
-they were, and the local file is written first, so a failure between the two
-writes leaves a registration twice rather than nowhere.
+holds what the person at that clone allowed and prefers. Both files are read,
+and with `--sweep-shared` the shared one swept, before either is written, so
+one that does not parse leaves both as they were, and the local file is written
+first, so a failure between the two writes leaves a registration twice rather
+than nowhere; without the flag the shared file is read and named from and not
+written.
 
 The local file is also a place of the surface keys, and it has one writer: the
 place writer of the section on the surface of a seat. The regen hands its
@@ -2061,7 +2063,9 @@ in, and every path the command names as well, read relative to that directory,
 since `cargo test --manifest-path engine/Cargo.toml` typed at the workspace
 root lands in `engine` whatever directory it was typed in. Where the host says
 nothing about a directory, the hook process's own working directory stands in,
-and that is the workspace root whatever the session did.
+which the host's hooks page, as read on 29 October 2026, gives as the
+session's current directory, following the session into a worktree and after
+a change of directory; documented, and unobserved here.
 
 A wrapper is not a shell, so it reads a command by splitting it on everything
 that cannot be part of a path, which takes quotes, separators, redirections and
@@ -2756,9 +2760,11 @@ directory, which for the clone's main tree is the common one and for a linked
 worktree is the worktree's own, lying under the common one, so each tree's
 local file has a record of its own and a write in one tree never narrows the
 record of another's. A linked worktree whose git directory holds no record of
-its own, its local file having been written while every tree shared the
-common one, starts from a copy of the common record at its first write, so a
-key an earlier write set in its file is still taken away when no row gives it.
+its own begins one afresh at its first write, as after a record removed: a key
+its local file holds that no row gives is left there as the person's, never
+taken away or named stale, so a key a person set by hand in a new worktree is
+never taken for homma's, and a key an earlier write made there while every
+tree shared the common record stays until the person takes it out.
 Neither is tracked. A write takes away every key the
 record holds that no row gives the seat now, a row removed, a class taken off, a
 value given only by a class no longer held, sets what the rows give, and records
@@ -3187,8 +3193,9 @@ Part 3 writes what homma generates for the tree a start runs in and checks the
 seat's surface, in this order, each only once the one before it passed:
 
 1. Git is asked of every path in the tree that 2 or 3 would create or change,
-   as the paragraphs below say. A path git does not ignore refuses the start at
-   the surface, and nothing below runs.
+   and of every path the generation record holds as written there, as the
+   paragraphs below say. A path git does not ignore refuses the start at the
+   surface, and nothing below runs.
 2. `homma surface write` for the bound seat. Exit 1 refuses the start at the
    surface, and nothing below runs. For a session with no binding it writes
    nothing and says so in its one line, as the section on a seat says.
@@ -3208,56 +3215,92 @@ directory. So after a pull that changed a row or a template, the next start
 that passes writes what the sources now give, and a session finds each agent
 file written before any step of its seat runs.
 
-The tree is the working tree whose root homma resolves at the start: the clone,
-or a linked worktree of it, whatever cut it, git, a tool or the host, a
-worktree on no branch and a sparse one among them, since each has a git
-directory of its own under the common one, and a clone made from the clone's
-directory has its own common one (sketch
+The tree is a working tree git cut: the clone, or a linked worktree of it,
+whatever ran git to cut it, a person, a tool or the host, a worktree on no
+branch and a sparse one among them, since each has a git directory of its own
+under the common one, and a clone made from the clone's directory has its own
+common one (sketch
 `202612100502_a-tree-a-session-opens-in-has-its-own-git-directory-and-its-ignore-file`).
-A start writes that tree's places and no other. A member's `.claude/` is the
-member's own generator's: a start writes no path under a member's directory and
-runs no member's generator.
+A tree copied by a copy of its files and not cut by git keeps the git file of
+the tree it was copied from, and so that tree's git directory and records; it
+is not covered here, and not observed. A start writes the places of its tree
+and no other. A member's `.claude/` is the member's own generator's: a start
+writes no path under a member's directory and runs no member's generator.
+
+Which tree a verb judges and writes: where the verb is handed the host's
+payload, as `homma start` at the session-start event, `homma start prompt` at
+the prompt event and `homma start held` before every call are, the tree whose
+root holds the directory `CLAUDE_PROJECT_DIR` names, else the verb's own
+working directory; run by hand, its working directory. The host's hooks page,
+at `code.claude.com/docs/en/hooks` as read on 29 October 2026, says a hook's
+handler runs in the session's current directory, which follows the session
+into a worktree and after a change of directory, and that `CLAUDE_PROJECT_DIR`
+stays at the project root where the session started and is not moved when the
+session enters a worktree; both are documented and unobserved here. So a
+session that enters another tree, or changes directory into one, is judged by
+the tree it started in, where its start ran, and a sub-agent's calls, run
+under its session's hooks, by the same tree. A session opened in a linked
+worktree started there, so that worktree is its tree.
 
 Each tree keeps its own records in its own git directory: the record of its
 local settings, as the section on one writer a place says; its start record and
 the file of the misses handed on; and the generation record below. The binding
 record stays under the clone's common git directory, one binding a clone, the
-last bind winning. A tree's start record names the binding it laid, by the
-digest of the binding record's bytes. `homma start held` judges the tree its
-own process runs in, the directory the host runs its hook in, which the section
-on the agent hooks gives as the root homma resolves for the session whatever
-the session did; so a sub-agent working in another tree is judged by its
-session's tree. A tree that
-no start has run in has no start record of its own, and its calls are held,
-the line naming `homma start` run in that tree; no tree passes on another's
-record. Where the clone was bound again from another tree since this tree's
-start, the binding record's digest differs from the one the tree's start record
-names: `held` holds the tree's calls with a line saying the clone was bound
-again elsewhere and a start here lays its seat, the tree's local settings keep
-what its last start wrote until then, and its verbs answer from the clone's
-binding record, `homma surface check` naming each drift.
+last bind winning. A tree's start record names the binding it laid by the
+digest of the binding record file's bytes: a start that binds takes it from
+the bytes its bind wrote, at the bind, and a start that keeps the binding from
+the file as it reads it in part 2. Part 3 lays the binding record whose digest
+the start record names: where the file's digest differs when part 3 reads it,
+the clone having been bound again from another tree since, the start is refused
+at the surface with the line that the clone was bound again elsewhere, and
+nothing is written. A tree that no start has run in has no start record of its
+own, and its calls are held, the line naming a start in that tree; no tree
+passes on another's record. A linked worktree that kept no start record of its
+own before records were kept a tree, the common one having served every tree,
+is such a tree: its calls are held until a start runs there, and the common
+directory's record is the main tree's. Where the clone was bound again from
+another tree since this tree's start, the binding record's digest differs from
+the one the tree's start record names: `held` holds the tree's calls with a
+line saying the clone was bound again elsewhere and a start here lays its seat,
+the tree's local settings keep what its last start wrote until then, and its
+verbs answer from the clone's binding record, `homma surface check` naming each
+drift.
+
+Two trees of one clone whose own files give two roles hold each other in turn:
+each start there binds the clone to its role and holds the other tree until a
+start there binds it back. One binding a clone is this design's, and how many
+seats one clone holds at once is owed, as the section on a seat says. Two
+starts on one clone at once are owed one at a time, as the section on running
+says; until then each tree is held to its own start record and to the digest
+it names, so a start whose clone was bound again while it ran is refused at the
+surface rather than laying another tree's seat in its own.
 
 Not observed here, and not said by the host's documentation read for this
-design: which directory the host runs a hook in for a sub-agent it puts in a
-worktree of its own, and whether a session opened in a linked worktree reads
-that tree's local settings. The host's sub-agents page, at
-`code.claude.com/docs/en/sub-agents` as read on 29 October 2026, says a
-session finds a project's agents by walking up from its working directory to
-the repository's root, which in a linked worktree is the worktree's own; that
-too is unobserved here.
+design: whether a session opened in a linked worktree reads that tree's local
+settings. The host's sub-agents page, at `code.claude.com/docs/en/sub-agents`
+as read on 29 October 2026, says a session finds a project's agents by walking
+up from its working directory to the repository's root, which in a linked
+worktree is the worktree's own; that too is documented and unobserved here.
 
-Git is asked of each path 2 or 3 would create or change: the local settings
-file where the write would change it, each agent file the generation would
-write, and the agents directory where it would be made. The paths are handed
-to one run of `git check-ignore`, through homma's reader of git and with the
-index read, and each path's answer is read from its own line of what that run
-prints. A path any ignore source git reads for the tree names is ignored: the
-tree's own tracked ignore files and the clone's exclude file, which every tree
-of the clone shares (the sketch). A tracked path is answered as not ignored,
-so a tracked file is never written. A path that is not ignored is named in one
-line, saying that it is not ignored in this tree and that an ignore file of the
-tree is to name it. A tree that is no git work tree has no status, and nothing
-is asked there. Every writer of homma's that writes one of these paths asks
+Git is asked, at every start and in one run, of every path the generation
+record holds as written in the tree and every path 2 or 3 would create or
+change: the local settings file, each agent file, and the agents directory
+where it would be made. The answer depends on more than the tree's files, on
+git's configuration, the user's own excludes file and the index, so it is
+asked again at every start and never taken from the record. The paths are
+handed to one run of `git check-ignore`, through homma's reader of git and with
+the index read, and each path's answer is read from its own line of what that
+run prints. A path any ignore source git reads for the tree names is ignored:
+the tree's own tracked ignore files, the clone's exclude file, which every tree
+of the clone shares (the sketch), and the user's own excludes file, which
+ignores a path on that machine alone, so a content repository names its
+generated paths in its tracked ignore file. A tracked path is answered as not
+ignored, so a tracked file is never written. A path that is not ignored is
+named in one line, saying that it is not ignored in this tree and that an
+ignore file of the tree is to name it; a path written before and no longer
+ignored refuses the start the same way. A tree that is no git work tree has no
+status, and nothing is asked there. Every writer of homma's that writes one of
+these paths asks
 the same before it writes and refuses with the same line, whatever verb runs
 it: the place writer for the local settings, under `homma surface write`,
 `put` and the regen; the generation by class, under a start and `homma agents
@@ -3271,17 +3314,24 @@ the one verb of these that changes a tracked file.
 What has not changed is not done again, and what the environment gives is read
 at every start. The tree's generation record, in its own git directory, holds
 for each file 2 and 3 write and each file they read to make it its size, its
-modification time and its inode as last seen, and for each file they wrote the
-digest of its bytes. Where every entry of a file 2 or 3 would write is as the
-record holds, that file is not read, rendered, asked of git or written; where
-any differs, the file is made again, asked, and written only where its bytes
-differ, by the replacing write of a root under the lock of its directory. So a
-file changed or removed by hand, whose own entry then differs, is found and
-written again, and a second start over the same inputs reads only what it
-looks up, renames nothing, creates nothing and changes neither a write record
-nor the generation record. 4 and 5 read the session's environment and run at
-every start. A change that keeps a file's size, its modification time to the
-nanosecond and its inode is not seen, as git's own index does not see one.
+modification time and its inode as last seen; for each directory whose entries
+decide which files those are, the names it lists: every directory of the
+registry's rows, the agent corpus's directory, the agents directory itself and
+each directory a layer of the manifest lies in; and for each file they wrote
+the digest of its bytes. A file added or taken away in any of those
+directories, a row file, a template, a layer, or a file put by hand into the
+agents directory, changes a listing; a file changed or removed changes its own
+entry. Where every entry and every listing a file 2 or 3 would write rests on
+is as the record holds, that file is not read, rendered or written; where any
+differs, the file is made again and written only where its bytes differ, by the
+replacing write of a root under the lock of its directory, and the agents
+directory's listing changed names each file in it no class gives. So a second
+start over the same inputs reads only the entries and listings it looks up and
+asks git once, renames nothing, creates nothing and changes neither a write
+record nor the generation record. 4 and 5 read the session's environment and
+run at every start. A change that keeps a file's size, its modification time
+to the nanosecond and its inode is not seen, as git's own index does not see
+one.
 
 The agent files go into the tree's `.claude/agents/`, the directory the host
 reads a project's agents from. The host's sub-agents page named above says the
@@ -3309,23 +3359,36 @@ and one that keeps the binding alike: its lines are printed, no step runs, the
 tree's start record says the start was refused at the surface with every cause,
 `homma start wait` exits 2, and `homma start held` exits 2 with one line naming
 the first cause in the order of part 3 and what repairs it, the row, the path
-or the template by name, that the start is run again by hand, and that `homma
-start show` lists any other cause. Part 3 is refused where git does not ignore
+or the template by name, that a prompt or a start after the repair runs part 3
+again, and that `homma start show` lists any other cause. Part 3 is refused where git does not ignore
 a path to be written; where the surface's write exits 1, a guarded row among
 its causes; where a place does not parse; where a template does not render; and
 where a class names a template that is not authored, or two classes one, which
 `homma seat check` refuses before any start, the start's refusal standing
-behind it. Where the platform gives no lock on a directory, the writers write
-nothing and say so, as the section on one writer a place says, and the start
-goes on. Going on past a refusal would run the session on what the last write
+behind it, and where the clone was bound again from another tree while the
+start ran. Going on past a refusal would run the session on what the last write
 left, which may be another seat's allow and deny lines, so the start is
-refused and its calls held until it is repaired, as after a refused bind.
+refused and its calls held until it is repaired, as after a refused bind. The
+one exception is a platform that gives no lock on a directory: no writer of
+homma's can write there at all, as the section on one writer a place says, so
+the writers write nothing and say so, the start goes on over what the last
+write left, and its check names each drift; refusing would hold every session
+on that platform with no repair to name.
 
 `homma start prompt`, where a prompt binds and part 3 is then refused, refuses
-the prompt with exit 2 and the part's lines; the binding it made stays, the
-tree's start record says the start was refused at the surface, and every later
-prompt of the start is refused at once with `held`'s line, until a start is
-run by hand in the tree. No step runs meanwhile.
+the prompt with exit 2 and the part's lines, as a refused prompt is; the
+binding it made stays, and the tree's start record says the start was refused
+at the surface. The next prompt is read the same way, as the section on the
+start prompt says of every refused prompt: its verb runs part 3 again for the
+binding there, before anything else, and accepts the prompt where part 3 now
+passes, or refuses it with the same lines. A prompt of a session whose start
+was refused at the surface before any prompt is read the same way. No step
+runs while part 3 is refused. So a session whose person has no shell of their
+own comes out of a refusal by a prompt sent once the cause is repaired: by a
+commit made elsewhere and pulled through a call the content repository's row
+before every call lets through as a repair, or from another session; and a new
+session's start, which binds, begins the tree's record afresh like any start
+that binds.
 
 A start writes no hook registration of the project's place, runs no regen and
 reads nothing of the shared `.claude/settings.json`. Those registrations are
@@ -3439,8 +3502,10 @@ is handed in by hand where the host runs no event for it.
 
 It does its work for every prompt until one is accepted. A prompt is accepted
 where it binds the session or finds it bound, and carries every field the
-bound seat asks for; a prompt that is refused leaves the next one to be read
-the same way. Once one is accepted, the start record says so, and at any later
+bound seat asks for, and, where the tree's start record says the start was
+refused at the surface, where part 3 run again for it passes, as the section on
+the tree's own files says; a prompt that is refused leaves the next one to be
+read the same way. Once one is accepted, the start record says so, and at any later
 prompt the verb reads the record, prints nothing and exits 0 at once.
 
 A prompt is read for a role only while no prompt of the start has been let
@@ -3584,12 +3649,15 @@ step runs again to its end.
 homma answers whether a session's calls are to be held until its start has
 passed; a content repository that registers a hook row before every tool call
 holds them, and one that registers none is not held. A start passes where its
-bind was not refused and every step its seat runs has passed, the last of them
-being whatever step a content repository's rows make the confirmation.
+bind was not refused, its part 3 was not refused, every step its seat runs has
+passed, the last of them being whatever step a content repository's rows make
+the confirmation, and no bind of the clone from another tree has changed the
+binding record since.
 
 `homma start held` answers that and nothing else. It reads the start record of
-the tree its own process runs in, and the digest of the clone's binding record,
-and nothing else. It prints nothing and exits 0 where the calls pass: the start
+the tree the section on the tree's own files says it judges, the tree the
+session started in, and the digest of the clone's binding record, and nothing
+else. It prints nothing and exits 0 where the calls pass: the start
 passed, or it bound nothing and refused nothing, the case of a session with no
 binding, and no bind of the clone since has changed the binding record. It
 prints one line and exits 2 where the calls are held, whatever the reason:
@@ -3780,29 +3848,42 @@ variables, that script is floor and carries nothing of a seat.
   sparse worktree writes that tree's places and keeps its records in that
   tree's git directory; a start in the main tree after it takes away nothing of
   the worktree's file, and the reverse, over a key the rows then stop giving; a
-  linked worktree whose local file was written under the common record starts
-  from a copy of it, and a key the rows stop giving is taken away there.
+  linked worktree with no record of its own begins one afresh, a key a person
+  set there by hand left as it was.
 - Held by tree: a refusal in one tree is not lifted by a passing start in
   another; a tree with no start record has its calls held with the line naming
-  a start there; after a bind in another tree, `held` in this one exits 2 with
-  its line, and a start here passes it again; a bind of the same seat leaving
-  the binding record's bytes equal holds nothing.
+  a start there, a linked worktree that ran its starts before records were kept
+  a tree among them; after a bind in another tree, `held` in this one exits 2
+  with its line, and a start here passes it again; a bind of the same seat
+  leaving the binding record's bytes equal holds nothing; two trees giving two
+  roles holding each other in turn; a start whose clone is bound again between
+  its bind and its part 3 refused at the surface with nothing written.
+- The tree judged: `held`, `homma start prompt` and a start of a source that
+  keeps the binding, each handed a payload with `CLAUDE_PROJECT_DIR` naming the
+  main tree and run from a linked worktree's directory, judge and write the
+  main tree; with the variable unset, the working directory's tree; run by hand,
+  the working directory's tree.
 - Asked of git: a path git does not ignore, untracked and tracked, each refuses
   the start before anything is written, with its line, the record saying so,
   `wait` exiting 2 and `held` exiting 2 naming the first cause; the same path
   refused by `homma surface write`, `put`, `homma agents render`, `homma agent
   regen` and `homma local set`, each with the same line; a line in the clone's
-  exclude file answering for every tree of the clone; over a fixture whose
+  exclude file answering for every tree of the clone; an ignore line taken out
+  after a file was written refusing the next start with nothing changed in the
+  tree's inputs; over a fixture whose
   ignore file names every path and whose surface reaches the clone, the
   status, the index, every ignore file and every head equal what they were;
   the clone's own file not ignored leaving the role bound as the option with
   its line; nothing asked in a tree that is no git work tree.
-- Twice: a second start over the same inputs reads no template and no row file
-  for part 3, renames nothing, creates nothing and changes no write record and
-  no generation record; a change of one template or one class row rewrites
-  what it reaches and nothing else; a file changed by hand, one taken out by
-  hand and one whose input changed while its own entry did not, each found and
-  written again; the check and `unlisted` reading the environment at both.
+- Twice: a second start over the same inputs opens no template and no row file
+  for part 3, looks up only the record's entries and listings, asks git once,
+  renames nothing, creates nothing and changes no write record and no
+  generation record; a change of one template or one class row rewrites what
+  it reaches and nothing else; a file changed by hand and one taken out by hand
+  each found and written again; a row file, a template and a layer of the
+  manifest each added alone, found and what they give written; a file put by
+  hand into the agents directory found and named; the check and `unlisted`
+  reading the environment at both.
 - The agent files: one removed by hand is written again by the next start; one
   homma wrote that no class names any more, its bytes as recorded, is taken
   away; one whose bytes changed since, and one no record holds, are named and
@@ -3816,8 +3897,10 @@ variables, that script is floor and carries nothing of a seat.
   naming one: no step run, for a start that binds and for one that keeps the
   binding, `held` exiting 2 naming the first cause in part 3's order and `show`
   naming every cause; on a platform with no lock, the writers' line and the
-  start going on; `homma start prompt` binding and then refused at part 3, and
-  every later prompt refused at once until a start by hand.
+  start going on with its check naming the drifts; `homma start prompt` binding
+  and then refused at part 3, the next prompt running part 3 again, refused
+  while the cause stands and accepted once it is repaired, and a prompt after a
+  start refused at the surface read the same way.
 - `homma seat check` refusing a class naming a template the corpus does not
   hold, beside the refusal of two classes naming one.
 - The regen: a wrapper written only where its bytes or mode differ, with mode
