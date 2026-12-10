@@ -1,8 +1,8 @@
 error[E0599]: no method named `denial_reason` found for reference `&Rows` in the current scope
-  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:17:16
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:18:14
    |
-17 |     Some((rows.denial_reason("no_fetch")?, rows.allowed_form("no_fetch")?))
-   |                ^^^^^^^^^^^^^
+18 |         rows.denial_reason("no_fetch")?,
+   |              ^^^^^^^^^^^^^
    |
 help: there is a method `denials` with a similar name, but with different arguments
   --> src/seats/rows.rs
@@ -11,25 +11,25 @@ help: there is a method `denials` with a similar name, but with different argume
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0599]: no method named `allowed_form` found for reference `&Rows` in the current scope
-  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:17:49
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:19:14
    |
-17 |     Some((rows.denial_reason("no_fetch")?, rows.allowed_form("no_fetch")?))
-   |                                                 ^^^^^^^^^^^^
+19 |         rows.allowed_form("no_fetch")?,
+   |              ^^^^^^^^^^^^
    |
 help: there is a method `clone_from` with a similar name
    |
-17 -     Some((rows.denial_reason("no_fetch")?, rows.allowed_form("no_fetch")?))
-17 +     Some((rows.denial_reason("no_fetch")?, rows.clone_from("no_fetch")?))
+19 -         rows.allowed_form("no_fetch")?,
+19 +         rows.clone_from("no_fetch")?,
    |
 
 error[E0616]: field `reason` of struct `DenialRow` is private
-  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:22:26
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:25:26
    |
-22 |     format!("{} {}", row.reason, row.instead)
+25 |     format!("{} {}", row.reason, row.instead)
    |                          ^^^^^^ private field
 
 error[E0616]: field `instead` of struct `DenialRow` is private
-  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:22:38
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:25:38
    |
-22 |     format!("{} {}", row.reason, row.instead)
+25 |     format!("{} {}", row.reason, row.instead)
    |                                      ^^^^^^^ private field
