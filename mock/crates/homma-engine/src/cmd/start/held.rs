@@ -126,8 +126,18 @@ pub(crate) fn unreadable(why: &str) -> String {
 /// The record cannot be read.
 pub fn held(cfg: &Config) -> Result<Outcome> {
     // A tree that is not the clone's has no start to wait for and no repair to name: nothing is held.
-    let Some(path) = record::path(&cfg.workspace.path)? else {
-        return Ok(Outcome::Ok);
+    // Where git cannot say which tree this is, no start can have passed in it, so the calls are held
+    // with the cause.
+    let path = match record::path(&cfg.workspace.path) {
+        Ok(Some(path)) => path,
+        Ok(None) => return Ok(Outcome::Ok),
+        Err(why) => {
+            println!(
+                "the calls are held: {}; repair it and run `homma start`",
+                super::one_line(&why)
+            );
+            return Ok(Outcome::Exit(2));
+        },
     };
     let line = match Record::load(&path)? {
         Loaded::Missing => line(None),

@@ -52,14 +52,16 @@ pub use wait::wait;
 /// # Errors
 /// A file of the start or of the surface cannot be read or written.
 pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outcome> {
-    // A start writes nothing in a tree that is not the clone's or a linked worktree of it.
-    let Some(path) = record::path(&cfg.workspace.path)? else {
+    // A start writes nothing in a tree that is not the clone's or a linked worktree of it. The tree
+    // is judged once here, and every later part of the start reads this answer.
+    let Some(tree) = record::judged(&cfg.workspace.path)? else {
         return Ok(Outcome::Ok);
     };
+    let path = tree.record();
     // The first write of a start, added to the record as it stands. Everything that can fail in a
     // start, the manifest's catalogue check among it, comes after it, so a failure leaves a stop.
     let unread = Record::begin(&path)?;
-    match work(cfg, manifest, &path, option, unread) {
+    match work(cfg, manifest, &tree, option, unread) {
         Ok(outcome) => Ok(outcome),
         Err(failure) => {
             // A start that fails to go on is not at work, and the failure stays in the record as a
@@ -102,10 +104,11 @@ fn refuse(path: &Path, place: Refused) -> Result<Outcome> {
 fn work(
     cfg: &Config,
     manifest: &Path,
-    path: &Path,
+    tree: &record::Judged,
     option: Option<&str>,
     unread: Option<String>,
 ) -> Result<Outcome> {
+    let path = &tree.record();
     // The manifest's catalogue, checked once the record says the start runs.
     let ws = org::load(manifest)?;
     let ws = &ws;
@@ -177,7 +180,7 @@ fn work(
         record::binding_digest(&cfg.workspace.path)?
     };
     Record::update(path, |rec| rec.binding = digest)?;
-    if let Err(stopped) = checked_surface(cfg, manifest, path)? {
+    if let Err(stopped) = checked_surface(cfg, manifest, tree)? {
         return Ok(stopped);
     }
     // 5. The steps of the bound seat.
@@ -188,13 +191,17 @@ fn work(
 /// reported misses handed on once by their ids. The exit of a start the surface stopped, its
 /// record written: a stopping miss stops it with exit 2, and a start that keeps the binding over a
 /// binding record that does not read meets that refusal at the surface and is refused with exit 1.
-fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<(), Outcome>> {
+fn checked_surface(
+    cfg: &Config,
+    manifest: &Path,
+    judged: &record::Judged,
+) -> Result<Result<(), Outcome>> {
     // 3. What the tree is given, in the order of the section on the tree's own files; a refusal
     // of any of its steps is a refusal at the surface. The tree is the one the start runs in, which
     // is the clone's own in the common case and a linked worktree of it where the session is in one.
+    let path = &judged.record();
     let mut tree_cfg = cfg.clone();
-    tree_cfg.workspace.path = record::tree(&cfg.workspace.path)?
-        .context("the tree of a start is the clone's, which its first write checked")?;
+    tree_cfg.workspace.path = judged.root().to_path_buf();
     let mut out = surface::Printer::new(LineFormat::Text);
     if let Err(refused) = tree::lay(&tree_cfg, manifest, path, &mut out)? {
         return Ok(Err(refused));
@@ -231,7 +238,7 @@ fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<
         return Ok(Err(Outcome::Exit(2)));
     }
     // 4. The reported misses, handed on once by their ids.
-    for line in miss::hand_on(cfg, &cfg.start, &checked.reported)? {
+    for line in miss::hand_on(cfg, &cfg.start, &checked.reported, &judged.filed())? {
         println!("{line}");
     }
     Ok(Ok(()))

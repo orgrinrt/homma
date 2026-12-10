@@ -73,6 +73,22 @@ fn a_directory_that_is_no_work_tree_is_asked_nothing() {
     );
 }
 
+// Mutation: any failure of git taken for a directory that is no work tree answers none, and the
+// writer that asked writes with nothing asked, which fails the assertion that it is an error.
+#[test]
+fn a_tree_where_git_fails_for_a_cause_of_its_own_is_an_error_and_not_no_work_tree() {
+    let d = ignoring();
+    let config = d.path().join(".git/config");
+    let mut text = fs::read_to_string(&config).unwrap();
+    text.push_str("\n[a section git does not read\n");
+    fs::write(&config, text).unwrap();
+    let asked = not_ignored(d.path(), &[".claude/settings.local.json"]);
+    assert!(
+        matches!(&asked, Err(GitError::Failed { stderr, .. }) if stderr.contains("bad config")),
+        "{asked:?}"
+    );
+}
+
 // Mutation: an empty list answered as no work tree, by none instead of an empty list, fails the
 // assertion. Whether git is run for it cannot be told from the answer, since git answers an empty
 // input with nothing and exit 1, so the test does not claim that.

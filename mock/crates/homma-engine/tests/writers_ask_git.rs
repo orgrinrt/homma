@@ -185,6 +185,78 @@ fn a_tracked_path_is_never_written() {
     assert_eq!(std::fs::read(&file).unwrap(), before);
 }
 
+/// The clone at `root` given a line its git does not read, so every git run there fails for a cause
+/// of git's own and not for want of a repository.
+fn broken(root: &Path) {
+    let config = root.join(".git/config");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("\n[a section git does not read\n");
+    std::fs::write(config, text).unwrap();
+}
+
+/// The paths of the tree these writers write, as `listing` gives them: everything under `.claude/`
+/// and the clone's own file. An identity's index and the corpora are no paths of the ask.
+fn asked_paths(root: &Path) -> Vec<(String, Option<Vec<u8>>)> {
+    let mut all = support::start::listing(&root.join(".claude"));
+    all.push((
+        "homma.local.toml".to_string(),
+        std::fs::read(root.join("homma.local.toml")).ok(),
+    ));
+    all
+}
+
+// Mutation: an ask that takes any failure of git for a tree that is no work tree asks nothing and
+// writes, which fails each refusal and each listing; the writers' line naming git's own failure is
+// the second assertion of each.
+#[test]
+fn every_writer_refuses_where_git_fails_in_its_tree_for_a_cause_of_its_own() {
+    let d = workspace(IGNORED);
+    broken(d.path());
+    let before = asked_paths(d.path());
+    let out = regen(d.path());
+    assert!(!out.status.success(), "the regen: {}", text(&out));
+    assert!(text(&out).contains("bad config"), "{}", text(&out));
+    assert!(
+        asked_paths(d.path()) == before,
+        "the regen wrote in the tree"
+    );
+
+    let d = content(None);
+    broken(d.path());
+    let before = asked_paths(d.path());
+    let out = bin()
+        .arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["agents", "render"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success(), "the generation: {}", text(&out));
+    assert!(text(&out).contains("bad config"), "{}", text(&out));
+    assert!(
+        asked_paths(d.path()) == before,
+        "the generation wrote in the tree"
+    );
+
+    let d = tempfile::tempdir().unwrap();
+    run_git(d.path(), &["init", "-q"]);
+    put(d.path(), "homma.toml", "[workspace]\nname = \"w\"\n");
+    put(d.path(), ".gitignore", "/homma.local.toml\n");
+    put(
+        d.path(),
+        "homma.local.toml",
+        "[instance]\nwork = \"kiosk\"\n",
+    );
+    broken(d.path());
+    let before = asked_paths(d.path());
+    let out = local_set(d.path());
+    assert!(!out.status.success(), "`local set`: {}", text(&out));
+    assert!(text(&out).contains("bad config"), "{}", text(&out));
+    assert!(
+        asked_paths(d.path()) == before,
+        "`local set` wrote in the tree"
+    );
+}
+
 // Mutation: an answer kept from the first write, as the record's entry, lets the write through
 // once its ignore line is gone, which fails the refusal.
 #[test]

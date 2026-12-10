@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The start record: one file under the clone's common git directory, beside the binding record,
-//! that every verb of a start reads. A start writes it before anything else it does, so none means
-//! no start ran.
+//! The start record: one file in the git directory of the tree a start ran in, the binding record
+//! lying under the clone's common one, that every verb of a start reads. A start writes it before
+//! anything else it does, so none means no start ran in that tree.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -195,41 +195,70 @@ pub(crate) enum State {
     Passed,
 }
 
+/// The tree a verb of a start judges, the clone's own or a linked worktree of it, and where its
+/// records lie in its own git directory.
+pub(crate) struct Judged(git::work_tree::WorkTree);
+
+impl Judged {
+    /// The root of the tree, which a start writes the places and the agent files of.
+    pub(crate) fn root(&self) -> &Path {
+        self.0.root()
+    }
+
+    /// Where the tree's start record lies.
+    pub(crate) fn record(&self) -> PathBuf {
+        self.0.git_dir().join(RECORD)
+    }
+
+    /// Where the ids of the misses handed on lie for the tree.
+    pub(crate) fn filed(&self) -> PathBuf {
+        self.0.git_dir().join(FILED)
+    }
+}
+
 /// The tree a verb of a start judges: the innermost one git resolves from the directory
-/// `CLAUDE_PROJECT_DIR` names wherever that variable is set, else from the working directory, which
-/// is the case of a run by hand. The host's hooks page gives a handler's working directory as the
-/// session's current one, which follows the session into another tree, and the variable as the
-/// project's root where the session started.
+/// `CLAUDE_PROJECT_DIR` names wherever that variable is set to a directory, else from the working
+/// directory, which is the case of a run by hand. The host's hooks page gives a handler's working
+/// directory as the session's current one, which follows the session into another tree, and the
+/// variable as the project's root where the session started.
 ///
 /// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
-/// directory is the clone's. A tree of another repository, a member under the clone's root among
-/// them, is not judged, and neither is a directory that lies in no git work tree: none, and nothing
-/// of a start is written there.
+/// directory is the clone's. Where git answers that the directory lies in a tree of another
+/// repository, a member under the clone's root among them, or in no work tree, none is judged and
+/// nothing of a start is written there. Where git cannot say, the directory being gone or git
+/// failing for a cause of its own, that is an error, so no verb passes on it.
 ///
 /// # Errors
-/// Git cannot be started, or the clone at `clone` has no git directory.
-pub(crate) fn tree(clone: &Path) -> Result<Option<PathBuf>> {
+/// The directory is gone, git cannot be started or fails there or in the clone, or the clone at
+/// `clone` lies in no git work tree.
+pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
     let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir),
-        None => std::env::current_dir().context("the working directory of the verb")?,
-    };
-    let top = match git::work_tree::toplevel(&from) {
-        Ok(top) => top,
-        // Git ran and answered that the directory is in no work tree.
-        Err(git::GitError::Failed {
-            ..
-        }) => return Ok(None),
-        Err(e) => {
-            return Err(e).with_context(|| {
-                format!("the tree {} lies in cannot be asked of git", from.display())
-            });
+        Some(dir) => {
+            let dir = PathBuf::from(dir);
+            if !dir.is_dir() {
+                anyhow::bail!(
+                    "the directory `CLAUDE_PROJECT_DIR` names, {}, is not there, so the tree to \
+                     judge is not known",
+                    dir.display()
+                );
+            }
+            dir
+        },
+        None => {
+            std::env::current_dir().context(
+                "the working directory of the verb is not there, so the tree to judge is not known",
+            )?
         },
     };
-    let own = git::common_dir(clone)
-        .with_context(|| format!("the git directory of the clone {}", clone.display()))?;
-    let there = git::common_dir(&top)
-        .with_context(|| format!("the git directory of the tree {}", top.display()))?;
-    Ok((own == there).then_some(top))
+    let Some(tree) = git::work_tree::locate(&from)
+        .with_context(|| format!("git cannot say which tree {} lies in", from.display()))?
+    else {
+        return Ok(None);
+    };
+    let own = git::work_tree::locate(clone)
+        .with_context(|| format!("git cannot say which tree the clone {} is", clone.display()))?
+        .with_context(|| format!("the clone {} lies in no git work tree", clone.display()))?;
+    Ok((own.common_dir() == tree.common_dir()).then_some(Judged(tree)))
 }
 
 /// The digest of the bytes of the binding record of the clone at `root`, none where there is no
@@ -248,18 +277,11 @@ pub(crate) fn binding_digest(root: &Path) -> Result<Option<Digest>> {
 
 /// Where the record of the tree judged lies, in the tree's own git directory, none where the tree
 /// is not the clone's.
+///
+/// # Errors
+/// As [`judged`].
 pub(crate) fn path(clone: &Path) -> Result<Option<PathBuf>> {
-    tree(clone)?
-        .map(|top| Ok(git::git_dir(&top)?.join(RECORD)))
-        .transpose()
-}
-
-/// Where the ids of the misses handed on lie for the tree judged, in its own git directory, none
-/// where the tree is not the clone's.
-pub(crate) fn filed_path(clone: &Path) -> Result<Option<PathBuf>> {
-    tree(clone)?
-        .map(|top| Ok(git::git_dir(&top)?.join(FILED)))
-        .transpose()
+    Ok(judged(clone)?.map(|tree| tree.record()))
 }
 
 /// What the file of the record holds.

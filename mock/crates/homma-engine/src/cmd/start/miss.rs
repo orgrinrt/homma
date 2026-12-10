@@ -7,6 +7,8 @@
 //! vendor's keys, and each reported miss it hands to the program `[start] file` names, once by
 //! its id.
 
+use std::path::Path;
+
 use anyhow::Result;
 use homma_api::StartConfig;
 use homma_core::Config;
@@ -31,22 +33,21 @@ pub(crate) fn host_version(cfg: &Config) -> Option<String> {
 }
 
 /// Each of `misses` not yet handed on, handed to the program `start.file` names with its id and its
-/// line as arguments, and its id kept in the file beside the record where the program succeeded.
+/// line as arguments, and its id kept in `kept`, the file beside the tree's start record, where the
+/// program succeeded.
 /// Where the key is unset nothing is handed anywhere. Returns the lines to print, one for each
 /// program that did not run or failed.
 pub(crate) fn hand_on(
     cfg: &Config,
     start: &StartConfig,
     misses: &[Reported],
+    kept: &Path,
 ) -> Result<Vec<String>> {
     let Some(argv) = &start.file else {
         return Ok(Vec::new());
     };
     let root = &cfg.workspace.path;
-    let Some(kept) = record::filed_path(root)? else {
-        return Ok(Vec::new());
-    };
-    let done = record::filed(&kept)?;
+    let done = record::filed(kept)?;
     let mut said = Vec::new();
     for miss in misses.iter().filter(|m| !done.contains(&m.id)) {
         let handed = program::command(root, argv).and_then(|mut c| {
@@ -57,7 +58,7 @@ pub(crate) fn hand_on(
                 .filter(|s| s.success())
         });
         if handed.is_some() {
-            record::file(&kept, &miss.id)?;
+            record::file(kept, &miss.id)?;
         } else {
             said.push(format!(
                 "the program `[start] file` names did not take the miss of `{}`, so it is handed \

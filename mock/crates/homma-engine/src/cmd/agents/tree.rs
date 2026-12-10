@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use homma_core::Config;
 use homma_org::seats;
 
@@ -98,11 +98,11 @@ pub(crate) fn generate(cfg: &Config, manifest: &Path, write: bool) -> Result<Gen
     let root = &cfg.workspace.path;
     let clone = homma_api::AbsPath::new(std::path::absolute(root)?)?;
     let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
-    // The record of a tree lies in its own git directory; a tree that is no git work tree keeps
-    // none.
-    let record = homma_core::release::git::git_dir(root)
-        .ok()
-        .map(|dir| dir.join(homma_org::agents::RECORD));
+    // The record of a tree lies in its own git directory; a tree git answers is no work tree keeps
+    // none, and git failing there for a cause of its own refuses the run before anything is written.
+    let record = homma_core::release::git::work_tree::locate(root)
+        .with_context(|| format!("git cannot say which tree {} is", root.display()))?
+        .map(|tree| tree.git_dir().join(homma_org::agents::RECORD));
     let at = Where {
         root,
         corpus: &src,

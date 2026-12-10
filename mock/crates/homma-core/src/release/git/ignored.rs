@@ -10,7 +10,8 @@ use std::path::Path;
 use super::{GitError, named};
 
 /// Which of `paths`, relative to the work tree at `cwd`, git does not ignore, in the order given;
-/// none where `cwd` is no git work tree, which has nothing to ask.
+/// none where git answers that `cwd` lies in no work tree, which has nothing to ask, as
+/// [`super::work_tree::locate`] tells it from git failing.
 ///
 /// The paths go to one run of `git check-ignore` with the index read, so a tracked path is
 /// answered as not ignored whatever pattern names it, and every ignore source git reads for the tree
@@ -18,10 +19,9 @@ use super::{GitError, named};
 /// A path need not exist, and a directory is named with a trailing slash.
 ///
 /// # Errors
-/// git could not be started, or `check-ignore` refused the paths.
+/// git could not be started, failed for a cause of its own, or `check-ignore` refused the paths.
 pub fn not_ignored(cwd: &Path, paths: &[&str]) -> Result<Option<Vec<String>>, GitError> {
-    let inside = named(cwd, &["rev-parse", "--is-inside-work-tree"], &[], None)?;
-    if !inside.ok() || inside.stdout.trim() != "true" {
+    if super::work_tree::locate(cwd)?.is_none() {
         return Ok(None);
     }
     if paths.is_empty() {
