@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use support::seats::{put, text};
+use support::seats::{put, run_git, text};
 use support::start::{at, run, said, with_agent_classes};
 use support::steps::{step, wait, with_own};
 
@@ -178,6 +178,156 @@ fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_f
     assert!(
         std::fs::read_to_string(&record).unwrap().contains(&entry),
         "the record is written anew with this engine's entry"
+    );
+}
+
+/// A time long before any record a test makes, which a file is given so that the record's own write
+/// is later than the file's.
+const LONG_AGO: u64 = 1_000_000_000;
+
+/// The modification time of `path` set to `secs` after the epoch, and nothing else of it.
+fn set_time(path: &Path, secs: u64) {
+    let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+        .unwrap();
+}
+
+/// A file as the generation record sees it: its inode, its size and its modification time.
+fn as_recorded(path: &Path) -> (u64, u64, i64, i64) {
+    let meta = std::fs::metadata(path).unwrap();
+    (meta.ino(), meta.len(), meta.mtime(), meta.mtime_nsec())
+}
+
+/// `from` in the file at `path` replaced by `to` of the same length, written into the same inode, and
+/// the file given back its modification time: it is as the record saw it in size, time and inode
+/// and holds other bytes.
+fn changed_unseen(path: &Path, from: &str, to: &str) {
+    assert_eq!(from.len(), to.len(), "the change keeps the size");
+    let seen = as_recorded(path);
+    let was = std::fs::read_to_string(path).unwrap();
+    assert!(was.contains(from), "{} holds {from}", path.display());
+    let mut file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    std::io::Write::write_all(&mut file, was.replace(from, to).as_bytes()).unwrap();
+    drop(file);
+    set_time(path, u64::try_from(seen.2).unwrap());
+    assert_eq!(
+        as_recorded(path),
+        seen,
+        "the file looks as the record saw it"
+    );
+}
+
+// Mutation: a start that opens and renders the templates whatever the record says writes the
+// changed bytes into the agent file, which fails the first assertion; one that takes no note of a
+// template whose time moved misses the change at the third start, which fails the second.
+#[test]
+fn a_second_start_opens_no_template_whose_entry_is_as_recorded() {
+    let d = with_own(&[step("a", &["true"], "")]);
+    with_agent_classes(d.path());
+    let template = d.path().join(".shared/agents/coordinating.md.tmpl");
+    set_time(&template, LONG_AGO);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let agent = d.path().join(".claude/agents/coordinating.md");
+    let first = std::fs::read(&agent).unwrap();
+    changed_unseen(&template, "Body of", "Dody of");
+    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    assert_eq!(
+        std::fs::read(&agent).unwrap(),
+        first,
+        "a template that looks as recorded is not opened"
+    );
+    // The control: the same change seen by its time is found and written.
+    set_time(&template, LONG_AGO + 1);
+    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    assert!(
+        String::from_utf8(std::fs::read(&agent).unwrap())
+            .unwrap()
+            .contains("Dody of"),
+        "a template whose time moved is read"
+    );
+}
+
+// Mutation: a start that reads every row file whatever the record says gives the class its new
+// template, which writes `bbbbb.md` and takes `aaaaa.md` away and fails the first two assertions; one
+// that takes no note of a row file whose time moved fails the last.
+#[test]
+fn a_second_start_opens_no_row_file_whose_entry_is_as_recorded() {
+    let d = with_own(&[step("a", &["true"], "")]);
+    with_agent_classes(d.path());
+    for name in ["aaaaa", "bbbbb"] {
+        put(
+            d.path(),
+            &format!(".shared/agents/{name}.md.tmpl"),
+            &format!("---\nname: {name}\ndescription: d\n---\n\nBody of {{{{ name }}}}.\n"),
+        );
+    }
+    put(
+        d.path(),
+        "registry/more.toml",
+        "[[seat_class]]\nid = \"sparing\"\ndescription = \"d\"\nagent = \"aaaaa\"\n",
+    );
+    run_git(d.path(), &["add", ".shared", "registry"]);
+    run_git(d.path(), &[
+        "commit",
+        "-qm",
+        "a class and two more templates",
+    ]);
+    let rows = d.path().join("registry/more.toml");
+    set_time(&rows, LONG_AGO);
+    let first = at(d.path(), "startup");
+    assert_eq!(first.status.code(), Some(0), "{}", said(&first));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let (old, new) = (
+        d.path().join(".claude/agents/aaaaa.md"),
+        d.path().join(".claude/agents/bbbbb.md"),
+    );
+    assert!(old.is_file() && !new.exists());
+    changed_unseen(&rows, "\"aaaaa\"", "\"bbbbb\"");
+    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    assert!(
+        old.is_file(),
+        "a row file that looks as recorded is not read"
+    );
+    assert!(!new.exists(), "and gives nothing new");
+    // The control: the same change seen by its time is found.
+    set_time(&rows, LONG_AGO + 1);
+    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    assert!(
+        new.is_file() && !old.exists(),
+        "a row file whose time moved is read"
+    );
+}
+
+// Mutation: a generation record that holds no listing of the directory a layer lies in, or a start
+// that reads no layer, leaves the layer put alone unfound, which fails the second assertion.
+#[test]
+fn a_layer_of_the_manifest_added_alone_is_found_by_the_next_start() {
+    let d = with_own(&[step("a", &["true"], "")]);
+    with_agent_classes(d.path());
+    let manifest = std::fs::read_to_string(d.path().join("homma.toml")).unwrap();
+    put(
+        d.path(),
+        "homma.toml",
+        &format!("layers = [\"homma.team.toml\"]\n{manifest}"),
+    );
+    run_git(d.path(), &["commit", "-qam", "a layer named"]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let record = d.path().join(".git/homma/generated.toml");
+    assert!(
+        !std::fs::read_to_string(&record)
+            .unwrap()
+            .contains("homma.team.toml"),
+        "a layer that is not there is not read"
+    );
+    put(d.path(), "homma.team.toml", "");
+    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    assert!(
+        std::fs::read_to_string(&record)
+            .unwrap()
+            .contains("homma.team.toml"),
+        "the layer put alone is found and read"
     );
 }
 
