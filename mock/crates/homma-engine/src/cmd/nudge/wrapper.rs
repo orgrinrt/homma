@@ -42,10 +42,8 @@ pub(crate) fn install_wrappers(
         }
         let matcher = matcher(nudges, event);
         let script = aggregate::carrying(wrapper(nudges, event), [(event, matcher.as_str(), "")]);
-        root.write(&target, script)
+        root.write_executable(&target, script)
             .with_context(|| format!("write {}", target.as_path().display()))?;
-        #[cfg(unix)]
-        root.set_executable(&target)?;
         out.entries.push(HookEntry {
             event: event.to_string(),
             matcher,

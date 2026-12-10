@@ -362,6 +362,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     skip_configs,
                     skip_aggregate,
                     skip_surfaces,
+                    sweep_shared,
                 } => {
                     let cfg = load_config(&cli)?;
                     // The identity index first, so each instance has one as current
@@ -384,6 +385,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                             skip_configs:      *skip_configs,
                             skip_aggregate:    *skip_aggregate,
                             skip_surfaces:     *skip_surfaces,
+                            sweep_shared:      *sweep_shared,
                         },
                         cli.output,
                     )

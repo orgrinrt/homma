@@ -188,21 +188,39 @@ impl ClonePlaces {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    /// The regen's two runs of the writer: the local file given `local` and
-    /// the shared file `file` swept by `sweep`, each under the lock for itself
-    /// alone. Both files are read first, so one that does not parse leaves
-    /// both as they were, and the local file is written first, so a failure
-    /// between the two leaves a registration twice rather than nowhere.
+    /// The regen's runs of the writer: the local file given `local`, and the
+    /// shared file `file` swept by `sweep` only where `sweeping`, each under
+    /// the lock for itself alone. Both files are read first, so one that does
+    /// not parse leaves both as they were, and the local file is written
+    /// first, so a failure between the two leaves a registration twice rather
+    /// than nowhere. Where it does not sweep the shared file is written by
+    /// nothing, and each registration of homma's found in it is given back as
+    /// a line naming it and the flag that takes it out.
     pub(crate) fn regen(
         &self,
         local: PlaceGiven,
         file: SharedFile,
         sweep: &SharedSweep,
-    ) -> Result<()> {
+        sweeping: bool,
+    ) -> Result<Vec<String>> {
         read(self.project.file.as_path())?;
-        self.shared.held()?;
+        let held = self.shared.held()?;
         self.project.write(local)?;
-        self.shared.sweep(file, sweep)
+        if sweeping {
+            self.shared.sweep(file, sweep)?;
+            return Ok(Vec::new());
+        }
+        Ok(sweep
+            .found(&held)
+            .into_iter()
+            .map(|(event, command)| {
+                format!(
+                    "{} holds a registration of the regen's own on {event}: {command}; `agent \
+                     regen --sweep-shared` takes it out",
+                    self.shared.name()
+                )
+            })
+            .collect())
     }
 }
 

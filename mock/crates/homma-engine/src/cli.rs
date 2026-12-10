@@ -624,6 +624,12 @@ pub enum AgentOp {
         /// command passes it when it runs the regen for the hook wrappers.
         #[arg(long)]
         skip_surfaces:     bool,
+        /// Sweep homma's registrations out of the clone's tracked shared
+        /// settings file, the one run of the regen that changes it. Without
+        /// the flag the file is read and left as it is, and each registration
+        /// of the regen's own found in it is named in one line.
+        #[arg(long)]
+        sweep_shared:      bool,
     },
 }
 

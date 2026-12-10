@@ -91,10 +91,8 @@ pub(crate) fn install_workspace_gate(
         ));
     }
     let body = crate::cmd::aggregate::carrying(gate_script(&repos), [("PreToolUse", "Bash", "")]);
-    root.write(&target, body)
+    root.write_executable(&target, body)
         .with_context(|| format!("writing {}", target.as_path().display()))?;
-    #[cfg(unix)]
-    root.set_executable(&target)?;
     // `${CLAUDE_PROJECT_DIR}`, for the same reason the per-repo wrappers use
     // it: the host substitutes the project root regardless of the working
     // directory the hook runs in, so the registration stays right when the

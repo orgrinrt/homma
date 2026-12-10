@@ -128,10 +128,8 @@ pub(crate) fn install_declared(
             row.matcher(),
             "",
         )]);
-        root.write(&target, script)
+        root.write_executable(&target, script)
             .with_context(|| format!("write {}", target.as_path().display()))?;
-        #[cfg(unix)]
-        root.set_executable(&target)?;
         out.entries.push(HookEntry {
             event:   event.to_string(),
             matcher: row.matcher().to_string(),

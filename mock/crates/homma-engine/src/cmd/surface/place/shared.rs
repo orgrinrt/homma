@@ -32,6 +32,11 @@ impl SharedPlace {
         read(self.0.file.as_path())
     }
 
+    /// The file's path, as a line names it.
+    pub(super) fn name(&self) -> String {
+        self.0.file.to_string()
+    }
+
     /// The sweep of the shared file `file` names, a run of the writer like
     /// any other: under the lock on its directory, every registration of
     /// homma's `sweep` names taken away, nothing set, every other key left as

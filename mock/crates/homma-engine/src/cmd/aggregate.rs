@@ -145,8 +145,7 @@ pub(crate) fn aggregate_repo(
     // Cleans both prior-homma aggregated rules (kept after retirement
     // of rule aggregation) and prior-regen hook wrappers (the
     // idempotency guarantee for hooks).
-    clean_stale(root, &ws_rules, repo_name, ".md", Sweep::Everything)?;
-    clean_stale(root, &ws_hooks, repo_name, ".sh", Sweep::Marked)?;
+    clean_stale(root, &ws_rules, repo_name, ".md", Sweep::Everything, &[])?;
 
     // The workspace-relative path is the portable half and the only half the
     // wrappers may carry. A repo declared outside the workspace has none, and
@@ -160,6 +159,7 @@ pub(crate) fn aggregate_repo(
     let repo_rel = crate::cmd::util::relative_str(repo_rel);
 
     let mut out = Aggregated::default();
+    let mut written = Vec::new();
     out.hooks = aggregate_hooks(
         root,
         &claude_dir,
@@ -168,7 +168,11 @@ pub(crate) fn aggregate_repo(
         &repo_rel,
         settings_entries,
         &mut out.problems,
+        &mut written,
     )?;
+    // A wrapper of this side that this run did not write is one whose hook is gone: removed after
+    // the writes, so one that is written is never removed and made again.
+    clean_stale(root, &ws_hooks, repo_name, ".sh", Sweep::Marked, &written)?;
 
     Ok(out)
 }
@@ -198,6 +202,7 @@ fn clean_stale(
     repo_name: &str,
     ext: &str,
     sweep: Sweep,
+    keep: &[String],
 ) -> Result<()> {
     if !dir.as_path().is_dir() {
         return Ok(());
@@ -209,6 +214,9 @@ fn clean_stale(
         let entry = entry?;
         let name = entry.file_name();
         let s = name.to_string_lossy();
+        if keep.iter().any(|k| k.as_str() == s) {
+            continue;
+        }
         if s.starts_with(&prefix) && s.ends_with(ext) {
             // Proven before removing. A removal's damage is done at the call,
             // and this loop reads a directory that a symlink may have made
@@ -237,6 +245,7 @@ fn aggregate_hooks(
     repo_rel_path: &str,
     settings_entries: &mut Vec<HookEntry>,
     problems: &mut Vec<String>,
+    written: &mut Vec<String>,
 ) -> Result<usize> {
     let src_dir = repo_claude_dir.join("hooks");
     if !src_dir.is_dir() {
@@ -343,10 +352,9 @@ fn aggregate_hooks(
                 .iter()
                 .map(|r| (r.event.as_str(), r.matcher.as_str(), r.args.as_str())),
         );
-        root.write(&target_path, wrapper)
+        root.write_executable(&target_path, wrapper)
             .with_context(|| format!("write {}", target_path.as_path().display()))?;
-        #[cfg(unix)]
-        root.set_executable(&target_path)?;
+        written.push(target_name.clone());
 
         // `${CLAUDE_PROJECT_DIR}` rather than the path this run happened to
         // write to. The host substitutes it for the project root "regardless of

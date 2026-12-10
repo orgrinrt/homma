@@ -55,6 +55,16 @@ fn workspace() -> tempfile::TempDir {
 /// `homma agent regen [<repo>]` over the workspace at `root`, with `cargo`
 /// found first in `path` where it is given.
 fn regen(root: &Path, repo: Option<&str>, cargo: Option<&Path>) -> std::process::Output {
+    regen_with(root, repo, cargo, &[])
+}
+
+/// [`regen`] with `extra` flags beside the ones it gives.
+fn regen_with(
+    root: &Path,
+    repo: Option<&str>,
+    cargo: Option<&Path>,
+    extra: &[&str],
+) -> std::process::Output {
     let mut cmd = bin();
     cmd.arg("--config").arg(root.join("homma.toml")).args([
         "agent",
@@ -62,6 +72,7 @@ fn regen(root: &Path, repo: Option<&str>, cargo: Option<&Path>) -> std::process:
         "--skip-configs",
         "--skip-surfaces",
     ]);
+    cmd.args(extra);
     if cargo.is_none() {
         cmd.arg("--skip-cargo-mock");
     }
@@ -267,7 +278,8 @@ fn the_regen_sweeps_homma_s_registrations_out_of_the_shared_file_and_sets_nothin
     );
     let file = d.path().join(".claude/settings.json");
     let before = std::fs::metadata(&file).unwrap().ino();
-    let out = regen(d.path(), None, None);
+    // Mutation: a run that sweeps without the flag is the one the test below refuses.
+    let out = regen_with(d.path(), None, None, &["--sweep-shared"]);
     assert!(out.status.success(), "{}", text(&out));
     let v = shared(d.path());
     assert_eq!(v["theirs"], 1, "{v}");
@@ -304,13 +316,131 @@ fn the_regen_sweeps_homma_s_registrations_out_of_the_shared_file_and_sets_nothin
     );
 
     let swept = std::fs::metadata(&file).unwrap().ino();
-    let out = regen(d.path(), None, None);
+    let out = regen_with(d.path(), None, None, &["--sweep-shared"]);
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(
         std::fs::metadata(&file).unwrap().ino(),
         swept,
         "a second sweep renamed the shared file"
     );
+}
+
+const SHARED_WITH_REGISTRATIONS: &str = r#"{"theirs": 1, "hooks": {
+    "PostToolUse": [{"matcher": "Write", "hooks": [
+        {"type": "command", "command": ".claude/hooks/zed--old.sh"},
+        {"type": "command", "command": ".claude/hooks/hand.sh"}
+    ]}],
+    "Stop": [{"hooks": [
+        {"type": "command", "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/acre--guard.sh"}
+    ]}]
+}}"#;
+
+#[test]
+fn the_regen_without_the_flag_leaves_the_shared_file_and_names_each_registration() {
+    use std::os::unix::fs::MetadataExt;
+    let d = workspace();
+    put(d.path(), ".claude/settings.json", SHARED_WITH_REGISTRATIONS);
+    let file = d.path().join(".claude/settings.json");
+    let (bytes, ino) = (
+        std::fs::read(&file).unwrap(),
+        std::fs::metadata(&file).unwrap().ino(),
+    );
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    // Mutation: a sweep that runs without the flag changes the bytes or replaces the file.
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        bytes,
+        "the shared file was written"
+    );
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().ino(),
+        ino,
+        "the shared file was renamed"
+    );
+    // Mutation: a run that names nothing leaves the person to find them.
+    let said = text(&out);
+    for named in ["acre--guard.sh", "zed--old.sh"] {
+        let lines: Vec<&str> = said.lines().filter(|l| l.contains(named)).collect();
+        assert_eq!(lines.len(), 1, "{named} named once: {said}");
+        assert!(lines[0].contains("--sweep-shared"), "{}", lines[0]);
+    }
+    // A handler of a person's is no registration of the regen's and is not named.
+    assert!(!said.contains("hand.sh"), "{said}");
+    // The local file takes the registrations all the same.
+    assert!(registers(d.path(), "acre--"), "{:?}", commands(d.path()));
+}
+
+/// The wrappers the regen wrote under `.claude/hooks/`: the files whose names carry the mark of a
+/// side, each with its inode, its modification time and its mode.
+fn wrappers(root: &Path) -> std::collections::BTreeMap<String, (u64, i64, i64, u32)> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::read_dir(root.join(".claude/hooks"))
+        .unwrap()
+        .map(|e| e.unwrap())
+        .filter(|e| e.file_name().to_string_lossy().contains("--"))
+        .map(|e| {
+            let m = e.metadata().unwrap();
+            let name = e.file_name().to_string_lossy().to_string();
+            (name, (m.ino(), m.mtime(), m.mtime_nsec(), m.mode() & 0o777))
+        })
+        .collect()
+}
+
+#[test]
+fn a_second_regen_leaves_every_wrapper_byte_for_byte_and_its_time() {
+    let d = regenerated();
+    let first = wrappers(d.path());
+    assert!(
+        first.len() >= 3,
+        "the wrappers of both members and the declared row: {first:?}"
+    );
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    // Mutation: a wrapper written again without a difference moves its inode and its time.
+    assert_eq!(wrappers(d.path()), first);
+}
+
+#[test]
+fn a_wrapper_whose_mode_differs_is_written_again_at_the_mode_given() {
+    let d = regenerated();
+    let before = wrappers(d.path());
+    let name = before.keys().next().unwrap().clone();
+    let file = d.path().join(".claude/hooks").join(&name);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    // Mutation: a comparison of the bytes alone leaves the wrapper at 0644, and a run that
+    // changes the other wrappers moves their inodes.
+    let after = wrappers(d.path());
+    assert_eq!(after[&name].3, 0o755, "{name}");
+    assert_ne!(
+        after[&name].0, before[&name].0,
+        "{name} was not written again"
+    );
+    for (other, held) in &before {
+        if *other != name {
+            assert_eq!(
+                &after[other], held,
+                "{other} was written without a difference"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_regen_names_nothing_where_the_shared_file_holds_no_registration_of_its_own() {
+    let d = workspace();
+    put(
+        d.path(),
+        ".claude/settings.json",
+        r#"{"hooks": {"Stop": [{"hooks": [
+        {"type": "command", "command": ".claude/hooks/hand.sh"}]}]}}"#,
+    );
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    // Mutation: a line naming every handler of the file, or one where none is the regen's.
+    assert!(!text(&out).contains("--sweep-shared"), "{}", text(&out));
 }
 
 #[test]
