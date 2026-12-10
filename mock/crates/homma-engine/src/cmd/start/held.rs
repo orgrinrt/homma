@@ -22,13 +22,22 @@ pub(crate) fn line(record: Option<&Record>) -> Option<String> {
     match record.state() {
         State::Passed => None,
         State::Refused(place) => {
+            // A refusal at the surface is met by a start that keeps the binding, so only a start
+            // that binds repairs it.
+            let (at, repair) = match place {
+                record::Refused::Config => ("config", repair),
+                record::Refused::Payload => ("payload", repair),
+                record::Refused::Bind => ("bind", repair),
+                record::Refused::Surface => {
+                    (
+                        "surface",
+                        "run a start that binds: `homma start` by hand, or at a source `[start] \
+                         binds` names",
+                    )
+                },
+            };
             Some(format!(
-                "the calls are held: the start was refused at the {}, {repair}",
-                match place {
-                    record::Refused::Config => "config",
-                    record::Refused::Payload => "payload",
-                    record::Refused::Bind => "bind",
-                }
+                "the calls are held: the start was refused at the {at}, {repair}"
             ))
         },
         State::Stopped(stopped) => {

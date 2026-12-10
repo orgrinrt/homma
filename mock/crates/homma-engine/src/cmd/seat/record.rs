@@ -214,11 +214,11 @@ impl Recorded {
                 )
                 .map(|row| (h.event.clone(), row))
                 .map_err(|e| {
-                    anyhow::anyhow!(
+                    super::RecordUnread::says(format!(
                         "the binding record holds a hook row of `{}` that does not read; a start \
                          that binds writes it again: {e}",
                         h.event
-                    )
+                    ))
                 })
             })
             .collect()
@@ -238,16 +238,17 @@ impl Recorded {
         let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
         let root = Root::new(&dir, denied.permitting(&dir))?;
         let file = root.contain(&AbsPath::new(std::path::absolute(&path)?)?)?;
-        let keys = KeyRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
-        let denials =
-            DenialRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
+        let keys = KeyRowForm::recorded_in(&file)
+            .map_err(|line| super::RecordUnread::says(line.to_string()))?;
+        let denials = DenialRowForm::recorded_in(&file)
+            .map_err(|line| super::RecordUnread::says(line.to_string()))?;
         Rows::recorded(&keys, &denials).map_err(|refused| {
             let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
-            anyhow::anyhow!(
+            super::RecordUnread::says(format!(
                 "the binding record holds a surface key row or a denial row that does not read; \
                  a start that binds writes it again:\n{}",
                 lines.join("\n")
-            )
+            ))
         })
     }
 

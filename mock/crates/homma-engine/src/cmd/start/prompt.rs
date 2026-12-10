@@ -252,7 +252,8 @@ fn unbound_session(
         };
         rec.sources.first().cloned()
     })?;
-    if let Err(stopped) = checked_surface(cfg, manifest, path)? {
+    // A prompt that binds an unbound session wrote the record itself.
+    if let Err(stopped) = checked_surface(cfg, manifest, path, true)? {
         return Ok(stopped);
     }
     steps(cfg, manifest, path, true, source.as_deref(), Some(found))

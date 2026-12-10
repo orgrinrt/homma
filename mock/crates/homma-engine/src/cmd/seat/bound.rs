@@ -19,6 +19,27 @@ use super::source::source;
 use super::{Recorded, digest, lines, record_path, say};
 use crate::cmd::Outcome;
 
+/// The refusal of a binding record that does not read, whose line names the repair: a start that
+/// binds writes it again. A start that keeps the binding meets it at the surface and is refused by
+/// it, which it tells from any other failure by this type.
+#[derive(Debug)]
+pub(crate) struct RecordUnread(String);
+
+impl RecordUnread {
+    /// The refusal saying `line`.
+    pub(crate) fn says(line: String) -> anyhow::Error {
+        anyhow::Error::new(Self(line))
+    }
+}
+
+impl std::fmt::Display for RecordUnread {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for RecordUnread {}
+
 /// The binding record of the clone at `root`, where a start wrote one.
 pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
     let path = record_path(root)?;
@@ -29,18 +50,18 @@ pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
             toml::from_str(&text).map(Some).map_err(|fault| {
                 match seats::fault_in(&text, &fault) {
                     Some((line, column)) => {
-                        anyhow::anyhow!(
+                        RecordUnread::says(format!(
                             "the binding record {}:{line}:{column} does not read; a start that \
                              binds writes it again",
                             path.display()
-                        )
+                        ))
                     },
                     None => {
-                        anyhow::anyhow!(
+                        RecordUnread::says(format!(
                             "the binding record {} does not read; a start that binds writes it \
                              again",
                             path.display()
-                        )
+                        ))
                     },
                 }
             })

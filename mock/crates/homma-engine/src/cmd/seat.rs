@@ -32,7 +32,7 @@ mod source;
 
 pub use bind::bind;
 pub use bound::may_dispatch;
-pub(crate) use bound::{OTHERWISE, bound_record, otherwise, rows_now};
+pub(crate) use bound::{OTHERWISE, RecordUnread, bound_record, otherwise, rows_now};
 pub use compose::check;
 pub(crate) use compose::{Composing, composed, composing, of_role, role_ids};
 pub use denied::denied;

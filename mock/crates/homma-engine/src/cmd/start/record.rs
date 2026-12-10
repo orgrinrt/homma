@@ -38,6 +38,8 @@ pub(crate) enum Refused {
     Payload,
     /// The bind is refused.
     Bind,
+    /// The surface the record holds is refused, at a start that keeps the binding.
+    Surface,
 }
 
 /// What became of a step.

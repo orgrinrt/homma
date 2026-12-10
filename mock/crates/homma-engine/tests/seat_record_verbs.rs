@@ -12,7 +12,7 @@ use std::path::Path;
 
 use support::seats::{put, record_path, seat, text};
 use support::start::{at, said};
-use support::steps::{marks, with_own};
+use support::steps::{held, marks, ran, wait, with_own};
 use support::surface::{config, over, present, put_value};
 
 /// The record as a build that held no `plan` of the composed seat wrote it: the record's own rule
@@ -102,6 +102,75 @@ fn a_binding_record_of_an_earlier_form_is_refused_by_every_verb_answering_from_i
     }
     let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
     assert_eq!(after, before, "no verb writes anything");
+}
+
+#[test]
+fn a_start_that_keeps_the_binding_over_a_record_of_an_earlier_form_is_refused_at_the_surface() {
+    let d = with_own(&[marks("a", "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    of_an_earlier_build(d.path());
+    let steps_before = ran(d.path());
+    let kept = at(d.path(), "resume");
+    // Mutation: a start that goes on past the refusal of the surface exits 0 and leaves the calls
+    // passing.
+    assert_eq!(kept.status.code(), Some(1), "{}", said(&kept));
+    let blocked = held(d.path());
+    assert_eq!(blocked.status.code(), Some(2), "{}", said(&blocked));
+    let line = text(&blocked);
+    // Mutation: a record that says the start was refused elsewhere, or a line that names no repair,
+    // fails on these words.
+    assert_eq!(line.lines().count(), 1, "{line}");
+    assert!(
+        line.contains("refused at the surface") && line.contains("a start that binds"),
+        "{line}"
+    );
+    assert_eq!(
+        ran(d.path()),
+        steps_before,
+        "no step runs after the refusal"
+    );
+    // The refusal stands across another start that keeps the binding, and a start that binds ends it.
+    assert_eq!(at(d.path(), "resume").status.code(), Some(1));
+    assert_eq!(held(d.path()).status.code(), Some(2));
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    assert_eq!(held(d.path()).status.code(), Some(0));
+}
+
+#[test]
+fn a_start_that_keeps_the_binding_over_a_key_the_guard_refuses_is_refused_at_the_surface() {
+    let d = with_own(&[marks("a", "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    // A hand edit of the record: a guarded list under no entry of the guard.
+    let path = record_path(d.path());
+    let mut table: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut lists = table["composed"]["lists"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    lists.push(
+        toml::from_str::<toml::Value>(
+            "key = [\"noGuardedEntryHoldsThis\"]\nshape = \"items\"\nallowed = {}\ndenied = {}\n",
+        )
+        .unwrap(),
+    );
+    table
+        .get_mut("composed")
+        .and_then(toml::Value::as_table_mut)
+        .unwrap()
+        .insert("lists".to_string(), toml::Value::Array(lists));
+    std::fs::write(&path, toml::to_string(&table).unwrap()).unwrap();
+    let kept = at(d.path(), "resume");
+    // Mutation: a start that goes on past a write the guard refuses exits 0 and leaves the calls
+    // passing.
+    assert_eq!(kept.status.code(), Some(1), "{}", said(&kept));
+    let blocked = held(d.path());
+    assert_eq!(blocked.status.code(), Some(2), "{}", said(&blocked));
+    assert!(
+        text(&blocked).contains("refused at the surface"),
+        "{}",
+        text(&blocked)
+    );
 }
 
 #[test]
