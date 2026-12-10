@@ -59,6 +59,16 @@ fn refused(line: &str) -> Outcome {
     Outcome::Exit(REFUSED)
 }
 
+/// What a prompt exits with where its part 3 ended as `stopped`: exit 1 is a start refused at the
+/// surface, which the prompt does not pass on, exit 0 with the lines printed; a stopping miss keeps
+/// its exit 2.
+fn accepted_where_refused(stopped: Outcome) -> Outcome {
+    match stopped {
+        Outcome::Exit(1) => Outcome::Ok,
+        other => other,
+    }
+}
+
 /// The fields of `text` for `names`, or the refusal of two lines of one name.
 fn read(text: &str, names: &[&str]) -> Result<BTreeMap<String, String>, Outcome> {
     field::read(text, names).map_err(|name| {
@@ -110,6 +120,9 @@ pub fn prompt(
         Some(bound) => {
             let wanted = bound.composed.prompt_fields.clone();
             let owes_clone = !bound.composed.reads.is_empty();
+            // The start was refused at the surface before any prompt: part 3 runs again first.
+            let again =
+                (rec.refused == Some(Refused::Surface)).then(|| rec.sources.first().cloned());
             bound_session(
                 cfg,
                 manifest,
@@ -118,6 +131,7 @@ pub fn prompt(
                 bound.role.as_str(),
                 &wanted,
                 owes_clone,
+                again,
             )
         },
         None => unbound_session(cfg, manifest, ws, &path, &text, option),
@@ -134,6 +148,7 @@ fn bound_session(
     bound: &str,
     wanted: &[String],
     owes_clone: bool,
+    again: Option<Option<String>>,
 ) -> Result<Outcome> {
     let found = match read(text, &names(cfg, wanted)) {
         Ok(found) => found,
@@ -145,6 +160,16 @@ fn bound_session(
     let named = cfg.start.role_field.as_ref().and_then(|f| found.get(f));
     if let Some(named) = named.filter(|n| *n != bound) {
         println!("{}", not_taken(named, bound));
+    }
+    // A session whose start was refused at the surface has its part 3 run again: where it is
+    // refused again the prompt is accepted with the part's lines and no step is started; where it
+    // passes, the steps the start would have started are started with the prompt's fields.
+    if let Some(source) = again {
+        if let Err(stopped) = checked_surface(cfg, manifest, path)? {
+            return Ok(accepted_where_refused(stopped));
+        }
+        let binds = super::payload::binds(&cfg.start, source.as_deref());
+        return steps(cfg, manifest, path, binds, source.as_deref(), Some(found));
     }
     // Where the process of the steps still runs the first part it takes the second up itself.
     let (ids, spawns) = Record::update(path, |rec| {
@@ -255,8 +280,11 @@ fn unbound_session(
         rec.sources.first().cloned()
     })?;
     // A prompt that binds an unbound session wrote the record itself.
+    // A prompt that binds and whose part 3 is refused is accepted all the same, since a prompt
+    // refused never reaches the session's agent: its lines are printed, no step is started and the
+    // record holds the refusal, so the calls stay held until a prompt or a start finds it repaired.
     if let Err(stopped) = checked_surface(cfg, manifest, path)? {
-        return Ok(stopped);
+        return Ok(accepted_where_refused(stopped));
     }
     steps(cfg, manifest, path, true, source.as_deref(), Some(found))
 }
