@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use homma_core::release::git;
+use homma_org::agents::Digest;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Lock;
@@ -129,7 +130,7 @@ pub(crate) struct Record {
     /// clone had no binding record. A binding record that now has other bytes was written by a bind
     /// from another tree since, which holds this tree until a start here.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) binding:     Option<String>,
+    pub(crate) binding:     Option<Digest>,
     /// Every cause of a refusal at the surface, one line each, in the order of part 3.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) causes:      Vec<String>,
@@ -225,10 +226,10 @@ pub(crate) fn tree(clone: &Path) -> Result<Option<PathBuf>> {
 ///
 /// # Errors
 /// The file is there and cannot be read.
-pub(crate) fn binding_digest(root: &Path) -> Result<Option<String>> {
+pub(crate) fn binding_digest(root: &Path) -> Result<Option<Digest>> {
     let file = crate::cmd::seat::record_path(root)?;
     match std::fs::read(&file) {
-        Ok(bytes) => Ok(Some(blake3::hash(&bytes).to_hex().to_string())),
+        Ok(bytes) => Ok(Some(Digest::of(&bytes))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e).with_context(|| format!("reading {}", file.display())),
     }

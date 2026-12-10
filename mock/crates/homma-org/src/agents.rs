@@ -37,13 +37,14 @@ mod record;
 
 pub use self::compare::{Difference, How, compare, is_agent_file};
 pub use self::record::{
+    Digest,
     Error as RecordError,
     RECORD,
     Record,
     Result as RecordResult,
+    Revision,
     Stat,
     Written,
-    digest,
     key,
     listing,
 };

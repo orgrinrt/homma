@@ -44,7 +44,11 @@ pub struct Cli {
     /// The workspace root, which is the directory `homma.toml` sits in.
     ///
     /// The launcher always passes this, resolved absolutely, so which
-    /// directory the command was typed in never changes what it operates on.
+    /// directory the command was typed in never changes which clone it reads.
+    /// The start verbs write and judge the tree they run in, the innermost
+    /// one git resolves from `CLAUDE_PROJECT_DIR` where it is set and from
+    /// the working directory where not, and keep their records in that tree's
+    /// own git directory; this names the clone whose rows and steps they use.
     /// Typed by hand it does the same thing for the same reason.
     #[arg(long, global = true)]
     pub dir: Option<PathBuf>,

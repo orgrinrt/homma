@@ -12,6 +12,7 @@ use std::path::Path;
 
 use anyhow::Result;
 use homma_core::Config;
+use homma_org::agents::Digest;
 
 use super::record::{Record, Refused};
 use crate::cmd::agents::tree::{self as agent_files, RowsRefused};
@@ -104,9 +105,7 @@ pub(super) fn lay(
         Err(failure) => return Err(failure),
     };
     let held = Record::read(path)?.and_then(|r| r.binding);
-    let now = read
-        .as_ref()
-        .map(|(_, text)| blake3::hash(text.as_bytes()).to_hex().to_string());
+    let now = read.as_ref().map(|(_, text)| Digest::of(text.as_bytes()));
     if now != held {
         return refuse(path, vec![
             "the clone was bound again elsewhere since this start bound it, so nothing is written \

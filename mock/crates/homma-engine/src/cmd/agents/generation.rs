@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use homma_api::{AbsPath, Denied, Root};
-use homma_org::agents::{Persona, Personas, Record, Stat, Written, digest, key, listing};
+use homma_org::agents::{Digest, Persona, Personas, Record, Revision, Stat, Written, key, listing};
 use homma_org::seats::Rows;
 
 use crate::files::Lock;
@@ -83,7 +83,7 @@ fn file_of(dst: &Path, name: &str) -> PathBuf {
 
 /// Whether the file of `held` as it is now differs from the record: its entry, or the bytes
 /// where it may have changed within the tick of the record's write.
-fn moved(path: &Path, held: &Stat, at: &Stat, digest_held: Option<&str>) -> bool {
+fn moved(path: &Path, held: &Stat, at: &Stat, digest_held: Option<&Digest>) -> bool {
     let Some(now) = Stat::of(path) else {
         return true;
     };
@@ -92,7 +92,7 @@ fn moved(path: &Path, held: &Stat, at: &Stat, digest_held: Option<&str>) -> bool
     }
     match digest_held {
         Some(want) if now.not_older_than(at) => {
-            std::fs::read(path).map_or(true, |bytes| digest(&bytes) != want)
+            std::fs::read(path).map_or(true, |bytes| Digest::of(&bytes) != *want)
         },
         Some(_) => false,
         None => now.not_older_than(at),
@@ -101,7 +101,7 @@ fn moved(path: &Path, held: &Stat, at: &Stat, digest_held: Option<&str>) -> bool
 
 /// Whether anything every file rests on is not as the record holds it.
 fn global_moved(at: &Where, record: &Record, written_at: &Stat) -> bool {
-    if record.engine != crate::cli::VERSION {
+    if record.engine != Revision::of(crate::cli::VERSION) {
         return true;
     }
     let read_moved = record
@@ -195,7 +195,7 @@ pub(crate) fn generate(
         record.written.insert(name, Written {
             template: template.clone(),
             stat,
-            digest: digest(text.as_bytes()),
+            digest: Digest::of(text.as_bytes()),
         });
         if let Some(t) = Stat::of(&Persona::path_of(at.corpus, &template)) {
             record.templates.insert(template, t);
@@ -262,7 +262,7 @@ fn full_run(
         .then(|| lock(at, &root))
         .transpose()?;
     let mut record = Record {
-        engine: crate::cli::VERSION.to_string(),
+        engine: Revision::of(crate::cli::VERSION),
         ..Record::default()
     };
     for (name, text) in &files {
@@ -279,7 +279,7 @@ fn full_run(
             continue;
         }
         let path = file_of(at.dst, name);
-        let same = std::fs::read(&path).is_ok_and(|b| digest(&b) == w.digest);
+        let same = std::fs::read(&path).is_ok_and(|b| Digest::of(&b) == w.digest);
         if same {
             let proven = root.contain(&AbsPath::new(&path)?)?;
             root.remove_file(&proven)
@@ -302,7 +302,7 @@ fn full_run(
             record.written.insert(name.clone(), Written {
                 template: name.clone(),
                 stat,
-                digest: digest(text.as_bytes()),
+                digest: Digest::of(text.as_bytes()),
             });
         }
     }

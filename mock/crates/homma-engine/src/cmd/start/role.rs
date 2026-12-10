@@ -66,7 +66,7 @@ pub(crate) fn define(
     manifest: &Path,
     ws: &Workspace,
     role: &str,
-) -> Result<(Outcome, Option<String>)> {
+) -> Result<(Outcome, Option<homma_org::agents::Digest>)> {
     let (bound, digest) = seat::bind_written(cfg, manifest, ws, Some(role))?;
     if !matches!(bound, Outcome::Ok) {
         return Ok((bound, digest));

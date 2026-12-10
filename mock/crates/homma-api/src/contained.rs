@@ -33,6 +33,15 @@ use std::path::Path;
 
 use crate::AbsPath;
 
+/// The mode a replacing write gives the new file before it is renamed into place.
+#[derive(Debug, Clone, Copy)]
+enum GivenMode {
+    /// The mode of the file it replaces, where there is one.
+    OfTheOldFile,
+    /// `0755`, which a file the harness runs carries.
+    Executable,
+}
+
 /// A workspace root, with its resolved form remembered.
 ///
 /// Resolved once, because every containment question compares against it and
@@ -182,7 +191,7 @@ impl Root {
     /// synced. A missing directory is made only where its own parent exists,
     /// as a root makes its directories.
     pub fn write(&self, path: &ContainedPath, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
-        self.replace(path, contents.as_ref(), None)
+        self.replace(path, contents.as_ref(), GivenMode::OfTheOldFile)
     }
 
     /// Replace a file under the root with `contents` and mode `0755`, only where its bytes or its
@@ -212,16 +221,16 @@ impl Root {
         if as_given {
             return Ok(());
         }
-        self.replace(path, contents, Some(0o755))
+        self.replace(path, contents, GivenMode::Executable)
     }
 
     /// The replacing write behind [`Root::write`] and [`Root::write_executable`]: the mode the new
-    /// file is given before the rename is `mode`, or the old file's where it is none.
+    /// file is given before the rename is `mode`.
     fn replace(
         &self,
         path: &ContainedPath,
         contents: &[u8],
-        mode: Option<u32>,
+        mode: GivenMode,
     ) -> std::io::Result<()> {
         use std::io::Write as _;
         let target = path.as_abs().resolved()?;
@@ -253,9 +262,9 @@ impl Root {
         }
         let permissions = match mode {
             #[cfg(unix)]
-            Some(bits) => {
+            GivenMode::Executable => {
                 use std::os::unix::fs::PermissionsExt;
-                Some(std::fs::Permissions::from_mode(bits))
+                Some(std::fs::Permissions::from_mode(0o755))
             },
             _ => {
                 std::fs::metadata(target.as_path())

@@ -30,7 +30,9 @@ pub struct NoDirectoryLock {
 }
 
 impl NoDirectoryLock {
-    /// The refusal for `dir`, written by `who`, on the platform this runs on.
+    /// The refusal for `dir`, written by `who`, on the platform this runs on. Made only where
+    /// there is no lock to take, and by the test that tells it from any other refusal.
+    #[cfg(any(not(unix), test))]
     pub fn of(dir: &Path, who: &str) -> Self {
         Self {
             line: format!(

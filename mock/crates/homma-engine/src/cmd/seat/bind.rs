@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use homma_api::Workspace;
 use homma_api::session::RoleName;
 use homma_core::Config;
+use homma_org::agents::Digest;
 use homma_org::seats::{RecordedRows, RoleTarget};
 use homma_org::surface_keys::{KeyRowForm, Said, Shown};
 
@@ -82,7 +83,7 @@ pub(crate) fn bind_written(
     manifest: &Path,
     ws: &Workspace,
     option: Option<&str>,
-) -> Result<(Outcome, Option<String>)> {
+) -> Result<(Outcome, Option<Digest>)> {
     let mut written = None;
     let outcome = bind_or_refuse(cfg, manifest, ws, option, &mut written)?;
     if matches!(outcome, Outcome::Exit(_)) {
@@ -99,7 +100,7 @@ fn bind_or_refuse(
     manifest: &Path,
     ws: &Workspace,
     option: Option<&str>,
-    written: &mut Option<String>,
+    written: &mut Option<Digest>,
 ) -> Result<Outcome> {
     let root = &cfg.workspace.path;
     // A layer that fails to read is dropped whole, its role with it, so the
@@ -168,7 +169,7 @@ fn bind_or_refuse(
     // The denial rows the seat's classes give, and no other row's, are written with the record by
     // the read's own write, the only writer of a denial row's text.
     let text = RecordedRows::write(&path, &record, &rows, &composed).map_err(anyhow::Error::msg)?;
-    *written = Some(blake3::hash(text.as_bytes()).to_hex().to_string());
+    *written = Some(Digest::of(text.as_bytes()));
     println!("{}", lines::bound(&rows, &record.role, &composed));
     Ok(Outcome::Ok)
 }

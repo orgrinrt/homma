@@ -94,14 +94,14 @@ pub struct Written {
     /// The file as last seen.
     pub stat:     Stat,
     /// The digest of the bytes written.
-    pub digest:   String,
+    pub digest:   Digest,
 }
 
 /// What the generation last saw and wrote.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
     /// The revision of the engine that wrote it.
-    pub engine:    String,
+    pub engine:    Revision,
     /// The files read to know which files there are, by their path under the tree.
     #[serde(default)]
     pub read:      BTreeMap<String, Stat>,
@@ -160,10 +160,43 @@ impl Record {
     }
 }
 
-/// The digest of `bytes`, as a hex string.
-#[must_use]
-pub fn digest(bytes: &[u8]) -> String {
-    blake3::hash(bytes).to_hex().to_string()
+/// The digest of a file's bytes. It is written to the record as the hex string it is, and a hex
+/// string that is not the digest of anything is not one of these by any route but a read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Digest(String);
+
+impl Digest {
+    /// The digest of `bytes`.
+    #[must_use]
+    pub fn of(bytes: &[u8]) -> Self {
+        Self(blake3::hash(bytes).to_hex().to_string())
+    }
+
+    /// The digest as the hex string the record holds.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for Digest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// The revision of the engine that wrote a record, as `homma --version` prints it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Revision(String);
+
+impl Revision {
+    /// The revision `printed` names.
+    #[must_use]
+    pub fn of(printed: &str) -> Self {
+        Self(printed.to_string())
+    }
 }
 
 /// The names a directory lists, sorted; none where it is not there.

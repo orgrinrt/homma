@@ -154,10 +154,14 @@ fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_f
     // is written back.
     let record = d.path().join(".git/homma/generated.toml");
     let kept = std::fs::read_to_string(&record).unwrap();
-    let other = kept.replace(
-        &format!("engine = \"{}\"", env!("CARGO_PKG_VERSION")),
-        "engine = \"another build\"",
-    );
+    // The entry as this build wrote it, read from the record rather than from the build's own
+    // environment, which would make the test rerun on every change of the package.
+    let entry = kept
+        .lines()
+        .find(|l| l.starts_with("engine = "))
+        .expect("the record holds the engine's revision")
+        .to_string();
+    let other = kept.replace(&entry, "engine = \"another build\"");
     assert_ne!(other, kept, "the record names the engine's revision");
     std::fs::write(&record, &other).unwrap();
     put(
@@ -172,9 +176,7 @@ fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_f
         "a file changed by hand is written back"
     );
     assert!(
-        std::fs::read_to_string(&record)
-            .unwrap()
-            .contains(env!("CARGO_PKG_VERSION")),
+        std::fs::read_to_string(&record).unwrap().contains(&entry),
         "the record is written anew with this engine's entry"
     );
 }
