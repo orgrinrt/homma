@@ -121,7 +121,7 @@ impl Given {
         if seat::otherwise(cfg, manifest, &record)? {
             out.line(Shown::line().said(Said::ROWS_COMPOSE_OTHERWISE));
         }
-        let rows = record.rows(cfg)?;
+        let rows = record.rows(cfg)?.into_rows();
         let root = std::path::absolute(&cfg.workspace.path)?;
         let hooks = user_registrations(&record.user_hooks()?, &root);
         let by = written_by(&record, root.display().to_string());

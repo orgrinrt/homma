@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
 use homma_core::Config;
-use homma_org::seats::{ComposedSeat, Rows};
+use homma_org::seats::{ComposedSeat, RecordedRows};
 use homma_org::surface_keys::{
     DenialRowForm,
     KeyRowForm,
@@ -228,7 +228,7 @@ impl Recorded {
     /// binding record of the clone at `cfg`'s workspace root, each read back
     /// through the read of a row, or the refusals of the read named with the
     /// record.
-    pub(crate) fn rows(&self, cfg: &Config) -> Result<Rows> {
+    pub(crate) fn rows(&self, cfg: &Config) -> Result<RecordedRows> {
         let path = super::record_path(&cfg.workspace.path)?;
         let dir =
             AbsPath::new(std::path::absolute(path.parent().ok_or_else(|| {
@@ -242,7 +242,7 @@ impl Recorded {
             .map_err(|line| super::RecordUnread::says(line.to_string()))?;
         let denials = DenialRowForm::recorded_in(&file)
             .map_err(|line| super::RecordUnread::says(line.to_string()))?;
-        Rows::recorded(&keys, &denials).map_err(|refused| {
+        RecordedRows::read(&keys, &denials).map_err(|refused| {
             let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
             super::RecordUnread::says(format!(
                 "the binding record holds a surface key row or a denial row that does not read; \

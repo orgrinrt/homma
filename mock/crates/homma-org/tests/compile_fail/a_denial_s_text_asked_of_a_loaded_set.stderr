@@ -1,0 +1,35 @@
+error[E0599]: no method named `denial_reason` found for reference `&Rows` in the current scope
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:17:16
+   |
+17 |     Some((rows.denial_reason("no_fetch")?, rows.allowed_form("no_fetch")?))
+   |                ^^^^^^^^^^^^^
+   |
+help: there is a method `denials` with a similar name, but with different arguments
+  --> src/seats/rows.rs
+   |
+   |     pub const fn denials(&self) -> &BTreeMap<String, DenialRow> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `allowed_form` found for reference `&Rows` in the current scope
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:17:49
+   |
+17 |     Some((rows.denial_reason("no_fetch")?, rows.allowed_form("no_fetch")?))
+   |                                                 ^^^^^^^^^^^^
+   |
+help: there is a method `clone_from` with a similar name
+   |
+17 -     Some((rows.denial_reason("no_fetch")?, rows.allowed_form("no_fetch")?))
+17 +     Some((rows.denial_reason("no_fetch")?, rows.clone_from("no_fetch")?))
+   |
+
+error[E0616]: field `reason` of struct `DenialRow` is private
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:22:26
+   |
+22 |     format!("{} {}", row.reason, row.instead)
+   |                          ^^^^^^ private field
+
+error[E0616]: field `instead` of struct `DenialRow` is private
+  --> tests/compile_fail/a_denial_s_text_asked_of_a_loaded_set.rs:22:38
+   |
+22 |     format!("{} {}", row.reason, row.instead)
+   |                                      ^^^^^^^ private field

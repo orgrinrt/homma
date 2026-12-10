@@ -25,6 +25,7 @@ mod head;
 pub(crate) mod load;
 mod matching;
 pub mod named;
+mod recorded;
 mod refused;
 mod rows;
 mod steps;
@@ -51,6 +52,7 @@ pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
 pub use matching::{Call, line_matches};
+pub use recorded::RecordedRows;
 pub use refused::fault_in;
 pub use rows::{
     ClassList,

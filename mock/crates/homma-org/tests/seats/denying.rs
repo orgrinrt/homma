@@ -7,8 +7,8 @@
 //! lines of the denials of the seat's classes, through the one matcher, and the line printed with
 //! the denial's id, its reason and its allowed form as the row writes them.
 
-use homma_org::seats::{ComposedSeat, Rows};
-use homma_org::surface_keys::RecordedCalls;
+use homma_org::seats::{ComposedSeat, RecordedRows};
+use homma_org::surface_keys::{DenialRowForm, RecordedCalls};
 
 use super::check::checked_rows;
 
@@ -100,14 +100,18 @@ classes = ["other"]
 "#;
 
 /// The rows and the calls of the seat `id` as the binding record holds them.
-fn calls_of(id: &str) -> (Rows, RecordedCalls) {
+fn calls_of(id: &str) -> (RecordedRows, RecordedCalls) {
     let (rows, seats) = checked_rows(ROWS, Some("Bash"), &[]).expect("the rows check");
     let seat: &ComposedSeat = seats
         .iter()
         .find(|s| s.row_id().as_str() == id)
         .expect("the seat");
     let calls = RecordedCalls::of(seat);
-    (rows, calls)
+    let forms: Vec<DenialRowForm> = rows.denials().values().map(DenialRowForm::of).collect();
+    (
+        RecordedRows::read(&[], &forms).expect("the forms read"),
+        calls,
+    )
 }
 
 /// The line printed for a call of `tool` under the seat `id`, none where nothing refuses it.

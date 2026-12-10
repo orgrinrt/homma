@@ -7,7 +7,8 @@
 //! gives them by `tools` and `denies`, and the check refuses every reference
 //! to no row and every pair, each by the row's id.
 
-use homma_org::seats::{self, Content, Reach};
+use homma_org::seats::{self, Content, Reach, RecordedRows};
+use homma_org::surface_keys::{AllowedForm, DenialReason, DenialRowForm};
 
 use super::check::checked;
 use super::{CLASSES, SEATS, put};
@@ -63,8 +64,11 @@ fn a_tool_row_and_a_denial_row_load_with_their_fields() {
     );
     assert_eq!(denial.options, ["--force"]);
     assert_eq!(denial.lines, None);
-    assert_eq!(denial.reason, "It overwrites a working tree.");
-    assert_eq!(denial.instead, "Copy the tree aside first.");
+    let recorded = RecordedRows::read(&[], &[DenialRowForm::of(denial)]).unwrap();
+    let reason: DenialReason = recorded.denial_reason("no_restore").unwrap();
+    let form: AllowedForm = recorded.allowed_form("no_restore").unwrap();
+    assert_eq!(reason.as_str(), "It overwrites a working tree.");
+    assert_eq!(form.as_str(), "Copy the tree aside first.");
 
     let class = &rows.classes()["giver"];
     assert_eq!(class.tools, ["search"]);

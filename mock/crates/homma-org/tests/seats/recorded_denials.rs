@@ -7,7 +7,7 @@
 //! row it is the row of every form it was made from, and the rows a record holds are the rows it
 //! was made from.
 
-use homma_org::seats::{self, Content, Rows};
+use homma_org::seats::{self, Content, RecordedRows, Rows};
 use homma_org::surface_keys::{DenialRowForm, Shown};
 
 use super::put;
@@ -53,11 +53,17 @@ fn a_denial_row_in_its_row_form_reads_back_as_the_row_of_every_form_it_was_made_
     }
 }
 
+/// The rows `rows` made into their row forms and read back, as a binding record holds them.
+fn recorded(rows: &Rows) -> RecordedRows {
+    let forms: Vec<DenialRowForm> = rows.denials().values().map(DenialRowForm::of).collect();
+    RecordedRows::read(&[], &forms).expect("the forms read")
+}
+
 // Fails if a line carries anything but the two texts as their denial row writes them, or the
 // texts of another denial.
 #[test]
 fn a_line_carries_the_reason_and_the_allowed_form_of_the_denial_row_as_the_row_writes_them() {
-    let rows = loaded();
+    let rows = recorded(&loaded());
     let line = |id: &str| {
         Shown::line()
             .reason(&rows.denial_reason(id).unwrap())
@@ -78,9 +84,9 @@ fn a_line_carries_the_reason_and_the_allowed_form_of_the_denial_row_as_the_row_w
 fn the_rows_a_record_holds_are_the_denials_it_was_made_from_and_no_others() {
     let rows = loaded();
     let forms: Vec<DenialRowForm> = rows.denials().values().map(DenialRowForm::of).collect();
-    let back = Rows::recorded(&[], &forms).expect("the forms read");
+    let back = RecordedRows::read(&[], &forms).expect("the forms read");
     assert_eq!(back.denials(), rows.denials());
-    let fewer = Rows::recorded(&[], &forms[1 ..]).expect("the forms read");
+    let fewer = RecordedRows::read(&[], &forms[1 ..]).expect("the forms read");
     assert_eq!(fewer.denials().len(), 2);
-    assert!(Rows::recorded(&[], &[]).unwrap().denials().is_empty());
+    assert!(RecordedRows::read(&[], &[]).unwrap().denials().is_empty());
 }

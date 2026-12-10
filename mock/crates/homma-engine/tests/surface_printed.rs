@@ -18,6 +18,11 @@ const SENTINEL: &str = "SENTINEL_printed_text";
 const SECRET_VALUE: &str = "SENTINEL_printed_secret";
 const SECRET_NAME: &str = "HOMMA_PRINTED_TEST_SECRET";
 
+/// A denial whose reason and allowed form are the sentinel: only `seat denied` prints either, so
+/// no verb of `surface` does.
+const DENIAL: &str = "[[denial]]\nid = \"no_fetch\"\nreason = \"SENTINEL_printed_text\"\ninstead = \
+                      \"SENTINEL_printed_text\"\ntool = \"WebFetch\"\n";
+
 /// Rows of every value field, a sentinel in each text, and a secret whose
 /// value the environment holds.
 const KEYS: &str = r#"
@@ -154,6 +159,7 @@ fn no_verb_prints_a_text_value_or_a_secret_in_either_format() {
          true\nmiss = \"report\"\n",
     );
     put(d.path(), "vendor-keys.txt", "# 2.0.0\nmodel\nnewKey\n");
+    put(d.path(), "registry/denials.toml", DENIAL);
     // `changes` reads committed rows: the rows added, then every text changed
     // to another sentinel.
     run_git(d.path(), &["add", "registry"]);
@@ -162,6 +168,11 @@ fn no_verb_prints_a_text_value_or_a_secret_in_either_format() {
         d.path(),
         "registry/keys.toml",
         &KEYS.replace(SENTINEL, &format!("{SENTINEL}_later")),
+    );
+    put(
+        d.path(),
+        "registry/denials.toml",
+        &DENIAL.replace(SENTINEL, &format!("{SENTINEL}_later")),
     );
     run_git(d.path(), &["commit", "-qam", "every text changed"]);
     let verbs = verbs(d.path());

@@ -8,7 +8,8 @@
 //! line refuses a call such a line matches.
 
 use super::matching::{Call, line_matches};
-use super::rows::{DenialRow, Rows};
+use super::recorded::RecordedRows;
+use super::rows::DenialRow;
 use crate::surface_keys::{Mark, RecordedCalls, RowId, Shown};
 
 /// The lines of the denial `d` that have no parentheses: the tool it denies whole, and each of its
@@ -27,7 +28,7 @@ fn lines_with_no_parentheses(d: &DenialRow) -> Vec<&str> {
     }
 }
 
-impl Rows {
+impl RecordedRows {
     /// The line that names the denial refusing a call of the tool `tool`, with its reason and its
     /// allowed form as the row writes them, none where no line refuses it. A line with no
     /// parentheses refuses a call when the seat's calls deny it and it matches the tool's name, a
@@ -35,7 +36,7 @@ impl Rows {
     /// that refuse a call the first by id is named. No line in parentheses is matched.
     pub fn refusing_a_call(&self, calls: &RecordedCalls, tool: &str) -> Option<Shown> {
         let call = Call::tool(tool);
-        self.denials
+        self.denials()
             .values()
             .find(|d| {
                 lines_with_no_parentheses(d)

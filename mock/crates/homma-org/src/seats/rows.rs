@@ -194,23 +194,25 @@ pub struct ToolRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DenialRow {
     /// The row's id.
-    pub id:      String,
+    pub id:             String,
     /// A host tool denied whole.
-    pub tool:    Option<String>,
+    pub tool:           Option<String>,
     /// The leading words of a shell command.
-    pub words:   Option<Vec<String>>,
+    pub words:          Option<Vec<String>>,
     /// Option words that make a call denied after the leading words.
-    pub options: Vec<String>,
+    pub options:        Vec<String>,
     /// Deny lines kept exactly as written.
-    pub lines:   Option<Vec<String>>,
-    /// Why the call is denied.
-    pub reason:  String,
-    /// The form that is allowed in its place.
-    pub instead: String,
+    pub lines:          Option<Vec<String>>,
+    /// Why the call is denied. Private to the crate: only the rows a binding record holds give it,
+    /// as a [`DenialReason`](crate::surface_keys::DenialReason).
+    pub(crate) reason:  String,
+    /// The form that is allowed in its place. Private to the crate, as the reason is, and given as
+    /// an [`AllowedForm`](crate::surface_keys::AllowedForm).
+    pub(crate) instead: String,
     /// The file the row was read from.
-    pub file:    String,
+    pub file:           String,
     /// The line the row begins at in its file.
-    pub line:    u32,
+    pub line:           u32,
 }
 
 /// A `role` row.
@@ -251,50 +253,6 @@ pub struct Rows {
 }
 
 impl Rows {
-    /// The surface key rows and the denial rows a start read, from their row
-    /// forms as the binding record holds them, each read back through the read
-    /// of a row; or each refusal of them. Nothing else of the rows is held.
-    pub fn recorded(
-        keys: &[crate::surface_keys::KeyRowForm],
-        denials: &[crate::surface_keys::DenialRowForm],
-    ) -> Result<Self, Vec<super::Refusal>> {
-        let mut rows = Self::default();
-        let mut refused = Vec::new();
-        for form in keys {
-            match form.read() {
-                Ok(row) => {
-                    rows.keys.insert(row.id().as_str().to_string(), row);
-                },
-                Err(r) => refused.extend(r),
-            }
-        }
-        for form in denials {
-            match form.read() {
-                Ok(row) => {
-                    rows.denials.insert(row.id.clone(), row);
-                },
-                Err(r) => refused.extend(r),
-            }
-        }
-        if refused.is_empty() { Ok(rows) } else { Err(refused) }
-    }
-
-    /// Why the denial `id` denies, as its row writes it, none where no such row was read. Nothing
-    /// else gives the type, so a line carries only what a read of a denial row gave.
-    pub fn denial_reason(&self, id: &str) -> Option<crate::surface_keys::DenialReason> {
-        self.denials
-            .get(id)
-            .map(|d| crate::surface_keys::DenialReason::of_row(&d.reason))
-    }
-
-    /// The form allowed in the place of what the denial `id` denies, as its row writes it, none
-    /// where no such row was read.
-    pub fn allowed_form(&self, id: &str) -> Option<crate::surface_keys::AllowedForm> {
-        self.denials
-            .get(id)
-            .map(|d| crate::surface_keys::AllowedForm::of_row(&d.instead))
-    }
-
     /// The guarded lists `[surface] lists` names, read, by name.
     pub const fn lists(&self) -> &BTreeMap<String, crate::surface_keys::GuardedList> {
         &self.lists
