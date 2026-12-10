@@ -66,6 +66,80 @@ fn git_failing_for_a_cause_of_its_own_is_an_error_and_never_no_work_tree() {
     );
 }
 
+/// A repository with one linked worktree beside it, and the worktree's path.
+fn with_worktree() -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
+    let d = repo();
+    let parent = tempfile::tempdir().unwrap();
+    let linked = parent.path().join("linked");
+    git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        linked.to_str().unwrap(),
+    ])
+    .unwrap();
+    (d, parent, linked)
+}
+
+// Mutation: every line of git's that begins "not a git repository" taken for a directory in no
+// repository answers none for a git file whose git directory is gone, which fails each error; an
+// answer read from the exit alone fails the words.
+#[test]
+fn a_git_file_naming_a_git_directory_that_is_gone_is_an_error_and_never_no_repository() {
+    // The clone's entry of the worktree taken out, as a prune leaves it.
+    let (d, _parent, linked) = with_worktree();
+    fs::remove_dir_all(d.path().join(".git/worktrees/linked")).unwrap();
+    let got = locate(&linked);
+    assert!(
+        matches!(&got, Err(GitError::Failed { stderr, .. }) if stderr.contains("not a git repository:")),
+        "{got:?}"
+    );
+    // The clone moved, so the worktree's git file names a directory that is not there.
+    let (d, _parent, linked) = with_worktree();
+    let moved = tempfile::tempdir().unwrap();
+    fs::rename(d.path(), moved.path().join("moved")).unwrap();
+    assert!(locate(&linked).is_err(), "{:?}", locate(&linked));
+    // A git file that is no git file at all.
+    let (_d, _parent, linked) = with_worktree();
+    fs::write(linked.join(".git"), "not a git file\n").unwrap();
+    assert!(locate(&linked).is_err());
+}
+
+// Mutation: git's line for a directory in no repository taken as the whole answer answers none for a
+// directory whose own `.git` git does not read, which fails the error.
+#[test]
+fn a_git_directory_git_does_not_read_is_an_error_and_never_no_repository() {
+    let d = repo();
+    fs::rename(d.path().join(".git/HEAD"), d.path().join("HEAD.away")).unwrap();
+    let got = locate(d.path());
+    assert!(
+        matches!(&got, Err(GitError::Failed { stderr, .. }) if stderr.contains(".git")),
+        "{got:?}"
+    );
+    fs::create_dir_all(d.path().join("sub")).unwrap();
+    assert!(locate(&d.path().join("sub")).is_err());
+}
+
+// Mutation: a list read from the worktrees git can still open leaves out the one whose git file is
+// gone, which fails the assertion that it is listed.
+#[test]
+fn the_clone_lists_each_worktree_and_one_whose_git_file_is_gone() {
+    let (d, _parent, linked) = with_worktree();
+    fs::remove_file(linked.join(".git")).unwrap();
+    let listed = super::listed(d.path()).unwrap();
+    let real = |p: &std::path::Path| fs::canonicalize(p).unwrap();
+    assert!(
+        listed.iter().any(|p| real(p) == real(d.path())),
+        "{listed:?}"
+    );
+    assert!(
+        listed.iter().any(|p| real(p) == real(&linked)),
+        "{listed:?}"
+    );
+}
+
 // Mutation: git started in a directory that is not there is an error of its own, which a judge
 // tells apart only before it asks; here it is an error and never no work tree.
 #[test]

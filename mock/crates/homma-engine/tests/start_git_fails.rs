@@ -77,6 +77,101 @@ fn where_git_fails_in_the_clone_s_own_tree_the_calls_are_held_and_no_start_passe
     assert!(listing(clone) == before, "a verb wrote in the clone");
 }
 
+/// A linked worktree of the clone at `clone`, beside it, started once as the host starts it.
+fn worktree_started(clone: &Path) -> (tempfile::TempDir, std::path::PathBuf) {
+    let parent = tempfile::tempdir().unwrap();
+    let tree = parent.path().join("linked");
+    support::seats::run_git(clone, &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        tree.to_str().unwrap(),
+    ]);
+    let out = run_in(clone, &tree, None, &[], "{\"source\":\"startup\"}", &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(
+        run_in(clone, &tree, None, &["wait"], "", &[]).status.code(),
+        Some(0)
+    );
+    assert_eq!(
+        run_in(clone, &tree, None, &["held"], "", &[]).status.code(),
+        Some(0)
+    );
+    (parent, tree)
+}
+
+/// `held` and a start run as the host runs them from `tree` over the clone `root`, by the project
+/// directory and by the working directory: the calls held with a line holding `words`, no start
+/// passing, and nothing of `tree` written.
+fn held_and_nothing_written(root: &Path, tree: &Path, words: &str) {
+    let before = listing(tree);
+    let elsewhere = tempfile::tempdir().unwrap();
+    for (cwd, project) in [(tree, None), (elsewhere.path(), Some(tree))] {
+        let held = run_in(root, cwd, project, &["held"], "", &[]);
+        assert_eq!(held.status.code(), Some(2), "held: {}", said(&held));
+        assert!(
+            out(&held).starts_with("the calls are held:") && out(&held).contains(words),
+            "held names the cause: {}",
+            said(&held)
+        );
+        let start = run_in(root, cwd, project, &[], "{\"source\":\"resume\"}", &[]);
+        assert_ne!(start.status.code(), Some(0), "{}", said(&start));
+    }
+    assert!(
+        listing(tree) == before,
+        "a verb wrote in {}",
+        tree.display()
+    );
+}
+
+// Mutation: a judge that takes every line of git's beginning "not a git repository" for a directory
+// in no repository passes the calls of a worktree whose entry in the clone is gone, which fails the
+// exit of `held`.
+#[test]
+fn a_worktree_whose_git_file_names_an_entry_the_clone_no_longer_has_has_its_calls_held() {
+    let d = started();
+    let (_parent, tree) = worktree_started(d.path());
+    let entry = d.path().join(".git/worktrees/linked");
+    std::fs::rename(&entry, d.path().join("entry.away")).unwrap();
+    held_and_nothing_written(d.path(), &tree, "not a git repository:");
+}
+
+// Mutation: a judge that takes git's answer from the worktree alone, where its git file is gone and
+// git finds no repository, judges it a directory in no repository and passes its calls, which fails
+// the exit of `held`.
+#[test]
+fn a_worktree_whose_git_file_is_gone_has_its_calls_held() {
+    let d = started();
+    let (_parent, tree) = worktree_started(d.path());
+    std::fs::remove_file(tree.join(".git")).unwrap();
+    held_and_nothing_written(d.path(), &tree, "worktree of the clone");
+}
+
+// Mutation: a judge that locates the project directory before the clone, and takes git's line for a
+// search that found no repository as no repository, passes the calls of a clone whose `.git` lost its
+// `HEAD`, which fails the exit of `held`.
+#[test]
+fn a_clone_whose_git_directory_git_does_not_read_has_its_calls_held() {
+    let d = started();
+    std::fs::rename(d.path().join(".git/HEAD"), d.path().join("HEAD.away")).unwrap();
+    held_and_nothing_written(d.path(), d.path(), "does not read it as a repository");
+}
+
+// Mutation: as above for a worktree run by its own manifest after the clone it hangs off moved, its
+// git file naming a git directory that is gone: the calls pass and a start exits 0 writing nothing.
+#[test]
+fn a_worktree_run_by_its_own_manifest_after_its_clone_moved_has_its_calls_held() {
+    let d = started();
+    let (_parent, tree) = worktree_started(d.path());
+    let moved = tempfile::tempdir().unwrap();
+    std::fs::rename(d.path(), moved.path().join("moved")).unwrap();
+    // The host's config directory of a run by this manifest, made before the listing is taken.
+    std::fs::create_dir_all(support::surface::config(&tree)).unwrap();
+    held_and_nothing_written(&tree, &tree, "not a git repository:");
+}
+
 // Mutation: a judge that hands git a directory that is not there says git could not be run, which
 // fails the assertion that the line names the variable and the directory.
 #[test]

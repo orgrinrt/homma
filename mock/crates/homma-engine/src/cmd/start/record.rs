@@ -223,15 +223,34 @@ impl Judged {
 /// variable as the project's root where the session started.
 ///
 /// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
-/// directory is the clone's. Where git answers that the directory lies in a tree of another
-/// repository, a member under the clone's root among them, or in no work tree, none is judged and
-/// nothing of a start is written there. Where git cannot say, the directory being gone or git
-/// failing for a cause of its own, that is an error, so no verb passes on it.
+/// directory is the clone's. The clone is located first, and must be a work tree whose root is the
+/// clone. Where git answers that the directory lies in a tree of another repository, a member under
+/// the clone's root among them, or in no work tree, none is judged and nothing of a start is
+/// written there. Where git cannot say, the directory being gone, git failing for a cause of its
+/// own, the clone being no tree git reads, or the directory lying in a worktree the clone keeps that
+/// git does not resolve from there, that is an error, so no verb passes on it.
 ///
 /// # Errors
-/// The directory is gone, git cannot be started or fails there or in the clone, or the clone at
-/// `clone` lies in no git work tree.
+/// As the paragraph above says, or git cannot be started.
 pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
+    // The clone first: a clone git cannot read is no tree of no repository, whatever the directory
+    // judged answers, and its tree is what every answer below is compared with.
+    let own = git::work_tree::locate(clone)
+        .with_context(|| format!("git cannot say which tree the clone {} is", clone.display()))?
+        .with_context(|| {
+            format!(
+                "the clone {} lies in no git work tree git reads",
+                clone.display()
+            )
+        })?;
+    if !same_dir(own.root(), clone) {
+        anyhow::bail!(
+            "git reads the clone {} as part of the tree {}, so its own repository is one git does \
+             not read",
+            clone.display(),
+            own.root().display()
+        );
+    }
     let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
         Some(dir) => {
             let dir = PathBuf::from(dir);
@@ -250,15 +269,49 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
             )?
         },
     };
-    let Some(tree) = git::work_tree::locate(&from)
-        .with_context(|| format!("git cannot say which tree {} lies in", from.display()))?
-    else {
-        return Ok(None);
-    };
-    let own = git::work_tree::locate(clone)
-        .with_context(|| format!("git cannot say which tree the clone {} is", clone.display()))?
-        .with_context(|| format!("the clone {} lies in no git work tree", clone.display()))?;
-    Ok((own.common_dir() == tree.common_dir()).then_some(Judged(tree)))
+    let tree = git::work_tree::locate(&from)
+        .with_context(|| format!("git cannot say which tree {} lies in", from.display()))?;
+    if let Some(tree) = tree.as_ref().filter(|t| t.common_dir() == own.common_dir()) {
+        return Ok(Some(Judged(tree.clone())));
+    }
+    // Not the clone's by what git says from the directory: a tree of another repository or no work
+    // tree, unless the directory lies in a worktree the clone keeps and git resolved no tree inside
+    // that worktree, which is a worktree of the clone that git cannot read from there.
+    let resolved = tree.as_ref().map(git::work_tree::WorkTree::root);
+    for kept in git::work_tree::listed(clone).with_context(|| {
+        format!(
+            "git cannot list the worktrees of the clone {}",
+            clone.display()
+        )
+    })? {
+        if within(&from, &kept) && !resolved.is_some_and(|r| within(r, &kept)) {
+            anyhow::bail!(
+                "{} lies in {}, a worktree of the clone that git does not read from there: git \
+                 answers {}",
+                from.display(),
+                kept.display(),
+                resolved.map_or_else(
+                    || "that it lies in no work tree".to_string(),
+                    |r| format!("the tree {}", r.display())
+                )
+            );
+        }
+    }
+    Ok(None)
+}
+
+/// Whether `a` and `b` name one directory, each resolved; where either cannot be resolved, as given.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+/// Whether `path` lies in the directory `dir` or is it, each resolved where it can be.
+fn within(path: &Path, dir: &Path) -> bool {
+    let resolve = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    resolve(path).starts_with(resolve(dir))
 }
 
 /// The digest of the bytes of the binding record of the clone at `root`, none where there is no
