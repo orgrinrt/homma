@@ -122,6 +122,51 @@ fn with_no_seat_bound_it_prints_nothing_and_exits_0() {
     }
 }
 
+/// The ids of the denial rows the binding record under `root` holds, sorted.
+fn recorded_denials(root: &Path) -> Vec<String> {
+    let held: toml::Table =
+        toml::from_str(&support::seats::record(root).expect("a binding record")).unwrap();
+    let mut ids: Vec<String> = held["denials"]
+        .as_array()
+        .expect("the record holds its denials")
+        .iter()
+        .map(|d| d["id"].as_str().unwrap().to_string())
+        .collect();
+    ids.sort();
+    ids
+}
+
+// Mutation that fails it: `bind` recording every denial row of the content repository, the one of
+// a class the seat does not have among them.
+#[test]
+fn the_binding_record_holds_the_denial_rows_of_the_seat_s_classes_and_no_other() {
+    let d = fixture(START);
+    put(
+        d.path(),
+        "registry/other.toml",
+        "[[denial]]\nid = \"no_search\"\nreason = \"A search leaves the machine.\"\ninstead = \
+         \"Read the stored page.\"\ntool = \"WebSearch\"\n\n[[seat_class]]\nid = \
+         \"other\"\ndescription = \"Denies a search.\"\ndenies = [\"no_search\"]\n",
+    );
+    run_git(d.path(), &["add", "."]);
+    run_git(d.path(), &[
+        "commit",
+        "-q",
+        "-m",
+        "a class the seat has not",
+    ]);
+    let out = seat(d.path(), Some("closed"), &["bind"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(recorded_denials(d.path()), [
+        "no_fetch",
+        "no_restore",
+        "no_server"
+    ]);
+    let out = seat(d.path(), Some("open"), &["bind"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert!(recorded_denials(d.path()).is_empty());
+}
+
 // Mutation that fails it: a payload that does not read answered with exit 2 or 0, a line that holds
 // the payload's text, or a field read as text where it is a number or an object.
 #[test]

@@ -5,6 +5,7 @@
 
 //! `homma seat bind`: the role a start binds, the seat it composes and the record it writes.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -134,6 +135,13 @@ fn bind_or_refuse(
         Ok(c) => c,
         Err(refused) => return Ok(say(&refused)),
     };
+    // The denials the seat's classes give, and no other row's.
+    let denies: BTreeSet<&str> = composed
+        .classes()
+        .iter()
+        .filter_map(|c| rows.classes().get(c.as_str()))
+        .flat_map(|c| c.denies.iter().map(String::as_str))
+        .collect();
     let record = Record {
         role:     row.id.clone(),
         seat:     match &row.target {
@@ -148,7 +156,12 @@ fn bind_or_refuse(
         composed: toml::Value::try_from(&composed).context("the composed seat as a record")?,
         hooks:    RecordedHook::of_user_place(&cfg.agent.hooks),
         keys:     rows.keys().values().map(KeyRowForm::of).collect(),
-        denials:  rows.denials().values().map(DenialRowForm::of).collect(),
+        denials:  rows
+            .denials()
+            .values()
+            .filter(|d| denies.contains(d.id.as_str()))
+            .map(DenialRowForm::of)
+            .collect(),
     };
     write(&path, &record)?;
     println!("{}", lines::bound(&rows, &record.role, &composed));
