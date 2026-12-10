@@ -75,6 +75,34 @@ fn a_produced_variable_is_written_to_both_places_and_kept_by_a_write() {
     );
 }
 
+// Mutation: a put that writes the local file before it asks git, or never asks, writes the value
+// there, which fails the equality of the file; one that asks and writes anyway fails the exit. The
+// user settings, which lie outside the tree and are written first, are left out: a write that fails
+// between the two places leaves them new and the local file as it was, as the design says.
+#[test]
+fn a_put_refuses_a_path_git_does_not_ignore_and_writes_no_local_file() {
+    let d = written();
+    let before = local(d.path());
+    put_file(
+        d.path(),
+        ".gitignore",
+        "/.claude/agents/\n/.claude/hooks/\n/homma.local.toml\n",
+    );
+    run_git(d.path(), &["add", ".gitignore"]);
+    run_git(d.path(), &[
+        "commit",
+        "-qm",
+        "the local file no longer ignored",
+    ]);
+    let (code, said) = put(d.path(), "threshold", "4321");
+    assert_ne!(code, Some(0), "{said}");
+    assert!(
+        said.contains(".claude/settings.local.json is not ignored in this tree"),
+        "{said}"
+    );
+    assert_eq!(local(d.path()), before, "the local file was not written");
+}
+
 /// `file`, a settings file, with `key` set to `value` as a person sets it.
 fn set_by_hand(file: &Path, key: &str, value: serde_json::Value) {
     let mut held: serde_json::Value =

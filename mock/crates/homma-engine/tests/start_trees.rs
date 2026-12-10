@@ -81,6 +81,45 @@ fn a_start_in_a_linked_worktree_writes_that_trees_places_and_keeps_its_records_t
     }
 }
 
+// Mutation: a start that judges the clone's main tree whatever tree it runs in leaves the sparse
+// worktree with no agent file, which fails the first assertion after the start.
+#[test]
+fn a_start_in_a_sparse_worktree_writes_that_trees_places_and_keeps_its_records_there() {
+    let d = started();
+    put(
+        d.path(),
+        "outside/file",
+        "a file the sparse tree leaves out\n",
+    );
+    run_git(d.path(), &["add", "outside"]);
+    run_git(d.path(), &["commit", "-qm", "a directory to leave out"]);
+    let parent = tempfile::tempdir().unwrap();
+    let tree = parent.path().join("sparse");
+    run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "sparse",
+        tree.to_str().unwrap(),
+    ]);
+    run_git(&tree, &[
+        "sparse-checkout",
+        "set",
+        "--no-cone",
+        "/*",
+        "!/outside/",
+    ]);
+    assert!(!tree.join("outside").exists(), "the tree is sparse");
+    start_in(d.path(), &tree);
+    assert!(tree.join(".claude/agents/coordinating.md").is_file());
+    assert!(tree.join(".claude/settings.local.json").is_file());
+    let own = git_dir(&tree);
+    assert!(own.join("homma/start.toml").is_file());
+    assert!(own.join("homma/generated.toml").is_file());
+    assert_ne!(own, git_dir(d.path()));
+}
+
 // Mutation: a start in the main tree that takes away a file the worktree's record holds, or one
 // whose record is the worktree's, removes the worktree's file, which fails the assertion.
 #[test]

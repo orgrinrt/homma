@@ -461,6 +461,68 @@ fn a_linked_worktree_begins_its_record_afresh_and_leaves_a_key_no_row_gives() {
     );
 }
 
+/// A fixture written in its main tree and in a linked worktree, so each holds the key the `model`
+/// row gives in its local file and its own record, then the row taken out, committed and the seat
+/// bound again. The directories hold the main tree and the parent of the worktree.
+fn both_written_then_the_row_goes() -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
+    let d = present();
+    let parent = tempfile::tempdir().unwrap();
+    let linked = parent.path().join("linked");
+    run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        linked.to_str().unwrap(),
+    ]);
+    for tree in [d.path(), linked.as_path()] {
+        written(tree);
+        assert_eq!(local(tree)["fixtureModel"], "fixture-model");
+    }
+    edit(
+        d.path(),
+        "registry/tables.toml",
+        "[[surface_key]]\nid = \"model\"\nkey = [\"fixtureModel\"]\nform = \"setting\"\ntext = \
+         \"fixture-model\"\n\n",
+        "",
+    );
+    run_git(d.path(), &["commit", "-qam", "the model row taken out"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    (d, parent, linked)
+}
+
+// Mutation: a record shared by the two trees, in the common git directory, is taken by the first
+// write to hold no key any more, so the second tree's write leaves its own key where it was, which
+// fails the last assertion.
+#[test]
+fn a_key_the_rows_stop_giving_is_taken_out_of_the_tree_that_writes_and_no_other() {
+    for main_first in [true, false] {
+        let (main, _parent, linked) = both_written_then_the_row_goes();
+        let (first, second) = if main_first {
+            (main.path(), linked.as_path())
+        } else {
+            (linked.as_path(), main.path())
+        };
+        written(first);
+        assert!(
+            local(first).get("fixtureModel").is_none(),
+            "the tree that wrote drops the key: main first {main_first}"
+        );
+        assert_eq!(
+            local(second)["fixtureModel"],
+            "fixture-model",
+            "the other tree's file is as it was: main first {main_first}"
+        );
+        written(second);
+        assert!(
+            local(second).get("fixtureModel").is_none(),
+            "the other tree drops it at its own write: main first {main_first}"
+        );
+    }
+}
+
 // Mutation: two trees sharing one record fails the first assertion, a write in the worktree
 // narrowing the main tree's; one that writes the main tree's record from the worktree fails the
 // second.
