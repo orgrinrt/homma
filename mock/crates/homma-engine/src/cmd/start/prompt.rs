@@ -62,10 +62,22 @@ fn refused(line: &str) -> Outcome {
 /// What a prompt exits with where its part 3 ended as `stopped`: exit 1 is a start refused at the
 /// surface, which the prompt does not pass on, exit 0 with the lines printed; a stopping miss keeps
 /// its exit 2.
-fn accepted_where_refused(stopped: Outcome) -> Outcome {
+/// A prompt accepted where its part 3 was refused at the surface is recorded as accepted with its
+/// fields, so every later prompt of the start exits 0 at once; one a stopping miss refused is not.
+fn accepted_where_refused(
+    path: &Path,
+    fields: BTreeMap<String, String>,
+    stopped: Outcome,
+) -> Result<Outcome> {
     match stopped {
-        Outcome::Exit(1) => Outcome::Ok,
-        other => other,
+        Outcome::Exit(1) => {
+            Record::update(path, |rec| {
+                rec.accepted = true;
+                rec.fields = fields;
+            })?;
+            Ok(Outcome::Ok)
+        },
+        other => Ok(other),
     }
 }
 
@@ -169,7 +181,7 @@ fn bound_session(
     // passes, the steps the start would have started are started with the prompt's fields.
     if let Some(source) = again {
         if let Err(stopped) = checked_surface(cfg, manifest, path)? {
-            return Ok(accepted_where_refused(stopped));
+            return accepted_where_refused(path, found, stopped);
         }
         let binds = super::payload::binds(&cfg.start, source.as_deref());
         return steps(cfg, manifest, path, binds, source.as_deref(), Some(found));
@@ -287,7 +299,7 @@ fn unbound_session(
     // refused never reaches the session's agent: its lines are printed, no step is started and the
     // record holds the refusal, so the calls stay held until a prompt or a start finds it repaired.
     if let Err(stopped) = checked_surface(cfg, manifest, path)? {
-        return Ok(accepted_where_refused(stopped));
+        return accepted_where_refused(path, found, stopped);
     }
     steps(cfg, manifest, path, true, source.as_deref(), Some(found))
 }

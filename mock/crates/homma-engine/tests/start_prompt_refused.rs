@@ -17,6 +17,7 @@ use support::seats::{put, run_git, text};
 use support::start::{
     PROMPT_TABLE,
     at,
+    flag,
     prompt,
     record,
     run_in,
@@ -139,25 +140,42 @@ fn a_binding_changed_since_the_bind_refuses_part_3_at_the_next_prompt() {
     assert!(refused_at_the_surface(d.path()));
 }
 
-// Mutation: a prompt that does not run part 3 again leaves the refusal in the record and starts no
-// step after the repair, which fails the later assertions; one that refuses the first prompt fails
-// the first.
+// Mutation: a prompt that leaves its acceptance unrecorded where part 3 is refused again runs part 3
+// once more at the next prompt and starts the steps there, which fails the later assertions; one
+// that refuses the first prompt fails the exit of it.
 #[test]
-fn a_prompt_after_a_start_refused_before_any_prompt_runs_part_3_again() {
+fn a_prompt_that_meets_the_refusal_again_is_accepted_and_the_repair_is_a_start() {
     let d = fixture();
     put(d.path(), ".gitignore", WITHOUT_AGENTS);
     assert_eq!(at(d.path(), "startup").status.code(), Some(1));
     let out = prompt(d.path(), "go");
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     assert!(text(&out).contains(".claude/agents/"), "{}", said(&out));
+    assert!(
+        flag(d.path(), "accepted"),
+        "the record says it was accepted"
+    );
     assert_eq!(held(d.path()).status.code(), Some(2));
     assert!(
         ran(d.path()).is_empty(),
         "no step started while it is refused"
     );
     put(d.path(), ".gitignore", EVERY);
-    let again = prompt(d.path(), "go");
-    assert_eq!(again.status.code(), Some(0), "{}", said(&again));
+    let later = prompt(d.path(), "go");
+    assert_eq!(later.status.code(), Some(0), "{}", said(&later));
+    assert!(text(&later).is_empty(), "{}", said(&later));
+    assert!(ran(d.path()).is_empty(), "a later prompt starts no step");
+    assert_eq!(held(d.path()).status.code(), Some(2), "the calls stay held");
+    // The repair is `homma start`, after which the next prompt is the first prompt of that start.
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(
+        wait(d.path()).status.code(),
+        Some(3),
+        "a step waits on a prompt"
+    );
+    assert_eq!(ran(d.path()), ["a"]);
+    let first = prompt(d.path(), "go");
+    assert_eq!(first.status.code(), Some(0), "{}", said(&first));
     assert_eq!(wait(d.path()).status.code(), Some(0));
     assert_eq!(
         ran(d.path()),
@@ -165,4 +183,24 @@ fn a_prompt_after_a_start_refused_before_any_prompt_runs_part_3_again() {
         "the steps the start owed ran"
     );
     assert_eq!(held(d.path()).status.code(), Some(0), "the calls pass");
+}
+
+// Mutation: a later prompt that is read for the seat's fields again is refused for the field it
+// lacks with exit 2, which fails the first assertion; one that runs part 3 again starts the steps
+// in the middle of the work, which fails the second.
+#[test]
+fn a_later_work_prompt_with_no_fields_exits_0_with_no_step_started() {
+    let d = fixture();
+    support::start::asks(d.path(), &["ticket"]);
+    put(d.path(), ".gitignore", WITHOUT_AGENTS);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(1));
+    let first = prompt(d.path(), "ticket: 7");
+    assert_eq!(first.status.code(), Some(0), "{}", said(&first));
+    assert!(refused_at_the_surface(d.path()));
+    put(d.path(), ".gitignore", EVERY);
+    let later = prompt(d.path(), "just some work, no fields");
+    assert_eq!(later.status.code(), Some(0), "{}", said(&later));
+    assert!(text(&later).is_empty(), "{}", said(&later));
+    assert!(ran(d.path()).is_empty(), "no step was started");
+    assert!(refused_at_the_surface(d.path()), "the record is as it was");
 }
