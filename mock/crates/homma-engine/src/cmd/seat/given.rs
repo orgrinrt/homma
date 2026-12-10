@@ -154,12 +154,11 @@ fn from(given: &Given, names: &Rows, own: bool, id: &str, line: Shown) -> Shown 
 /// One line each guarded key and side the seat gives: the guarded entry's levels and the count of
 /// its allowed or denied items, the permission lines among them.
 fn guarded_keys(guarded: &Guarded, owned: &PlaceGiven, out: &mut Printer) {
-    let mut line_of = |path: &[String], items: &serde_json::Value| {
+    let mut line_of = |path: &[String], (allowed, denied): (usize, usize)| {
         let Some(entry) = entry_of(guarded, path) else {
             return;
         };
         let line = Shown::line().levels(entry.levels());
-        let (allowed, denied) = counts(path, items);
         let line = match (allowed, denied) {
             (a, 0) => line.said(Said::ALLOWED).count(a),
             (0, d) => line.said(Said::DENIED).count(d),
@@ -173,25 +172,10 @@ fn guarded_keys(guarded: &Guarded, owned: &PlaceGiven, out: &mut Printer) {
         out.line(line);
     };
     for list in owned.lists() {
-        line_of(list.key().path().as_slice(), list.items());
+        line_of(list.key().path().as_slice(), list.counts());
     }
     for side in owned.permissions() {
-        line_of(&side.key().path(), side.items());
-    }
-}
-
-/// The count of allowed and of denied items a guarded key's items hold: an array is the denied
-/// ones where its path ends on the deny side and the allowed ones otherwise, and an object holds
-/// each item with whether it is given.
-fn counts(path: &[String], items: &serde_json::Value) -> (usize, usize) {
-    match items {
-        serde_json::Value::Array(a) if path.last().is_some_and(|l| l == "deny") => (0, a.len()),
-        serde_json::Value::Array(a) => (a.len(), 0),
-        serde_json::Value::Object(o) => {
-            let given = o.values().filter(|v| v.as_bool() == Some(true)).count();
-            (given, o.len() - given)
-        },
-        _ => (0, 0),
+        line_of(&side.key().path(), side.counts());
     }
 }
 

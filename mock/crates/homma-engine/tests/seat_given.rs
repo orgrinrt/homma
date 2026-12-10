@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use support::seats::{put, run_git, seat, text};
-use support::surface::{PRESENT, given, over, user};
+use support::surface::{PRESENT, edit, given, over, user};
 
 /// The value of every text row and list item of the fixture, none of which a line may carry.
 const VALUES: [&str; 12] = [
@@ -87,6 +87,45 @@ fn the_bound_seat_is_printed_by_levels_and_words_and_no_value_of_text() {
             .any(|l| l.starts_with("registrations")),
         "the registrations are the user settings' alone: {said}"
     );
+}
+
+#[test]
+fn a_guarded_list_is_counted_by_the_side_it_was_on_and_never_by_the_name_of_its_key() {
+    let d = unbound();
+    edit(
+        d.path(),
+        "homma.toml",
+        "[surface]\n",
+        "[surface]\nguarded = [[\"fixtureGuarded\"]]\n",
+    );
+    edit(
+        d.path(),
+        "lists/building.json",
+        "\"enabledPlugins\"",
+        "\"fixtureGuarded\": {\"deny\": [\"one\", \"two\"], \"note\": [\"three\"]},\n  \
+         \"enabledPlugins\"",
+    );
+    run_git(d.path(), &["commit", "-qam", "a guarded key named deny"]);
+    let out = given(d.path(), "human", &["builder_seat"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let said = said(&out);
+    let lines: Vec<&str> = said.lines().collect();
+    // Mutation: counts read off the name a key ends on take the two items of a key named `deny`,
+    // which the seat allows, for denied ones, and print `fixtureGuarded denied 2`.
+    assert!(lines.contains(&"fixtureGuarded allowed 2"), "{said}");
+    assert!(lines.contains(&"fixtureGuarded allowed 1"), "{said}");
+    assert!(
+        !lines.iter().any(|l| l.starts_with("fixtureGuarded denied")),
+        "{said}"
+    );
+    // Mutation: the switches counted by the shape of the flags alone, or the two sides of the
+    // permission lines counted from their items, print other counts than the sides give.
+    assert!(
+        lines.contains(&"enabledPlugins allowed 1 denied 1"),
+        "{said}"
+    );
+    assert!(lines.contains(&"permissions allowed 4"), "{said}");
+    assert!(lines.contains(&"permissions denied 2"), "{said}");
 }
 
 #[test]

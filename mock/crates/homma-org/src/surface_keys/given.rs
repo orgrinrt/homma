@@ -123,14 +123,27 @@ impl PermissionGiven {
     pub const fn items(&self) -> &serde_json::Value {
         &self.lines
     }
+
+    /// The count of the lines the side allows and of those it denies: the side is the one that
+    /// says which, so the lines of `permissions.allow` are all allowed and those of
+    /// `permissions.deny` all denied.
+    pub fn counts(&self) -> (usize, usize) {
+        let n = self.lines.as_array().map_or(0, Vec::len);
+        match self.key.key() {
+            Side::Allow => (n, 0),
+            Side::Deny => (0, n),
+        }
+    }
 }
 
 /// One guarded key of the seat's lists the guard passed, with its items as a
 /// settings file spells them, set whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListGiven {
-    key:   Writable<List>,
-    items: serde_json::Value,
+    key:     Writable<List>,
+    items:   serde_json::Value,
+    allowed: usize,
+    denied:  usize,
 }
 
 impl ListGiven {
@@ -142,6 +155,13 @@ impl ListGiven {
     /// The items, as a settings file spells them.
     pub const fn items(&self) -> &serde_json::Value {
         &self.items
+    }
+
+    /// The count of the items the key allows and of those it denies, taken from the side of the
+    /// composed seat each item came from and never from the shape of the items or the name of the
+    /// key.
+    pub const fn counts(&self) -> (usize, usize) {
+        (self.allowed, self.denied)
     }
 }
 
@@ -168,16 +188,29 @@ impl Guarded {
         let items = |m: &BTreeMap<String, Vec<String>>| {
             serde_json::Value::Array(m.keys().cloned().map(serde_json::Value::String).collect())
         };
-        let passed = |levels: Vec<String>, items: serde_json::Value| (levels, items);
+        // Each key with its items and the count of those allowed and those denied, which come from
+        // the side of the composed seat the items were on.
+        let passed = |levels: Vec<String>, items: serde_json::Value, counts: (usize, usize)| {
+            (levels, items, counts)
+        };
         let mut set = Vec::new();
         for l in recorded {
             match l.shape {
-                ListShape::Items => set.push(passed(l.key.clone(), items(&l.allowed))),
+                ListShape::Items => {
+                    set.push(passed(
+                        l.key.clone(),
+                        items(&l.allowed),
+                        (l.allowed.len(), 0),
+                    ));
+                },
                 ListShape::Sides => {
-                    for (side, m) in [("allow", &l.allowed), ("deny", &l.denied)] {
+                    for (side, m, counts) in [
+                        ("allow", &l.allowed, (l.allowed.len(), 0)),
+                        ("deny", &l.denied, (0, l.denied.len())),
+                    ] {
                         let mut key = l.key.clone();
                         key.push(side.to_string());
-                        set.push(passed(key, items(m)));
+                        set.push(passed(key, items(m), counts));
                     }
                 },
                 ListShape::Switches => {
@@ -191,7 +224,11 @@ impl Guarded {
                                 .map(|i| (i.clone(), serde_json::Value::Bool(false))),
                         )
                         .collect();
-                    set.push(passed(l.key.clone(), serde_json::Value::Object(switched)));
+                    set.push(passed(
+                        l.key.clone(),
+                        serde_json::Value::Object(switched),
+                        (l.allowed.len(), l.denied.len()),
+                    ));
                 },
             }
         }
@@ -201,16 +238,18 @@ impl Guarded {
         // `permissions`, so no list's key lies there.
         let set: Vec<_> = set
             .into_iter()
-            .filter(|(levels, _)| levels.first().map(String::as_str) != Some(PERMISSIONS))
+            .filter(|(levels, ..)| levels.first().map(String::as_str) != Some(PERMISSIONS))
             .collect();
         let count = set.len();
         let given: Vec<ListGiven> = set
             .into_iter()
-            .filter_map(|(levels, items)| {
+            .filter_map(|(levels, items, (allowed, denied))| {
                 self.pass_list(ListKey(levels)).map(|key| {
                     ListGiven {
                         key,
                         items,
+                        allowed,
+                        denied,
                     }
                 })
             })
