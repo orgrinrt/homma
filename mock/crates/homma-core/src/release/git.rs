@@ -540,6 +540,12 @@ pub fn common_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
     .into())
 }
 
+/// The git directory of the working tree at `cwd`, absolute: the common one for a clone's own tree,
+/// the worktree's own directory under it for a linked worktree.
+pub fn git_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
+    Ok(trimmed(cwd, &["rev-parse", "--path-format=absolute", "--git-dir"])?.into())
+}
+
 /// Which of `paths` the index tracks.
 pub fn tracked(cwd: &Path, paths: &[&str]) -> Result<Vec<String>, GitError> {
     let mut args = vec!["ls-files", "-z", "--"];

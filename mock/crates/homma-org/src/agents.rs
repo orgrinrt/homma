@@ -54,6 +54,61 @@ pub struct Persona {
     source:          String,
 }
 
+impl Persona {
+    /// The persona authored at `path` under the name `file`, the one template read and nothing
+    /// else of the corpus. Its declared name must be `file`.
+    ///
+    /// # Errors
+    /// The file cannot be read, declares no usable name or description, or declares another name.
+    pub fn read(path: &Path, file: &str) -> Result<Self, AgentsError> {
+        let source = fs::read_to_string(path).map_err(|cause| {
+            AgentsError::Unreadable {
+                path: path.to_path_buf(),
+                cause,
+            }
+        })?;
+        let (declared, description) = declared(&source, path)?;
+        if declared != file {
+            return Err(AgentsError::NameMismatch {
+                path: path.to_path_buf(),
+                declared,
+                file: file.to_string(),
+            });
+        }
+        Ok(Self {
+            name: file.to_string(),
+            description,
+            path: path.to_path_buf(),
+            source,
+        })
+    }
+
+    /// The agent file the template renders to, ending in exactly one newline whatever the
+    /// template ended on. A fresh environment per render, so a template cannot resolve a name
+    /// another persona happened to define.
+    ///
+    /// # Errors
+    /// The template does not render.
+    pub fn rendered(&self) -> Result<String, AgentsError> {
+        let out = TemplateEnv::new()
+            .render_str(&self.source, &Ctx {
+                name: &self.name,
+            })
+            .map_err(|e| {
+                AgentsError::Render {
+                    path:   self.path.clone(),
+                    reason: e.to_string(),
+                }
+            })?;
+        Ok(format!("{}\n", out.trim_end()))
+    }
+
+    /// Where the template of the persona `name` is authored under the corpus directory `dir`.
+    pub fn path_of(dir: &Path, name: &str) -> PathBuf {
+        dir.join(format!("{name}{SUFFIX}"))
+    }
+}
+
 /// What generating the agent files by class did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Rendered {
@@ -244,26 +299,7 @@ impl Personas {
 
         let mut personas = Vec::with_capacity(files.len());
         for (file, path) in files {
-            let source = fs::read_to_string(&path).map_err(|cause| {
-                AgentsError::Unreadable {
-                    path: path.clone(),
-                    cause,
-                }
-            })?;
-            let (declared, description) = declared(&source, &path)?;
-            if declared != file {
-                return Err(AgentsError::NameMismatch {
-                    path,
-                    declared,
-                    file,
-                });
-            }
-            personas.push(Persona {
-                name: file,
-                description,
-                path,
-                source,
-            });
+            personas.push(Persona::read(&path, &file)?);
         }
         Ok(Self {
             personas,
@@ -336,20 +372,7 @@ impl Personas {
                     template: (*template).to_string(),
                 });
             };
-            // A fresh environment per render, so a template cannot resolve a
-            // name another persona happened to define.
-            let out = TemplateEnv::new()
-                .render_str(&p.source, &Ctx {
-                    name: &p.name,
-                })
-                .map_err(|e| {
-                    AgentsError::Render {
-                        path:   p.path.clone(),
-                        reason: e.to_string(),
-                    }
-                })?;
-            // One trailing newline, whatever the template ended on.
-            rendered.push((p.name.clone(), format!("{}\n", out.trim_end())));
+            rendered.push((p.name.clone(), p.rendered()?));
         }
         let unnamed = self
             .personas

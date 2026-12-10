@@ -1,0 +1,304 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The generation of the agent files of a tree by class, run by `homma agents render` and, as one
+//! step, by a start.
+//!
+//! Each file is written by the replacing write of a root under the lock of the agents directory,
+//! only where its bytes differ. The tree's generation record holds what was seen and written, so a
+//! run where every entry and listing is as recorded reads, renders and writes nothing, one where
+//! a template or a file written changed makes that file again, and one where anything else moved,
+//! the engine's revision, a row file, a layer or a listing, makes every file again and compares it.
+//! A file the record holds as written by the generation, whose bytes are still the bytes recorded
+//! and that no class names any more, is taken away; any other is reported and left.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use homma_api::{AbsPath, Denied, Root};
+use homma_org::agents::{Persona, Personas};
+use homma_org::seats::Rows;
+
+use super::record::{Record, Stat, Written, digest, key, listing};
+use crate::files::Lock;
+
+/// How long a run waits for another to finish with the agents directory.
+const WAIT: Duration = Duration::from_secs(60);
+
+/// Where the generation reads, writes and records.
+pub(crate) struct Where<'a> {
+    /// The tree's root, which every file lies under.
+    pub root:       &'a Path,
+    /// The agent corpus's directory.
+    pub corpus:     &'a Path,
+    /// The agents directory the files are written into.
+    pub dst:        &'a Path,
+    /// The generation record's file, in the tree's git directory; none where the tree is no git
+    /// work tree, which keeps no record: every run makes every file again and takes none away.
+    pub record:     Option<&'a Path>,
+    /// The names of the identities, whose definitions share the agents directory.
+    pub identities: &'a [String],
+    /// What a root refuses to write under.
+    pub denied:     &'a Denied,
+}
+
+/// What a full run reads, given by the caller once it has read the rows.
+pub(crate) struct Loaded {
+    /// The rows of the classes.
+    pub rows: Rows,
+    /// The files read to know which files there are: the manifest, its layers and the row files.
+    pub read: Vec<PathBuf>,
+    /// The directories whose entries decide which files there are.
+    pub dirs: Vec<PathBuf>,
+}
+
+/// What a run did.
+#[derive(Debug, Default)]
+pub(crate) struct Report {
+    /// Whether every file was made again: no record, or one that something moved under.
+    pub full:      bool,
+    /// The files rendered, by name.
+    pub made:      Vec<String>,
+    /// The files written, which a render gave other bytes than the file held.
+    pub written:   Vec<String>,
+    /// The files taken away: the record held them, and no class names them any more.
+    pub removed:   Vec<String>,
+    /// Every file a class gives, by name.
+    pub files:     Vec<String>,
+    /// The templates no class names, not generated.
+    pub unnamed:   Vec<String>,
+    /// The files in the agents directory that no class gives and that were left.
+    pub unclaimed: Vec<String>,
+}
+
+/// The file of `name` in the agents directory.
+fn file_of(dst: &Path, name: &str) -> PathBuf {
+    dst.join(format!("{name}.md"))
+}
+
+/// Whether the file of `held` as it is now differs from the record: its entry, or the bytes
+/// where it may have changed within the tick of the record's write.
+fn moved(path: &Path, held: &Stat, at: &Stat, digest_held: Option<&str>) -> bool {
+    let Some(now) = Stat::of(path) else {
+        return true;
+    };
+    if now != *held {
+        return true;
+    }
+    match digest_held {
+        Some(want) if now.not_older_than(at) => {
+            std::fs::read(path).map_or(true, |bytes| digest(&bytes) != want)
+        },
+        Some(_) => false,
+        None => now.not_older_than(at),
+    }
+}
+
+/// Whether anything every file rests on is not as the record holds it.
+fn global_moved(at: &Where, record: &Record, written_at: &Stat) -> bool {
+    if record.engine != crate::cli::VERSION {
+        return true;
+    }
+    let read_moved = record
+        .read
+        .iter()
+        .any(|(k, held)| moved(&at.root.join(k), held, written_at, None));
+    read_moved
+        || record
+            .listings
+            .iter()
+            .any(|(k, names)| listing(&at.root.join(k)) != *names)
+}
+
+/// Generate the agent files of the tree: only what moved, or every file where the record is not
+/// there or something every file rests on moved. `load` reads the rows, and is called only for a
+/// full run.
+///
+/// # Errors
+/// A template, a row or the record does not read, a template does not render, two classes name one
+/// template, a class names one that is not authored, or a write is refused.
+pub(crate) fn generate(at: &Where, load: impl FnOnce() -> Result<Loaded>) -> Result<Report> {
+    let old = at.record.map(Record::read).transpose()?.flatten();
+    let written_at = at.record.and_then(Stat::of);
+    let mut dirty: Vec<String> = Vec::new();
+    let full = match (&old, &written_at) {
+        (Some(record), Some(written_at)) => {
+            if global_moved(at, record, written_at) {
+                true
+            } else {
+                for (name, w) in &record.written {
+                    let template = record.templates.get(&w.template);
+                    let template_moved = template.is_none_or(|t| {
+                        moved(
+                            &Persona::path_of(at.corpus, &w.template),
+                            t,
+                            written_at,
+                            None,
+                        )
+                    });
+                    if template_moved
+                        || moved(&file_of(at.dst, name), &w.stat, written_at, Some(&w.digest))
+                    {
+                        dirty.push(name.clone());
+                    }
+                }
+                false
+            }
+        },
+        _ => true,
+    };
+    if full {
+        return full_run(at, old, load);
+    }
+    let Some(mut record) = old else {
+        return full_run(at, None, load);
+    };
+    let mut report = Report {
+        files: record.written.keys().cloned().collect(),
+        ..Report::default()
+    };
+    let mut changed = false;
+    if dirty.is_empty() {
+        // A stat that moved while its bytes did not is no reason to read more, only to record it.
+        return Ok(report);
+    }
+    let root = tree_root(at)?;
+    let _held = lock(at, &root)?;
+    for name in dirty {
+        let template = record.written[&name].template.clone();
+        let persona = Persona::read(&Persona::path_of(at.corpus, &template), &template)
+            .with_context(|| format!("reading the template of {name}.md"))?;
+        let text = persona.rendered()?;
+        report.made.push(name.clone());
+        let path = file_of(at.dst, &name);
+        if std::fs::read(&path).ok().as_deref() != Some(text.as_bytes()) {
+            put(&root, &path, &text)?;
+            report.written.push(name.clone());
+        }
+        let Some(stat) = Stat::of(&path) else {
+            continue;
+        };
+        record.written.insert(name, Written {
+            template: template.clone(),
+            stat,
+            digest: digest(text.as_bytes()),
+        });
+        if let Some(t) = Stat::of(&Persona::path_of(at.corpus, &template)) {
+            record.templates.insert(template, t);
+        }
+        changed = true;
+    }
+    if let (true, Some(path)) = (changed, at.record) {
+        record.write(path, at.denied)?;
+    }
+    Ok(report)
+}
+
+/// The run that makes every file again and compares it with what is there.
+fn full_run(
+    at: &Where,
+    old: Option<Record>,
+    load: impl FnOnce() -> Result<Loaded>,
+) -> Result<Report> {
+    let Loaded {
+        rows,
+        read,
+        dirs,
+    } = load()?;
+    let corpus = Personas::load(at.corpus)
+        .with_context(|| format!("reading the agent corpus at {}", at.corpus.display()))?;
+    let (files, unnamed) = corpus
+        .files(&rows)
+        .with_context(|| format!("generating the agent files into {}", at.dst.display()))?;
+    let mut report = Report {
+        full: true,
+        made: files.iter().map(|(n, _)| n.clone()).collect(),
+        files: files.iter().map(|(n, _)| n.clone()).collect(),
+        unnamed,
+        ..Report::default()
+    };
+    let root = tree_root(at)?;
+    let _held = (!files.is_empty() || at.dst.is_dir())
+        .then(|| lock(at, &root))
+        .transpose()?;
+    let mut record = Record {
+        engine: crate::cli::VERSION.to_string(),
+        ..Record::default()
+    };
+    for (name, text) in &files {
+        let path = file_of(at.dst, name);
+        if std::fs::read(&path).ok().as_deref() != Some(text.as_bytes()) {
+            put(&root, &path, text)?;
+            report.written.push(name.clone());
+        }
+    }
+    // What the record held as written by the generation and no class names any more is taken
+    // away where its bytes are still the bytes recorded; any other is left, and reported below.
+    for (name, w) in old.iter().flat_map(|r| r.written.iter()) {
+        if files.iter().any(|(n, _)| n == name) {
+            continue;
+        }
+        let path = file_of(at.dst, name);
+        let same = std::fs::read(&path).is_ok_and(|b| digest(&b) == w.digest);
+        if same {
+            let proven = root.contain(&AbsPath::new(&path)?)?;
+            root.remove_file(&proven)
+                .with_context(|| format!("taking away {}", path.display()))?;
+            report.removed.push(name.clone());
+        }
+    }
+    let mut unclaimed = corpus.unclaimed(&rows, at.dst)?;
+    unclaimed.retain(|name| !at.identities.contains(name));
+    report.unclaimed = unclaimed;
+    for path in &read {
+        if let Some(stat) = Stat::of(path) {
+            record.read.insert(key(at.root, path), stat);
+        }
+    }
+    for (name, text) in &files {
+        let template = Persona::path_of(at.corpus, name);
+        if let (Some(t), Some(stat)) = (Stat::of(&template), Stat::of(&file_of(at.dst, name))) {
+            record.templates.insert(name.clone(), t);
+            record.written.insert(name.clone(), Written {
+                template: name.clone(),
+                stat,
+                digest: digest(text.as_bytes()),
+            });
+        }
+    }
+    // The listings are taken last, so the agents directory's own lists the files just written.
+    for dir in &dirs {
+        record.listings.insert(key(at.root, dir), listing(dir));
+    }
+    // Written whether or not it differs from the one read: a file left in doubt by the tick of
+    // the earlier write is settled by a write that is later than it.
+    if let Some(path) = at.record {
+        record.write(path, at.denied)?;
+    }
+    Ok(report)
+}
+
+/// The root over the tree every write is proven under.
+fn tree_root(at: &Where) -> Result<Root> {
+    let tree = AbsPath::new(std::path::absolute(at.root)?)?;
+    Ok(Root::new(&tree, at.denied.clone().permitting(&tree))?)
+}
+
+/// The lock of the agents directory, made where it is not there, held until it is dropped.
+fn lock(at: &Where, root: &Root) -> Result<Lock> {
+    Lock::on_dir(at.dst, WAIT, "agent file generation", || {
+        let dir = AbsPath::new(std::path::absolute(at.dst)?)?;
+        root.create_dir_all(&root.contain(&dir)?)?;
+        Ok(())
+    })
+}
+
+/// Replace the file at `path` by the replacing write of `root`.
+fn put(root: &Root, path: &Path, text: &str) -> Result<()> {
+    let proven = root.contain(&AbsPath::new(std::path::absolute(path)?)?)?;
+    root.write(&proven, text)
+        .with_context(|| format!("writing {}", path.display()))
+}

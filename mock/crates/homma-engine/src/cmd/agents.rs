@@ -24,6 +24,9 @@ pub const AUTHORED: &str = ".shared/agents";
 /// Where the generated agent files go, relative to the workspace root.
 pub const GENERATED: &str = ".claude/agents";
 
+pub(crate) mod generation;
+mod record;
+
 /// The authored corpus of the workspace `cfg` resolved.
 pub fn authored_dir(cfg: &Config) -> PathBuf {
     cfg.workspace.path.join(AUTHORED)
@@ -117,6 +120,16 @@ pub mod render {
         /// Generated files no class names or whose template is gone, left
         /// where they are.
         pub unclaimed: Vec<String>,
+        /// The files rendered by this run: every file for a full one, only those that moved
+        /// otherwise, none where everything is as the tree's generation record holds it.
+        pub made:      Vec<String>,
+        /// Whether every file was made again: no record, or one that something moved under.
+        pub full:      bool,
+        /// The files whose bytes differed from what was rendered, and so were written.
+        pub written:   Vec<String>,
+        /// The files taken away: the record held them as written by the generation and no class
+        /// names them any more.
+        pub removed:   Vec<String>,
     }
 
     impl HumanRender for RenderReport {
@@ -133,6 +146,13 @@ pub mod render {
                     out,
                     "\n\nauthored and named by no class, not generated: {}",
                     self.unnamed.join(", ")
+                )?;
+            }
+            if !self.removed.is_empty() {
+                write!(
+                    out,
+                    "\n\ngenerated earlier by a class that names it no more, taken away: {}",
+                    self.removed.join(", ")
                 )?;
             }
             if !self.unclaimed.is_empty() {
@@ -162,9 +182,10 @@ pub mod render {
         let corpus = load(&src)?;
         // An identity's definition sits in the same directory and is neither a
         // persona's to overwrite nor stray.
-        let identities = crate::cmd::identity::with_layout(cfg, |layout| {
+        let (identities, hands) = crate::cmd::identity::with_layout(cfg, |layout| {
             crate::cmd::identity::refuse_collisions(layout, &corpus)?;
-            Ok(homma_org::character::claimed_names(layout))
+            let hands = layout.hands().ok().map(|h| h.as_path().to_path_buf());
+            Ok((homma_org::character::claimed_names(layout), hands))
         })?;
         let rows = match seats::load(&crate::cmd::seat::content(cfg, manifest)?) {
             Ok(rows) => rows,
@@ -178,26 +199,91 @@ pub mod render {
         if let Some(dir) = against {
             return compared(cfg, &corpus, &rows, &identities, dir);
         }
-        let rendered = corpus
-            .render(&rows, &dst)
-            .with_context(|| format!("generating the agent files into {}", dst.display()))?;
-        let mut unclaimed = corpus.unclaimed(&rows, &dst)?;
-        unclaimed.retain(|name| !identities.contains(name));
+        let root = &cfg.workspace.path;
+        let clone = homma_api::AbsPath::new(std::path::absolute(root)?)?;
+        let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
+        // The record of a tree lies in its own git directory; a tree that is no git work tree
+        // keeps none.
+        let record = homma_core::release::git::git_dir(root)
+            .ok()
+            .map(|dir| dir.join(record::RECORD));
+        let at = generation::Where {
+            root,
+            corpus: &src,
+            dst: &dst,
+            record: record.as_deref(),
+            identities: &identities,
+            denied: &denied,
+        };
+        let report = generation::generate(&at, || {
+            let read = files_read(cfg, manifest, &rows);
+            let dirs = dirs_listed(root, &src, &dst, hands, manifest, cfg);
+            Ok(generation::Loaded {
+                rows,
+                read,
+                dirs,
+            })
+        })?;
         emit(
             &RenderReport {
-                authored: src.display().to_string(),
+                authored:  src.display().to_string(),
                 generated: dst.display().to_string(),
-                agents: rendered
-                    .written
-                    .iter()
-                    .filter_map(|p| p.file_stem()?.to_str().map(str::to_string))
-                    .collect(),
-                unnamed: rendered.unnamed,
-                unclaimed,
+                agents:    report.files,
+                unnamed:   report.unnamed,
+                unclaimed: report.unclaimed,
+                made:      report.made,
+                full:      report.full,
+                written:   report.written,
+                removed:   report.removed,
             },
             format,
         )?;
         Ok(Outcome::Ok)
+    }
+
+    /// The files the generation reads to know which files there are: the manifest, each layer and
+    /// each row file of the classes.
+    fn files_read(cfg: &Config, manifest: &Path, rows: &seats::Rows) -> Vec<PathBuf> {
+        let mut read: Vec<PathBuf> = crate::cmd::seat::layer_files(cfg, manifest)
+            .into_iter()
+            .map(|(file, _)| file)
+            .collect();
+        read.extend(
+            crate::cmd::seat::row_files(rows)
+                .into_iter()
+                .map(|f| cfg.workspace.path.join(f)),
+        );
+        read
+    }
+
+    /// The directories whose entries decide which files there are: every directory of the
+    /// registry's rows, the agent corpus's, the agents directory itself, the identities'
+    /// characters' and each directory a layer of the manifest lies in.
+    fn dirs_listed(
+        root: &Path,
+        src: &Path,
+        dst: &Path,
+        hands: Option<PathBuf>,
+        manifest: &Path,
+        cfg: &Config,
+    ) -> Vec<PathBuf> {
+        let mut dirs = vec![src.to_path_buf(), dst.to_path_buf()];
+        dirs.extend(hands);
+        let mut registry = vec![root.join(homma_org::seats::REGISTRY_DIR.trim_end_matches('/'))];
+        while let Some(dir) = registry.pop() {
+            for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                if entry.path().is_dir() {
+                    registry.push(entry.path());
+                }
+            }
+            dirs.push(dir);
+        }
+        for (file, _) in crate::cmd::seat::layer_files(cfg, manifest) {
+            dirs.extend(file.parent().map(Path::to_path_buf));
+        }
+        dirs.sort();
+        dirs.dedup();
+        dirs
     }
 
     /// The files the classes give compared with the agent files of `dir`, which lies under the

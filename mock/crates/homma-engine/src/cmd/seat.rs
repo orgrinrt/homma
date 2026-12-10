@@ -39,7 +39,7 @@ pub(crate) use compose::{Composing, composed, composing, of_role, role_ids};
 pub use denied::denied;
 pub use given::given;
 pub(crate) use record::{Recorded, RecordedRepository, RecordedStep};
-pub(crate) use source::{content, source};
+pub(crate) use source::{content, layer_files, source};
 
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";
@@ -60,20 +60,24 @@ pub(crate) fn record_path(root: &Path) -> Result<PathBuf> {
     Ok(git::common_dir(root)?.join(RECORD))
 }
 
-/// A digest of the bytes of every row file of homma's kinds the rows were
-/// read from and of every list file `[surface] lists` names, each with its
-/// path, in the order of their paths.
-fn digest(root: &Path, rows: &Rows, lists: &[String]) -> Result<String> {
-    let files: BTreeSet<&str> = rows
-        .seats()
+/// Every row file of homma's kinds the rows were read from, by its path under the content root.
+pub(crate) fn row_files(rows: &Rows) -> BTreeSet<&str> {
+    rows.seats()
         .values()
         .map(|r| r.file.as_str())
         .chain(rows.classes().values().map(|r| r.file.as_str()))
         .chain(rows.roles().values().map(|r| r.file.as_str()))
         .chain(rows.keys().values().map(|r| r.place().file()))
         .chain(rows.values().values().map(|r| r.place().file()))
-        .chain(lists.iter().map(String::as_str))
-        .collect();
+        .collect()
+}
+
+/// A digest of the bytes of every row file of homma's kinds the rows were
+/// read from and of every list file `[surface] lists` names, each with its
+/// path, in the order of their paths.
+fn digest(root: &Path, rows: &Rows, lists: &[String]) -> Result<String> {
+    let mut files = row_files(rows);
+    files.extend(lists.iter().map(String::as_str));
     let mut hash = blake3::Hasher::new();
     for f in files {
         let bytes = std::fs::read(root.join(f)).with_context(|| format!("reading {f}"))?;
