@@ -70,6 +70,16 @@ pub struct RecordedCalls {
 }
 
 impl RecordedList {
+    /// The path of the key in the user settings, outermost level first.
+    pub fn key(&self) -> &[String] {
+        &self.key
+    }
+
+    /// How the key's items are spelled in a settings file.
+    pub const fn shape(&self) -> ListShape {
+        self.shape
+    }
+
     /// Every guarded key of a composed seat in the form the binding record holds it, so a seat that
     /// is not bound is given through the same guard and the same layout as the bound one. Built
     /// from a composed seat alone: the items of a list a caller made itself are no seat's.

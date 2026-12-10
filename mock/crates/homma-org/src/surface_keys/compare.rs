@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 use homma_api::surface_keys::Form;
 use serde_json::Value;
 
+use super::given::RecordedList;
 use super::lists::ListShape;
 use super::value::SurfaceValue;
 use crate::seats::Rows;
@@ -72,23 +73,23 @@ impl Kinds {
             .set(&["permissions", "deny"])
     }
 
-    /// The kinds of the rows read: the permission lines, the lists of every guarded key of a
-    /// list that is a set, and the key of every produced row.
-    pub fn of(rows: &Rows) -> Self {
+    /// The kinds of what a seat is given: the permission lines, every guarded key of `lists` that
+    /// is a set, as the seat holds the lists, and the key of every produced row of `rows`. The
+    /// lists are the seat's own, so a seat is compared by the kinds of what it holds.
+    pub fn of(rows: &Rows, lists: &[RecordedList]) -> Self {
         let mut kinds = Self::permissions();
-        for list in rows.lists().values() {
-            for (key, shape) in list.shapes() {
-                let at = |side: &str| key.iter().cloned().chain([side.to_string()]).collect();
-                match shape {
-                    ListShape::Items => {
-                        kinds.sets.insert(key.clone());
-                    },
-                    ListShape::Sides => {
-                        kinds.sets.insert(at("allow"));
-                        kinds.sets.insert(at("deny"));
-                    },
-                    ListShape::Switches => {},
-                }
+        for list in lists {
+            let key = list.key();
+            let at = |side: &str| key.iter().cloned().chain([side.to_string()]).collect();
+            match list.shape() {
+                ListShape::Items => {
+                    kinds.sets.insert(key.to_vec());
+                },
+                ListShape::Sides => {
+                    kinds.sets.insert(at("allow"));
+                    kinds.sets.insert(at("deny"));
+                },
+                ListShape::Switches => {},
             }
         }
         for row in rows.keys().values() {

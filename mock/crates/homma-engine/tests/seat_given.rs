@@ -288,6 +288,29 @@ fn a_set_is_compared_by_its_items_and_any_other_array_by_position() {
 }
 
 #[test]
+fn a_bound_seat_is_compared_by_the_kinds_its_record_holds_and_no_row_added_at_the_head_since() {
+    let d = support::surface::present();
+    let file = written(&d, |_| {});
+    let before = against(d.path(), &file, &[]);
+    assert!(before.status.success(), "{}", text(&before));
+    // A produced row added at the head after the start.
+    let row = "\n[[surface_key]]\nid = \"mark\"\nkey = [\"producedMark\"]\nform = \"setting\"\nproduced = true\n";
+    let tables = d.path().join("registry/tables.toml");
+    let was = std::fs::read_to_string(&tables).unwrap();
+    std::fs::write(&tables, format!("{was}{row}")).unwrap();
+    run_git(d.path(), &[
+        "commit",
+        "-qam",
+        "a produced row after the start",
+    ]);
+    let out = against(d.path(), &file, &[]);
+    // Mutation: the kinds taken from the rows at the head ask for the produced key the seat was
+    // never given and print `producedMark missing`, and exit 1.
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!text(&out).contains("producedMark"), "{}", text(&out));
+}
+
+#[test]
 fn a_produced_key_is_compared_only_for_being_there() {
     let d = with_produced();
     let lacks = written(&d, |_| {});

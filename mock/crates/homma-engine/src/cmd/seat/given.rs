@@ -87,13 +87,13 @@ pub fn given(
         return Ok(Outcome::Exit(1));
     };
     let guarded = guard(cfg);
+    if let Some(file) = against {
+        return compared(cfg, &given, &guarded, file, list, out);
+    }
     // The binding record holds the key rows and the denial rows alone, so the classes that gave a
-    // value are named by the rows as they now are, where they load.
+    // value are named by the rows as they now are, where they load. Nothing else comes from them.
     let head = id.is_none().then(|| rows_now(cfg, manifest)).flatten();
     let names = head.as_ref().unwrap_or(&given.rows);
-    if let Some(file) = against {
-        return compared(cfg, &given, names, &guarded, file, list, out);
-    }
     for place in given.laid.places() {
         out.line(Shown::line().key_place(KeyPlace::Reachable(place.reached())));
         keys(&given, names, place, out);

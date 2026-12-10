@@ -21,7 +21,6 @@ use homma_org::surface_keys::{
     HookEvent,
     How,
     KeyLevels,
-    Kinds,
     Said,
     Shown,
     Step,
@@ -99,7 +98,6 @@ impl<'a> Reads<'a> {
 pub(super) fn compared(
     cfg: &Config,
     given: &Given,
-    names: &Rows,
     guarded: &Guarded,
     file: &Path,
     list: Option<&Path>,
@@ -136,8 +134,10 @@ pub(super) fn compared(
                 .collect()
         })
         .unwrap_or_default();
-    let reads = Reads::of(names, guarded, listed.as_ref());
-    let differences = compare(&Value::Object(seat), &held, &Kinds::of(names));
+    // What is compared and what it is compared by come from the seat's own rows and lists, so a
+    // row added at the head since the start is no part of either.
+    let reads = Reads::of(&given.rows, guarded, listed.as_ref());
+    let differences = compare(&Value::Object(seat), &held, &given.kinds);
     let mut below: Vec<(&[String], &KeyLevels, usize)> = Vec::new();
     let mut none = 0;
     let mut said = BTreeSet::new();

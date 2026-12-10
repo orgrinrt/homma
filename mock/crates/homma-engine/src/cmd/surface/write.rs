@@ -23,6 +23,7 @@ use homma_org::seats::{ComposedSeat, Rows, SeatOf};
 use homma_org::surface_keys::route::UserHook;
 use homma_org::surface_keys::{
     KeyRow,
+    Kinds,
     Layout,
     ListGiven,
     PermissionGiven,
@@ -91,6 +92,9 @@ struct Seat {
 /// those rows under the guard, and the registrations its hook rows give.
 pub(crate) struct Given {
     pub(crate) rows:  Rows,
+    /// The kinds the seat's values are compared by, taken from the same lists and rows that give
+    /// them.
+    pub(crate) kinds: Kinds,
     /// What the home's record names of a write of this seat.
     by:               WrittenBy,
     /// The classes that gave each value, by the id of its key row.
@@ -209,8 +213,10 @@ impl Given {
                 return Ok(None);
             },
         };
+        let kinds = Kinds::of(&rows, &seat.lists);
         Ok(Some(Self {
             rows,
+            kinds,
             by,
             from,
             laid,

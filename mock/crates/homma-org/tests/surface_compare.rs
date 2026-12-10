@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use homma_org::seats::{self, Content};
-use homma_org::surface_keys::{Difference, How, Kinds, Step, compare};
+use homma_org::surface_keys::{Difference, How, Kinds, RecordedList, Step, compare};
 use serde_json::json;
 
 fn key(name: &str) -> Step {
@@ -141,7 +141,12 @@ fn loaded() -> seats::Rows {
 // permissions.
 #[test]
 fn the_kinds_of_the_rows_are_their_guarded_sets_and_their_produced_keys() {
-    let kinds = Kinds::of(&loaded());
+    let lists: Vec<RecordedList> = serde_json::from_value(json!([
+        {"key": ["enabledMcpjsonServers"], "shape": "items", "allowed": {"notes": []}, "denied": {}},
+        {"key": ["permissions"], "shape": "sides", "allowed": {"Read": []}, "denied": {}},
+    ]))
+    .unwrap();
+    let kinds = Kinds::of(&loaded(), &lists);
     let seat = json!({"permissions": {"allow": ["Read"], "deny": []}, "enabledMcpjsonServers": ["a", "b"]});
     let file = json!({"permissions": {"allow": ["Read"], "deny": []}, "enabledMcpjsonServers": ["b", "a"]});
     // The array a guarded key holds is a set, and the produced key is asked for.
