@@ -265,6 +265,19 @@ template are refused, since each would own the one file. So the files the host
 offers are exactly one a class with an agent facet, and the section on a seat
 and its classes says which of them a session may dispatch.
 
+A start writes them into the tree it runs in, as the section on a start says,
+by the same generation `homma agents render` runs, so the two write the same
+bytes from the same rows and templates. `homma agents render --against <dir>`
+renders the files the classes give and compares them with the directory named,
+read under the workspace root and contained as every read is, and writes
+nothing: one line a file that differs, its name with `differs`, `missing` where
+a class gives it and the directory lacks it, or `extra` where the directory
+holds a file no class gives, an identity's definition excepted. No text of a
+file is printed. It exits 1 on any line, and 0 with nothing printed where the
+two are equal, so a content repository that writes its agent files by a
+program of its own shows that program's directory equal to what a start writes
+by a verb.
+
 ## A seat and its classes
 
 Every session is or has a seat, and what its container, its files and its
@@ -1936,6 +1949,16 @@ regen leaves the record of the local file as it is: the record holds what a
 write of a seat set, and the regen's registrations are homma's by the line the
 file they name carries.
 
+A start runs the regen's aggregate at every start, over the members as the tree
+holds them and the manifest's rows, as the section on a start says; it runs no
+member's own generator, compares no shared config and runs no renderer of the
+content repository's. The registrations it writes are the ones the regen
+writes, by the same code, so writing them at a start changes none of them. A
+wrapper is written only where its bytes or its mode differ from the file there,
+and is executable before it is renamed into place, so a session calling a tool
+while a start or a regen runs meets the old wrapper or the new one, each able to
+run, and a second run over the same members and rows replaces no wrapper.
+
 The host runs every hook registered for an event, in parallel, and runs a
 handler named twice only once. So the dispatcher git needs, one program at an
 event fanning out to many, is not needed here, and one registration per hook is
@@ -2689,7 +2712,11 @@ leaves in the record what the next `write` may have to take away; the record is
 beside what it describes: what was written to the user settings is recorded in
 the home, `homma/written.toml` under the host's config directory; what was
 written to a clone's local settings is recorded under that clone's common git
-directory. Neither is tracked. A write takes away every key the
+directory. The record of a tree's local settings lies in that tree's own git
+directory, which for the clone's main tree is the common one and for a linked
+worktree is the worktree's own, lying under the common one, so each tree's
+local file has a record of its own and a write in one tree never narrows the
+record of another's. Neither is tracked. A write takes away every key the
 record holds that no row gives the seat now, a row removed, a class taken off, a
 value given only by a class no longer held, sets what the rows give, and records
 the new set; `check` names such a key `stale` until then, by the levels the
@@ -2796,6 +2823,12 @@ the root the rows name, and handing it here, key by key, and the comparison is
 a verb's and not a test file's alone. The comparer is `homma-org`'s one
 comparer of a seat with a settings file, and the test of the present writer's
 equality calls the verb.
+
+With `--against` and no seat's or role's id, for a session with no binding,
+nothing is laid and nothing compared: the verb prints the one line that no seat
+is bound and exits 2, 1 being a difference, so a check that takes 0 alone as
+equal never passes over a comparison that was not made. With an id it composes
+that seat and compares, bound or not.
 
 What the comparison shows where a present writer sums otherwise, so that no
 permission is narrowed or widened by the choice of a sum: a present writer
@@ -3100,6 +3133,86 @@ one and no step, since nothing is composed for it and no class gives it any.
 Where a prompt of the start binds it, the start's prompt verb does parts 3 to
 5 then, as the section on the start prompt says.
 
+### The tree's own files
+
+In part 3, after the surface's three verbs, a start writes the files homma
+generates for the tree it runs in: the regen's registrations and wrappers, by
+the regen's aggregate as the section on the agent hooks says, and the agent
+files, one a class with an agent facet, by the generation of the section on
+the agent corpus. It writes them at every start, one that binds, one that keeps
+the binding and one with no binding, since they are the tree's and not a
+seat's, and before part 4 and every step. So after a pull that changed a
+member's hooks, a row of the manifest or a template, the next start writes what
+the sources now give, and a session finds each file it reads written before
+any step of its seat runs.
+
+The tree is the working tree whose root homma resolves at the start: the clone,
+or a linked worktree of it, whatever cut it, git, a tool or the host. A start
+writes that tree's places and no other, so every tree a session opens in is
+written by that session's own start; a tree no session opens in is written by
+none. A member's `.claude/` is the member's own generator's: a start writes no
+path under a member's directory and runs no member's generator, and the
+aggregate reads what each member's tree holds, as the regen does.
+
+Before it writes anything in the tree, a start asks git, through homma's reader
+of git and with the index read, of every path it would write there: the local
+settings file, each wrapper and each agent file. A path git ignores is written.
+A path git does not ignore, untracked, or tracked and so answered as not
+ignored, refuses the start before anything of part 3 is written, with one line a
+path naming it and saying that the tree's ignore file is to name it. The
+records lie in git directories and the user settings outside every tree, and
+are asked of nothing. So nothing a start writes shows in a tree's status, and a
+start that would make it show writes nothing.
+
+Every file of part 3 is written by the replacing write of a root, under the
+lock of its directory, only where its bytes, and for a wrapper its mode, differ
+from the file there. A second start over the same rows, manifest, members and
+templates renames nothing, creates nothing and changes no record. No stamp of
+the inputs stands in for that comparison: a file removed or changed since the
+last start would stay wrong behind an equal stamp, and every file has to be
+read to show it is there.
+
+The agent files go into the tree's `.claude/agents/`, the directory the host
+reads a project's agents from. The host's documentation, for the host this was
+written against, says it watches that directory and the user's, that a file
+added or changed in either reaches the next dispatch within seconds, and that a
+directory made after a session began is not watched until a restart. So a start
+keeps the directory: it makes it where it is absent, saying in one line that
+this session's host lists what is in it only after a restart, and keeps it
+where no class has a facet. After the write, every file a class gives is in the
+directory with the bytes its template renders to, so a file removed by hand is
+written again by the next start. A file no class names, or whose template is
+gone, is named in one line once a start and left. A file carries the template
+rendered whole, its frontmatter written out as it was, the host's fields among
+it: a tools line, a model and an effort are what the template writes, until
+the row the prompts are generated from exists. The facet of a seat's main
+thread is a class's, so its file is among them.
+
+A start whose part 3 cannot be made is refused at the surface, a start that
+binds and one that keeps the binding alike: its lines are printed, no step runs,
+the start record says the start was refused at the surface, and `homma start
+held` exits 2 with a line naming what repairs it, the row, the path or the
+template by name, and that the start is run again by hand. It cannot be made
+where the surface's write exits 1, a guarded row among its causes; where a path
+git does not ignore is to be written; where a place does not parse or its
+platform gives no lock; where a template does not render; where a class names a
+template that is not authored, or two classes one; and where a wrapper would
+land on a file homma did not write. A hook the regen reports and does not write,
+a member's hook nothing registers or a declared row naming nothing it can run,
+is printed and refuses nothing, since no file is written for it. Going on would
+run the session on what the last write left, which may be another seat's allow
+and deny lines, so the start is refused and its calls held until it is
+repaired, as after a refused bind.
+
+The hook rows are written as they are: those of the user place by the surface's
+write, the rest by the aggregate into the local file, both through the place
+writer. A start writes a key of a guarded list, a permission line or a user hook
+registration only by those routes and only from what the checked-out head
+holds; whether a change of them was blessed is the content repository's commit
+hook's, through `homma surface changes --check`, and a start checks nothing of
+it. Which lists a content repository guards, and whether a start may write a key
+of one, are its own.
+
 ### A step
 
 A step is a row of the kind `start_step`, with its fields as the section on a
@@ -3365,7 +3478,10 @@ A start commits nothing, stages nothing and changes no tracked file of any
 clone. Homma's own part writes the binding record, the start record and the
 file of the misses handed on, all under the clone's common git directory, the
 places the surface writes, and `[session] role` in the clone's own file where
-a prompt or a person gave the role and that file is there. It creates no file
+a prompt or a person gave the role and that file is there. Every file it writes
+in a tree, the places of the surface and the tree's own files among them, is one
+git ignores there, asked before anything is written, as the section on the
+tree's own files says. It creates no file
 of the clone's own and adds no line to an ignore file. A start removes no
 clone and moves none; the clones it makes are new directories. What a step
 writes is that step's.
@@ -3396,6 +3512,27 @@ variables, that script is floor and carries nothing of a seat.
   process learns that a prompt was accepted; the wording of each line.
 - The repository row as a shared members row, where the shared upstream gains
   one.
+- Which agent files a tree holds: every class with a facet, as the section on
+  the agent corpus says, whatever seat is bound; the classes the bound seat may
+  dispatch and its main thread's, laid as a seat's settings are, the last bind
+  of the clone winning; or those in the home's agents directory, one seat a home
+  as the user settings are, and the tree's left whole. The first holds until it
+  is decided.
+- Whether a start checks an agent file's tools line against the denials of the
+  seats that may dispatch its class: not at all, the line being the template's;
+  by reading a third top-level key, `tools`, under the rules `name` and
+  `description` are read by, and refusing a line naming a tool such a denial
+  denies whole; or by generating the line from rows once the row of the prompts
+  exists. The first holds until it is decided.
+- Whether a generated agent file no class names is taken away where a record of
+  the directory, kept as the place writer keeps its own, says homma wrote it, or
+  is named and left. The second holds until it is decided.
+- Whether the host builds the listing a session starts with before or after its
+  session-start hooks end, and so whether the first dispatch of a session whose
+  start changed an agent file sees the old file or the new: documented as
+  above for a dispatch within the session, unobserved for its first. A session
+  of the host started over a tree whose agents directory lacks one class's file,
+  dispatching that class in its first turn, would observe it.
 
 ### The tests that hold it
 
@@ -3496,6 +3633,40 @@ variables, that script is floor and carries nothing of a seat.
   directory, the clone's own file was not made, and no commit exists.
 - `homma local set session.role` writes the key, and any other key under
   `[session]` is refused.
+- The tree's own files: a start, bound, keeping the binding and with none,
+  writes the registrations and wrappers the regen's aggregate gives and the
+  agent file of every class with a facet before any step runs; a start and a
+  regen over one fixture leave one local file, and a start's agent files equal
+  `homma agents render`'s byte for byte; no path under a member's directory is
+  written.
+- A linked worktree: a start there writes that tree's places and records its
+  local settings in its own git directory; a start in the main tree after it
+  takes away nothing of the worktree's file, and the reverse, over a key the
+  rows then stop giving.
+- Asked of git: a path git does not ignore, untracked and tracked, each refuses
+  the start before anything is written, with its line, the record saying so,
+  and `held` exiting 2 naming the path; over a fixture whose ignore file names
+  every path and whose surface reaches the clone, the status, the index, every
+  ignore file and every head equal what they were.
+- Twice: a second start over the same inputs renames nothing, creates nothing
+  and changes no record, every file of part 3 among them; a change of one
+  template, one member's hook or one manifest row rewrites what it reaches and
+  nothing else; a new wrapper is executable when it first appears.
+- The agent files: one removed by hand is written again by the next start; one
+  no class names is named once and left; the directory made where absent, with
+  its line, and kept where no class has a facet.
+- A start that cannot write, each cause alone, the surface's write exiting 1
+  over a guarded row, a path not ignored, a place that does not parse, a
+  template that does not render, a class naming no template, two classes naming
+  one, a wrapper over a file homma did not write: refused at the surface, for a
+  start that binds and for one that keeps the binding, no step run, `held`
+  exiting 2 and naming the repair; a hook the regen reports is printed and
+  refuses nothing.
+- `homma agents render --against`: a directory equal to the classes' files
+  prints nothing and exits 0; a file changed, taken out or added alone is named
+  with its word and no text, exit 1; an identity's definition is not extra.
+  `homma seat given --against` with no id and no seat bound prints its line and
+  exits 2; with an id it compares, bound or not.
 
 ## A nudge
 
