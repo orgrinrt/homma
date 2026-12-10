@@ -337,6 +337,43 @@ fn a_start_whose_catalogue_does_not_hold_leaves_a_stop_and_does_not_leave_the_la
     assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
 }
 
+// Mutation: a digest read from any string reads the record, and `held` then holds with the line of
+// a clone bound again from another tree, which fails the words naming the record that does not
+// read; a start that binds and does not begin the record afresh leaves it unread, which fails the
+// pass at the end.
+#[test]
+fn a_start_record_whose_binding_is_no_digest_does_not_read_and_a_start_that_binds_begins_it_afresh()
+{
+    let d = with_own(&[step("a", &["true"], "")]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    passes(d.path(), "the start before");
+    let path = record_path(d.path());
+    let held_text = std::fs::read_to_string(&path).unwrap();
+    let spoilt: String = held_text
+        .lines()
+        .map(|l| {
+            if l.starts_with("binding = ") {
+                "binding = \"zz\"\n".to_string()
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect();
+    assert_ne!(spoilt, held_text, "the record names its binding");
+    std::fs::write(&path, spoilt).unwrap();
+    holds(d.path(), "a binding that is no digest", &[
+        "start record does not read",
+        "is no digest",
+    ]);
+    let kept = at(d.path(), "resume");
+    assert_eq!(kept.status.code(), Some(2), "{}", said(&kept));
+    holds(d.path(), "a start that keeps the binding", &["stopped"]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    passes(d.path(), "a start that binds");
+}
+
 #[test]
 fn the_start_that_is_given_a_table_with_no_steps_passes() {
     let d = support::start::content(TABLE, "");

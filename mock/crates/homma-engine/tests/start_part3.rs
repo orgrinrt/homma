@@ -136,9 +136,10 @@ fn a_start_writes_no_registration_no_wrapper_and_nothing_of_the_shared_file() {
     );
 }
 
-// Mutation: a start that asks of the agent files only after the surface's write leaves the local
-// settings file written, which fails the second assertion; one that does not ask refuses nothing,
-// which fails the first.
+// Mutation: a start that asks of the agent files only after the surface's write leaves the user
+// settings written in the home and the local settings file in the tree, which fails the assertion
+// on the home and then the one on the local file; one that does not ask refuses nothing, which
+// fails the first.
 #[test]
 fn a_path_git_does_not_ignore_refuses_the_start_before_anything_is_written() {
     let d = fixture();
@@ -147,9 +148,15 @@ fn a_path_git_does_not_ignore_refuses_the_start_before_anything_is_written() {
         ".gitignore",
         "/.claude/settings.local.json\n/.claude/hooks/\n/homma.local.toml\n",
     );
+    let home = support::surface::config(d.path());
+    let home_before = listing(&home);
     let out = at(d.path(), "startup");
     assert_eq!(out.status.code(), Some(1), "{}", said(&out));
     assert!(text(&out).contains(".claude/agents/"), "{}", said(&out));
+    assert!(
+        listing(&home) == home_before,
+        "no file of the home was written"
+    );
     assert!(
         !d.path().join(".claude/settings.local.json").exists(),
         "no file was written"
@@ -390,8 +397,9 @@ fn a_start_after_the_repair_runs_part_3_again_and_ends_the_refusal() {
 }
 
 // Mutation: a generation that renders every file before it asks git swallows the render's error in
-// the dry run, so the surface's write goes ahead and the local settings are written, which fails the
-// listing; one that does not ask of the agent files at all fails the cause.
+// the dry run, so the surface's write goes ahead and the user settings and the local settings are
+// written, which fails the listing of the home and of the tree; one that does not ask of the agent
+// files at all fails the cause.
 #[test]
 fn a_path_git_does_not_ignore_and_a_template_that_does_not_render_leave_the_tree_as_it_was() {
     leaves_the_tree_as_it_was(
@@ -401,7 +409,8 @@ fn a_path_git_does_not_ignore_and_a_template_that_does_not_render_leave_the_tree
 
 // Mutation: a generation that loads the corpus of templates before it asks git meets the template
 // whose frontmatter does not read first, which the dry run swallows, so the surface's write goes
-// ahead and the local settings are written, which fails the listing.
+// ahead and the user settings and the local settings are written, which fails the listing of the
+// home and of the tree.
 #[test]
 fn a_path_git_does_not_ignore_and_a_template_whose_frontmatter_does_not_read_leave_the_tree_as_it_was()
  {
@@ -419,23 +428,32 @@ fn leaves_the_tree_as_it_was(template: &str) {
         ".gitignore",
         "/.claude/settings.local.json\n/.claude/hooks/\n/homma.local.toml\n",
     );
+    let home = support::surface::config(d.path());
     let before = (
         listing(&d.path().join(".claude")),
         listing(&d.path().join(".git/homma")),
+        listing(&home),
     );
     let out = at(d.path(), "startup");
     assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    // What was left is asserted before the cause, so a refusal met later than the ask, after the
+    // surface's write, fails on what that write left.
+    assert!(
+        listing(&home) == before.2,
+        "no file of the home was written: {}",
+        said(&out)
+    );
+    assert!(
+        listing(&d.path().join(".claude")) == before.0,
+        "no file of the tree was written: {}",
+        said(&out)
+    );
     assert!(
         causes(d.path())
             .iter()
             .any(|c| c.contains(".claude/agents/")),
         "{:?}",
         causes(d.path())
-    );
-    assert_eq!(
-        listing(&d.path().join(".claude")),
-        before.0,
-        "no file of the tree was written"
     );
     let after = listing(&d.path().join(".git/homma"));
     let kept = |l: &[(String, Option<Vec<u8>>)]| {

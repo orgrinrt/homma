@@ -77,8 +77,9 @@ fn a_produced_variable_is_written_to_both_places_and_kept_by_a_write() {
 
 // Mutation: a put that writes the local file before it asks git, or never asks, writes the value
 // there, which fails the equality of the file; one that asks and writes anyway fails the exit. The
-// user settings, which lie outside the tree and are written first, are left out: a write that fails
-// between the two places leaves them new and the local file as it was, as the design says.
+// user settings lie outside the tree and are written by a run of their own before the local file's,
+// whose ask is the one that refuses here; whether a put by hand asks of the local file before that
+// first run is not settled by the design, so they are not observed.
 #[test]
 fn a_put_refuses_a_path_git_does_not_ignore_and_writes_no_local_file() {
     let d = written();

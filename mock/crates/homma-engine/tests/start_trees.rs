@@ -155,6 +155,70 @@ fn a_start_in_the_main_tree_takes_away_nothing_of_a_worktrees_files() {
     );
 }
 
+/// The keys of the local settings file of the tree at `tree`.
+fn local(tree: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(tree.join(".claude/settings.local.json")).unwrap())
+        .unwrap()
+}
+
+// Mutation: a start whose record of the local settings is the clone's common one, shared by the
+// trees, takes the first start's narrowing for the record of both, so the second tree's start
+// leaves its key where it was, which fails the last assertion of each order.
+#[test]
+fn a_start_in_one_tree_takes_away_nothing_of_the_other_tree_s_file_over_a_key_the_rows_stop_giving()
+{
+    for main_first in [true, false] {
+        let d = started();
+        let parent = tempfile::tempdir().unwrap();
+        let linked = parent.path().join("linked");
+        run_git(d.path(), &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "linked",
+            linked.to_str().unwrap(),
+        ]);
+        start_in(d.path(), &linked);
+        for tree in [d.path(), linked.as_path()] {
+            assert_eq!(
+                local(tree)["fixtureModel"],
+                "fixture-model",
+                "{}",
+                tree.display()
+            );
+        }
+        support::surface::edit(
+            d.path(),
+            "registry/tables.toml",
+            "[[surface_key]]\nid = \"model\"\nkey = [\"fixtureModel\"]\nform = \"setting\"\ntext = \
+             \"fixture-model\"\n\n",
+            "",
+        );
+        run_git(d.path(), &["commit", "-qam", "the model row taken out"]);
+        let (first, second) = if main_first {
+            (d.path(), linked.as_path())
+        } else {
+            (linked.as_path(), d.path())
+        };
+        start_in(d.path(), first);
+        assert!(
+            local(first).get("fixtureModel").is_none(),
+            "the tree that started drops the key: main first {main_first}"
+        );
+        assert_eq!(
+            local(second)["fixtureModel"],
+            "fixture-model",
+            "the other tree's file is as it was: main first {main_first}"
+        );
+        start_in(d.path(), second);
+        assert!(
+            local(second).get("fixtureModel").is_none(),
+            "the other tree drops it at its own start: main first {main_first}"
+        );
+    }
+}
+
 // Mutation: a start that judges the main tree whatever `CLAUDE_PROJECT_DIR` names writes the main
 // tree's places, which fails the second assertion, and one that judges the outer tree where a
 // worktree lies inside the main tree's directory leaves the inner tree bare, which fails the first.
