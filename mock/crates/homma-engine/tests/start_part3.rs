@@ -105,6 +105,28 @@ fn a_start_that_keeps_the_binding_and_one_with_no_binding_write_them_too() {
     );
 }
 
+// Mutation: a start that runs the regen or sweeps the shared file changes the shared file's bytes,
+// which fails the first assertion, and one that writes a wrapper makes the hooks directory, which
+// fails the second.
+#[test]
+fn a_start_writes_no_registration_no_wrapper_and_nothing_of_the_shared_file() {
+    let d = fixture();
+    let shared = "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\
+                  \"command\":\"${CLAUDE_PROJECT_DIR}/.claude/hooks/acre--gate.sh\"}]}]}}\n";
+    put(d.path(), ".claude/settings.json", shared);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    assert_eq!(
+        std::fs::read_to_string(d.path().join(".claude/settings.json")).unwrap(),
+        shared,
+        "the shared file is as it was"
+    );
+    assert!(
+        !d.path().join(".claude/hooks").exists(),
+        "no wrapper was written"
+    );
+}
+
 // Mutation: a start that asks of the agent files only after the surface's write leaves the local
 // settings file written, which fails the second assertion; one that does not ask refuses nothing,
 // which fails the first.

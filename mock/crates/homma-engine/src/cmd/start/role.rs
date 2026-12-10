@@ -65,6 +65,22 @@ pub(crate) fn define(cfg: &Config, manifest: &Path, ws: &Workspace, role: &str) 
     }
     let dir = manifest_dir(manifest);
     if homma_core::resolve::written(dir)?.is_some() {
+        // The clone's own file is written only where git ignores it in the tree, asked as every
+        // writer asks; where git does not, the role stays bound as the option for this start.
+        if let Err(failure) = crate::cmd::ignored::require(dir, &[homma_core::local::LOCAL_FILE]) {
+            if failure
+                .downcast_ref::<crate::cmd::ignored::NotIgnored>()
+                .is_none()
+            {
+                return Err(failure);
+            }
+            println!(
+                "the role `{role}` is bound for this start only: the clone's own file is not \
+                 ignored in this tree, so it is not written; keep the role with `homma local set \
+                 session.role {role}` once an ignore file of the tree names it"
+            );
+            return Ok(Outcome::Ok);
+        }
         local::set(dir, "session.role", role)?;
     } else {
         println!(

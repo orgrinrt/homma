@@ -72,6 +72,38 @@ fn a_prompt_that_binds_and_meets_a_refusal_is_accepted_with_the_lines_and_no_ste
     assert!(ran(d.path()).is_empty(), "no step was started");
 }
 
+// Mutation: a role written into a clone's own file that git does not ignore changes the file, which
+// fails the third assertion; one that refuses the prompt for it fails the first; one that binds
+// nothing fails the second.
+#[test]
+fn a_role_a_prompt_names_is_bound_as_the_option_where_the_clones_own_file_is_not_ignored() {
+    let d = fixture();
+    without_a_role(d.path());
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    support::start::own_file(d.path());
+    put(
+        d.path(),
+        ".gitignore",
+        "/.claude/settings.local.json\n/.claude/agents/\n/.claude/hooks/\n",
+    );
+    let out = prompt(d.path(), "role: builder");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert!(
+        support::start::bound(d.path()),
+        "the role is bound as the option"
+    );
+    assert!(
+        text(&out).contains("not ignored"),
+        "the line says the file is not ignored: {}",
+        said(&out)
+    );
+    assert_eq!(
+        support::start::local_role(d.path()),
+        None,
+        "nothing was written"
+    );
+}
+
 // Mutation: a part 3 that does not compare the digest of the binding record with the one the start
 // record names lays the other tree's seat after the repair, and the calls pass, which fails the last
 // two assertions; one that refuses the prompt fails the first.
