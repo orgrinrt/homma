@@ -5,8 +5,8 @@
 
 //! `homma tools uncovered`: every command a rule names that nothing covers.
 //!
-//! A command is a code span of a rule's card or its elaboration whose first word is `homma`, or a
-//! path to an executable file under the workspace root. The words of a span are its text apart at
+//! A command is a code span, as a CommonMark reader gives it, of a rule's card or its elaboration
+//! whose first word is `homma`, or a path to an executable file under the workspace root. The words of a span are its text apart at
 //! white space, and a span whose first word begins with a quote is no command named. A command is
 //! covered where a tool row's command is its first words, or where an allow line or a deny line of
 //! a composed seat matches the span's whole text as written, as one command of the host's shell
@@ -20,36 +20,22 @@ use anyhow::Result;
 use homma_api::Workspace;
 use homma_core::Config;
 use homma_org::seats::{Call, ComposedSeat, Rows, line_matches};
+use pulldown_cmark::{Event, Parser};
 
 use crate::cmd::{Outcome, rules, seat};
 
-/// The code spans of `text`: each run between two single backticks on one line. A run of backticks
-/// of any other length, a fence of three among them, opens and closes nothing.
-fn spans(text: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let bytes = line.as_bytes();
-        let mut open: Option<usize> = None;
-        let mut at = 0;
-        while at < bytes.len() {
-            if bytes[at] != b'`' {
-                at += 1;
-                continue;
+/// The code spans of `text`, as a CommonMark reader gives them: the text a run of backticks
+/// encloses, whatever the run's length, across a line break within a paragraph. What a fence or an
+/// indented block holds is code of its own and holds no span.
+fn spans(text: &str) -> Vec<String> {
+    Parser::new(text)
+        .filter_map(|event| {
+            match event {
+                Event::Code(code) => Some(code.into_string()),
+                _ => None,
             }
-            let start = at;
-            while at < bytes.len() && bytes[at] == b'`' {
-                at += 1;
-            }
-            if at - start != 1 {
-                continue;
-            }
-            match open.take() {
-                Some(from) => out.push(&line[from .. start]),
-                None => open = Some(at),
-            }
-        }
-    }
-    out
+        })
+        .collect()
 }
 
 /// Whether `word` is a path to an executable file under `root`.
@@ -121,7 +107,7 @@ pub fn run(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
             .into_iter()
             .chain(spans(&rule.elaboration))
         {
-            let Some(command) = command(root, span) else {
+            let Some(command) = command(root, &span) else {
                 continue;
             };
             let words: Vec<&str> = command.split_whitespace().collect();
@@ -162,11 +148,34 @@ fn said(lines: &[String]) -> Outcome {
 mod tests {
     use super::*;
 
+    // Mutation that fails it: a hand reading of backticks in place of the markdown reader, which
+    // reads a span of backticks in a fence (the next test) and misses one of double backticks.
     #[test]
-    fn a_span_is_a_run_between_single_backticks_on_one_line() {
+    fn a_plain_span_is_the_text_between_two_backticks() {
         assert_eq!(spans("a `x y` b `z`"), ["x y", "z"]);
-        assert_eq!(spans("```\nhomma a\n```"), Vec::<&str>::new());
-        assert_eq!(spans("`open\nclose`"), Vec::<&str>::new());
+        assert_eq!(spans("`open\nclose`"), ["open close"]);
+        assert_eq!(
+            spans("no span here, or `one that never closes"),
+            Vec::<String>::new()
+        );
+    }
+
+    // Mutation that fails it: the spans of a line read inside a fence, which the fence's text is
+    // not: it fails with `["a"]`.
+    #[test]
+    fn a_span_inside_a_fence_is_no_span() {
+        assert_eq!(spans("```\nhomma `a` b\n```"), Vec::<String>::new());
+        assert_eq!(spans("~~~\nrun `homma b`\n~~~\n\nthen `homma c`"), [
+            "homma c"
+        ]);
+        assert_eq!(spans("    indented `homma d` code"), Vec::<String>::new());
+    }
+
+    // Mutation that fails it: only runs of one backtick opening and closing a span, which reads
+    // nothing of ``homma a ` b``.
+    #[test]
+    fn a_span_of_double_backticks_holds_a_single_backtick() {
+        assert_eq!(spans("``homma a ` b``"), ["homma a ` b"]);
         assert_eq!(spans("`a``b`"), ["a``b"]);
     }
 

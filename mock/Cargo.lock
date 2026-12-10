@@ -1732,6 +1732,7 @@ dependencies = [
  "muisti",
  "notko",
  "predicates",
+ "pulldown-cmark",
  "regex",
  "renki",
  "renki-dirs",
