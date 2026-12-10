@@ -22,6 +22,35 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 
+/// The refusal of a platform that gives no lock on a directory: no writer of a place can write
+/// there, which a start says and goes on over.
+#[derive(Debug)]
+pub struct NoDirectoryLock {
+    line: String,
+}
+
+impl NoDirectoryLock {
+    /// The refusal for `dir`, written by `who`, on the platform this runs on.
+    pub fn of(dir: &Path, who: &str) -> Self {
+        Self {
+            line: format!(
+                "{} is not written: the {who} locks a place's directory, and {} gives no lock on a \
+                 directory",
+                dir.display(),
+                std::env::consts::OS
+            ),
+        }
+    }
+}
+
+impl std::fmt::Display for NoDirectoryLock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.line)
+    }
+}
+
+impl std::error::Error for NoDirectoryLock {}
+
 /// The system's lock on a file, held until this is dropped or the process
 /// ends.
 #[derive(Debug)]
@@ -71,12 +100,7 @@ impl Lock {
         who: &str,
         _make: impl FnOnce() -> Result<()>,
     ) -> Result<Self> {
-        bail!(
-            "{} is not written: the {who} locks a place's directory, and {} gives no lock on a \
-             directory",
-            dir.display(),
-            std::env::consts::OS
-        )
+        Err(NoDirectoryLock::of(dir, who).into())
     }
 
     /// The lock on the open `file` at `path`, retried until `wait` is spent.

@@ -18,6 +18,7 @@ use crate::cmd::agents::tree::{self as agent_files, RowsRefused};
 use crate::cmd::ignored::{self, NotIgnored, Scope};
 use crate::cmd::seat::{self, RecordUnread};
 use crate::cmd::{Outcome, surface};
+use crate::files::NoDirectoryLock;
 
 /// The causes an error gives, one line each.
 fn lines(failure: &anyhow::Error) -> Vec<String> {
@@ -32,6 +33,38 @@ fn lines(failure: &anyhow::Error) -> Vec<String> {
         .map(|l| l.trim().to_string())
         .filter(|l| !l.is_empty())
         .collect()
+}
+
+/// Whether `failure` is a platform that gives no lock on a directory, the one case a start goes on
+/// over: no writer of homma's can write there, so the start is not refused for it.
+fn no_lock(failure: &anyhow::Error) -> bool {
+    failure.downcast_ref::<NoDirectoryLock>().is_some()
+}
+
+/// What a writer that cannot write says, and the start goes on over what the last write left, its
+/// check naming each drift.
+fn say_nothing_is_written(failure: &anyhow::Error) {
+    for line in lines(failure) {
+        println!("{line}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{NoDirectoryLock, no_lock};
+
+    // Mutation: a start that takes a platform with no lock for any other refusal of a write refuses
+    // where the design has it go on, and one that takes every refusal for it goes on over a write
+    // that failed; the platform itself is not one a test can stand in for without a seam.
+    #[test]
+    fn only_a_platform_with_no_lock_is_a_refusal_a_start_goes_on_over() {
+        let none = anyhow::Error::from(NoDirectoryLock::of(Path::new("/a/place"), "place writer"))
+            .context("writing the place");
+        assert!(no_lock(&none));
+        assert!(!no_lock(&anyhow::anyhow!("a write that failed")));
+    }
 }
 
 /// The start refused at the surface for `causes`: written into the record, printed, exit 1.
@@ -109,10 +142,12 @@ pub(super) fn lay(
             return refuse(path, causes);
         },
         Ok(_) => {},
+        Err(failure) if no_lock(&failure) => say_nothing_is_written(&failure),
         Err(failure) => return refuse(path, lines(&failure)),
     }
     // 3.3 The agent files, bound or not.
     match agent_files::generate(cfg, manifest, true) {
+        Err(failure) if no_lock(&failure) => say_nothing_is_written(&failure),
         Ok(generated) => {
             let report = generated.report;
             if report.created {

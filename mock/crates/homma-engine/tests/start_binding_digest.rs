@@ -14,7 +14,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use support::seats::{put, record_path};
-use support::start::{at, listing, run_in, said, with_agent_classes};
+use support::start::{listing, run_in, said, with_agent_classes};
 use support::steps::{held, step, with_own};
 
 /// A directory holding a `git` that binds the clone again, from "another tree", once the start
