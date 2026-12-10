@@ -403,6 +403,13 @@ pub mod regen {
         let root = homma_api::Root::new(&ws_abs, denied)
             .with_context(|| format!("aggregating into {}", ws_abs))?;
 
+        // **Git is asked of the local file before the regen writes anything**, and of each
+        // wrapper before it is written: a path git does not ignore is refused, with the same line
+        // every writer of these paths gives.
+        if !opts.skip_aggregate {
+            crate::cmd::ignored::require(ws_abs.as_path(), &[".claude/settings.local.json"])?;
+        }
+
         // **Read once, before the loop.** The canonical configs are one
         // directory and every repo is compared against the same bytes; reading
         // them per repo would let a mid-run edit give two repos different

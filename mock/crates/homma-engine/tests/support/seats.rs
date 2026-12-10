@@ -27,6 +27,16 @@ pub const TEMPLATES: [(&str, &str); 2] = [
     ),
 ];
 
+/// The ignore file of a fixture that is a git work tree and has homma write into it: the paths a
+/// writer of homma's writes in a tree, each of which it asks git of before it writes.
+pub const IGNORED: &str =
+    "/.claude/settings.local.json\n/.claude/agents/\n/.claude/hooks/\n/homma.local.toml\n";
+
+/// The same without the clone's own file, for a fixture that tracks `homma.local.toml` as a layer
+/// of its manifest.
+pub const IGNORED_CLAUDE: &str =
+    "/.claude/settings.local.json\n/.claude/agents/\n/.claude/hooks/\n";
+
 /// The variable the fixture's `[session] role_var` names.
 pub const VAR: &str = "HOMMA_SEAT_TEST_ROLE";
 
@@ -62,7 +72,7 @@ pub fn content(local: Option<&str>) -> tempfile::TempDir {
     for (rel, body) in TEMPLATES {
         put(d.path(), rel, body);
     }
-    put(d.path(), ".gitignore", "homma.local.toml\n");
+    put(d.path(), ".gitignore", IGNORED);
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-q", "-m", "rows"]);

@@ -59,6 +59,9 @@ pub(crate) struct Place {
     root:   Root,
     file:   ContainedPath,
     record: Option<(Root, ContainedPath)>,
+    /// The root of the git work tree the file lies in, where it lies in one: git is asked of the
+    /// file before it is written.
+    tree:   Option<AbsPath>,
 }
 
 impl Place {
@@ -80,7 +83,25 @@ impl Place {
             root,
             file,
             record,
+            tree: None,
         })
+    }
+
+    /// The same, its file asked of git in the tree at `tree` before every write.
+    fn in_tree(mut self, tree: &AbsPath) -> Self {
+        self.tree = Some(tree.clone());
+        self
+    }
+
+    /// Refuse where the tree's git does not ignore the file.
+    fn asked(&self) -> Result<()> {
+        let Some(tree) = &self.tree else {
+            return Ok(());
+        };
+        let Ok(rel) = self.file.as_path().strip_prefix(tree.as_path()) else {
+            return Ok(());
+        };
+        crate::cmd::ignored::require(tree.as_path(), &[&rel.to_string_lossy()])
     }
 
     /// The write record, an empty one where its file is not there.
@@ -107,6 +128,7 @@ impl Place {
     /// away, every other key left as it was, the file replaced only where it
     /// differs, and the record written only where it changed.
     pub(crate) fn write(&self, set: PlaceGiven) -> Result<()> {
+        self.asked()?;
         let _held = self.lock()?;
         let old = read(self.file.as_path())?;
         let mut new = old.clone();
@@ -175,7 +197,7 @@ impl ClonePlaces {
     pub(crate) fn new(clone: &AbsPath, git: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
         let claude = clone.join(".claude");
         Ok(Self {
-            project: Place::new(&claude, "settings.local.json", git, denied)?,
+            project: Place::new(&claude, "settings.local.json", git, denied)?.in_tree(clone),
             shared:  SharedPlace::new(&claude, denied)?,
         })
     }

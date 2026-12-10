@@ -55,6 +55,7 @@ pub mod forge;
 pub mod gates;
 pub mod hook;
 pub mod identity;
+pub(crate) mod ignored;
 pub mod lease;
 pub mod local;
 pub mod migrate;

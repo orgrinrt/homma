@@ -24,6 +24,7 @@ fn unbound() -> (tempfile::TempDir, std::path::PathBuf) {
     for (rel, body) in PRESENT {
         put(d.path(), rel, body);
     }
+    put(d.path(), ".gitignore", support::seats::IGNORED);
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-q", "-m", "rows"]);

@@ -155,6 +155,7 @@ pub(crate) fn generate(at: &Where, load: impl FnOnce() -> Result<Loaded>) -> Res
     let Some(mut record) = old else {
         return full_run(at, None, load);
     };
+    ask(at, record.written.keys().map(String::as_str))?;
     let mut report = Report {
         files: record.written.keys().cloned().collect(),
         ..Report::default()
@@ -219,6 +220,12 @@ fn full_run(
         unnamed,
         ..Report::default()
     };
+    let recorded = old
+        .iter()
+        .flat_map(|r| r.written.keys().map(String::as_str));
+    if !files.is_empty() || recorded.clone().next().is_some() {
+        ask(at, files.iter().map(|(n, _)| n.as_str()).chain(recorded))?;
+    }
     let root = tree_root(at)?;
     let _held = (!files.is_empty() || at.dst.is_dir())
         .then(|| lock(at, &root))
@@ -278,6 +285,20 @@ fn full_run(
         record.write(path, at.denied)?;
     }
     Ok(report)
+}
+
+/// Ask git of the agents directory and of each file `names` gives in it, which the generation
+/// would create or change or holds as written, and refuse one git does not ignore. A directory
+/// outside the tree is no path of it, and nothing is asked of it.
+fn ask<'a>(at: &Where, names: impl Iterator<Item = &'a str>) -> Result<()> {
+    let Ok(dir) = at.dst.strip_prefix(at.root) else {
+        return Ok(());
+    };
+    let dir = dir.to_string_lossy();
+    let mut paths = vec![format!("{dir}/")];
+    paths.extend(names.map(|n| format!("{dir}/{n}.md")));
+    let asked: Vec<&str> = paths.iter().map(String::as_str).collect();
+    crate::cmd::ignored::require(at.root, &asked)
 }
 
 /// The root over the tree every write is proven under.

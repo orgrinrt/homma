@@ -42,6 +42,7 @@ pub(crate) fn install_wrappers(
         }
         let matcher = matcher(nudges, event);
         let script = aggregate::carrying(wrapper(nudges, event), [(event, matcher.as_str(), "")]);
+        crate::cmd::ignored::require_target(root, &target)?;
         root.write_executable(&target, script)
             .with_context(|| format!("write {}", target.as_path().display()))?;
         out.entries.push(HookEntry {

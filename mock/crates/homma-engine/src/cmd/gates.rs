@@ -91,6 +91,7 @@ pub(crate) fn install_workspace_gate(
         ));
     }
     let body = crate::cmd::aggregate::carrying(gate_script(&repos), [("PreToolUse", "Bash", "")]);
+    crate::cmd::ignored::require_target(root, &target)?;
     root.write_executable(&target, body)
         .with_context(|| format!("writing {}", target.as_path().display()))?;
     // `${CLAUDE_PROJECT_DIR}`, for the same reason the per-repo wrappers use

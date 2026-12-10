@@ -28,6 +28,7 @@ pub fn content(table: &str, rows: &str) -> tempfile::TempDir {
         };
         put(d.path(), rel, &body);
     }
+    put(d.path(), ".gitignore", super::seats::IGNORED);
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-q", "-m", "rows"]);

@@ -59,7 +59,9 @@ pub struct Subject {
     pub pr:      Option<u64>,
 }
 
+mod ignored;
 mod vars;
+pub use ignored::not_ignored;
 use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git

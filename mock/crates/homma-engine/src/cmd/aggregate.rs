@@ -352,6 +352,7 @@ fn aggregate_hooks(
                 .iter()
                 .map(|r| (r.event.as_str(), r.matcher.as_str(), r.args.as_str())),
         );
+        crate::cmd::ignored::require_target(root, &target_path)?;
         root.write_executable(&target_path, wrapper)
             .with_context(|| format!("write {}", target_path.as_path().display()))?;
         written.push(target_name.clone());

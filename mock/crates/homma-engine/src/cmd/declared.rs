@@ -128,6 +128,7 @@ pub(crate) fn install_declared(
             row.matcher(),
             "",
         )]);
+        crate::cmd::ignored::require_target(root, &target)?;
         root.write_executable(&target, script)
             .with_context(|| format!("write {}", target.as_path().display()))?;
         out.entries.push(HookEntry {

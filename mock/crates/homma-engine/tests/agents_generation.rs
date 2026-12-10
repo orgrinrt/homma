@@ -17,7 +17,7 @@ use std::time::Duration;
 mod support;
 
 use serde_json::Value;
-use support::seats::{CLASSES, MANIFEST, put, run_git, text};
+use support::seats::{CLASSES, IGNORED, MANIFEST, put, run_git, text};
 
 fn persona(name: &str, body: &str) -> String {
     format!("---\nname: {name}\ndescription: The {name} persona.\n---\n\n{body} {{{{ name }}}}.\n")
@@ -32,6 +32,7 @@ fn tick() {
 fn tree() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     run_git(d.path(), &["init", "-q"]);
+    put(d.path(), ".gitignore", IGNORED);
     put(d.path(), "homma.toml", MANIFEST);
     put(d.path(), "registry/classes.toml", CLASSES);
     for n in ["coordinating", "reviewing"] {
