@@ -488,6 +488,16 @@ pub enum ToolsOp {
     List {},
     /// Print the descriptors that cannot be used, and exit non-zero while there are any.
     Check {},
+    /// The tool rows of the content repository: id, verb, reach, command, what each stands in for and
+    /// the lines a seat is given for it. `--format json` prints the same as a list of objects.
+    Rows {
+        /// How the rows are printed: as a table, or as JSON.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+    },
+    /// Every command a rule names that no tool row and no line of any seat covers: one line a
+    /// command, the rule's name and the command; non-zero while there is any.
+    Uncovered {},
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.
@@ -896,6 +906,34 @@ pub enum SeatOp {
     MayDispatch {
         /// The class to dispatch.
         class: String,
+    },
+
+    /// Answer the call the host hands a hook, one JSON object on standard input, from the denials
+    /// of the bound seat: where a line with no parentheses refuses it, print the denial's id, its
+    /// reason and its allowed form as one line on standard error and exit 2; where none does or no
+    /// seat is bound, print nothing and exit 0. A line in parentheses is matched against no call.
+    Denied {},
+
+    /// Print what a seat is given, through the printer: the bound seat from the binding record, or
+    /// the seat or role named, composed from the checked-out head with nothing written. `--format
+    /// json` prints the same lines as one array. With `--against`, compare instead: print each
+    /// path at which the settings file differs from the user settings the seat would be given,
+    /// with no value, and exit 1 on any.
+    Given {
+        /// How the lines are printed: as text, or as JSON serialised from the same lines and
+        /// nothing else.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format:  LineFormat,
+        /// A seat's or a role's id; none means the bound seat.
+        id:      Option<String>,
+        /// A settings file under the workspace root or the host's config directory to compare
+        /// the seat's user settings with.
+        #[arg(long)]
+        against: Option<PathBuf>,
+        /// The vendor's list of settings keys, read under the same roots, which names a path that
+        /// differs by the levels of its key where no level of the path holds a dot.
+        #[arg(long, requires = "against")]
+        list:    Option<PathBuf>,
     },
 }
 

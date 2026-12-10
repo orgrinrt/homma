@@ -41,14 +41,7 @@ fn text(cfg: &Config, as_text: bool) -> Result<String, String> {
             "`[start] prompt_field` is unset, so the payload's prompt is not found".to_string(),
         );
     };
-    let refused = || format!("the payload is not a JSON object holding the text field `{name}`");
-    let Ok(serde_json::Value::Object(object)) = serde_json::from_str(&input) else {
-        return Err(refused());
-    };
-    match object.get(name) {
-        Some(serde_json::Value::String(text)) => Ok(text.clone()),
-        _ => Err(refused()),
-    }
+    super::payload::text_at(&input, std::slice::from_ref(name))
 }
 
 /// The fields a prompt is read for: the role's where the table names it, and `wanted`.
@@ -259,7 +252,8 @@ fn unbound_session(
         };
         rec.sources.first().cloned()
     })?;
-    if let Err(stopped) = checked_surface(cfg, manifest, path)? {
+    // A prompt that binds an unbound session wrote the record itself.
+    if let Err(stopped) = checked_surface(cfg, manifest, path, true)? {
         return Ok(stopped);
     }
     steps(cfg, manifest, path, true, source.as_deref(), Some(found))

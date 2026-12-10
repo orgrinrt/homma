@@ -17,7 +17,7 @@ use std::io::Read;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use homma_api::surface_keys::{Form, PlaceWriter, Reachable};
+use homma_api::surface_keys::{Form, PlaceWriter};
 use homma_core::Config;
 use homma_org::surface_keys::{Said, Shown, SurfaceValue, layout, refused_by};
 use serde_json::Value;
@@ -81,10 +81,10 @@ pub fn put(cfg: &Config, manifest: &Path, id: &str, out: &mut Printer) -> Result
         },
     };
     let writer = writer(cfg)?;
-    for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
+    for place in laid.places() {
         writer
             .write(place, laid.one(place, id))
-            .with_context(|| format!("writing {}", place.as_str()))?;
+            .with_context(|| format!("writing {}", place.reached().as_str()))?;
     }
     Ok(Outcome::Ok)
 }

@@ -134,6 +134,16 @@ macro_rules! seat_families {
                     ::std::string::String::from("goal"),
                 ),
             }
+            set Calls {
+                name: "calls",
+                item: ::std::string::String,
+                denies: true,
+                samples: (
+                    ::std::string::String::from("Bash(homma search)"),
+                    ::std::string::String::from("Bash(git restore *)"),
+                    ::std::string::String::from("WebFetch"),
+                ),
+            }
             set GuardedLists {
                 name: "guarded lists",
                 item: $crate::surface_keys::ListItem,

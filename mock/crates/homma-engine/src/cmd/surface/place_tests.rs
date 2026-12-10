@@ -12,10 +12,19 @@ use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use homma_api::surface_keys::{PlaceWriter, Reachable};
+use homma_api::surface_keys::PlaceWriter;
 use homma_api::{AbsPath, Denied};
 use homma_org::seats::{self, Content};
-use homma_org::surface_keys::{Guarded, Layout, PlaceGiven, RecordedList, WrittenBy, layout};
+use homma_org::surface_keys::{
+    Guarded,
+    Layout,
+    PlaceGiven,
+    ReachedPlace,
+    RecordedCalls,
+    RecordedList,
+    WrittenBy,
+    layout,
+};
 use serde_json::{Value, json};
 
 use super::place::Writer;
@@ -71,11 +80,14 @@ pub(super) fn laid(letters: &[char], runs: usize) -> Layout {
 
 /// The whole set `laid` gives `place`, with the guarded keys of `lists` at
 /// the user settings.
-pub(super) fn owned(laid: &Layout, place: Reachable, lists: &[RecordedList]) -> PlaceGiven {
+pub(super) fn owned(laid: &Layout, place: ReachedPlace, lists: &[RecordedList]) -> PlaceGiven {
     let by = WrittenBy::new("clone".to_string(), "seat".to_string(), None);
     laid.given(
         place,
         Guarded::shipped().lists(lists).unwrap(),
+        Guarded::shipped()
+            .permissions(lists, &RecordedCalls::default())
+            .unwrap(),
         Vec::new(),
         by,
     )
@@ -118,8 +130,8 @@ fn two_writers_run_at_once_over_one_place_both_land() {
         let w = writer(Path::new(places.trim()));
         let laid = laid(&[letter], RUNS);
         for n in 0 .. RUNS {
-            let one = laid.one(Reachable::UserSettings, &format!("{letter}{n}"));
-            w.write(Reachable::UserSettings, one).unwrap();
+            let one = laid.one(laid.user(), &format!("{letter}{n}"));
+            w.write(laid.user(), one).unwrap();
         }
         return;
     }
@@ -179,13 +191,14 @@ fn every_key_the_call_does_not_own_nested_ones_too_comes_back_unchanged() {
     });
     let file = dir.path().join("config/settings.json");
     std::fs::write(&file, serde_json::to_string_pretty(&theirs).unwrap()).unwrap();
-    let set = owned(&laid(&['a'], 1), Reachable::UserSettings, &[recorded(
+    let laid = laid(&['a'], 1);
+    let set = owned(&laid, laid.user(), &[recorded(
         &["permissions"],
         "sides",
         &["Read"],
         &[],
     )]);
-    w.write(Reachable::UserSettings, set).unwrap();
+    w.write(laid.user(), set).unwrap();
     let after = read(&file);
     assert_eq!(after["probe_a0"], json!(0));
     assert_eq!(after["permissions"]["allow"], json!(["Read"]));
@@ -213,11 +226,9 @@ fn a_file_that_is_no_json_object_is_refused_by_path_line_and_column_and_left_as_
         let w = writer(dir.path());
         let file = dir.path().join("clone/.claude/settings.local.json");
         std::fs::write(&file, text).unwrap();
+        let laid = laid(&['a'], 1);
         let err = w
-            .write(
-                Reachable::ProjectSettings,
-                owned(&laid(&['a'], 1), Reachable::ProjectSettings, &[]),
-            )
+            .write(laid.project(), owned(&laid, laid.project(), &[]))
             .expect_err("refused");
         let said = format!("{err:#}");
         assert!(said.contains("settings.local.json"), "{said}");
@@ -243,13 +254,14 @@ fn the_lists_are_owned_whole_and_a_withdrawn_line_is_gone() {
         r#"{"permissions": {"allow": ["Withdrawn", "Kept"], "deny": ["Old"]}}"#,
     )
     .unwrap();
-    let set = owned(&laid(&[], 0), Reachable::UserSettings, &[recorded(
+    let laid = laid(&[], 0);
+    let set = owned(&laid, laid.user(), &[recorded(
         &["permissions"],
         "sides",
         &["Kept", "New"],
         &[],
     )]);
-    w.write(Reachable::UserSettings, set).unwrap();
+    w.write(laid.user(), set).unwrap();
     let after = read(&file);
     assert_eq!(after["permissions"]["allow"], json!(["Kept", "New"]));
     assert_eq!(after["permissions"]["deny"], json!([]));
@@ -262,19 +274,13 @@ fn a_second_run_over_the_same_set_renames_nothing() {
     let file = dir.path().join("config/settings.json");
     std::fs::write(&file, "{\"theirs\": [1, 2]}").unwrap();
     let laid = laid(&['a'], RUNS);
-    w.write(
-        Reachable::UserSettings,
-        owned(&laid, Reachable::UserSettings, &[]),
-    )
-    .unwrap();
+    w.write(laid.user(), owned(&laid, laid.user(), &[]))
+        .unwrap();
     let first = std::fs::metadata(&file).unwrap();
     let bytes = std::fs::read(&file).unwrap();
     std::thread::sleep(Duration::from_millis(20));
-    w.write(
-        Reachable::UserSettings,
-        owned(&laid, Reachable::UserSettings, &[]),
-    )
-    .unwrap();
+    w.write(laid.user(), owned(&laid, laid.user(), &[]))
+        .unwrap();
     let second = std::fs::metadata(&file).unwrap();
     assert_eq!(first.ino(), second.ino(), "renamed again");
     assert_eq!(first.mtime_nsec(), second.mtime_nsec());
@@ -291,22 +297,16 @@ fn a_write_whose_record_cannot_land_leaves_no_key_it_set_unrecorded() {
     let w = writer(dir.path());
     let file = dir.path().join("config/settings.json");
     let first = laid(&['a'], 1);
-    w.write(
-        Reachable::UserSettings,
-        owned(&first, Reachable::UserSettings, &[]),
-    )
-    .unwrap();
+    w.write(first.user(), owned(&first, first.user(), &[]))
+        .unwrap();
     // The record's replacing write cannot land: the name of its new file is
     // taken by a directory that is not empty.
     let blocked = dir.path().join("config/homma/written.toml.homma-new");
     std::fs::create_dir_all(blocked.join("in-the-way")).unwrap();
     let both = laid(&['a', 'b'], 1);
     assert!(
-        w.write(
-            Reachable::UserSettings,
-            owned(&both, Reachable::UserSettings, &[]),
-        )
-        .is_err()
+        w.write(both.user(), owned(&both, both.user(), &[]))
+            .is_err()
     );
     let held = read(&file);
     let recorded = w.registered().unwrap();

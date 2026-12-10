@@ -183,41 +183,74 @@ const HAND_EDITED: &str = "\n[[composed.lists]]\nkey = [\"fixtureNote\"]\nshape 
                            [\"building\"]\n\n[composed.lists.denied]\n";
 
 #[test]
-fn a_binding_record_holding_no_key_rows_field_is_refused_and_a_new_start_writes_it_again() {
+fn a_binding_record_holding_no_key_rows_or_denial_rows_field_is_refused_and_a_new_start_writes_it_again()
+ {
+    // Fails if the record's read takes a missing field of the rows as none.
+    for field in ["keys", "denials"] {
+        let d = present();
+        written(d.path());
+        let places = [
+            config(d.path()).join("settings.json"),
+            d.path().join(".claude/settings.local.json"),
+            config(d.path()).join("homma/written.toml"),
+        ];
+        let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        // A record of a build that wrote no such rows into it.
+        let record = support::seats::record_path(d.path());
+        let mut held: toml::Table =
+            toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+        assert!(
+            held.remove(field).is_some(),
+            "the start recorded its {field}"
+        );
+        std::fs::write(&record, toml::to_string(&held).unwrap()).unwrap();
+        let out = over(d.path(), &["write"]);
+        assert!(!out.status.success(), "{field}: {}", text(&out));
+        assert!(
+            text(&out).contains("binding record"),
+            "{field}: the refusal names the record: {}",
+            text(&out)
+        );
+        let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        assert_eq!(after, before, "{field}: nothing is written");
+        let out = seat(d.path(), None, &["bind"]);
+        assert!(out.status.success(), "{field}: {}", text(&out));
+        written(d.path());
+        assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
+    }
+}
+
+// Fails if the read of the record's denials takes a field a denial row does not hold.
+#[test]
+fn a_binding_record_holding_a_denial_of_a_form_a_row_does_not_take_is_refused_naming_the_denial() {
     let d = present();
     written(d.path());
-    let places = [
-        config(d.path()).join("settings.json"),
-        d.path().join(".claude/settings.local.json"),
-        config(d.path()).join("homma/written.toml"),
-    ];
-    let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
-    // A record of a build that wrote no key rows into it.
     let record = support::seats::record_path(d.path());
     let mut held: toml::Table = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    assert!(
-        held.remove("keys").is_some(),
-        "the start recorded its key rows"
-    );
+    let denials = held
+        .get_mut("denials")
+        .and_then(toml::Value::as_array_mut)
+        .unwrap();
+    assert!(!denials.is_empty(), "the start recorded its denials");
+    let first = denials[0].as_table_mut().unwrap();
+    let id = first["id"].as_str().unwrap().to_string();
+    first
+        .get_mut("fields")
+        .and_then(toml::Value::as_table_mut)
+        .unwrap()
+        .insert("sentinel_field".into(), true.into());
     std::fs::write(&record, toml::to_string(&held).unwrap()).unwrap();
     let out = over(d.path(), &["write"]);
     assert!(!out.status.success(), "{}", text(&out));
     assert!(
-        text(&out).contains("binding record"),
-        "the refusal names the record: {}",
+        text(&out).contains(&format!("the denial `{id}`")),
+        "{}",
         text(&out)
     );
-    let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
-    assert_eq!(after, before, "nothing is written");
-    let out = seat(d.path(), None, &["bind"]);
-    assert!(out.status.success(), "{}", text(&out));
-    written(d.path());
-    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
 }
 
 #[test]
-fn a_write_record_of_an_earlier_build_is_refused_by_its_path_line_and_column_and_nothing_is_written()
- {
+fn a_write_record_of_an_earlier_build_is_refused_naming_the_way_on_and_nothing_is_written() {
     let d = present();
     support::seats::put(
         d.path(),
@@ -257,12 +290,47 @@ fn a_write_record_of_an_earlier_build_is_refused_by_its_path_line_and_column_and
             said.contains(&format!("{}:1:1 does not read", record.display())),
             "{said}"
         );
+        // Mutation: a line that names the record and no way on fails here.
+        assert!(
+            said.contains("removing it and writing again records afresh"),
+            "the line says what to do: {said}"
+        );
+        assert!(
+            said.contains("no row gives now") && said.contains("the person's"),
+            "the line says what is then the person's: {said}"
+        );
         let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
         assert_eq!(after, before, "nothing is written: {said}");
     }
-    // Removed by hand, the record is empty and every verb runs again.
+    // Removed by hand, the next write records afresh: a key a row still gives is laid again, and a
+    // key the record held that no row gives is left in its place.
     std::fs::remove_file(&record).unwrap();
     written(d.path());
+    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
+}
+
+// Mutation: a refusal of a record that cannot be opened given the way on of one that does not parse
+// fails the second assertion; one of a record that does not parse given none fails the test above.
+#[test]
+fn a_write_record_that_cannot_be_opened_is_refused_by_its_path_with_no_way_on() {
+    let d = present();
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    let record = config(d.path()).join("homma/written.toml");
+    std::fs::remove_file(&record).unwrap();
+    std::fs::create_dir(&record).unwrap();
+    let out = over(d.path(), &["write"]);
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(2), "{said}");
+    assert!(
+        said.contains(&format!("{} does not read: ", record.display())),
+        "{said}"
+    );
+    assert!(
+        !said.contains("removing it and writing again"),
+        "a record that cannot be opened is not one of an earlier form: {said}"
+    );
 }
 
 #[test]

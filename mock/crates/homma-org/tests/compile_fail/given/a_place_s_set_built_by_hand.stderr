@@ -1,25 +1,27 @@
-error[E0451]: fields `laid`, `lists`, `hooks`, `wrappers`, `whole`, `by` and `kept` of struct `PlaceGiven` are private
+error[E0451]: fields `laid`, `lists`, `permissions`, `hooks`, `wrappers`, `whole`, `by` and `kept` of struct `PlaceGiven` are private
   --> tests/compile_fail/given/a_place_s_set_built_by_hand.rs:9:9
    |
  8 |     let _by_hand = PlaceGiven {
    |                    ---------- in this type
- 9 |         laid:     Vec::new(),
+ 9 |         laid:        Vec::new(),
    |         ^^^^ private field
-10 |         lists:    Vec::new(),
+10 |         lists:       Vec::new(),
    |         ^^^^^ private field
-11 |         hooks:    None,
+11 |         permissions: Vec::new(),
+   |         ^^^^^^^^^^^ private field
+12 |         hooks:       None,
    |         ^^^^^ private field
-12 |         wrappers: None,
+13 |         wrappers:    None,
    |         ^^^^^^^^ private field
-13 |         whole:    true,
+14 |         whole:       true,
    |         ^^^^^ private field
-14 |         by:       None,
+15 |         by:          None,
    |         ^^ private field
-15 |         kept:     Vec::new(),
+16 |         kept:        Vec::new(),
    |         ^^^^ private field
 
 error: type `surface_keys::record::Held` is private
-  --> tests/compile_fail/given/a_place_s_set_built_by_hand.rs:15:19
+  --> tests/compile_fail/given/a_place_s_set_built_by_hand.rs:16:22
    |
-15 |         kept:     Vec::new(),
-   |                   ^^^^^^^^^^ private type
+16 |         kept:        Vec::new(),
+   |                      ^^^^^^^^^^ private type

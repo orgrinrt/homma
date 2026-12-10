@@ -29,9 +29,12 @@ pub mod dispatch;
 pub mod groups;
 #[cfg(unix)]
 mod host;
+pub mod listing;
 #[cfg(not(unix))]
 mod refused;
+pub mod rows;
 pub mod suggest;
+pub mod uncovered;
 
 #[cfg(unix)]
 pub use host::{check, help_section, list, run_merged, run_tool};

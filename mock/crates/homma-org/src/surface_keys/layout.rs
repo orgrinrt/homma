@@ -73,6 +73,21 @@ impl Laid {
     }
 }
 
+/// A place the generator reaches, as the layout reads a row's places. The
+/// place writer takes only this, so a place is handed to it only from a layout:
+/// nothing outside this crate builds one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ReachedPlace {
+    reached: Reachable,
+}
+
+impl ReachedPlace {
+    /// The place the generator reaches that this names.
+    pub const fn reached(self) -> Reachable {
+        self.reached
+    }
+}
+
 /// The keys each place the generator reaches is given by a write.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
@@ -82,9 +97,28 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// The user settings, a place every layout reaches.
+    pub const fn user(&self) -> ReachedPlace {
+        ReachedPlace {
+            reached: Reachable::UserSettings,
+        }
+    }
+
+    /// The project's local settings, a place every layout reaches.
+    pub const fn project(&self) -> ReachedPlace {
+        ReachedPlace {
+            reached: Reachable::ProjectSettings,
+        }
+    }
+
+    /// Every place the layout reaches, the user settings first.
+    pub const fn places(&self) -> [ReachedPlace; 2] {
+        [self.user(), self.project()]
+    }
+
     /// The keys `place` is given, in the order of the rows' ids.
-    pub fn at(&self, place: Reachable) -> &[Laid] {
-        match place {
+    pub fn at(&self, place: ReachedPlace) -> &[Laid] {
+        match place.reached {
             Reachable::UserSettings => &self.user,
             Reachable::ProjectSettings => &self.project,
         }

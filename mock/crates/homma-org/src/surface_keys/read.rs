@@ -51,11 +51,11 @@ pub struct KeyRowForm(RowForm);
 /// The fields of a row form, read only by this module.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RowForm {
-    id:     String,
-    file:   String,
-    line:   u32,
-    fields: toml::Table,
+pub(super) struct RowForm {
+    pub(super) id:     String,
+    pub(super) file:   String,
+    pub(super) line:   u32,
+    pub(super) fields: toml::Table,
 }
 
 /// What the binding record holds that the read of its key rows takes: the key
@@ -172,7 +172,7 @@ impl KeyRowForm {
 
 /// A TOML value as a row's field holds it: a text, an integer, a boolean or
 /// a list of them; nothing for any other.
-fn value_of(v: &toml::Value) -> Option<Value<Unresolved>> {
+pub(super) fn value_of(v: &toml::Value) -> Option<Value<Unresolved>> {
     match v {
         toml::Value::String(s) => Some(Value::String(s.clone())),
         toml::Value::Integer(n) => Some(Value::Integer(*n)),

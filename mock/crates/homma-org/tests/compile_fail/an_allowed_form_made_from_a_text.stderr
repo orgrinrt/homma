@@ -1,0 +1,26 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+  --> tests/compile_fail/an_allowed_form_made_from_a_text.rs:12:19
+   |
+12 |     let by_hand = AllowedForm("SENTINEL".to_string());
+   |                   ^^^^^^^^^^^
+   |
+note: constructor is not visible here due to private fields
+  --> src/surface_keys/denied_text.rs
+   |
+   | pub struct AllowedForm(String);
+   |                        ^^^^^^ private field
+help: you might have meant to use the `of_row` associated function
+   |
+12 |     let by_hand = AllowedForm::of_row("SENTINEL".to_string());
+   |                              ++++++++
+
+error[E0624]: associated function `of_row` is private
+  --> tests/compile_fail/an_allowed_form_made_from_a_text.rs:13:35
+   |
+13 |     let by_the_row = AllowedForm::of_row("SENTINEL");
+   |                                   ^^^^^^ private associated function
+   |
+  ::: src/surface_keys/denied_text.rs
+   |
+   |     pub(crate) fn of_row(text: &str) -> Self {
+   |     ---------------------------------------- private associated function defined here

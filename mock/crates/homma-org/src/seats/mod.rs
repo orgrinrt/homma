@@ -12,26 +12,32 @@
 //! where it has one, its answers. A class is what is given, and a sub-agent
 //! type. A role is what a session is started with, and names a seat or classes.
 
+mod calls;
 mod check;
 mod clash;
 mod compose;
 mod composed;
 mod content;
+mod denying;
 mod families;
 mod fields;
 mod head;
 pub(crate) mod load;
+mod matching;
 pub mod named;
+mod recorded;
 mod refused;
 mod rows;
 mod steps;
 
+pub use calls::tool_lines;
 pub use check::{Refusal, check};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, REGISTRY_DIR, kinds};
 pub use families::{
     AgentFacet,
+    Calls,
     Dispatches,
     GuardedLists,
     MainThread,
@@ -45,6 +51,20 @@ pub use fields::homma_kinds;
 pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
+pub use matching::{Call, line_matches};
+pub use recorded::{RecordUnread, RecordedRows};
 pub use refused::fault_in;
-pub use rows::{ClassList, ClassRow, RepositoryRow, RoleRow, RoleTarget, Rows, SeatRow, StepRow};
+pub use rows::{
+    ClassList,
+    ClassRow,
+    DenialRow,
+    Reach,
+    RepositoryRow,
+    RoleRow,
+    RoleTarget,
+    Rows,
+    SeatRow,
+    StepRow,
+    ToolRow,
+};
 pub use steps::{Access, PlannedStep};

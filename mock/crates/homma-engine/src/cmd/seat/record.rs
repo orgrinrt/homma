@@ -11,13 +11,14 @@ use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
 use homma_core::Config;
-use homma_org::seats::{ComposedSeat, Rows};
-use homma_org::surface_keys::{KeyRowForm, RecordedList, SurfaceValue};
+use homma_org::seats::{ComposedSeat, RecordUnread, RecordedRows};
+use homma_org::surface_keys::{KeyRowForm, RecordedCalls, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
 
 /// The binding record: the role, the seat or the word `formed` with the
 /// role's classes, the composed seat whole and a digest of the bytes of every
-/// row file it was composed from.
+/// row file it was composed from. The denial rows of the seat's classes are
+/// written beside these fields by `homma-org`'s write of the record alone.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(super) struct Record {
     pub(super) role:     String,
@@ -90,6 +91,9 @@ pub(crate) struct Recorded {
     /// that the field is there.
     #[serde(rename = "keys")]
     _keys:               serde::de::IgnoredAny,
+    /// The denial rows, read as the key rows are and with no default.
+    #[serde(rename = "denials")]
+    _denials:            serde::de::IgnoredAny,
 }
 
 /// The composed seat as the record holds it.
@@ -107,6 +111,9 @@ pub(crate) struct RecordedSeat {
     values: BTreeMap<String, RecordedValue>,
     #[serde(default)]
     lists: Vec<RecordedList>,
+    /// The calls the seat is given, the lines of its tool rows allowed and the lines of its denials
+    /// denied. Read with no default, as the hook rows are.
+    calls: RecordedCalls,
     /// The steps of the plan, in the plan's order. Read with no default, as the hook rows are.
     pub(crate) plan: Vec<RecordedStep>,
     /// The repositories the seat reads, a pushed one among them.
@@ -177,6 +184,15 @@ impl Recorded {
             .collect()
     }
 
+    /// The classes that gave each surface value, by the id of the key row.
+    pub(crate) fn from(&self) -> BTreeMap<String, Vec<String>> {
+        self.composed
+            .values
+            .iter()
+            .map(|(k, v)| (k.clone(), v.from.clone()))
+            .collect()
+    }
+
     /// The hook rows of the user place the bind read, each its event and its
     /// row, read again as a row is, or the first that does not read.
     pub(crate) fn user_hooks(&self) -> Result<Vec<(String, AgentHook)>> {
@@ -191,10 +207,11 @@ impl Recorded {
                 )
                 .map(|row| (h.event.clone(), row))
                 .map_err(|e| {
-                    anyhow::anyhow!(
-                        "the binding record holds a hook row of `{}` that does not read: {e}",
+                    super::RecordUnread::says(format!(
+                        "the binding record holds a hook row of `{}` that does not read; a start \
+                         that binds writes it again: {e}",
                         h.event
-                    )
+                    ))
                 })
             })
             .collect()
@@ -204,7 +221,7 @@ impl Recorded {
     /// binding record of the clone at `cfg`'s workspace root, each read back
     /// through the read of a row, or the refusals of the read named with the
     /// record.
-    pub(crate) fn rows(&self, cfg: &Config) -> Result<Rows> {
+    pub(crate) fn rows(&self, cfg: &Config) -> Result<RecordedRows> {
         let path = super::record_path(&cfg.workspace.path)?;
         let dir =
             AbsPath::new(std::path::absolute(path.parent().ok_or_else(|| {
@@ -214,14 +231,18 @@ impl Recorded {
         let denied = crate::cmd::agent::denied_for_aggregating(cfg, &clone)?;
         let root = Root::new(&dir, denied.permitting(&dir))?;
         let file = root.contain(&AbsPath::new(std::path::absolute(&path)?)?)?;
-        let forms = KeyRowForm::recorded_in(&file).map_err(|line| anyhow::anyhow!("{line}"))?;
-        Rows::recorded(&forms).map_err(|refused| {
-            let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
-            anyhow::anyhow!(
-                "the binding record holds a surface key row that does not read; a new start \
-                 writes it again:\n{}",
-                lines.join("\n")
-            )
+        RecordedRows::recorded_in(&file).map_err(|unread| {
+            match unread {
+                RecordUnread::File(line) => super::RecordUnread::says(line),
+                RecordUnread::Refused(refused) => {
+                    let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
+                    super::RecordUnread::says(format!(
+                        "the binding record holds a surface key row or a denial row that does not \
+                     read; a start that binds writes it again:\n{}",
+                        lines.join("\n")
+                    ))
+                },
+            }
         })
     }
 
@@ -229,6 +250,12 @@ impl Recorded {
     /// handed to the guard again where it is read back.
     pub(crate) fn lists(&self) -> &[RecordedList] {
         &self.composed.lists
+    }
+
+    /// The calls the seat is given as the record holds them, whose lines the permission lines are
+    /// written from.
+    pub(crate) const fn calls(&self) -> &RecordedCalls {
+        &self.composed.calls
     }
 }
 

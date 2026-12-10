@@ -189,6 +189,12 @@ impl Wrappers {
         }
     }
 
+    /// The shared `.claude/settings.json` of the clone the wrappers were read
+    /// in, which the writer takes only for the sweep.
+    pub const fn shared_file(&self) -> SharedFile {
+        SharedFile(())
+    }
+
     /// Whether the handler running `command` is homma's for `ours` to take
     /// away.
     fn claims(&self, ours: &Ours, command: &str) -> bool {
@@ -209,6 +215,13 @@ impl Wrappers {
             }
     }
 }
+
+/// The shared `.claude/settings.json` a clone tracks, written by hand. It is no
+/// place of a surface key, and nothing outside this crate builds it but the read
+/// of the wrappers the regen makes: the writer takes it only for the sweep,
+/// which takes homma's registrations out of it and sets nothing there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SharedFile(());
 
 /// The regen's registrations of the local file, and which of homma's it takes
 /// away first.

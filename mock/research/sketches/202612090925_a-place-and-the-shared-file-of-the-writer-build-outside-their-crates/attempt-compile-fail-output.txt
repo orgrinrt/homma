@@ -1,0 +1,47 @@
+
+    (reached by a plain cargo test)
+    debug    no crate needs symbols; every crate is built without debug info
+    Finished `test` profile [unoptimized] target(s) in 5.74s
+
+running 1 test
+    Finished `dev` profile [unoptimized] target(s) in 36.88s
+
+
+test probe has been running for over 60 seconds
+test probe/a_place_built_by_hand.rs ... error
+Expected test case to fail to compile, but it succeeded.
+
+test probe/the_shared_file_built_by_hand.rs ... error
+Expected test case to fail to compile, but it succeeded.
+
+
+
+test probe ... FAILED
+
+failures:
+
+---- probe stdout ----
+
+2 of 2 tests failed
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: <trybuild::Runner>::run
+   3: <trybuild::TestCases as core::ops::drop::Drop>::drop
+   4: core::ptr::drop_glue::<trybuild::TestCases>
+   5: zz_probe_places::probe
+   6: zz_probe_places::probe::{closure#0}
+   7: <zz_probe_places::probe::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    probe
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 76.07s
+
+error: test failed, to rerun pass `-p homma-org --test zz_probe_places`
+error: 1 target failed:
+    `-p homma-org --test zz_probe_places`
+
+mock test: 1 of 1 tree(s) failed

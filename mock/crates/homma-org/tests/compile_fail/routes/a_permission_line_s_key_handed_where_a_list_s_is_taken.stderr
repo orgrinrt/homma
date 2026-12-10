@@ -1,0 +1,31 @@
+error[E0308]: mismatched types
+  --> tests/compile_fail/routes/a_permission_line_s_key_handed_where_a_list_s_is_taken.rs:15:14
+   |
+15 |     a_list_s(permission.key().clone());
+   |     -------- ^^^^^^^^^^^^^^^^^^^^^^^^ expected `Writable<List>`, found `Writable<Permission>`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected struct `Writable<List>`
+              found struct `Writable<Permission>`
+note: function defined here
+  --> tests/compile_fail/routes/a_permission_line_s_key_handed_where_a_list_s_is_taken.rs:10:4
+   |
+10 | fn a_list_s(_key: Writable<List>) {}
+   |    ^^^^^^^^ --------------------
+
+error[E0308]: mismatched types
+  --> tests/compile_fail/routes/a_permission_line_s_key_handed_where_a_list_s_is_taken.rs:16:20
+   |
+16 |     a_permission_s(list.key().clone());
+   |     -------------- ^^^^^^^^^^^^^^^^^^ expected `Writable<Permission>`, found `Writable<List>`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected struct `Writable<Permission>`
+              found struct `Writable<List>`
+note: function defined here
+  --> tests/compile_fail/routes/a_permission_line_s_key_handed_where_a_list_s_is_taken.rs:12:4
+   |
+12 | fn a_permission_s(_key: Writable<Permission>) {}
+   |    ^^^^^^^^^^^^^^ --------------------------

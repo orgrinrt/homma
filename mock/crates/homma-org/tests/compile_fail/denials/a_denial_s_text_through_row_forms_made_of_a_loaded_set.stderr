@@ -1,0 +1,22 @@
+error[E0603]: struct `DenialRowForm` is private
+  --> tests/compile_fail/denials/a_denial_s_text_through_row_forms_made_of_a_loaded_set.rs:15:58
+   |
+15 | use homma_org::surface_keys::{AllowedForm, DenialReason, DenialRowForm};
+   |                                                          ^^^^^^^^^^^^^ private struct
+   |
+note: the struct `DenialRowForm` is defined here
+  --> src/surface_keys/mod.rs
+   |
+   | pub(crate) use denial_form::DenialRowForm;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0624]: associated function `read` is private
+  --> tests/compile_fail/denials/a_denial_s_text_through_row_forms_made_of_a_loaded_set.rs:19:30
+   |
+19 |     let held = RecordedRows::read(&[], &forms).ok()?;
+   |                              ^^^^ private associated function
+   |
+  ::: src/seats/recorded.rs
+   |
+   |     fn read(keys: &[KeyRowForm], denials: &[DenialRowForm]) -> Result<Self, Vec<Refusal>> {
+   |     ------------------------------------------------------------------------------------- private associated function defined here

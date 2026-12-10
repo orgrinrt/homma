@@ -24,7 +24,9 @@ use crate::cli::{
     ForgeOp,
     IdentityOp,
     LeaseOp,
+    LineFormat,
     OrgOp,
+    OutputFormat,
     RepoOp,
     RulesOp,
     SeatOp,
@@ -460,6 +462,22 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             match op {
                 None | Some(ToolsOp::List {}) => tools::list(&root, cli.output),
                 Some(ToolsOp::Check {}) => tools::check(&root, cli.output),
+                Some(ToolsOp::Rows {
+                    format,
+                }) => {
+                    let cfg = load_config(&cli)?;
+                    let shown = match format {
+                        LineFormat::Text => OutputFormat::Human,
+                        LineFormat::Json => OutputFormat::Json,
+                    };
+                    tools::listing::run(&cfg, &config_path(&cli), shown)
+                },
+                Some(ToolsOp::Uncovered {}) => {
+                    let cfg = load_config(&cli)?;
+                    let manifest = config_path(&cli);
+                    let ws = org::load(&manifest)?;
+                    tools::uncovered::run(&cfg, &manifest, &ws)
+                },
                 Some(ToolsOp::Run {
                     name,
                     words,
@@ -621,6 +639,27 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 } => {
                     let ws = org::load(&manifest)?;
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
+                },
+                SeatOp::Denied {} => seat::denied(&cfg, &mut std::io::stdin().lock()),
+                SeatOp::Given {
+                    format,
+                    id,
+                    against,
+                    list,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    let mut out = surface::Printer::new(*format);
+                    let outcome = seat::given(
+                        &cfg,
+                        &manifest,
+                        &ws,
+                        id.as_deref(),
+                        against.as_deref(),
+                        list.as_deref(),
+                        &mut out,
+                    );
+                    out.print()?;
+                    outcome
                 },
             }
         },

@@ -101,6 +101,19 @@ pub fn user(root: &Path) -> serde_json::Value {
 pub const VARIABLES: [&str; 4] =
     ["FIXTURE_MAX_OUTPUT", "FIXTURE_REGION", "FIXTURE_TOKEN", "FIXTURE_TURNS"];
 
+/// `homma seat given --format <format> <args>` over `root`, in a session whose environment names no
+/// seat.
+pub fn given(root: &Path, format: &str, args: &[&str]) -> std::process::Output {
+    bin()
+        .arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(["seat", "given", "--format", format])
+        .args(args)
+        .env_remove(super::seats::VAR)
+        .output()
+        .unwrap()
+}
+
 /// The host's config directory of a run over `root`.
 pub fn config(root: &Path) -> PathBuf {
     root.join("host-config")

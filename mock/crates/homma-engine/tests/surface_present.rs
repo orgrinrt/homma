@@ -13,7 +13,7 @@ mod support;
 use std::path::Path;
 
 use support::seats::text;
-use support::surface::{PRESENT, config, over, present, user};
+use support::surface::{PRESENT, config, given, over, present, user};
 
 /// The user settings file the present chain wrote for the role `builder` on
 /// an empty home, its workspace root written as `{root}`.
@@ -28,68 +28,9 @@ const BY_CLASS: [(&[&str], &str); 4] = [
     (&["shownTools"], r#"["read"]"#),
 ];
 
-/// The arrays of the user settings that are sets: the permission lines and
-/// every list of the fixture's guarded lists that is one.
-const SETS: [&[&str]; 3] =
-    [&["permissions", "allow"], &["permissions", "deny"], &["enabledMcpjsonServers"]];
-
 /// The chain's file for the fixture at `root`, parsed.
 fn chain(root: &Path) -> serde_json::Value {
     serde_json::from_str(&CHAIN.replace("{root}", &root.display().to_string())).unwrap()
-}
-
-/// Every path at which `got` and `want` differ, each printed with no value: a
-/// set of `SETS` compared as a set, every other array by position.
-fn differing(got: &serde_json::Value, want: &serde_json::Value) -> Vec<String> {
-    let mut paths = Vec::new();
-    differ(&mut Vec::new(), got, want, &mut paths);
-    paths
-}
-
-fn differ(
-    at: &mut Vec<String>,
-    got: &serde_json::Value,
-    want: &serde_json::Value,
-    paths: &mut Vec<String>,
-) {
-    use serde_json::Value;
-    match (got, want) {
-        (Value::Object(g), Value::Object(w)) => {
-            let keys: std::collections::BTreeSet<&String> = g.keys().chain(w.keys()).collect();
-            for k in keys {
-                at.push(k.clone());
-                match (g.get(k), w.get(k)) {
-                    (Some(g), Some(w)) => differ(at, g, w, paths),
-                    _ => paths.push(at.join(".")),
-                }
-                at.pop();
-            }
-        },
-        (Value::Array(g), Value::Array(w)) if SETS.iter().any(|s| *s == at.as_slice()) => {
-            let set = |a: &Vec<Value>| -> std::collections::BTreeSet<String> {
-                a.iter().map(Value::to_string).collect()
-            };
-            if set(g) != set(w) {
-                paths.push(at.join("."));
-            }
-        },
-        (Value::Array(g), Value::Array(w)) => {
-            if g.len() != w.len() {
-                paths.push(at.join("."));
-                return;
-            }
-            for (i, (g, w)) in g.iter().zip(w).enumerate() {
-                at.push(i.to_string());
-                differ(at, g, w, paths);
-                at.pop();
-            }
-        },
-        (g, w) => {
-            if g != w {
-                paths.push(at.join("."));
-            }
-        },
-    }
 }
 
 /// The value at `path` in `v`.
@@ -98,42 +39,21 @@ fn at<'a>(v: &'a serde_json::Value, path: &[&str]) -> &'a serde_json::Value {
 }
 
 #[test]
-fn the_comparison_names_each_differing_path_and_no_value() {
-    let want = serde_json::json!({
-        "permissions": { "allow": ["a", "b"] },
-        "shownTools": ["a", "b"],
-        "voice": { "tone": "SENTINEL_one" },
-    });
-    let got = serde_json::json!({
-        "permissions": { "allow": ["b", "a"] },
-        "shownTools": ["b", "a"],
-        "voice": { "tone": "SENTINEL_two" },
-        "extra": 1,
-    });
-    let paths = differing(&got, &want);
-    assert_eq!(paths, [
-        "extra",
-        "shownTools.0",
-        "shownTools.1",
-        "voice.tone"
-    ]);
-    assert!(!format!("{paths:?}").contains("SENTINEL"));
-}
-
-#[test]
 fn the_fixture_seat_of_a_role_is_equal_to_the_seat_the_present_chain_wrote() {
     let d = present();
-    let out = over(d.path(), &["write"]);
-    assert!(out.status.success(), "{}", text(&out));
-    let got = user(d.path());
     let want = chain(d.path());
-    let paths = differing(&got, &want);
-    assert!(paths.is_empty(), "the paths that differ: {paths:?}");
+    let file = d.path().join("chain.json");
+    std::fs::write(&file, serde_json::to_string_pretty(&want).unwrap()).unwrap();
+    // The verb prints the path of each difference and nothing where the two are equal. Mutation: a
+    // class's value that differs from the present chain's, or a verb that compares nothing, fails
+    // on the paths it prints or on its exit.
+    let out = given(d.path(), "text", &["--against", file.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(text(&out), "", "the paths that differ");
     for (path, literal) in BY_CLASS {
         let literal: serde_json::Value = serde_json::from_str(literal).unwrap();
-        assert_eq!(at(&got, path), at(&want, path), "{path:?}");
         assert_ne!(
-            at(&got, path),
+            at(&want, path),
             &literal,
             "{path:?} holds the writer's literal"
         );
@@ -172,12 +92,7 @@ fn a_seat_the_present_chain_wrote_is_written_over_to_the_generator_s_seat_with_i
     let out = over(d.path(), &["write"]);
     assert!(out.status.success(), "{}", text(&out));
     let got = user(d.path());
-    assert_eq!(
-        got,
-        want,
-        "the paths that differ: {:?}",
-        differing(&got, &want)
-    );
+    assert_eq!(got, want);
 }
 
 /// A path with every index of an array taken out, so an item is found by the
@@ -280,6 +195,21 @@ fn sources() -> Vec<Source> {
     }
     for row in rows.iter().flat_map(|t| of(t, "surface_value")) {
         out.extend(value(&row, &keys[row["key"].as_str().unwrap()]));
+    }
+    // A denial's lines are the deny lines under `permissions`.
+    for row in rows.iter().flat_map(|t| of(t, "denial")) {
+        for line in row
+            .get("lines")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(toml::Value::as_str)
+        {
+            out.push((
+                vec!["permissions".to_string(), "deny".to_string()],
+                line.into(),
+            ));
+        }
     }
     for (_, text) in PRESENT.iter().filter(|(rel, _)| rel.starts_with("lists/")) {
         leaves(

@@ -22,12 +22,14 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::surface_keys::{PlaceWriter, Reachable, SharedSettings};
+use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, ContainedPath, Denied, Root};
 use homma_org::surface_keys::{
     KeyLevels,
     PlaceGiven,
     Put,
+    ReachedPlace,
+    SharedFile,
     SharedSweep,
     SurfaceValue,
     Update,
@@ -111,29 +113,7 @@ impl Place {
         // The regen's registrations are the clone's and homma's by the mark
         // of the file they name, so its run leaves the record as it is.
         let update = if set.records() { Some(self.written()?.update(&set)) } else { None };
-        for gone in update.iter().flat_map(Update::gone) {
-            take_at(&mut new, gone);
-        }
-        for laid in set.laid() {
-            match laid.put() {
-                Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
-                Put::Take => take_at(&mut new, laid.path()),
-            }
-        }
-        for list in set.lists() {
-            set_at(&mut new, list.key().path().as_slice(), list.items().clone());
-        }
-        if let Some(given) = set.hooks() {
-            let none = BTreeSet::new();
-            register(
-                &mut new,
-                update.as_ref().map_or(&none, Update::taken),
-                given,
-            );
-        }
-        if let Some(wrappers) = set.wrappers() {
-            wrappers.apply(&mut new);
-        }
+        lay(&mut new, &set, update.as_ref());
         let Some(update) = update else {
             return self.replace(&old, new);
         };
@@ -216,7 +196,7 @@ impl ClonePlaces {
     pub(crate) fn regen(
         &self,
         local: PlaceGiven,
-        file: SharedSettings,
+        file: SharedFile,
         sweep: &SharedSweep,
     ) -> Result<()> {
         read(self.project.file.as_path())?;
@@ -278,15 +258,46 @@ impl Writer {
 
 impl PlaceWriter for Writer {
     type Error = anyhow::Error;
+    type Place = ReachedPlace;
     type Set = PlaceGiven;
+    type Shared = SharedFile;
     type Sweep = SharedSweep;
 
-    fn write(&self, place: Reachable, set: PlaceGiven) -> Result<()> {
-        self.place(place).write(set)
+    fn write(&self, place: ReachedPlace, set: PlaceGiven) -> Result<()> {
+        self.place(place.reached()).write(set)
     }
 
-    fn sweep(&self, file: SharedSettings, sweep: SharedSweep) -> Result<()> {
+    fn sweep(&self, file: SharedFile, sweep: SharedSweep) -> Result<()> {
         self.clone.shared.sweep(file, &sweep)
+    }
+}
+
+/// The laying of `set` over `map` and nothing else: every key the record's `update` takes away
+/// taken, every key `set` owns set, the registrations given merged in and the wrappers applied,
+/// every other key left as it was. It reads no file, takes no lock and writes no record, so the
+/// writer and a verb that only says what a set would give lay one way.
+pub(crate) fn lay(map: &mut Map<String, Value>, set: &PlaceGiven, update: Option<&Update>) {
+    for gone in update.into_iter().flat_map(Update::gone) {
+        take_at(map, gone);
+    }
+    for laid in set.laid() {
+        match laid.put() {
+            Put::Set(v) => set_at(map, laid.path(), json(v)),
+            Put::Take => take_at(map, laid.path()),
+        }
+    }
+    for list in set.lists() {
+        set_at(map, list.key().path().as_slice(), list.items().clone());
+    }
+    for side in set.permissions() {
+        set_at(map, &side.key().path(), side.items().clone());
+    }
+    if let Some(given) = set.hooks() {
+        let none = BTreeSet::new();
+        register(map, update.map_or(&none, Update::taken), given);
+    }
+    if let Some(wrappers) = set.wrappers() {
+        wrappers.apply(map);
     }
 }
 
@@ -305,7 +316,7 @@ pub(super) fn value_at<'a>(map: &'a Map<String, Value>, path: &[String]) -> Opti
 
 /// The object a settings file holds, an empty one where there is no file, or
 /// its refusal by path, line and column, never by the parser's message.
-pub(super) fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
+pub(crate) fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
