@@ -38,14 +38,25 @@ pub(crate) fn require(tree: &Path, paths: &[&str]) -> Result<()> {
     if todo.is_empty() {
         return Ok(());
     }
-    let left = git::not_ignored(tree, &todo)
-        .with_context(|| {
-            format!(
-                "asking git of the paths to be written in {}",
+    let answer = git::not_ignored(tree, &todo).with_context(|| {
+        format!(
+            "asking git of the paths to be written in {}",
+            tree.display()
+        )
+    })?;
+    // Inside a start the tree is one the start judged a work tree; git no longer answering one there
+    // is refused, never taken for a tree with nothing to ask.
+    let in_scope = ASKED.with(|a| a.borrow().is_some());
+    let left = match answer {
+        Some(left) => left,
+        None if in_scope => {
+            anyhow::bail!(
+                "git no longer answers that {} is a work tree, though the start judged it one",
                 tree.display()
-            )
-        })?
-        .unwrap_or_default();
+            );
+        },
+        None => Vec::new(),
+    };
     let fine: Vec<&str> = todo
         .iter()
         .copied()
@@ -133,6 +144,30 @@ fn remember(tree: &Path, paths: &[&str]) {
             set.extend(paths.iter().map(|p| (tree.to_path_buf(), (*p).to_string())));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Scope, require};
+
+    // Mutation: an ask that answers a tree that is no work tree with nothing asked inside a start's
+    // scope as well writes where the start judged a tree and git no longer answers one, which fails
+    // the first assertion; one that refuses outside a scope fails the second.
+    #[test]
+    fn inside_a_start_a_tree_git_no_longer_answers_is_refused_and_outside_it_is_asked_nothing() {
+        let plain = tempfile::tempdir().unwrap();
+        {
+            let _scope = Scope::enter();
+            let refused = require(plain.path(), &[".claude/settings.local.json"]);
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|e| e.to_string().contains("no longer answers")),
+                "{refused:?}"
+            );
+        }
+        assert!(require(plain.path(), &[".claude/settings.local.json"]).is_ok());
+    }
 }
 
 /// The same for the one file `target` that `root` proved, asked by its path under `root`.
