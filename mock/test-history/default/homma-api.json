@@ -20,6 +20,11 @@
         "secs": 27.4,
         "passed": true,
         "passed_at": "72b362a54b641790c8d2c1d8a08f91f82c1225b83efbf459d9fb570842b8878f"
+      },
+      "the_place_writer_takes_a_reachable_place_and_not_a_persons": {
+        "secs": 34.8,
+        "passed": true,
+        "passed_at": "72b362a54b641790c8d2c1d8a08f91f82c1225b83efbf459d9fb570842b8878f"
       }
     }
   },
