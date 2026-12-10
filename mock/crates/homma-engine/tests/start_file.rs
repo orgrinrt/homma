@@ -12,7 +12,7 @@ mod support;
 use std::path::Path;
 
 use support::seats::{run_git, text};
-use support::start::{TABLE, at, content, program, run, said};
+use support::start::{TABLE, at, content, program, run, run_in, said};
 
 /// What the program `scripts/file-miss` was handed, a line a call: the id, then the line.
 fn filed(root: &Path) -> Vec<String> {
@@ -119,4 +119,43 @@ fn with_the_key_unset_a_reported_miss_is_printed_and_handed_nowhere() {
     );
     assert!(!d.path().join(".git/homma/start-filed").exists());
     assert!(filed(d.path()).is_empty());
+}
+
+// Mutation: a file of ids kept in the common git directory for every tree hands the worktree's
+// start nothing, since the main tree's start handed the miss already, which fails the second
+// assertion.
+#[test]
+fn a_linked_worktree_keeps_its_own_file_of_the_misses_handed_on() {
+    let d = with_file();
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(filed(d.path()).len(), 1, "{:?}", filed(d.path()));
+    let parent = tempfile::tempdir().unwrap();
+    let linked = parent.path().join("linked");
+    run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        linked.to_str().unwrap(),
+    ]);
+    let start = || {
+        let out = run_in(d.path(), &linked, None, &[], "{\"source\":\"startup\"}", &[
+        ]);
+        assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    };
+    start();
+    assert_eq!(
+        filed(d.path()).len(),
+        2,
+        "the worktree hands the miss once on its own: {:?}",
+        filed(d.path())
+    );
+    start();
+    assert_eq!(filed(d.path()).len(), 2, "and not again at its next start");
+    let own = run_git(&linked, &["rev-parse", "--absolute-git-dir"]);
+    let kept = std::fs::read_to_string(Path::new(own.trim()).join("homma/start-filed")).unwrap();
+    assert_eq!(kept.lines().collect::<Vec<_>>(), ["FIXTURE_REGION"]);
+    let main = std::fs::read_to_string(d.path().join(".git/homma/start-filed")).unwrap();
+    assert_eq!(main.lines().count(), 1, "the main tree's file is as it was");
 }
