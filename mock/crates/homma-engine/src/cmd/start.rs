@@ -184,12 +184,15 @@ fn work(
 /// binding record that does not read meets that refusal at the surface and is refused with exit 1.
 fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<(), Outcome>> {
     // 3. What the tree is given, in the order of the section on the tree's own files; a refusal
-    // of any of its steps is a refusal at the surface.
+    // of any of its steps is a refusal at the surface. The tree is the one the start runs in, which
+    // is the clone's own in the common case and a linked worktree of it where the session is in one.
+    let mut tree_cfg = cfg.clone();
+    tree_cfg.workspace.path = record::tree()?;
     let mut out = surface::Printer::new(LineFormat::Text);
-    if let Err(refused) = tree::lay(cfg, manifest, path, &mut out)? {
+    if let Err(refused) = tree::lay(&tree_cfg, manifest, path, &mut out)? {
         return Ok(Err(refused));
     }
-    let checked = surface::checked(cfg, manifest, &mut out)?;
+    let checked = surface::checked(&tree_cfg, manifest, &mut out)?;
     match miss::host_version(cfg) {
         Some(host) => {
             if let Some(line) = surface::note_host(cfg, &host) {

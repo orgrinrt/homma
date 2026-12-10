@@ -368,7 +368,7 @@ fn guarded_key(root: &Path) {
 }
 
 #[test]
-fn a_start_of_a_session_with_no_binding_is_refused_where_the_rows_do_not_read() {
+fn a_start_of_a_session_with_no_binding_goes_on_where_the_rows_do_not_read() {
     let d = content(TABLE, "");
     // A row the surface does not read, committed.
     let overlay = d.path().join("registry/overlay.toml");
@@ -378,10 +378,10 @@ fn a_start_of_a_session_with_no_binding_is_refused_where_the_rows_do_not_read() 
     support::seats::run_git(d.path(), &["commit", "-qam", "a row that does not read"]);
     without_a_role(d.path());
     let out = by_hand(d.path());
-    // The agent files are generated for every start, bound or not, from the rows, so rows that do
-    // not read refuse the start at the surface with the registry's lines. Mutation: a start that
-    // goes on past the generation's refusal exits 0 and leaves the calls passing.
-    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    // The agent files wait on classes that do not load, so the generation says the registry's
+    // lines and the start goes on as a session with no binding. Mutation: a start refused for them
+    // exits 1 and leaves the calls held.
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     assert!(
         text(&out).contains("bogus"),
         "the surface says why: {}",
@@ -389,9 +389,9 @@ fn a_start_of_a_session_with_no_binding_is_refused_where_the_rows_do_not_read() 
     );
     let r = record(d.path()).unwrap();
     assert!(r.get("stopped").is_none(), "no stop in the record: {r}");
-    assert_eq!(r.get("refused").and_then(|v| v.as_str()), Some("surface"));
+    assert!(r.get("refused").is_none(), "no refusal in the record: {r}");
     assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
-    assert_eq!(support::steps::held(d.path()).status.code(), Some(2));
+    assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
 }
 
 #[test]

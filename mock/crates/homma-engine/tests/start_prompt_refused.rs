@@ -14,8 +14,8 @@ mod support;
 use std::path::Path;
 
 use support::seats::{TEMPLATES, put, run_git, text};
-use support::start::{PROMPT_TABLE, at, prompt, record, said, without_a_role};
-use support::steps::{held, marks, ran, wait, with_steps};
+use support::start::{PROMPT_TABLE, at, prompt, record, run_in, said, without_a_role};
+use support::steps::{ROLE, held, marks, ran, wait, with_steps};
 
 /// The ignore file that leaves the agents directory out.
 const WITHOUT_AGENTS: &str = "/.claude/settings.local.json\n/.claude/hooks/\n/homma.local.toml\n";
@@ -76,6 +76,41 @@ fn a_prompt_that_binds_and_meets_a_refusal_is_accepted_with_the_lines_and_no_ste
     assert!(refused_at_the_surface(d.path()));
     assert_eq!(held(d.path()).status.code(), Some(2), "the calls are held");
     assert!(ran(d.path()).is_empty(), "no step was started");
+}
+
+// Mutation: a part 3 that does not compare the digest of the binding record with the one the start
+// record names lays the other tree's seat after the repair, and the calls pass, which fails the last
+// two assertions; one that refuses the prompt fails the first.
+#[test]
+fn a_binding_changed_since_the_bind_refuses_part_3_at_the_next_prompt() {
+    let d = fixture();
+    put(d.path(), ".gitignore", WITHOUT_AGENTS);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(1));
+    let parent = tempfile::tempdir().unwrap();
+    let linked = parent.path().join("linked");
+    run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        linked.to_str().unwrap(),
+    ]);
+    // Another tree of the clone binds the other role while this tree's start stands refused.
+    let other = run_in(d.path(), &linked, None, &[], "{\"source\":\"startup\"}", &[
+        (ROLE, "reviewer"),
+    ]);
+    assert_ne!(other.status.code(), Some(1), "{}", said(&other));
+    put(d.path(), ".gitignore", EVERY);
+    let out = prompt(d.path(), "go");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert!(
+        text(&out).contains("bound again elsewhere"),
+        "{}",
+        said(&out)
+    );
+    assert_eq!(held(d.path()).status.code(), Some(2), "the calls stay held");
+    assert!(refused_at_the_surface(d.path()));
 }
 
 // Mutation: a prompt that does not run part 3 again leaves the refusal in the record and starts no
