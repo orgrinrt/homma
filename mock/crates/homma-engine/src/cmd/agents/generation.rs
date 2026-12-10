@@ -12,7 +12,8 @@
 //! a template or a file written changed makes that file again, and one where anything else moved,
 //! the engine's revision, a row file, a layer or a listing, makes every file again and compares it.
 //! A file the record holds as written by the generation, whose bytes are still the bytes recorded
-//! and that no class names any more, is taken away; any other is reported and left.
+//! and that no class names any more, is taken away; any other is reported and left. A record that
+//! does not read is begun afresh as a removed one is, and said.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -82,6 +83,8 @@ pub(crate) struct Report {
     /// The agents directory was made by this run, which a session's host lists only after a
     /// restart.
     pub created:   bool,
+    /// The record did not read, by its path and cause: the run began it afresh.
+    pub unread:    Option<String>,
 }
 
 /// The file of `name` in the agents directory.
@@ -129,16 +132,22 @@ fn global_moved(at: &Where, record: &Record, written_at: &Stat) -> bool {
 /// every path the rows and the record name, then `gather`.
 ///
 /// # Errors
-/// A template, a row or the record does not read, a template does not render, two classes name one
-/// template, a class names one that is not authored, or a write is refused.
+/// A template or a row does not read, a template does not render, two classes name one template, a
+/// class names one that is not authored, or a write is refused. A record that does not read is no
+/// error: [`Report::unread`] says it.
 pub(crate) fn generate(
     at: &Where,
     load: impl FnOnce() -> Result<Loaded>,
     gather: impl FnOnce() -> Result<Gathered>,
     write: bool,
 ) -> Result<Report> {
-    let old = at.record.map(Record::read).transpose()?.flatten();
-    let written_at = at.record.and_then(Stat::of);
+    // A record that does not read is taken as no record: the run begins it afresh, takes nothing
+    // away and names each file it cannot tell is homma's, as after the record is removed.
+    let (old, unread) = match at.record.map(Record::read).transpose() {
+        Ok(old) => (old.flatten(), None),
+        Err(why) => (None, Some(why.to_string())),
+    };
+    let written_at = old.as_ref().and(at.record).and_then(Stat::of);
     let mut dirty: Vec<String> = Vec::new();
     let full = match (&old, &written_at) {
         (Some(record), Some(written_at)) => {
@@ -167,7 +176,12 @@ pub(crate) fn generate(
         _ => true,
     };
     if full {
-        return full_run(at, old, load, gather, write);
+        return full_run(at, old, load, gather, write).map(|report| {
+            Report {
+                unread,
+                ..report
+            }
+        });
     }
     let Some(mut record) = old else {
         return full_run(at, None, load, gather, write);

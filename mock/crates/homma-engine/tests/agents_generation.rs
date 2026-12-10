@@ -458,48 +458,65 @@ fn a_file_no_record_holds_is_reported_and_left_and_with_the_record_removed_so_is
     );
 }
 
+// Mutation: a record that does not read refusing the run fails `render`'s success; one read as
+// though it held nothing it says takes nothing away but names no cause, which fails the `unread`
+// line; one whose digest reads from any string takes the file away as homma's, which fails the
+// empty `removed`. The same for each value that is no digest and for a file that is no TOML.
 #[test]
-fn a_record_holding_a_digest_that_is_no_digest_does_not_read_and_the_tree_is_left_as_it_was() {
-    let d = tree();
-    render(d.path());
-    let held = fs::read_to_string(record(d.path())).unwrap();
-    let good = blake3::hash(&fs::read(agent(d.path(), "reviewing")).unwrap())
+fn a_record_that_does_not_read_is_begun_afresh_and_each_file_it_held_is_named_and_left() {
+    let probe = tree();
+    render(probe.path());
+    let good = blake3::hash(&fs::read(agent(probe.path(), "reviewing")).unwrap())
         .to_hex()
         .to_string();
-    assert!(held.contains(&good), "{held}");
-    for bad in ["not-a-digest", &good[.. 63], &good.to_uppercase()] {
-        fs::write(record(d.path()), held.replacen(&good, bad, 1)).unwrap();
-        let recorded = fs::read(record(d.path())).unwrap();
-        let agents = [
-            fs::read(agent(d.path(), "coordinating")).unwrap(),
-            fs::read(agent(d.path(), "reviewing")).unwrap(),
-        ];
-        let out = support::bin()
-            .arg("--config")
-            .arg(d.path().join("homma.toml"))
-            .args(["--output", "json", "agents", "render"])
-            .output()
-            .unwrap();
-        let said = text(&out);
-        // Mutation: a digest read from any string, which the record then answers as a held line
-        // or a changed file in place of refusing the record by its path and cause.
-        assert!(!out.status.success(), "{bad}: {said}");
+    let cases = [
+        ("no TOML", None, "does not read"),
+        (
+            "no digest",
+            Some("not-a-digest".to_string()),
+            "is no digest",
+        ),
+        (
+            "a digest short of a character",
+            Some(good[.. 63].to_string()),
+            "is no digest",
+        ),
+        (
+            "an uppercase digest",
+            Some(good.to_uppercase()),
+            "is no digest",
+        ),
+    ];
+    for (case, digest, why) in cases {
+        let d = tree();
+        render(d.path());
+        let held = fs::read_to_string(record(d.path())).unwrap();
+        assert!(held.contains(&good), "{case}: {held}");
+        let spoilt = match digest {
+            Some(bad) => held.replace(&good, &bad),
+            None => "not = [toml\n".to_string(),
+        };
+        fs::write(record(d.path()), &spoilt).unwrap();
+        tick();
+        without_facet(d.path(), "reviewer");
+        let report = render(d.path());
+        let unread = report["unread"].as_str().unwrap_or_default();
         assert!(
-            said.contains("generated.toml does not read"),
-            "{bad}: {said}"
+            unread.contains("generated.toml does not read") && unread.contains(why),
+            "{case}: {report}"
         );
-        assert!(said.contains("is no digest"), "{bad}: {said}");
-        assert_eq!(fs::read(record(d.path())).unwrap(), recorded, "{bad}");
+        assert!(names(&report, "removed").is_empty(), "{case}: {report}");
         assert_eq!(
-            fs::read(agent(d.path(), "coordinating")).unwrap(),
-            agents[0]
+            names(&report, "unclaimed"),
+            ["reviewing"],
+            "{case}: {report}"
         );
-        assert_eq!(fs::read(agent(d.path(), "reviewing")).unwrap(), agents[1]);
+        assert!(agent(d.path(), "reviewing").is_file(), "{case}");
+        let now = fs::read_to_string(record(d.path())).unwrap();
+        assert_ne!(now, spoilt, "{case}: the record is written afresh");
+        let afresh: toml::Table = now.parse().unwrap();
+        assert!(afresh.contains_key("engine"), "{case}: {now}");
     }
-    // Removed, it is begun afresh.
-    fs::remove_file(record(d.path())).unwrap();
-    render(d.path());
-    assert!(record(d.path()).is_file());
 }
 
 #[test]

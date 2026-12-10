@@ -130,6 +130,18 @@ pub mod render {
         /// The files taken away: the record held them as written by the generation and no class
         /// names them any more.
         pub removed:   Vec<String>,
+        /// The tree's generation record did not read, by its path and cause, and was begun
+        /// afresh.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub unread:    Option<String>,
+    }
+
+    /// The line saying the generation record `why` names did not read and was begun afresh.
+    pub(crate) fn unread_line(why: &str) -> String {
+        format!(
+            "{why}: it is begun afresh, so nothing is taken away this time and each file it held \
+             that no class gives is named and left"
+        )
     }
 
     impl HumanRender for RenderReport {
@@ -141,6 +153,9 @@ pub mod render {
                 self.authored,
                 self.generated
             )?;
+            if let Some(why) = &self.unread {
+                write!(out, "\n\n{}", unread_line(why))?;
+            }
             if !self.unnamed.is_empty() {
                 write!(
                     out,
@@ -204,6 +219,7 @@ pub mod render {
                 full:      report.full,
                 written:   report.written,
                 removed:   report.removed,
+                unread:    report.unread,
             },
             format,
         )?;

@@ -129,11 +129,8 @@ impl Record {
             Err(e) => return Err(Error(format!("{}: {e}", path.display()))),
         };
         toml::from_str(&text).map(Some).map_err(|e| {
-            Error(format!(
-                "{} does not read ({e}): remove it, and the next generation records afresh, \
-                     reporting and leaving each file it cannot tell is homma's",
-                path.display()
-            ))
+            let why = e.message().replace('\n', " ");
+            Error(format!("{} does not read ({why})", path.display()))
         })
     }
 

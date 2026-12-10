@@ -168,6 +168,29 @@ fn a_path_git_does_not_ignore_refuses_the_start_before_anything_is_written() {
     assert!(ran(d.path()).is_empty(), "no step ran");
 }
 
+// Mutation: a start that takes a generation record that does not read for a cause of a refusal at
+// the surface exits 1 and leaves `held` at 2, which fails the first and the third assertion; one
+// that says nothing of it fails the second.
+#[test]
+fn a_generation_record_that_does_not_read_refuses_no_start_and_is_begun_afresh() {
+    let d = fixture();
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let file = d.path().join(".git/homma/generated.toml");
+    std::fs::write(&file, "not = [toml\n").unwrap();
+    let out = at(d.path(), "resume");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert!(
+        text(&out).contains("generated.toml does not read"),
+        "{}",
+        said(&out)
+    );
+    let held = held(d.path());
+    assert_eq!(held.status.code(), Some(0), "{}", said(&held));
+    let afresh: toml::Table = std::fs::read_to_string(&file).unwrap().parse().unwrap();
+    assert!(afresh.contains_key("engine"), "{afresh}");
+}
+
 // Mutation: a `wait` that does not exit 2 for a refusal at the surface fails the first assertion,
 // a `held` that names no cause the second, and a `show` that lists fewer than every cause the third.
 #[test]

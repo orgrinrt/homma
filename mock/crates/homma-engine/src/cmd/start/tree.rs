@@ -149,6 +149,9 @@ pub(super) fn lay(
         Err(failure) if no_lock(&failure) => say_nothing_is_written(&failure),
         Ok(generated) => {
             let report = generated.report;
+            if let Some(why) = &report.unread {
+                println!("{}", crate::cmd::agents::render::unread_line(why));
+            }
             if report.created {
                 println!(
                     "the agents directory was made, and this session's host lists what is in it \
