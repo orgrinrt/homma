@@ -11,8 +11,8 @@ mod support;
 
 use std::path::Path;
 
-use support::seats::{TEMPLATES, put, run_git, text};
-use support::start::{at, by_hand, environment, record, said, without_a_role};
+use support::seats::{put, text};
+use support::start::{at, by_hand, environment, record, said, with_agent_classes, without_a_role};
 use support::steps::{held, ran, show, step, wait, with_own};
 
 /// A verb of the engine other than `start`, run over the fixture at `root` from its directory.
@@ -43,22 +43,7 @@ fn fixture() -> tempfile::TempDir {
         ],
         "",
     )]);
-    for (rel, body) in TEMPLATES {
-        put(d.path(), rel, body);
-    }
-    let classes = d.path().join("registry/classes.toml");
-    let mut rows = std::fs::read_to_string(&classes).unwrap();
-    rows.push_str(
-        "\n[[seat_class]]\nid = \"voicing\"\ndescription = \"d\"\nagent = \"coordinating\"\n\n\
-         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n",
-    );
-    std::fs::write(&classes, rows).unwrap();
-    run_git(d.path(), &["add", ".shared", "registry"]);
-    run_git(d.path(), &[
-        "commit",
-        "-qm",
-        "two classes with an agent facet",
-    ]);
+    with_agent_classes(d.path());
     d
 }
 

@@ -260,3 +260,25 @@ pub fn bound(root: &Path) -> bool {
 pub fn said(out: &std::process::Output) -> String {
     format!("exit {:?}: {}", out.status.code(), text(out))
 }
+
+/// The fixture at `root` given two classes with an agent facet and the templates they name, the
+/// template of a third persona that no class names, committed.
+pub fn with_agent_classes(root: &Path) {
+    for (rel, body) in super::seats::TEMPLATES {
+        put(root, rel, body);
+    }
+    put(
+        root,
+        ".shared/agents/spare.md.tmpl",
+        "---\nname: spare\ndescription: A persona no class names.\n---\n\nBody of {{ name }}.\n",
+    );
+    let classes = root.join("registry/classes.toml");
+    let mut rows = std::fs::read_to_string(&classes).unwrap();
+    rows.push_str(
+        "\n[[seat_class]]\nid = \"voicing\"\ndescription = \"d\"\nagent = \"coordinating\"\n\n\
+         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n",
+    );
+    std::fs::write(&classes, rows).unwrap();
+    run_git(root, &["add", ".shared", "registry"]);
+    run_git(root, &["commit", "-qm", "two classes with an agent facet"]);
+}
