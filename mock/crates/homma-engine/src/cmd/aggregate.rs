@@ -139,8 +139,8 @@ pub(crate) fn aggregate_repo(
     // this pass had a hand-rolled prefix check instead.
     let ws_rules = contain(root, ".claude/rules")?;
     let ws_hooks = contain(root, ".claude/hooks")?;
-    root.create_dir_all(&ws_rules).ok();
-    root.create_dir_all(&ws_hooks).ok();
+    crate::cmd::hold::create_dir_all(root, &ws_rules);
+    crate::cmd::hold::create_dir_all(root, &ws_hooks);
 
     // Cleans both prior-homma aggregated rules (kept after retirement
     // of rule aggregation) and prior-regen hook wrappers (the
@@ -225,7 +225,7 @@ fn clean_stale(
             if matches!(sweep, Sweep::Marked) && !carries_the_mark(target.as_path()) {
                 continue;
             }
-            root.remove_file(&target).ok();
+            crate::cmd::hold::remove(root, &target);
         }
     }
     Ok(())
@@ -352,9 +352,7 @@ fn aggregate_hooks(
                 .iter()
                 .map(|r| (r.event.as_str(), r.matcher.as_str(), r.args.as_str())),
         );
-        crate::cmd::ignored::require_target(root, &target_path)?;
-        root.write_executable(&target_path, wrapper)
-            .with_context(|| format!("write {}", target_path.as_path().display()))?;
+        crate::cmd::hold::write_executable(root, &target_path, wrapper)?;
         written.push(target_name.clone());
 
         // `${CLAUDE_PROJECT_DIR}` rather than the path this run happened to

@@ -53,6 +53,7 @@ pub mod docs;
 pub mod fake_git;
 pub mod forge;
 pub mod gates;
+pub(crate) mod hold;
 pub mod hook;
 pub mod identity;
 pub(crate) mod ignored;

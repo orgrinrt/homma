@@ -227,3 +227,44 @@ fn the_clone_s_exclude_file_answers_for_every_tree() {
     assert!(out.status.success(), "{}", text(&out));
     assert!(linked.join(".claude/settings.local.json").is_file());
 }
+
+// Mutation: a regen that asks of each wrapper as it writes it leaves the first member's wrapper
+// written and its own stale wrapper taken away when the second member's wrapper is refused, which
+// fails the equal listings; one that rewrites the local file first fails the equal bytes.
+#[test]
+fn a_refused_later_wrapper_leaves_no_wrapper_written_none_taken_away_and_the_local_file() {
+    let d = workspace("/.claude/settings.local.json\n/.claude/hooks/acre--*\n");
+    let second = d.path().join("birch");
+    std::fs::create_dir_all(&second).unwrap();
+    run_git(&second, &["init", "-q"]);
+    put(&second, ".claude/hooks/guard.sh", "#!/bin/sh\nexit 0\n");
+    std::fs::set_permissions(
+        second.join(".claude/hooks/guard.sh"),
+        std::os::unix::fs::PermissionsExt::from_mode(0o755),
+    )
+    .unwrap();
+    put(
+        &second,
+        ".claude/settings.json",
+        r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":".claude/hooks/guard.sh"}]}]}}"#,
+    );
+    // A wrapper of the first member's that no hook gives any more, which a regen takes away, and a
+    // local file with a key of the person's own.
+    put(
+        d.path(),
+        ".claude/hooks/acre--gone.sh",
+        "#!/bin/sh\n# written by `homma agent regen`\nexit 0\n",
+    );
+    put(d.path(), ".claude/settings.local.json", "{\"mine\":true}\n");
+    let before = support::start::listing(&d.path().join(".claude"));
+    let out = regen(d.path());
+    refused(&out, ".claude/hooks/birch--guard.sh");
+    let after = support::start::listing(&d.path().join(".claude"));
+    let names =
+        |l: &[(String, Option<Vec<u8>>)]| l.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&after), names(&before));
+    assert!(
+        after == before,
+        "a file under `.claude` changed in its bytes"
+    );
+}

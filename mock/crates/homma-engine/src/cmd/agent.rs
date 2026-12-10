@@ -409,6 +409,11 @@ pub mod regen {
         if !opts.skip_aggregate {
             crate::cmd::ignored::require(ws_abs.as_path(), &[".claude/settings.local.json"])?;
         }
+        // **The wrappers are written and the stale ones taken away after the last of them is
+        // asked of git.** Each writer below keeps its steps in this hold, and the release asks of
+        // every wrapper in one run before it does the first, so a refusal of a later wrapper
+        // leaves the earlier ones unwritten and no stale one taken away.
+        let hold = (!opts.skip_aggregate).then(crate::cmd::hold::Hold::enter);
 
         // **Read once, before the loop.** The canonical configs are one
         // directory and every repo is compared against the same bytes; reading
@@ -635,6 +640,10 @@ pub mod regen {
                     false
                 },
             };
+
+            if let Some(hold) = hold {
+                hold.release(&root)?;
+            }
 
             // The registrations go to the clone's local settings through the
             // place writer, its one writer, which leaves the surface keys

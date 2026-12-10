@@ -33,7 +33,7 @@
 //! the case where the per-repo hook would not fire because the bootstrap
 //! was never run or `core.hooksPath` got reset.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 
 use crate::cmd::aggregate::HookEntry;
 
@@ -64,7 +64,7 @@ pub(crate) fn install_workspace_gate(
     let hooks_dir = root
         .contain(&root.as_abs().join(".claude/hooks"))
         .map_err(|e| anyhow::anyhow!("{e}"))?;
-    root.create_dir_all(&hooks_dir).ok();
+    crate::cmd::hold::create_dir_all(root, &hooks_dir);
     let target = root
         .contain_under(&hooks_dir, GATE_SCRIPT_NAME)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -91,9 +91,7 @@ pub(crate) fn install_workspace_gate(
         ));
     }
     let body = crate::cmd::aggregate::carrying(gate_script(&repos), [("PreToolUse", "Bash", "")]);
-    crate::cmd::ignored::require_target(root, &target)?;
-    root.write_executable(&target, body)
-        .with_context(|| format!("writing {}", target.as_path().display()))?;
+    crate::cmd::hold::write_executable(root, &target, body)?;
     // `${CLAUDE_PROJECT_DIR}`, for the same reason the per-repo wrappers use
     // it: the host substitutes the project root regardless of the working
     // directory the hook runs in, so the registration stays right when the
