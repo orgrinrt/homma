@@ -169,8 +169,8 @@ pub(crate) struct ClonePlaces {
 }
 
 impl ClonePlaces {
-    /// The `.claude/settings.local.json` of the clone `clone`, recorded under
-    /// its common git directory `git` where it has one, and its shared
+    /// The `.claude/settings.local.json` of the tree `clone`, recorded under
+    /// the tree's own git directory `git` where it has one, and its shared
     /// `.claude/settings.json`, which has no record.
     pub(crate) fn new(clone: &AbsPath, git: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
         let claude = clone.join(".claude");
@@ -226,8 +226,8 @@ impl ClonePlaces {
 
 impl Writer {
     /// The writer of `settings.json` under the host's config directory
-    /// `config`, recorded there, and of the settings files of the clone
-    /// `clone`, its local file recorded under its common git directory `git`.
+    /// `config`, recorded there, and of the settings files of the tree
+    /// `clone`, its local file recorded under the tree's own git directory `git`.
     pub(crate) fn new(
         config: &AbsPath,
         clone: &AbsPath,

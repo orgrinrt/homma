@@ -54,11 +54,13 @@ pub(crate) fn host_config() -> Result<PathBuf> {
         .ok_or_else(|| anyhow!("neither `CLAUDE_CONFIG_DIR` nor `HOME` is set"))
 }
 
-/// The writer of the two places of the clone at `cfg`'s workspace root.
+/// The writer of the two places of the tree at `cfg`'s workspace root, the record of its local
+/// settings in the tree's own git directory: the common one for a clone's own tree, a linked
+/// worktree's own under it, which begins its record afresh.
 pub(crate) fn writer(cfg: &Config) -> Result<Writer> {
     let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
     let config = AbsPath::new(std::path::absolute(host_config()?)?)?;
-    let git = AbsPath::new(std::path::absolute(git::common_dir(clone.as_path())?)?)?;
+    let git = AbsPath::new(std::path::absolute(git::git_dir(clone.as_path())?)?)?;
     let denied = agent::denied_for_aggregating(cfg, &clone)?;
     Writer::new(&config, &clone, &git, &denied)
 }
