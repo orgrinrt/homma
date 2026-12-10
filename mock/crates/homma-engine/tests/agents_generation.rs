@@ -511,10 +511,15 @@ fn two_generations_at_once_leave_whole_files_and_none_staged() {
             .spawn()
             .unwrap()
     };
-    let (mut a, mut b) = (spawn(), spawn());
-    // Mutation: a write without the lock of the directory leaves a staged file beside the target
-    // or a record the other run half wrote.
-    assert!(a.wait().unwrap().success() && b.wait().unwrap().success());
+    // Eight runs started together over one directory, so a write made without the lock of the
+    // directory meets another's within the tick.
+    let mut runs: Vec<_> = (0 .. 8).map(|_| spawn()).collect();
+    // Mutation: a write without the lock of the directory leaves a staged file beside the target,
+    // a record the other run half wrote, or a run refused on the directory another made, which
+    // fails a run's exit or the listing below.
+    for run in &mut runs {
+        assert!(run.wait().unwrap().success());
+    }
     for name in ["coordinating", "reviewing"] {
         let text = fs::read_to_string(agent(d.path(), name)).unwrap();
         assert!(text.ends_with(&format!("Body of {name}.\n")), "{text}");

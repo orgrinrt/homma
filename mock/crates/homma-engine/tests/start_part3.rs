@@ -323,8 +323,31 @@ fn a_refusal_in_one_tree_is_not_lifted_by_a_passing_start_in_another() {
     );
 }
 
-// Mutation: a refusal that leaves the record passing, or a start after the repair that does not run
-// part 3 again, fails the last two assertions.
+// Mutation: a passing part 3 that does not clear the mark of a refusal at the surface leaves the
+// calls held after a start that keeps the binding, which fails the last assertion.
+#[test]
+fn a_start_that_keeps_the_binding_lifts_a_refusal_at_the_surface_once_part_3_passes() {
+    let d = fixture();
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let ignore = std::fs::read_to_string(d.path().join(".gitignore")).unwrap();
+    put(
+        d.path(),
+        ".gitignore",
+        "/.claude/hooks/\n/homma.local.toml\n",
+    );
+    assert_eq!(at(d.path(), "resume").status.code(), Some(1));
+    assert_eq!(held(d.path()).status.code(), Some(2));
+    put(d.path(), ".gitignore", &ignore);
+    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    assert_eq!(held(d.path()).status.code(), Some(0));
+}
+
+// Mutation: a refusal that does not mark the record as refused at the surface leaves the calls
+// passing, which fails the second assertion; a start after the repair that does not run part 3 again
+// fails the later ones. The lift of the mark by a passing part 3 is not held by this test, since a
+// start begins its record afresh where it binds; the test above holds it for a start that keeps the
+// binding.
 #[test]
 fn a_start_after_the_repair_runs_part_3_again_and_ends_the_refusal() {
     let d = fixture();

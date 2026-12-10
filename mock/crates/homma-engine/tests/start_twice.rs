@@ -179,10 +179,9 @@ fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_f
     );
 }
 
-// Mutation: a start that takes the check's answer from the record of part 3 and reads the
-// environment no more misses the change of the variable, which fails the second assertion. No
-// reasonable edit of the source makes the check skip while part 3 does not, so this one was not
-// shown failing.
+// Mutation: a start that prints the check's lines only where the tree has no generation record yet,
+// as one that took the check's answer from the record of part 3 would, misses the change of the
+// variable at the second start, which fails the second assertion.
 #[test]
 fn the_check_reads_the_environment_at_both_starts() {
     let d = started();
