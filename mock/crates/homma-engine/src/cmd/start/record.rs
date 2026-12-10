@@ -203,17 +203,28 @@ pub(crate) enum State {
 ///
 /// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
 /// directory is the clone's. A tree of another repository, a member under the clone's root among
-/// them, is not judged: none, and nothing of a start is written there.
+/// them, is not judged, and neither is a directory that lies in no git work tree: none, and nothing
+/// of a start is written there.
 ///
 /// # Errors
-/// The directory lies in no git work tree, or the clone at `clone` has no git directory.
+/// Git cannot be started, or the clone at `clone` has no git directory.
 pub(crate) fn tree(clone: &Path) -> Result<Option<PathBuf>> {
     let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir),
         None => std::env::current_dir().context("the working directory of the verb")?,
     };
-    let top = git::work_tree::toplevel(&from)
-        .with_context(|| format!("the tree {} lies in is no git work tree", from.display()))?;
+    let top = match git::work_tree::toplevel(&from) {
+        Ok(top) => top,
+        // Git ran and answered that the directory is in no work tree.
+        Err(git::GitError::Failed {
+            ..
+        }) => return Ok(None),
+        Err(e) => {
+            return Err(e).with_context(|| {
+                format!("the tree {} lies in cannot be asked of git", from.display())
+            });
+        },
+    };
     let own = git::common_dir(clone)
         .with_context(|| format!("the git directory of the clone {}", clone.display()))?;
     let there = git::common_dir(&top)

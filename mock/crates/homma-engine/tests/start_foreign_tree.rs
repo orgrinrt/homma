@@ -4,8 +4,9 @@
 //--------------------------------------------------------------------------------------------------
 
 //! A verb of a start run in a tree whose common git directory is not the clone's: a repository
-//! under the clone's root that is its own repository, and one outside it. The start writes nothing
-//! there, no record, no agent file, no local settings, and holds and refuses nothing.
+//! under the clone's root that is its own repository, one outside it, and a directory in no
+//! repository at all. The start writes nothing there, no record, no agent file, no local settings,
+//! and holds and refuses nothing.
 
 mod support;
 
@@ -33,19 +34,23 @@ fn repository(dir: &Path) {
 }
 
 /// Every verb of a start run from `foreign` as the host runs it, by the project directory and by the
-/// working directory, each answered with exit 0 and the trees left as the listings were.
+/// working directory, each answered as it answers in a tree that is not the clone's and the trees
+/// left as the listings were: the verbs of the host's hooks with exit 0, and the two that read the
+/// record with exit 1, there being no record for the tree.
 fn left_as_it_was(clone: &Path, foreign: &Path) {
     let before = (listing(foreign), listing(clone));
     for (cwd, project) in [(clone, Some(foreign)), (foreign, None)] {
-        for (args, payload) in [
-            (vec![], "{\"source\":\"startup\"}"),
-            (vec![], "{\"source\":\"resume\"}"),
-            (vec!["held"], ""),
-            (vec!["wait"], ""),
-            (vec!["prompt", "--text"], "go"),
+        for (args, payload, code) in [
+            (vec![], "{\"source\":\"startup\"}", 0),
+            (vec![], "{\"source\":\"resume\"}", 0),
+            (vec!["held"], "", 0),
+            (vec!["wait"], "", 0),
+            (vec!["prompt", "--text"], "go", 0),
+            (vec!["show"], "", 1),
+            (vec!["field", "role"], "", 1),
         ] {
             let out = run_in(clone, cwd, project, &args, payload, &[]);
-            assert_eq!(out.status.code(), Some(0), "{args:?}: {}", said(&out));
+            assert_eq!(out.status.code(), Some(code), "{args:?}: {}", said(&out));
         }
     }
     assert_eq!(listing(foreign), before.0, "the foreign tree is as it was");
@@ -71,4 +76,14 @@ fn a_start_in_a_repository_outside_the_clone_writes_nothing_there() {
     let other = tempfile::tempdir().unwrap();
     repository(other.path());
     left_as_it_was(d.path(), other.path());
+}
+
+// Mutation: a verb that takes a directory in no git work tree for an error, as the judging of the
+// tree once did, exits 2 there, which holds every call of a session opened outside any repository
+// and blocks every prompt of it.
+#[test]
+fn a_start_in_a_directory_in_no_repository_answers_as_in_another_repository() {
+    let d = started();
+    let nowhere = tempfile::tempdir().unwrap();
+    left_as_it_was(d.path(), nowhere.path());
 }
