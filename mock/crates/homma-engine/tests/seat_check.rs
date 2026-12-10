@@ -19,6 +19,42 @@ fn check_prints_nothing_and_exits_0_on_a_clean_fixture() {
     assert_eq!(text(&out), "");
 }
 
+#[test]
+fn seat_check_refuses_a_class_naming_a_template_that_is_not_authored() {
+    let d = content(None);
+    let template = d.path().join(".shared/agents/reviewing.md.tmpl");
+    std::fs::remove_file(&template).unwrap();
+    let out = seat(d.path(), None, &["check"]);
+    // Mutation: a check that does not read the corpus accepts the class, exits 0 and prints nothing.
+    one_line(&out, &["`reviewer`", "template", "not authored"]);
+    // The template is no row's id and is not printed.
+    assert!(!text(&out).contains("reviewing"), "{}", text(&out));
+    // Mutation: a corpus read from another directory than the one `homma agents` reads holds
+    // nothing, and refuses the class that is authored.
+    put(
+        d.path(),
+        ".shared/agents/reviewing.md.tmpl",
+        support::seats::TEMPLATES[1].1,
+    );
+    let authored = seat(d.path(), None, &["check"]);
+    assert_eq!(authored.status.code(), Some(0), "{}", text(&authored));
+    assert_eq!(text(&authored), "");
+}
+
+#[test]
+fn seat_check_refuses_every_class_when_the_corpus_is_absent() {
+    let d = content(None);
+    std::fs::remove_dir_all(d.path().join(".shared/agents")).unwrap();
+    let out = seat(d.path(), None, &["check"]);
+    // Mutation: an absent corpus read as no class naming a template exits 0.
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let said = text(&out);
+    assert!(
+        said.contains("`coordinator`") && said.contains("`reviewer`"),
+        "{said}"
+    );
+}
+
 /// `homma seat check <names>` over the fixture with `extra` beside its rows.
 fn check_with(extra: &str, manifest: Option<&str>, names: &[&str]) -> std::process::Output {
     let d = content(None);

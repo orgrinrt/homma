@@ -14,6 +14,18 @@ use super::{bin, git};
 pub const MANIFEST: &str = include_str!("../fixtures/seats/homma.toml");
 pub const CLASSES: &str = include_str!("../fixtures/seats/registry/classes.toml");
 pub const SEATS: &str = include_str!("../fixtures/seats/registry/seats.toml");
+/// The templates the fixture's classes name, each with where the corpus holds it. The fixture files
+/// carry the suffix `.persona`, which no document template of the repository has.
+pub const TEMPLATES: [(&str, &str); 2] = [
+    (
+        ".shared/agents/coordinating.md.tmpl",
+        include_str!("../fixtures/seats/agents/coordinating.persona"),
+    ),
+    (
+        ".shared/agents/reviewing.md.tmpl",
+        include_str!("../fixtures/seats/agents/reviewing.persona"),
+    ),
+];
 
 /// The variable the fixture's `[session] role_var` names.
 pub const VAR: &str = "HOMMA_SEAT_TEST_ROLE";
@@ -47,6 +59,9 @@ pub fn content(local: Option<&str>) -> tempfile::TempDir {
     put(d.path(), "homma.toml", MANIFEST);
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/seats.toml", SEATS);
+    for (rel, body) in TEMPLATES {
+        put(d.path(), rel, body);
+    }
     put(d.path(), ".gitignore", "homma.local.toml\n");
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);

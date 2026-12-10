@@ -35,6 +35,16 @@ pub fn load(dir: &Path) -> Result<Personas> {
     Personas::load(dir).with_context(|| format!("reading the agent corpus at {}", dir.display()))
 }
 
+/// The names of the templates the corpus of the workspace `cfg` resolved holds, none where its
+/// directory is absent.
+pub fn held(cfg: &Config) -> Result<Vec<String>> {
+    let dir = authored_dir(cfg);
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    Ok(load(&dir)?.personas.into_iter().map(|p| p.name).collect())
+}
+
 pub mod list {
     use super::*;
 

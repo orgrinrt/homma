@@ -102,6 +102,19 @@ pub(crate) fn composed(
         Err(refused) => return Ok(Err(refused.iter().map(ToString::to_string).collect())),
     };
     let mut lines = tool_rows(manifest, &rows, true);
+    // The agent corpus is read where `homma agents` reads it, and a class naming a template it does
+    // not hold is refused here, before anything is composed from it.
+    match crate::cmd::agents::held(cfg) {
+        Ok(held) => {
+            let held: Vec<&str> = held.iter().map(String::as_str).collect();
+            lines.extend(
+                seats::unauthored(&rows, &held)
+                    .iter()
+                    .map(ToString::to_string),
+            );
+        },
+        Err(unread) => lines.push(format!("{unread:#}")),
+    }
     match seats::check(&rows, ws, names) {
         Ok(seats) if lines.is_empty() => return Ok(Ok((rows, seats))),
         Ok(_) => {},
