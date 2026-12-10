@@ -335,6 +335,15 @@ fn no_other_verb_prints_a_denial_s_reason_or_form() {
         let args: Vec<&str> = run.iter().map(String::as_str).collect();
         let stdin = (args[1] == "put").then_some("4321");
         let out = homma(root, &args, stdin);
+        // The argument parser refuses with exit 2 and an `error:` line followed by a `Usage:` line on
+        // standard error; a refused run prints usage text, which holds no sentinel, and never
+        // reaches the verb. A verb's own exit 1 or 2 prints no such usage block.
+        let err = stderr(&out);
+        assert!(
+            !(out.status.code() == Some(2) && err.starts_with("error:") && err.contains("Usage:")),
+            "{run:?} was refused at argument parsing and never reached its verb: {}",
+            text(&out)
+        );
         for sentinel in ["REASONSENTINEL", "INSTEADSENTINEL"] {
             assert!(!text(&out).contains(sentinel), "{run:?}: {}", text(&out));
         }
