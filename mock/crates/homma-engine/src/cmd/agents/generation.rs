@@ -30,28 +30,28 @@ const WAIT: Duration = Duration::from_secs(60);
 /// Where the generation reads, writes and records.
 pub(crate) struct Where<'a> {
     /// The tree's root, which every file lies under.
-    pub root:       &'a Path,
+    pub root:   &'a Path,
     /// The agent corpus's directory.
-    pub corpus:     &'a Path,
+    pub corpus: &'a Path,
     /// The agents directory the files are written into.
-    pub dst:        &'a Path,
+    pub dst:    &'a Path,
     /// The generation record's file, in the tree's git directory; none where the tree is no git
     /// work tree, which keeps no record: every run makes every file again and takes none away.
-    pub record:     Option<&'a Path>,
-    /// The names of the identities, whose definitions share the agents directory.
-    pub identities: &'a [String],
+    pub record: Option<&'a Path>,
     /// What a root refuses to write under.
-    pub denied:     &'a Denied,
+    pub denied: &'a Denied,
 }
 
 /// What a full run reads, given by the caller once it has read the rows.
 pub(crate) struct Loaded {
     /// The rows of the classes.
-    pub rows: Rows,
+    pub rows:       Rows,
     /// The files read to know which files there are: the manifest, its layers and the row files.
-    pub read: Vec<PathBuf>,
+    pub read:       Vec<PathBuf>,
     /// The directories whose entries decide which files there are.
-    pub dirs: Vec<PathBuf>,
+    pub dirs:       Vec<PathBuf>,
+    /// The names of the identities, whose definitions share the agents directory.
+    pub identities: Vec<String>,
 }
 
 /// What a run did.
@@ -71,6 +71,9 @@ pub(crate) struct Report {
     pub unnamed:   Vec<String>,
     /// The files in the agents directory that no class gives and that were left.
     pub unclaimed: Vec<String>,
+    /// The agents directory was made by this run, which a session's host lists only after a
+    /// restart.
+    pub created:   bool,
 }
 
 /// The file of `name` in the agents directory.
@@ -119,7 +122,11 @@ fn global_moved(at: &Where, record: &Record, written_at: &Stat) -> bool {
 /// # Errors
 /// A template, a row or the record does not read, a template does not render, two classes name one
 /// template, a class names one that is not authored, or a write is refused.
-pub(crate) fn generate(at: &Where, load: impl FnOnce() -> Result<Loaded>) -> Result<Report> {
+pub(crate) fn generate(
+    at: &Where,
+    load: impl FnOnce() -> Result<Loaded>,
+    write: bool,
+) -> Result<Report> {
     let old = at.record.map(Record::read).transpose()?.flatten();
     let written_at = at.record.and_then(Stat::of);
     let mut dirty: Vec<String> = Vec::new();
@@ -150,10 +157,10 @@ pub(crate) fn generate(at: &Where, load: impl FnOnce() -> Result<Loaded>) -> Res
         _ => true,
     };
     if full {
-        return full_run(at, old, load);
+        return full_run(at, old, load, write);
     }
     let Some(mut record) = old else {
-        return full_run(at, None, load);
+        return full_run(at, None, load, write);
     };
     ask(at, record.written.keys().map(String::as_str))?;
     let mut report = Report {
@@ -163,6 +170,10 @@ pub(crate) fn generate(at: &Where, load: impl FnOnce() -> Result<Loaded>) -> Res
     let mut changed = false;
     if dirty.is_empty() {
         // A stat that moved while its bytes did not is no reason to read more, only to record it.
+        return Ok(report);
+    }
+    // A run that only asks has asked, and writes and renders nothing.
+    if !write {
         return Ok(report);
     }
     let root = tree_root(at)?;
@@ -202,14 +213,21 @@ fn full_run(
     at: &Where,
     old: Option<Record>,
     load: impl FnOnce() -> Result<Loaded>,
+    write: bool,
 ) -> Result<Report> {
     let Loaded {
         rows,
         read,
         dirs,
+        identities,
     } = load()?;
-    let corpus = Personas::load(at.corpus)
-        .with_context(|| format!("reading the agent corpus at {}", at.corpus.display()))?;
+    // A tree with no corpus directory has no template, so a class naming one is refused below.
+    let corpus = if at.corpus.is_dir() {
+        Personas::load(at.corpus)
+            .with_context(|| format!("reading the agent corpus at {}", at.corpus.display()))?
+    } else {
+        Personas::default()
+    };
     let (files, unnamed) = corpus
         .files(&rows)
         .with_context(|| format!("generating the agent files into {}", at.dst.display()))?;
@@ -226,7 +244,12 @@ fn full_run(
     if !files.is_empty() || recorded.clone().next().is_some() {
         ask(at, files.iter().map(|(n, _)| n.as_str()).chain(recorded))?;
     }
+    // A run that only asks has asked, and makes and writes nothing.
+    if !write {
+        return Ok(report);
+    }
     let root = tree_root(at)?;
+    report.created = !files.is_empty() && !at.dst.is_dir();
     let _held = (!files.is_empty() || at.dst.is_dir())
         .then(|| lock(at, &root))
         .transpose()?;
@@ -257,7 +280,7 @@ fn full_run(
         }
     }
     let mut unclaimed = corpus.unclaimed(&rows, at.dst)?;
-    unclaimed.retain(|name| !at.identities.contains(name));
+    unclaimed.retain(|name| !identities.contains(name));
     report.unclaimed = unclaimed;
     for path in &read {
         if let Some(stat) = Stat::of(path) {

@@ -42,29 +42,37 @@ impl std::error::Error for RecordUnread {}
 
 /// The binding record of the clone at `root`, where a start wrote one.
 pub(crate) fn bound_record(root: &Path) -> Result<Option<Recorded>> {
+    Ok(read_record(root)?.map(|(record, _)| record))
+}
+
+/// The binding record of the clone at `root` with the text it was read from, read once, so what a
+/// caller digests and what it lays are the same bytes.
+pub(crate) fn read_record(root: &Path) -> Result<Option<(Recorded, String)>> {
     let path = record_path(root)?;
     match std::fs::read_to_string(&path) {
         // Refused by its path and the line and column of the first fault, never
         // by the reader's message, which quotes the record's text.
         Ok(text) => {
-            toml::from_str(&text).map(Some).map_err(|fault| {
-                match seats::fault_in(&text, &fault) {
-                    Some((line, column)) => {
-                        RecordUnread::says(format!(
-                            "the binding record {}:{line}:{column} does not read; a start that \
+            toml::from_str(&text)
+                .map(|r| Some((r, text.clone())))
+                .map_err(|fault| {
+                    match seats::fault_in(&text, &fault) {
+                        Some((line, column)) => {
+                            RecordUnread::says(format!(
+                                "the binding record {}:{line}:{column} does not read; a start that \
                              binds writes it again",
-                            path.display()
-                        ))
-                    },
-                    None => {
-                        RecordUnread::says(format!(
-                            "the binding record {} does not read; a start that binds writes it \
+                                path.display()
+                            ))
+                        },
+                        None => {
+                            RecordUnread::says(format!(
+                                "the binding record {} does not read; a start that binds writes it \
                              again",
-                            path.display()
-                        ))
-                    },
-                }
-            })
+                                path.display()
+                            ))
+                        },
+                    }
+                })
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),

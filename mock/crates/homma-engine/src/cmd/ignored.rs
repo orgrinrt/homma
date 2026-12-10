@@ -10,9 +10,11 @@
 //! the place writer, the generation by class, the regen's wrappers and local file and `homma local
 //! set`, so each refuses with the same line.
 
-use std::path::Path;
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use homma_api::{ContainedPath, Root};
 use homma_core::release::git;
 
@@ -23,7 +25,20 @@ use homma_core::release::git;
 /// # Errors
 /// A path is not ignored, or git could not be asked.
 pub(crate) fn require(tree: &Path, paths: &[&str]) -> Result<()> {
-    let left = git::not_ignored(tree, paths)
+    // What a scope was told to ask with the next ask goes into this run of git.
+    let extra = PENDING.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    let mut todo: Vec<&str> = paths
+        .iter()
+        .copied()
+        .chain(extra.iter().map(String::as_str))
+        .filter(|p| !answered(tree, p))
+        .collect();
+    todo.sort_unstable();
+    todo.dedup();
+    if todo.is_empty() {
+        return Ok(());
+    }
+    let left = git::not_ignored(tree, &todo)
         .with_context(|| {
             format!(
                 "asking git of the paths to be written in {}",
@@ -31,6 +46,12 @@ pub(crate) fn require(tree: &Path, paths: &[&str]) -> Result<()> {
             )
         })?
         .unwrap_or_default();
+    let fine: Vec<&str> = todo
+        .iter()
+        .copied()
+        .filter(|p| !left.iter().any(|l| l == p))
+        .collect();
+    remember(tree, &fine);
     if left.is_empty() {
         return Ok(());
     }
@@ -43,7 +64,75 @@ pub(crate) fn require(tree: &Path, paths: &[&str]) -> Result<()> {
             )
         })
         .collect();
-    Err(anyhow!("{}", lines.join("\n")))
+    Err(anyhow::Error::new(NotIgnored(lines)))
+}
+
+/// The refusal of paths git does not ignore: one line a path. The lines are what a start records
+/// as the causes of its refusal.
+#[derive(Debug)]
+pub(crate) struct NotIgnored(pub(crate) Vec<String>);
+
+impl std::fmt::Display for NotIgnored {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0.join("\n"))
+    }
+}
+
+impl std::error::Error for NotIgnored {}
+
+thread_local! {
+    /// The paths of the trees git was asked of in the scope that is open, and answered ignored.
+    static ASKED: RefCell<Option<BTreeSet<(PathBuf, String)>>> = const { RefCell::new(None) };
+    /// Paths a scope asked to have asked with the next ask, in the same run of git.
+    static PENDING: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// While it lives, a path of a tree that git was asked of and answered ignored is not asked of
+/// again by the writers of this thread, so a start that asks of every path in one run asks once.
+/// Nothing is kept past it, and no scope is open outside a start.
+pub(crate) struct Scope;
+
+impl Scope {
+    /// A scope opened, holding no answer.
+    pub(crate) fn enter() -> Self {
+        ASKED.with(|a| *a.borrow_mut() = Some(BTreeSet::new()));
+        PENDING.with(|p| p.borrow_mut().clear());
+        Self
+    }
+
+    /// `paths` asked of in the same run of git as the next ask of this thread, so the start's one
+    /// run holds the local file and the agent files together.
+    pub(crate) fn also(&self, paths: &[&str]) {
+        PENDING.with(|p| {
+            p.borrow_mut()
+                .extend(paths.iter().map(|s| (*s).to_string()))
+        });
+    }
+}
+
+impl Drop for Scope {
+    fn drop(&mut self) {
+        ASKED.with(|a| *a.borrow_mut() = None);
+        PENDING.with(|p| p.borrow_mut().clear());
+    }
+}
+
+/// Whether `path` of `tree` was answered ignored in the scope that is open.
+fn answered(tree: &Path, path: &str) -> bool {
+    ASKED.with(|a| {
+        a.borrow()
+            .as_ref()
+            .is_some_and(|set| set.contains(&(tree.to_path_buf(), path.to_string())))
+    })
+}
+
+/// `paths` of `tree` kept as answered ignored, where a scope is open.
+fn remember(tree: &Path, paths: &[&str]) {
+    ASKED.with(|a| {
+        if let Some(set) = a.borrow_mut().as_mut() {
+            set.extend(paths.iter().map(|p| (tree.to_path_buf(), (*p).to_string())));
+        }
+    });
 }
 
 /// The same for the one file `target` that `root` proved, asked by its path under `root`.

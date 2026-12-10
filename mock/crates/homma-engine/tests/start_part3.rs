@@ -1,0 +1,224 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! Part 3 of a start: what the tree is given, in its order. Git is asked of every path to be
+//! written, the surface is written for the bound seat, the agent files are generated, and a refusal
+//! of any of them refuses the start at the surface, with every cause in the record.
+
+mod support;
+
+use std::path::Path;
+
+use support::seats::{TEMPLATES, put, run_git, text};
+use support::start::{at, by_hand, environment, record, said, without_a_role};
+use support::steps::{held, ran, show, step, wait, with_own};
+
+/// A verb of the engine other than `start`, run over the fixture at `root` from its directory.
+fn homma(root: &Path, args: &[&str]) -> std::process::Output {
+    let mut cmd = support::bin();
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .args(args)
+        .current_dir(root);
+    for (name, value) in environment(root, &[]) {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
+    cmd.output().unwrap()
+}
+
+/// The start fixture given two classes with an agent facet and the templates they name, committed:
+/// one step of it passes only where the agent files are already written.
+fn fixture() -> tempfile::TempDir {
+    let d = with_own(&[step(
+        "a",
+        &[
+            "sh",
+            "-c",
+            "test -f .claude/agents/coordinating.md && test -f .claude/agents/reviewing.md",
+        ],
+        "",
+    )]);
+    for (rel, body) in TEMPLATES {
+        put(d.path(), rel, body);
+    }
+    let classes = d.path().join("registry/classes.toml");
+    let mut rows = std::fs::read_to_string(&classes).unwrap();
+    rows.push_str(
+        "\n[[seat_class]]\nid = \"voicing\"\ndescription = \"d\"\nagent = \"coordinating\"\n\n\
+         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n",
+    );
+    std::fs::write(&classes, rows).unwrap();
+    run_git(d.path(), &["add", ".shared", "registry"]);
+    run_git(d.path(), &[
+        "commit",
+        "-qm",
+        "two classes with an agent facet",
+    ]);
+    d
+}
+
+/// The causes the record holds.
+fn causes(root: &Path) -> Vec<String> {
+    record(root)
+        .and_then(|r| r.get("causes").cloned())
+        .map(|c| {
+            c.as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+// Mutation: a start that writes the agent files after its steps, or not at all, fails the step
+// `a`, which finds no file, so `wait` does not exit 0; a start whose files differ from the
+// render's fails the comparison.
+#[test]
+fn a_start_that_binds_writes_the_agent_files_before_any_step_runs() {
+    let d = fixture();
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let same = homma(d.path(), &[
+        "agents",
+        "render",
+        "--against",
+        ".claude/agents",
+    ]);
+    assert_eq!(same.status.code(), Some(0), "{}", said(&same));
+    assert_eq!(
+        text(&same),
+        "",
+        "a start's files equal the render's byte for byte"
+    );
+}
+
+// Mutation: agent files written only by a start that binds fail the second and third assertions.
+#[test]
+fn a_start_that_keeps_the_binding_and_one_with_no_binding_write_them_too() {
+    let d = fixture();
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let file = d.path().join(".claude/agents/reviewing.md");
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    assert!(
+        file.is_file(),
+        "a start that keeps the binding writes it again"
+    );
+    let bare = fixture();
+    without_a_role(bare.path());
+    assert_eq!(by_hand(bare.path()).status.code(), Some(0));
+    assert!(
+        bare.path().join(".claude/agents/coordinating.md").is_file(),
+        "a session with no binding is given them"
+    );
+}
+
+// Mutation: a start that asks of the agent files only after the surface's write leaves the local
+// settings file written, which fails the second assertion; one that does not ask refuses nothing,
+// which fails the first.
+#[test]
+fn a_path_git_does_not_ignore_refuses_the_start_before_anything_is_written() {
+    let d = fixture();
+    put(
+        d.path(),
+        ".gitignore",
+        "/.claude/settings.local.json\n/.claude/hooks/\n/homma.local.toml\n",
+    );
+    let out = at(d.path(), "startup");
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    assert!(text(&out).contains(".claude/agents/"), "{}", said(&out));
+    assert!(
+        !d.path().join(".claude/settings.local.json").exists(),
+        "no file was written"
+    );
+    assert!(
+        !d.path().join(".claude/agents").exists(),
+        "no directory was made"
+    );
+    let r = record(d.path()).unwrap();
+    assert_eq!(r.get("refused").and_then(|v| v.as_str()), Some("surface"));
+    assert!(
+        causes(d.path())
+            .iter()
+            .any(|c| c.contains(".claude/agents/"))
+    );
+    assert!(ran(d.path()).is_empty(), "no step ran");
+}
+
+// Mutation: a `wait` that does not exit 2 for a refusal at the surface fails the first assertion,
+// a `held` that names no cause the second, and a `show` that lists fewer than every cause the third.
+#[test]
+fn a_refusal_at_the_surface_is_said_by_wait_held_and_show_with_every_cause() {
+    let d = fixture();
+    put(
+        d.path(),
+        ".gitignore",
+        "/.claude/hooks/\n/homma.local.toml\n",
+    );
+    assert_eq!(at(d.path(), "startup").status.code(), Some(1));
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
+    let held = held(d.path());
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+    let line = text(&held);
+    assert_eq!(line.lines().count(), 1, "{line}");
+    assert!(
+        line.contains("refused at the surface") && line.contains("homma start"),
+        "{line}"
+    );
+    let all = causes(d.path());
+    assert!(all.len() >= 2, "both paths are causes: {all:?}");
+    assert!(line.contains(&all[0]), "held names the first cause: {line}");
+    let shown = show(d.path());
+    let shown = text(&shown);
+    for cause in &all {
+        assert!(shown.contains(cause), "show lists {cause}: {shown}");
+    }
+}
+
+// Mutation: a refusal that leaves the record passing, or a start after the repair that does not run
+// part 3 again, fails the last two assertions.
+#[test]
+fn a_start_after_the_repair_runs_part_3_again_and_ends_the_refusal() {
+    let d = fixture();
+    let ignore = std::fs::read_to_string(d.path().join(".gitignore")).unwrap();
+    put(
+        d.path(),
+        ".gitignore",
+        "/.claude/hooks/\n/homma.local.toml\n",
+    );
+    assert_eq!(at(d.path(), "startup").status.code(), Some(1));
+    assert_eq!(held(d.path()).status.code(), Some(2));
+    put(d.path(), ".gitignore", &ignore);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    assert_eq!(held(d.path()).status.code(), Some(0));
+    assert!(causes(d.path()).is_empty(), "the causes are cleared");
+}
+
+// Mutation: a start that goes on past a template that does not render exits 0, which fails the
+// first assertion, and one that records no cause fails the second.
+#[test]
+fn a_template_that_does_not_render_refuses_the_start_with_its_cause() {
+    let d = fixture();
+    put(
+        d.path(),
+        ".shared/agents/reviewing.md.tmpl",
+        "---\nname: reviewing\ndescription: d\n---\n\nBody of {{ unclosed.\n",
+    );
+    let out = at(d.path(), "startup");
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    assert!(
+        causes(d.path()).iter().any(|c| c.contains("reviewing")),
+        "{:?}",
+        causes(d.path())
+    );
+    assert!(ran(d.path()).is_empty());
+}

@@ -368,7 +368,7 @@ fn guarded_key(root: &Path) {
 }
 
 #[test]
-fn a_start_of_a_session_with_no_binding_goes_on_where_the_surface_rows_do_not_read() {
+fn a_start_of_a_session_with_no_binding_is_refused_where_the_rows_do_not_read() {
     let d = content(TABLE, "");
     // A row the surface does not read, committed.
     let overlay = d.path().join("registry/overlay.toml");
@@ -378,9 +378,10 @@ fn a_start_of_a_session_with_no_binding_goes_on_where_the_surface_rows_do_not_re
     support::seats::run_git(d.path(), &["commit", "-qam", "a row that does not read"]);
     without_a_role(d.path());
     let out = by_hand(d.path());
-    // The design lets a start with no role go on as a session with no binding, and the surface
-    // says its line.
-    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    // The agent files are generated for every start, bound or not, from the rows, so rows that do
+    // not read refuse the start at the surface with the registry's lines. Mutation: a start that
+    // goes on past the generation's refusal exits 0 and leaves the calls passing.
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
     assert!(
         text(&out).contains("bogus"),
         "the surface says why: {}",
@@ -388,25 +389,30 @@ fn a_start_of_a_session_with_no_binding_goes_on_where_the_surface_rows_do_not_re
     );
     let r = record(d.path()).unwrap();
     assert!(r.get("stopped").is_none(), "no stop in the record: {r}");
+    assert_eq!(r.get("refused").and_then(|v| v.as_str()), Some("surface"));
     assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
-    assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
+    assert_eq!(support::steps::held(d.path()).status.code(), Some(2));
 }
 
 #[test]
-fn a_start_of_a_bound_seat_goes_on_past_a_surface_whose_rows_do_not_read_and_says_its_line() {
-    // The design gives a bound seat's start no exit for a surface verb that does not read its rows;
-    // the start does there what the check's own lines say and goes on, its steps run.
+fn a_start_of_a_bound_seat_is_refused_at_the_surface_where_a_row_is_guarded() {
+    // A bound seat's surface write that exits 1 refuses the start at the surface, no step runs and
+    // the record names the cause. Mutation: a start that goes on runs its step, which fails the
+    // last assertion.
     let d = support::steps::with_own(&[support::steps::marks("a", "")]);
     guarded_key(d.path());
     let out = at(d.path(), "startup");
-    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
     assert!(
         text(&out).contains("refused permissions.allow"),
         "the surface says why: {}",
         said(&out)
     );
-    assert_eq!(support::steps::wait(d.path()).status.code(), Some(0));
-    assert_eq!(support::steps::ran(d.path()), ["a"]);
     let r = record(d.path()).unwrap();
-    assert!(r.get("stopped").is_none(), "no stop in the record: {r}");
+    assert_eq!(r.get("refused").and_then(|v| v.as_str()), Some("surface"));
+    assert!(
+        r.get("causes").is_some(),
+        "the causes are in the record: {r}"
+    );
+    assert!(support::steps::ran(d.path()).is_empty(), "no step ran");
 }

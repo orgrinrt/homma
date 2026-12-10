@@ -130,6 +130,9 @@ pub(crate) struct Record {
     /// from another tree since, which holds this tree until a start here.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) binding:     Option<String>,
+    /// Every cause of a refusal at the surface, one line each, in the order of part 3.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) causes:      Vec<String>,
     /// The sources of the start that began the record and of each later start that kept the
     /// binding, in order.
     pub(crate) sources:     Vec<String>,

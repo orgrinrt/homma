@@ -248,18 +248,22 @@ fn wait_and_show_say_a_record_that_does_not_read_and_exit_by_their_own_codes() {
 }
 
 #[test]
-fn a_start_that_fails_after_its_first_write_leaves_a_stop_in_the_record_and_the_calls_held() {
+fn a_start_over_a_place_that_does_not_parse_is_refused_at_the_surface_and_the_calls_held() {
     let d = with_own(&[marks("a", "")]);
-    // The host's user settings are no JSON, so the surface cannot be written.
+    // The host's user settings are no JSON, so the surface cannot be written. Mutation: a start
+    // that goes on past the write, or one that leaves no cause in the record, fails here.
     put(d.path(), "host-config/settings.json", "{ this is not json");
     let out = at(d.path(), "startup");
-    assert_ne!(
+    assert_eq!(
         out.status.code(),
-        Some(0),
-        "the start fails: {}",
+        Some(1),
+        "the start is refused: {}",
         said(&out)
     );
-    holds(d.path(), "a start that failed", &["stopped"]);
+    holds(d.path(), "a start refused at the surface", &[
+        "refused at the surface",
+        "does not parse",
+    ]);
     let waited = wait(d.path());
     assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
     assert!(ran(d.path()).is_empty(), "no step ran");

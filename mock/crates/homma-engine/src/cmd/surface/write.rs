@@ -42,7 +42,7 @@ use homma_org::surface_keys::{
 };
 
 use super::place::{ClonePlaces, Writer};
-use super::{Printer, bound, guard};
+use super::{Printer, guard};
 use crate::cmd::{Outcome, agent, seat};
 
 /// The host's config directory: `CLAUDE_CONFIG_DIR`, else `.claude` in the
@@ -253,7 +253,20 @@ fn written_by(record: &seat::Recorded, clone: String) -> WrittenBy {
 
 /// `homma surface write`.
 pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome> {
-    let Some(record) = bound(cfg, out)? else {
+    let record = seat::bound_record(&cfg.workspace.path)?;
+    write_recorded(cfg, manifest, out, record)
+}
+
+/// [`write`] over the binding record the caller read, where it read it once and holds the bytes it
+/// took the digest of: with none, the one line of a session with no binding and nothing written.
+pub(crate) fn write_recorded(
+    cfg: &Config,
+    manifest: &Path,
+    out: &mut Printer,
+    record: Option<seat::Recorded>,
+) -> Result<Outcome> {
+    let Some(record) = record else {
+        out.line(super::Shown::line().said(super::Said::NO_SEAT_IS_BOUND_SO_NOTHING_IS_WRITTEN));
         return Ok(Outcome::Ok);
     };
     let Some(given) = Given::read(cfg, manifest, record, out)? else {

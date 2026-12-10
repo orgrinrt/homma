@@ -35,7 +35,14 @@ pub use put::put;
 pub(crate) use unlisted::note_host;
 pub use unlisted::unlisted;
 pub use write::write;
-pub(crate) use write::{Given, home_moved, host_config, path as settings_path, register};
+pub(crate) use write::{
+    Given,
+    home_moved,
+    host_config,
+    path as settings_path,
+    register,
+    write_recorded,
+};
 
 /// What a verb prints, gathered and printed once in the format asked for.
 pub struct Printer {
@@ -67,6 +74,15 @@ impl Printer {
     /// Print the refusal `line`, a sentence naming a file by its path and holding none of its text.
     pub(crate) fn refusal(&mut self, line: &str) {
         self.refused.push(line.to_string());
+    }
+
+    /// What was gathered so far as text, one line each: the refusals first, then the lines.
+    pub(crate) fn texts(&self) -> Vec<String> {
+        self.refused
+            .iter()
+            .cloned()
+            .chain(self.lines.iter().map(ToString::to_string))
+            .collect()
     }
 
     /// Print every refusal of a read of the rows.

@@ -35,6 +35,7 @@ mod repos;
 mod role;
 mod run;
 mod show;
+mod tree;
 mod wait;
 
 pub use field::field;
@@ -170,7 +171,7 @@ fn work(
     // tree changes it, and `held` holds this tree until a start here.
     let digest = record::binding_digest(&cfg.workspace.path)?;
     Record::update(path, |rec| rec.binding = digest)?;
-    if let Err(stopped) = checked_surface(cfg, manifest, path, binds)? {
+    if let Err(stopped) = checked_surface(cfg, manifest, path)? {
         return Ok(stopped);
     }
     // 5. The steps of the bound seat.
@@ -181,29 +182,13 @@ fn work(
 /// reported misses handed on once by their ids. The exit of a start the surface stopped, its
 /// record written: a stopping miss stops it with exit 2, and a start that keeps the binding over a
 /// binding record that does not read meets that refusal at the surface and is refused with exit 1.
-fn checked_surface(
-    cfg: &Config,
-    manifest: &Path,
-    path: &Path,
-    binds: bool,
-) -> Result<Result<(), Outcome>> {
-    // 3. The surface's three verbs for the bound seat.
+fn checked_surface(cfg: &Config, manifest: &Path, path: &Path) -> Result<Result<(), Outcome>> {
+    // 3. What the tree is given, in the order of the section on the tree's own files; a refusal
+    // of any of its steps is a refusal at the surface.
     let mut out = surface::Printer::new(LineFormat::Text);
-    let wrote = surface::write(cfg, manifest, &mut out);
-    if !binds {
-        // A start that keeps the binding lays the surface from the record it did not write: where
-        // the record does not read, the start meets that refusal there and is refused. A write the
-        // guard refuses is a verb of the surface that exits 1, and the start goes on past it as a
-        // start that binds does.
-        if let Err(failure) = &wrote {
-            if failure.downcast_ref::<seat::RecordUnread>().is_some() {
-                out.print()?;
-                println!("{failure}");
-                return Ok(Err(refuse(path, Refused::Surface)?));
-            }
-        }
+    if let Err(refused) = tree::lay(cfg, manifest, path, &mut out)? {
+        return Ok(Err(refused));
     }
-    wrote?;
     let checked = surface::checked(cfg, manifest, &mut out)?;
     match miss::host_version(cfg) {
         Some(host) => {

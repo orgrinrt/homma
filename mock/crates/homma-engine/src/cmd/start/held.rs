@@ -29,11 +29,7 @@ pub(crate) fn line(record: Option<&Record>) -> Option<String> {
                 record::Refused::Payload => ("payload", repair),
                 record::Refused::Bind => ("bind", repair),
                 record::Refused::Surface => {
-                    (
-                        "surface",
-                        "run a start that binds: `homma start` by hand, or at a source `[start] \
-                         binds` names",
-                    )
+                    return Some(surface_line(&record.causes));
                 },
             };
             Some(format!(
@@ -71,6 +67,20 @@ pub(crate) fn line(record: Option<&Record>) -> Option<String> {
             )
         },
     }
+}
+
+/// The line of a start refused at the surface: its first cause in the order of part 3, which names
+/// the row, the path or the template, that `homma start` run in the tree after the repair runs part
+/// 3 again, and that `homma start show` lists any other cause.
+fn surface_line(causes: &[String]) -> String {
+    let first = causes
+        .first()
+        .map_or("the surface was refused", String::as_str);
+    format!(
+        "the calls are held: the start was refused at the surface: {first}; repair it and run \
+         `homma start` in this tree, which runs part 3 again; `homma start show` lists any other \
+         cause"
+    )
 }
 
 /// The line saying the clone was bound again from another tree since the start of `record`, where
