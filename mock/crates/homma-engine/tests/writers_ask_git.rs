@@ -207,9 +207,25 @@ fn asked_paths(root: &Path) -> Vec<(String, Option<Vec<u8>>)> {
 
 // Mutation: an ask that takes any failure of git for a tree that is no work tree asks nothing and
 // writes, which fails each refusal and each listing; the writers' line naming git's own failure is
-// the second assertion of each.
+// the second assertion of each. The place writer, run first, is refused before its own ask, at the
+// read of the binding record under the clone's common directory: with its ask and its record's git
+// directory both taking git's failure for nothing to ask, it still refuses, so its part holds the
+// refusal and the tree left as it was, and no mutation of its ask alone is shown failing it.
 #[test]
 fn every_writer_refuses_where_git_fails_in_its_tree_for_a_cause_of_its_own() {
+    // The place writer, under `homma surface write`, whose record of the local settings lies in the
+    // tree's git directory and whose ask is the same one.
+    let d = present();
+    broken(d.path());
+    let before = asked_paths(d.path());
+    let out = over(d.path(), &["write"]);
+    assert!(!out.status.success(), "the place writer: {}", text(&out));
+    assert!(text(&out).contains("bad config"), "{}", text(&out));
+    assert!(
+        asked_paths(d.path()) == before,
+        "the place writer wrote in the tree"
+    );
+
     let d = workspace(IGNORED);
     broken(d.path());
     let before = asked_paths(d.path());

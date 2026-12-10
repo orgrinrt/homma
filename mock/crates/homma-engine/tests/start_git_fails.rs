@@ -172,6 +172,76 @@ fn a_worktree_run_by_its_own_manifest_after_its_clone_moved_has_its_calls_held()
     held_and_nothing_written(&tree, &tree, "not a git repository:");
 }
 
+/// `held` and the two starts run from the clone `root` by the working directory and by the project
+/// directory with `vars` set: the calls held with a line holding `words`, no start passing, and
+/// nothing of the clone written.
+fn held_under(root: &Path, vars: &[(&str, &str)], words: &str) {
+    let before = listing(root);
+    let elsewhere = tempfile::tempdir().unwrap();
+    for (cwd, project) in [(root, None), (elsewhere.path(), Some(root))] {
+        let held = run_in(root, cwd, project, &["held"], "", vars);
+        assert_eq!(held.status.code(), Some(2), "held: {}", said(&held));
+        assert!(
+            out(&held).starts_with("the calls are held:") && out(&held).contains(words),
+            "held names the cause: {}",
+            said(&held)
+        );
+        for payload in ["{\"source\":\"startup\"}", "{\"source\":\"resume\"}"] {
+            let start = run_in(root, cwd, project, &[], payload, vars);
+            assert_ne!(start.status.code(), Some(0), "{payload}: {}", said(&start));
+        }
+    }
+    assert!(listing(root) == before, "a verb wrote in the clone");
+}
+
+// Mutation: a judge that takes any failure of git for a directory in no repository says the clone
+// lies in no work tree, which is not so, and fails the words of `held`'s line; with the clone
+// located after the project directory as well it passes the calls. Git's own tests stand for
+// another owner by the variable set here, which homma's reader of git hands on.
+#[test]
+fn an_ownership_git_does_not_trust_holds_the_calls_and_no_start_passes() {
+    let d = started();
+    held_under(
+        d.path(),
+        &[("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")],
+        "dubious ownership",
+    );
+}
+
+// Mutation: a judge that takes git failing to start for a directory in no repository says the clone
+// lies in no work tree, which fails the words of `held`'s line.
+#[test]
+fn where_git_does_not_start_the_calls_are_held_and_no_start_passes() {
+    let d = started();
+    let empty = tempfile::tempdir().unwrap();
+    let path = empty.path().to_str().unwrap().to_string();
+    held_under(d.path(), &[("PATH", &path)], "could not run `git`");
+}
+
+// Mutation: a judge that takes a variable set to nothing as naming a directory says the directory is
+// not there from the clone itself, which fails the pass from the clone; one that ignores the
+// working directory then passes the worktree with no record of its own, which fails the hold there.
+#[test]
+fn a_project_variable_set_to_nothing_is_taken_as_unset() {
+    let d = started();
+    let parent = tempfile::tempdir().unwrap();
+    let tree = parent.path().join("linked");
+    support::seats::run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        tree.to_str().unwrap(),
+    ]);
+    let nothing = [("CLAUDE_PROJECT_DIR", "")];
+    let here = run_in(d.path(), d.path(), None, &["held"], "", &nothing);
+    assert_eq!(here.status.code(), Some(0), "{}", said(&here));
+    let there = run_in(d.path(), &tree, None, &["held"], "", &nothing);
+    assert_eq!(there.status.code(), Some(2), "{}", said(&there));
+    assert!(out(&there).contains("no start ran"), "{}", said(&there));
+}
+
 // Mutation: a prompt that meets the directory gone as any other failure exits 2, which the host
 // takes as a refused prompt that never reaches the session's agent, failing the exit; one that
 // passes the calls as well fails `held`.
