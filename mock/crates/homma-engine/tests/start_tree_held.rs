@@ -120,6 +120,26 @@ fn a_bind_from_another_tree_holds_this_one() {
     );
 }
 
+// Mutation: a bind that writes other bytes for the same seat, a time or a counter among them, makes
+// the digest differ and leaves the main tree held, which fails the second assertion; a bind that is
+// not made, so that the digest is not taken, fails the first.
+#[test]
+fn a_bind_of_the_same_seat_from_another_tree_leaves_the_bytes_equal_and_holds_nothing() {
+    let (d, _parent, linked) = main_and_linked();
+    let record = d.path().join(".git/homma/seat.toml");
+    let before = std::fs::read(&record).unwrap();
+    started(d.path(), &linked, &[(ROLE, "builder")]);
+    assert_eq!(
+        std::fs::read(&record).unwrap(),
+        before,
+        "the bytes are equal"
+    );
+    assert!(
+        passes(d.path(), d.path(), None),
+        "the main tree holds nothing"
+    );
+}
+
 // Mutation: a `held` that never compares the digest of the binding record with the one the tree's
 // record names leaves the main tree passing after the worktree bound the other role, which fails the
 // first assertion.

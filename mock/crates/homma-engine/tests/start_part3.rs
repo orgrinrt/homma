@@ -199,6 +199,130 @@ fn a_refusal_at_the_surface_is_said_by_wait_held_and_show_with_every_cause() {
     }
 }
 
+// Mutation: a start that keeps the binding and does not read the classes' templates leaves the start
+// passing over a class naming a template no corpus holds, or two classes naming one, which fails
+// the exit; one that refuses without the class's id in the cause fails the text.
+#[test]
+fn a_class_naming_no_template_and_two_classes_naming_one_refuse_a_start_that_keeps_the_binding() {
+    for (case, from, to, cause) in [
+        (
+            "no template",
+            "agent = \"reviewing\"",
+            "agent = \"ghost\"",
+            "checking",
+        ),
+        (
+            "one template twice",
+            "agent = \"reviewing\"",
+            "agent = \"coordinating\"",
+            "coordinating",
+        ),
+    ] {
+        let d = fixture();
+        assert_eq!(at(d.path(), "startup").status.code(), Some(0), "{case}");
+        assert_eq!(wait(d.path()).status.code(), Some(0), "{case}");
+        let rows = std::fs::read_to_string(d.path().join("registry/classes.toml")).unwrap();
+        put(d.path(), "registry/classes.toml", &rows.replace(from, to));
+        support::seats::run_git(d.path(), &["commit", "-qam", "a class changed"]);
+        let out = at(d.path(), "resume");
+        assert_eq!(out.status.code(), Some(1), "{case}: {}", said(&out));
+        assert!(text(&out).contains(cause), "{case}: {}", said(&out));
+        let r = record(d.path()).unwrap();
+        assert_eq!(
+            r.get("refused").and_then(|v| v.as_str()),
+            Some("surface"),
+            "{case}"
+        );
+        assert!(!causes(d.path()).is_empty(), "{case}: a cause is recorded");
+    }
+}
+
+// Mutation: a start that does not say the directory it made leaves the first output without the
+// line, which fails the first assertion; one that says it at every start fails the second; one that
+// takes a file away without the line fails the third.
+#[test]
+fn a_start_says_the_agents_directory_it_made_and_the_file_it_took_away() {
+    let d = with_own(&[step("a", &["true"], "")]);
+    with_agent_classes(d.path());
+    let first = at(d.path(), "startup");
+    assert_eq!(first.status.code(), Some(0), "{}", said(&first));
+    assert!(
+        text(&first).contains("the agents directory was made"),
+        "{}",
+        said(&first)
+    );
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let again = at(d.path(), "startup");
+    assert!(
+        !text(&again).contains("the agents directory was made"),
+        "{}",
+        said(&again)
+    );
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let classes = d.path().join("registry/classes.toml");
+    let rows = std::fs::read_to_string(&classes).unwrap();
+    put(
+        d.path(),
+        "registry/classes.toml",
+        &rows.replace("agent = \"reviewing\"\n", ""),
+    );
+    support::seats::run_git(d.path(), &["commit", "-qam", "a class without its facet"]);
+    let after = at(d.path(), "startup");
+    assert_eq!(after.status.code(), Some(0), "{}", said(&after));
+    assert!(
+        text(&after).contains("reviewing.md is taken away: no class names it any more"),
+        "{}",
+        said(&after)
+    );
+    assert!(!d.path().join(".claude/agents/reviewing.md").exists());
+}
+
+// Mutation: a start that lifts the refusal of a tree it does not run in, or keeps one record for
+// both trees, leaves the main tree passing or its cause gone, which fails the last two assertions.
+#[test]
+fn a_refusal_in_one_tree_is_not_lifted_by_a_passing_start_in_another() {
+    // A step that needs no file of a tree, since the clone's own tree has none written.
+    let d = with_own(&[step("a", &["true"], "")]);
+    with_agent_classes(d.path());
+    put(
+        d.path(),
+        ".gitignore",
+        "/.claude/hooks/\n/homma.local.toml\n",
+    );
+    assert_eq!(at(d.path(), "startup").status.code(), Some(1));
+    // The change of the ignore file is the main tree's own, so a tree made from the committed state
+    // starts with the ignore file the fixture committed.
+    let parent = tempfile::tempdir().unwrap();
+    let linked = parent.path().join("linked");
+    support::seats::run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        linked.to_str().unwrap(),
+    ]);
+    let in_linked = |args: &[&str], stdin: &str| {
+        support::start::run_in(d.path(), &linked, None, args, stdin, &[])
+    };
+    let started = in_linked(&[], "{\"source\":\"startup\"}");
+    assert_eq!(started.status.code(), Some(0), "{}", said(&started));
+    let waited = in_linked(&["wait"], "");
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    assert_eq!(
+        in_linked(&["held"], "").status.code(),
+        Some(0),
+        "the linked tree passes"
+    );
+    let main = held(d.path());
+    assert_eq!(main.status.code(), Some(2), "{}", said(&main));
+    assert!(
+        text(&main).contains("refused at the surface"),
+        "{}",
+        said(&main)
+    );
+}
+
 // Mutation: a refusal that leaves the record passing, or a start after the repair that does not run
 // part 3 again, fails the last two assertions.
 #[test]
