@@ -160,11 +160,33 @@ impl Record {
     }
 }
 
-/// The digest of a file's bytes. It is written to the record as the hex string it is, and a hex
-/// string that is not the digest of anything is not one of these by any route but a read.
+/// The digest of a file's bytes. It is written to the record as the hex string it is, and a read
+/// refuses anything that is not sixty-four lowercase hexadecimal characters, so a record holding
+/// such a value does not read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct Digest(String);
+
+/// The length of a digest as the hex string the record holds.
+const DIGEST_LEN: usize = 64;
+
+impl TryFrom<String> for Digest {
+    type Error = String;
+
+    fn try_from(text: String) -> std::result::Result<Self, Self::Error> {
+        let hex = text.len() == DIGEST_LEN
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a' ..= b'f').contains(&b));
+        if hex {
+            Ok(Self(text))
+        } else {
+            Err(format!(
+                "`{text}` is no digest: sixty-four lowercase hexadecimal characters"
+            ))
+        }
+    }
+}
 
 impl Digest {
     /// The digest of `bytes`.

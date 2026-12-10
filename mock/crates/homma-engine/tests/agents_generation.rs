@@ -459,6 +459,50 @@ fn a_file_no_record_holds_is_reported_and_left_and_with_the_record_removed_so_is
 }
 
 #[test]
+fn a_record_holding_a_digest_that_is_no_digest_does_not_read_and_the_tree_is_left_as_it_was() {
+    let d = tree();
+    render(d.path());
+    let held = fs::read_to_string(record(d.path())).unwrap();
+    let good = blake3::hash(&fs::read(agent(d.path(), "reviewing")).unwrap())
+        .to_hex()
+        .to_string();
+    assert!(held.contains(&good), "{held}");
+    for bad in ["not-a-digest", &good[.. 63], &good.to_uppercase()] {
+        fs::write(record(d.path()), held.replacen(&good, bad, 1)).unwrap();
+        let recorded = fs::read(record(d.path())).unwrap();
+        let agents = [
+            fs::read(agent(d.path(), "coordinating")).unwrap(),
+            fs::read(agent(d.path(), "reviewing")).unwrap(),
+        ];
+        let out = support::bin()
+            .arg("--config")
+            .arg(d.path().join("homma.toml"))
+            .args(["--output", "json", "agents", "render"])
+            .output()
+            .unwrap();
+        let said = text(&out);
+        // Mutation: a digest read from any string, which the record then answers as a held line
+        // or a changed file in place of refusing the record by its path and cause.
+        assert!(!out.status.success(), "{bad}: {said}");
+        assert!(
+            said.contains("generated.toml does not read"),
+            "{bad}: {said}"
+        );
+        assert!(said.contains("is no digest"), "{bad}: {said}");
+        assert_eq!(fs::read(record(d.path())).unwrap(), recorded, "{bad}");
+        assert_eq!(
+            fs::read(agent(d.path(), "coordinating")).unwrap(),
+            agents[0]
+        );
+        assert_eq!(fs::read(agent(d.path(), "reviewing")).unwrap(), agents[1]);
+    }
+    // Removed, it is begun afresh.
+    fs::remove_file(record(d.path())).unwrap();
+    render(d.path());
+    assert!(record(d.path()).is_file());
+}
+
+#[test]
 fn the_directory_is_kept_where_no_class_has_a_facet() {
     let d = tree();
     render(d.path());
