@@ -480,8 +480,9 @@ fn a_difference_below_a_named_key_is_counted_under_its_levels_and_never_printed_
     });
     let out = against(d.path(), &file, &[]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
-    // Mutation: the path cut to a key above it and printed as a difference of that key, or counted
-    // in the line of no read, which prints `1 paths that no read of keys names`.
+    // Mutations that fail it, each run: the path cut to the key above it and printed as that key's
+    // difference (failed with `shownTools extra`, where the line is `shownTools 1 paths below`), and
+    // the path counted in the line of no read (failed with `1 paths that no read of keys names`).
     assert_eq!(said(&out), "shownTools 1 paths below\n");
     assert!(!text(&out).contains("SENTINEL"), "{}", text(&out));
 }
