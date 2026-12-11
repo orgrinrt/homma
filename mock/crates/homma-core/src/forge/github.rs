@@ -44,6 +44,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::trait_def::{ReleaseHeld, query_encode};
 use super::url::api_root;
 use super::{CommitStatus, CreateRepoSpec, Forge, ForgeError, OwnerKind, RepoMetadata, Visibility};
 use crate::config::ForgeConfig;
@@ -327,6 +328,37 @@ impl Forge for GitHubClient {
             Ok(_) => Ok(()),
             Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
+    }
+
+    /// The release of `tag` is read for its id, its upload address and the
+    /// files it holds, and the bytes are posted to that address, which is the
+    /// uploads host of the forge and not the API root.
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/releases/tags/{tag}", self.repo_path(owner, name));
+        let held: ReleaseHeld = self
+            .get(&url)
+            .map_err(|e| map_ureq_error(*e, owner, name))?
+            .into_json()
+            .map_err(box_backend)?;
+        if held.holds(file) {
+            return Ok(());
+        }
+        let address = held.upload_url.as_deref().unwrap_or_default();
+        let base = address.split('{').next().unwrap_or_default();
+        let url = format!("{base}?name={}", query_encode(file));
+        let req = self
+            .apply_common_headers(self.agent.post(&url))
+            .set("Content-Type", "application/octet-stream");
+        req.send_bytes(bytes)
+            .map(|_| ())
+            .map_err(|e| map_ureq_error(e, owner, name))
     }
 }
 

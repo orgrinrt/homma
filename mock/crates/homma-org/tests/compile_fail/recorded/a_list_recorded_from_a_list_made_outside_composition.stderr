@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/compile_fail/recorded/a_list_recorded_from_a_list_made_outside_composition.rs:9:41
+  |
+9 |     let _forged = RecordedList::of_seat(list);
+  |                   --------------------- ^^^^ expected `&ComposedSeat`, found `&ComposedList`
+  |                   |
+  |                   arguments to this function are incorrect
+  |
+  = note: expected reference `&ComposedSeat`
+             found reference `&ComposedList`
+note: associated function defined here
+ --> src/surface_keys/given.rs
+  |
+  |     pub fn of_seat(seat: &ComposedSeat) -> Vec<Self> {
+  |            ^^^^^^^

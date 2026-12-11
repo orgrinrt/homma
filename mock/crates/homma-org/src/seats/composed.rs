@@ -10,13 +10,14 @@
 //! ran for. Everything generated from a seat takes one, so nothing is generated
 //! from a seat that did not pass. It serialises, for the binding record.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
 use super::compose::{Given, Items};
 use super::rows::ClassList;
-use crate::surface_keys::{ListShape, RowId, SurfaceValue};
+use super::steps::{Access, PlannedStep};
+use crate::surface_keys::{ListShape, PERMISSIONS, RowId, SurfaceValue};
 
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
 /// classes, which has no row of its own.
@@ -32,15 +33,38 @@ pub enum SeatOf {
 /// What a seat's classes add up to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComposedSeat {
-    of:         SeatOf,
-    classes:    ClassList,
-    identity:   Option<String>,
-    agent:      Option<Given<String>>,
-    dispatches: Items<String>,
+    of:              SeatOf,
+    classes:         ClassList,
+    identity:        Option<String>,
+    agent:           Option<Given<String>>,
+    dispatches:      Items<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    values:     BTreeMap<String, Given<SurfaceValue>>,
+    values:          BTreeMap<String, Given<SurfaceValue>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    lists:      Vec<ComposedList>,
+    lists:           Vec<ComposedList>,
+    // Written where empty too, as the start's fields are: a record with no calls is one an earlier
+    // build wrote.
+    calls:           Items<String>,
+    // The fields a start reads back are always written, empty or not: a record that holds none of
+    // them is one an earlier build wrote, and the read refuses it.
+    plan:            Vec<PlannedStep>,
+    reads:           Vec<String>,
+    pushes:          Vec<String>,
+    prompt_fields:   Vec<String>,
+    repository_rows: Vec<ComposedRepository>,
+}
+
+/// A repository a seat needs as the check read its row: what a clone is made from, and where it
+/// lies, so a later verb answers from the binding record and never from the rows as they then
+/// stand.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ComposedRepository {
+    /// The `repository` row's id.
+    pub id:        String,
+    /// The address git clones it from.
+    pub remote:    String,
+    /// The directory under the content repository's root its clone lies in.
+    pub directory: String,
 }
 
 /// One guarded key of a seat's composed guarded lists: how it is spelled, the
@@ -56,6 +80,16 @@ pub struct ComposedList {
     pub allowed: BTreeMap<String, Vec<String>>,
     /// The items written as denied.
     pub denied:  BTreeMap<String, Vec<String>>,
+}
+
+/// Whether a guarded key is where the host's allow lines lie: `permissions` with its two sides, or
+/// the `allow` side beneath it.
+fn allow_side(key: &[String]) -> bool {
+    match key {
+        [p] => p == PERMISSIONS,
+        [p, side] => p == PERMISSIONS && side == "allow",
+        _ => false,
+    }
 }
 
 impl ComposedSeat {
@@ -77,7 +111,65 @@ impl ComposedSeat {
             dispatches,
             values,
             lists: Vec::new(),
+            calls: Items {
+                allowed: BTreeMap::new(),
+                denied:  BTreeMap::new(),
+            },
+            plan: Vec::new(),
+            reads: Vec::new(),
+            pushes: Vec::new(),
+            prompt_fields: Vec::new(),
+            repository_rows: Vec::new(),
         }
+    }
+
+    /// The same seat with what its classes give of a start: the plan of its steps, the
+    /// repositories it reads and pushes to with their rows, and the prompt fields. Not public, as
+    /// `new`.
+    pub(crate) fn with_start(
+        mut self,
+        plan: Vec<PlannedStep>,
+        reads: Vec<String>,
+        pushes: Vec<String>,
+        prompt_fields: Vec<String>,
+        repository_rows: Vec<ComposedRepository>,
+    ) -> Self {
+        self.plan = plan;
+        self.reads = reads;
+        self.pushes = pushes;
+        self.prompt_fields = prompt_fields;
+        self.repository_rows = repository_rows;
+        self
+    }
+
+    /// The rows of the repositories the seat needs, by id, as the check read them.
+    pub fn repository_rows(&self) -> &[ComposedRepository] {
+        &self.repository_rows
+    }
+
+    /// The steps a start of this seat runs, in the plan's order: the steps that do not wait on
+    /// the prompt, then those that do.
+    pub fn plan(&self) -> &[PlannedStep] {
+        &self.plan
+    }
+
+    /// The fields a start prompt of this seat must carry, sorted.
+    pub fn prompt_fields(&self) -> &[String] {
+        &self.prompt_fields
+    }
+
+    /// The repositories the seat needs, each with how: pushed where any class pushes to it, and
+    /// read otherwise.
+    pub fn needs(&self) -> BTreeMap<String, Access> {
+        let mut needs: BTreeMap<String, Access> = self
+            .reads
+            .iter()
+            .map(|r| (r.clone(), Access::Read))
+            .collect();
+        for r in &self.pushes {
+            needs.insert(r.clone(), Access::Push);
+        }
+        needs
     }
 
     /// The same seat with its composed guarded lists. Not public, as `new`.
@@ -89,6 +181,35 @@ impl ComposedSeat {
     /// Its guarded lists, composed, one guarded key an entry, sorted by key.
     pub fn lists(&self) -> &[ComposedList] {
         &self.lists
+    }
+
+    /// The same seat with the calls its classes give. Not public, as `new`.
+    pub(crate) fn with_calls(mut self, calls: Items<String>) -> Self {
+        self.calls = calls;
+        self
+    }
+
+    /// The calls its classes give: the lines of each tool row on the allowing side, each with the
+    /// classes that gave it, and the lines of each denial on the denying side. A line both allowed
+    /// and denied is on the denying side alone.
+    pub const fn calls(&self) -> &Items<String> {
+        &self.calls
+    }
+
+    /// The lines under `permissions.allow` the seat is given: the allow lines of its guarded lists
+    /// with its allowed calls, less every denied line, sorted.
+    pub fn permission_allow(&self) -> Vec<String> {
+        let mut lines: BTreeSet<&String> = self.calls.allowed.keys().collect();
+        for list in self.lists.iter().filter(|l| allow_side(&l.key)) {
+            lines.extend(list.allowed.keys());
+        }
+        lines.retain(|l| !self.calls.denied.contains_key(*l));
+        lines.into_iter().cloned().collect()
+    }
+
+    /// The lines under `permissions.deny` the seat is given: its denied calls, sorted.
+    pub fn permission_deny(&self) -> Vec<String> {
+        self.calls.denied.keys().cloned().collect()
     }
 
     /// Whether its guarded lists spell the same lines as `other`'s: each

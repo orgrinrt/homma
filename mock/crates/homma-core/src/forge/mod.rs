@@ -23,6 +23,9 @@
 //! - [`url`] module: pure URL composers (clone, web, api). Used by the
 //!   migrate command to build URLs without instantiating a client.
 
+#[cfg(test)]
+#[path = "attach_wire_tests.rs"]
+mod attach_wire_tests;
 pub mod error;
 pub mod forgejo;
 pub mod github;

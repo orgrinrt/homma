@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "flavour": "--test seats",
+  "member": "homma-org",
+  "green": {
+    "full": "a27d26c67e347b51c9e060c108d97d1efb9088e4e2b9c789f08ce1e0cb90b107",
+    "own": {
+      "homma-api": "4f425d0caca82f37d3b69dbc0239e7811269a1203d244847c706c7677cb39d20",
+      "homma-core": "18e46bd0ef9466bd345bd582ccf71a89548fbbd10fdc254f9134cffca51fb15d",
+      "homma-org": "732281653e41e03b7b16f017e4d43cdba1c72c5ec153240c0c1ee64d148ed2dd"
+    }
+  },
+  "tests": {},
+  "bins": {
+    "homma-org::seats": "2d4df335a17a77017d68741c9f4b1ba3e1534e41b96c98d679d25c76f75902cb"
+  }
+}

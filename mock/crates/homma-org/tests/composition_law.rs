@@ -319,7 +319,17 @@ macro_rules! matrix_one {
 
 #[test]
 fn the_law_holds_for_every_family_the_source_declares() {
-    use homma_org::seats::{AgentFacet, Dispatches, GuardedLists, SurfaceValues};
+    use homma_org::seats::{
+        AgentFacet,
+        Calls,
+        Dispatches,
+        GuardedLists,
+        PromptFields,
+        Pushes,
+        Reads,
+        Steps,
+        SurfaceValues,
+    };
     homma_org::seat_families!(matrix);
 }
 
@@ -391,4 +401,22 @@ fn the_source_declares_the_surface_values_over_every_value_type_and_the_guarded_
         .find(|(n, ..)| *n == "guarded lists")
         .unwrap_or_else(|| panic!("no family of the guarded lists: {declared:?}"));
     assert!(lists.2, "the guarded lists have a denying side");
+}
+
+#[test]
+fn the_source_declares_the_four_families_of_a_start_as_sets_with_no_denying_side() {
+    let declared = homma_org::seat_families!(declared);
+    for name in ["steps", "reads", "pushes", "prompt fields"] {
+        let family = declared
+            .iter()
+            .find(|(n, ..)| *n == name)
+            .unwrap_or_else(|| panic!("no family `{name}`: {declared:?}"));
+        assert!(!family.2, "`{name}` has no denying side");
+        assert!(
+            family.1.is_empty(),
+            "`{name}` is a set and not a keyed family"
+        );
+    }
+    // The control: the family with a denying side is still one, so the check above can fail.
+    assert!(declared.iter().any(|(_, _, denies)| *denies));
 }

@@ -1,13 +1,27 @@
+[[denial]]
+id = "no_etc_write"
+reason = "The system directory is not written."
+instead = "Write under the working tree."
+lines = ["Write(/etc/**)"]
+
+[[denial]]
+id = "no_rm"
+reason = "A removal cannot be undone."
+instead = "Move the file aside."
+lines = ["Bash(rm:*)"]
+
 [[seat_class]]
 id = "building"
 description = "Builds."
 values = ["building_effort", "building_tone", "building_turns", "building_tools"]
 lists = ["base", "building"]
+denies = ["no_rm"]
 
 [[seat_class]]
 id = "reading"
 description = "Reads."
 lists = ["base"]
+denies = ["no_etc_write"]
 
 [[seat]]
 id = "builder_seat"

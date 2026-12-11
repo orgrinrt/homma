@@ -10,7 +10,8 @@ use std::cell::RefCell;
 use homma_api::{Level, Step, StepOutcome, Version};
 
 use super::*;
-use crate::forge::{CommitStatus, CreateRepoSpec, Forge, RepoMetadata};
+use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, RepoMetadata};
+use crate::release::git::GitError;
 use crate::release::sh;
 use crate::release::writes::{ByClient, ByRoute};
 
@@ -39,7 +40,12 @@ impl Runner for Fake {
 
 #[derive(Default)]
 struct Recorder {
-    releases: RefCell<Vec<(String, String)>>,
+    releases:     RefCell<Vec<(String, String)>>,
+    /// Each forge release and each attach, in the order they were asked.
+    events:       RefCell<Vec<String>>,
+    /// Each file attached: the tag, its name and its bytes.
+    attached:     RefCell<Vec<(String, String, Vec<u8>)>>,
+    attach_fails: std::cell::Cell<bool>,
 }
 
 impl Forge for Recorder {
@@ -83,6 +89,25 @@ impl Forge for Recorder {
 
     fn create_release(&self, _: &str, _: &str, tag: &str, body: &str) -> Result<(), ForgeError> {
         self.releases.borrow_mut().push((tag.into(), body.into()));
+        self.events.borrow_mut().push(format!("release {tag}"));
+        Ok(())
+    }
+
+    fn attach_asset(
+        &self,
+        _: &str,
+        _: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError> {
+        if self.attach_fails.get() {
+            return Err(ForgeError::Backend("the forge refuses the upload".into()));
+        }
+        self.events.borrow_mut().push(format!("attach {file}"));
+        self.attached
+            .borrow_mut()
+            .push((tag.into(), file.into(), bytes.to_vec()));
         Ok(())
     }
 }
@@ -212,6 +237,10 @@ fn setup<'a>(
         served: &served,
         published,
         markers: homma_api::Markers::defaults(),
+        builder: &crate::release::built_build::RealBuild,
+        // a repository declaring nothing builds nothing, so nothing is kept here
+        cache: Path::new("/nonexistent-cache"),
+        attach: false,
     }
 }
 
@@ -475,7 +504,7 @@ fn a_push_that_fails_mid_release_hands_the_tree_back_to_the_trunk_clean() {
     // the remote refuses the push of main, which is what a ruleset does
     let main_before = f.git(&["rev-parse", "main"]);
     f.git(&["config", "remote.origin.pushurl", "/nonexistent/nowhere.git"]);
-    let err = step_merge_and_tag(&s, f.root(), &plan, None).unwrap_err();
+    let err = step_merge_and_tag(&s, f.root(), &plan, None, None).unwrap_err();
     assert!(matches!(err, ReleaseError::Git(_)), "{err}");
     assert_eq!(
         git::current_branch(f.root()).unwrap().as_deref(),
@@ -880,3 +909,6 @@ mod own_lines;
 
 #[path = "run_version_lines_tests.rs"]
 mod version_lines;
+
+#[path = "run_built_tests.rs"]
+mod built;

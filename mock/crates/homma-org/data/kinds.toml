@@ -1,5 +1,5 @@
-# homma's one declaration layer of kinds, `seat`, `seat_class`, `role`, `surface_key` and
-# `surface_value`, in the form the registry takes a declaration in.
+# homma's one declaration layer of kinds, `seat`, `seat_class`, `role`, `surface_key`,
+# `surface_value`, `start_step`, `repository`, `tool` and `denial`, in the form the registry takes a declaration in.
 #
 # It lies above the registry's shipped kinds and below the content repository's own declarations,
 # and declares only the kinds and fields homma's code reads.
@@ -27,6 +27,36 @@ description = "The surface values the class gives."
 name = "lists"
 type = "string[]"
 description = "Names of guarded lists under `[surface] lists` the class gives."
+
+[[registry.namespace.field]]
+name = "steps"
+type = "start_step[]"
+description = "The steps a start runs for a seat holding this class."
+
+[[registry.namespace.field]]
+name = "reads"
+type = "repository[]"
+description = "The repositories a session of such a seat reads."
+
+[[registry.namespace.field]]
+name = "pushes"
+type = "repository[]"
+description = "The repositories it pushes to, each of which it reads as well."
+
+[[registry.namespace.field]]
+name = "prompt_fields"
+type = "string[]"
+description = "The fields a start prompt of such a seat must carry."
+
+[[registry.namespace.field]]
+name = "tools"
+type = "tool[]"
+description = "The verbs a seat holding this class offers, each a tool row."
+
+[[registry.namespace.field]]
+name = "denies"
+type = "denial[]"
+description = "The denials a seat holding this class gives, each a denial row."
 
 [[registry.namespace.field]]
 name = "description"
@@ -76,6 +106,61 @@ description = "The seat every session of the role runs on."
 name = "classes"
 type = "seat_class[]"
 description = "The classes the role forms its sessions' seat from."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true
+
+[[registry.namespace]]
+key = "start_step"
+description = "A program a start runs for a seat whose classes give it."
+
+[[registry.namespace.field]]
+name = "run"
+type = "string[]"
+required = true
+description = "The program and its arguments, never a line handed to a shell."
+
+[[registry.namespace.field]]
+name = "after"
+type = "start_step[]"
+description = "The steps that must have passed before it."
+
+[[registry.namespace.field]]
+name = "when"
+type = "string[]"
+description = "The sources of a start it runs at; absent, every start that binds."
+
+[[registry.namespace.field]]
+name = "repositories"
+type = "repository[]"
+description = "The repositories it needs cloned before it runs."
+
+[[registry.namespace.field]]
+name = "prompt"
+type = "boolean"
+description = "It waits for the session's first accepted prompt."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true
+
+[[registry.namespace]]
+key = "repository"
+description = "A repository a seat needs a clone of, and where it lies."
+
+[[registry.namespace.field]]
+name = "remote"
+type = "string"
+required = true
+description = "The address git clones it from."
+
+[[registry.namespace.field]]
+name = "directory"
+type = "string"
+description = "The directory under the content repository's root its clone lies in, one plain name."
 
 [[registry.namespace.field]]
 name = "description"
@@ -211,3 +296,67 @@ description = "The one field each item is wrapped in, where the host takes a lis
 name = "absent"
 type = "boolean"
 description = "The key is taken out of every place the generator writes."
+
+# The kinds `tool` and `denial` join the layer in a step of their own, after the kinds above.
+
+[[registry.namespace]]
+key = "tool"
+description = "One verb of homma: the words after `homma` that run it, and what it stands in for."
+
+[[registry.namespace.field]]
+name = "verb"
+type = "string[]"
+required = true
+description = "The words after `homma` that run it, as `search` or `surface check`."
+
+[[registry.namespace.field]]
+name = "reach"
+type = "string"
+required = true
+description = "`host`, a built-in command of homma, or `workspace`, a tool of the content repository."
+
+[[registry.namespace.field]]
+name = "stands_for"
+type = "string[]"
+description = "The host's tools or the programs the verb stands in for."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true
+
+[[registry.namespace]]
+key = "denial"
+description = "One deny line with why it is there."
+
+[[registry.namespace.field]]
+name = "tool"
+type = "string"
+description = "A host tool denied whole, by the name the host gives it."
+
+[[registry.namespace.field]]
+name = "words"
+type = "string[]"
+description = "The leading words of a shell command."
+
+[[registry.namespace.field]]
+name = "options"
+type = "string[]"
+description = "Option words any one of which, after the leading words, makes the call denied."
+
+[[registry.namespace.field]]
+name = "lines"
+type = "string[]"
+description = "Deny lines as the host reads them, kept exactly as written."
+
+[[registry.namespace.field]]
+name = "reason"
+type = "string"
+required = true
+description = "Why the call is denied."
+
+[[registry.namespace.field]]
+name = "instead"
+type = "string"
+required = true
+description = "The form that is allowed in its place."

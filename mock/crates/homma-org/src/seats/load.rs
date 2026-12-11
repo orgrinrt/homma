@@ -12,9 +12,21 @@ use mockspace_registry::{Closed, Registry, Scalar, Unresolved, Value, load_regis
 use super::check::Refusal;
 use super::content::Content;
 use super::fields::is_homma_kind;
-use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
+use super::rows::{
+    ClassList,
+    ClassRow,
+    DenialRow,
+    Reach,
+    RepositoryRow,
+    RoleRow,
+    RoleTarget,
+    Rows,
+    SeatRow,
+    StepRow,
+    ToolRow,
+};
 use crate::surface_keys::read::{self, Fields};
-use crate::surface_keys::{GuardedList, ListShape, RowId, RowPlace};
+use crate::surface_keys::{GuardedList, ListShape, PERMISSIONS, RowId, RowPlace};
 
 /// Every row of homma's kinds in the content repository.
 ///
@@ -69,9 +81,69 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     dispatches: list(&row, "dispatches").unwrap_or_default(),
                     values: list(&row, "values").unwrap_or_default(),
                     lists: list(&row, "lists").unwrap_or_default(),
+                    steps: list(&row, "steps").unwrap_or_default(),
+                    reads: list(&row, "reads").unwrap_or_default(),
+                    pushes: list(&row, "pushes").unwrap_or_default(),
+                    prompt_fields: list(&row, "prompt_fields").unwrap_or_default(),
+                    tools: list(&row, "tools").unwrap_or_default(),
+                    denies: list(&row, "denies").unwrap_or_default(),
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
+            },
+            "start_step" => {
+                let run = list(&row, "run").unwrap_or_default();
+                if run.is_empty() {
+                    refused.push(Refusal::new(format!(
+                        "the start_step `{id}` in {file} has an empty `run`, and a step is a \
+                         program"
+                    )));
+                    continue;
+                }
+                rows.steps.insert(id.clone(), StepRow {
+                    id,
+                    run,
+                    after: list(&row, "after").unwrap_or_default(),
+                    when: list(&row, "when").unwrap_or_default(),
+                    repositories: list(&row, "repositories").unwrap_or_default(),
+                    prompt: flag(&row, "prompt"),
+                    description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "repository" => {
+                let remote = text(&row, "remote").unwrap_or_default();
+                let directory =
+                    text(&row, "directory").unwrap_or_else(|| default_directory(&remote));
+                rows.repositories.insert(id.clone(), RepositoryRow {
+                    id,
+                    remote,
+                    directory,
+                    description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "tool" => {
+                let Some(reach) = text(&row, "reach").as_deref().and_then(Reach::read) else {
+                    refused.push(Refusal::new(format!(
+                        "the tool `{id}` in {file} has a `reach` that is neither `host` nor \
+                         `workspace`"
+                    )));
+                    continue;
+                };
+                rows.tools.insert(id.clone(), ToolRow {
+                    id,
+                    verb: list(&row, "verb").unwrap_or_default(),
+                    reach,
+                    stands_for: list(&row, "stands_for").unwrap_or_default(),
+                    description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "denial" => {
+                let line = row.place().line();
+                rows.denials
+                    .insert(id.clone(), denial_row(&row, id, file, line));
             },
             "role" => {
                 let target = match target(&id, text(&row, "seat"), list(&row, "classes")) {
@@ -118,6 +190,8 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
         Ok(read) => rows.lists = read,
         Err(r) => refused.extend(r),
     }
+    rows.sources = content.source_words().map(<[String]>::to_vec);
+    rows.shell_tool = content.shell_tool_name().map(str::to_string);
     if refused.is_empty() { Ok(rows) } else { Err(refused) }
 }
 
@@ -138,6 +212,16 @@ fn lists(content: &Content, rows: &Rows) -> Result<BTreeMap<String, GuardedList>
             },
         };
         match GuardedList::read(file, &text, content.guard()) {
+            Ok(l)
+                if l.deny()
+                    .iter()
+                    .any(|i| i.key.first().map(String::as_str) == Some(PERMISSIONS)) =>
+            {
+                refused.push(Refusal::new(format!(
+                    "the guarded list `{name}` at {file} has a deny side under `{PERMISSIONS}`, and \
+                     a deny line is a denial row, so the list holds the allow side alone"
+                )));
+            },
             Ok(l) => {
                 read.insert(name.clone(), l);
             },
@@ -263,6 +347,47 @@ pub(crate) fn text<R: Fields + ?Sized>(row: &R, field: &str) -> Option<String> {
     row.field(field)
         .and_then(Value::<Unresolved>::as_str)
         .map(str::to_string)
+}
+
+/// A field holding a flag; false where the row has none.
+fn flag<R: Fields + ?Sized>(row: &R, field: &str) -> bool {
+    row.field(field)
+        .and_then(Value::<Unresolved>::as_bool)
+        .unwrap_or(false)
+}
+
+/// The directory a repository lies in where its row writes none: the last
+/// segment of the remote, a trailing separator and a `.git` taken off.
+fn default_directory(remote: &str) -> String {
+    let trimmed = remote.trim_end_matches('/');
+    let trimmed = trimmed.strip_suffix(".git").unwrap_or(trimmed);
+    let trimmed = trimmed.trim_end_matches('/');
+    trimmed
+        .rsplit(['/', ':'])
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// The `denial` row `id` of `file` at `line` from its fields, as a row of the registry is read and
+/// as one in its row form is read back.
+pub(crate) fn denial_row<R: Fields + ?Sized>(
+    row: &R,
+    id: String,
+    file: String,
+    line: u32,
+) -> DenialRow {
+    DenialRow {
+        id,
+        tool: text(row, "tool"),
+        words: list(row, "words"),
+        options: list(row, "options").unwrap_or_default(),
+        lines: list(row, "lines"),
+        reason: text(row, "reason").unwrap_or_default(),
+        instead: text(row, "instead").unwrap_or_default(),
+        file,
+        line,
+    }
 }
 
 /// A field holding a list of texts or row keys, `None` where the row has none.

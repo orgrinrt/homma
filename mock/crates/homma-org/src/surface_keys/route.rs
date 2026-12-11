@@ -17,7 +17,7 @@ use super::guard::Answered;
 use super::{KeyLevels, ListKey, Registered};
 
 mod sealed {
-    /// Closes the routes to this crate's four.
+    /// Closes the routes to this crate's five.
     pub trait Sealed {}
 }
 
@@ -37,6 +37,12 @@ pub enum Row {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum List {}
 
+/// The route of a permission line's side: `permissions.allow` or
+/// `permissions.deny`, whose lines a seat is given by the calls of its classes
+/// and by its guarded lists' allow lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Permission {}
+
 /// The route of a registration a hook row of the user place gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UserHook {}
@@ -48,6 +54,7 @@ pub enum Wrapper {}
 
 impl sealed::Sealed for Row {}
 impl sealed::Sealed for List {}
+impl sealed::Sealed for Permission {}
 impl sealed::Sealed for UserHook {}
 impl sealed::Sealed for Wrapper {}
 
@@ -59,8 +66,31 @@ impl Route for List {
     type Key = ListKey;
 }
 
+impl Route for Permission {
+    type Key = Side;
+}
+
 impl Route for UserHook {
     type Key = Registered;
+}
+
+/// Which side of the host's permission lines a key is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Side {
+    /// `permissions.allow`.
+    Allow,
+    /// `permissions.deny`.
+    Deny,
+}
+
+impl Side {
+    /// The level of the settings file beneath `permissions` that names the side.
+    pub const fn level(self) -> &'static str {
+        match self {
+            Self::Allow => "allow",
+            Self::Deny => "deny",
+        }
+    }
 }
 
 impl Route for Wrapper {
@@ -101,6 +131,18 @@ impl Writable<List> {
     /// The key's path in the user settings.
     pub const fn path(&self) -> &ListKey {
         &self.key
+    }
+}
+
+impl Writable<Permission> {
+    /// The side of the permission lines the key is.
+    pub const fn side(&self) -> Side {
+        self.key
+    }
+
+    /// The key's path in the user settings: `permissions` and the side.
+    pub fn path(&self) -> Vec<String> {
+        vec![super::PERMISSIONS.to_string(), self.key.level().to_string()]
     }
 }
 

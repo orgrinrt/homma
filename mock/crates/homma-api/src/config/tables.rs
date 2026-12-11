@@ -114,6 +114,17 @@ pub struct WhatConfig {
     pub synonyms: Vec<Vec<String>>,
 }
 
+/// What a release may do on the workspace's behalf, the `[release]` table.
+///
+/// A new top-level table: a manifest takes it once no engine in use refuses it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReleaseConfig {
+    /// Whether a release attaches the files it builds to the forge release.
+    /// Uploading is a write a workspace may not allow, so it is off unless declared.
+    pub attach: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -134,5 +145,19 @@ mod tests {
         assert_eq!(w.synonyms, [vec!["a", "b"], vec!["c"]]);
         assert!(WhatConfig::default().synonyms.is_empty());
         assert!(toml::from_str::<WhatConfig>("synonym = [[\"a\"]]\n").is_err());
+    }
+
+    /// Failing control: a default of `true`, or a table that reads an unknown key, fails here.
+    #[test]
+    fn the_release_table_attaches_nothing_unless_declared_and_refuses_an_unknown_key() {
+        assert!(!ReleaseConfig::default().attach);
+        assert!(!toml::from_str::<ReleaseConfig>("").unwrap().attach);
+        assert!(
+            toml::from_str::<ReleaseConfig>("attach = true\n")
+                .unwrap()
+                .attach
+        );
+        assert!(toml::from_str::<ReleaseConfig>("attach = \"yes\"\n").is_err());
+        assert!(toml::from_str::<ReleaseConfig>("attaches = true\n").is_err());
     }
 }

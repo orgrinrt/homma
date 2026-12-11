@@ -25,6 +25,7 @@ fn staged_first() -> tempfile::TempDir {
         "[surface]\n",
         &format!("[surface]\nblessing = \"{BLESSING}\"\n"),
     );
+    put(d.path(), ".gitignore", support::seats::IGNORED);
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);
     d

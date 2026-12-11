@@ -156,6 +156,17 @@ impl Forge for MockForge {
             })
         }
     }
+
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        _t: &str,
+        _f: &str,
+        _b: &[u8],
+    ) -> Result<(), ForgeError> {
+        self.create_release(owner, name, "", "")
+    }
 }
 
 fn sample_source() -> RepoMetadata {

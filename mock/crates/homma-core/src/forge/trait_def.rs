@@ -109,6 +109,57 @@ pub trait Forge {
         tag: &str,
         body: &str,
     ) -> Result<(), ForgeError>;
+
+    /// Put `bytes` on the release of `tag` as the file `file`. A release that
+    /// already holds a file of that name has it made already, and nothing is
+    /// sent; a release that is not there, or an upload the forge refuses, is
+    /// an error.
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError>;
+}
+
+/// `text` made safe to put in a query string: every byte but an unreserved
+/// one is written as `%` and its two hex digits.
+pub(crate) fn query_encode(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// The part of a release's answer that an attach reads: its id, the address
+/// an upload is made to where the forge names one, and the files it holds.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub(crate) struct ReleaseHeld {
+    pub id:         u64,
+    #[serde(default)]
+    pub upload_url: Option<String>,
+    #[serde(default)]
+    pub assets:     Vec<AssetHeld>,
+}
+
+/// A file a release holds.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub(crate) struct AssetHeld {
+    pub name: String,
+}
+
+impl ReleaseHeld {
+    /// Whether the release already holds a file of this name.
+    pub(crate) fn holds(&self, file: &str) -> bool {
+        self.assets.iter().any(|a| a.name == file)
+    }
 }
 
 /// The body both forges take for a release.

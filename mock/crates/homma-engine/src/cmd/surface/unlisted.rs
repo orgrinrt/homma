@@ -49,16 +49,26 @@ pub fn unlisted(
     let file = root
         .contain(&ws.join(list))
         .with_context(|| format!("the list {} lies outside the workspace", list.display()))?;
-    let listed = VendorList::read(&file).map_err(anyhow::Error::msg)?;
+    let listed = match VendorList::read(&file) {
+        Ok(listed) => listed,
+        Err(unread) if unread.lacks_version() => {
+            out.refusal(unread.line());
+            return Ok(Outcome::Exit(1));
+        },
+        Err(unread) => return Err(anyhow::Error::msg(unread.line().to_string())),
+    };
+    let Some(taken_at) = version(listed.host_version()) else {
+        out.refusal(&format!(
+            "{file} names no host version that is a number at each of its dots on its first line"
+        ));
+        return Ok(Outcome::Exit(1));
+    };
     let guarded = guard(cfg);
-    let taken = version(guarded.host_version()).unwrap_or_default();
-    if host.is_some_and(|h| h > taken) {
-        out.line(
-            Shown::line()
-                .said(Said::HOST_IS_NEWER)
-                .said(Said::TAKEN_AT_HOST_VERSION)
-                .said(Said::host_version()),
-        );
+    if let Some(line) = host.as_deref().and_then(|h| newer(cfg, h)) {
+        out.line(line);
+    }
+    if host.as_deref().is_some_and(|h| h > taken_at.as_slice()) {
+        out.line(Shown::line().said(Said::HOST_IS_NEWER_THAN_THE_LIST_FILE));
     }
     let joined = |levels: &[String]| levels.join(".");
     for key in listed.keys() {
@@ -81,6 +91,28 @@ pub fn unlisted(
         out.line(Shown::line().levels(row.key()).said(Said::NOT_IN_THE_LIST));
     }
     Ok(Outcome::Ok)
+}
+
+/// The line saying `host` is newer than the version homma's guarded list was taken at, where it
+/// is.
+fn newer(cfg: &Config, host: &[u64]) -> Option<Shown> {
+    let taken = version(guard(cfg).host_version()).unwrap_or_default();
+    (host > taken.as_slice()).then(|| {
+        Shown::line()
+            .said(Said::HOST_IS_NEWER)
+            .said(Said::TAKEN_AT_HOST_VERSION)
+            .said(Said::host_version())
+    })
+}
+
+/// What a start hands the check of the vendor's keys of the host's version `host`: the line saying
+/// the host is newer than the guarded list where it is, or the one line a version with a part
+/// that is no number is refused with, which does not print it.
+pub(crate) fn note_host(cfg: &Config, host: &str) -> Option<Shown> {
+    match version(host) {
+        Some(v) => newer(cfg, &v),
+        None => Some(Shown::line().said(Said::HOST_VERSION_IS_NO_VERSION)),
+    }
 }
 
 /// The version `v` as its numbers at its dots, compared number by number, with

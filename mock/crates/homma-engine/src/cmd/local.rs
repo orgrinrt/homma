@@ -444,6 +444,7 @@ pub fn set(dir: &Path, key: &str, value: &str) -> Result<()> {
 }
 
 fn set_waiting(dir: &Path, key: &str, value: &str, wait: std::time::Duration) -> Result<()> {
+    crate::cmd::ignored::require(dir, &[LOCAL_FILE])?;
     let _lock = Lock::take(dir.join(format!("{LOCAL_FILE}.lock")), wait, WRITER)?;
     let (path, text) = homma_core::resolve::written(dir)?.with_context(|| {
         format!(

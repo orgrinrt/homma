@@ -83,6 +83,11 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub what: Option<toml::Value>,
 
+    /// What a release may do for the workspace, whether it attaches the files it
+    /// builds. Read as `homma_api::ReleaseConfig` by the release alone; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release: Option<toml::Value>,
+
     /// Places homma may not write, beyond the ones it derives.
     ///
     /// Read here as well as by `homma_api::Workspace`, which parses the same
@@ -99,6 +104,11 @@ pub struct Config {
     /// `[session]`: how a session is told apart, and the role a start binds.
     #[serde(default)]
     pub session: homma_api::SessionConfig,
+
+    /// `[start]`: the words of the host's events and the programs and limits a
+    /// session's start runs with.
+    #[serde(default)]
+    pub start: homma_api::StartConfig,
 
     /// `[surface]`: the entries a workspace adds to the guarded list, the
     /// guarded lists by name, and the words of the blessing.

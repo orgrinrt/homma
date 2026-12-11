@@ -12,12 +12,13 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, anyhow};
 use homma_api::{GateRun, Target};
 use homma_core::forge::token;
+use homma_core::release::built_build::RealBuild;
 use homma_core::release::gate::{Real, Runner};
 use homma_core::release::plan::Aim;
 use homma_core::release::registry::Registry;
 use homma_core::release::run::Setup;
 use homma_core::release::writes::{ByClient, ByRoute, ReleaseForge};
-use homma_core::release::{badges, check, plan, publish, run};
+use homma_core::release::{badges, built, check, plan, publish, run};
 use homma_core::{Config, Forge, ForgeKind, RepoConfig};
 use homma_store::Store;
 use serde::Serialize;
@@ -27,6 +28,7 @@ use crate::cmd::util::{branches_for, resolve_repo};
 use crate::cmd::{Outcome, config_path, load_config, load_config_whole};
 use crate::output::{HumanRender, emit};
 
+mod attach;
 mod auth;
 mod commands;
 mod estate;
@@ -216,6 +218,7 @@ pub fn run(cli: &Cli, op: &ReleaseOp) -> Result<Outcome> {
             repo,
             target,
             dry_run,
+            no_attach,
         } => {
             run_cmd(
                 cli,
@@ -223,6 +226,7 @@ pub fn run(cli: &Cli, op: &ReleaseOp) -> Result<Outcome> {
                 repo.as_deref(),
                 aimed(repo.as_deref(), target)?,
                 *dry_run,
+                *no_attach,
             )
         },
         ReleaseOp::Badges {
@@ -328,6 +332,7 @@ fn run_cmd(
     repo: Option<&str>,
     aim: Aim,
     dry_run: bool,
+    no_attach: bool,
 ) -> Result<Outcome> {
     // a version named outright is one repo's next version, never every repo's
     if repo.is_none() && matches!(aim, Aim::Repo(Target::Version(_))) {
@@ -337,6 +342,7 @@ fn run_cmd(
         ));
     }
     let store = store(cli);
+    let declared = attach::declared(cfg.release.as_ref())?;
     let token = token_source(cfg);
     let forge_route = forge_route_of(&config_path(cli))?;
     let history_scan = history_scan_of(&config_path(cli))?;
@@ -404,6 +410,16 @@ fn run_cmd(
         let (client, owner, kind) = forge_for(cfg, r)?;
         let published = published_for(cfg, root)?;
         let date = clock::today();
+        // where a built file is kept; a repository declaring none needs none
+        let cache = match crate::cmd::tools::cache::root() {
+            Ok(cache) => cache,
+            Err(why) if built::declared(root).is_ok_and(|d| !d.is_empty()) => {
+                return Err(anyhow!(
+                    "a built file is kept in homma's cache directory: {why}"
+                ));
+            },
+            Err(_) => PathBuf::new(),
+        };
         let forge = release_forge(kind, forge_route.as_deref(), &Real, ByClient {
             forge: client.as_ref(),
             owner: &owner,
@@ -422,6 +438,9 @@ fn run_cmd(
             served: &publish::registry_serves,
             published: &published,
             markers: &cfg.markers,
+            builder: &RealBuild,
+            cache: &cache,
+            attach: attach::attaches(declared, no_attach),
         };
         match run::release(
             &setup,
@@ -445,6 +464,7 @@ fn run_cmd(
                         .join(", "),
                     &done.tag_sha[.. 7]
                 ));
+                lines.extend(attach::lines(&done, declared, no_attach));
             },
             Ok(Err(p)) => lines.push(format!("{name}: {}\n{p}", branches_line(cfg, root))),
             Err(e) => {

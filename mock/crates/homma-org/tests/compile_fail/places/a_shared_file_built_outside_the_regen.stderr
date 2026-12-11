@@ -1,0 +1,11 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/compile_fail/places/a_shared_file_built_outside_the_regen.rs:9:20
+  |
+9 |     let _by_hand = SharedFile(());
+  |                    ^^^^^^^^^^
+  |
+note: constructor is not visible here due to private fields
+ --> src/surface_keys/registrations.rs
+  |
+  | pub struct SharedFile(());
+  |                       ^^ private field

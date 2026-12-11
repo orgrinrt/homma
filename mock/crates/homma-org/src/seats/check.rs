@@ -20,14 +20,26 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use homma_api::Workspace;
-use homma_api::composition::Answer;
+use homma_api::composition::{Answer, Union};
 
 use super::clash::{Clash, role_at, seat_line};
-use super::compose::{compose_keyed, compose_union};
-use super::composed::{ComposedList, ComposedSeat, SeatOf};
-use super::families::{AgentFacet, Dispatches, GuardedLists, MainThread, SurfaceValues};
+use super::compose::{Items, compose_keyed, compose_union};
+use super::composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
+use super::families::{
+    AgentFacet,
+    Calls,
+    Dispatches,
+    GuardedLists,
+    MainThread,
+    PromptFields,
+    Pushes,
+    Reads,
+    Steps,
+    SurfaceValues,
+};
 use super::named::{self, Named};
 use super::rows::{ClassList, ClassRow, RoleRow, RoleTarget, Rows, SeatRow};
+use super::steps;
 use crate::catalogue::{is_agent, resolve};
 use crate::surface_keys::{ListItem, ListShape, Mark, Said, Shown, SurfaceValue};
 
@@ -77,6 +89,8 @@ pub fn check(
 ) -> Result<Vec<ComposedSeat>, Vec<Refusal>> {
     let wanted = |id: &str| only.is_empty() || only.iter().any(|o| o == id);
     let mut refused = classes(rows);
+    refused.extend(steps::rows_refusals(rows));
+    refused.extend(super::calls::rows_refusals(rows));
     for name in only {
         if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
             let line = Shown::line().said(Said::NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN);
@@ -122,6 +136,11 @@ pub fn check(
                 continue;
             },
         };
+        refused.extend(start_lines(
+            rows,
+            &format!("the seat `{}`", seat.id),
+            &seat.classes,
+        ));
         match one_seat(rows, seat, identity) {
             Ok(s) => seats.push(s),
             Err(mut r) => refused.append(&mut r),
@@ -132,6 +151,13 @@ pub fn check(
         .values()
         .filter(|r| wanted(&r.id) && !RESERVED.contains(&r.id.as_str()))
     {
+        if let RoleTarget::Classes(c) = &role.target {
+            refused.extend(start_lines(
+                rows,
+                &format!("the seat the role `{}` forms", role.id),
+                c,
+            ));
+        }
         match one_role(rows, role) {
             Ok(Some(s)) => seats.push(s),
             Ok(None) => {},
@@ -171,6 +197,21 @@ fn classes(rows: &Rows) -> Vec<Refusal> {
         ));
     }
     refused
+}
+
+/// One line a class whose agent facet names a template that is not among `held`, the names of the
+/// templates the agent corpus holds. The template is no row's id, so a line names the class alone.
+///
+/// The corpus is read by the caller, where `homma agents` reads it, so the check holds no path.
+pub fn unauthored(rows: &Rows, held: &[&str]) -> Vec<Refusal> {
+    rows.classes
+        .values()
+        .filter(|class| class.agent.as_deref().is_some_and(|t| !held.contains(&t)))
+        .map(|class| {
+            let line = named::the(Shown::line(), rows, Named::Class, &class.id);
+            Refusal::shown(&line.said(Said::NAMES_A_TEMPLATE_THAT_IS_NOT_AUTHORED))
+        })
+        .collect()
 }
 
 /// The handle of the entry a seat's identity answers to, through `resolve`:
@@ -308,6 +349,27 @@ fn compose(
         .iter()
         .map(|c| (c.id.as_str(), c.dispatches.as_slice(), &[][..]))
         .collect();
+    let steps = given_of::<Steps>(&held, |c| &c.steps);
+    let fields = given_of::<PromptFields>(&held, |c| &c.prompt_fields);
+    let plan = steps::plan(rows, &steps, !fields.is_empty());
+    let reads = given_of::<Reads>(&held, |c| &c.reads);
+    let pushes = given_of::<Pushes>(&held, |c| &c.pushes);
+    // The rows of every repository the seat needs; a reference no row answers is refused by the
+    // check of the references, so none is missing here.
+    let repository_rows: Vec<ComposedRepository> = reads
+        .keys()
+        .chain(pushes.keys())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .filter_map(|id| rows.repositories.get(id))
+        .map(|r| {
+            ComposedRepository {
+                id:        r.id.clone(),
+                remote:    r.remote.clone(),
+                directory: r.directory.clone(),
+            }
+        })
+        .collect();
     Ok(ComposedSeat::new(
         of,
         classes.clone(),
@@ -316,7 +378,45 @@ fn compose(
         compose_union::<Dispatches>(&dispatches),
         values,
     )
-    .with_lists(lists(rows, &held)))
+    .with_lists(lists(rows, &held))
+    .with_calls(calls(rows, &held))
+    .with_start(
+        plan,
+        reads.into_keys().collect(),
+        pushes.into_keys().collect(),
+        fields.into_keys().collect(),
+        repository_rows,
+    ))
+}
+
+/// What the classes `held` give in a set family of text items with no denying side, each item
+/// with the classes that gave it, `pick` taking the gift of a class.
+fn given_of<F: Union<Item = String>>(
+    held: &[&ClassRow],
+    pick: impl Fn(&ClassRow) -> &[String],
+) -> BTreeMap<String, Vec<String>> {
+    let gifts: Vec<(&str, &[String], &[String])> = held
+        .iter()
+        .map(|c| (c.id.as_str(), pick(c), &[][..]))
+        .collect();
+    compose_union::<F>(&gifts).allowed
+}
+
+/// The refusals of a start's rows a seat holding `classes` is given, `who` naming the seat.
+fn start_lines(rows: &Rows, who: &str, classes: &ClassList) -> Vec<Refusal> {
+    let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
+    steps::seat_refusals(rows, who, &held)
+}
+
+/// The calls the classes `held` give, composed by the law of a set with a denying side: the lines
+/// of each tool row allowed, the lines of each denial denied.
+fn calls(rows: &Rows, held: &[&ClassRow]) -> Items<String> {
+    let gifts = super::calls::gifts(rows, held);
+    let gifts: Vec<(&str, &[String], &[String])> = gifts
+        .iter()
+        .map(|(c, a, d)| (c.as_str(), a.as_slice(), d.as_slice()))
+        .collect();
+    compose_union::<Calls>(&gifts)
 }
 
 /// The guarded lists the classes `held` give, composed by the law of a set

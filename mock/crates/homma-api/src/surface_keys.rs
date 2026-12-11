@@ -8,8 +8,8 @@
 //!
 //! The generator reaches the user settings and the project's local settings;
 //! a person writes the cloud environment's script, its dialog and the
-//! account. The writer takes only a [`Reachable`] place, so it is never handed
-//! a person's.
+//! account. The writer takes only a place of its own type, one that names a
+//! [`Reachable`] place, so it is never handed a person's.
 
 /// A place the generator reaches and writes.
 #[derive(
@@ -163,16 +163,18 @@ pub enum Miss {
     Report,
 }
 
-/// The shared `.claude/settings.json` a clone tracks, written by hand. It is no
-/// place of a surface key: the writer takes it only for the regen's sweep,
-/// which takes homma's registrations out of it and sets nothing there.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SharedSettings;
-
 /// The one writer of a settings file. It takes a place the generator reaches
-/// and the set the call owns there, or the shared settings file and what its
-/// sweep takes away, and nothing else of homma's writes one.
+/// and the set the call owns there, or the shared settings file a clone tracks
+/// and what its sweep takes away, and nothing else of homma's writes one. The
+/// place and the shared file are types of the implementor, so a crate that
+/// builds them alone decides who can hand the writer one.
 pub trait PlaceWriter {
+    /// A place the generator reaches.
+    type Place;
+    /// The shared `.claude/settings.json` a clone tracks, written by hand. It
+    /// is no place of a surface key: the writer takes it only for the sweep,
+    /// which takes homma's registrations out of it and sets nothing there.
+    type Shared;
     /// What the call owns at the place.
     type Set;
     /// What a sweep of the shared settings file takes away.
@@ -182,9 +184,9 @@ pub trait PlaceWriter {
 
     /// Write `set` at `place`, leaving every key the call does not own as it
     /// was.
-    fn write(&self, place: Reachable, set: Self::Set) -> Result<(), Self::Error>;
+    fn write(&self, place: Self::Place, set: Self::Set) -> Result<(), Self::Error>;
 
     /// Sweep the shared settings file of what `sweep` takes away, setting
     /// nothing there and leaving every other key as it was.
-    fn sweep(&self, file: SharedSettings, sweep: Self::Sweep) -> Result<(), Self::Error>;
+    fn sweep(&self, file: Self::Shared, sweep: Self::Sweep) -> Result<(), Self::Error>;
 }

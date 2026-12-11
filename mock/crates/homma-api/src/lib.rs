@@ -67,8 +67,9 @@ pub use config::identity::{Identity, Role, Staffing};
 pub use config::paths::Paths;
 pub use config::presets::Preset;
 pub use config::session::SessionConfig;
+pub use config::start::StartConfig;
 pub use config::surface::{AddedEntry, SurfaceConfig};
-pub use config::tables::{AskConfig, SearchConfig, SummaryConfig, WhatConfig};
+pub use config::tables::{AskConfig, ReleaseConfig, SearchConfig, SummaryConfig, WhatConfig};
 pub use config::unreadable::{UNREADABLE, Unreadable};
 pub use contained::{ContainedPath, Escapes, Root};
 pub use denied::{Denied, Forbidden, NoHome, Standing};
@@ -106,5 +107,5 @@ pub use release::{
 pub use rule::{MetaError, Parsed, RuleKind, RuleMeta};
 pub use session::{NotARoleName, Place, RoleName, Session};
 pub use skill::{SkillError, SkillMeta};
-pub use surface_keys::{ByHand, Form, KeyPlace, Miss, PlaceWriter, Reachable, SharedSettings};
+pub use surface_keys::{ByHand, Form, KeyPlace, Miss, PlaceWriter, Reachable};
 pub use workspace_name::{NotAWorkspaceName, WorkspaceName};

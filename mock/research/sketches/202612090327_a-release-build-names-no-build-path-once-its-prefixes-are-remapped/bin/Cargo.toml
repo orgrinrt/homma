@@ -1,0 +1,15 @@
+[package]
+name = "sketch-a-release-build-names-no-build-path"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it, and its
+# workspace root is this directory, so the dependency beside it is outside it.
+[workspace]
+
+# A dependency outside the workspace root, standing in for one the build takes
+# from a registry or a git checkout: cargo names such a package's sources by
+# their absolute path, where it names the root's own by a relative one.
+[dependencies]
+sketch-dep = { path = "../dep" }

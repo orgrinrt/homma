@@ -183,41 +183,74 @@ const HAND_EDITED: &str = "\n[[composed.lists]]\nkey = [\"fixtureNote\"]\nshape 
                            [\"building\"]\n\n[composed.lists.denied]\n";
 
 #[test]
-fn a_binding_record_holding_no_key_rows_field_is_refused_and_a_new_start_writes_it_again() {
+fn a_binding_record_holding_no_key_rows_or_denial_rows_field_is_refused_and_a_new_start_writes_it_again()
+ {
+    // Fails if the record's read takes a missing field of the rows as none.
+    for field in ["keys", "denials"] {
+        let d = present();
+        written(d.path());
+        let places = [
+            config(d.path()).join("settings.json"),
+            d.path().join(".claude/settings.local.json"),
+            config(d.path()).join("homma/written.toml"),
+        ];
+        let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        // A record of a build that wrote no such rows into it.
+        let record = support::seats::record_path(d.path());
+        let mut held: toml::Table =
+            toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+        assert!(
+            held.remove(field).is_some(),
+            "the start recorded its {field}"
+        );
+        std::fs::write(&record, toml::to_string(&held).unwrap()).unwrap();
+        let out = over(d.path(), &["write"]);
+        assert!(!out.status.success(), "{field}: {}", text(&out));
+        assert!(
+            text(&out).contains("binding record"),
+            "{field}: the refusal names the record: {}",
+            text(&out)
+        );
+        let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        assert_eq!(after, before, "{field}: nothing is written");
+        let out = seat(d.path(), None, &["bind"]);
+        assert!(out.status.success(), "{field}: {}", text(&out));
+        written(d.path());
+        assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
+    }
+}
+
+// Fails if the read of the record's denials takes a field a denial row does not hold.
+#[test]
+fn a_binding_record_holding_a_denial_of_a_form_a_row_does_not_take_is_refused_naming_the_denial() {
     let d = present();
     written(d.path());
-    let places = [
-        config(d.path()).join("settings.json"),
-        d.path().join(".claude/settings.local.json"),
-        config(d.path()).join("homma/written.toml"),
-    ];
-    let before: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
-    // A record of a build that wrote no key rows into it.
     let record = support::seats::record_path(d.path());
     let mut held: toml::Table = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    assert!(
-        held.remove("keys").is_some(),
-        "the start recorded its key rows"
-    );
+    let denials = held
+        .get_mut("denials")
+        .and_then(toml::Value::as_array_mut)
+        .unwrap();
+    assert!(!denials.is_empty(), "the start recorded its denials");
+    let first = denials[0].as_table_mut().unwrap();
+    let id = first["id"].as_str().unwrap().to_string();
+    first
+        .get_mut("fields")
+        .and_then(toml::Value::as_table_mut)
+        .unwrap()
+        .insert("sentinel_field".into(), true.into());
     std::fs::write(&record, toml::to_string(&held).unwrap()).unwrap();
     let out = over(d.path(), &["write"]);
     assert!(!out.status.success(), "{}", text(&out));
     assert!(
-        text(&out).contains("binding record"),
-        "the refusal names the record: {}",
+        text(&out).contains(&format!("the denial `{id}`")),
+        "{}",
         text(&out)
     );
-    let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
-    assert_eq!(after, before, "nothing is written");
-    let out = seat(d.path(), None, &["bind"]);
-    assert!(out.status.success(), "{}", text(&out));
-    written(d.path());
-    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
 }
 
 #[test]
-fn a_write_record_of_an_earlier_build_is_refused_by_its_path_line_and_column_and_nothing_is_written()
- {
+fn a_write_record_of_an_earlier_build_is_refused_naming_the_way_on_and_nothing_is_written() {
     let d = present();
     support::seats::put(
         d.path(),
@@ -257,12 +290,47 @@ fn a_write_record_of_an_earlier_build_is_refused_by_its_path_line_and_column_and
             said.contains(&format!("{}:1:1 does not read", record.display())),
             "{said}"
         );
+        // Mutation: a line that names the record and no way on fails here.
+        assert!(
+            said.contains("removing it and writing again records afresh"),
+            "the line says what to do: {said}"
+        );
+        assert!(
+            said.contains("no row gives now") && said.contains("the person's"),
+            "the line says what is then the person's: {said}"
+        );
         let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
         assert_eq!(after, before, "nothing is written: {said}");
     }
-    // Removed by hand, the record is empty and every verb runs again.
+    // Removed by hand, the next write records afresh: a key a row still gives is laid again, and a
+    // key the record held that no row gives is left in its place.
     std::fs::remove_file(&record).unwrap();
     written(d.path());
+    assert_eq!(user(d.path())["fixtureModel"], "fixture-model");
+}
+
+// Mutation: a refusal of a record that cannot be opened given the way on of one that does not parse
+// fails the second assertion; one of a record that does not parse given none fails the test above.
+#[test]
+fn a_write_record_that_cannot_be_opened_is_refused_by_its_path_with_no_way_on() {
+    let d = present();
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    let record = config(d.path()).join("homma/written.toml");
+    std::fs::remove_file(&record).unwrap();
+    std::fs::create_dir(&record).unwrap();
+    let out = over(d.path(), &["write"]);
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(2), "{said}");
+    assert!(
+        said.contains(&format!("{} does not read: ", record.display())),
+        "{said}"
+    );
+    assert!(
+        !said.contains("removing it and writing again"),
+        "a record that cannot be opened is not one of an earlier form: {said}"
+    );
 }
 
 #[test]
@@ -293,4 +361,186 @@ fn a_list_key_read_back_from_the_binding_record_that_the_guard_refuses_reaches_n
     assert!(!said.contains("SENTINEL"), "{said}");
     let after: Vec<Vec<u8>> = places.iter().map(|p| std::fs::read(p).unwrap()).collect();
     assert_eq!(after, before, "nothing is written");
+}
+
+/// The record of the project's local settings of the tree at `root`, under the tree's own git
+/// directory.
+fn local_record(root: &Path) -> std::path::PathBuf {
+    let dir = run_git(root, &["rev-parse", "--absolute-git-dir"]);
+    Path::new(dir.trim()).join("homma/written.toml")
+}
+
+/// A fixture written once in its main tree, then its `model` row taken out and committed and the
+/// seat bound again, and a linked worktree made after that commit, which holds the key the row gave
+/// as a person's own. The two directories hold the main tree and the parent of the worktree.
+fn main_and_linked() -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
+    let d = present();
+    written(d.path());
+    assert!(
+        std::fs::read_to_string(local_record(d.path()))
+            .unwrap()
+            .contains("fixtureModel"),
+        "the main tree's write recorded the key its row gave"
+    );
+    edit(
+        d.path(),
+        "registry/tables.toml",
+        "[[surface_key]]\nid = \"model\"\nkey = [\"fixtureModel\"]\nform = \"setting\"\ntext = \
+         \"fixture-model\"\n\n",
+        "",
+    );
+    run_git(d.path(), &["commit", "-qam", "the model row taken out"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let parent = tempfile::tempdir().unwrap();
+    let linked = parent.path().join("linked");
+    run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        linked.to_str().unwrap(),
+    ]);
+    std::fs::create_dir_all(linked.join(".claude")).unwrap();
+    std::fs::write(
+        linked.join(".claude/settings.local.json"),
+        "{\"fixtureModel\": \"mine\"}\n",
+    )
+    .unwrap();
+    (d, parent, linked)
+}
+
+// Mutation: a record that lies elsewhere than the common git directory for the clone's own tree
+// fails the first assertion, and one that is also written beside the settings file fails the
+// second.
+#[test]
+fn the_main_tree_keeps_the_record_in_the_common_directory() {
+    let d = present();
+    written(d.path());
+    let record = d.path().join(".git/homma/written.toml");
+    assert!(
+        record.is_file(),
+        "the record lies under the common git directory"
+    );
+    assert_eq!(
+        local_record(d.path()),
+        record,
+        "the main tree's own git directory is the common one"
+    );
+    assert!(
+        !d.path().join(".claude/homma").exists(),
+        "no record beside the settings file"
+    );
+}
+
+// Mutation: a worktree that reads the common record, or begins from a copy of it, takes the key the
+// common record holds and no row gives out of the person's file, which fails the first assertion; a
+// worktree that writes no record of its own fails the second.
+#[test]
+fn a_linked_worktree_begins_its_record_afresh_and_leaves_a_key_no_row_gives() {
+    let (_main, _parent, linked) = main_and_linked();
+    assert!(
+        !local_record(&linked).exists(),
+        "a worktree has no record before its first write"
+    );
+    written(&linked);
+    assert_eq!(
+        local(&linked)["fixtureModel"],
+        "mine",
+        "a key no row gives is left as the person's"
+    );
+    let own = std::fs::read_to_string(local_record(&linked)).unwrap();
+    assert!(
+        own.contains("tidyAfterDays"),
+        "its record holds what its write set: {own}"
+    );
+    assert!(
+        !own.contains("fixtureModel"),
+        "and not the common record's keys: {own}"
+    );
+}
+
+/// A fixture written in its main tree and in a linked worktree, so each holds the key the `model`
+/// row gives in its local file and its own record, then the row taken out, committed and the seat
+/// bound again. The directories hold the main tree and the parent of the worktree.
+fn both_written_then_the_row_goes() -> (tempfile::TempDir, tempfile::TempDir, std::path::PathBuf) {
+    let d = present();
+    let parent = tempfile::tempdir().unwrap();
+    let linked = parent.path().join("linked");
+    run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        linked.to_str().unwrap(),
+    ]);
+    for tree in [d.path(), linked.as_path()] {
+        written(tree);
+        assert_eq!(local(tree)["fixtureModel"], "fixture-model");
+    }
+    edit(
+        d.path(),
+        "registry/tables.toml",
+        "[[surface_key]]\nid = \"model\"\nkey = [\"fixtureModel\"]\nform = \"setting\"\ntext = \
+         \"fixture-model\"\n\n",
+        "",
+    );
+    run_git(d.path(), &["commit", "-qam", "the model row taken out"]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    (d, parent, linked)
+}
+
+// Mutation: a record shared by the two trees, in the common git directory, is taken by the first
+// write to hold no key any more, so the second tree's write leaves its own key where it was, which
+// fails the last assertion.
+#[test]
+fn a_key_the_rows_stop_giving_is_taken_out_of_the_tree_that_writes_and_no_other() {
+    for main_first in [true, false] {
+        let (main, _parent, linked) = both_written_then_the_row_goes();
+        let (first, second) = if main_first {
+            (main.path(), linked.as_path())
+        } else {
+            (linked.as_path(), main.path())
+        };
+        written(first);
+        assert!(
+            local(first).get("fixtureModel").is_none(),
+            "the tree that wrote drops the key: main first {main_first}"
+        );
+        assert_eq!(
+            local(second)["fixtureModel"],
+            "fixture-model",
+            "the other tree's file is as it was: main first {main_first}"
+        );
+        written(second);
+        assert!(
+            local(second).get("fixtureModel").is_none(),
+            "the other tree drops it at its own write: main first {main_first}"
+        );
+    }
+}
+
+// Mutation: two trees sharing one record fails the first assertion, a write in the worktree
+// narrowing the main tree's; one that writes the main tree's record from the worktree fails the
+// second.
+#[test]
+fn two_trees_keep_two_records() {
+    let (main, _parent, linked) = main_and_linked();
+    let common = local_record(main.path());
+    let before = std::fs::read(&common).unwrap();
+    written(&linked);
+    assert_eq!(
+        std::fs::read(&common).unwrap(),
+        before,
+        "a write in one tree changes not the other's"
+    );
+    assert_ne!(
+        local_record(&linked),
+        common,
+        "the worktree's record is its own"
+    );
+    assert!(local_record(&linked).is_file());
 }

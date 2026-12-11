@@ -1,0 +1,13 @@
+[package]
+name = "sketch-two-shell-parsers-held-to-what-the-host-s-page-says-a-deny-line-meets"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it.
+[workspace]
+
+[dependencies]
+tree-sitter = "=0.24.7"
+tree-sitter-bash = "=0.23.3"
+brush-parser = "=0.5.0"

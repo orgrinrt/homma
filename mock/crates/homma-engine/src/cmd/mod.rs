@@ -24,11 +24,14 @@ use crate::cli::{
     ForgeOp,
     IdentityOp,
     LeaseOp,
+    LineFormat,
     OrgOp,
+    OutputFormat,
     RepoOp,
     RulesOp,
     SeatOp,
     SkillsOp,
+    StartOp,
     SurfaceOp,
     ToolsOp,
 };
@@ -50,8 +53,10 @@ pub mod docs;
 pub mod fake_git;
 pub mod forge;
 pub mod gates;
+pub(crate) mod hold;
 pub mod hook;
 pub mod identity;
+pub(crate) mod ignored;
 pub mod lease;
 pub mod local;
 pub mod migrate;
@@ -67,6 +72,7 @@ pub mod search;
 pub mod seat;
 pub mod skills;
 pub mod stand;
+pub mod start;
 pub mod status;
 pub mod stray_targets;
 pub mod summary;
@@ -358,6 +364,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     skip_configs,
                     skip_aggregate,
                     skip_surfaces,
+                    sweep_shared,
                 } => {
                     let cfg = load_config(&cli)?;
                     // The identity index first, so each instance has one as current
@@ -380,6 +387,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                             skip_configs:      *skip_configs,
                             skip_aggregate:    *skip_aggregate,
                             skip_surfaces:     *skip_surfaces,
+                            sweep_shared:      *sweep_shared,
                         },
                         cli.output,
                     )
@@ -458,6 +466,22 @@ pub fn run(cli: Cli) -> Result<Outcome> {
             match op {
                 None | Some(ToolsOp::List {}) => tools::list(&root, cli.output),
                 Some(ToolsOp::Check {}) => tools::check(&root, cli.output),
+                Some(ToolsOp::Rows {
+                    format,
+                }) => {
+                    let cfg = load_config(&cli)?;
+                    let shown = match format {
+                        LineFormat::Text => OutputFormat::Human,
+                        LineFormat::Json => OutputFormat::Json,
+                    };
+                    tools::listing::run(&cfg, &config_path(&cli), shown)
+                },
+                Some(ToolsOp::Uncovered {}) => {
+                    let cfg = load_config(&cli)?;
+                    let manifest = config_path(&cli);
+                    let ws = org::load(&manifest)?;
+                    tools::uncovered::run(&cfg, &manifest, &ws)
+                },
                 Some(ToolsOp::Run {
                     name,
                     words,
@@ -590,9 +614,11 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     agents::list::run(&cfg, cli.output)?;
                     Ok(Outcome::Ok)
                 },
-                AgentsOp::Render {} => {
+                AgentsOp::Render {
+                    against,
+                } => {
                     let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, &config_path(&cli), cli.output)
+                    agents::render::run(&cfg, &config_path(&cli), against.as_deref(), cli.output)
                 },
             }
         },
@@ -620,6 +646,59 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     let ws = org::load(&manifest)?;
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
                 },
+                SeatOp::Denied {} => seat::denied(&cfg, &mut std::io::stdin().lock()),
+                SeatOp::Given {
+                    format,
+                    id,
+                    against,
+                    list,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    let mut out = surface::Printer::new(*format);
+                    let outcome = seat::given(
+                        &cfg,
+                        &manifest,
+                        &ws,
+                        id.as_deref(),
+                        against.as_deref(),
+                        list.as_deref(),
+                        &mut out,
+                    );
+                    out.print()?;
+                    outcome
+                },
+            }
+        },
+        Command::Start {
+            role,
+            op,
+        } => {
+            let cfg = load_config(&cli)?;
+            let manifest = config_path(&cli);
+            match op {
+                None => start::start(&cfg, &manifest, role.as_deref()),
+                Some(StartOp::Plan {
+                    name,
+                }) => {
+                    let ws = org::load(&manifest)?;
+                    start::plan(&cfg, &manifest, &ws, name.as_deref())
+                },
+                Some(StartOp::Wait {}) => start::wait(&cfg),
+                Some(StartOp::Show {}) => start::show(&cfg),
+                Some(StartOp::Held {}) => start::held(&cfg),
+                Some(StartOp::Prompt {
+                    text,
+                    role: prompt_role,
+                }) => {
+                    let ws = org::load(&manifest)?;
+                    start::prompt(&cfg, &manifest, &ws, *text, prompt_role.as_deref())
+                },
+                Some(StartOp::Field {
+                    name,
+                }) => start::field(&cfg, name),
+                Some(StartOp::Run {
+                    ids,
+                }) => start::run(&cfg, &manifest, ids),
             }
         },
         Command::Surface {

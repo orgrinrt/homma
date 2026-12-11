@@ -1480,6 +1480,7 @@ dependencies = [
  "homma-api",
  "mockspace-config",
  "mockspace-template",
+ "ring",
  "rustls-native-certs",
  "serde",
  "serde_json",

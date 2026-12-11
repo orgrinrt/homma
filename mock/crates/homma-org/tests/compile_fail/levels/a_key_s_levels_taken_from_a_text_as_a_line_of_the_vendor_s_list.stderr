@@ -11,7 +11,7 @@ error[E0308]: mismatched types
 note: associated function defined here
  --> src/surface_keys/vendor.rs
   |
-  |     pub fn read(file: &ContainedPath) -> Result<Self, String> {
+  |     pub fn read(file: &ContainedPath) -> Result<Self, VendorUnread> {
   |            ^^^^
 
 error[E0277]: the trait bound `VendorList: From<&str>` is not satisfied

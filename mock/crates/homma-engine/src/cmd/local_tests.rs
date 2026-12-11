@@ -162,6 +162,32 @@ fn a_refused_set_leaves_the_file_as_it_was() {
 }
 
 #[test]
+fn set_session_role_is_read_back_as_the_role_of_the_layer() {
+    let d = ws();
+    init(d.path(), "k").unwrap();
+    set(d.path(), "session.role", "helper").unwrap();
+    let cfg = homma_core::Config::from_path(&d.path().join("homma.toml")).unwrap();
+    assert!(cfg.layer_errors.is_empty(), "{:?}", cfg.layer_errors);
+    assert_eq!(
+        cfg.session.role.as_ref().map(|r| r.as_str()),
+        Some("helper")
+    );
+}
+
+#[test]
+fn a_refused_session_key_leaves_the_file_as_it_was() {
+    let d = ws();
+    init(d.path(), "k").unwrap();
+    let before = std::fs::read_to_string(d.path().join(LOCAL_FILE)).unwrap();
+    assert!(set(d.path(), "session.cloud_var", "X").is_err());
+    assert!(set(d.path(), "session.role", "2nd").is_err());
+    assert_eq!(
+        std::fs::read_to_string(d.path().join(LOCAL_FILE)).unwrap(),
+        before
+    );
+}
+
+#[test]
 fn set_repairs_a_file_that_does_not_load() {
     // A file missing its work does not load, and `set` is how it gets it back.
     let d = ws();
@@ -191,9 +217,12 @@ fn set_leaves_no_temporary_file_and_its_lock_s_file_free() {
         "homma.local.toml.lock",
         "homma.toml"
     ]);
+    // A test of the run that starts a program while this one holds the lock leaves the lock's open
+    // file in the child between its fork and its exec, so the lock is free once that exec has
+    // closed it, a moment later; a lock the writer never let go of is still held after the wait.
     Lock::take(
         d.path().join(format!("{LOCAL_FILE}.lock")),
-        std::time::Duration::ZERO,
+        std::time::Duration::from_secs(10),
         WRITER,
     )
     .expect("free");
@@ -370,9 +399,12 @@ fn install_leaves_no_temporary_file_and_its_lock_s_file_free() {
         "homma.local.toml.lock",
         "homma.toml"
     ]);
+    // A test of the run that starts a program while this one holds the lock leaves the lock's open
+    // file in the child between its fork and its exec, so the lock is free once that exec has
+    // closed it, a moment later; a lock the writer never let go of is still held after the wait.
     Lock::take(
         d.path().join(format!("{LOCAL_FILE}.lock")),
-        std::time::Duration::ZERO,
+        std::time::Duration::from_secs(10),
         WRITER,
     )
     .expect("free");

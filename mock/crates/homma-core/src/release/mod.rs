@@ -9,6 +9,9 @@
 
 pub mod auth;
 pub mod badges;
+pub mod built;
+pub mod built_attach;
+pub mod built_build;
 pub mod changelog;
 pub mod check;
 pub mod day;
@@ -29,6 +32,7 @@ pub mod publish;
 pub mod registry;
 pub mod riders;
 pub mod run;
+mod run_error;
 pub mod sequence;
 pub mod sh;
 pub mod status;

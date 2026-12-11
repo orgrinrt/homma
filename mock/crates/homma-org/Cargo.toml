@@ -24,6 +24,8 @@ serde_json = "1"
 # The lease's times, read and written as RFC 3339 in its record.
 jiff = { version = "0.2", features = ["serde"] }
 toml = "0.8"
+# The digest of each agent file the generation wrote, kept in the generation record.
+blake3 = "1"
 
 [dev-dependencies]
 tempfile = "3"

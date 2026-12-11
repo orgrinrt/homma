@@ -44,7 +44,11 @@ pub struct Cli {
     /// The workspace root, which is the directory `homma.toml` sits in.
     ///
     /// The launcher always passes this, resolved absolutely, so which
-    /// directory the command was typed in never changes what it operates on.
+    /// directory the command was typed in never changes which clone it reads.
+    /// The start verbs write and judge the tree they run in, the innermost
+    /// one git resolves from `CLAUDE_PROJECT_DIR` where it is set and from
+    /// the working directory where not, and keep their records in that tree's
+    /// own git directory; this names the clone whose rows and steps they use.
     /// Typed by hand it does the same thing for the same reason.
     #[arg(long, global = true)]
     pub dir: Option<PathBuf>,
@@ -207,6 +211,21 @@ pub enum Command {
     Seat {
         #[command(subcommand)]
         op: SeatOp,
+    },
+
+    /// What runs when a session begins: reads the host's payload on the
+    /// input, binds the session to its seat where the source binds, writes and
+    /// checks the surface of the seat, and hands each reported miss on once.
+    /// Every refusal is written into the start record before the exit.
+    Start {
+        /// The role to bind, over the variable and the key, as `seat bind` takes
+        /// it. A name no role row answers refuses the bind naming the roles
+        /// there are.
+        #[arg(long)]
+        role: Option<String>,
+
+        #[command(subcommand)]
+        op: Option<StartOp>,
     },
 
     /// The surface of a seat: the host's settings and variables a seat is
@@ -473,6 +492,16 @@ pub enum ToolsOp {
     List {},
     /// Print the descriptors that cannot be used, and exit non-zero while there are any.
     Check {},
+    /// The tool rows of the content repository: id, verb, reach, command, what each stands in for and
+    /// the lines a seat is given for it. `--format json` prints the same as a list of objects.
+    Rows {
+        /// How the rows are printed: as a table, or as JSON.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+    },
+    /// Every command a rule names that no tool row and no line of any seat covers: one line a
+    /// command, the rule's name and the command; non-zero while there is any.
+    Uncovered {},
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.
@@ -599,6 +628,12 @@ pub enum AgentOp {
         /// command passes it when it runs the regen for the hook wrappers.
         #[arg(long)]
         skip_surfaces:     bool,
+        /// Sweep homma's registrations out of the clone's tracked shared
+        /// settings file, the one run of the regen that changes it. Without
+        /// the flag the file is read and left as it is, and each registration
+        /// of the regen's own found in it is named in one line.
+        #[arg(long)]
+        sweep_shared:      bool,
     },
 }
 
@@ -661,12 +696,12 @@ pub enum LocalOp {
         #[arg(long)]
         replace: bool,
     },
-    /// Write one string at `instance.<key>` or `tools.<name>.<key>`.
+    /// Write one string at `instance.<key>`, `tools.<name>.<key>` or `session.role`.
     ///
     /// Keeps every comment, and refuses a value that would leave the file
     /// unable to load.
     Set {
-        /// `instance.<key>` or `tools.<name>.<key>`.
+        /// `instance.<key>`, `tools.<name>.<key>` or `session.role`.
         key:   String,
         /// The string to write.
         value: String,
@@ -793,6 +828,65 @@ pub enum SkillsOp {
     },
 }
 
+/// `start` subcommands. With none, a start is run, its payload on the input.
+#[derive(Debug, Subcommand)]
+pub enum StartOp {
+    /// Print the order a seat's start runs where every step passes, one step a
+    /// line by its id, and write nothing. With no name, the bound seat's.
+    Plan {
+        /// A seat or a role, by id.
+        name: Option<String>,
+    },
+
+    /// Block until the steps of the start end or wait on a prompt, and print
+    /// how they ended: exit 0 where every step passed, 1 where a step failed,
+    /// 2 where the start stopped or its bind was refused, 3 where steps wait
+    /// on a prompt.
+    Wait {},
+
+    /// Print the start record.
+    Show {},
+
+    /// Whether the session's calls are held until its start has passed,
+    /// answered from the start record alone: nothing and exit 0 where they
+    /// pass, one line and exit 2 where they are held.
+    Held {},
+
+    /// The host's prompt event, its payload on the input. Reads the prompt for
+    /// the role of a session with no binding and for the fields the bound
+    /// seat asks for, and accepts it where it binds the session or finds it
+    /// bound and carries every field. A refused prompt exits 2 with one line
+    /// and leaves the next to be read the same way; after an accepted one it
+    /// prints nothing and exits 0 at once.
+    Prompt {
+        /// Read the prompt as the text on the input itself, where the host
+        /// runs no event for it.
+        #[arg(long)]
+        text: bool,
+
+        /// The role to bind a session no start bound, over the variable and
+        /// the key, as `seat bind` takes it; the prompt is read for a role only
+        /// where this, the variable and the key name none.
+        #[arg(long)]
+        role: Option<String>,
+    },
+
+    /// Print a field the accepted prompt carried, and exit 1 where it carried
+    /// none by that name.
+    Field {
+        /// The name of the field.
+        name: String,
+    },
+
+    /// Run the steps named, one at a time, in the order given. Called by a
+    /// start in a process of its own.
+    #[command(hide = true)]
+    Run {
+        /// The ids of the steps, in the plan's order.
+        ids: Vec<String>,
+    },
+}
+
 /// `seat` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum SeatOp {
@@ -822,6 +916,34 @@ pub enum SeatOp {
     MayDispatch {
         /// The class to dispatch.
         class: String,
+    },
+
+    /// Answer the call the host hands a hook, one JSON object on standard input, from the denials
+    /// of the bound seat: where a line with no parentheses refuses it, print the denial's id, its
+    /// reason and its allowed form as one line on standard error and exit 2; where none does or no
+    /// seat is bound, print nothing and exit 0. A line in parentheses is matched against no call.
+    Denied {},
+
+    /// Print what a seat is given, through the printer: the bound seat from the binding record, or
+    /// the seat or role named, composed from the checked-out head with nothing written. `--format
+    /// json` prints the same lines as one array. With `--against`, compare instead: print each
+    /// path at which the settings file differs from the user settings the seat would be given,
+    /// with no value, and exit 1 on any.
+    Given {
+        /// How the lines are printed: as text, or as JSON serialised from the same lines and
+        /// nothing else.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format:  LineFormat,
+        /// A seat's or a role's id; none means the bound seat.
+        id:      Option<String>,
+        /// A settings file under the workspace root or the host's config directory to compare
+        /// the seat's user settings with.
+        #[arg(long)]
+        against: Option<PathBuf>,
+        /// The vendor's list of settings keys, read under the same roots, which names a path that
+        /// differs by the levels of its key where no level of the path holds a dot.
+        #[arg(long, requires = "against")]
+        list:    Option<PathBuf>,
     },
 }
 
@@ -910,7 +1032,20 @@ pub enum AgentsOp {
     /// edit on the next run. A template no class names is reported and not
     /// generated; a generated file whose template is gone is named and left
     /// where it is.
-    Render {},
+    ///
+    /// With `--against <dir>` nothing is written: the files the classes give
+    /// are compared with the agent files of the directory, which lies under the
+    /// workspace root or the host's config directory. One line each file that
+    /// differs, `missing` or `extra`, an identity's definition not counted
+    /// extra, no text of a file printed; a file whose name does not end in
+    /// `.md` or begins with a dot is not compared. Exit 1 where any line is
+    /// printed, 0 with nothing printed where the two are equal.
+    Render {
+        /// Compare the generated files with this directory instead of writing
+        /// them.
+        #[arg(long)]
+        against: Option<PathBuf>,
+    },
 }
 
 /// `identity` subcommands.
@@ -1081,12 +1216,15 @@ pub enum ReleaseOp {
     Run {
         /// One repository, or every repository with something unreleased
         /// when omitted.
-        repo:    Option<String>,
+        repo:      Option<String>,
         #[command(flatten)]
-        target:  TargetArgs,
+        target:    TargetArgs,
         /// Stop after printing the plan.
         #[arg(long)]
-        dry_run: bool,
+        dry_run:   bool,
+        /// Attach no built file to the forge release, whatever the workspace declares.
+        #[arg(long)]
+        no_attach: bool,
     },
     /// Rewrite the `badges` branch from the newest recorded run and the
     /// current version.
@@ -1685,6 +1823,30 @@ mod tests {
         // neither is a run of the members on lines of their own alone
         assert_eq!(target(&["plan", "renki"]).unwrap(), None);
         assert!(target(&["plan", "renki", "--version", "next"]).is_err());
+    }
+
+    #[test]
+    fn a_release_run_takes_no_attach_and_a_plan_does_not() {
+        // fails where the flag is not read into the run, or a plan takes it
+        let no_attach = |args: &[&str]| {
+            let mut all = vec!["homma", "release"];
+            all.extend_from_slice(args);
+            Cli::try_parse_from(all).map(|cli| {
+                match cli.command {
+                    Command::Release {
+                        op:
+                            ReleaseOp::Run {
+                                no_attach,
+                                ..
+                            },
+                    } => no_attach,
+                    other => panic!("{other:?}"),
+                }
+            })
+        };
+        assert!(no_attach(&["run", "renki", "--level", "patch", "--no-attach"]).unwrap());
+        assert!(!no_attach(&["run", "renki", "--level", "patch"]).unwrap());
+        assert!(Cli::try_parse_from(["homma", "release", "plan", "renki", "--no-attach"]).is_err());
     }
 }
 

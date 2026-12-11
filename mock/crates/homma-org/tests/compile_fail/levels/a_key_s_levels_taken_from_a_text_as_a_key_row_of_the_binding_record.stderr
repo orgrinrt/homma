@@ -1,8 +1,8 @@
 error[E0277]: the trait bound `KeyRowForm: serde::de::DeserializeOwned` is not satisfied
-  --> tests/compile_fail/levels/a_key_s_levels_taken_from_a_text_as_a_key_row_of_the_binding_record.rs:12:33
+  --> tests/compile_fail/levels/a_key_s_levels_taken_from_a_text_as_a_key_row_of_the_binding_record.rs:11:30
    |
-12 |     let form = toml::from_str::<KeyRowForm>(TEXT);
-   |                                 ^^^^^^^^^^ the trait `for<'de> toml::macros::Deserialize<'de>` is not implemented for `KeyRowForm`
+11 |     let _ = toml::from_str::<KeyRowForm>(TEXT);
+   |                              ^^^^^^^^^^ the trait `for<'de> toml::macros::Deserialize<'de>` is not implemented for `KeyRowForm`
    |
    = help: the following other types implement trait `toml::macros::Deserialize<'de>`:
              &'a Path
