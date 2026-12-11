@@ -9,7 +9,20 @@
       "homma-fixture": "86be8f1e0e8c34213c6cda9d60b86d1c2c5a14d8a3ac00e0626606c66b494fe7"
     }
   },
-  "tests": {},
+  "tests": {
+    "homma-api::compile_fail": {
+      "a_relative_path_cannot_reach_the_git_contract": {
+        "secs": 9.8,
+        "passed": true,
+        "passed_at": "72b362a54b641790c8d2c1d8a08f91f82c1225b83efbf459d9fb570842b8878f"
+      },
+      "the_place_writer_takes_a_reachable_place_and_not_a_persons": {
+        "secs": 8.3,
+        "passed": true,
+        "passed_at": "72b362a54b641790c8d2c1d8a08f91f82c1225b83efbf459d9fb570842b8878f"
+      }
+    }
+  },
   "bins": {
     "homma-api": "8e2ecac3d708e40c0b955d3c4b99b1602c8a708edfb7a4a507537d0ff05cf9a3",
     "homma-api::agent_hook_place": "685c1a203a105c6f9ae54df9fbd4670c7e155cfdf547b7f8cf281b6d6565cf05",
