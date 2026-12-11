@@ -73,8 +73,12 @@ trailing slash, a `/./` step and a clone reached through a link all read as anot
 
 ## mock/design_rounds/202612090433-enhd_topic.a-hooks-path-is-read-as-the-directory-it-names.md
 
-- CHANGE the round's one topic: the account of how the round came to be is cut, and what it says of
-  the gate, the marker and the fault is limited to what a committed test holds.
+- APPEND one section to the round's one topic, headed `What this topic withdraws, corrects and adds
+  after the source was read`. The text above it is as it stood at the doc lock. The section withdraws
+  the opening paragraph, the quoted words of a fault description and the sentences on a spread of
+  commands; corrects what the topic says of the stop message; and adds that the gate reads the
+  configured value as the directory it names, in its own script, with the decision not to ask
+  `homma agent status` and the test that holds the gate and `hooks_path` to one answer.
 
 ## mock/test-history/default/homma-core.json and homma-engine.json
 
