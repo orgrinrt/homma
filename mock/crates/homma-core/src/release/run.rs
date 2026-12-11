@@ -5,22 +5,20 @@
 //! The release itself, in the nine steps of the deep dive, stopping at the
 //! first refusal. Each step is a function so a test can call one alone.
 
-use std::fmt;
 use std::path::Path;
 
 use homma_api::{Finding, GateRun, Markers, Verdict};
 
+use super::built_build::{self, Builder, BuiltFile, BuiltRun};
 use super::check::{self, Published};
 use super::gate::Runner;
-use super::git::GitError;
 use super::landing::{self, Landed, Pending};
-use super::plan::{self, Aim, Plan, PlanError};
-use super::publish::{self, PublishError, Served, TokenSource};
+use super::plan::{self, Aim, Plan};
+use super::publish::{self, Served, TokenSource};
 use super::registry::Registry;
 use super::workspace::{self, Layout};
 use super::writes::ReleaseForge;
-use super::{badges, changelog, git, version, version_lines};
-use crate::forge::ForgeError;
+use super::{badges, built_attach, changelog, git, version, version_lines};
 
 /// Everything a release needs to know that is not in the tree.
 pub struct Setup<'a> {
@@ -42,174 +40,17 @@ pub struct Setup<'a> {
     pub published: &'a Published,
     /// The workspace's root markers, which decide what the repo is.
     pub markers:   &'a Markers,
+    /// How the build of a declared file reaches a program.
+    pub builder:   &'a dyn Builder,
+    /// homma's cache directory, under which a built file is kept in
+    /// `release/<repo>/<tag>/`.
+    pub cache:     &'a Path,
+    /// Whether step 7 attaches the built files: the workspace declares it and
+    /// the run was not told not to.
+    pub attach:    bool,
 }
 
-/// Why the release stopped, and at which step.
-#[derive(Debug)]
-pub enum ReleaseError {
-    /// The check found something that blocks.
-    Blocked(Vec<Finding>),
-    /// No green gate run on the tip of the trunk.
-    NoGreenRun {
-        sha:   String,
-        found: Option<Verdict>,
-    },
-    /// The tree is not on the trunk.
-    NotOnTrunk(Option<String>),
-    Plan(PlanError),
-    Git(GitError),
-    Version(version::VersionError),
-    Io(std::io::Error),
-    Forge(ForgeError),
-    Publish(PublishError),
-    /// A line naming the version that could not be written.
-    VersionLines(version_lines::LinesError),
-    /// The workspace's forge route made neither the tag nor the release by
-    /// any of its routes, or could not be run; its own words.
-    Route(String),
-    /// The tag the remote holds names another commit than the one the
-    /// release tagged.
-    TagElsewhere {
-        tag: String,
-        at:  String,
-        sha: String,
-    },
-    /// The forge refused a push to the release line, and the forge writes in
-    /// use open no pull request.
-    NoPullRequest(String),
-    /// After a pull request into `base` was landed, the bump's into the
-    /// trunk or the release's into the release line, the remote's `base` at
-    /// `at` is not a merge of `tip` onto where it was.
-    NotLanded {
-        base: String,
-        at:   String,
-        /// What was landed, untagged: the bump, or the trunk's tip for the
-        /// release line, which is not moved.
-        tip:  String,
-    },
-    /// A bump set aside before step 1 that could not be put back on the trunk.
-    NotPutBack {
-        sha:     String,
-        why:     String,
-        /// The refusal that had stopped the run, where one had.
-        stopped: Option<Box<ReleaseError>>,
-    },
-    /// A bump a stopped run left on the trunk is for another version than
-    /// the plan.
-    PendingBump {
-        found:   String,
-        planned: String,
-    },
-}
-
-impl fmt::Display for ReleaseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ReleaseError::Blocked(findings) => {
-                writeln!(f, "the check blocks the release:")?;
-                for x in findings.iter().filter(|x| x.severity.blocks()) {
-                    writeln!(f, "  {} {}", x.id, x.message)?;
-                }
-                Ok(())
-            },
-            ReleaseError::NoGreenRun {
-                sha,
-                found,
-            } => {
-                match found {
-                    Some(v) => {
-                        write!(
-                            f,
-                            "the newest gate run on {sha} is {v}; a green one is needed"
-                        )
-                    },
-                    None => {
-                        write!(
-                            f,
-                            "no gate run recorded on {sha}; push it through the hook or run `homma release gate`"
-                        )
-                    },
-                }
-            },
-            ReleaseError::NotOnTrunk(b) => {
-                write!(
-                    f,
-                    "the tree is on {}, and a release runs from the trunk",
-                    b.as_deref().unwrap_or("a detached head")
-                )
-            },
-            ReleaseError::Plan(e) => write!(f, "{e}"),
-            ReleaseError::Git(e) => write!(f, "{e}"),
-            ReleaseError::Version(e) => write!(f, "{e}"),
-            ReleaseError::Io(e) => write!(f, "{e}"),
-            ReleaseError::Forge(e) => write!(f, "{e}"),
-            ReleaseError::Publish(e) => write!(f, "{e}"),
-            ReleaseError::VersionLines(e) => write!(f, "{e}"),
-            ReleaseError::Route(said) => write!(f, "{said}"),
-            ReleaseError::TagElsewhere {
-                tag,
-                at,
-                sha,
-            } => {
-                write!(
-                    f,
-                    "the remote's {tag} names {at}, and the release tagged {sha}"
-                )
-            },
-            ReleaseError::NoPullRequest(base) => {
-                write!(
-                    f,
-                    "the forge takes no push to {base}, only a pull request, and those go through the workspace's `forge_route`, which it does not name"
-                )
-            },
-            ReleaseError::NotLanded {
-                base,
-                at,
-                tip,
-            } => {
-                write!(
-                    f,
-                    "the pull request into {base} left the forge's {base} at {at}, which is not a merge of {tip} onto where {base} was, so nothing is tagged; the forge's {base} is left as it is, for a human to settle"
-                )
-            },
-            ReleaseError::NotPutBack {
-                sha,
-                why,
-                stopped,
-            } => {
-                write!(
-                    f,
-                    "the bump {sha} a stopped run left was set aside and could not be put back on the trunk ({why}); `git reset --hard {sha}` on the trunk puts it back"
-                )?;
-                match stopped {
-                    Some(refusal) => write!(f, "\nthe run had stopped on: {refusal}"),
-                    None => Ok(()),
-                }
-            },
-            ReleaseError::PendingBump {
-                found,
-                planned,
-            } => {
-                write!(
-                    f,
-                    "the trunk carries `{found}` from a run that stopped, and this run plans {planned}; it is left on the trunk"
-                )
-            },
-        }
-    }
-}
-
-impl std::error::Error for ReleaseError {}
-
-macro_rules! from_err {
-    ($($t:ty => $v:ident),*) => {$(
-        impl From<$t> for ReleaseError {
-            fn from(e: $t) -> Self { ReleaseError::$v(e) }
-        }
-    )*};
-}
-
-from_err!(PlanError => Plan, GitError => Git, version::VersionError => Version, std::io::Error => Io, ForgeError => Forge, PublishError => Publish, version_lines::LinesError => VersionLines);
+pub use super::run_error::ReleaseError;
 
 /// What a finished release did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,6 +59,12 @@ pub struct Released {
     pub bump_sha:   String,
     pub tag_sha:    String,
     pub badges_sha: String,
+    /// The files the release built, in declaration order. A copy is still
+    /// kept only for a file not attached; where `attached` is set, each
+    /// copy has been taken away.
+    pub built:      Vec<BuiltFile>,
+    /// Whether the files were attached to the forge release.
+    pub attached:   bool,
 }
 
 /// Step 1: the check, refusing on anything blocking.
@@ -372,12 +219,16 @@ fn write_bump(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, Rel
 /// and tag that, or tag the bump where the two are one branch; push both.
 /// A release merge the forge already holds, `landed`, is taken and tagged
 /// where its tree is the one the gate measured, and refused where it is not.
+/// A merge whose tree is not `built`, the tree the declared files were built
+/// from, is refused the same way, nothing tagged.
 pub fn step_merge_and_tag(
     setup: &Setup<'_>,
     root: &Path,
     plan: &Plan,
     landed: Option<&Landed>,
+    built: Option<&BuiltRun>,
 ) -> Result<String, ReleaseError> {
+    let tree = built.map(|b| b.tree.as_str());
     let sha = if setup.trunk == setup.release {
         git::head(root)?
     } else if let Some(Landed::Release(merge)) = landed {
@@ -396,16 +247,24 @@ pub fn step_merge_and_tag(
         // landed and did not push cannot be aborted, only reset, and left
         // there it makes the next run refuse on the wrong cause
         let before = git::head(root)?;
+        // the merge's tree is checked before the push, so a merge of another
+        // tree than the one built never reaches the remote
         let local = git::merge_no_ff(root, setup.trunk, &format!("release: {}", plan.name()))
-            .and_then(|sha| git::push(root, setup.remote, setup.release, false).map(|_| sha));
+            .map_err(ReleaseError::from)
+            .and_then(|sha| built_build::refuse_other_tree(root, &sha, tree).map(|_| sha))
+            .and_then(|sha| {
+                git::push(root, setup.remote, setup.release, false)
+                    .map(|_| sha)
+                    .map_err(ReleaseError::from)
+            });
         match local {
             Ok(sha) => sha,
             Err(e) => {
                 let _ = git::abort_merge(root);
                 let _ = git::reset_hard(root, &before);
                 let _ = git::switch(root, setup.trunk);
-                if !landing::refused(&e) {
-                    return Err(e.into());
+                if !matches!(&e, ReleaseError::Git(g) if landing::refused(g)) {
+                    return Err(e);
                 }
                 // the release line takes changes only through a pull request:
                 // the release pull request makes the same merge on the forge
@@ -414,11 +273,13 @@ pub fn step_merge_and_tag(
         }
     };
     // every line the release moves is tagged on the one commit, the repo's first
-    let tagged = plan.tags().iter().try_for_each(|tag| {
-        setup
-            .forge
-            .tag(root, tag, &sha, tag)
-            .and_then(|_| step_hold_tag(setup, root, tag, &sha))
+    let tagged = built_build::refuse_other_tree(root, &sha, tree).and_then(|_| {
+        plan.tags().iter().try_for_each(|tag| {
+            setup
+                .forge
+                .tag(root, tag, &sha, tag)
+                .and_then(|_| step_hold_tag(setup, root, tag, &sha))
+        })
     });
     if setup.trunk != setup.release {
         let back = git::switch(root, setup.trunk);
@@ -587,8 +448,13 @@ pub fn release(
     let run = newest_run.as_ref().expect("step two established it");
     let bump_sha = step_bump(setup, root, &plan, pending.as_ref())?;
     let landed = pending.as_ref().map(|p| &p.landed);
-    let tag_sha = step_merge_and_tag(setup, root, &plan, landed)?;
+    let built = built_build::step_build(setup, root, &plan, landed)?;
+    let tag_sha = step_merge_and_tag(setup, root, &plan, landed, built.as_ref())?;
     step_forge_release(setup, root, &plan)?;
+    let files = built.map(|b| b.files).unwrap_or_default();
+    // the files go on the release before anything is published, so a publish
+    // that fails leaves them there
+    let attached = built_attach::step_attach(setup, root, &plan, &files)?;
     step_publish(setup, root, &plan)?;
     let badges_sha = step_badges(setup, root, run, &plan)?;
     Ok(Ok(Released {
@@ -596,6 +462,8 @@ pub fn release(
         bump_sha,
         tag_sha,
         badges_sha,
+        built: files,
+        attached,
     }))
 }
 

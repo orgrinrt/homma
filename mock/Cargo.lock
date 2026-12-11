@@ -1704,6 +1704,7 @@ dependencies = [
  "homma-fixture",
  "mockspace-config",
  "mockspace-template",
+ "ring",
  "rustls-native-certs",
  "serde",
  "serde_json",

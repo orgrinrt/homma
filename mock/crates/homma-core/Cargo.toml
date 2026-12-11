@@ -21,6 +21,9 @@ toml_edit = "0.22"
 # reads and writes that stood before it.
 tomlfuse-parse = "0.0.1-rc.1"
 ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+# The sha256 of a built file's bytes, from the crate the TLS stack already holds in the lock;
+# the digest needs none of its default features.
+ring = { version = "0.17.14", default-features = false }
 # The system's roots, read here and not through ureq's own `native-certs`
 # feature, which is pinned to 0.7 and pulls `rustls-pemfile`, unmaintained
 # (RUSTSEC-2025-0134). 0.8 parses with `rustls-pki-types`.

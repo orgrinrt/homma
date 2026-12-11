@@ -1216,12 +1216,15 @@ pub enum ReleaseOp {
     Run {
         /// One repository, or every repository with something unreleased
         /// when omitted.
-        repo:    Option<String>,
+        repo:      Option<String>,
         #[command(flatten)]
-        target:  TargetArgs,
+        target:    TargetArgs,
         /// Stop after printing the plan.
         #[arg(long)]
-        dry_run: bool,
+        dry_run:   bool,
+        /// Attach no built file to the forge release, whatever the workspace declares.
+        #[arg(long)]
+        no_attach: bool,
     },
     /// Rewrite the `badges` branch from the newest recorded run and the
     /// current version.
@@ -1820,6 +1823,30 @@ mod tests {
         // neither is a run of the members on lines of their own alone
         assert_eq!(target(&["plan", "renki"]).unwrap(), None);
         assert!(target(&["plan", "renki", "--version", "next"]).is_err());
+    }
+
+    #[test]
+    fn a_release_run_takes_no_attach_and_a_plan_does_not() {
+        // fails where the flag is not read into the run, or a plan takes it
+        let no_attach = |args: &[&str]| {
+            let mut all = vec!["homma", "release"];
+            all.extend_from_slice(args);
+            Cli::try_parse_from(all).map(|cli| {
+                match cli.command {
+                    Command::Release {
+                        op:
+                            ReleaseOp::Run {
+                                no_attach,
+                                ..
+                            },
+                    } => no_attach,
+                    other => panic!("{other:?}"),
+                }
+            })
+        };
+        assert!(no_attach(&["run", "renki", "--level", "patch", "--no-attach"]).unwrap());
+        assert!(!no_attach(&["run", "renki", "--level", "patch"]).unwrap());
+        assert!(Cli::try_parse_from(["homma", "release", "plan", "renki", "--no-attach"]).is_err());
     }
 }
 

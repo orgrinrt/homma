@@ -156,6 +156,20 @@ impl Forge for Releases {
         self.0.borrow_mut().push(format!("{owner}/{name} {tag}"));
         Ok(())
     }
+
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        file: &str,
+        _: &[u8],
+    ) -> std::result::Result<(), ForgeError> {
+        self.0
+            .borrow_mut()
+            .push(format!("{owner}/{name} {tag} {file}"));
+        Ok(())
+    }
 }
 
 /// Which of the two the release forge built for `kind` and `route` asks for a
