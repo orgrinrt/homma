@@ -93,6 +93,26 @@ fn a_start_in_a_directory_in_no_repository_answers_as_in_another_repository() {
     left_as_it_was(d.path(), nowhere.path());
 }
 
+// Mutation: a judge that takes a directory in the clone's own git directory, or in a worktree's
+// under it, for a worktree of the clone git does not read refuses it, which fails the exit of each
+// verb: git answers that a git directory is no work tree, and nothing is asked there.
+#[test]
+fn a_directory_in_a_git_directory_of_the_clone_answers_as_in_no_work_tree() {
+    let d = started();
+    let parent = tempfile::tempdir().unwrap();
+    let tree = parent.path().join("linked");
+    run_git(d.path(), &[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "linked",
+        tree.to_str().unwrap(),
+    ]);
+    left_as_it_was(d.path(), &d.path().join(".git"));
+    left_as_it_was(d.path(), &d.path().join(".git/worktrees/linked"));
+}
+
 // Mutation: a judge that walks the directories above for a `.git` and takes the one it finds for a
 // repository git does not read refuses where git, stopped at the ceiling it was given, answers that
 // the directory lies in no repository, which fails the exit of `held` and of the prompt verb.

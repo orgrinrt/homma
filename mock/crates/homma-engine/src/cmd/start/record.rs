@@ -288,7 +288,12 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
     }
     // Not the clone's by what git says from the directory: a tree of another repository or no work
     // tree, unless the directory lies in a worktree the clone keeps and git resolved no tree inside
-    // that worktree, which is a worktree of the clone that git cannot read from there.
+    // that worktree, which is a worktree of the clone that git cannot read from there. A directory in
+    // the clone's git directory, a worktree's own among it, is no work tree by git's answer, and that
+    // answer stands.
+    if within(&from, own.common_dir()) {
+        return Ok(None);
+    }
     let resolved = tree.as_ref().map(git::work_tree::WorkTree::root);
     for kept in git::work_tree::listed(clone).with_context(|| {
         format!(
