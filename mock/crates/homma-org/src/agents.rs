@@ -32,6 +32,23 @@ use serde::Serialize;
 
 use crate::seats::Rows;
 
+mod compare;
+mod record;
+
+pub use self::compare::{Difference, How, compare, is_agent_file};
+pub use self::record::{
+    Digest,
+    Error as RecordError,
+    RECORD,
+    Record,
+    Result as RecordResult,
+    Revision,
+    Stat,
+    Written,
+    key,
+    listing,
+};
+
 /// Suffix of an authored persona.
 const SUFFIX: &str = ".md.tmpl";
 /// Suffix of a generated one.
@@ -48,6 +65,61 @@ pub struct Persona {
     pub path:        PathBuf,
     /// The template, as read.
     source:          String,
+}
+
+impl Persona {
+    /// The persona authored at `path` under the name `file`, the one template read and nothing
+    /// else of the corpus. Its declared name must be `file`.
+    ///
+    /// # Errors
+    /// The file cannot be read, declares no usable name or description, or declares another name.
+    pub fn read(path: &Path, file: &str) -> Result<Self, AgentsError> {
+        let source = fs::read_to_string(path).map_err(|cause| {
+            AgentsError::Unreadable {
+                path: path.to_path_buf(),
+                cause,
+            }
+        })?;
+        let (declared, description) = declared(&source, path)?;
+        if declared != file {
+            return Err(AgentsError::NameMismatch {
+                path: path.to_path_buf(),
+                declared,
+                file: file.to_string(),
+            });
+        }
+        Ok(Self {
+            name: file.to_string(),
+            description,
+            path: path.to_path_buf(),
+            source,
+        })
+    }
+
+    /// The agent file the template renders to, ending in exactly one newline whatever the
+    /// template ended on. A fresh environment per render, so a template cannot resolve a name
+    /// another persona happened to define.
+    ///
+    /// # Errors
+    /// The template does not render.
+    pub fn rendered(&self) -> Result<String, AgentsError> {
+        let out = TemplateEnv::new()
+            .render_str(&self.source, &Ctx {
+                name: &self.name,
+            })
+            .map_err(|e| {
+                AgentsError::Render {
+                    path:   self.path.clone(),
+                    reason: e.to_string(),
+                }
+            })?;
+        Ok(format!("{}\n", out.trim_end()))
+    }
+
+    /// Where the template of the persona `name` is authored under the corpus directory `dir`.
+    pub fn path_of(dir: &Path, name: &str) -> PathBuf {
+        dir.join(format!("{name}{SUFFIX}"))
+    }
 }
 
 /// What generating the agent files by class did.
@@ -240,26 +312,7 @@ impl Personas {
 
         let mut personas = Vec::with_capacity(files.len());
         for (file, path) in files {
-            let source = fs::read_to_string(&path).map_err(|cause| {
-                AgentsError::Unreadable {
-                    path: path.clone(),
-                    cause,
-                }
-            })?;
-            let (declared, description) = declared(&source, &path)?;
-            if declared != file {
-                return Err(AgentsError::NameMismatch {
-                    path,
-                    declared,
-                    file,
-                });
-            }
-            personas.push(Persona {
-                name: file,
-                description,
-                path,
-                source,
-            });
+            personas.push(Persona::read(&path, &file)?);
         }
         Ok(Self {
             personas,
@@ -274,6 +327,44 @@ impl Personas {
     /// a template that is not authored. Every file is rendered before any is
     /// written, so a refusal leaves `dst` as it was.
     pub fn render(&self, rows: &Rows, dst: &Path) -> Result<Rendered, AgentsError> {
+        let (files, unnamed) = self.files(rows)?;
+        let rendered: Vec<(PathBuf, String)> = files
+            .into_iter()
+            .map(|(name, out)| (dst.join(format!("{name}{GENERATED_SUFFIX}")), out))
+            .collect();
+        let mut done = Rendered {
+            written: Vec::with_capacity(rendered.len()),
+            unnamed,
+        };
+        if rendered.is_empty() {
+            return Ok(done);
+        }
+        fs::create_dir_all(dst).map_err(|cause| {
+            AgentsError::Write {
+                path: dst.to_path_buf(),
+                cause,
+            }
+        })?;
+        for (target, out) in rendered {
+            fs::write(&target, out).map_err(|cause| {
+                AgentsError::Write {
+                    path: target.clone(),
+                    cause,
+                }
+            })?;
+            done.written.push(target);
+        }
+        Ok(done)
+    }
+
+    /// What the generation gives, nothing written: the name and the bytes of each agent file, one
+    /// a class with an agent facet and each ending in exactly one newline, in the order of their
+    /// names, and the templates no class names.
+    ///
+    /// The one rendering the generation writes and `--against` compares, so the two cannot differ.
+    /// Two classes naming one template are refused, and so is a class naming a template that is not
+    /// authored.
+    pub fn files(&self, rows: &Rows) -> Result<(Vec<(String, String)>, Vec<String>), AgentsError> {
         let mut named: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for class in rows.classes().values() {
             if let Some(t) = &class.agent {
@@ -294,49 +385,15 @@ impl Personas {
                     template: (*template).to_string(),
                 });
             };
-            // A fresh environment per render, so a template cannot resolve a
-            // name another persona happened to define.
-            let out = TemplateEnv::new()
-                .render_str(&p.source, &Ctx {
-                    name: &p.name,
-                })
-                .map_err(|e| {
-                    AgentsError::Render {
-                        path:   p.path.clone(),
-                        reason: e.to_string(),
-                    }
-                })?;
-            rendered.push((dst.join(format!("{}{GENERATED_SUFFIX}", p.name)), out));
+            rendered.push((p.name.clone(), p.rendered()?));
         }
-        let mut done = Rendered {
-            written: Vec::with_capacity(rendered.len()),
-            unnamed: self
-                .personas
-                .iter()
-                .filter(|p| !named.contains_key(p.name.as_str()))
-                .map(|p| p.name.clone())
-                .collect(),
-        };
-        if rendered.is_empty() {
-            return Ok(done);
-        }
-        fs::create_dir_all(dst).map_err(|cause| {
-            AgentsError::Write {
-                path: dst.to_path_buf(),
-                cause,
-            }
-        })?;
-        for (target, out) in rendered {
-            // One trailing newline, whatever the template ended on.
-            fs::write(&target, format!("{}\n", out.trim_end())).map_err(|cause| {
-                AgentsError::Write {
-                    path: target.clone(),
-                    cause,
-                }
-            })?;
-            done.written.push(target);
-        }
-        Ok(done)
+        let unnamed = self
+            .personas
+            .iter()
+            .filter(|p| !named.contains_key(p.name.as_str()))
+            .map(|p| p.name.clone())
+            .collect();
+        Ok((rendered, unnamed))
     }
 
     /// Generated personas in `dst` that no class of `rows` names, or whose

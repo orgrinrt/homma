@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Result, anyhow};
 use homma_api::agent_hooks::EVERY_TOOL;
 use homma_api::{ContainedPath, Nudges, Root};
 
@@ -42,10 +42,7 @@ pub(crate) fn install_wrappers(
         }
         let matcher = matcher(nudges, event);
         let script = aggregate::carrying(wrapper(nudges, event), [(event, matcher.as_str(), "")]);
-        root.write(&target, script)
-            .with_context(|| format!("write {}", target.as_path().display()))?;
-        #[cfg(unix)]
-        root.set_executable(&target)?;
+        crate::cmd::hold::write_executable(root, &target, script)?;
         out.entries.push(HookEntry {
             event: event.to_string(),
             matcher,

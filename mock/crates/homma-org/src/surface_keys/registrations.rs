@@ -189,6 +189,12 @@ impl Wrappers {
         }
     }
 
+    /// The shared `.claude/settings.json` of the clone the wrappers were read
+    /// in, which the writer takes only for the sweep.
+    pub const fn shared_file(&self) -> SharedFile {
+        SharedFile(())
+    }
+
     /// Whether the handler running `command` is homma's for `ours` to take
     /// away.
     fn claims(&self, ours: &Ours, command: &str) -> bool {
@@ -209,6 +215,13 @@ impl Wrappers {
             }
     }
 }
+
+/// The shared `.claude/settings.json` a clone tracks, written by hand. It is no
+/// place of a surface key, and nothing outside this crate builds it but the read
+/// of the wrappers the regen makes: the writer takes it only for the sweep,
+/// which takes homma's registrations out of it and sets nothing there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SharedFile(());
 
 /// The regen's registrations of the local file, and which of homma's it takes
 /// away first.
@@ -240,6 +253,28 @@ pub struct SharedSweep {
 }
 
 impl SharedSweep {
+    /// The event and the command of each registration of homma's in `map`, which the sweep takes
+    /// out: what a run that does not sweep names. `map` is left as it is.
+    pub fn found(&self, map: &Map<String, Value>) -> Vec<(String, String)> {
+        let found = std::cell::RefCell::new(Vec::new());
+        let mut held = map.clone();
+        take_then_add(
+            &mut held,
+            |event, _, command| {
+                let ours = self.wrappers.claims(&Ours::Every, command);
+                if ours {
+                    found
+                        .borrow_mut()
+                        .push((event.to_string(), command.to_string()));
+                }
+                // Nothing is taken: the copy is dropped, and only what was found is kept.
+                false
+            },
+            &[],
+        );
+        found.into_inner()
+    }
+
     /// Take each registration of homma's out of `map`, and set nothing.
     pub fn apply(&self, map: &mut Map<String, Value>) {
         take_then_add(

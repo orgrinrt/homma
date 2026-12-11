@@ -59,7 +59,10 @@ pub struct Subject {
     pub pr:      Option<u64>,
 }
 
+mod ignored;
 mod vars;
+pub mod work_tree;
+pub use ignored::not_ignored;
 use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
@@ -538,6 +541,12 @@ pub fn common_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
         "--git-common-dir",
     ])?
     .into())
+}
+
+/// The git directory of the working tree at `cwd`, absolute: the common one for a clone's own tree,
+/// the worktree's own directory under it for a linked worktree.
+pub fn git_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
+    Ok(trimmed(cwd, &["rev-parse", "--path-format=absolute", "--git-dir"])?.into())
 }
 
 /// Which of `paths` the index tracks.

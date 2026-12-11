@@ -22,12 +22,14 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::surface_keys::{PlaceWriter, Reachable, SharedSettings};
+use homma_api::surface_keys::{PlaceWriter, Reachable};
 use homma_api::{AbsPath, ContainedPath, Denied, Root};
 use homma_org::surface_keys::{
     KeyLevels,
     PlaceGiven,
     Put,
+    ReachedPlace,
+    SharedFile,
     SharedSweep,
     SurfaceValue,
     Update,
@@ -57,6 +59,9 @@ pub(crate) struct Place {
     root:   Root,
     file:   ContainedPath,
     record: Option<(Root, ContainedPath)>,
+    /// The root of the git work tree the file lies in, where it lies in one: git is asked of the
+    /// file before it is written.
+    tree:   Option<AbsPath>,
 }
 
 impl Place {
@@ -78,7 +83,25 @@ impl Place {
             root,
             file,
             record,
+            tree: None,
         })
+    }
+
+    /// The same, its file asked of git in the tree at `tree` before every write.
+    fn in_tree(mut self, tree: &AbsPath) -> Self {
+        self.tree = Some(tree.clone());
+        self
+    }
+
+    /// Refuse where the tree's git does not ignore the file.
+    fn asked(&self) -> Result<()> {
+        let Some(tree) = &self.tree else {
+            return Ok(());
+        };
+        let Ok(rel) = self.file.as_path().strip_prefix(tree.as_path()) else {
+            return Ok(());
+        };
+        crate::cmd::ignored::require(tree.as_path(), &[&rel.to_string_lossy()])
     }
 
     /// The write record, an empty one where its file is not there.
@@ -105,35 +128,14 @@ impl Place {
     /// away, every other key left as it was, the file replaced only where it
     /// differs, and the record written only where it changed.
     pub(crate) fn write(&self, set: PlaceGiven) -> Result<()> {
+        self.asked()?;
         let _held = self.lock()?;
         let old = read(self.file.as_path())?;
         let mut new = old.clone();
         // The regen's registrations are the clone's and homma's by the mark
         // of the file they name, so its run leaves the record as it is.
         let update = if set.records() { Some(self.written()?.update(&set)) } else { None };
-        for gone in update.iter().flat_map(Update::gone) {
-            take_at(&mut new, gone);
-        }
-        for laid in set.laid() {
-            match laid.put() {
-                Put::Set(v) => set_at(&mut new, laid.path(), json(v)),
-                Put::Take => take_at(&mut new, laid.path()),
-            }
-        }
-        for list in set.lists() {
-            set_at(&mut new, list.key().path().as_slice(), list.items().clone());
-        }
-        if let Some(given) = set.hooks() {
-            let none = BTreeSet::new();
-            register(
-                &mut new,
-                update.as_ref().map_or(&none, Update::taken),
-                given,
-            );
-        }
-        if let Some(wrappers) = set.wrappers() {
-            wrappers.apply(&mut new);
-        }
+        lay(&mut new, &set, update.as_ref());
         let Some(update) = update else {
             return self.replace(&old, new);
         };
@@ -189,13 +191,13 @@ pub(crate) struct ClonePlaces {
 }
 
 impl ClonePlaces {
-    /// The `.claude/settings.local.json` of the clone `clone`, recorded under
-    /// its common git directory `git` where it has one, and its shared
+    /// The `.claude/settings.local.json` of the tree `clone`, recorded under
+    /// the tree's own git directory `git` where it has one, and its shared
     /// `.claude/settings.json`, which has no record.
     pub(crate) fn new(clone: &AbsPath, git: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
         let claude = clone.join(".claude");
         Ok(Self {
-            project: Place::new(&claude, "settings.local.json", git, denied)?,
+            project: Place::new(&claude, "settings.local.json", git, denied)?.in_tree(clone),
             shared:  SharedPlace::new(&claude, denied)?,
         })
     }
@@ -208,28 +210,46 @@ impl ClonePlaces {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    /// The regen's two runs of the writer: the local file given `local` and
-    /// the shared file `file` swept by `sweep`, each under the lock for itself
-    /// alone. Both files are read first, so one that does not parse leaves
-    /// both as they were, and the local file is written first, so a failure
-    /// between the two leaves a registration twice rather than nowhere.
+    /// The regen's runs of the writer: the local file given `local`, and the
+    /// shared file `file` swept by `sweep` only where `sweeping`, each under
+    /// the lock for itself alone. Both files are read first, so one that does
+    /// not parse leaves both as they were, and the local file is written
+    /// first, so a failure between the two leaves a registration twice rather
+    /// than nowhere. Where it does not sweep the shared file is written by
+    /// nothing, and each registration of homma's found in it is given back as
+    /// a line naming it and the flag that takes it out.
     pub(crate) fn regen(
         &self,
         local: PlaceGiven,
-        file: SharedSettings,
+        file: SharedFile,
         sweep: &SharedSweep,
-    ) -> Result<()> {
+        sweeping: bool,
+    ) -> Result<Vec<String>> {
         read(self.project.file.as_path())?;
-        self.shared.held()?;
+        let held = self.shared.held()?;
         self.project.write(local)?;
-        self.shared.sweep(file, sweep)
+        if sweeping {
+            self.shared.sweep(file, sweep)?;
+            return Ok(Vec::new());
+        }
+        Ok(sweep
+            .found(&held)
+            .into_iter()
+            .map(|(event, command)| {
+                format!(
+                    "{} holds a registration of the regen's own on {event}: {command}; `agent \
+                     regen --sweep-shared` takes it out",
+                    self.shared.name()
+                )
+            })
+            .collect())
     }
 }
 
 impl Writer {
     /// The writer of `settings.json` under the host's config directory
-    /// `config`, recorded there, and of the settings files of the clone
-    /// `clone`, its local file recorded under its common git directory `git`.
+    /// `config`, recorded there, and of the settings files of the tree
+    /// `clone`, its local file recorded under the tree's own git directory `git`.
     pub(crate) fn new(
         config: &AbsPath,
         clone: &AbsPath,
@@ -278,15 +298,46 @@ impl Writer {
 
 impl PlaceWriter for Writer {
     type Error = anyhow::Error;
+    type Place = ReachedPlace;
     type Set = PlaceGiven;
+    type Shared = SharedFile;
     type Sweep = SharedSweep;
 
-    fn write(&self, place: Reachable, set: PlaceGiven) -> Result<()> {
-        self.place(place).write(set)
+    fn write(&self, place: ReachedPlace, set: PlaceGiven) -> Result<()> {
+        self.place(place.reached()).write(set)
     }
 
-    fn sweep(&self, file: SharedSettings, sweep: SharedSweep) -> Result<()> {
+    fn sweep(&self, file: SharedFile, sweep: SharedSweep) -> Result<()> {
         self.clone.shared.sweep(file, &sweep)
+    }
+}
+
+/// The laying of `set` over `map` and nothing else: every key the record's `update` takes away
+/// taken, every key `set` owns set, the registrations given merged in and the wrappers applied,
+/// every other key left as it was. It reads no file, takes no lock and writes no record, so the
+/// writer and a verb that only says what a set would give lay one way.
+pub(crate) fn lay(map: &mut Map<String, Value>, set: &PlaceGiven, update: Option<&Update>) {
+    for gone in update.into_iter().flat_map(Update::gone) {
+        take_at(map, gone);
+    }
+    for laid in set.laid() {
+        match laid.put() {
+            Put::Set(v) => set_at(map, laid.path(), json(v)),
+            Put::Take => take_at(map, laid.path()),
+        }
+    }
+    for list in set.lists() {
+        set_at(map, list.key().path().as_slice(), list.items().clone());
+    }
+    for side in set.permissions() {
+        set_at(map, &side.key().path(), side.items().clone());
+    }
+    if let Some(given) = set.hooks() {
+        let none = BTreeSet::new();
+        register(map, update.map_or(&none, Update::taken), given);
+    }
+    if let Some(wrappers) = set.wrappers() {
+        wrappers.apply(map);
     }
 }
 
@@ -305,7 +356,7 @@ pub(super) fn value_at<'a>(map: &'a Map<String, Value>, path: &[String]) -> Opti
 
 /// The object a settings file holds, an empty one where there is no file, or
 /// its refusal by path, line and column, never by the parser's message.
-pub(super) fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
+pub(crate) fn read(file: &std::path::Path) -> Result<Map<String, Value>> {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),

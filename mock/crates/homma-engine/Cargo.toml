@@ -37,6 +37,9 @@ tempfile = "3"
 blake3 = "1"
 # A hook's matcher in the settings `homma ask` reads is a regular expression, as the host reads it.
 regex = "1"
+# The code spans of a rule are the ones a CommonMark reader gives, so `homma tools uncovered` reads
+# them through one, with none of its other features.
+pulldown-cmark = { version = "0.13", default-features = false }
 # The index crate, through which `homma search` opens every index of the workspace and asks them as
 # one. Turning `search` off leaves the verb and its code out of the build and nothing more: cargo
 # resolves an optional git dependency whether its feature is on or not, so homma is publishable only

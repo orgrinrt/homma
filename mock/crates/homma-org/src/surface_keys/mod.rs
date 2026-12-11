@@ -9,6 +9,9 @@
 //! the vendor's list, and the three things `changes` alone takes.
 
 mod committed;
+mod compare;
+mod denial_form;
+mod denied_text;
 mod given;
 mod guard;
 mod layout;
@@ -23,11 +26,15 @@ mod shown;
 mod value;
 mod vendor;
 
-pub use committed::{Blessing, ListLine, UserRegistration, surface_of};
-pub use given::{ListGiven, ListKey, PlaceGiven, RecordedList};
+pub use committed::{Blessing, HookEvent, ListLine, UserRegistration, surface_of};
+pub use compare::{Difference, How, Kinds, Step, compare};
+pub(crate) use denial_form::DenialRowForm;
+pub use denied_text::{AllowedForm, DenialReason};
+pub use given::{ListGiven, ListKey, PermissionGiven, PlaceGiven, RecordedCalls, RecordedList};
+pub(crate) use guard::PERMISSIONS;
 pub use guard::{GUARDED, GuardEntry, Guarded, refused_by};
 use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss};
-pub use layout::{Laid, Layout, Put, layout};
+pub use layout::{Laid, Layout, Put, ReachedPlace, layout};
 pub use lists::{GuardedList, ListShape};
 pub use members::{
     HookCall,
@@ -52,6 +59,7 @@ pub use record::{
 pub use registrations::{
     MANAGED_MARK,
     REGISTERED,
+    SharedFile,
     SharedSweep,
     WrapperSet,
     Wrappers,
@@ -62,7 +70,7 @@ pub use registrations::{
 pub use route::Writable;
 pub use shown::{Mark, Said, Shown, Word};
 pub use value::{ListItem, SurfaceValue};
-pub use vendor::VendorList;
+pub use vendor::{VendorList, VendorUnread};
 
 /// A `surface_key` row as the read gives it, past the checks that span its
 /// fields.

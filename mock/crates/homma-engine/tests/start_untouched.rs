@@ -144,39 +144,54 @@ fn records_lie_under_the_git_directory(root: &Path) {
     }
 }
 
+// The surface of the fixture reaches the clone, and an ignore file names every path a start writes
+// there. Mutation: a start that writes a path no ignore file names shows it in the status and fails
+// the equality; one that writes nothing into the clone fails the assertion that it was reached.
 #[test]
 fn a_start_leaves_the_tree_as_it_found_it() {
-    let d = fixture();
+    let d = keyed();
     let host = host();
     let before = tree(d.path());
     let out = started(d.path(), host.path());
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     let waited = wait(d.path());
     assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    assert!(
+        d.path().join(".claude/settings.local.json").is_file(),
+        "the surface reached the clone"
+    );
     assert_eq!(tree(d.path()), before);
     assert!(!before.own);
     records_lie_under_the_git_directory(d.path());
 }
 
+// Mutation: a start whose write of the project's settings is not asked of git leaves the file in the
+// tree, which fails the second assertion and shows in the status the third reads; one that is
+// asked and not refused fails the first.
 #[test]
-fn where_the_surface_holds_keys_the_one_thing_a_start_adds_is_the_clone_s_project_settings() {
+fn where_the_surface_holds_keys_a_start_s_write_is_refused_where_the_local_file_is_not_ignored() {
     let d = keyed();
     let host = host();
+    support::seats::put(
+        d.path(),
+        ".gitignore",
+        "/.claude/agents/\n/.claude/hooks/\n/homma.local.toml\n",
+    );
+    run_git(d.path(), &["add", ".gitignore"]);
+    run_git(d.path(), &[
+        "commit",
+        "-qm",
+        "the local file no longer ignored",
+    ]);
     let before = tree(d.path());
     let out = started(d.path(), host.path());
-    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
-    assert_eq!(wait(d.path()).status.code(), Some(0));
-    let after = tree(d.path());
-    assert!(d.path().join(".claude/settings.local.json").is_file());
-    assert_eq!(after.status, format!("{}?? .claude/\n", before.status));
-    assert_eq!(
-        Tree {
-            status: before.status.clone(),
-            ..after
-        },
-        before,
-        "nothing else of the tree moved"
+    let said = said(&out);
+    assert!(
+        said.contains(".claude/settings.local.json is not ignored in this tree"),
+        "the refusal names the path: {said}"
     );
+    assert!(!d.path().join(".claude/settings.local.json").exists());
+    assert_eq!(tree(d.path()), before, "the tree is as the start found it");
 }
 
 #[test]

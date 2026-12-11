@@ -7,7 +7,7 @@
 //! fixture composing every seat and every role naming classes.
 
 use homma_api::Workspace;
-use homma_org::seats::{self, ComposedSeat, Content, SeatOf};
+use homma_org::seats::{self, ComposedSeat, Content, Rows, SeatOf};
 
 use super::put;
 
@@ -32,14 +32,44 @@ fn ws() -> Workspace {
 
 /// The check over the classes fixture and `rows` beside it.
 pub(super) fn checked(rows: &str) -> Result<Vec<ComposedSeat>, Vec<String>> {
+    checked_with(rows, Some("Bash"), &[])
+}
+
+/// The check over the classes fixture and `rows` beside it, the shell tool's name
+/// the host key gives (none where it is unset) and the guarded lists named, each a
+/// name and the text of its file.
+pub(super) fn checked_with(
+    rows: &str,
+    shell_tool: Option<&str>,
+    lists: &[(&str, &str)],
+) -> Result<Vec<ComposedSeat>, Vec<String>> {
+    checked_rows(rows, shell_tool, lists).map(|(_, seats)| seats)
+}
+
+/// [`checked_with`] with the rows it loaded beside the seats it composed.
+pub(super) fn checked_rows(
+    rows: &str,
+    shell_tool: Option<&str>,
+    lists: &[(&str, &str)],
+) -> Result<(Rows, Vec<ComposedSeat>), Vec<String>> {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/rows.toml", rows);
+    let mut named = std::collections::BTreeMap::new();
+    for (name, text) in lists {
+        let file = format!("lists/{name}.json");
+        put(d.path(), &file, text);
+        named.insert((*name).to_string(), file);
+    }
     let lines = |refused: Vec<seats::Refusal>| -> Vec<String> {
         refused.iter().map(|r| r.line().to_string()).collect()
     };
-    let loaded = seats::load(&Content::new(d.path(), Vec::new())).map_err(lines)?;
-    seats::check(&loaded, &ws(), &[]).map_err(lines)
+    let content = Content::new(d.path(), Vec::new())
+        .lists(named)
+        .shell_tool(shell_tool.map(str::to_string));
+    let loaded = seats::load(&content).map_err(lines)?;
+    let composed = seats::check(&loaded, &ws(), &[]).map_err(lines)?;
+    Ok((loaded, composed))
 }
 
 /// The one line `rows` is refused with, which carries every word of `words`.
@@ -397,4 +427,41 @@ fn an_answer_whose_value_no_clashing_class_gives_is_refused_naming_the_seat_and_
             "{ty} answered by `left`"
         );
     }
+}
+
+#[test]
+fn a_class_naming_a_template_the_corpus_does_not_hold_is_refused_by_its_id() {
+    let (rows, _) = checked_rows(
+        include_str!("../fixtures/seats/clean.toml"),
+        Some("Bash"),
+        &[],
+    )
+    .expect("clean");
+    // Mutation: a check that reads no list of held templates, or accepts a name not in it, prints
+    // nothing for the first and one line for the second.
+    let none = seats::unauthored(&rows, &[]);
+    let said: Vec<&str> = none.iter().map(seats::Refusal::line).collect();
+    assert_eq!(
+        said.len(),
+        3,
+        "one line a class naming a template: {said:?}"
+    );
+    for class in ["`lead`", "`reviewer`", "`builder`"] {
+        assert_eq!(
+            said.iter().filter(|l| l.contains(class)).count(),
+            1,
+            "{said:?}"
+        );
+    }
+    // The template is no row's id, and the file of it is no part of the line.
+    for line in &said {
+        assert!(
+            !line.contains("leading") && !line.contains(".tmpl"),
+            "{line}"
+        );
+    }
+    let held = seats::unauthored(&rows, &["leading", "reviewing"]);
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert!(held[0].line().contains("`builder`"), "{held:?}");
+    assert!(seats::unauthored(&rows, &["leading", "reviewing", "building"]).is_empty());
 }

@@ -49,10 +49,26 @@ pub fn unlisted(
     let file = root
         .contain(&ws.join(list))
         .with_context(|| format!("the list {} lies outside the workspace", list.display()))?;
-    let listed = VendorList::read(&file).map_err(anyhow::Error::msg)?;
+    let listed = match VendorList::read(&file) {
+        Ok(listed) => listed,
+        Err(unread) if unread.lacks_version() => {
+            out.refusal(unread.line());
+            return Ok(Outcome::Exit(1));
+        },
+        Err(unread) => return Err(anyhow::Error::msg(unread.line().to_string())),
+    };
+    let Some(taken_at) = version(listed.host_version()) else {
+        out.refusal(&format!(
+            "{file} names no host version that is a number at each of its dots on its first line"
+        ));
+        return Ok(Outcome::Exit(1));
+    };
     let guarded = guard(cfg);
-    if let Some(line) = host.and_then(|h| newer(cfg, &h)) {
+    if let Some(line) = host.as_deref().and_then(|h| newer(cfg, h)) {
         out.line(line);
+    }
+    if host.as_deref().is_some_and(|h| h > taken_at.as_slice()) {
+        out.line(Shown::line().said(Said::HOST_IS_NEWER_THAN_THE_LIST_FILE));
     }
     let joined = |levels: &[String]| levels.join(".");
     for key in listed.keys() {

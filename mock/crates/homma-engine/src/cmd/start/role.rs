@@ -56,15 +56,39 @@ pub(super) fn manifest_dir(manifest: &Path) -> &Path {
 /// through the writer `homma local set` uses so the next start finds it as the key; where it has
 /// none, nothing is written and one line says how the role is kept.
 ///
+/// What it answers with the outcome is the digest of the bytes the bind wrote into the binding
+/// record, none where it wrote none.
+///
 /// # Errors
 /// The clone's own file cannot be read or written.
-pub(crate) fn define(cfg: &Config, manifest: &Path, ws: &Workspace, role: &str) -> Result<Outcome> {
-    let bound = seat::bind(cfg, manifest, ws, Some(role))?;
+pub(crate) fn define(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    role: &str,
+) -> Result<(Outcome, Option<homma_org::agents::Digest>)> {
+    let (bound, digest) = seat::bind_written(cfg, manifest, ws, Some(role))?;
     if !matches!(bound, Outcome::Ok) {
-        return Ok(bound);
+        return Ok((bound, digest));
     }
     let dir = manifest_dir(manifest);
     if homma_core::resolve::written(dir)?.is_some() {
+        // The clone's own file is written only where git ignores it in the tree, asked as every
+        // writer asks; where git does not, the role stays bound as the option for this start.
+        if let Err(failure) = crate::cmd::ignored::require(dir, &[homma_core::local::LOCAL_FILE]) {
+            if failure
+                .downcast_ref::<crate::cmd::ignored::NotIgnored>()
+                .is_none()
+            {
+                return Err(failure);
+            }
+            println!(
+                "the role `{role}` is bound for this start only: the clone's own file is not \
+                 ignored in this tree, so it is not written; keep the role with `homma local set \
+                 session.role {role}` once an ignore file of the tree names it"
+            );
+            return Ok((Outcome::Ok, digest));
+        }
         local::set(dir, "session.role", role)?;
     } else {
         println!(
@@ -72,5 +96,5 @@ pub(crate) fn define(cfg: &Config, manifest: &Path, ws: &Workspace, role: &str) 
              session.role {role}` once the clone has its own file"
         );
     }
-    Ok(Outcome::Ok)
+    Ok((Outcome::Ok, digest))
 }

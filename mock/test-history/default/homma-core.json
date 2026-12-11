@@ -2,35 +2,15 @@
   "version": 2,
   "flavour": "",
   "member": "homma-core",
-  "green": {
-    "full": "85420984aad9f3a4e5983c96e6e74ae401bae778568ff0da7d5fbe8c08f468f4",
-    "own": {
-      "homma-api": "ee5351dcd168dadacc06a333ef165151e718c60709b0622b8b6135e5b5b0de89",
-      "homma-core": "a811167660e9cf83b5c495284320153e6815a6838a3293fc7efb9b0aedd60236",
-      "homma-fixture": "86be8f1e0e8c34213c6cda9d60b86d1c2c5a14d8a3ac00e0626606c66b494fe7"
-    }
-  },
+  "green": null,
   "tests": {
     "homma-core": {
       "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
         "secs": 10.8,
         "passed": true,
-        "passed_at": "f5d9af7d874b0997261b1189c39c06288e45f59b6cd2bc8cf67d715263627187"
+        "passed_at": "59ba5fbbd21323e14f757c7a5d364341e002f70ccf6b694731f96ab2ec69554c"
       }
     }
   },
-  "bins": {
-    "homma-core": "f5d9af7d874b0997261b1189c39c06288e45f59b6cd2bc8cf67d715263627187",
-    "homma-core::config_smoke": "31760e3a545d85d89e349203ab97c0996ba5f5238cbf82100ba41c10adf2bb52",
-    "homma-core::forge_smoke": "469328478bca79230a6b2cf8f4eee2a60382b7bd800475be6ffdfb4674eddd71",
-    "homma-core::hostile_identity_env": "35bad098c08729b8313296b207eb4bd7710c8862fe24079c271ffff76842b41a",
-    "homma-core::hostile_template_dir": "d4a2ede7f42f6880036dceed9c35dd3e1dc297add9d46a8a55a9d2ccccd77ac6",
-    "homma-core::membership_is_detected": "0419f63ca5a80ac377ab842713b891149ace39ab0b73bdd01750e2a31390f1dd",
-    "homma-core::reads_the_local_config": "64c526ae0d396a96436af6cc3ad55629aa81c29df4bb8e45725447e30ce8a6be",
-    "homma-core::repo_smoke": "6f9ed4f9de5d4abce7ef5f45d095946a0ad1d5f7979dc6d357686a5bd13f90b9",
-    "homma-core::scope_skips_the_work": "98a3410c057cdf56964564993f14e716a9d6d33dae5a2bb97d7ecdb0e305524e",
-    "homma-core::start_table": "30c962f61b936634e8f65caf1bd8f46cc592491ac9704218d0425b8d59857c7e",
-    "homma-core::start_unread": "ee1a3dcaea26b24f7ab009922945c5220cb23024fd4fd97ded47d6e10e60a484",
-    "homma-core::template_smoke": "1295f5ec0436fed3e0d759373545753e87788408309cc91fdfe4bd1f1655fa1a"
-  }
+  "bins": {}
 }

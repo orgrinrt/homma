@@ -28,6 +28,7 @@ pub fn content(table: &str, rows: &str) -> tempfile::TempDir {
         };
         put(d.path(), rel, &body);
     }
+    put(d.path(), ".gitignore", super::seats::IGNORED);
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-q", "-m", "rows"]);
@@ -58,13 +59,31 @@ pub fn run(
     payload: &str,
     vars: &[(&str, &str)],
 ) -> std::process::Output {
+    run_in(root, root, None, args, payload, vars)
+}
+
+/// The same run from the working directory `cwd`, with `CLAUDE_PROJECT_DIR` naming `project` where
+/// it is given and unset where it is not, for the child process alone.
+pub fn run_in(
+    root: &Path,
+    cwd: &Path,
+    project: Option<&Path>,
+    args: &[&str],
+    payload: &str,
+    vars: &[(&str, &str)],
+) -> std::process::Output {
     std::fs::create_dir_all(config(root)).unwrap();
     let mut cmd = bin();
     cmd.arg("--config")
         .arg(root.join("homma.toml"))
         .arg("start")
         .args(args)
+        .current_dir(cwd)
         .write_stdin(payload.to_string());
+    match project {
+        Some(dir) => cmd.env("CLAUDE_PROJECT_DIR", dir),
+        None => cmd.env_remove("CLAUDE_PROJECT_DIR"),
+    };
     for (name, value) in environment(root, vars) {
         match value {
             Some(value) => cmd.env(name, value),
@@ -240,4 +259,50 @@ pub fn bound(root: &Path) -> bool {
 /// Exit and printed text of a run, for an assertion's message.
 pub fn said(out: &std::process::Output) -> String {
     format!("exit {:?}: {}", out.status.code(), text(out))
+}
+
+/// The fixture at `root` given two classes with an agent facet and the templates they name, the
+/// template of a third persona that no class names, committed.
+pub fn with_agent_classes(root: &Path) {
+    for (rel, body) in super::seats::TEMPLATES {
+        put(root, rel, body);
+    }
+    put(
+        root,
+        ".shared/agents/spare.md.tmpl",
+        "---\nname: spare\ndescription: A persona no class names.\n---\n\nBody of {{ name }}.\n",
+    );
+    let classes = root.join("registry/classes.toml");
+    let mut rows = std::fs::read_to_string(&classes).unwrap();
+    rows.push_str(
+        "\n[[seat_class]]\nid = \"voicing\"\ndescription = \"d\"\nagent = \"coordinating\"\n\n\
+         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n",
+    );
+    std::fs::write(&classes, rows).unwrap();
+    run_git(root, &["add", ".shared", "registry"]);
+    run_git(root, &["commit", "-qm", "two classes with an agent facet"]);
+}
+
+/// Every entry under `dir`, git's own among them, as its path below `dir` with the bytes of a file,
+/// sorted, none for a directory that is not there: a listing a test takes before and after a run to show that it wrote nothing.
+pub fn listing(dir: &Path) -> Vec<(String, Option<Vec<u8>>)> {
+    fn walk(base: &Path, at: &Path, out: &mut Vec<(String, Option<Vec<u8>>)>) {
+        let Ok(entries) = std::fs::read_dir(at) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            let rel = path.strip_prefix(base).unwrap().display().to_string();
+            if path.is_dir() && !path.is_symlink() {
+                out.push((rel, None));
+                walk(base, &path, out);
+            } else {
+                out.push((rel, Some(std::fs::read(&path).unwrap_or_default())));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
 }

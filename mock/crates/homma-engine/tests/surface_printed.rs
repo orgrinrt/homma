@@ -153,7 +153,7 @@ fn no_verb_prints_a_text_value_or_a_secret_in_either_format() {
         "[[surface_key]]\nid = \"handed\"\nkey = [\"handedIn\"]\nform = \"setting\"\nproduced = \
          true\nmiss = \"report\"\n",
     );
-    put(d.path(), "vendor-keys.txt", "model\nnewKey\n");
+    put(d.path(), "vendor-keys.txt", "# 2.0.0\nmodel\nnewKey\n");
     // `changes` reads committed rows: the rows added, then every text changed
     // to another sentinel.
     run_git(d.path(), &["add", "registry"]);
@@ -322,7 +322,7 @@ fn no_verb_but_changes_prints_a_list_line_a_user_hook_registration_or_the_blessi
         support::surface::BLESSING,
         "SENTINEL_blessing",
     );
-    put(d.path(), "vendor-keys.txt", "model\nnewKey\n");
+    put(d.path(), "vendor-keys.txt", "# 2.0.0\nmodel\nnewKey\n");
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-qm", "the sentinels"]);
     let out = support::seats::seat(d.path(), None, &["bind"]);

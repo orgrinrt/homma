@@ -44,7 +44,11 @@ pub struct Cli {
     /// The workspace root, which is the directory `homma.toml` sits in.
     ///
     /// The launcher always passes this, resolved absolutely, so which
-    /// directory the command was typed in never changes what it operates on.
+    /// directory the command was typed in never changes which clone it reads.
+    /// The start verbs write and judge the tree they run in, the innermost
+    /// one git resolves from `CLAUDE_PROJECT_DIR` where it is set and from
+    /// the working directory where not, and keep their records in that tree's
+    /// own git directory; this names the clone whose rows and steps they use.
     /// Typed by hand it does the same thing for the same reason.
     #[arg(long, global = true)]
     pub dir: Option<PathBuf>,
@@ -488,6 +492,16 @@ pub enum ToolsOp {
     List {},
     /// Print the descriptors that cannot be used, and exit non-zero while there are any.
     Check {},
+    /// The tool rows of the content repository: id, verb, reach, command, what each stands in for and
+    /// the lines a seat is given for it. `--format json` prints the same as a list of objects.
+    Rows {
+        /// How the rows are printed: as a table, or as JSON.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+    },
+    /// Every command a rule names that no tool row and no line of any seat covers: one line a
+    /// command, the rule's name and the command; non-zero while there is any.
+    Uncovered {},
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.
@@ -614,6 +628,12 @@ pub enum AgentOp {
         /// command passes it when it runs the regen for the hook wrappers.
         #[arg(long)]
         skip_surfaces:     bool,
+        /// Sweep homma's registrations out of the clone's tracked shared
+        /// settings file, the one run of the regen that changes it. Without
+        /// the flag the file is read and left as it is, and each registration
+        /// of the regen's own found in it is named in one line.
+        #[arg(long)]
+        sweep_shared:      bool,
     },
 }
 
@@ -897,6 +917,34 @@ pub enum SeatOp {
         /// The class to dispatch.
         class: String,
     },
+
+    /// Answer the call the host hands a hook, one JSON object on standard input, from the denials
+    /// of the bound seat: where a line with no parentheses refuses it, print the denial's id, its
+    /// reason and its allowed form as one line on standard error and exit 2; where none does or no
+    /// seat is bound, print nothing and exit 0. A line in parentheses is matched against no call.
+    Denied {},
+
+    /// Print what a seat is given, through the printer: the bound seat from the binding record, or
+    /// the seat or role named, composed from the checked-out head with nothing written. `--format
+    /// json` prints the same lines as one array. With `--against`, compare instead: print each
+    /// path at which the settings file differs from the user settings the seat would be given,
+    /// with no value, and exit 1 on any.
+    Given {
+        /// How the lines are printed: as text, or as JSON serialised from the same lines and
+        /// nothing else.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format:  LineFormat,
+        /// A seat's or a role's id; none means the bound seat.
+        id:      Option<String>,
+        /// A settings file under the workspace root or the host's config directory to compare
+        /// the seat's user settings with.
+        #[arg(long)]
+        against: Option<PathBuf>,
+        /// The vendor's list of settings keys, read under the same roots, which names a path that
+        /// differs by the levels of its key where no level of the path holds a dot.
+        #[arg(long, requires = "against")]
+        list:    Option<PathBuf>,
+    },
 }
 
 /// `surface` subcommands.
@@ -984,7 +1032,20 @@ pub enum AgentsOp {
     /// edit on the next run. A template no class names is reported and not
     /// generated; a generated file whose template is gone is named and left
     /// where it is.
-    Render {},
+    ///
+    /// With `--against <dir>` nothing is written: the files the classes give
+    /// are compared with the agent files of the directory, which lies under the
+    /// workspace root or the host's config directory. One line each file that
+    /// differs, `missing` or `extra`, an identity's definition not counted
+    /// extra, no text of a file printed; a file whose name does not end in
+    /// `.md` or begins with a dot is not compared. Exit 1 where any line is
+    /// printed, 0 with nothing printed where the two are equal.
+    Render {
+        /// Compare the generated files with this directory instead of writing
+        /// them.
+        #[arg(long)]
+        against: Option<PathBuf>,
+    },
 }
 
 /// `identity` subcommands.

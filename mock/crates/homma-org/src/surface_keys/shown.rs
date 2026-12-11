@@ -10,7 +10,9 @@
 //! text value or an item of a row's list. Three more are for `changes`
 //! alone, whose list is carried into a commit message: a line of a guarded
 //! list, a user hook registration and the words of the blessing, each built
-//! only by the read of its committed source.
+//! only by the read of its committed source. Two more are for `seat denied`
+//! alone: a denial's reason and the form allowed in its place, each given
+//! only by the rows a read of the denial rows gave.
 
 use std::fmt;
 
@@ -19,7 +21,8 @@ mod said_seat;
 use homma_api::surface_keys::{Form, KeyPlace};
 use serde::Serialize;
 
-use super::committed::{Blessing, ListLine, UserRegistration};
+use super::committed::{Blessing, HookEvent, ListLine, UserRegistration};
+use super::denied_text::{AllowedForm, DenialReason};
 use super::names::{KeyLevels, RowId, RowPlace};
 use super::value::SurfaceValue;
 
@@ -43,6 +46,8 @@ pub enum Word {
     Missing,
     /// A key homma set that no row gives any more.
     Stale,
+    /// A key a settings file holds that the seat is not given.
+    Extra,
 }
 
 impl Word {
@@ -57,6 +62,7 @@ impl Word {
             Word::Differs => "differs",
             Word::Missing => "missing",
             Word::Stale => "stale",
+            Word::Extra => "extra",
         }
     }
 }
@@ -96,6 +102,12 @@ impl Said {
     /// Ahead of the host version homma's guarded list was taken at, where the
     /// host a start hands in is newer.
     pub const HOST_IS_NEWER: Self = Self("the host is newer than homma's guarded list, which was");
+    /// Where the host a start hands in is newer than the version the vendor's list
+    /// file names it was taken at, so a key the host gained since is in no list.
+    pub const HOST_IS_NEWER_THAN_THE_LIST_FILE: Self = Self(
+        "the host is newer than the list file, which names the host version it was taken at on \
+         its first line",
+    );
     /// The host version `--host` hands in has a part that is no number.
     pub const HOST_VERSION_IS_NO_VERSION: Self =
         Self("the host version given is no version, a number at each of its dots");
@@ -258,8 +270,14 @@ enum Part {
     Line(ListLine),
     /// A user hook registration, which `changes` alone prints.
     Registration(UserRegistration),
+    /// The event of a hook registration, which `seat given` prints beside a count.
+    Event(HookEvent),
     /// The words of the blessing, which `changes` alone prints.
     Blessing(Blessing),
+    /// Why a call is denied, which `homma seat denied` alone prints.
+    Reason(DenialReason),
+    /// The form allowed in the place of a denied call, which `homma seat denied` alone prints.
+    Allowed(AllowedForm),
     /// Punctuation the next part follows with no space.
     Open(Mark),
     /// Punctuation that follows the part before it with no space.
@@ -373,11 +391,32 @@ impl Shown {
         self.with(Part::Registration(registration.clone()))
     }
 
+    /// The line with the event of a hook registration after what it holds.
+    #[must_use]
+    pub fn event(self, event: &HookEvent) -> Self {
+        self.with(Part::Event(event.clone()))
+    }
+
     /// The line with the words of the blessing, one printed line a line of
     /// the words. `changes` alone takes them.
     #[must_use]
     pub fn blessing(self, blessing: &Blessing) -> Self {
         self.with(Part::Blessing(blessing.clone()))
+    }
+
+    /// The line with the reason a denial row gives after what it holds, as the
+    /// row writes it. `seat denied` alone takes one.
+    #[must_use]
+    pub fn reason(self, reason: &DenialReason) -> Self {
+        self.with(Part::Reason(reason.clone()))
+    }
+
+    /// The line with the form a denial row allows in the place of the denied
+    /// call after what it holds, as the row writes it. `seat denied` alone
+    /// takes one.
+    #[must_use]
+    pub fn allowed(self, form: &AllowedForm) -> Self {
+        self.with(Part::Allowed(form.clone()))
     }
 
     /// The line with punctuation of homma's own that the next part follows
@@ -424,7 +463,10 @@ impl fmt::Display for Shown {
                     write!(f, "{} {side} {}", l.key().join("."), l.item())?;
                 },
                 Part::Registration(r) => registered(f, r)?,
+                Part::Event(e) => f.write_str(e.as_str())?,
                 Part::Blessing(b) => f.write_str(&b.lines().collect::<Vec<_>>().join("\n"))?,
+                Part::Reason(r) => f.write_str(r.as_str())?,
+                Part::Allowed(a) => f.write_str(a.as_str())?,
                 Part::Open(m) | Part::Close(m) => f.write_str(m.as_str())?,
             }
         }

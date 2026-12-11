@@ -248,10 +248,12 @@ fn side_at(
     let mut layers = Vec::new();
     let mut paths = Vec::new();
     let mut sources = None;
+    let mut shell_tool = None;
     if let Some(text) = show(manifest)? {
         let beside = Path::new(manifest).parent().unwrap_or(Path::new(""));
         let parsed = Config::parse(&text).ok();
         sources = parsed.as_ref().and_then(|c| c.start.sources.clone());
+        shell_tool = parsed.as_ref().and_then(|c| c.start.shell_tool.clone());
         let named = parsed
             .map(|c| c.layers.names().to_vec())
             .unwrap_or_default();
@@ -286,6 +288,7 @@ fn side_at(
         .named(cfg.workspace.name.as_str())
         .lists(lists.clone())
         .sources(sources)
+        .shell_tool(shell_tool)
         .guarded(guarded.clone());
     let rows = match seats::load(&content) {
         Ok(rows) => rows,
@@ -311,25 +314,35 @@ fn side_at(
     }))
 }
 
-/// The lines of `lines` the seat `seat` is composed with: each allowed one
-/// its lists give and each denied one, a line denied by any of its classes
-/// written denied alone.
-fn of_seat<'a>(seat: Option<&ComposedSeat>, lines: &'a [ListLine]) -> BTreeSet<&'a ListLine> {
+/// The lines the seat `seat` is composed with: each line of `lines` its lists
+/// give, and the permission lines its calls give, the allowed ones less every
+/// denied line and the denied ones.
+fn of_seat(seat: Option<&ComposedSeat>, lines: &[ListLine]) -> BTreeSet<ListLine> {
     let Some(seat) = seat else {
         return BTreeSet::new();
     };
-    lines
-        .iter()
-        .filter(|l| {
-            seat.lists().iter().any(|c| {
-                c.key == l.key()
-                    && if l.denied() {
-                        c.denied.contains_key(l.item())
-                    } else {
-                        c.allowed.contains_key(l.item())
-                    }
-            })
+    let given = lines.iter().filter(|l| !l.is_permission()).filter(|l| {
+        seat.lists().iter().any(|c| {
+            c.key == l.key()
+                && if l.denied() {
+                    c.denied.contains_key(l.item())
+                } else {
+                    c.allowed.contains_key(l.item())
+                }
         })
+    });
+    given
+        .cloned()
+        .chain(
+            seat.permission_allow()
+                .iter()
+                .map(|i| ListLine::permission(false, i)),
+        )
+        .chain(
+            seat.permission_deny()
+                .iter()
+                .map(|i| ListLine::permission(true, i)),
+        )
         .collect()
 }
 

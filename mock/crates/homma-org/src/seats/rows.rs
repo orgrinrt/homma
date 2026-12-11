@@ -94,6 +94,10 @@ pub struct ClassRow {
     pub pushes:        Vec<String>,
     /// The fields a start prompt of such a seat must carry.
     pub prompt_fields: Vec<String>,
+    /// The verbs it offers, ids of `tool` rows.
+    pub tools:         Vec<String>,
+    /// The denials it gives, ids of `denial` rows.
+    pub denies:        Vec<String>,
     /// What it gives.
     pub description:   String,
     /// The file the row was read from.
@@ -138,6 +142,114 @@ pub struct RepositoryRow {
     pub file:        String,
 }
 
+/// Where a tool row's verb comes from: a built-in command of homma, or a tool
+/// of the content repository. The two values a row's `reach` holds, read once
+/// at the read of the row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// A built-in command of homma.
+    Host,
+    /// A tool of the content repository.
+    Workspace,
+}
+
+impl Reach {
+    /// The reach a row's word names, none for any other word.
+    pub fn read(word: &str) -> Option<Self> {
+        match word {
+            "host" => Some(Self::Host),
+            "workspace" => Some(Self::Workspace),
+            _ => None,
+        }
+    }
+
+    /// The word a row spells it by.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Workspace => "workspace",
+        }
+    }
+}
+
+/// A `tool` row: one verb of homma.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolRow {
+    /// The row's id.
+    pub id:          String,
+    /// The words after `homma` that run it, as written.
+    pub verb:        Vec<String>,
+    /// Where the verb comes from, as the read of the row gave it.
+    pub reach:       Reach,
+    /// The host's tools or programs it stands in for.
+    pub stands_for:  Vec<String>,
+    /// What it is.
+    pub description: String,
+    /// The file the row was read from.
+    pub file:        String,
+}
+
+impl ToolRow {
+    /// The words of the row's command: `homma` and then its verb.
+    pub fn command_words(&self) -> impl Iterator<Item = &str> {
+        std::iter::once("homma").chain(self.verb.iter().map(String::as_str))
+    }
+
+    /// The row's command, its words apart by one space.
+    pub fn command(&self) -> String {
+        self.command_words().collect::<Vec<_>>().join(" ")
+    }
+
+    /// Whether the command that `words` make begins with the row's command: the words of it first.
+    pub fn runs(&self, words: &[&str]) -> bool {
+        words.len() >= self.command_words().count()
+            && self.command_words().zip(words).all(|(own, w)| own == *w)
+    }
+}
+
+/// A `denial` row: one deny line with why it is there. A field that is
+/// absent is `None`, so the check tells an empty list from none. Its `Debug` prints the word of
+/// the reason and of the allowed form in place of their text.
+#[derive(Clone, PartialEq, Eq)]
+pub struct DenialRow {
+    /// The row's id.
+    pub id:             String,
+    /// A host tool denied whole.
+    pub tool:           Option<String>,
+    /// The leading words of a shell command.
+    pub words:          Option<Vec<String>>,
+    /// Option words that make a call denied after the leading words.
+    pub options:        Vec<String>,
+    /// Deny lines kept exactly as written.
+    pub lines:          Option<Vec<String>>,
+    /// Why the call is denied. Private to the crate: only the rows a binding record holds give it,
+    /// as a [`DenialReason`](crate::surface_keys::DenialReason).
+    pub(crate) reason:  String,
+    /// The form that is allowed in its place. Private to the crate, as the reason is, and given as
+    /// an [`AllowedForm`](crate::surface_keys::AllowedForm).
+    pub(crate) instead: String,
+    /// The file the row was read from.
+    pub file:           String,
+    /// The line the row begins at in its file.
+    pub line:           u32,
+}
+
+impl std::fmt::Debug for DenialRow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DenialRow")
+            .field("id", &self.id)
+            .field("tool", &self.tool)
+            .field("words", &self.words)
+            .field("options", &self.options)
+            .field("lines", &self.lines)
+            .field("reason", &format_args!("reason"))
+            .field("instead", &format_args!("instead"))
+            .field("file", &self.file)
+            .field("line", &self.line)
+            .finish()
+    }
+}
+
 /// A `role` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoleRow {
@@ -166,30 +278,16 @@ pub struct Rows {
     pub(crate) lists:        BTreeMap<String, crate::surface_keys::GuardedList>,
     pub(crate) steps:        BTreeMap<String, StepRow>,
     pub(crate) repositories: BTreeMap<String, RepositoryRow>,
+    pub(crate) tools:        BTreeMap<String, ToolRow>,
+    pub(crate) denials:      BTreeMap<String, DenialRow>,
     /// The words `[start] sources` lists, or none where the key is unset.
     pub(crate) sources:      Option<Vec<String>>,
+    /// The name the host gives its shell tool in a permission line, or none
+    /// where `[start] shell_tool` is unset.
+    pub(crate) shell_tool:   Option<String>,
 }
 
 impl Rows {
-    /// The surface key rows a start read, from their row forms as the binding
-    /// record holds them, each read back through the read of a row; or each
-    /// refusal of them. Nothing else of the rows is held.
-    pub fn recorded(
-        forms: &[crate::surface_keys::KeyRowForm],
-    ) -> Result<Self, Vec<super::Refusal>> {
-        let mut rows = Self::default();
-        let mut refused = Vec::new();
-        for form in forms {
-            match form.read() {
-                Ok(row) => {
-                    rows.keys.insert(row.id().as_str().to_string(), row);
-                },
-                Err(r) => refused.extend(r),
-            }
-        }
-        if refused.is_empty() { Ok(rows) } else { Err(refused) }
-    }
-
     /// The guarded lists `[surface] lists` names, read, by name.
     pub const fn lists(&self) -> &BTreeMap<String, crate::surface_keys::GuardedList> {
         &self.lists
@@ -230,8 +328,24 @@ impl Rows {
         &self.repositories
     }
 
+    /// The tool rows, by id.
+    pub const fn tools(&self) -> &BTreeMap<String, ToolRow> {
+        &self.tools
+    }
+
+    /// The denial rows, by id.
+    pub const fn denials(&self) -> &BTreeMap<String, DenialRow> {
+        &self.denials
+    }
+
     /// The words `[start] sources` lists, or none where the key is unset.
     pub fn sources(&self) -> Option<&[String]> {
         self.sources.as_deref()
+    }
+
+    /// The name the host gives its shell tool in a permission line, or none
+    /// where `[start] shell_tool` is unset.
+    pub fn shell_tool(&self) -> Option<&str> {
+        self.shell_tool.as_deref()
     }
 }

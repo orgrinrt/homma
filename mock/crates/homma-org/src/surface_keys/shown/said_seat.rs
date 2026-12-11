@@ -15,6 +15,8 @@ use crate::seats::AgentFacet;
 impl Said {
     /// The name of the agent facet's family.
     pub const AGENT_FACET: Self = Self(<AgentFacet as Family>::NAME);
+    /// Ahead of the count of a guarded key's allowed items.
+    pub const ALLOWED: Self = Self("allowed");
     /// After the ids of classes that name one template.
     pub const ALL_NAME_ONE_TEMPLATE: Self =
         Self("all name one template, and each would own its one file");
@@ -51,12 +53,16 @@ impl Said {
     pub const CLASHES_AT: Self = Self("clashes at");
     /// After a role whose classes compose no seat.
     pub const COMPOSES_NO_SEAT: Self = Self("composes no seat");
+    /// Ahead of the count of a guarded key's denied items.
+    pub const DENIED: Self = Self("denied");
     /// Between a class's id and the id of a class it dispatches.
     pub const DISPATCHES: Self = Self("dispatches");
     /// Ahead of the classes a seat is formed of.
     pub const FORMED_OF: Self = Self("formed of");
     /// Ahead of where a role's classes clash.
     pub const FORMS_A_SEAT_THAT_CLASHES_AT: Self = Self("forms a seat that clashes at");
+    /// Ahead of the classes that gave a key's value.
+    pub const GIVEN_BY: Self = Self("given by");
     /// Between a class and what it gives.
     pub const GIVES: Self = Self("gives");
     /// Ahead of the key a seat answers twice.
@@ -81,6 +87,9 @@ impl Said {
     pub const MAY_NOT_DISPATCH: Self = Self("may not dispatch");
     /// Ahead of what a seat names in a field.
     pub const NAMES: Self = Self("names");
+    /// After the id of a class whose agent facet names a template the agent corpus does not hold.
+    pub const NAMES_A_TEMPLATE_THAT_IS_NOT_AUTHORED: Self =
+        Self("names a template that is not authored in the agent corpus");
     /// A list with no item.
     pub const NONE: Self = Self("none");
     /// A seat that may dispatch no class.
@@ -90,6 +99,9 @@ impl Said {
         "no role is set, so no seat is bound: set one with `homma local set session.role <role>`, \
          with the variable `[session] role_var` names, or with `--role`, and a start binds it",
     );
+    /// Where a seat given nothing is asked what it is given.
+    pub const NO_SEAT_IS_BOUND_SO_NOTHING_IS_GIVEN: Self =
+        Self("no seat is bound, so nothing is given");
     /// `may-dispatch` for a session no start bound.
     pub const NO_SEAT_IS_BOUND_SO_NO_CLASS_MAY_BE_DISPATCHED: Self = Self(
         "no seat is bound, so no class may be dispatched: a start binds one with `homma seat bind`",
@@ -100,6 +112,20 @@ impl Said {
         Self("no seat row and no role row answers a name given; the seats there are");
     /// After the agent facet's name.
     pub const OF_THE_MAIN_THREAD: Self = Self("of the main thread");
+    /// After the count of a set's items the seat lacks, the file having them.
+    pub const ONLY_THE_FILE_HOLDS: Self = Self("only the file holds");
+    /// After the count of a set's items the file lacks, the seat having them.
+    pub const ONLY_THE_SEAT_HOLDS: Self = Self("only the seat holds");
+    /// After the levels of a key and the count of the paths below it that differ and which no read
+    /// of keys names.
+    pub const PATHS_BELOW: Self = Self("paths below");
+    /// After the count of the paths that differ and which no read of keys names, nor any key
+    /// above them.
+    pub const PATHS_THAT_NO_READ_OF_KEYS_NAMES: Self = Self("paths that no read of keys names");
+    /// Ahead of the count of the registrations on an event.
+    pub const REGISTRATIONS_ON: Self = Self("registrations on");
+    /// Where a key's value is its key row's own.
+    pub const ROW: Self = Self("row");
     /// After a seat's or a role's id that is one of the words the binding
     /// record writes where an id stands.
     pub const TAKES_A_WORD_WRITTEN_WHERE_AN_ID_STANDS: Self = Self(

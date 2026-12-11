@@ -23,10 +23,11 @@ use homma_api::Workspace;
 use homma_api::composition::{Answer, Union};
 
 use super::clash::{Clash, role_at, seat_line};
-use super::compose::{compose_keyed, compose_union};
+use super::compose::{Items, compose_keyed, compose_union};
 use super::composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 use super::families::{
     AgentFacet,
+    Calls,
     Dispatches,
     GuardedLists,
     MainThread,
@@ -89,6 +90,7 @@ pub fn check(
     let wanted = |id: &str| only.is_empty() || only.iter().any(|o| o == id);
     let mut refused = classes(rows);
     refused.extend(steps::rows_refusals(rows));
+    refused.extend(super::calls::rows_refusals(rows));
     for name in only {
         if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
             let line = Shown::line().said(Said::NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN);
@@ -195,6 +197,21 @@ fn classes(rows: &Rows) -> Vec<Refusal> {
         ));
     }
     refused
+}
+
+/// One line a class whose agent facet names a template that is not among `held`, the names of the
+/// templates the agent corpus holds. The template is no row's id, so a line names the class alone.
+///
+/// The corpus is read by the caller, where `homma agents` reads it, so the check holds no path.
+pub fn unauthored(rows: &Rows, held: &[&str]) -> Vec<Refusal> {
+    rows.classes
+        .values()
+        .filter(|class| class.agent.as_deref().is_some_and(|t| !held.contains(&t)))
+        .map(|class| {
+            let line = named::the(Shown::line(), rows, Named::Class, &class.id);
+            Refusal::shown(&line.said(Said::NAMES_A_TEMPLATE_THAT_IS_NOT_AUTHORED))
+        })
+        .collect()
 }
 
 /// The handle of the entry a seat's identity answers to, through `resolve`:
@@ -362,6 +379,7 @@ fn compose(
         values,
     )
     .with_lists(lists(rows, &held))
+    .with_calls(calls(rows, &held))
     .with_start(
         plan,
         reads.into_keys().collect(),
@@ -388,6 +406,17 @@ fn given_of<F: Union<Item = String>>(
 fn start_lines(rows: &Rows, who: &str, classes: &ClassList) -> Vec<Refusal> {
     let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
     steps::seat_refusals(rows, who, &held)
+}
+
+/// The calls the classes `held` give, composed by the law of a set with a denying side: the lines
+/// of each tool row allowed, the lines of each denial denied.
+fn calls(rows: &Rows, held: &[&ClassRow]) -> Items<String> {
+    let gifts = super::calls::gifts(rows, held);
+    let gifts: Vec<(&str, &[String], &[String])> = gifts
+        .iter()
+        .map(|(c, a, d)| (c.as_str(), a.as_slice(), d.as_slice()))
+        .collect();
+    compose_union::<Calls>(&gifts)
 }
 
 /// The guarded lists the classes `held` give, composed by the law of a set

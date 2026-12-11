@@ -12,7 +12,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use homma_api::surface_keys::Reachable;
 use homma_org::seats::{self, Content, Rows};
 use homma_org::surface_keys::{Guarded, Put, SurfaceValue, layout};
 
@@ -169,8 +168,9 @@ fn every_row_times_every_place_holds_the_value_where_the_generator_reaches_and_n
                 r.iter().map(ToString::to_string).collect::<Vec<_>>()
             )
         });
-    for place in Reachable::ALL {
-        let at = laid.at(place);
+    for reached in laid.places() {
+        let place = reached.reached();
+        let at = laid.at(reached);
         for c in &cases {
             let found: Vec<(Vec<String>, Put)> = at
                 .iter()
@@ -194,8 +194,9 @@ fn a_secret_is_written_to_no_place_by_its_path_or_its_name() {
     let cases = cases();
     let rows = rows(&cases);
     let laid = layout(Guarded::shipped(), &rows, &given(&cases), &produced(&cases)).unwrap();
-    for place in Reachable::ALL {
-        for l in laid.at(place) {
+    for reached in laid.places() {
+        let place = reached.reached();
+        for l in laid.at(reached) {
             assert!(
                 !l.row().as_str().ends_with("_secret"),
                 "a secret is laid at `{}`: {:?}",

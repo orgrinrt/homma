@@ -110,9 +110,10 @@ fn bound(
     };
     let writer = writer(cfg)?;
     let guarded = guard(cfg);
-    for place in [Reachable::UserSettings, Reachable::ProjectSettings] {
+    for at in given.laid.places() {
+        let place = at.reached();
         let held = writer.held(place)?;
-        let owned = given.owned(place);
+        let owned = given.owned(at);
         for laid in owned.laid() {
             let Some(row) = given.rows.keys().get(laid.row().as_str()) else {
                 continue;
@@ -145,7 +146,7 @@ fn bound(
             }
         }
     }
-    for laid in given.laid.at(Reachable::UserSettings) {
+    for laid in given.laid.at(given.laid.user()) {
         let Some(row) = given.rows.keys().get(laid.row().as_str()) else {
             continue;
         };
@@ -166,10 +167,43 @@ fn bound(
             );
         }
     }
+    let user = writer.held(Reachable::UserSettings)?;
+    produced_drift(
+        &given.rows,
+        &user,
+        &writer.held(Reachable::ProjectSettings)?,
+        out,
+    );
     shared(cfg, &given.rows, out)?;
     not_checked(&given.rows, out);
-    let user = writer.held(Reachable::UserSettings)?;
     Ok(misses(&given.rows, Some(&user), out))
+}
+
+/// Each produced key compared at the project's local file against its value in the user settings,
+/// which a `put` writes first: the local file lacking it where the user settings hold it is
+/// `missing` there, and holding another value `differs` there. A produced key the user settings
+/// do not hold was written by no `put`, and is a miss, as `misses` says.
+fn produced_drift(
+    rows: &Rows,
+    user: &Map<String, Value>,
+    local: &Map<String, Value>,
+    out: &mut Printer,
+) {
+    for row in rows.keys().values() {
+        if row.value() != Some(&SurfaceValue::Produced) {
+            continue;
+        }
+        let Some(at) = path(row) else { continue };
+        let Some(want) = value_at(user, &at) else { continue };
+        let line = Shown::line()
+            .levels(row.key())
+            .key_place(KeyPlace::Reachable(Reachable::ProjectSettings));
+        match value_at(local, &at) {
+            None => out.line(line.word(Word::Missing)),
+            Some(now) if now != want => out.line(line.word(Word::Differs)),
+            Some(_) => {},
+        }
+    }
 }
 
 /// `line` with the value `v` after it where it is a number or a flag.
@@ -182,7 +216,7 @@ fn shown(line: Shown, v: &SurfaceValue) -> Shown {
 
 /// The guarded entry `path` lies under: a key of a guarded list, or the
 /// hooks.
-fn entry_of<'g>(guarded: &'g Guarded, path: &[String]) -> Option<&'g GuardEntry> {
+pub(crate) fn entry_of<'g>(guarded: &'g Guarded, path: &[String]) -> Option<&'g GuardEntry> {
     guarded
         .entries()
         .iter()
@@ -216,6 +250,14 @@ fn guarded_drift(
         match value_at(held, path) {
             None => drift(path, Word::Missing),
             Some(now) if !same_set(now, list.items()) => drift(path, Word::Differs),
+            Some(_) => {},
+        }
+    }
+    for side in owned.permissions() {
+        let path = side.key().path();
+        match value_at(held, &path) {
+            None => drift(&path, Word::Missing),
+            Some(now) if !same_set(now, side.items()) => drift(&path, Word::Differs),
             Some(_) => {},
         }
     }

@@ -1,7 +1,6 @@
 {
   "permissions": {
-    "allow": ["Edit", "Bash(make:*)", "Read"],
-    "deny": ["Bash(rm:*)"]
+    "allow": ["Edit", "Bash(make:*)", "Read"]
   },
   "enabledPlugins": {
     "fixture-tools@fixture-market": true,

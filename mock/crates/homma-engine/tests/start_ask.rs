@@ -205,6 +205,8 @@ fn an_input_from_nothing_or_a_pipe_is_never_asked_with_ask_seconds_set() {
     cmd.arg("--config")
         .arg(d.path().join("homma.toml"))
         .arg("start")
+        .current_dir(d.path())
+        .env_remove("CLAUDE_PROJECT_DIR")
         .stdin(std::process::Stdio::null());
     for (name, value) in environment(d.path(), &[]) {
         match value {

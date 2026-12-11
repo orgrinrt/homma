@@ -1733,6 +1733,7 @@ dependencies = [
  "muisti",
  "notko",
  "predicates",
+ "pulldown-cmark",
  "regex",
  "renki",
  "renki-dirs",
@@ -1758,6 +1759,7 @@ dependencies = [
 name = "homma-org"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "homma-api",
  "homma-core",
  "jiff",

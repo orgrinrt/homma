@@ -10,14 +10,14 @@
 //! ran for. Everything generated from a seat takes one, so nothing is generated
 //! from a seat that did not pass. It serialises, for the binding record.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
 use super::compose::{Given, Items};
 use super::rows::ClassList;
 use super::steps::{Access, PlannedStep};
-use crate::surface_keys::{ListShape, RowId, SurfaceValue};
+use crate::surface_keys::{ListShape, PERMISSIONS, RowId, SurfaceValue};
 
 /// Which seat a composed seat is: a seat row's, or one formed from a role's
 /// classes, which has no row of its own.
@@ -42,6 +42,9 @@ pub struct ComposedSeat {
     values:          BTreeMap<String, Given<SurfaceValue>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     lists:           Vec<ComposedList>,
+    // Written where empty too, as the start's fields are: a record with no calls is one an earlier
+    // build wrote.
+    calls:           Items<String>,
     // The fields a start reads back are always written, empty or not: a record that holds none of
     // them is one an earlier build wrote, and the read refuses it.
     plan:            Vec<PlannedStep>,
@@ -79,6 +82,16 @@ pub struct ComposedList {
     pub denied:  BTreeMap<String, Vec<String>>,
 }
 
+/// Whether a guarded key is where the host's allow lines lie: `permissions` with its two sides, or
+/// the `allow` side beneath it.
+fn allow_side(key: &[String]) -> bool {
+    match key {
+        [p] => p == PERMISSIONS,
+        [p, side] => p == PERMISSIONS && side == "allow",
+        _ => false,
+    }
+}
+
 impl ComposedSeat {
     /// The seat as the check composes it. Not public: the check is the only
     /// maker.
@@ -98,6 +111,10 @@ impl ComposedSeat {
             dispatches,
             values,
             lists: Vec::new(),
+            calls: Items {
+                allowed: BTreeMap::new(),
+                denied:  BTreeMap::new(),
+            },
             plan: Vec::new(),
             reads: Vec::new(),
             pushes: Vec::new(),
@@ -164,6 +181,35 @@ impl ComposedSeat {
     /// Its guarded lists, composed, one guarded key an entry, sorted by key.
     pub fn lists(&self) -> &[ComposedList] {
         &self.lists
+    }
+
+    /// The same seat with the calls its classes give. Not public, as `new`.
+    pub(crate) fn with_calls(mut self, calls: Items<String>) -> Self {
+        self.calls = calls;
+        self
+    }
+
+    /// The calls its classes give: the lines of each tool row on the allowing side, each with the
+    /// classes that gave it, and the lines of each denial on the denying side. A line both allowed
+    /// and denied is on the denying side alone.
+    pub const fn calls(&self) -> &Items<String> {
+        &self.calls
+    }
+
+    /// The lines under `permissions.allow` the seat is given: the allow lines of its guarded lists
+    /// with its allowed calls, less every denied line, sorted.
+    pub fn permission_allow(&self) -> Vec<String> {
+        let mut lines: BTreeSet<&String> = self.calls.allowed.keys().collect();
+        for list in self.lists.iter().filter(|l| allow_side(&l.key)) {
+            lines.extend(list.allowed.keys());
+        }
+        lines.retain(|l| !self.calls.denied.contains_key(*l));
+        lines.into_iter().cloned().collect()
+    }
+
+    /// The lines under `permissions.deny` the seat is given: its denied calls, sorted.
+    pub fn permission_deny(&self) -> Vec<String> {
+        self.calls.denied.keys().cloned().collect()
     }
 
     /// Whether its guarded lists spell the same lines as `other`'s: each
