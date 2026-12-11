@@ -45,28 +45,6 @@ impl WorkTree {
 /// answer.
 const NO_REPOSITORY: &str = "fatal: not a git repository (or any";
 
-/// What git's search upward looks for in each directory.
-const DOT_GIT: &str = ".git";
-
-/// The `.git` git's search from `dir` passed over: the first one in `dir` or a directory above it,
-/// up to the mount point git's `line` names where it names one. Where git found no repository and
-/// such a `.git` is there, git could not read the repository it belongs to.
-fn passed_over(dir: &Path, line: &str) -> Option<PathBuf> {
-    let stop = line
-        .split_once("mount point ")
-        .map(|(_, rest)| PathBuf::from(rest.trim_end().trim_end_matches(')')));
-    for at in dir.ancestors() {
-        let candidate = at.join(DOT_GIT);
-        if std::fs::symlink_metadata(&candidate).is_ok() {
-            return Some(candidate);
-        }
-        if stop.as_deref() == Some(at) {
-            break;
-        }
-    }
-    None
-}
-
 /// The variables that keep git's lines in the C locale, so what it printed is read as it wrote it.
 const C_LOCALE: [(&str, &str); 2] = [("LC_ALL", "C"), ("LANGUAGE", "")];
 
@@ -76,11 +54,11 @@ const C_LOCALE: [(&str, &str); 2] = [("LC_ALL", "C"), ("LANGUAGE", "")];
 /// repository, which has none.
 ///
 /// The answers are told apart by what git said: its `true` or `false`, and the line it prints where
-/// its search upward found no repository. That line is no repository only where the search passed
-/// over no `.git`: one it passed over is a repository git does not read, a `.git` directory with no
-/// `HEAD` among them, and an error. Any other failure of git, a git file naming a git directory that
-/// is gone, a configuration it does not read or an ownership it does not trust among them, is an
-/// error and never taken for no work tree.
+/// its search upward found no repository, which is no repository whatever git passed over on the
+/// way, a ceiling it was given or a `.git` that is no repository among them. A clone or a worktree
+/// of a clone that git no longer reads is told by its judge, which knows the clone. Any other
+/// failure of git, a git file naming a git directory that is gone, a configuration it does not read
+/// or an ownership it does not trust among them, is an error and never taken for no work tree.
 ///
 /// # Errors
 /// git could not be started in `dir`, or it failed there for a cause of its own.
@@ -92,22 +70,12 @@ pub fn locate(dir: &Path) -> Result<Option<WorkTree>, GitError> {
         None,
     )?;
     if !inside.ok() {
-        let searched = inside
+        if inside
             .stderr
             .lines()
-            .find(|line| line.starts_with(NO_REPOSITORY));
-        if let Some(line) = searched {
-            let Some(unread) = passed_over(dir, line) else {
-                return Ok(None);
-            };
-            return Err(GitError::Failed {
-                command: inside.command_line(),
-                stderr:  format!(
-                    "{}; {} is there, and git does not read it as a repository",
-                    inside.stderr.trim(),
-                    unread.display()
-                ),
-            });
+            .any(|line| line.starts_with(NO_REPOSITORY))
+        {
+            return Ok(None);
         }
         return Err(GitError::Failed {
             command: inside.command_line(),

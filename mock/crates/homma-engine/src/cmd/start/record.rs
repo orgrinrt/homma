@@ -239,7 +239,8 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
         .with_context(|| format!("git cannot say which tree the clone {} is", clone.display()))?
         .with_context(|| {
             format!(
-                "the clone {} lies in no git work tree git reads",
+                "git answers that the clone {} lies in no work tree: git does not read it as a \
+                 repository",
                 clone.display()
             )
         })?;

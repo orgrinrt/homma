@@ -38,6 +38,11 @@ fn repository(dir: &Path) {
 /// left as the listings were: the verbs of the host's hooks with exit 0, and the two that read the
 /// record with exit 1, there being no record for the tree.
 fn left_as_it_was(clone: &Path, foreign: &Path) {
+    left_as_it_was_with(clone, foreign, &[]);
+}
+
+/// The same with `vars` set for each run.
+fn left_as_it_was_with(clone: &Path, foreign: &Path, vars: &[(&str, &str)]) {
     let before = (listing(foreign), listing(clone));
     for (cwd, project) in [(clone, Some(foreign)), (foreign, None)] {
         for (args, payload, code) in [
@@ -49,7 +54,7 @@ fn left_as_it_was(clone: &Path, foreign: &Path) {
             (vec!["show"], "", 1),
             (vec!["field", "role"], "", 1),
         ] {
-            let out = run_in(clone, cwd, project, &args, payload, &[]);
+            let out = run_in(clone, cwd, project, &args, payload, vars);
             assert_eq!(out.status.code(), Some(code), "{args:?}: {}", said(&out));
         }
     }
@@ -86,4 +91,30 @@ fn a_start_in_a_directory_in_no_repository_answers_as_in_another_repository() {
     let d = started();
     let nowhere = tempfile::tempdir().unwrap();
     left_as_it_was(d.path(), nowhere.path());
+}
+
+// Mutation: a judge that walks the directories above for a `.git` and takes the one it finds for a
+// repository git does not read refuses where git, stopped at the ceiling it was given, answers that
+// the directory lies in no repository, which fails the exit of `held` and of the prompt verb.
+#[test]
+fn a_directory_below_a_ceiling_git_was_given_answers_as_in_no_repository() {
+    let d = started();
+    let outer = tempfile::tempdir().unwrap();
+    repository(outer.path());
+    let below = outer.path().join("below");
+    std::fs::create_dir_all(&below).unwrap();
+    let ceiling = outer.path().to_str().unwrap().to_string();
+    left_as_it_was_with(d.path(), &below, &[("GIT_CEILING_DIRECTORIES", &ceiling)]);
+}
+
+// Mutation: as above for a `.git` above the directory that is no repository at all, which git passes
+// over and answers no repository for: the walk refuses it.
+#[test]
+fn a_directory_below_a_stray_git_entry_answers_as_in_no_repository() {
+    let d = started();
+    let stray = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(stray.path().join(".git")).unwrap();
+    let below = stray.path().join("below");
+    std::fs::create_dir_all(&below).unwrap();
+    left_as_it_was(d.path(), &below);
 }

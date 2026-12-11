@@ -170,6 +170,34 @@ fn a_tree_that_is_no_work_tree_is_asked_nothing() {
     assert!(after.contains("a title"), "{after}");
 }
 
+// Mutation: an ask that walks the directories above for a `.git` and takes the one it finds for a
+// repository git does not read refuses a `local set` where git answers no repository: under a
+// ceiling git was given over a repository, and below a `.git` that is no repository. Each fails the
+// success of the write.
+#[test]
+fn a_tree_git_answers_is_in_no_repository_is_asked_nothing_below_a_ceiling_or_a_stray_git() {
+    let outer = tempfile::tempdir().unwrap();
+    run_git(outer.path(), &["init", "-q"]);
+    let stray = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(stray.path().join(".git")).unwrap();
+    for (top, ceiling) in [(outer.path(), true), (stray.path(), false)] {
+        let ws = top.join("ws");
+        put(&ws, "homma.toml", "[workspace]\nname = \"w\"\n");
+        put(&ws, "homma.local.toml", "[instance]\nwork = \"kiosk\"\n");
+        let mut cmd = bin();
+        cmd.arg("--dir")
+            .arg(&ws)
+            .args(["local", "set", "instance.title", "a title"]);
+        if ceiling {
+            cmd.env("GIT_CEILING_DIRECTORIES", top);
+        }
+        let out = cmd.output().unwrap();
+        assert!(out.status.success(), "ceiling {ceiling}: {}", text(&out));
+        let after = std::fs::read_to_string(ws.join("homma.local.toml")).unwrap();
+        assert!(after.contains("a title"), "ceiling {ceiling}: {after}");
+    }
+}
+
 // Mutation: a writer that reads the index over, answering a tracked path by the pattern that names
 // it, writes the tracked file, which fails the assertion that it is refused and unchanged.
 #[test]

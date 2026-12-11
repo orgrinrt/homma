@@ -107,19 +107,14 @@ fn a_git_file_naming_a_git_directory_that_is_gone_is_an_error_and_never_no_repos
     assert!(locate(&linked).is_err());
 }
 
-// Mutation: git's line for a directory in no repository taken as the whole answer answers none for a
-// directory whose own `.git` git does not read, which fails the error.
+// Mutation: an answer that walks the directories above for a `.git` and takes the one it finds for a
+// repository git does not read errs below a `.git` that is no repository, which fails the `None`.
 #[test]
-fn a_git_directory_git_does_not_read_is_an_error_and_never_no_repository() {
-    let d = repo();
-    fs::rename(d.path().join(".git/HEAD"), d.path().join("HEAD.away")).unwrap();
-    let got = locate(d.path());
-    assert!(
-        matches!(&got, Err(GitError::Failed { stderr, .. }) if stderr.contains(".git")),
-        "{got:?}"
-    );
-    fs::create_dir_all(d.path().join("sub")).unwrap();
-    assert!(locate(&d.path().join("sub")).is_err());
+fn a_directory_below_a_git_entry_that_is_no_repository_lies_in_no_work_tree() {
+    let stray = tempfile::tempdir().unwrap();
+    fs::create_dir_all(stray.path().join(".git")).unwrap();
+    fs::create_dir_all(stray.path().join("below")).unwrap();
+    assert_eq!(locate(&stray.path().join("below")).unwrap(), None);
 }
 
 // Mutation: a list read from the worktrees git can still open leaves out the one whose git file is
