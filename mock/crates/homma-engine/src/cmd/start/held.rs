@@ -132,10 +132,19 @@ pub fn held(cfg: &Config) -> Result<Outcome> {
         Ok(Some(path)) => path,
         Ok(None) => return Ok(Outcome::Ok),
         Err(why) => {
-            println!(
-                "the calls are held: {}; repair it and run `homma start`",
-                super::one_line(&why)
-            );
+            // The host sets the variable, so a start mends nothing of a directory it names that is
+            // none; the line names what is waited for instead.
+            if let Some(none) = why.downcast_ref::<record::NoProjectDirectory>() {
+                println!(
+                    "the calls are held: {none}; they are held until the host names a directory \
+                     there is"
+                );
+            } else {
+                println!(
+                    "the calls are held: {}; repair it and run `homma start`",
+                    super::one_line(&why)
+                );
+            }
             return Ok(Outcome::Exit(2));
         },
     };

@@ -346,7 +346,8 @@ fn a_project_variable_naming_a_file_is_said_as_no_directory() {
 }
 
 // Mutation: a judge that hands git a directory that is not there says git could not be run, which
-// fails the assertion that the line names the variable and the directory.
+// fails the assertion that the line names the variable and the directory; a line that names a start
+// as the repair names one that cannot make it, the host setting the variable, which fails the second.
 #[test]
 fn a_project_directory_that_is_gone_holds_the_calls_and_is_named() {
     let d = started();
@@ -361,6 +362,11 @@ fn a_project_directory_that_is_gone_holds_the_calls_and_is_named() {
             && line.contains("CLAUDE_PROJECT_DIR")
             && line.contains(&gone.display().to_string()),
         "held names the variable and the directory: {}",
+        said(&held)
+    );
+    assert!(
+        !line.contains("homma start") && line.contains("until the host names a directory"),
+        "held names the repair that can be made: {}",
         said(&held)
     );
     let start = run_in(
