@@ -24,6 +24,9 @@ pub const AUTHORED: &str = ".shared/agents";
 /// Where the generated agent files go, relative to the workspace root.
 pub const GENERATED: &str = ".claude/agents";
 
+pub(crate) mod generation;
+pub(crate) mod tree;
+
 /// The authored corpus of the workspace `cfg` resolved.
 pub fn authored_dir(cfg: &Config) -> PathBuf {
     cfg.workspace.path.join(AUTHORED)
@@ -33,6 +36,16 @@ pub fn authored_dir(cfg: &Config) -> PathBuf {
 /// of them does not read.
 pub fn load(dir: &Path) -> Result<Personas> {
     Personas::load(dir).with_context(|| format!("reading the agent corpus at {}", dir.display()))
+}
+
+/// The names of the templates the corpus of the workspace `cfg` resolved holds, none where its
+/// directory is absent.
+pub fn held(cfg: &Config) -> Result<Vec<String>> {
+    let dir = authored_dir(cfg);
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    Ok(load(&dir)?.personas.into_iter().map(|p| p.name).collect())
 }
 
 pub mod list {
@@ -89,6 +102,7 @@ pub mod list {
 }
 
 pub mod render {
+    use homma_org::agents::{How, compare};
     use homma_org::seats;
 
     use super::*;
@@ -106,6 +120,28 @@ pub mod render {
         /// Generated files no class names or whose template is gone, left
         /// where they are.
         pub unclaimed: Vec<String>,
+        /// The files rendered by this run: every file for a full one, only those that moved
+        /// otherwise, none where everything is as the tree's generation record holds it.
+        pub made:      Vec<String>,
+        /// Whether every file was made again: no record, or one that something moved under.
+        pub full:      bool,
+        /// The files whose bytes differed from what was rendered, and so were written.
+        pub written:   Vec<String>,
+        /// The files taken away: the record held them as written by the generation and no class
+        /// names them any more.
+        pub removed:   Vec<String>,
+        /// The tree's generation record did not read, by its path and cause, and was begun
+        /// afresh.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub unread:    Option<String>,
+    }
+
+    /// The line saying the generation record `why` names did not read and was begun afresh.
+    pub(crate) fn unread_line(why: &str) -> String {
+        format!(
+            "{why}: it is begun afresh, so nothing is taken away this time and each file it held \
+             that no class gives is named and left"
+        )
     }
 
     impl HumanRender for RenderReport {
@@ -117,11 +153,21 @@ pub mod render {
                 self.authored,
                 self.generated
             )?;
+            if let Some(why) = &self.unread {
+                write!(out, "\n\n{}", unread_line(why))?;
+            }
             if !self.unnamed.is_empty() {
                 write!(
                     out,
                     "\n\nauthored and named by no class, not generated: {}",
                     self.unnamed.join(", ")
+                )?;
+            }
+            if !self.removed.is_empty() {
+                write!(
+                    out,
+                    "\n\ngenerated earlier by a class that names it no more, taken away: {}",
+                    self.removed.join(", ")
                 )?;
             }
             if !self.unclaimed.is_empty() {
@@ -138,13 +184,54 @@ pub mod render {
     }
 
     /// `homma agents render`: the class rows of the content repository at
-    /// the manifest `manifest` say which personas are generated.
-    pub fn run(cfg: &Config, manifest: &Path, format: OutputFormat) -> Result<Outcome> {
-        let src = authored_dir(cfg);
-        let dst = cfg.workspace.path.join(GENERATED);
-        let corpus = load(&src)?;
-        // An identity's definition sits in the same directory and is neither a
-        // persona's to overwrite nor stray.
+    /// the manifest `manifest` say which personas are generated. With `against`, nothing is
+    /// written and the files the classes give are compared with that directory instead.
+    pub fn run(
+        cfg: &Config,
+        manifest: &Path,
+        against: Option<&Path>,
+        format: OutputFormat,
+    ) -> Result<Outcome> {
+        if let Some(dir) = against {
+            return against_dir(cfg, manifest, dir);
+        }
+        let generated = match tree::generate(cfg, manifest, true) {
+            Ok(generated) => generated,
+            Err(e) => {
+                let Some(refused) = e.downcast_ref::<tree::RowsRefused>() else {
+                    return Err(e);
+                };
+                for line in &refused.0 {
+                    println!("{line}");
+                }
+                return Ok(Outcome::Exit(1));
+            },
+        };
+        let (src, dst, report) = (generated.src, generated.dst, generated.report);
+        emit(
+            &RenderReport {
+                authored:  src.display().to_string(),
+                generated: dst.display().to_string(),
+                agents:    report.files,
+                unnamed:   report.unnamed,
+                unclaimed: report.unclaimed,
+                made:      report.made,
+                full:      report.full,
+                written:   report.written,
+                removed:   report.removed,
+                unread:    report.unread,
+            },
+            format,
+        )?;
+        Ok(Outcome::Ok)
+    }
+
+    /// The classes' files compared with `dir`: the corpus, the identities and the rows read, and
+    /// nothing written.
+    fn against_dir(cfg: &Config, manifest: &Path, dir: &Path) -> Result<Outcome> {
+        let corpus = load(&authored_dir(cfg))?;
+        // An identity's definition sits in the same directory and is neither a persona's to
+        // overwrite nor stray.
         let identities = crate::cmd::identity::with_layout(cfg, |layout| {
             crate::cmd::identity::refuse_collisions(layout, &corpus)?;
             Ok(homma_org::character::claimed_names(layout))
@@ -158,25 +245,46 @@ pub mod render {
                 return Ok(Outcome::Exit(1));
             },
         };
-        let rendered = corpus
-            .render(&rows, &dst)
-            .with_context(|| format!("generating the agent files into {}", dst.display()))?;
-        let mut unclaimed = corpus.unclaimed(&rows, &dst)?;
-        unclaimed.retain(|name| !identities.contains(name));
-        emit(
-            &RenderReport {
-                authored: src.display().to_string(),
-                generated: dst.display().to_string(),
-                agents: rendered
-                    .written
-                    .iter()
-                    .filter_map(|p| p.file_stem()?.to_str().map(str::to_string))
-                    .collect(),
-                unnamed: rendered.unnamed,
-                unclaimed,
-            },
-            format,
-        )?;
-        Ok(Outcome::Ok)
+        compared(cfg, &corpus, &rows, &identities, dir)
+    }
+
+    /// The files the classes give compared with the agent files of `dir`, which lies under the
+    /// workspace root or the host's config directory: one line a file that differs, its name and
+    /// `differs`, `missing` or `extra`, no text of a file, exit 1 where any is printed. An
+    /// identity's definition in `dir` is not extra.
+    fn compared(
+        cfg: &Config,
+        corpus: &Personas,
+        rows: &seats::Rows,
+        identities: &[String],
+        dir: &Path,
+    ) -> Result<Outcome> {
+        let Some(dir) = crate::cmd::seat::contained(cfg, dir)? else {
+            println!(
+                "{} lies under neither the workspace root nor the host's config directory",
+                dir.display()
+            );
+            return Ok(Outcome::Exit(1));
+        };
+        if !dir.as_path().is_dir() {
+            println!("{dir} is not a directory");
+            return Ok(Outcome::Exit(1));
+        }
+        let (files, _) = corpus
+            .files(rows)
+            .context("rendering the agent files the classes give")?;
+        let differences = compare(&files, dir.as_path(), |stem| {
+            identities.iter().any(|n| n == stem)
+        })
+        .with_context(|| format!("comparing the agent files with {dir}"))?;
+        for d in &differences {
+            let word = match d.how {
+                How::Differs => "differs",
+                How::Missing => "missing",
+                How::Extra => "extra",
+            };
+            println!("{} {word}", d.file);
+        }
+        Ok(if differences.is_empty() { Outcome::Ok } else { Outcome::Exit(1) })
     }
 }

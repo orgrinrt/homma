@@ -199,6 +199,21 @@ fn classes(rows: &Rows) -> Vec<Refusal> {
     refused
 }
 
+/// One line a class whose agent facet names a template that is not among `held`, the names of the
+/// templates the agent corpus holds. The template is no row's id, so a line names the class alone.
+///
+/// The corpus is read by the caller, where `homma agents` reads it, so the check holds no path.
+pub fn unauthored(rows: &Rows, held: &[&str]) -> Vec<Refusal> {
+    rows.classes
+        .values()
+        .filter(|class| class.agent.as_deref().is_some_and(|t| !held.contains(&t)))
+        .map(|class| {
+            let line = named::the(Shown::line(), rows, Named::Class, &class.id);
+            Refusal::shown(&line.said(Said::NAMES_A_TEMPLATE_THAT_IS_NOT_AUTHORED))
+        })
+        .collect()
+}
+
 /// The handle of the entry a seat's identity answers to, through `resolve`:
 /// none for a seat with no identity, refused where no entry answers it and
 /// where the entry is the king's, since a session is an agent.

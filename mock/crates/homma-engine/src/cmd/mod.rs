@@ -53,8 +53,10 @@ pub mod docs;
 pub mod fake_git;
 pub mod forge;
 pub mod gates;
+pub(crate) mod hold;
 pub mod hook;
 pub mod identity;
+pub(crate) mod ignored;
 pub mod lease;
 pub mod local;
 pub mod migrate;
@@ -362,6 +364,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     skip_configs,
                     skip_aggregate,
                     skip_surfaces,
+                    sweep_shared,
                 } => {
                     let cfg = load_config(&cli)?;
                     // The identity index first, so each instance has one as current
@@ -384,6 +387,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                             skip_configs:      *skip_configs,
                             skip_aggregate:    *skip_aggregate,
                             skip_surfaces:     *skip_surfaces,
+                            sweep_shared:      *sweep_shared,
                         },
                         cli.output,
                     )
@@ -610,9 +614,11 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     agents::list::run(&cfg, cli.output)?;
                     Ok(Outcome::Ok)
                 },
-                AgentsOp::Render {} => {
+                AgentsOp::Render {
+                    against,
+                } => {
                     let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, &config_path(&cli), cli.output)
+                    agents::render::run(&cfg, &config_path(&cli), against.as_deref(), cli.output)
                 },
             }
         },

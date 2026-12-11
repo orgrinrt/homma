@@ -38,7 +38,8 @@ use crate::cmd::surface::{Given, Printer, entry_of, guard};
 /// the generator reaches, the user settings first: each key the layout gives it, a guarded key
 /// and each hook registration of the user settings. With `against`, the user settings the seat
 /// would be given are compared with that file instead, and only the differences are printed; `list`
-/// names the vendor's list of keys, which names more of the paths that differ.
+/// names the vendor's list of keys, which names more of the paths that differ. With `against`, no id
+/// and no seat bound, nothing is compared: it prints the one line that none is bound and exits 2.
 pub fn given(
     cfg: &Config,
     manifest: &Path,
@@ -52,7 +53,9 @@ pub fn given(
         None => {
             let Some(record) = super::bound_record(&cfg.workspace.path)? else {
                 out.line(Shown::line().said(Said::NO_SEAT_IS_BOUND_SO_NOTHING_IS_GIVEN));
-                return Ok(Outcome::Ok);
+                // A comparison that was not made is no equality: 2, since 1 is a difference, so a
+                // check taking 0 alone as equal never passes over it.
+                return Ok(if against.is_some() { Outcome::Exit(2) } else { Outcome::Ok });
             };
             Given::read(cfg, manifest, record, out)?
         },

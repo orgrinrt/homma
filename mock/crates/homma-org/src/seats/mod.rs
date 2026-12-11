@@ -31,7 +31,7 @@ mod rows;
 mod steps;
 
 pub use calls::tool_lines;
-pub use check::{Refusal, check};
+pub use check::{Refusal, check, unauthored};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, REGISTRY_DIR, kinds};

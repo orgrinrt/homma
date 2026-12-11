@@ -14,6 +14,28 @@ use super::{bin, git};
 pub const MANIFEST: &str = include_str!("../fixtures/seats/homma.toml");
 pub const CLASSES: &str = include_str!("../fixtures/seats/registry/classes.toml");
 pub const SEATS: &str = include_str!("../fixtures/seats/registry/seats.toml");
+/// The templates the fixture's classes name, each with where the corpus holds it. The fixture files
+/// carry the suffix `.persona`, which no document template of the repository has.
+pub const TEMPLATES: [(&str, &str); 2] = [
+    (
+        ".shared/agents/coordinating.md.tmpl",
+        include_str!("../fixtures/seats/agents/coordinating.persona"),
+    ),
+    (
+        ".shared/agents/reviewing.md.tmpl",
+        include_str!("../fixtures/seats/agents/reviewing.persona"),
+    ),
+];
+
+/// The ignore file of a fixture that is a git work tree and has homma write into it: the paths a
+/// writer of homma's writes in a tree, each of which it asks git of before it writes.
+pub const IGNORED: &str =
+    "/.claude/settings.local.json\n/.claude/agents/\n/.claude/hooks/\n/homma.local.toml\n";
+
+/// The same without the clone's own file, for a fixture that tracks `homma.local.toml` as a layer
+/// of its manifest.
+pub const IGNORED_CLAUDE: &str =
+    "/.claude/settings.local.json\n/.claude/agents/\n/.claude/hooks/\n";
 
 /// The variable the fixture's `[session] role_var` names.
 pub const VAR: &str = "HOMMA_SEAT_TEST_ROLE";
@@ -47,7 +69,10 @@ pub fn content(local: Option<&str>) -> tempfile::TempDir {
     put(d.path(), "homma.toml", MANIFEST);
     put(d.path(), "registry/classes.toml", CLASSES);
     put(d.path(), "registry/seats.toml", SEATS);
-    put(d.path(), ".gitignore", "homma.local.toml\n");
+    for (rel, body) in TEMPLATES {
+        put(d.path(), rel, body);
+    }
+    put(d.path(), ".gitignore", IGNORED);
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-q", "-m", "rows"]);

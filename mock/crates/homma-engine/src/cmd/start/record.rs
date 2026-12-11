@@ -3,15 +3,16 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The start record: one file under the clone's common git directory, beside the binding record,
-//! that every verb of a start reads. A start writes it before anything else it does, so none means
-//! no start ran.
+//! The start record: one file in the git directory of the tree a start ran in, the binding record
+//! lying under the clone's common one, that every verb of a start reads. A start writes it before
+//! anything else it does, so none means no start ran in that tree.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use homma_core::release::git;
+use homma_org::agents::Digest;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Lock;
@@ -125,6 +126,14 @@ pub(crate) struct Record {
     /// Where a refusal was made, none where nothing was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) refused:     Option<Refused>,
+    /// The digest of the bytes of the clone's binding record as the start left it, none where the
+    /// clone had no binding record. A binding record that now has other bytes was written by a bind
+    /// from another tree since, which holds this tree until a start here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) binding:     Option<Digest>,
+    /// Every cause of a refusal at the surface, one line each, in the order of part 3.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) causes:      Vec<String>,
     /// The sources of the start that began the record and of each later start that kept the
     /// binding, in order.
     pub(crate) sources:     Vec<String>,
@@ -186,14 +195,177 @@ pub(crate) enum State {
     Passed,
 }
 
-/// Where the record of the clone at `root` lies.
-pub(crate) fn path(root: &Path) -> Result<PathBuf> {
-    Ok(git::common_dir(root)?.join(RECORD))
+/// The tree a verb of a start judges, the clone's own or a linked worktree of it, and where its
+/// records lie in its own git directory.
+pub(crate) struct Judged(git::work_tree::WorkTree);
+
+impl Judged {
+    /// The root of the tree, which a start writes the places and the agent files of.
+    pub(crate) fn root(&self) -> &Path {
+        self.0.root()
+    }
+
+    /// Where the tree's start record lies.
+    pub(crate) fn record(&self) -> PathBuf {
+        self.0.git_dir().join(RECORD)
+    }
+
+    /// Where the ids of the misses handed on lie for the tree.
+    pub(crate) fn filed(&self) -> PathBuf {
+        self.0.git_dir().join(FILED)
+    }
 }
 
-/// Where the ids of the misses handed on lie for the clone at `root`.
-pub(crate) fn filed_path(root: &Path) -> Result<PathBuf> {
-    Ok(git::common_dir(root)?.join(FILED))
+/// The tree a verb of a start judges: the innermost one git resolves from the directory
+/// `CLAUDE_PROJECT_DIR` names wherever that variable is set to a directory, else from the working
+/// directory, which is the case of a run by hand. The host's hooks page gives a handler's working
+/// directory as the session's current one, which follows the session into another tree, and the
+/// variable as the project's root where the session started.
+///
+/// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
+/// directory is the clone's. The clone is located first, and must be a work tree git reads; a
+/// manifest in a subdirectory of its repository has that repository's tree, unless the manifest's
+/// directory holds a `.git` git passed over for it. Where git answers that the directory lies in a tree of another repository, a member under
+/// the clone's root among them, or in no work tree, none is judged and nothing of a start is
+/// written there. Where git cannot say, the directory being gone, git failing for a cause of its
+/// own, the clone being no tree git reads, or the directory lying in a worktree the clone keeps that
+/// git does not resolve from there, that is an error, so no verb passes on it.
+///
+/// # Errors
+/// As the paragraph above says, or git cannot be started.
+pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
+    // The clone first: a clone git cannot read is no tree of no repository, whatever the directory
+    // judged answers, and its tree is what every answer below is compared with.
+    let own = git::work_tree::locate(clone)
+        .with_context(|| format!("git cannot say which tree the clone {} is", clone.display()))?
+        .with_context(|| {
+            format!(
+                "git answers that the clone {} lies in no work tree: git does not read it as a \
+                 repository",
+                clone.display()
+            )
+        })?;
+    // A manifest may lie in a subdirectory of its repository, which is then the clone's tree. Only
+    // where the clone's own directory holds a `.git` that git passed over for a tree around it is
+    // that tree not the clone's.
+    let own_git = clone.join(".git");
+    if !same_dir(own.root(), clone) && std::fs::symlink_metadata(&own_git).is_ok() {
+        anyhow::bail!(
+            "git reads the clone {} as part of the tree {}, passing over {}, which it does not read \
+             as a repository",
+            clone.display(),
+            own.root().display(),
+            own_git.display()
+        );
+    }
+    let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
+        Some(dir) => {
+            let dir = PathBuf::from(dir);
+            let what = match std::fs::metadata(&dir) {
+                Ok(meta) if meta.is_dir() => None,
+                Ok(_) => Some("which is no directory"),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some("which is not there"),
+                Err(_) => Some("which cannot be read"),
+            };
+            if let Some(what) = what {
+                return Err(anyhow::Error::new(NoProjectDirectory(format!(
+                    "`CLAUDE_PROJECT_DIR` names {}, {what}, so the tree to judge is not known",
+                    dir.display()
+                ))));
+            }
+            dir
+        },
+        None => {
+            std::env::current_dir().context(
+                "the working directory of the verb is not there, so the tree to judge is not known",
+            )?
+        },
+    };
+    let tree = git::work_tree::locate(&from)
+        .with_context(|| format!("git cannot say which tree {} lies in", from.display()))?;
+    if let Some(tree) = tree.as_ref().filter(|t| t.common_dir() == own.common_dir()) {
+        return Ok(Some(Judged(tree.clone())));
+    }
+    // Not the clone's by what git says from the directory: a tree of another repository or no work
+    // tree, unless the directory lies in a worktree the clone keeps and git resolved no tree inside
+    // that worktree, which is a worktree of the clone that git cannot read from there. A directory in
+    // the clone's git directory, a worktree's own among it, is no work tree by git's answer, and that
+    // answer stands.
+    if within(&from, own.common_dir()) {
+        return Ok(None);
+    }
+    let resolved = tree.as_ref().map(git::work_tree::WorkTree::root);
+    for kept in git::work_tree::listed(clone).with_context(|| {
+        format!(
+            "git cannot list the worktrees of the clone {}",
+            clone.display()
+        )
+    })? {
+        if within(&from, &kept) && !resolved.is_some_and(|r| within(r, &kept)) {
+            anyhow::bail!(
+                "{} lies in {}, a worktree of the clone that git does not read from there: git \
+                 answers {}",
+                from.display(),
+                kept.display(),
+                resolved.map_or_else(
+                    || "that it lies in no work tree".to_string(),
+                    |r| format!("the tree {}", r.display())
+                )
+            );
+        }
+    }
+    Ok(None)
+}
+
+/// The directory `CLAUDE_PROJECT_DIR` names is no directory there is: gone, a file, or one that cannot
+/// be read. The host sets the variable, so nothing a session does from inside mends it; the prompt
+/// verb tells it from every other failure of the judge.
+#[derive(Debug)]
+pub(crate) struct NoProjectDirectory(pub(crate) String);
+
+impl std::fmt::Display for NoProjectDirectory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NoProjectDirectory {}
+
+/// Whether `a` and `b` name one directory, each resolved; where either cannot be resolved, as given.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
+/// Whether `path` lies in the directory `dir` or is it, each resolved where it can be.
+fn within(path: &Path, dir: &Path) -> bool {
+    let resolve = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    resolve(path).starts_with(resolve(dir))
+}
+
+/// The digest of the bytes of the binding record of the clone at `root`, none where there is no
+/// such file.
+///
+/// # Errors
+/// The file is there and cannot be read.
+pub(crate) fn binding_digest(root: &Path) -> Result<Option<Digest>> {
+    let file = crate::cmd::seat::record_path(root)?;
+    match std::fs::read(&file) {
+        Ok(bytes) => Ok(Some(Digest::of(&bytes))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e).with_context(|| format!("reading {}", file.display())),
+    }
+}
+
+/// Where the record of the tree judged lies, in the tree's own git directory, none where the tree
+/// is not the clone's.
+///
+/// # Errors
+/// As [`judged`].
+pub(crate) fn path(clone: &Path) -> Result<Option<PathBuf>> {
+    Ok(judged(clone)?.map(|tree| tree.record()))
 }
 
 /// What the file of the record holds.

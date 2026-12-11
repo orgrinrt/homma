@@ -13,7 +13,7 @@ use homma_api::ContainedPath;
 use homma_org::seats::{ComposedSeat, RecordedRows, Rows};
 use homma_org::surface_keys::Shown;
 
-fn written(file: &Path, rows: &Rows, seat: &ComposedSeat) -> Result<(), String> {
+fn written(file: &Path, rows: &Rows, seat: &ComposedSeat) -> Result<String, String> {
     let mut record = toml::Table::new();
     record.insert("keys".into(), toml::Value::Array(Vec::new()));
     RecordedRows::write(file, &record, rows, seat)

@@ -24,7 +24,9 @@ const POLL: Duration = Duration::from_millis(50);
 /// # Errors
 /// The record cannot be read.
 pub fn wait(cfg: &Config) -> Result<Outcome> {
-    let path = record::path(&cfg.workspace.path)?;
+    let Some(path) = record::path(&cfg.workspace.path)? else {
+        return Ok(Outcome::Ok);
+    };
     let record = loop {
         match Record::load(&path)? {
             Loaded::Record(r) if r.running => std::thread::sleep(POLL),

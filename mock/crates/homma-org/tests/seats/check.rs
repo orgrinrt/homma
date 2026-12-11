@@ -428,3 +428,40 @@ fn an_answer_whose_value_no_clashing_class_gives_is_refused_naming_the_seat_and_
         );
     }
 }
+
+#[test]
+fn a_class_naming_a_template_the_corpus_does_not_hold_is_refused_by_its_id() {
+    let (rows, _) = checked_rows(
+        include_str!("../fixtures/seats/clean.toml"),
+        Some("Bash"),
+        &[],
+    )
+    .expect("clean");
+    // Mutation: a check that reads no list of held templates, or accepts a name not in it, prints
+    // nothing for the first and one line for the second.
+    let none = seats::unauthored(&rows, &[]);
+    let said: Vec<&str> = none.iter().map(seats::Refusal::line).collect();
+    assert_eq!(
+        said.len(),
+        3,
+        "one line a class naming a template: {said:?}"
+    );
+    for class in ["`lead`", "`reviewer`", "`builder`"] {
+        assert_eq!(
+            said.iter().filter(|l| l.contains(class)).count(),
+            1,
+            "{said:?}"
+        );
+    }
+    // The template is no row's id, and the file of it is no part of the line.
+    for line in &said {
+        assert!(
+            !line.contains("leading") && !line.contains(".tmpl"),
+            "{line}"
+        );
+    }
+    let held = seats::unauthored(&rows, &["leading", "reviewing"]);
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert!(held[0].line().contains("`builder`"), "{held:?}");
+    assert!(seats::unauthored(&rows, &["leading", "reviewing", "building"]).is_empty());
+}

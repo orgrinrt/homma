@@ -87,6 +87,9 @@ impl Said {
     pub const MAY_NOT_DISPATCH: Self = Self("may not dispatch");
     /// Ahead of what a seat names in a field.
     pub const NAMES: Self = Self("names");
+    /// After the id of a class whose agent facet names a template the agent corpus does not hold.
+    pub const NAMES_A_TEMPLATE_THAT_IS_NOT_AUTHORED: Self =
+        Self("names a template that is not authored in the agent corpus");
     /// A list with no item.
     pub const NONE: Self = Self("none");
     /// A seat that may dispatch no class.

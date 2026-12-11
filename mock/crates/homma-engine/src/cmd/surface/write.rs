@@ -42,7 +42,7 @@ use homma_org::surface_keys::{
 };
 
 use super::place::{ClonePlaces, Writer};
-use super::{Printer, bound, guard};
+use super::{Printer, guard};
 use crate::cmd::{Outcome, agent, seat};
 
 /// The host's config directory: `CLAUDE_CONFIG_DIR`, else `.claude` in the
@@ -54,11 +54,13 @@ pub(crate) fn host_config() -> Result<PathBuf> {
         .ok_or_else(|| anyhow!("neither `CLAUDE_CONFIG_DIR` nor `HOME` is set"))
 }
 
-/// The writer of the two places of the clone at `cfg`'s workspace root.
+/// The writer of the two places of the tree at `cfg`'s workspace root, the record of its local
+/// settings in the tree's own git directory: the common one for a clone's own tree, a linked
+/// worktree's own under it, which begins its record afresh.
 pub(crate) fn writer(cfg: &Config) -> Result<Writer> {
     let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
     let config = AbsPath::new(std::path::absolute(host_config()?)?)?;
-    let git = AbsPath::new(std::path::absolute(git::common_dir(clone.as_path())?)?)?;
+    let git = AbsPath::new(std::path::absolute(git::git_dir(clone.as_path())?)?)?;
     let denied = agent::denied_for_aggregating(cfg, &clone)?;
     Writer::new(&config, &clone, &git, &denied)
 }
@@ -251,7 +253,20 @@ fn written_by(record: &seat::Recorded, clone: String) -> WrittenBy {
 
 /// `homma surface write`.
 pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome> {
-    let Some(record) = bound(cfg, out)? else {
+    let record = seat::bound_record(&cfg.workspace.path)?;
+    write_recorded(cfg, manifest, out, record)
+}
+
+/// [`write`] over the binding record the caller read, where it read it once and holds the bytes it
+/// took the digest of: with none, the one line of a session with no binding and nothing written.
+pub(crate) fn write_recorded(
+    cfg: &Config,
+    manifest: &Path,
+    out: &mut Printer,
+    record: Option<seat::Recorded>,
+) -> Result<Outcome> {
+    let Some(record) = record else {
+        out.line(super::Shown::line().said(super::Said::NO_SEAT_IS_BOUND_SO_NOTHING_IS_WRITTEN));
         return Ok(Outcome::Ok);
     };
     let Some(given) = Given::read(cfg, manifest, record, out)? else {
@@ -272,9 +287,15 @@ pub fn write(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
 /// clone's local file every registration the wrappers of each `<repo>` side
 /// in `rewritten` carry, each a writable key of the wrapper's route, with each
 /// of homma's of such a side or whose wrapper is gone taken away there first,
-/// and every one of homma's is swept out of the shared file. Written whether
-/// or not a seat is bound, and leaving the record of the local file as it is.
-pub(crate) fn register(cfg: &Config, rewritten: Vec<String>) -> Result<()> {
+/// and, where `sweeping`, every one of homma's is swept out of the shared file;
+/// where not, the shared file is written by nothing and each registration of
+/// homma's found in it is given back as a line. Written whether or not a seat
+/// is bound, and leaving the record of the local file as it is.
+pub(crate) fn register(
+    cfg: &Config,
+    rewritten: Vec<String>,
+    sweeping: bool,
+) -> Result<Vec<String>> {
     // The regen leaves the record of the local file as it is and reads no
     // record, so a workspace that is no git repository is regenerated all
     // the same. The user settings are no file of the regen's.
@@ -286,6 +307,7 @@ pub(crate) fn register(cfg: &Config, rewritten: Vec<String>) -> Result<()> {
         wrappers.local(rewritten),
         wrappers.shared_file(),
         &wrappers.shared(),
+        sweeping,
     )
 }
 

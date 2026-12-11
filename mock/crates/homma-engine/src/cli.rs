@@ -44,7 +44,11 @@ pub struct Cli {
     /// The workspace root, which is the directory `homma.toml` sits in.
     ///
     /// The launcher always passes this, resolved absolutely, so which
-    /// directory the command was typed in never changes what it operates on.
+    /// directory the command was typed in never changes which clone it reads.
+    /// The start verbs write and judge the tree they run in, the innermost
+    /// one git resolves from `CLAUDE_PROJECT_DIR` where it is set and from
+    /// the working directory where not, and keep their records in that tree's
+    /// own git directory; this names the clone whose rows and steps they use.
     /// Typed by hand it does the same thing for the same reason.
     #[arg(long, global = true)]
     pub dir: Option<PathBuf>,
@@ -624,6 +628,12 @@ pub enum AgentOp {
         /// command passes it when it runs the regen for the hook wrappers.
         #[arg(long)]
         skip_surfaces:     bool,
+        /// Sweep homma's registrations out of the clone's tracked shared
+        /// settings file, the one run of the regen that changes it. Without
+        /// the flag the file is read and left as it is, and each registration
+        /// of the regen's own found in it is named in one line.
+        #[arg(long)]
+        sweep_shared:      bool,
     },
 }
 
@@ -1022,7 +1032,20 @@ pub enum AgentsOp {
     /// edit on the next run. A template no class names is reported and not
     /// generated; a generated file whose template is gone is named and left
     /// where it is.
-    Render {},
+    ///
+    /// With `--against <dir>` nothing is written: the files the classes give
+    /// are compared with the agent files of the directory, which lies under the
+    /// workspace root or the host's config directory. One line each file that
+    /// differs, `missing` or `extra`, an identity's definition not counted
+    /// extra, no text of a file printed; a file whose name does not end in
+    /// `.md` or begins with a dot is not compared. Exit 1 where any line is
+    /// printed, 0 with nothing printed where the two are equal.
+    Render {
+        /// Compare the generated files with this directory instead of writing
+        /// them.
+        #[arg(long)]
+        against: Option<PathBuf>,
+    },
 }
 
 /// `identity` subcommands.

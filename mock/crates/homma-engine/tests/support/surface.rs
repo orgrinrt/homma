@@ -52,6 +52,7 @@ pub fn present() -> tempfile::TempDir {
     for (rel, text) in PRESENT {
         put(d.path(), rel, text);
     }
+    put(d.path(), ".gitignore", super::seats::IGNORED_CLAUDE);
     run_git(d.path(), &["init", "-q"]);
     run_git(d.path(), &["add", "."]);
     run_git(d.path(), &["commit", "-q", "-m", "rows"]);

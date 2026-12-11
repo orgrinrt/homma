@@ -73,7 +73,9 @@ pub fn begin(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Terminal {
         .arg("--config")
         .arg(root.join("homma.toml"))
         .arg("start")
-        .args(args);
+        .args(args)
+        .current_dir(root)
+        .env_remove("CLAUDE_PROJECT_DIR");
     for (name, value) in environment(root, vars) {
         match value {
             Some(value) => command.env(name, value),

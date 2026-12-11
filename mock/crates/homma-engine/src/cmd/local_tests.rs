@@ -217,9 +217,12 @@ fn set_leaves_no_temporary_file_and_its_lock_s_file_free() {
         "homma.local.toml.lock",
         "homma.toml"
     ]);
+    // A test of the run that starts a program while this one holds the lock leaves the lock's open
+    // file in the child between its fork and its exec, so the lock is free once that exec has
+    // closed it, a moment later; a lock the writer never let go of is still held after the wait.
     Lock::take(
         d.path().join(format!("{LOCAL_FILE}.lock")),
-        std::time::Duration::ZERO,
+        std::time::Duration::from_secs(10),
         WRITER,
     )
     .expect("free");
@@ -396,9 +399,12 @@ fn install_leaves_no_temporary_file_and_its_lock_s_file_free() {
         "homma.local.toml.lock",
         "homma.toml"
     ]);
+    // A test of the run that starts a program while this one holds the lock leaves the lock's open
+    // file in the child between its fork and its exec, so the lock is free once that exec has
+    // closed it, a moment later; a lock the writer never let go of is still held after the wait.
     Lock::take(
         d.path().join(format!("{LOCAL_FILE}.lock")),
-        std::time::Duration::ZERO,
+        std::time::Duration::from_secs(10),
         WRITER,
     )
     .expect("free");

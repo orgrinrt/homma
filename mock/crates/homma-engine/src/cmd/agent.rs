@@ -245,25 +245,30 @@ pub mod regen {
     /// Roll-up regen report across all repos.
     #[derive(Debug, Serialize)]
     pub struct RegenReport {
-        pub results:           Vec<RegenResult>,
-        pub ok:                bool,
+        pub results:              Vec<RegenResult>,
+        pub ok:                   bool,
         /// Configs that differ from the shared copy, across the whole run.
         /// **A warning, never a failure**: a difference may be deliberate.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        pub diverged:          Vec<String>,
+        pub diverged:             Vec<String>,
         /// Configs nothing could place, and why the stage could not run at all.
         /// These want somebody to act.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        pub needs_a_human:     Vec<String>,
+        pub needs_a_human:        Vec<String>,
         /// Agent hooks no session opened at the root will run: a repository
         /// hook nothing registers or the host could not run, a declared row
         /// naming nothing it can run, and a hook whose wrapper would land on a
         /// file homma did not write. **Each fails the run.**
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        pub hooks_not_carried: Vec<String>,
+        pub hooks_not_carried:    Vec<String>,
+        /// Each registration of the regen's own found in the tracked shared settings
+        /// file by a run without `--sweep-shared`, which wrote nothing there: one line
+        /// each, saying what takes it out. A warning, never a failure.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub shared_registrations: Vec<String>,
         /// The workspace's own rules, skills and personas, rendered by the
         /// command `agent_surfaces` under `[paths]` names.
-        pub surfaces:          StageStatus,
+        pub surfaces:             StageStatus,
     }
 
     /// Per-repo regen outcome covering both pipeline stages.
@@ -300,6 +305,8 @@ pub mod regen {
         pub skip_configs:      bool,
         pub skip_aggregate:    bool,
         pub skip_surfaces:     bool,
+        /// Sweep homma's registrations out of the tracked shared settings file.
+        pub sweep_shared:      bool,
     }
 
     /// Full pipeline runner. Stage 1 runs `cargo mock` in each member
@@ -396,6 +403,18 @@ pub mod regen {
         let root = homma_api::Root::new(&ws_abs, denied)
             .with_context(|| format!("aggregating into {}", ws_abs))?;
 
+        // **Git is asked of the local file before the regen writes anything**, and of each
+        // wrapper before it is written: a path git does not ignore is refused, with the same line
+        // every writer of these paths gives.
+        if !opts.skip_aggregate {
+            crate::cmd::ignored::require(ws_abs.as_path(), &[".claude/settings.local.json"])?;
+        }
+        // **The wrappers are written and the stale ones taken away after the last of them is
+        // asked of git.** Each writer below keeps its steps in this hold, and the release asks of
+        // every wrapper in one run before it does the first, so a refusal of a later wrapper
+        // leaves the earlier ones unwritten and no stale one taken away.
+        let hold = (!opts.skip_aggregate).then(crate::cmd::hold::Hold::enter);
+
         // **Read once, before the loop.** The canonical configs are one
         // directory and every repo is compared against the same bytes; reading
         // them per repo would let a mid-run edit give two repos different
@@ -425,6 +444,7 @@ pub mod regen {
         let mut needs_a_human: Vec<String> = Vec::new();
         let mut diverged: Vec<String> = Vec::new();
         let mut hooks_not_carried: Vec<String> = Vec::new();
+        let mut shared_registrations: Vec<String> = Vec::new();
 
         for (name, repo_cfg) in &cfg.repos {
             if let Some(filter) = repo {
@@ -621,6 +641,10 @@ pub mod regen {
                 },
             };
 
+            if let Some(hold) = hold {
+                hold.release(&root)?;
+            }
+
             // The registrations go to the clone's local settings through the
             // place writer, its one writer, which leaves the surface keys
             // `homma surface` wrote there and the record of the file as they
@@ -628,10 +652,13 @@ pub mod regen {
             // same writer. Written whether or not a seat is bound. What is
             // registered is read from the wrappers this run wrote, each
             // carrying the ways it is registered, and from nothing handed in.
-            let registered =
-                if declared_ok { crate::cmd::surface::register(cfg, rewritten) } else { Ok(()) };
+            let registered = if declared_ok {
+                crate::cmd::surface::register(cfg, rewritten, opts.sweep_shared)
+            } else {
+                Ok(Vec::new())
+            };
             match registered {
-                Ok(()) => {},
+                Ok(named) => shared_registrations = named,
                 Err(e) => {
                     had_failure = true;
                     results.push(RegenResult {
@@ -670,6 +697,7 @@ pub mod regen {
             diverged,
             needs_a_human,
             hooks_not_carried,
+            shared_registrations,
             surfaces,
         })
     }
@@ -823,6 +851,12 @@ pub mod regen {
                 writeln!(out, "\nagent hooks not carried:")?;
                 for d in &self.hooks_not_carried {
                     writeln!(out, "  {d}")?;
+                }
+            }
+            if !self.shared_registrations.is_empty() {
+                writeln!(out)?;
+                for d in &self.shared_registrations {
+                    writeln!(out, "{d}")?;
                 }
             }
             Ok(())

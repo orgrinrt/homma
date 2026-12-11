@@ -33,6 +33,15 @@ use std::path::Path;
 
 use crate::AbsPath;
 
+/// The mode a replacing write gives the new file before it is renamed into place.
+#[derive(Debug, Clone, Copy)]
+enum GivenMode {
+    /// The mode of the file it replaces, where there is one.
+    OfTheOldFile,
+    /// `0755`, which a file the harness runs carries.
+    Executable,
+}
+
 /// A workspace root, with its resolved form remembered.
 ///
 /// Resolved once, because every containment question compares against it and
@@ -182,6 +191,47 @@ impl Root {
     /// synced. A missing directory is made only where its own parent exists,
     /// as a root makes its directories.
     pub fn write(&self, path: &ContainedPath, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
+        self.replace(path, contents.as_ref(), GivenMode::OfTheOldFile)
+    }
+
+    /// Replace a file under the root with `contents` and mode `0755`, only where its bytes or its
+    /// mode differ from them, so a file that is as given is neither written nor renamed.
+    ///
+    /// The new file is given its mode before it is renamed into place, so a reader never sees the
+    /// new bytes at the old mode. Separate from [`Root::write`] for the reason
+    /// [`Root::set_executable`] is: the bit turns a file the harness reads into code it runs.
+    pub fn write_executable(
+        &self,
+        path: &ContainedPath,
+        contents: impl AsRef<[u8]>,
+    ) -> std::io::Result<()> {
+        let contents = contents.as_ref();
+        let held = std::fs::metadata(path.as_path());
+        #[cfg(unix)]
+        let mode_given = held.as_ref().is_ok_and(|m| {
+            use std::os::unix::fs::PermissionsExt;
+            m.permissions().mode() & 0o777 == 0o755
+        });
+        // Where the platform has no mode bits, the bytes alone say.
+        #[cfg(not(unix))]
+        let mode_given = true;
+        let as_given = held.is_ok_and(|m| m.is_file())
+            && mode_given
+            && std::fs::read(path.as_path()).is_ok_and(|bytes| bytes == contents);
+        if as_given {
+            return Ok(());
+        }
+        self.replace(path, contents, GivenMode::Executable)
+    }
+
+    /// The replacing write behind [`Root::write`] and [`Root::write_executable`]: the mode the new
+    /// file is given before the rename is `mode`.
+    fn replace(
+        &self,
+        path: &ContainedPath,
+        contents: &[u8],
+        mode: GivenMode,
+    ) -> std::io::Result<()> {
         use std::io::Write as _;
         let target = path.as_abs().resolved()?;
         self.contain(&target)
@@ -210,17 +260,26 @@ impl Root {
         if std::fs::symlink_metadata(&new).is_ok() {
             std::fs::remove_file(&new)?;
         }
-        let mode = std::fs::metadata(target.as_path())
-            .ok()
-            .map(|m| m.permissions());
+        let permissions = match mode {
+            #[cfg(unix)]
+            GivenMode::Executable => {
+                use std::os::unix::fs::PermissionsExt;
+                Some(std::fs::Permissions::from_mode(0o755))
+            },
+            _ => {
+                std::fs::metadata(target.as_path())
+                    .ok()
+                    .map(|m| m.permissions())
+            },
+        };
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&new)?;
         let written = file
-            .write_all(contents.as_ref())
+            .write_all(contents)
             .and_then(|()| file.sync_all())
-            .and_then(|()| mode.map_or(Ok(()), |p| std::fs::set_permissions(&new, p)))
+            .and_then(|()| permissions.map_or(Ok(()), |p| std::fs::set_permissions(&new, p)))
             .and_then(|()| std::fs::rename(&new, target.as_path()));
         if let Err(e) = written {
             let _ = std::fs::remove_file(&new);

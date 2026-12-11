@@ -55,7 +55,7 @@ pub(crate) fn install_declared(
     let hooks_dir = root
         .contain(&root.as_abs().join(".claude/hooks"))
         .map_err(|e| anyhow!("{e}"))?;
-    root.create_dir_all(&hooks_dir).ok();
+    crate::cmd::hold::create_dir_all(root, &hooks_dir);
 
     let mut out = Declared::default();
     let mut written: BTreeSet<String> = BTreeSet::new();
@@ -128,10 +128,7 @@ pub(crate) fn install_declared(
             row.matcher(),
             "",
         )]);
-        root.write(&target, script)
-            .with_context(|| format!("write {}", target.as_path().display()))?;
-        #[cfg(unix)]
-        root.set_executable(&target)?;
+        crate::cmd::hold::write_executable(root, &target, script)?;
         out.entries.push(HookEntry {
             event:   event.to_string(),
             matcher: row.matcher().to_string(),
@@ -144,6 +141,11 @@ pub(crate) fn install_declared(
 
     // A declared wrapper no row wrote this time is one whose row is gone, and
     // is removed if it is homma's. One that is not keeps its place.
+    // The directory is made when the held steps are done, so it may not be there yet, and then
+    // nothing in it is stale.
+    if !hooks_dir.as_path().is_dir() {
+        return Ok(out);
+    }
     for entry in fs::read_dir(hooks_dir.as_path())
         .with_context(|| format!("read {}", hooks_dir.as_path().display()))?
     {
@@ -158,7 +160,7 @@ pub(crate) fn install_declared(
             .contain_under(&hooks_dir, &name)
             .map_err(|e| anyhow!("{e}"))?;
         if aggregate::carries_the_mark(target.as_path()) {
-            root.remove_file(&target).ok();
+            crate::cmd::hold::remove(root, &target);
         }
     }
     Ok(out)

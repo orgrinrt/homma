@@ -59,6 +59,28 @@ fn refused(line: &str) -> Outcome {
     Outcome::Exit(REFUSED)
 }
 
+/// What a prompt exits with where its part 3 ended as `stopped`: exit 1 is a start refused at the
+/// surface, which the prompt does not pass on, exit 0 with the lines printed; a stopping miss keeps
+/// its exit 2.
+/// A prompt accepted where its part 3 was refused at the surface is recorded as accepted with its
+/// fields, so every later prompt of the start exits 0 at once; one a stopping miss refused is not.
+fn accepted_where_refused(
+    path: &Path,
+    fields: BTreeMap<String, String>,
+    stopped: Outcome,
+) -> Result<Outcome> {
+    match stopped {
+        Outcome::Exit(1) => {
+            Record::update(path, |rec| {
+                rec.accepted = true;
+                rec.fields = fields;
+            })?;
+            Ok(Outcome::Ok)
+        },
+        other => Ok(other),
+    }
+}
+
 /// The fields of `text` for `names`, or the refusal of two lines of one name.
 fn read(text: &str, names: &[&str]) -> Result<BTreeMap<String, String>, Outcome> {
     field::read(text, names).map_err(|name| {
@@ -93,8 +115,27 @@ pub fn prompt(
     as_text: bool,
     option: Option<&str>,
 ) -> Result<Outcome> {
-    let path = record::path(&cfg.workspace.path)?;
-    let rec = Record::read(&path)?.unwrap_or_default();
+    // A prompt in a tree that is not the clone's is accepted and does nothing there.
+    // A prompt the host's event refuses never reaches the session's agent, so where the directory the
+    // host named for the session is no directory, which nothing inside the session mends, the prompt
+    // is let through with the line and the calls stay held by `held`.
+    let tree = match record::judged(&cfg.workspace.path) {
+        Ok(tree) => tree,
+        Err(failure) => {
+            let Some(none) = failure.downcast_ref::<record::NoProjectDirectory>() else {
+                return Err(failure);
+            };
+            println!(
+                "{none}: the prompt is let through, and the session's calls are held until the \
+                 host names a directory there is"
+            );
+            return Ok(Outcome::Ok);
+        },
+    };
+    let Some(tree) = tree else {
+        return Ok(Outcome::Ok);
+    };
+    let rec = Record::read(&tree.record())?.unwrap_or_default();
     // After a prompt that was accepted or let an unbound session through, the record alone says so.
     if rec.accepted || rec.let_through {
         return Ok(Outcome::Ok);
@@ -110,17 +151,21 @@ pub fn prompt(
         Some(bound) => {
             let wanted = bound.composed.prompt_fields.clone();
             let owes_clone = !bound.composed.reads.is_empty();
+            // The start was refused at the surface before any prompt: part 3 runs again first.
+            let again =
+                (rec.refused == Some(Refused::Surface)).then(|| rec.sources.first().cloned());
             bound_session(
                 cfg,
                 manifest,
-                &path,
+                &tree,
                 &text,
                 bound.role.as_str(),
                 &wanted,
                 owes_clone,
+                again,
             )
         },
-        None => unbound_session(cfg, manifest, ws, &path, &text, option),
+        None => unbound_session(cfg, manifest, ws, &tree, &text, option),
     }
 }
 
@@ -129,12 +174,14 @@ pub fn prompt(
 fn bound_session(
     cfg: &Config,
     manifest: &Path,
-    path: &Path,
+    tree: &record::Judged,
     text: &str,
     bound: &str,
     wanted: &[String],
     owes_clone: bool,
+    again: Option<Option<String>>,
 ) -> Result<Outcome> {
+    let path = &tree.record();
     let found = match read(text, &names(cfg, wanted)) {
         Ok(found) => found,
         Err(refused) => return Ok(refused),
@@ -145,6 +192,16 @@ fn bound_session(
     let named = cfg.start.role_field.as_ref().and_then(|f| found.get(f));
     if let Some(named) = named.filter(|n| *n != bound) {
         println!("{}", not_taken(named, bound));
+    }
+    // A session whose start was refused at the surface has its part 3 run again: where it is
+    // refused again the prompt is accepted with the part's lines and no step is started; where it
+    // passes, the steps the start would have started are started with the prompt's fields.
+    if let Some(source) = again {
+        if let Err(stopped) = checked_surface(cfg, manifest, tree)? {
+            return accepted_where_refused(path, found, stopped);
+        }
+        let binds = super::payload::binds(&cfg.start, source.as_deref());
+        return steps(cfg, manifest, path, binds, source.as_deref(), Some(found));
     }
     // Where the process of the steps still runs the first part it takes the second up itself.
     let (ids, spawns) = Record::update(path, |rec| {
@@ -171,10 +228,11 @@ fn unbound_session(
     cfg: &Config,
     manifest: &Path,
     ws: &Workspace,
-    path: &Path,
+    tree: &record::Judged,
     text: &str,
     option: Option<&str>,
 ) -> Result<Outcome> {
+    let path = &tree.record();
     let refuse_bind = || -> Result<Outcome> {
         Record::update(path, |rec| rec.refused = Some(Refused::Bind))?;
         Ok(Outcome::Exit(REFUSED))
@@ -228,10 +286,10 @@ fn unbound_session(
     if let Some(refused) = complete(&found, &wanted) {
         return Ok(refused);
     }
-    let bound = if from_prompt {
+    let (bound, digest) = if from_prompt {
         role::define(cfg, manifest, ws, &role)?
     } else {
-        seat::bind(cfg, manifest, ws, option)?
+        seat::bind_written(cfg, manifest, ws, option)?
     };
     if !matches!(bound, Outcome::Ok) {
         return refuse_bind();
@@ -243,18 +301,22 @@ fn unbound_session(
         println!("{}", not_taken(named, &role));
     }
     // A bind at a prompt is a start's bind: the record, as it stands under the lock, begins
-    // afresh, keeping its sources.
+    // afresh, keeping its sources, and names the binding by the bytes its own bind wrote.
     let source = Record::update(path, |rec| {
         *rec = Record {
             running: true,
+            binding: digest,
             sources: std::mem::take(&mut rec.sources),
             ..Record::default()
         };
         rec.sources.first().cloned()
     })?;
     // A prompt that binds an unbound session wrote the record itself.
-    if let Err(stopped) = checked_surface(cfg, manifest, path, true)? {
-        return Ok(stopped);
+    // A prompt that binds and whose part 3 is refused is accepted all the same, since a prompt
+    // refused never reaches the session's agent: its lines are printed, no step is started and the
+    // record holds the refusal, so the calls stay held until a prompt or a start finds it repaired.
+    if let Err(stopped) = checked_surface(cfg, manifest, tree)? {
+        return accepted_where_refused(path, found, stopped);
     }
     steps(cfg, manifest, path, true, source.as_deref(), Some(found))
 }

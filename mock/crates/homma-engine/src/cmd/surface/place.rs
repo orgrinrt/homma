@@ -59,6 +59,9 @@ pub(crate) struct Place {
     root:   Root,
     file:   ContainedPath,
     record: Option<(Root, ContainedPath)>,
+    /// The root of the git work tree the file lies in, where it lies in one: git is asked of the
+    /// file before it is written.
+    tree:   Option<AbsPath>,
 }
 
 impl Place {
@@ -80,7 +83,25 @@ impl Place {
             root,
             file,
             record,
+            tree: None,
         })
+    }
+
+    /// The same, its file asked of git in the tree at `tree` before every write.
+    fn in_tree(mut self, tree: &AbsPath) -> Self {
+        self.tree = Some(tree.clone());
+        self
+    }
+
+    /// Refuse where the tree's git does not ignore the file.
+    fn asked(&self) -> Result<()> {
+        let Some(tree) = &self.tree else {
+            return Ok(());
+        };
+        let Ok(rel) = self.file.as_path().strip_prefix(tree.as_path()) else {
+            return Ok(());
+        };
+        crate::cmd::ignored::require(tree.as_path(), &[&rel.to_string_lossy()])
     }
 
     /// The write record, an empty one where its file is not there.
@@ -107,6 +128,7 @@ impl Place {
     /// away, every other key left as it was, the file replaced only where it
     /// differs, and the record written only where it changed.
     pub(crate) fn write(&self, set: PlaceGiven) -> Result<()> {
+        self.asked()?;
         let _held = self.lock()?;
         let old = read(self.file.as_path())?;
         let mut new = old.clone();
@@ -169,13 +191,13 @@ pub(crate) struct ClonePlaces {
 }
 
 impl ClonePlaces {
-    /// The `.claude/settings.local.json` of the clone `clone`, recorded under
-    /// its common git directory `git` where it has one, and its shared
+    /// The `.claude/settings.local.json` of the tree `clone`, recorded under
+    /// the tree's own git directory `git` where it has one, and its shared
     /// `.claude/settings.json`, which has no record.
     pub(crate) fn new(clone: &AbsPath, git: Option<&AbsPath>, denied: &Denied) -> Result<Self> {
         let claude = clone.join(".claude");
         Ok(Self {
-            project: Place::new(&claude, "settings.local.json", git, denied)?,
+            project: Place::new(&claude, "settings.local.json", git, denied)?.in_tree(clone),
             shared:  SharedPlace::new(&claude, denied)?,
         })
     }
@@ -188,28 +210,46 @@ impl ClonePlaces {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    /// The regen's two runs of the writer: the local file given `local` and
-    /// the shared file `file` swept by `sweep`, each under the lock for itself
-    /// alone. Both files are read first, so one that does not parse leaves
-    /// both as they were, and the local file is written first, so a failure
-    /// between the two leaves a registration twice rather than nowhere.
+    /// The regen's runs of the writer: the local file given `local`, and the
+    /// shared file `file` swept by `sweep` only where `sweeping`, each under
+    /// the lock for itself alone. Both files are read first, so one that does
+    /// not parse leaves both as they were, and the local file is written
+    /// first, so a failure between the two leaves a registration twice rather
+    /// than nowhere. Where it does not sweep the shared file is written by
+    /// nothing, and each registration of homma's found in it is given back as
+    /// a line naming it and the flag that takes it out.
     pub(crate) fn regen(
         &self,
         local: PlaceGiven,
         file: SharedFile,
         sweep: &SharedSweep,
-    ) -> Result<()> {
+        sweeping: bool,
+    ) -> Result<Vec<String>> {
         read(self.project.file.as_path())?;
-        self.shared.held()?;
+        let held = self.shared.held()?;
         self.project.write(local)?;
-        self.shared.sweep(file, sweep)
+        if sweeping {
+            self.shared.sweep(file, sweep)?;
+            return Ok(Vec::new());
+        }
+        Ok(sweep
+            .found(&held)
+            .into_iter()
+            .map(|(event, command)| {
+                format!(
+                    "{} holds a registration of the regen's own on {event}: {command}; `agent \
+                     regen --sweep-shared` takes it out",
+                    self.shared.name()
+                )
+            })
+            .collect())
     }
 }
 
 impl Writer {
     /// The writer of `settings.json` under the host's config directory
-    /// `config`, recorded there, and of the settings files of the clone
-    /// `clone`, its local file recorded under its common git directory `git`.
+    /// `config`, recorded there, and of the settings files of the tree
+    /// `clone`, its local file recorded under the tree's own git directory `git`.
     pub(crate) fn new(
         config: &AbsPath,
         clone: &AbsPath,
