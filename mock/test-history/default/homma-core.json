@@ -2,15 +2,35 @@
   "version": 2,
   "flavour": "",
   "member": "homma-core",
-  "green": null,
+  "green": {
+    "full": "5bbea075065a66e98affccd385894116cbba3a2aa9874e2f89bcd07b748b9207",
+    "own": {
+      "homma-api": "886c5961b7aef987e72e68857e4e9bce420852fff2210b8f839db63b22bb9288",
+      "homma-core": "f6b5ef24b23ca8896b65a80528c2e44d1c465e9d5f356fabaecf0aec00bff3a6",
+      "homma-fixture": "86be8f1e0e8c34213c6cda9d60b86d1c2c5a14d8a3ac00e0626606c66b494fe7"
+    }
+  },
   "tests": {
     "homma-core": {
       "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
         "secs": 10.8,
         "passed": true,
-        "passed_at": "59ba5fbbd21323e14f757c7a5d364341e002f70ccf6b694731f96ab2ec69554c"
+        "passed_at": "6190d893ba0aafe00a2ced0ab3a107a155474d1a9f775007024bc353c57adfa1"
       }
     }
   },
-  "bins": {}
+  "bins": {
+    "homma-core": "6190d893ba0aafe00a2ced0ab3a107a155474d1a9f775007024bc353c57adfa1",
+    "homma-core::config_smoke": "88bee9d97569d5081136104a655fb5d7bc1f1fed90f27830e96569e04e32ad55",
+    "homma-core::forge_smoke": "cf4b79e99510c49e4f303b7b93f3ee2fb0f55aeb99bda4523f7cb7e46bef040f",
+    "homma-core::hostile_identity_env": "d8f090badc72df0b27511730772a1c3d2f0101f9b8c82d77bc1eed4b92c5d743",
+    "homma-core::hostile_template_dir": "3ee0b5bb35be2674a62d50232b7a7a98a6127508cd1a8d8555a0f526bc6f9887",
+    "homma-core::membership_is_detected": "1f70026eee1d9241ee9e6f7da2dc6d133c98e569d05845db80ca46489060f530",
+    "homma-core::reads_the_local_config": "c64b204a6c2eaa6cfeb774f37a0425752c094718f61d0a08f36b5d54d44d96c2",
+    "homma-core::repo_smoke": "c46d02dddef421f4862f7c21fe1b546b80dc9d70d2514f8c09b69da802b62600",
+    "homma-core::scope_skips_the_work": "634fc3e9d748bb5570d823367e166058958b4137fdb134d68d5d176d6b84a1b8",
+    "homma-core::start_table": "26ef8f21582435b219d1104609c3434bc59a0f71810e03c751001e89d4e24745",
+    "homma-core::start_unread": "6994457d012897a6d7a4ffef019276e99624a2e4b6723edacaa06205ebce452b",
+    "homma-core::template_smoke": "359dfbed181835efca2f061edd1617587467dd8771a577593542ae78d067deed"
+  }
 }
