@@ -242,6 +242,73 @@ fn a_project_variable_set_to_nothing_is_taken_as_unset() {
     assert!(out(&there).contains("no start ran"), "{}", said(&there));
 }
 
+/// `homma start <args>` over the manifest at `ws`, run from it, its input `payload`, with the host's
+/// config directory beside it.
+fn at_manifest(ws: &Path, args: &[&str], payload: &str) -> std::process::Output {
+    let mut cmd = support::bin();
+    cmd.arg("--config")
+        .arg(ws.join("homma.toml"))
+        .arg("start")
+        .args(args)
+        .current_dir(ws)
+        .env_remove("CLAUDE_PROJECT_DIR")
+        .env("CLAUDE_CONFIG_DIR", ws.join("host-config"))
+        .write_stdin(payload.to_string());
+    cmd.output().unwrap()
+}
+
+/// A repository with one commit at `dir`.
+fn repository(dir: &Path) {
+    support::seats::put(dir, "README", "a repository\n");
+    support::seats::run_git(dir, &["init", "-q"]);
+    support::seats::run_git(dir, &["add", "README"]);
+    support::seats::run_git(dir, &["commit", "-q", "-m", "a file"]);
+}
+
+// Mutation: a check that refuses wherever git gives the clone a root other than the manifest's
+// directory refuses a manifest that lies in a subdirectory of its repository, with a line saying its
+// own repository is one git does not read, which fails the words of `held` and each exit after it.
+#[test]
+fn a_manifest_in_a_subdirectory_of_its_repository_is_judged_as_that_repository() {
+    let outer = tempfile::tempdir().unwrap();
+    repository(outer.path());
+    let ws = outer.path().join("sub");
+    support::seats::put(&ws, "homma.toml", "[workspace]\nname = \"w\"\n");
+    let held = at_manifest(&ws, &["held"], "");
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+    assert!(out(&held).contains("no start ran"), "{}", said(&held));
+    let start = at_manifest(&ws, &[], "");
+    assert_eq!(start.status.code(), Some(0), "{}", said(&start));
+    let held = at_manifest(&ws, &["held"], "");
+    assert_eq!(held.status.code(), Some(0), "{}", said(&held));
+    let prompt = at_manifest(&ws, &["prompt", "--text"], "go");
+    assert_eq!(prompt.status.code(), Some(0), "{}", said(&prompt));
+}
+
+// Mutation: the check of the clone's root taken out judges a clone whose own `.git` git does not read
+// as the repository around it, so `held` says no start ran and a start writes into the outer
+// repository's git directory and passes, which fails the words of `held` and the exit of the start.
+#[test]
+fn a_clone_whose_own_git_is_passed_over_for_the_repository_around_it_has_its_calls_held() {
+    let outer = tempfile::tempdir().unwrap();
+    repository(outer.path());
+    let ws = outer.path().join("clone");
+    support::seats::put(&ws, "homma.toml", "[workspace]\nname = \"w\"\n");
+    support::seats::run_git(&ws, &["init", "-q"]);
+    std::fs::remove_file(ws.join(".git/HEAD")).unwrap();
+    let held = at_manifest(&ws, &["held"], "");
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
+    assert!(
+        out(&held).contains(&ws.join(".git").display().to_string())
+            && out(&held).contains("does not read"),
+        "{}",
+        said(&held)
+    );
+    let start = at_manifest(&ws, &[], "");
+    assert_ne!(start.status.code(), Some(0), "{}", said(&start));
+    assert!(!outer.path().join(".git/homma").exists(), "nothing written");
+}
+
 // Mutation: a prompt that meets the directory gone as any other failure exits 2, which the host
 // takes as a refused prompt that never reaches the session's agent, failing the exit; one that
 // passes the calls as well fails `held`.

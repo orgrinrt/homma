@@ -223,8 +223,9 @@ impl Judged {
 /// variable as the project's root where the session started.
 ///
 /// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
-/// directory is the clone's. The clone is located first, and must be a work tree whose root is the
-/// clone. Where git answers that the directory lies in a tree of another repository, a member under
+/// directory is the clone's. The clone is located first, and must be a work tree git reads; a
+/// manifest in a subdirectory of its repository has that repository's tree, unless the manifest's
+/// directory holds a `.git` git passed over for it. Where git answers that the directory lies in a tree of another repository, a member under
 /// the clone's root among them, or in no work tree, none is judged and nothing of a start is
 /// written there. Where git cannot say, the directory being gone, git failing for a cause of its
 /// own, the clone being no tree git reads, or the directory lying in a worktree the clone keeps that
@@ -244,12 +245,17 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
                 clone.display()
             )
         })?;
-    if !same_dir(own.root(), clone) {
+    // A manifest may lie in a subdirectory of its repository, which is then the clone's tree. Only
+    // where the clone's own directory holds a `.git` that git passed over for a tree around it is
+    // that tree not the clone's.
+    let own_git = clone.join(".git");
+    if !same_dir(own.root(), clone) && std::fs::symlink_metadata(&own_git).is_ok() {
         anyhow::bail!(
-            "git reads the clone {} as part of the tree {}, so its own repository is one git does \
-             not read",
+            "git reads the clone {} as part of the tree {}, passing over {}, which it does not read \
+             as a repository",
             clone.display(),
-            own.root().display()
+            own.root().display(),
+            own_git.display()
         );
     }
     let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
