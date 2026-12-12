@@ -198,7 +198,7 @@ fn work(
     let before = Record::update(path, |rec| {
         let running = rec.running_step().map(hand::Running::of);
         if binds {
-            rec.afresh(started.token, source.as_deref());
+            rec.afresh(Some(started.token), source.as_deref());
         } else {
             rec.holds(started.token);
         }
