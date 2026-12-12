@@ -599,4 +599,20 @@ Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-ap
 
 ## Part 11: the untouched test
 
-Not yet built. Test: the untouched test over the whole start with the new files.
+Built. Files: `mock/crates/homma-engine/tests/start_untouched.rs`.
+
+### ADD: the files a start makes in the git directory, pinned
+
+- `a_start_makes_in_the_git_directory_the_records_the_locks_and_the_steps_files_and_no_other`: over a
+  fixture of two steps, the set of files under the git directory after a start and its wait, less
+  the set before, is these and no other: the binding record, the start record, the generation
+  record, the three locks of the tree, the clone's run lock, the file of each step's output and the
+  lock of the record's writers; the status of the tree is empty after it. It was written with the
+  new files alone in its list and failed naming the two older ones it also found, `homma/generated.toml`
+  and `homma/start.toml.lock`; the list holds them now.
+- The locked text names the generation record among what a start writes in the git directory and
+  names the lock of the record's writers nowhere. That file is older than this round and the test
+  allows it, saying so; whether the section on what a start leaves untouched should name it is the
+  design's to say, and nothing here edits it.
+- Not pinned: the file of the misses handed on, which only a miss writes, and a clone's output
+  files of a repository no step names, which has none.
