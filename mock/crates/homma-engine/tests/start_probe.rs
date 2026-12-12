@@ -90,11 +90,13 @@ fn held_reads_a_start_s_own_part_as_held_and_wait_waits_for_it() {
 
 #[test]
 fn held_and_wait_in_a_loop_beside_starts_never_read_a_live_run_as_ended() {
-    // Only probes run over and over can meet the instants a start hands its steps on, so the
-    // test is bounded by its count of starts. Mutation: a start that lets the start lock go before
-    // it hands its steps on, or a process of the steps that lets the queue lock go before it holds
-    // the run lock, leaves an instant with steps owed and the tree's three locks free, which a
-    // probe here reads as a run that ended.
+    // Only probes run over and over can meet the moments a start hands its steps on, so the test
+    // is bounded by its count of starts. Mutation: a process of the steps that lets the tree's run
+    // lock go before its last step leaves its steps owed with the three locks free, which the
+    // probes read as a run that ended. Not met by this loop in twelve starts, and so not held by
+    // it: a start that lets the start lock go just before it takes the queue lock, and a `held`
+    // that reads the record once, before the locks; each opens a window of a few hundred
+    // microseconds that a probe of its own process seldom meets.
     let d = fixture();
     let root = d.path();
     std::fs::write(root.join("own-go"), "").unwrap();

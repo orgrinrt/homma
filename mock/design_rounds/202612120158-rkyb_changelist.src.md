@@ -180,9 +180,14 @@ Built. Files: `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine
   (`start_bound_mid_step.rs`).
 - `held_and_wait_in_a_loop_beside_starts_never_read_a_live_run_as_ended` and
   `held_reads_a_start_s_own_part_as_held_and_wait_waits_for_it` (`start_probe.rs`). The loop is
-  bounded by its count of starts, since only probes made over and over meet the instants a start
+  bounded by its count of starts, since only probes made over and over meet the moments a start
   hands its steps on; the own part is held deterministically by a `[start] host_version` program
-  that waits for a file.
+  that waits for a file. The loop fails where the process of the steps lets the tree's run lock go
+  before its last step. It did not fail in twelve starts where a start lets the start lock go just
+  before it takes the queue lock, nor where `held` reads the record once, before the locks: each
+  opens a window of a few hundred microseconds a probe seldom meets, so neither is held by a test.
+  `each_of_the_tree_s_three_locks_alone_keeps_owed_steps_from_reading_as_ended`
+  (`start_held_lines.rs`) holds deterministically that each lock alone keeps owed steps live.
 
 ### ADD: the clone's run lock's file, its tree half, and the lines that read it
 
@@ -197,7 +202,8 @@ Built. Files: `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine
   named with its seconds so far; and steps waiting on another tree's, named by that tree's git
   directory and the step that runs there, where the tree's steps are owed, none runs here and the
   clone's run lock's file names another tree.
-- `the_holder_writes_its_tree_whole_into_the_file_in_place` and
+- `the_holder_writes_its_tree_whole_into_the_file_in_place`, which reads the file naming the tree
+  and finds the lock held on the file at that path while the step runs, and
   `a_file_cut_short_names_no_tree_and_a_start_in_another_tree_names_the_holder_s`
   (`start_clone_run_file.rs`, on unix).
 - `held_names_a_start_s_own_part_while_the_start_lock_is_held`,

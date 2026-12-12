@@ -11,10 +11,21 @@
 
 mod support;
 
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
-use support::runs::{bracketed, git_dir, hold, lock_files, passed, start_in, verb_in, worktree};
+use support::runs::{
+    begun,
+    bracketed,
+    git_dir,
+    hold,
+    lock_files,
+    locked,
+    passed,
+    sequence,
+    start_in,
+    verb_in,
+    worktree,
+};
 use support::seats::text;
 use support::start::{TABLE, said, with_agent_classes};
 use support::steps::{with_steps, within};
@@ -40,26 +51,27 @@ fn same(a: &Path, b: &Path) -> bool {
 
 #[test]
 fn the_holder_writes_its_tree_whole_into_the_file_in_place() {
-    // Mutation: a file written beside and renamed over the locked one changes its inode at the
-    // second run, and the lock held is then on a file nobody else opens.
+    // Mutation: a file written beside and renamed over the locked one leaves the path naming a
+    // file nobody holds a lock on, while the holder's lock stays on the file it replaced.
     let d = fixture();
     let root = d.path();
-    let mut inodes = Vec::new();
     for round in 0 .. 2 {
         let _ = std::fs::remove_file(root.join("go"));
         passed(&start_in(root, root, "startup"));
+        // The step of this round has begun, so the process that holds the lock wrote the file.
+        assert!(within(30, || begun(&sequence(root)).len() == round + 1));
         assert!(
-            within(30, || {
-                named_tree(root).is_some_and(|t| same(&t, &git_dir(root)))
-            }),
+            named_tree(root).is_some_and(|t| same(&t, &git_dir(root))),
             "round {round}: the file names the tree: {:?}",
             named_tree(root)
         );
-        inodes.push(std::fs::metadata(&lock_files(root)[3]).unwrap().ino());
+        assert!(
+            locked(&lock_files(root)[3]),
+            "round {round}: the file that names the tree is the one the lock is on"
+        );
         std::fs::write(root.join("go"), "").unwrap();
         passed(&verb_in(root, root, &["wait"]));
     }
-    assert_eq!(inodes[0], inodes[1], "the file is written in place");
 }
 
 #[test]

@@ -73,6 +73,43 @@ fn held_in_a_tree_whose_steps_wait_names_the_tree_and_the_step_that_run() {
 }
 
 #[test]
+fn each_of_the_tree_s_three_locks_alone_keeps_owed_steps_from_reading_as_ended() {
+    // Mutation: a probe that leaves any one of the three locks untried reads the steps held by it
+    // alone as a run that ended.
+    let d = fixture();
+    let root = d.path();
+    passed(&start_in(root, root, "startup"));
+    std::fs::write(root.join("go"), "").unwrap();
+    passed(&verb_in(root, root, &["wait"]));
+    support::start::edit_record(root, |table| {
+        let steps = table.get_mut("steps").unwrap().as_array_mut().unwrap();
+        steps[0].as_table_mut().unwrap().insert(
+            "outcome".to_string(),
+            toml::Value::String("pending".to_string()),
+        );
+    });
+    let out = held(root);
+    assert!(
+        text(&out).contains("ended before them"),
+        "the control, no lock held: {}",
+        said(&out)
+    );
+    let files = lock_files(root);
+    for file in &files[.. 3] {
+        let lock = hold(file);
+        let out = held(root);
+        drop(lock);
+        assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+        assert!(
+            !text(&out).contains("ended before them"),
+            "{} alone: {}",
+            file.display(),
+            said(&out)
+        );
+    }
+}
+
+#[test]
 fn held_takes_no_lock_and_each_lock_a_test_holds_stays_held_across_it() {
     // Mutation: a probe that waits for a lock rather than trying it once never returns while the
     // test holds it; one that breaks a lock it finds held leaves it free.
