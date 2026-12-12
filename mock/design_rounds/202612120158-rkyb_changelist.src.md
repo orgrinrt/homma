@@ -522,7 +522,7 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/rows.rs`,
 `mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
 `mock/crates/homma-org/tests/seats/start_check.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs`,
-`mock/crates/homma-engine/tests/seat_check.rs`
+`mock/crates/homma-engine/tests/seat_check.rs`, `mock/crates/homma-engine/tests/start_every_seat.rs`
 
 ### ADD: the flag `every_seat` of a step, and the seat that lacks the step it marks
 
@@ -531,7 +531,8 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 - The check of a seat, which is also the check of a role naming classes as the seat it forms, refuses
   a seat whose composed steps lack a step marked `every_seat`, one line naming the seat or role and
   the step. With no step marked, nothing is required. `homma seat check` prints that line and exits
-  1, through the check it already runs; no code of the engine reads the flag.
+  1, through the check it already runs, and a start's bind refuses the seat through the same check;
+  no other code of the engine reads the flag.
 - `a_seat_whose_plan_lacks_a_step_marked_every_seat_is_refused_naming_the_seat_and_the_step` (over a
   seat, the same seat with a second class that gives the step, and a role naming classes) and
   `with_no_step_marked_every_seat_nothing_is_required` (`start_check.rs`, `homma-org`),
@@ -539,9 +540,13 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
   gains `every_seat` and a step's fields count ten) and
   `check_refuses_a_seat_whose_plan_lacks_a_step_marked_every_seat_naming_both` (`seat_check.rs`, over
   the binary). Each fails where the check does not hold a seat, or a role's classes, to the flag.
-- Not tested here: a start that refuses such a seat. The design says a start and the commit hook
-  refuse it through the same check; nothing of a start reads the flag, so no start test of it was
-  written beyond the check's own.
+- A start that binds refuses such a seat at the bind: the bind composes the seat through the same
+  check of it (`seats::check`, from `cmd/seat/compose.rs`), which holds the seat to the flag, so the
+  seat is not bound and no step runs. The engine reads the flag nowhere else.
+  `a_start_that_binds_a_seat_lacking_a_step_marked_every_seat_is_refused_naming_both`
+  (`start_every_seat.rs`) starts a seat lacking the marked step, refused with a line naming the seat
+  and the step and nothing run, and the same seat given the step, which binds and runs both. It
+  fails where the check does not hold the seat to the flag.
 
 ## Part 10: `[start] reach_seconds` and the reach
 
