@@ -12,90 +12,17 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
-use std::io::Write as _;
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use homma_core::Config;
 
 use super::ended::{self, Marked};
 use super::locks::{Holder, Locks};
-use super::program;
+use super::programs;
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
 use super::repos::Needs;
-use crate::cmd::util::bounded;
 use crate::cmd::{Outcome, seat};
-
-/// What came of running a program: how it ended, and the lines it wrote.
-struct Done {
-    /// The exit code, none where the program was killed or could not be run.
-    code:    Option<i32>,
-    /// The lines the program wrote to its output and its errors, in the order they came.
-    lines:   Vec<String>,
-    /// How long it ran.
-    seconds: f64,
-}
-
-/// The program `argv` run from `root` by the engine's law for a child it may have to end, with no
-/// limit: in a process group of its own, its output and its errors written into `file` as they come,
-/// and a process it leaves holding them given the law's second and then ended with the group. The
-/// file of the clone's run lock names the group, as `marked` keeps it, from when the program begins
-/// to when it ends, whole or failed.
-fn execute(
-    root: &Path,
-    marked: &Marked<'_>,
-    step: &str,
-    argv: &[String],
-    file: &File,
-) -> Result<Done> {
-    let tree_dir = marked.tree;
-    let said = |line: String, seconds: f64| {
-        // The file is for a person to read; a line that cannot be added to it is still kept.
-        let _ = writeln!(&*file, "{line}");
-        Done {
-            code: None,
-            lines: vec![line],
-            seconds,
-        }
-    };
-    let Some(mut command) = program::command(root, argv) else {
-        return Ok(said("the step has no program to run".to_string(), 0.0));
-    };
-    // Every program of the steps is given the git directory of the tree whose start runs it.
-    command.env(super::inside::TREE_VAR, tree_dir);
-    let sink = file.try_clone().context("the file of the step's output")?;
-    let started = Instant::now();
-    let mut named = Ok(());
-    let ran = bounded::run_into(command, sink, None, |number| {
-        named = marked.begun(step, number);
-    });
-    let seconds = started.elapsed().as_secs_f64();
-    // The group is cleared as the program ends, whole or failed, so the file names a group only
-    // while a step runs, or after a process of the steps was ended while one ran.
-    marked.ended()?;
-    named?;
-    match ran {
-        Err(e) => {
-            Ok(said(
-                format!("the program `{}` could not be run: {:?}", argv[0], e.kind()),
-                seconds,
-            ))
-        },
-        // With no limit only a wait that failed stops it.
-        Ok(Err(stopped)) => Ok(said(stopped.reason(Duration::ZERO), seconds)),
-        Ok(Ok(ran)) => {
-            Ok(Done {
-                code: ran.status.code(),
-                lines: String::from_utf8_lossy(&ran.stdout)
-                    .lines()
-                    .map(str::to_string)
-                    .collect(),
-                seconds,
-            })
-        },
-    }
-}
 
 /// The line naming why the step `id` is not run, where a step it waits on holds no pass in `rec`.
 fn unmet(rec: &Record, id: &str, after: &[String]) -> Option<String> {
@@ -333,16 +260,12 @@ fn run_one(
             });
         });
     }
-    let done = execute(root, marked, id, &step.run, &file)?;
+    let done = programs::make(root, marked, step, &file)?;
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),
     };
-    let outcome = match done.code {
-        Some(0) => Became::Passed,
-        Some(2) => Became::Stopped,
-        _ => Became::Failed,
-    };
+    let outcome = done.outcome;
     let stop = (outcome == Became::Stopped).then(|| {
         Stopped {
             line: done
@@ -365,6 +288,8 @@ fn run_one(
             seconds: done.seconds,
             kept,
             left: false,
+            current: done.current,
+            check_seconds: done.check_seconds,
         },
         stop,
     )

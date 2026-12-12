@@ -83,8 +83,8 @@ fn a_run_ended_after_each_step_holds_waits_at_once_and_runs_again_at_a_start_tha
         assert_eq!(ran(root), vec!["r".to_string()], "at {k}");
         assert_eq!(begun(&sequence(root)), before, "at {k}: no owed step ran");
         assert_eq!(held(root).status.code(), Some(2), "the steps stay owed");
-        // A start that binds runs the plan again from its first step. Each step's check, which would
-        // find its thing there and make no run, is not built yet, so each runs again.
+        // A start that binds runs the plan again from its first step. These steps have no check, so
+        // each runs again; one with a check finds its thing there, as the next test shows.
         for id in STEPS {
             go(root, id);
         }
@@ -96,6 +96,46 @@ fn a_run_ended_after_each_step_holds_waits_at_once_and_runs_again_at_a_start_tha
         assert_eq!(again, STEPS.map(str::to_string).to_vec(), "at {k}");
         assert_eq!(held(root).status.code(), Some(0));
     }
+}
+
+#[test]
+fn after_an_ended_run_a_step_whose_check_finds_its_thing_there_makes_no_run() {
+    // Mutation: a start that binds and runs each step whatever its check says writes `begin:a` and
+    // `begin:b` again, so the marks of the second run are not `c` alone.
+    reaper();
+    let rows: Vec<(String, String)> = STEPS
+        .iter()
+        .map(|id| {
+            runs_on(
+                id,
+                "",
+                &format!("check = [\"sh\", \"-c\", \"[ -e ran.{id} ]\"]"),
+            )
+        })
+        .collect();
+    let d = with_steps(TABLE, &rows, &[]);
+    let root = d.path();
+    go(root, "a");
+    assert_eq!(at(root, "startup").status.code(), Some(0));
+    let (leader, runner) = pids(root, "b");
+    kill(runner);
+    kill_group(leader);
+    let waited = wait(root);
+    assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
+    let before = begun(&sequence(root)).len();
+    for id in ["b", "c"] {
+        go(root, id);
+    }
+    assert_eq!(at(root, "startup").status.code(), Some(0));
+    let waited = wait(root);
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    let again = begun(&sequence(root))[before ..].to_vec();
+    assert_eq!(
+        again,
+        vec!["c".to_string()],
+        "a and b found their thing there"
+    );
+    assert_eq!(held(root).status.code(), Some(0));
 }
 
 #[test]

@@ -119,6 +119,9 @@ pub struct StepRow {
     pub repositories: Vec<String>,
     /// It waits for the session's first accepted prompt.
     pub prompt:       bool,
+    /// The program that shows whether what the step puts in place is there and current; none says
+    /// the step runs at every start that selects it.
+    pub check:        Vec<String>,
     /// What it does.
     pub description:  String,
     /// The file the row was read from.

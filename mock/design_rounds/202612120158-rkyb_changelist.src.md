@@ -379,8 +379,64 @@ Built. Files: `mock/crates/homma-engine/src/cmd/util/bounded.rs`,
 
 ## Part 6: `check`
 
-Not yet built. Tests: the check; found as the session finds it; a second start changes nothing;
-each declared thing broken in turn.
+Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/rows.rs`,
+`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
+`mock/crates/homma-engine/src/cmd/seat/record.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/programs.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/tests/start_check.rs`,
+`mock/crates/homma-engine/tests/start_ended.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs`
+
+### ADD: the field `check` of a step, in homma's layer
+
+- `start_step` gains `check`, a list of text, optional, read into `StepRow`, carried by the plan
+  (`PlannedStep`) into the binding record, where the engine's `RecordedStep` reads it with a default
+  so a binding record written before the field still reads. A `check` written as an empty list is
+  refused naming the step, as an empty `run` is: the design says a non-empty list.
+- `a_step_s_check_is_read_as_a_program_and_an_empty_one_is_refused` (`start_kinds.rs`); the test of
+  the field list there gains `check` and the count of a step's fields becomes seven.
+
+### ADD: the programs of a step, and what the record keeps of the check
+
+- `start/programs.rs` holds the programs of a step: `execute`, which was in `run.rs`, runs one
+  program by the engine's law into the step's file, and `make` runs the check, the run and the check
+  after the run. A step with a check runs the check first: exit 0 passes the step recorded current
+  and the run is not made; any other exit, or a first item not found, makes the run, and on the run's
+  exit 0 the check runs again, passing the step on exit 0 and failing it otherwise with the check's
+  lines and one line that the check of the step did not pass after the run. A run that fails or stops
+  is read as before and the check is not run again. A check's exit 2 stops nothing: only a run's does.
+- Each program of a step is found and run as `run` is, from the root, on the session's path, with
+  the session's environment and `HOMMA_START_TREE`. The step's file gains a header line before each
+  program of a step that has a check, `# the check of the step`, `# the run of the step` and `# the
+  check of the step after its run`, each naming the step; a step with no check has no header and its
+  file is as before.
+- The record's step gains `current`, written only where true, and `check_seconds`, the seconds of
+  the check's runs together, written only where a check ran. Both are optional on read.
+- `a_step_whose_check_passes_is_recorded_current_and_its_run_is_not_made`,
+  `a_step_whose_check_fails_runs_and_checks_again_and_passes_where_the_check_then_passes`,
+  `a_step_whose_check_still_fails_after_its_run_fails_with_the_checks_last_lines_and_a_line_saying_so`,
+  `a_check_whose_first_item_is_not_found_is_a_check_that_fails`,
+  `a_run_that_fails_or_stops_is_read_as_before_and_the_check_is_not_run_again`,
+  `a_step_with_no_check_runs_as_before_at_every_start_that_selects_it` and
+  `the_file_of_a_step_holds_the_check_the_run_and_the_check_after_it_each_under_a_line`
+  (`start_check.rs`). Each fails where a step passes on its run's exit alone, runs whatever its check
+  says, or reads a check that cannot start as a pass.
+- Found as the session finds it: `of_two_programs_of_one_name_on_the_path_the_check_runs_the_first`
+  and `a_check_with_a_relative_path_runs_from_the_root_and_an_absolute_one_as_it_is`
+  (`start_check.rs`). The relative path from `within` is part 7's.
+- `a_second_start_makes_no_run_and_the_record_names_each_step_current`,
+  `each_thing_a_step_installs_taken_away_alone_is_installed_again_by_that_step_alone` and
+  `each_thing_a_step_cannot_install_fails_that_step_by_its_id_and_the_rest_run` (`start_check.rs`):
+  over three steps each with a check, the second start makes no run; each thing taken away alone is
+  installed again by its step alone and the others stay current; each made unable to be had fails
+  that step by its id, `held` naming it, and the rest run.
+- The sentence part 5 left waiting: `after_an_ended_run_a_step_whose_check_finds_its_thing_there_makes_no_run`
+  (`start_ended.rs`, on Linux). A start that binds after a run ended at the second of three steps
+  runs the third alone, the first two current. Nothing of the start that binds changed: the check
+  alone makes it true.
+- Seams for later parts: `execute` in `programs.rs` takes the root the program runs from and gives
+  `bounded::run_into` no limit, where part 7 gives it the clone of a step's `within` and part 8 a
+  step's `limit`; `make` is the one place that runs the three programs, so each of those parts
+  changes it and nothing else.
 
 ## Part 7: `within`
 

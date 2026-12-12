@@ -29,6 +29,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
         ("start_step", "when", "string[]", false),
         ("start_step", "repositories", "repository[]", false),
         ("start_step", "prompt", "boolean", false),
+        ("start_step", "check", "string[]", false),
         ("start_step", "description", "string", true),
         ("repository", "remote", "string", true),
         ("repository", "directory", "string", false),
@@ -48,7 +49,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     // The control: the declaration names no field the design does not give a step.
     let kinds = seats::kinds().unwrap();
     let step = kinds.get("start_step").unwrap();
-    assert_eq!(step.fields.len(), 6, "{:?}", step.fields);
+    assert_eq!(step.fields.len(), 7, "{:?}", step.fields);
     assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
 }
 
@@ -144,6 +145,26 @@ fn a_step_with_an_empty_run_is_refused() {
     // The control: the same step with a program loads.
     let ok = "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\nrun = [\"true\"]\n";
     assert!(loaded(ok).is_ok());
+}
+
+#[test]
+fn a_step_s_check_is_read_as_a_program_and_an_empty_one_is_refused() {
+    // Mutation: a step row read without its `check` holds an empty check, and an empty check
+    // written is read as none, so neither assertion holds.
+    let text = "[[start_step]]\nid = \"tool\"\ndescription = \"d\"\nrun = [\"install\"]\ncheck = \
+                [\"tool\", \"--version\"]\n\n[[start_step]]\nid = \"plain\"\ndescription = \
+                \"d\"\nrun = [\"true\"]\n";
+    let rows = loaded(text).unwrap();
+    assert_eq!(rows.steps()["tool"].check, ["tool", "--version"]);
+    assert!(rows.steps()["plain"].check.is_empty());
+    let empty = "[[start_step]]\nid = \"tool\"\ndescription = \"d\"\nrun = [\"install\"]\ncheck = \
+                 []\n";
+    let refused = loaded(empty).unwrap_err();
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].contains("tool") && refused[0].contains("check"),
+        "{refused:?}"
+    );
 }
 
 #[test]

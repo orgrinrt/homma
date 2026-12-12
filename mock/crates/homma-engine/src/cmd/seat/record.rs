@@ -154,6 +154,10 @@ pub(crate) struct RecordedStep {
     pub(crate) repositories:    Vec<String>,
     /// It is marked to wait for the first accepted prompt.
     pub(crate) prompt:          bool,
+    /// The program that shows whether what it puts in place is there and current; none for a step
+    /// with no check, and for a record written before the field.
+    #[serde(default)]
+    pub(crate) check:           Vec<String>,
     /// It lies in the second part of the plan.
     pub(crate) waits_on_prompt: bool,
     given_by:                   Vec<String>,

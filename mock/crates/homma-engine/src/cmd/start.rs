@@ -32,6 +32,7 @@ mod miss;
 pub(crate) mod payload;
 mod plan;
 mod program;
+mod programs;
 mod prompt;
 mod record;
 #[cfg(test)]

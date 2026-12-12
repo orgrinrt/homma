@@ -100,6 +100,14 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     )));
                     continue;
                 }
+                let check = list(&row, "check").unwrap_or_default();
+                if row.field("check").is_some() && check.is_empty() {
+                    refused.push(Refusal::new(format!(
+                        "the start_step `{id}` in {file} has an empty `check`, and a check is a \
+                         program"
+                    )));
+                    continue;
+                }
                 rows.steps.insert(id.clone(), StepRow {
                     id,
                     run,
@@ -107,6 +115,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     when: list(&row, "when").unwrap_or_default(),
                     repositories: list(&row, "repositories").unwrap_or_default(),
                     prompt: flag(&row, "prompt"),
+                    check,
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });

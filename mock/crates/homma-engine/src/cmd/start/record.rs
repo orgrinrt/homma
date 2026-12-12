@@ -89,22 +89,29 @@ impl Outcome {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Step {
     /// The step row's id.
-    pub(crate) id:      String,
+    pub(crate) id:            String,
     /// What became of it.
-    pub(crate) outcome: Outcome,
+    pub(crate) outcome:       Outcome,
     /// When it began, none where it has not begun or was written before the time was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) began:   Option<String>,
+    pub(crate) began:         Option<String>,
     /// How long it ran.
     #[serde(default)]
-    pub(crate) seconds: f64,
+    pub(crate) seconds:       f64,
     /// Its kept lines.
     #[serde(default)]
-    pub(crate) kept:    Vec<String>,
+    pub(crate) kept:          Vec<String>,
     /// Owed by a run whose process ended before it, as a start that kept the binding found it: no
     /// process of a later start's steps runs it, and only a start that binds runs it again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) left:    bool,
+    pub(crate) left:          bool,
+    /// Its check found what it puts in place there and current, so its run was not made.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) current:       bool,
+    /// How long its check ran, both runs of it together, none for a step with no check or one whose
+    /// check was not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) check_seconds: Option<f64>,
 }
 
 impl Step {
@@ -117,6 +124,8 @@ impl Step {
             seconds: 0.0,
             kept: Vec::new(),
             left: false,
+            current: false,
+            check_seconds: None,
         }
     }
 
