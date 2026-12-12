@@ -21,6 +21,41 @@ pinning the race), `a-step-that-checks-what-it-installs` (parts 6 to 9), `one-ru
 - Nothing here changes a dependency's version and no dependency is added.
 - No test writes outside a temporary directory, and no test ends a process or a group it did not
   start itself.
+- Each sentence below is owed by a later design round and is not built here.
+- A step that starts a tree of its own clone and then runs `homma start wait` there waits for ever:
+  the process of the steps holds the clone's run lock, and the other tree's process of the steps
+  waits on it. The test's other tree has no record, so `wait` there returns at once.
+- A start refused from inside the steps of its own tree writes nothing into the record, since a
+  written refusal would read the live run as refused; the design keeps every refusal of a start
+  written into its record and names no exception.
+- `held` says nothing of a clone a step waits on: the record holds nothing that would say it, and
+  the design names no such field.
+- `held` and `wait` hold while the tree's run or queue lock is held with no step owed. A start of a
+  seat that reads repositories hands on a process even where it selects no step, so behind the
+  clone's run lock a session that passed is held for as long as another tree's step runs. The
+  design's list of reasons to hold does not name this.
+- The reach runs git as a plain child and keeps the variables git names as local to a repository,
+  `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS` among them; the clone goes through homma's reader
+  of git, which clears them. A credential helper given through those variables reaches the reach
+  and not the clone.
+- The record's fields `left`, `ended_runs` and `waiting`, and the step's id in the group of the
+  clone's run lock's file, are named by no sentence of the design; nor is `homma/start.toml.lock`,
+  which is older than the round.
+- Off unix a start hands no descriptor to the process of the steps, a case the design leaves open.
+- The process of the steps ignores a `setsid` that fails, and calls it only once it runs, so a hang-up
+  of the terminal between its start and that call reaches it.
+- A clone's lines go to the step's file once git ends, not as git writes them.
+- Each program of a step leads a group of its own, and the file of the clone's run lock is cleared
+  after each program; the design says both a group of each program's own and a group of the step's
+  own.
+- `held` also reads the other tree's record and tries the clone's run lock.
+- `limit` and `reach_seconds` are whole numbers with zero refused where they are read, not a type
+  that cannot hold zero; an empty `check` means no check; and the start lock held is an optional
+  lock passed by reference, where a token taken by the hand-over would hold the rule by type.
+- A start or a prompt that binds begins the record afresh keeping the sources of the starts that
+  wait on the start lock, and those starts wait no more in the record. Where one of them binds when
+  it takes the lock, it keeps none of the others' sources, though they still wait. Telling a start
+  that still waits from one ended while it waited needs a mark the record does not hold.
 
 ## Part 1: the record and the step's file
 
