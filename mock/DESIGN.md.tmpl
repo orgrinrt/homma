@@ -1221,7 +1221,7 @@ is `captures` under `[paths]` in the manifest, a directory of the content
 repository, and `--into` names another directory
 for one run. The transcript is the one `--session` names, by id or by path; else
 the session the command runs inside, which the harness names to every shell it
-starts as `CLAUDE_CODE_SESSION_ID`; else the newest session the harness keeps for
+starts by the variable `[start] session_variable` names; else the newest session the harness keeps for
 this workspace. The harness keeps them under `~/.claude/projects/`, in a
 directory named for the real path the session started in, symlinks resolved,
 with every character outside `[A-Za-z0-9]` turned into `-`, counted as the
@@ -2924,7 +2924,11 @@ blessing the values are written under, `[surface] blessing`. The content
 repository's commit hook runs `--check` on the message, so a commit changing a
 row, a list or a user hook row without that list is refused with the list it
 owes. Where no blessing is configured every such commit is refused, naming the
-key to set.
+key to set. It lists as well each `start_step` row whose `miss` differs between
+the two commits, by its id, with the old and the new word, `stop` where the
+field is absent, so a commit that lets a check's failure pass, or makes it hold
+again, carries that in its message and its blessing as a change of what a seat
+is allowed does.
 
 Each side is read from that commit alone: its manifest and the layers git
 tracks at it, its `[surface] lists` and list files, its guard, its hook rows and
@@ -2953,6 +2957,19 @@ checked. A secret is checked by its name alone, present or missing. Each miss is
 printed once a run, and `--format json` carries it with its key as a stable id;
 filing a reported miss for later, once, is the start's, which files by that id
 and skips one it has filed.
+
+A drift is a failure of a kind too, its id `drift:` with its row's id and the
+place, carried by `--format json`, and the start hands it on as it hands a miss.
+Whether it holds depends on its place. At a place the generator writes it never
+stops the start: on a platform that gives no lock on a directory the writers
+write nothing and the start goes on over what the last write left, its check
+naming each drift, as the section on the tree's own files says, and stopping
+there would hold every session on that platform with no repair to name. At a
+place a person writes, the session's environment for `env_dialog` and the
+shared project file where a row's key is found, a drift follows its row's miss
+rule as a missing value does: a row of `miss = stop` stops the start, exit `2`,
+one line naming the key, the place and `differs`; a row of `miss = report`
+prints its line.
 
 A produced key's value is laid by `put` alone, into both places; `write` lays
 none and leaves the key as the last `put` left it. So `check` compares a
@@ -3171,9 +3188,19 @@ does not list refuses the start the same way, naming the word, since a host
 that renamed its words would otherwise leave every step unrun with nothing
 said; where it is unset, a payload's source is taken as given, and no step may
 name one. `[start] session_field` names the payload's field holding the
-session's id, which a start writes into its record, as the section on a
-rehearsal reads it; a payload lacking it is read as one with no id and refuses
-nothing, and where the key is unset no id is written.
+session's id, which every start that carries one writes into its tree's record,
+of whatever source, in place of the id written before, so the record holds the
+id of the latest start, which the section on a rehearsal reads; a payload
+lacking it leaves the record's id as it was and refuses nothing, and where the
+key is unset no id is written.
+
+The host names some facts to every program it starts by variables, and each
+such name is one key of this table, written there and nowhere else:
+`[start] session_variable`, the variable holding the session's id, and
+`[start] project_variable`, the variable holding the project directory, each
+defaulting to the name the host this was written against uses,
+`CLAUDE_CODE_SESSION_ID` and `CLAUDE_PROJECT_DIR`. Every sentence of this
+design that reads one of these facts names its key.
 
 ### Homma's own part
 
@@ -3201,10 +3228,10 @@ record sees it.
    the host's version, the first line of
    what the program `[start] host_version` names prints; where the key is
    unset, it is not handed one and says so once.
-4. It hands each reported miss, and each failure kept owed from an earlier
-   start, to the program `[start] file` names, its id and its line as
-   arguments, under `[start] file_seconds`, once a kind, as the section on a
-   failure handed on says. Where the key is unset, a reported miss is printed
+4. It hands each failure kept owed from an earlier start, then each reported
+   miss and each drift, to the program `[start] file` names, its id and its
+   line as arguments, once a kind, all of them within one budget of `[start]
+   file_seconds`, as the section on a failure handed on says. Where the key is unset, a reported miss is printed
    and handed nowhere.
 5. It starts the bound seat's steps.
 
@@ -3253,22 +3280,31 @@ is not covered here, and not observed. A start writes the places of its tree
 and no other. A member's `.claude/` is the member's own generator's: a start
 writes no path under a member's directory and runs no member's generator.
 
-Which tree a verb judges and writes, `homma start`, `homma start prompt` and
-`homma start held` alike: the innermost working tree git resolves from the
-directory `CLAUDE_PROJECT_DIR` names, wherever that variable is set in the
-verb's environment, else the innermost one git resolves from the verb's own
-working directory, a run by hand being the case where the variable is unset.
-The innermost, since a linked worktree may lie inside the main tree's
-directory, and both their roots then hold a directory of the worktree. The
-host's hooks page, at `code.claude.com/docs/en/hooks` as read on 29 October
-2026, says the host sets that variable in a hook's environment, that it is the
-project root where the session started, and that it stays there when the
-session enters a worktree, while the `cwd` field of a hook's input follows the
-session; this is documented and unobserved here. So a
-session that enters another tree, or changes directory into one, is judged by
-the tree it started in, where its start ran, and a sub-agent's calls, run
-under its session's hooks, by the same tree. A session opened in a linked
-worktree started there, so that worktree is its tree.
+Which tree a verb judges and writes, `homma start`, `homma start prompt`,
+`homma start held`, `homma start wait`, `homma start show` and `homma start
+rehearse` alike, is one law, said here alone: the innermost working tree git
+resolves from the directory `--dir` names, where the command line gives that
+option; else from the directory the variable `[start] project_variable` names,
+wherever that variable is set in the verb's environment; else from the verb's
+own working directory. `--dir` is the option every command names its workspace
+by, the directory its manifest lies in, so where it is given the verb reads that
+tree's manifest and judges that tree; `--config`, or a workspace found by
+walking up from the working directory, leaves the tree to the variable and the
+working directory, as before. The innermost, since a linked worktree may lie
+inside the main tree's directory, and both their roots then hold a directory of
+the worktree. The host's hooks page, at `code.claude.com/docs/en/hooks` as read
+on 29 October 2026, says the host sets that variable in a hook's environment,
+that it is the project root where the session started, and that it stays there
+when the session enters a worktree, while the `cwd` field of a hook's input
+follows the session; this is documented and unobserved here. So a verb the
+host runs as a hook, in a session that enters another tree or changes directory
+into one, is judged by the tree it started in, where its start ran, and a
+sub-agent's calls, run under its session's hooks, by the same tree. A verb a
+session's own call runs is not given the variable, as the sketch
+`202612121024_a-call-of-a-session-is-given-its-session-and-no-project-directory`
+observed of a dispatched session's call, so it judges the tree of its working
+directory, unless `--dir` names one. A session opened in a linked worktree
+started there, so that worktree is its tree.
 
 Each tree keeps its own records in its own git directory: the record of its
 local settings, as the section on one writer a place says; its start record and
@@ -3400,8 +3436,9 @@ and one that keeps the binding alike: its lines are printed, no step runs, the
 tree's start record says the start was refused at the surface with every cause,
 `homma start wait` exits 2, and `homma start held` exits 2 with one line naming
 the first cause in the order of part 3 and what repairs it, the row, the path
-or the template by name, that `homma start` run in the tree after the repair
-runs part 3 again, and that `homma start show` lists any other cause. Part 3 is refused where git does not ignore
+or the template by name, that `homma start --dir <root>`, its one repair as
+the section on holding the calls says, run after the row, path or template is
+mended, runs part 3 again, and that `homma start show` lists any other cause. Part 3 is refused where git does not ignore
 a path to be written; where the surface's write exits 1, a guarded row among
 its causes; where a place does not parse; where a template does not render; and
 where a class names a template that is not authored, or two classes one, which
@@ -3429,14 +3466,15 @@ bound: the verb runs part 3 again first, and where it passes starts the steps
 the start would have started and the ones that waited on the prompt; where it
 is refused again it prints the part's lines, exits 0 and starts no step. In
 both cases the tree's start record says the start was refused at the surface
-until part 3 passes, so `held` holds the session's calls with its line, and
-the session's agent makes the repair through the calls the content repository's
-row before every call lets through, as the section on holding the session's
-calls says, then runs `homma start` in the tree, which binds, runs part 3 and
-the steps, and begins the tree's record afresh; the next prompt is then read
-as the first prompt of that start. Where the content repository's row lets no
-repair through, the session stays held until the tree is repaired from outside
-it.
+until part 3 passes, so `held` holds the session's calls with its line. The
+session's agent mends the row, the path or the template through the calls the
+content repository's row before every call lets through, then runs the one
+repair the line names, `homma start --dir <root>`, which `held` itself lets
+through as the section on holding the session's calls says, and which binds,
+runs part 3 and the steps, and begins the tree's record afresh; the next prompt
+is then read as the first prompt of that start. Where the content repository's
+row lets no mending call through, the row, path or template is mended from
+outside the session, and the repair still passes.
 
 A start writes no hook registration of the project's place, runs no regen and
 reads nothing of the shared `.claude/settings.json`. Those registrations are
@@ -3512,16 +3550,31 @@ counts as passed for the record's worst outcome and for every step whose
 `after` names it, so `held` passes and the steps after it run, `wait` prints its
 line and exits 0 where nothing else failed, and the failure is handed on as the
 section on a failure handed on says. So whether a miss stops a session is said
-on the row, as a surface row's miss rule says it of a key.
+on the row, as a surface row's miss rule says it of a key: the default holds,
+and `report` is the exception a row takes, by a commit that `homma surface
+changes` lists as the section on a value that changes says. A `run` of a step
+of `report` that exits 2 asks the start to stop, and the start stops whatever
+`miss` says, as the section on running says of exit 2: `report` turns a failure
+into a reported step and no stop into a failure. A check's exit 2 is a check
+that does not pass, as above, so a check row of `report` whose check exits 2 is
+reported.
 
 `inputs` names the paths a step's check reads, each a file or a directory,
 from the directory the step runs from or absolute. Where a step has `inputs`
 and its check passed at an earlier start, the tree's record of checks passed,
 in its git directory beside the start record, holds for it the digest of the
-step row's bytes as the read of rows gave them, the engine's own revision as
-`homma --version` prints it, and for each input its size, its modification time
+step as composed, its fields written in a fixed order by homma's one
+serialisation of a row, so a change in any layer the row is composed from
+changes it; the engine's own revision as `homma --version` prints it; the file
+the check's first item resolves to, found as the check is found, with the path
+it was found at, so a check edited, or another program of its name put earlier
+on the path, is a change; and for each input its size, its modification time
 and its inode, a directory taken whole, its listing and the same of every file
-and directory under it, following no link. Where every one of these is as held,
+and directory under it, an input that is not there held as absent, so its
+coming to be is a change, and an input that is a link held as the link, its own
+size, time and inode and the path it names, and not followed. The walk of an
+input directory is as long as the directory, and a directory too large to walk
+at every start is the row's to narrow. Where every one of these is as held,
 and no file's modification time is not older than that record's own last write,
 the check is not run and the step is recorded current, marked cached; this is
 the law of the generation record, in a file of its own. Any difference runs the
@@ -3539,8 +3592,15 @@ group ended by a kill signal sent to the group from homma, reaped only after the
 group is ended. A step's `limit` is that limit, given whole to each of its
 programs, so a check that hangs is ended as a run is; a step past it fails
 with one line naming the limit, its kept lines what its program wrote. Where
-`limit` is absent no program of the step has a limit, since a build from source
-may take an hour and only the row knows what is long for it. The same law holds
+`limit` is absent the step's run has no limit, since a build from source may
+take an hour and only the row knows what is long for it; its check, before the
+run and after it, runs under `[start] check_seconds`, six hundred seconds where
+the key is unset, a value of zero refused as the `[start]` table refuses a bad
+value, since a check that never ends would hold the session's calls for good.
+A check past that bound fails, its line naming the key. So a row with a check
+and no `limit`, valid before this bound, is still valid, and its check, which
+had no bound, now has this one; a row whose check is long, one that runs a
+launcher that may build from source among them, gives a `limit`. The same law holds
 after a program exits: a process it leaves holding the step's output is given a
 second and then ended with the group, with a `limit` or without, so a step
 cannot leave a service running unless that service lets go of the step's output
@@ -3552,7 +3612,8 @@ another, has passed or was current before it runs, and nothing more: two steps
 no edge orders run in the order of their ids, which says nothing of what one
 needs of the other, so a step that runs a program another step installs names
 that step in `after`. A step's id, `run`, `check`, `within`, `limit`,
-`every_seat`, `after`, `when`, `repositories` and `description` are data; the
+`every_seat`, `miss`, `inputs`, `after`, `when`, `repositories` and
+`description` are data; the
 programs, and the versions they hold to, are the content repository's, as
 arguments of the row or files its programs read. homma runs the two programs
 and reads their exits. No step installs homma's own engine at the version the
@@ -3564,10 +3625,9 @@ unset, since a misspelt source would leave its step never run and nothing said; 
 repository the seat holding it neither reads nor pushes to; two `repository`
 rows whose clones would lie in one directory; a `directory` that is not
 one plain name, a separator, `.` or `..` among what it refuses; a `limit` that
-is no whole number above zero; a step with neither `run` nor `check`; a step
-with a `check` and no `limit`, since a check that never ends holds the session
-for good and every check runs under a limit; and a seat whose plan lacks a step
-marked `every_seat`, naming the seat and the step.
+is no whole number above zero; a step with neither `run` nor `check`, naming
+the step; and a seat whose plan lacks a step marked `every_seat`, naming the
+seat and the step.
 
 ### Every seat
 
@@ -3581,8 +3641,10 @@ it can point nowhere.
 
 What a content repository wants on every seat, and what it wants on some, is
 its own rows, each a step with a check, and homma names none of them: present,
-or the start fails by name, is the one rule, the check run, and a check that
-does not pass after the run failing the step by its id, `held` naming it. An
+or the step fails by name, is the one rule, the check run, and a check that
+does not pass after the run failing the step by its id, `held` naming it; a
+row of `report` fails by name and is handed on without holding the session's
+calls, as the section on a step says. An
 engine a seat runs is reached so too, by a step whose check runs its launcher,
 and a start does the same whether or not a built file of that engine can be
 had, the launcher building from source where none is fetched, as the section on
@@ -3598,14 +3660,19 @@ missing or differs and each file no class gives named. The environment is read
 at every start; nothing of it is cached.
 
 A step, a check row among them, runs at every start whose source its `when`
-names, and a step with no `when` at every start that binds. The host fires its
-session-start event again after a compaction, with its own word for that
-source, as its hooks page says; a row whose `when` names that word, beside the
+names, and a step with no `when` at every start that binds. The host's hooks
+page, at `code.claude.com/docs/en/hooks` as read on 29 October 2026, lists
+`compact` among the sources its session-start event's matcher filters, and says
+the event fires again later in a session after a clear or a compaction; this is
+documented and unobserved here. A row whose `when` names that word, beside the
 words of `[start] binds`, runs after a compaction too. A start of that source
 keeps the binding, adds its source to the record and clears nothing, and a row
 of `stop` that fails there holds the calls as at any start. So that a
 compaction happened is seen by a start of its source, recorded in the start
-record, and by nothing else homma reads.
+record, and by nothing else homma reads. On a host that does not fire the
+event after a compaction, no start runs there, the rows whose `when` names the
+word never run after one, and nothing says so; a session of the host compacted
+under a start hook that writes its source would observe it.
 
 Of the checks of a seat, homma's own are those of its own part: the
 environment's variables and the settings keys a seat is given, the servers and
@@ -3743,6 +3810,14 @@ The fields of the accepted prompt lie in the start record, and `homma start
 field <name>` prints one, exit 1 where the prompt did not carry it, so a step
 reads what the prompt said through homma and never through a second reader.
 
+At every prompt, accepted or not, the verb prints each reported line the tree's
+record holds that no earlier prompt printed, once, and marks it printed in the
+record, so a session reads that a failed step of `report` was let pass at its
+next prompt, which the host adds to what the session reads where the verb exits
+0, as that page says; the steps having run after the start returned, the start
+itself could not print it. A start that keeps the binding, at a compaction
+among them, prints the reported lines no prompt printed, and marks them so too.
+
 ### Whether a person is there
 
 A start does not ask whether a person is there. It asks only where its input
@@ -3848,11 +3923,13 @@ tree's three locks below, as `held` does, and from nothing else, so a process of
 the steps that was killed leaves no `wait` waiting. `homma start show` prints
 the record. The record lies in the git directory of the tree the start ran in,
 never tracked, the binding record staying under the clone's common git
-directory, and holds the source of the start, the session's id its payload
-carried, the digest of the binding record
+directory, and holds the source of the start, the session's id the latest
+start's payload carried, the digest of the binding record
 it laid, every cause of a refusal at the surface, whether its bind was refused,
-the run count below, per step its id, its
-outcome, whether it was current, cached or reported, the time it began, the seconds it took, the seconds of its check and
+each drift and each miss part 3 named, by its kind, the run count below, per
+step its id, its
+outcome, whether it was current, cached or reported, whether its reported line
+was printed, the time it began, the seconds it took, the seconds of its check and
 its kept lines, whether a prompt was accepted and its fields, and the
 repositories the seat reads and pushes to. It holds no mark of whether the
 steps run: what the record owes is its steps pending or running, and whether a
@@ -4043,10 +4120,13 @@ says; the steps of the second part begin at the first accepted prompt, inside
 that first turn, its calls held the same way. The one start a turn runs is
 `homma start` run by the session's agent to repair a start that was refused or
 failed, which returns at once and runs its steps in their own process as every
-start does. So every check of a start, its own part's and every step's, runs
-before any turn, scripted to its end, each step's check under its `limit`; the
-one check that runs inside a turn is the rehearsal, which a session's agent
-runs as the section on a rehearsal says.
+start does. So no check is a turn of the session's agent either: every check
+of a start, its own part's and every step's, is a program run to its end with
+no one to ask, each step's check under its bound, whenever it begins, the first
+part's at the session-start event, the second part's inside the first turn, and
+a compaction's start's in the middle of a session, the calls held meanwhile.
+The one check a session's agent runs inside a turn is the rehearsal, as the
+section on a rehearsal says.
 
 While a step runs, its output and errors are written as they come to a file of
 the step's own in the tree's git directory beside the start record, made new
@@ -4063,36 +4143,48 @@ steps ended.
 A failure a start sees is handed to the content repository's own tracker, once
 a kind, through the program `[start] file` names, and homma names no tracker.
 A kind of failure is an id made from rows alone, the same across starts and
-machines: a reported miss of the surface check by its key row's id; a step
-whose run or check failed, of `stop` or `report`, by `step:` and the step's
-id; a fault the rehearsal names by `rehearsal:` and its word. Two failures of
+machines: a reported miss of the surface check by its key row's id; a drift by
+`drift:`, its row's id and its place; a step whose run or check failed, of
+`stop` or `report`, by `step:` and the step's id; a fault the rehearsal names by
+one of its own kinds, as the section on a rehearsal lists them. Two failures of
 one step at two starts are one kind.
 
-A start's own part hands the reported misses, in its part 4; the process of
-the steps hands each failed step once the last step of its run has ended; the
-rehearsal hands its own. Each runs the program with the kind's id and its one
-line as arguments, by the engine's law for a child under `[start] file_seconds`,
+A start's own part hands the misses and the drifts, in its part 4; the process
+of the steps hands each failed step once the last step of its run has ended;
+the rehearsal hands its own. Each runs the program with the kind's id and its
+one line as arguments, by the engine's law for a child. `[start] file_seconds`,
 sixty seconds where the key is unset, a value of zero refused as the `[start]`
-table refuses a bad value, so no program of a tracker holds the tree's start
-lock or the steps' process past it.
+table refuses a bad value, is one budget for all the handing on of one start's
+own part, one for all of one run of the steps, and one for one rehearsal: each
+run of the program is given what is left of it, and the first failure the
+program does not take, by its exit, its limit or its absence, ends the handing
+on there, every failure not yet handed staying owed. So the longest a start's
+own part, which holds the tree's start lock and so the session's calls, is held
+by handing on is `[start] file_seconds` and the one second more the engine's law
+gives a child for its pipes, however many failures are owed.
 
-A kind is handed once until it passes. The ids handed lie in a file beside the
-start record, kept across starts, and a kind there is not handed again; a start
-that sees a kind pass, a miss no longer reported or a step passed or current,
-takes its id out of that file, so a fault that mends and comes back is handed
-again, and one that persists across starts is handed once. Whether one that
-persists should be handed again later is the program's to decide from its own
-tracker, since it is handed the id.
+A kind is handed once until a start sees it pass. The ids handed lie in a file
+beside the start record, kept across starts, and a kind there is not handed
+again; a start that sees a kind pass, a miss no longer reported, a drift no
+longer found, a step passed or current, takes its id out of that file, so a
+fault that mends and comes back is handed again, and one that persists across
+starts is handed once. This replaces the file kept and never reset that this
+design held before, since an id kept for ever leaves a fault that mends and
+comes back unsaid to its tracker for good. Whether one that persists should be
+handed again later is the program's to decide from its own tracker, since it is
+handed the id. The rehearsal's kinds pass only where a later rehearsal sees
+them pass, since no start runs a rehearsal.
 
 Where the program exits other than 0, is ended at its limit, or is not found,
 the failure is kept owed: its id, its line and the time it was seen are written
 to the file of failures owed beside the file of ids handed, and the line saying
-the program did not take it is printed. Every later start that runs the program,
-and every later run of the steps, hands the failures owed first, in the order
-they were kept, each taken out once the program takes it, whether or not its
-kind still fails, so nothing a start saw is lost because the program could not
-run then; an owed failure and a fresh one of the same kind are handed as one,
-with the later line. Where `[start] file` is unset, a failure is printed and
+the program did not take it is printed, as is every failure the budget's end
+leaves owed. Every later start that runs the program, and every later run of
+the steps, hands the failures owed first, in the order they were kept, each
+taken out once the program takes it, whether or not its kind still fails, so
+nothing a start saw is lost because the program could not run then; an owed
+failure and a fresh one of the same kind are handed as one, with the later
+line. Where `[start] file` is unset, a failure is printed and
 kept nowhere. Both files lie in the tree's git directory, never tracked.
 
 ### Holding the session's calls
@@ -4131,20 +4223,32 @@ stopped; the start was refused; the process of the steps ended before them,
 named with the step it was at; the clone was bound again from another tree
 since; or the tree has no record, since a start writes its record first and
 none means no start ran in that tree. The line says which, and ends on exactly
-one repair, a command with every argument filled: `homma start wait --dir
-<root>` where a start's own part or a step runs or the steps wait on another
-tree's; `homma start --dir <root>` for every other state, no record, a
-refusal, a failed or unrun step, a stop, a process that ended before its steps
-and a clone bound again, a check row whose thing is mended outside the row
-saying so by its description first. `<root>` is the root of the tree `held`
-judged, since a program a session's own call runs is not given the variable the
-host names the project directory by (sketch
-`202612121024_a-call-of-a-session-is-given-its-session-and-no-project-directory`),
-and a repair without it would judge the tree of its working directory. The
-repair's text is its words joined by one space, and a root is written into it
-only where each of its characters is a letter, a digit, or one of `/`, `.`,
-`_`, `-` and `+`, so the text needs no quoting. Where steps wait on a prompt,
-which a person sends, or the root holds another character, the line says that
+one repair, a command with every argument filled, which `held` lets through as
+below: `homma start wait --dir <root>` where a start's own part or a step runs
+or the steps wait on another tree's; `homma start --dir <root>` where the tree
+has no record, the start was refused, a step failed or was not run, the start
+stopped, or the process of the steps ended before them, a check row whose
+thing is mended outside the row saying so by its description first. `<root>`
+is the workspace directory as it lies in the judged tree: that tree's root
+joined with the path from the clone's own tree root to the directory its
+manifest lies in, nothing where the manifest lies at the root; run from any
+working directory, `--dir` makes the repair read that tree's manifest and judge
+that tree, by the law of the section on the tree's own files. The repair's text
+is its words joined by one space, and a root is written into it only where each
+of its characters is an ASCII letter, `A` to `Z` or `a` to `z`, a digit, or one
+of `/`, `.`, `_`, `-` and `+`, so the text needs no quoting.
+
+Some lines name what is to be done and say that no repair passes. Steps that
+wait on a prompt name `homma start prompt --text`, which a person sends, as
+before. A clone bound again from another tree names `homma start --dir <root>`
+as the act that binds it back: two trees of one clone whose own files give two
+roles hold each other in turn, as that section says, and a repair passed of
+itself would have two sessions in the two trees bind the clone back and hold
+each other with no end, so binding back is a deliberate act made through what
+the content repository lets through. A tree whose root holds a character
+outside the set names the repair and says it cannot be passed. And the states
+with no tree to name, the project directory variable naming no directory and
+git unable to say which tree a directory lies in, say what holds them and that
 no repair passes. One answer
 and one code, since the only thing the row does with it is pass or hold; 2 is
 the code the host this was written against documents as refusing a call at its
@@ -4162,15 +4266,22 @@ nobody answers among them, on a row with no `limit`, is such a step: the
 reach's limit holds homma's own clones and no program of a step.
 
 The repair a line names passes. `held` reads its input where its input is not
-a terminal and not empty, one JSON object, the call the host hands a hook
-before every call, through the one reader of what the host hands a program.
-Where the tool at `[start] call_tool_field` is the one `[start] shell_tool`
-names and the text at `[start] call_command_field` is byte for byte the repair
-its line names, it prints nothing and exits 0. The match is whole: the repair
+a terminal, one JSON object, the call the host hands a hook before every call,
+through the one reader of what the host hands a program, and reads it under a
+bound: what arrives within `[start] call_seconds`, one second where the key is
+unset and a value of zero refused, so an input left open and silent holds no
+call past it, an input cut short there being answered as with no input.
+`[start] call_command_field` is the levels at which the call holds its shell
+command, a list of text with no default, as `[start] call_tool_field` is. Where
+the tool at `[start] call_tool_field` is the one `[start] shell_tool` names and
+the text at `[start] call_command_field` is byte for byte the repair its line
+names, it prints nothing and exits 0. No other field of the call is read: a
+time limit, a flag to run in the background, a sandbox's, is neither compared
+nor kept, so a call passes on its command alone. The match is whole: the repair
 with anything before or after it, a space, a word, a second command or another
-directory, is held, as is a call of another tool; an input that is no JSON
-object, a call lacking either field, and either key unset, are answered as with
-no input. So the line and the pass are one value made in one place, and no
+directory, is held, as is a call of another tool; an input that is empty or no
+JSON object, a call lacking either field, and either key unset, are answered as
+with no input. So the line and the pass are one value made in one place, and no
 list of passes kept apart from the line can refuse the repair it names. A
 passed start passes every call, whatever its input.
 
@@ -4188,47 +4299,71 @@ A start runs at the session-start event, in the environment the host gives a
 hook, and cannot see what the session's own calls are given, nor whether it ran
 for the session that now works. `homma start rehearse [--plant]` is a check run
 by the session's agent from one of its calls, the one check of a seat that runs
-inside a turn. It judges its tree as every verb does, from its working
-directory, the project directory not being given to a call as the sketch named
-above observed, or from `--dir`. It changes nothing of the tree, its seat, its
-home or its settings, and in order:
+inside a turn. It judges its tree by the law of the section on the tree's own
+files, so from its working directory, a call being given no project directory
+variable as the sketch named above observed, or from `--dir`. In order:
 
 1. The session. It reads, from its own environment, the variable `[start]
    session_variable` names, and compares it with the session's id the start
-   record holds; where they differ, or either is missing, it says no start of
-   this tree ran for this session. Where either key is unset it says so once
-   and checks nothing of it.
+   record holds, the latest start's; where they differ, or either is missing,
+   it says no start of this tree ran for this session. Where either key is
+   unset it says so once and checks nothing of it. A caller that hands a start
+   an id of its own making has that id written, and the rehearsal then names
+   the session: the record says what the start was handed.
 2. The answer: `held`, through the one function, with its line where it holds.
 3. The record: each step's outcome, time begun, seconds and check's seconds,
    and each step failed, reported, not run or cached named.
 4. The environment of a call: `homma surface check` run in the rehearsal's own
-   environment, writing nothing, each drift and miss named where the start, in
-   its own, recorded none.
-5. The check rows: the check of each step the bound seat runs that the record
-   selected, run again from the rehearsal's process by the engine's law under
-   the step's `limit`, the record of checks passed passed over and left as it
-   is; each that fails named, with whether the start recorded it passed,
-   current or cached.
+   environment, writing nothing, each drift and miss it finds that the record's
+   list of part 3's drifts and misses does not hold named.
+5. The agents directory: the tree's own agents directory compared with the
+   files the classes give, as `homma agents render --against` compares a
+   directory, each file named `missing`, `differs` or `extra` as that verb
+   names it, reading the directory the session's host reads.
+6. The check rows: the check of each step the bound seat runs that the record
+   selected, run again by the runner of the steps, under the step's bound, the
+   record of checks passed passed over and left as it is; each that fails named,
+   with whether the start recorded it passed, current or cached. It runs them
+   under the clone's run lock, as the process of the steps runs them: it tries
+   the lock once, and where another holds it runs no check and says that steps
+   run in the tree the lock's file names; holding it, it writes into the lock's
+   file its tree and, as each check begins, the check's group, its leader's
+   start time and the boot, clearing the group as each ends, so a rehearsal
+   killed in a check leaves a group the next holder ends by the law of the
+   section on a run whose process ended. A start's steps that come meanwhile
+   wait behind it, as behind any holder, each check under its bound.
 
-With `--plant` it plants a fault of each kind homma checks, each in a scratch
-directory under the tree's git directory or in its own memory and never in the
-tree, the home or the settings, each a control that its check can fail: a
-drift, `homma surface check` run over the call's environment with one variable
-of a variable row changed to another text; a missing key of each miss rule, the
-same with one by-hand variable of a `stop` row taken out, which must stop with
-its line, and one of a `report` row, which must be reported, a rule no row
-takes being said once with nothing planted; and a missing agent file, the bound
-seat's agent files laid by the generation in a scratch directory, one taken
-out, and the generation's check of what a class gives run over it, which must
-name the file. A planted fault its check does not name is what the rehearsal
-then names. A content repository plants faults of its own rows by its own rows,
-a check whose program runs over a fixture it brings.
+With `--plant` it plants, in its own memory and over the live rows, a drift and
+a missing key of each miss rule: `homma surface check` run with the call's
+environment with one variable of a variable row changed to another text, which
+must be named at its place, and with one by-hand variable of a `stop` row taken
+out, which must stop with its line, and one of a `report` row, which must be
+reported; a rule no row takes is said once and nothing is planted for it. These
+show what homma's own tests of the check cannot, that the live rows hold a row
+of each rule and that the check, run from a call, reads the call's environment;
+nothing is planted on disk, so nothing is left by a killed run. A planted fault
+its check does not name is what the rehearsal then names, a function of the
+faults planted and the faults named. A content repository plants faults of its
+own rows by its own rows, a check whose program runs over a fixture it brings.
 
-It prints one line a fault, and writes the same lines into a file of its own in
-the tree's git directory beside the start record, made new at each run, never
-tracked, which `homma start show` prints. It exits 0 where it names nothing, 1
-where it names anything, and 2 where the tree has no start record. Each fault is
-handed on by its kind, as the section on a failure handed on says.
+Its kinds, by which its faults are handed on as the section on a failure handed
+on says: `rehearsal:session`, no start ran for this session;
+`rehearsal:environment:` and the drift's or miss's kind, found from a call and
+not at the start; `rehearsal:agents:` and a file's name; `rehearsal:check:` and
+the step's id, a check that fails from a call; and `rehearsal:plant:` and the
+planted fault's word, a planted fault not named. A failed step or a held state
+it sees is the start's kind and is not handed again by it. No start runs a
+rehearsal, so the ids of its kinds leave the file of ids handed only where a
+later rehearsal sees that kind pass.
+
+What it writes: one line a fault, printed, and the same lines into a file of its
+own in the tree's git directory beside the start record, made new at each run,
+never tracked, which `homma start show` prints; the file of ids handed and the
+file of failures owed, by handing on; and the clone's run lock's file while it
+holds that lock. It runs the content repository's check programs and the
+program `[start] file` names, and what those do is theirs. It writes nothing
+else of the tree, its seat, its home or its settings. It exits 0 where it names
+nothing, 1 where it names anything, and 2 where the tree has no start record.
 
 ### What a start leaves untouched
 
@@ -4310,14 +4445,6 @@ variables, that script is floor and carries nothing of a seat.
   `[start] file_seconds` how long a tracker may take. Candidates: a key of its
   own for that program, or the start lock taken by a bounded take with the
   start refused and said where it ends.
-- Whether a check row's failure may be marked to report, or every failed
-  check holds the session's calls. Candidates: each row says, by `miss`, as a
-  surface row's miss rule says it of a key; or a failed check always holds,
-  `miss` refused on a step. The first holds until it is decided, `stop` where
-  absent.
-- Whether a failure that persists is handed on once until its kind passes, or
-  at every start it fails, the program deciding from its tracker whether to
-  add to an entry. The first holds until it is decided.
 - Whether the host gives a session's calls variables it does not give a hook,
   from its settings or from a file a hook leaves, and whether a main thread's
   calls are given what a dispatched session's calls are given: the sketch named
@@ -4389,8 +4516,9 @@ variables, that script is floor and carries nothing of a seat.
   bound nothing and refused nothing; exit 2 and its line while steps run, while
   they wait on a prompt, the line then naming `homma start prompt --text`, for
   a failed, a stopped and a refused start, and where there is no record; it
-  reads nothing but the record, the binding record's digest and whether the
-  tree's three locks are free, a lock a test holds staying held across it.
+  reads nothing but the record, the binding record's digest, whether the
+  tree's three locks are free, the clone's run lock's file and the call on its
+  input, a lock a test holds staying held across it.
 - Every combination of the key, the variable, the option, a prompt's role field
   and a terminal's answer: the prompt and the terminal consulted only where the
   first three name none; a found role written into the clone's own file where
@@ -4460,11 +4588,13 @@ variables, that script is floor and carries nothing of a seat.
   its bind and its part 3 refused at the surface with nothing written.
 - The tree judged, over a clone whose linked worktree lies inside the main
   tree's directory: `held`, `homma start prompt` and `homma start`, each run
-  from the worktree's directory with `CLAUDE_PROJECT_DIR` naming the main
-  tree's root, judge and write the main tree; each run from the main tree's
-  directory with the variable naming the worktree's root judge and write the
-  worktree, the innermost tree; with the variable unset, each judges the
-  innermost tree of its working directory, the worktree from inside it.
+  from the worktree's directory with the variable `[start] project_variable`
+  names naming the main tree's root, judge and write the main tree; each run
+  from the main tree's directory with the variable naming the worktree's root
+  judge and write the worktree, the innermost tree; with the variable unset,
+  each judges the innermost tree of its working directory, the worktree from
+  inside it; with `--dir` naming one tree, each judges that tree whatever the
+  variable and the working directory name.
 - Asked of git: a path git does not ignore, untracked and tracked, each refuses
   the start before anything is written, with its line, the record saying so,
   `wait` exiting 2 and `held` exiting 2 naming the first cause; the same path
@@ -4609,54 +4739,94 @@ variables, that script is floor and carries nothing of a seat.
   tree's git directory, join the files the untouched test allows, and nothing
   else does.
 - One repair a line: for each state `held` holds in, the line names exactly one
-  command of the two forms with `--dir` and the tree's root, or says that no
-  repair passes; the repair run from a working directory in another tree of
-  the clone, and from outside any tree, starts or waits in the tree `held`
-  judged; a root holding a space or a quote gets the line that no repair passes.
-- The repair passes: over every state, `held` handed a call of the shell tool
-  whose command is byte for byte its repair exits 0 and prints nothing; the
-  same with a space, a word, a second command or another directory before or
-  after it, a call of another tool with that text, an input that is no JSON
-  object and `[start] call_command_field` unset are each answered as with no
-  input; a passed start passes every call.
+  command of the two forms, its `--dir` the workspace directory in the judged
+  tree, or says that no repair passes as this design gives each state; the
+  repair, run from a working directory in another tree of the clone and from
+  outside any tree, starts or waits in the tree `held` judged, a manifest lying
+  in a subdirectory of its tree among the fixtures; a root holding a space or a
+  quote gets the line that no repair passes; the prompt's line names `homma
+  start prompt --text`.
+- No repair passes: a clone bound again from another tree, steps waiting on a
+  prompt, a project variable naming no directory and git unable to say the
+  tree each hold the command named on their line.
+- The repair passes: over every state with a repair, `held` handed a call of
+  the shell tool whose command is byte for byte its repair exits 0 and prints
+  nothing; a call with other fields beside its command passes on its command;
+  the same with a space, a word, a second command or another directory before
+  or after it, a call of another tool with that text, an input that is no JSON
+  object, an input left open past `[start] call_seconds`, and `[start]
+  call_command_field` unset are each answered as with no input; a passed start
+  passes every call.
 - A check row: a step with a check and no run passes current where its check
   exits 0, and fails with the check's last lines where it exits otherwise or
-  its first item is not found, nothing run after; a step with neither, and one
-  with a check and no `limit`, refused naming the step, in `homma-org`'s tests.
+  its first item is not found, nothing run after; a step with neither refused
+  naming the step, in `homma-org`'s tests.
+- The check's bound: a check with no `limit` past `[start] check_seconds` ended
+  with its group and failing with the line naming the key; with a `limit`, the
+  limit bounds it; a run with no `limit` not ended at `check_seconds`; the key
+  six hundred where unset and zero refused; the rows with a check and no
+  `limit` that this design's tests hold already running unchanged.
 - `miss`: a failed step of `report` recorded reported, `held` passing, `wait`
   exiting 0 with its line, the steps after it running and it handed on; one of
-  `stop`, and one with `miss` absent, holding as a failed step does.
+  `stop`, and one with `miss` absent, holding as a failed step does; a `report`
+  step whose run exits 2 stopping the start; a check row of `report` whose
+  check exits 2 reported.
+- A reported line said: the next `homma start prompt` prints each reported line
+  once, the one after prints none, and a start at a compaction prints those no
+  prompt printed.
+- `changes` and `miss`: between two commits differing only in a step's `miss`,
+  `homma surface changes` lists the step with the old and the new word, and
+  `--check` refuses a message without it.
+- A drift is a kind: a drift at the user settings or the local file handed on
+  as `drift:` with its row and place, holding nothing; a drift of a `stop` row
+  in the session's environment stopping the start with exit 2 and its line;
+  one of a `report` row printed and handed on; a drift that goes taking its id
+  out of the file of ids handed.
 - The record of checks passed: over a check row with `inputs` naming a file and
   a directory, a second start makes no check and records it cached; a file
   changed, a file added to the directory, a file under a subdirectory changed,
-  the row changed and the engine's revision changed each run the check again;
-  a check that failed runs again at the next start; a file whose modification
-  time is not older than the record's write runs it again; a step with no
-  `inputs` runs its check at every start.
+  an input not there coming to be, a link's target changed, the check's
+  program file changed, another program of its name put earlier on the path,
+  the row changed in any layer and the engine's revision changed each run the
+  check again; a check that failed runs again at the next start; a file whose
+  modification time is not older than the record's write runs it again; a step
+  with no `inputs` runs its check at every start.
 - After a compaction: a start of the compaction's word, listed in `[start]
   sources`, runs part 3 and every row whose `when` names it, a row of `stop`
   failing there holding the calls, and no row whose `when` lacks it.
-- Handed once a kind: a step failing at two starts handed once by `step:` and
-  its id; failing, passing and failing again, handed twice.
-- Kept owed: with the program exiting 1, ended at `[start] file_seconds` with
-  its group, and not found, each failure kept owed and its line printed; at the
-  next start with the program taking them, each handed first, once, whether or
-  not it still fails; an owed and a fresh failure of one kind handed as one;
-  `[start] file_seconds` sixty where unset and zero refused.
+- Handed once until it passes: a step failing at two starts handed once by
+  `step:` and its id; failing, passing and failing again, handed twice.
+- Kept owed and bounded: with the program exiting 1, ended at `[start]
+  file_seconds` with its group, and not found, the first failure kept owed and
+  every later one of that start kept owed with no run of the program, each line
+  printed; at the next start with the program taking them, each handed first,
+  once, whether or not it still fails; an owed and a fresh failure of one kind
+  handed as one; over twenty owed failures and a program that never ends, a
+  start's own part ends its handing on within `[start] file_seconds` and one
+  second; `[start] file_seconds` sixty where unset and zero refused.
 - The session's id: written from the payload's field at `[start]
-  session_field`; a payload lacking it refusing nothing.
+  session_field` by a start that binds and by one that keeps the binding, the
+  later replacing the earlier; a payload lacking it leaving the id as it was
+  and refusing nothing.
+- One variable a key: `homma capture` with no `--session` reads the variable
+  `[start] session_variable` names, and the tree law and the nudge's guards the
+  one `[start] project_variable` names, each with the key set to another name.
 - The rehearsal: in a fixture whose start passed, run with the session's
   variable equal to the record's, it exits 0 naming nothing; with it different
   or unset it names the session; with a step failed it names the step and
   `held`'s line; with a row's variable differing in its own environment and not
-  the start's, it names the drift; with a check row passing at the start and
-  failing from its process, it names the row and that the start recorded it
-  passed; it writes its file, `show` prints it, and the tree, the home and the
-  settings stay byte for byte as they were.
-- Planted: with `--plant`, the drift, the missing key of a `stop` row and of a
-  `report` row and the missing agent file are each named; a check made unable
-  to see its planted fault, by a fixture that turns it off, makes the
-  rehearsal name that planted fault as not seen and exit 1.
+  in the record's list, it names the drift; with an agent file taken out of the
+  tree's agents directory after the start, it names it `missing`; with a check
+  row passing at the start and failing from its process, it names the row and
+  that the start recorded it passed; with the clone's run lock held by a test,
+  it runs no check and says so; killed in a check, the next holder of the lock
+  ends the check's group; it writes its file, `show` prints it, and the tree,
+  the home and the settings stay byte for byte as they were.
+- Planted: with `--plant` over rows holding a variable row and a row of each
+  miss rule, the drift and the two missing keys are each named and it exits 0;
+  over rows with no `report` row it says so once and plants nothing for it; the
+  function that names a planted fault not named, over the lists of faults
+  planted and faults named, unit-tested with a fault planted and not named.
 - Untouched, again: the record of checks passed, the file of failures owed and
   the rehearsal's file join the files the untouched test allows, and nothing
   else does.
@@ -4801,8 +4971,9 @@ on the event whose matcher takes the tool: the managed policy's
 platform's system directory, `/etc/claude-code/` on Linux and
 `/Library/Application Support/ClaudeCode/` on macOS; the user's `settings.json`
 under `CLAUDE_CONFIG_DIR`, else `~/.claude`; and the project's
-`.claude/settings.json` and `.claude/settings.local.json` under
-`CLAUDE_PROJECT_DIR`, else the workspace root. A policy the host takes from its
+`.claude/settings.json` and `.claude/settings.local.json` under the
+directory the variable `[start] project_variable` names, else the workspace
+root. A policy the host takes from its
 servers or from a device management profile is not on the disk and is not read.
 A matcher is read by the host's table: empty, `*` or absent takes every tool;
 one of only letters, digits, `_`, `-`, spaces, `,` and `|` is a name or a list
@@ -4813,7 +4984,8 @@ command written more than once, in one file or in several, runs once. A hook
 with an `if` runs as though its condition held, which can only refuse more. The
 guards run at once, each through the engine's one way of running a child it may
 have to end, `cmd::util::bounded`: under `sh -c` in a process group of its own,
-in the payload's `cwd`, with the project as `CLAUDE_PROJECT_DIR`, the payload on
+in the payload's `cwd`, with the project as the variable `[start]
+project_variable` names, the payload on
 stdin, within its own `timeout` or the host's ten minutes and then `GRACE` for
 its pipes, the group ended past either. Each is read as the host reads it: an
 exit of 2, a `permissionDecision` of `deny` or `defer`, a top-level `decision`
