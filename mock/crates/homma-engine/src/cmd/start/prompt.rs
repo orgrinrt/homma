@@ -136,6 +136,10 @@ pub fn prompt(
     let Some(tree) = tree else {
         return Ok(Outcome::Ok);
     };
+    // A prompt from inside the steps of its own tree is refused before it takes any lock.
+    if let Some(refused) = super::inside::refused(&tree) {
+        return Ok(refused);
+    }
     // The tree's start lock, held while the prompt binds or releases steps and until it has handed
     // them on, as a start holds it, so no moment shows the steps owed with the tree's locks free;
     // a prompt made while a start's own part runs reads the record that start leaves.

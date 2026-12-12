@@ -53,7 +53,7 @@ fn execute(root: &Path, tree_dir: &Path, argv: &[String], file: &File) -> Result
         return Ok(said("the step has no program to run".to_string(), 0.0));
     };
     // Every program of the steps is given the git directory of the tree whose start runs it.
-    command.env("HOMMA_START_TREE", tree_dir);
+    command.env(super::inside::TREE_VAR, tree_dir);
     let sink = file.try_clone().context("the file of the step's output")?;
     let started = Instant::now();
     let ran = bounded::run_into(command, sink, None);

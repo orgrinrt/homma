@@ -253,7 +253,30 @@ Built. Files: `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
 
 ## Part 4: a start, a prompt or a wait from inside the steps refused
 
-Not yet built. Test: a start from inside the steps.
+Built. Files: `mock/crates/homma-engine/src/cmd/start/inside.rs`,
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
+`mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/tests/start_from_inside.rs`.
+
+### ADD: the three verbs refused inside the steps of their own tree
+
+- `start/inside.rs` names `HOMMA_START_TREE`, which part 2 gives every program of a step, and the
+  refusal: where the variable names the git directory of the tree the verb judges, each resolved
+  where it can be, `homma start`, `homma start prompt` and `homma start wait` print that a step may
+  not start, prompt or wait on a start of its own tree and exit 1. An unset or empty variable, or one
+  naming another tree, refuses nothing.
+- Each verb asks it once it has judged the tree and before anything else: a start before its first
+  write of the record, a prompt before it takes the start lock, a wait before it reads the record.
+  So the refusal writes nothing into the record: it is none of the refusals at the config, the
+  payload or the bind that the record keeps, and a refusal written there would read the run that
+  goes on as refused.
+- `held`, `show`, `plan` and `field` ask nothing of it.
+- `a_step_may_not_start_prompt_or_wait_on_its_own_tree_and_may_in_another`
+  (`start_from_inside.rs`): a step runs the three verbs in its own tree, each refused with exit 1
+  and the line, `held` and `show` answering, and the step after it running; then `wait`, a start
+  that keeps the binding and a prompt in a linked worktree, none refused. Each verb is bounded by
+  twenty seconds and the step does its verbs at its first run alone, so the test ends where the
+  refusal is gone. Fails with the refusal gone: the step's own `start` binds under it and exits 0.
 
 ## Part 5: a run whose process ended
 

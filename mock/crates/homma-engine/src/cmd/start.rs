@@ -25,6 +25,7 @@ mod ask;
 mod field;
 mod hand;
 mod held;
+mod inside;
 mod locks;
 mod miss;
 pub(crate) mod payload;
@@ -65,6 +66,10 @@ pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outc
     let Some(tree) = record::judged(&cfg.workspace.path)? else {
         return Ok(Outcome::Ok);
     };
+    // A start from inside the steps of its own tree is refused before it writes anything.
+    if let Some(refused) = inside::refused(&tree) {
+        return Ok(refused);
+    }
     let path = tree.record();
     // The payload is read before the first write where the config reads, so that write adds the
     // start's source; a refusal of either is written under the start lock, as every refusal is.

@@ -29,6 +29,10 @@ pub fn wait(cfg: &Config) -> Result<Outcome> {
     let Some(tree) = record::judged(&cfg.workspace.path)? else {
         return Ok(Outcome::Ok);
     };
+    // A wait from inside the steps of its own tree would wait on itself.
+    if let Some(refused) = super::inside::refused(&tree) {
+        return Ok(refused);
+    }
     let record = loop {
         let read = held::read(&tree)?;
         match read.loaded {
