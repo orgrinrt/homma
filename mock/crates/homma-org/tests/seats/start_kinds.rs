@@ -29,6 +29,10 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
         ("start_step", "when", "string[]", false),
         ("start_step", "repositories", "repository[]", false),
         ("start_step", "prompt", "boolean", false),
+        ("start_step", "check", "string[]", false),
+        ("start_step", "within", "repository", false),
+        ("start_step", "limit", "integer", false),
+        ("start_step", "every_seat", "boolean", false),
         ("start_step", "description", "string", true),
         ("repository", "remote", "string", true),
         ("repository", "directory", "string", false),
@@ -48,7 +52,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     // The control: the declaration names no field the design does not give a step.
     let kinds = seats::kinds().unwrap();
     let step = kinds.get("start_step").unwrap();
-    assert_eq!(step.fields.len(), 6, "{:?}", step.fields);
+    assert_eq!(step.fields.len(), 10, "{:?}", step.fields);
     assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
 }
 
@@ -144,6 +148,71 @@ fn a_step_with_an_empty_run_is_refused() {
     // The control: the same step with a program loads.
     let ok = "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\nrun = [\"true\"]\n";
     assert!(loaded(ok).is_ok());
+}
+
+#[test]
+fn a_step_s_check_is_read_as_a_program_and_an_empty_one_is_refused() {
+    // Mutation: a step row read without its `check` holds an empty check, and an empty check
+    // written is read as none, so neither assertion holds.
+    let text = "[[start_step]]\nid = \"tool\"\ndescription = \"d\"\nrun = [\"install\"]\ncheck = \
+                [\"tool\", \"--version\"]\n\n[[start_step]]\nid = \"plain\"\ndescription = \
+                \"d\"\nrun = [\"true\"]\n";
+    let rows = loaded(text).unwrap();
+    assert_eq!(rows.steps()["tool"].check, ["tool", "--version"]);
+    assert!(rows.steps()["plain"].check.is_empty());
+    let empty = "[[start_step]]\nid = \"tool\"\ndescription = \"d\"\nrun = [\"install\"]\ncheck = \
+                 []\n";
+    let refused = loaded(empty).unwrap_err();
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].contains("tool") && refused[0].contains("check"),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn a_step_s_within_is_read_as_the_repository_it_runs_from() {
+    // Mutation: a step row read without its `within` holds none, and a `within` naming a row no
+    // repository answers is not refused by the registry.
+    let text = format!(
+        "{ROWS}\n[[start_step]]\nid = \"build\"\ndescription = \"d\"\nrun = [\"make\"]\nwithin = \
+         \"tools\"\n"
+    );
+    let rows = loaded(&text).unwrap();
+    assert_eq!(rows.steps()["build"].within.as_deref(), Some("tools"));
+    assert_eq!(rows.steps()["fetch"].within, None);
+    let nowhere = format!(
+        "{ROWS}\n[[start_step]]\nid = \"build\"\ndescription = \"d\"\nrun = [\"make\"]\nwithin = \
+         \"nowhere\"\n"
+    );
+    let refused = loaded(&nowhere).unwrap_err();
+    // A refusal names the step and the field, never a value written.
+    assert!(
+        refused
+            .iter()
+            .any(|l| l.contains("`build`") && l.contains("`within`")),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn a_step_s_limit_is_read_as_the_seconds_each_of_its_programs_may_run() {
+    // Mutation: a step row read without its `limit` holds none.
+    let text = "[[start_step]]\nid = \"slow\"\ndescription = \"d\"\nrun = [\"make\"]\nlimit = \
+                3600\n\n[[start_step]]\nid = \"quick\"\ndescription = \"d\"\nrun = [\"true\"]\n";
+    let rows = loaded(text).unwrap();
+    assert_eq!(rows.steps()["slow"].limit, Some(3600));
+    assert_eq!(rows.steps()["quick"].limit, None);
+}
+
+#[test]
+fn a_step_marked_every_seat_is_read_as_one_every_seat_runs() {
+    // Mutation: a step row read without its flag holds it false.
+    let text = "[[start_step]]\nid = \"trust\"\ndescription = \"d\"\nrun = [\"true\"]\nevery_seat = \
+                true\n\n[[start_step]]\nid = \"plain\"\ndescription = \"d\"\nrun = [\"true\"]\n";
+    let rows = loaded(text).unwrap();
+    assert!(rows.steps()["trust"].every_seat);
+    assert!(!rows.steps()["plain"].every_seat);
 }
 
 #[test]

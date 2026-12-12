@@ -75,7 +75,6 @@ fn refuse(path: &Path, causes: Vec<String>) -> Result<Result<(), Outcome>> {
     }
     Record::update(path, |rec| {
         rec.refused = Some(Refused::Surface);
-        rec.running = false;
         rec.causes = causes;
     })?;
     Ok(Err(Outcome::Exit(1)))

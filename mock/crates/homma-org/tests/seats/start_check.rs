@@ -171,6 +171,94 @@ fn a_step_repository_the_seat_neither_reads_nor_pushes_to_is_refused() {
 }
 
 #[test]
+fn a_step_within_a_repository_the_seat_neither_reads_nor_pushes_to_is_refused() {
+    // Mutation: a check that reads `repositories` alone passes the seat with no `reads`, and a
+    // `within` that is read and not checked leaves the refusal out.
+    let rows = |class_fields: &str| {
+        [
+            repo("notes", "git@example.invalid:glade/notes.git", ""),
+            step("build", "within = \"notes\""),
+            class("c", &format!("steps = [\"build\"]\n{class_fields}")),
+            seat("s", &["c"]),
+        ]
+        .concat()
+    };
+    one_line(&rows(""), None, &["`s`", "`build`", "`notes`"]);
+    assert!(checked(&rows("reads = [\"notes\"]"), None).is_ok());
+    assert!(checked(&rows("pushes = [\"notes\"]"), None).is_ok());
+    // A step that names the repository twice, in `repositories` and in `within`, is refused once.
+    let twice = [
+        repo("notes", "git@example.invalid:glade/notes.git", ""),
+        step("build", "within = \"notes\"\nrepositories = [\"notes\"]"),
+        class("c", "steps = [\"build\"]"),
+        seat("s", &["c"]),
+    ]
+    .concat();
+    one_line(&twice, None, &["`s`", "`build`", "`notes`"]);
+}
+
+#[test]
+fn a_limit_that_is_no_whole_number_above_zero_is_refused() {
+    // Mutation: a `limit` read and not checked passes zero and a negative number, and one that
+    // reads a text or a fraction as none passes them too.
+    let rows = |limit: &str| {
+        [
+            step("build", &format!("limit = {limit}")),
+            class("c", "steps = [\"build\"]"),
+            seat("s", &["c"]),
+        ]
+        .concat()
+    };
+    for bad in ["0", "-3", "\"ten\"", "1.5"] {
+        let refused = checked(&rows(bad), None).expect_err(bad);
+        assert!(
+            refused
+                .iter()
+                .any(|l| l.contains("build") && l.contains("`limit`")),
+            "{bad}: {refused:?}"
+        );
+    }
+    // The control: a whole number above zero passes.
+    assert!(checked(&rows("1"), None).is_ok());
+    assert!(checked(&rows("3600"), None).is_ok());
+}
+
+#[test]
+fn a_seat_whose_plan_lacks_a_step_marked_every_seat_is_refused_naming_the_seat_and_the_step() {
+    // Mutation: a check that reads the flag and does not hold the seat to it passes the seat that
+    // runs nothing; one that holds only the seats and not a role's classes passes the role.
+    let rows = |classes: &[&str]| {
+        [
+            step("trust", "every_seat = true"),
+            class("gives", "steps = [\"trust\"]"),
+            class("plain", ""),
+            seat("s", classes),
+        ]
+        .concat()
+    };
+    one_line(&rows(&["plain"]), None, &["`s`", "`trust`"]);
+    assert!(checked(&rows(&["gives"]), None).is_ok());
+    // Held by another class of the seat it passes, as a step's repository does.
+    assert!(checked(&rows(&["plain", "gives"]), None).is_ok());
+    // A role naming classes is checked as the seat it forms.
+    let role = |classes: &str| {
+        format!(
+            "{}[[role]]\nid = \"wide\"\ndescription = \"d\"\nclasses = {classes}\n",
+            rows(&["gives"])
+        )
+    };
+    one_line(&role("[\"plain\"]"), None, &["`wide`", "`trust`"]);
+    assert!(checked(&role("[\"gives\"]"), None).is_ok());
+}
+
+#[test]
+fn with_no_step_marked_every_seat_nothing_is_required() {
+    // Mutation: a check that requires a step of every seat where none is marked refuses the seat.
+    let rows = [step("a", ""), class("plain", ""), seat("s", &["plain"])].concat();
+    assert!(checked(&rows, None).is_ok());
+}
+
+#[test]
 fn a_step_repository_another_class_of_the_seat_reads_passes() {
     let rows = [
         repo("notes", "git@example.invalid:glade/notes.git", ""),

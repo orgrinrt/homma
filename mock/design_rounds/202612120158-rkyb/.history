@@ -1,0 +1,50 @@
+afcee60a chore: lock src changelist 202612120158-rkyb
+f11d4114 test: record the whole run of the engine's tests
+7c0fe910 docs: wrap part 3 and say the two tests as they now are
+6b7343b1 test: pin the exit of a start refusing a seat that lacks a step
+1beb9c05 test: fail the ask program clone where git has no http-backend
+25b8d49c test: record the passing runs of the engine
+754b2df9 fix: keep the waiting starts' entries through a prompt's bind
+de5819f6 docs: bring parts 3 and 8 of the changelist to the source
+cde66243 docs: list what the source leaves to a later round
+5feb3703 test: pin a start refusing a seat that lacks an every-seat step
+29fb4bad docs: say what the hand-over and the probe loop hold
+a6c3cad7 test: count the check's runs and pin a check that exits two
+1d3a0710 test: pin a clone through an ask program that answers
+2edd1657 fix: begin the record afresh at a prompt's bind as a start does
+ef48cfb9 fix: read the prompt's input before taking the start lock
+1995e7da test: signal a left process only while it is the one written
+6050afb9 test: record the passing runs of the start crates
+6a6093c9 test: pin the files a start makes in the git directory
+31b64d15 feat: ask a remote for its references before a clone, under a limit
+fb9bd9f5 feat: refuse a seat whose plan lacks a step every seat runs
+9df1ce2e feat: end each program of a step at its limit
+ebc6c733 feat: run a step from the clone its within names
+768bc509 feat: run a step's check before and after its run
+59da7db7 test: record the engine's suite after parts 4 and 5
+f45d1549 feat: end the group a run that ended left, and keep its steps owed
+a4e1078f feat: refuse a start, a prompt or a wait from inside its own steps
+190bb014 docs: say what held and wait read after the last step
+2403e9c2 test: record the engine's suite after the first three parts
+d3f052f2 feat: hold the start lock in the prompt verb while it hands steps on
+43f354d6 test: hold each lock alone and the clone file by its lock
+6ba72cc7 feat: hold a clone's steps to one run at a time by four locks
+6d2d38d8 feat: give each step of a start its group, its time and its file
+9c548ee6 docs: write the source changelist of the install round
+1dfdcf81 chore: lock doc changelist 202612120158-rkyb
+33fb1171 docs: say the record afresh, the clone lock file and the start lock
+186056a2 docs: write the fourth doc changelist of the install round
+4e87e133 chore: unlock design round, deprecate its locked design
+609d8e25 docs: record what the lock sketch found of a hand-over
+f39f0242 chore: lock doc changelist 202612120158-rkyb
+b1203369 docs: carry an ended group in the clone lock and write the record first
+8d15014b docs: write the third doc changelist of the install round
+5804070c docs: append what the third reading of the install round changes
+cd26264e docs: widen the lock sketch to the hand-over and a leaderless group
+710bc81c chore: unlock design round, deprecate its locked design
+356ccdbe docs: record what the widened lock sketch found
+3deb88dc chore: lock doc changelist 202612120158-rkyb
+8a7c1b0d docs: correct the install design after its second reading
+9e654d2f docs: write the corrected doc changelist of the install round
+281fb5bc docs: widen the lock sketch to a step's own group and its leader
+71851625 docs: file what the second reading of the install round changes

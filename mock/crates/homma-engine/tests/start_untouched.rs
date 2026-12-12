@@ -194,6 +194,63 @@ fn where_the_surface_holds_keys_a_start_s_write_is_refused_where_the_local_file_
     assert_eq!(tree(d.path()), before, "the tree is as the start found it");
 }
 
+/// Every file under `dir`, by its path from `dir`, sorted.
+fn files_under(dir: &Path) -> std::collections::BTreeSet<String> {
+    fn walk(base: &Path, dir: &Path, found: &mut std::collections::BTreeSet<String>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(base, &path, found);
+            } else {
+                let rel = path.strip_prefix(base).unwrap();
+                found.insert(rel.to_string_lossy().into_owned());
+            }
+        }
+    }
+    let mut found = std::collections::BTreeSet::new();
+    walk(dir, dir, &mut found);
+    found
+}
+
+// The files a start and its steps make in the git directory are these and no others: the two
+// records and the three locks of the tree, the file of each step's output beside them, and the
+// clone's run lock under the common git directory. Mutation: a file of another name, a lock of the
+// tree the design does not name, or a step's output outside the git directory, fails the equality.
+#[test]
+fn a_start_makes_in_the_git_directory_the_records_the_locks_and_the_steps_files_and_no_other() {
+    let d = fixture();
+    let host = host();
+    let before = files_under(&d.path().join(".git"));
+    let out = started(d.path(), host.path());
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
+    let made: Vec<String> = files_under(&d.path().join(".git"))
+        .difference(&before)
+        .cloned()
+        .collect();
+    // The generation record and the lock of the start record's writers are older than the locks and
+    // the steps' files; the section on what a start leaves untouched names the first, and names
+    // the second nowhere.
+    let mut allowed: Vec<String> = [
+        "homma/generated.toml",
+        "homma/seat.toml",
+        "homma/start.toml.lock",
+        "homma/start-clone-run.lock",
+        "homma/start-queue.lock",
+        "homma/start-run.lock",
+        "homma/start-start.lock",
+        "homma/start-step.a.out",
+        "homma/start-step.b.out",
+        "homma/start.toml",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    allowed.sort();
+    assert_eq!(made, allowed);
+    // Nothing of it is in the tree: the status and the ignore files are what they were.
+    assert_eq!(run_git(d.path(), &["status", "--porcelain"]), "");
+}
+
 #[test]
 fn a_start_that_finds_its_clones_where_they_stand_leaves_them_as_they_are() {
     let up = remote("thing", 2);

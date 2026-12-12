@@ -43,6 +43,13 @@ pub struct PlannedStep {
     pub repositories:    Vec<String>,
     /// It is marked to wait for the first accepted prompt.
     pub prompt:          bool,
+    /// The program that shows whether what it puts in place is there and current; none for a step
+    /// that runs at every start that selects it.
+    pub check:           Vec<String>,
+    /// The repository whose clone it runs from, which is cloned before it runs.
+    pub within:          Option<String>,
+    /// The seconds each program of it may run, none for a step whose programs have no limit.
+    pub limit:           Option<u64>,
     /// It lies in the second part of the plan: it is marked, it clones in a seat whose
     /// classes give a prompt field, or it comes after one that waits.
     pub waits_on_prompt: bool,
@@ -80,6 +87,14 @@ pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
                 Some(_) => continue,
             };
             refused.push(Refusal::new(line));
+        }
+    }
+    for step in rows.steps.values() {
+        if step.limit.is_some_and(|n| n <= 0) {
+            refused.push(Refusal::new(format!(
+                "the start_step `{}` in {} has a `limit` that is no whole number above zero",
+                step.id, step.file
+            )));
         }
     }
     for cycle in cycles(rows) {
@@ -187,18 +202,31 @@ fn cycles(rows: &Rows) -> Vec<Vec<String>> {
 }
 
 /// What a seat holding `held` is refused for of a start, one line each, `who` naming the seat or
-/// the role that forms it: a step whose `after` names a step the seat does not run, and a step's
-/// repository the seat neither reads nor pushes to.
+/// the role that forms it: a step marked `every_seat` the seat does not run, a step whose `after`
+/// names a step the seat does not run, and a step's repository the seat neither reads nor pushes
+/// to.
 pub(crate) fn seat_refusals(rows: &Rows, who: &str, held: &[&ClassRow]) -> Vec<Refusal> {
     let run: BTreeSet<&str> = held
         .iter()
         .flat_map(|c| c.steps.iter().map(String::as_str))
         .collect();
+    let mut refused = Vec::new();
+    // A step marked for every seat is one every seat's plan holds; with none marked, nothing is
+    // required.
+    for step in rows
+        .steps
+        .values()
+        .filter(|s| s.every_seat && !run.contains(s.id.as_str()))
+    {
+        refused.push(Refusal::new(format!(
+            "{who} does not run the step `{}`, which every seat runs",
+            step.id
+        )));
+    }
     let needed: BTreeSet<&str> = held
         .iter()
         .flat_map(|c| c.reads.iter().chain(&c.pushes).map(String::as_str))
         .collect();
-    let mut refused = Vec::new();
     for id in &run {
         let Some(step) = rows.steps.get(*id) else { continue };
         for after in step.after.iter().filter(|a| !run.contains(a.as_str())) {
@@ -207,7 +235,7 @@ pub(crate) fn seat_refusals(rows: &Rows, who: &str, held: &[&ClassRow]) -> Vec<R
             )));
         }
         for repo in step
-            .repositories
+            .clones()
             .iter()
             .filter(|r| !needed.contains(r.as_str()))
         {
@@ -236,7 +264,7 @@ pub(crate) fn plan(
         .collect();
     let mut waits: BTreeSet<&str> = steps
         .iter()
-        .filter(|(_, s)| s.prompt || (prompt_fields && !s.repositories.is_empty()))
+        .filter(|(_, s)| s.prompt || (prompt_fields && !s.clones().is_empty()))
         .map(|(id, _)| *id)
         .collect();
     loop {
@@ -277,6 +305,10 @@ pub(crate) fn plan(
                 when:            step.when.clone(),
                 repositories:    step.repositories.clone(),
                 prompt:          step.prompt,
+                check:           step.check.clone(),
+                within:          step.within.clone(),
+                // The check has refused a limit that is no whole number above zero.
+                limit:           step.limit.and_then(|n| u64::try_from(n).ok()),
                 waits_on_prompt: second,
                 given_by:        given[id].clone(),
             });

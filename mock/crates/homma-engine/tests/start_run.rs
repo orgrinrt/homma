@@ -54,7 +54,10 @@ fn wait_exits_two_and_not_zero_where_the_start_ended_with_a_step_still_pending()
     assert_eq!(waited.status.code(), Some(2), "{}", said(&waited));
     let printed = text(&waited);
     assert_eq!(printed.lines().count(), 1, "one line: {printed}");
-    assert!(printed.contains("pending or running"), "{printed}");
+    assert!(
+        printed.contains("ended before them") && printed.contains("`b`"),
+        "{printed}"
+    );
     // A running step reads the same where nothing runs it.
     support::start::edit_record(d.path(), |table| {
         let steps = table.get_mut("steps").unwrap().as_array_mut().unwrap();
@@ -75,7 +78,6 @@ fn a_step_the_binding_record_does_not_plan_is_settled_as_not_run_so_wait_returns
     // The record of a start whose steps named one that the binding record, bound again meanwhile,
     // no longer plans: it is pending and the start runs.
     support::start::edit_record(d.path(), |table| {
-        table.insert("running".to_string(), toml::Value::Boolean(true));
         let mut ghost = toml::value::Table::new();
         ghost.insert("id".to_string(), toml::Value::String("ghost".to_string()));
         ghost.insert(
@@ -89,7 +91,7 @@ fn a_step_the_binding_record_does_not_plan_is_settled_as_not_run_so_wait_returns
             .unwrap()
             .push(toml::Value::Table(ghost));
     });
-    let ran_it = verb(d.path(), &["run", "ghost"]);
+    let ran_it = verb(d.path(), &["run"]);
     assert_eq!(ran_it.status.code(), Some(0), "{}", said(&ran_it));
     // Read from the record, so a step left pending cannot make this wait for ever.
     let (became, kept) = outcome(d.path(), "ghost").expect("the record names it");
@@ -98,12 +100,6 @@ fn a_step_the_binding_record_does_not_plan_is_settled_as_not_run_so_wait_returns
     assert!(
         kept[0].contains("ghost") && kept[0].contains("not in the plan"),
         "{kept:?}"
-    );
-    let record = record(d.path()).unwrap();
-    assert_eq!(
-        record.get("running").and_then(toml::Value::as_bool),
-        Some(false),
-        "the running mark is cleared"
     );
     let waited = wait(d.path());
     assert_eq!(waited.status.code(), Some(1), "{}", said(&waited));
@@ -230,12 +226,8 @@ fn the_start_returns_while_a_step_still_runs_and_says_how_to_wait() {
         lines.lines().any(|l| l.contains("homma start wait")),
         "{lines}"
     );
-    let r = record(d.path()).unwrap();
-    assert_eq!(
-        r.get("running").and_then(|v| v.as_bool()),
-        Some(true),
-        "{r}"
-    );
+    let held = support::steps::held(d.path());
+    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
     assert!(ran(d.path()).is_empty(), "the step has not ended");
     std::fs::write(d.path().join("go"), "").unwrap();
     let waited = wait(d.path());

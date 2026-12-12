@@ -20,8 +20,14 @@ use crate::files::Lock;
 /// Where the record lies under the common git directory.
 const RECORD: &str = "homma/start.toml";
 
-/// How long a change of the record waits for another's.
-const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+/// How long a change of the record waits for another's: the record's wait, which the bounded take
+/// of the tree's queue lock shares.
+pub(crate) const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Where the start record of the tree whose git directory is `git_dir` lies.
+pub(crate) fn record_in(git_dir: &Path) -> PathBuf {
+    git_dir.join(RECORD)
+}
 
 /// Who holds the lock of the record, for the refusal.
 const WRITER: &str = "a verb of `homma start`";
@@ -83,15 +89,29 @@ impl Outcome {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Step {
     /// The step row's id.
-    pub(crate) id:      String,
+    pub(crate) id:            String,
     /// What became of it.
-    pub(crate) outcome: Outcome,
+    pub(crate) outcome:       Outcome,
+    /// When it began, none where it has not begun or was written before the time was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) began:         Option<String>,
     /// How long it ran.
     #[serde(default)]
-    pub(crate) seconds: f64,
+    pub(crate) seconds:       f64,
     /// Its kept lines.
     #[serde(default)]
-    pub(crate) kept:    Vec<String>,
+    pub(crate) kept:          Vec<String>,
+    /// Owed by a run whose process ended before it, as a start that kept the binding found it: no
+    /// process of a later start's steps runs it, and only a start that binds runs it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) left:          bool,
+    /// Its check found what it puts in place there and current, so its run was not made.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) current:       bool,
+    /// How long its check ran, both runs of it together, none for a step with no check or one whose
+    /// check was not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) check_seconds: Option<f64>,
 }
 
 impl Step {
@@ -100,10 +120,40 @@ impl Step {
         Self {
             id: id.to_string(),
             outcome,
+            began: None,
             seconds: 0.0,
             kept: Vec::new(),
+            left: false,
+            current: false,
+            check_seconds: None,
         }
     }
+
+    /// The step `id` begun now: running, with the time.
+    pub(crate) fn begun(id: &str) -> Self {
+        Self {
+            began: Some(jiff::Timestamp::now().to_string()),
+            ..Self::of(id, Outcome::Running)
+        }
+    }
+}
+
+/// Where the file of the output of the step `id` lies for the record at `record`: beside it, named
+/// by the id where it is a plain name and by the digest of the id where it is not, so no id names a
+/// path outside the directory.
+pub(crate) fn step_file(record: &Path, id: &str) -> PathBuf {
+    let plain = !id.is_empty()
+        && id != "."
+        && id != ".."
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    let name = if plain {
+        id.to_string()
+    } else {
+        blake3::hash(id.as_bytes()).to_hex()[.. 16].to_string()
+    };
+    record.with_file_name(format!("start-step.{name}.out"))
 }
 
 /// A start stopped: the one line it says, and the step that made it where a step did.
@@ -121,8 +171,9 @@ pub(crate) struct Stopped {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Record {
-    /// A start is at work: the first write of every start, cleared by whatever ends its work.
-    pub(crate) running:     bool,
+    /// The run count: raised by a start that binds, which begins the record afresh, and kept by one
+    /// that keeps the binding. A step's outcome is written only under the count it was taken under.
+    pub(crate) run:         u64,
     /// Where a refusal was made, none where nothing was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) refused:     Option<Refused>,
@@ -154,6 +205,10 @@ pub(crate) struct Record {
     /// no output to print and `wait` prints.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) closing:     Vec<String>,
+    /// What the process of this tree's steps said of the file of the clone's run lock as it took
+    /// the lock: a group a run that ended left there, ended or left, or a file that did not read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) ended_runs:  Vec<String>,
     /// The start stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) stopped:     Option<Stopped>,
@@ -166,6 +221,29 @@ pub(crate) struct Record {
     /// The repositories the start could not clone, each with the one line it printed for it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) uncloned:    Vec<Uncloned>,
+    /// The starts that wrote their source and have not yet held the tree's start lock, so a start
+    /// that binds keeps their sources when it begins the record afresh.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) waiting:     Vec<Waiting>,
+}
+
+/// A start that wrote its source into the record and waits on the tree's start lock.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Waiting {
+    /// What tells this start's entry from every other's: its process and the moment it wrote.
+    pub(crate) token:  String,
+    /// Its source.
+    pub(crate) source: String,
+}
+
+/// A token no other start's entry holds: the process and the moment, to the nanosecond.
+pub(crate) fn token() -> String {
+    format!(
+        "{}-{}",
+        std::process::id(),
+        jiff::Timestamp::now().as_nanosecond()
+    )
 }
 
 /// A repository the start could not clone, and the line it printed for it.
@@ -205,9 +283,19 @@ impl Judged {
         self.0.root()
     }
 
+    /// The tree's own git directory, where its records and its locks lie.
+    pub(crate) fn git_dir(&self) -> &Path {
+        self.0.git_dir()
+    }
+
+    /// The clone's common git directory, where the binding record and the clone's run lock lie.
+    pub(crate) fn common_dir(&self) -> &Path {
+        self.0.common_dir()
+    }
+
     /// Where the tree's start record lies.
     pub(crate) fn record(&self) -> PathBuf {
-        self.0.git_dir().join(RECORD)
+        record_in(self.0.git_dir())
     }
 
     /// Where the ids of the misses handed on lie for the tree.
@@ -380,13 +468,16 @@ pub(crate) enum Loaded {
 
 impl Record {
     /// The record the text `text` holds, or the one line saying why it is none: the engine always
-    /// writes the running mark, so a text without one is another form, and a key or an outcome word
-    /// the record does not have is another form too, never an empty record.
+    /// writes the run count, and wrote a running mark before it kept one, so a text with neither is
+    /// another form, and a key or an outcome word the record does not have is another form too,
+    /// never an empty record. The running mark of a record written before is read and dropped:
+    /// whether steps have a process is the tree's locks alone.
     pub(super) fn parse(text: &str) -> Result<Self, String> {
         let one_line = |e: toml::de::Error| e.message().replace('\n', " ");
-        let table: toml::Table = toml::from_str(text).map_err(one_line)?;
-        if !matches!(table.get("running"), Some(toml::Value::Boolean(_))) {
-            return Err("it holds no running mark".to_string());
+        let mut table: toml::Table = toml::from_str(text).map_err(one_line)?;
+        let marked = matches!(table.remove("running"), Some(toml::Value::Boolean(_)));
+        if !marked && !matches!(table.get("run"), Some(toml::Value::Integer(_))) {
+            return Err("it holds neither a run count nor a running mark".to_string());
         }
         table.try_into().map_err(one_line)
     }
@@ -436,10 +527,58 @@ impl Record {
         Ok(Self::changed(path, true, change)?.0)
     }
 
-    /// The first write of a start: the running mark set on the record as it stands, an empty one
-    /// where it does not read. What it answers is why the record did not read, where it was replaced.
-    pub(crate) fn begin(path: &Path) -> Result<Option<String>> {
-        Ok(Self::changed(path, true, |rec| rec.running = true)?.1)
+    /// The first write of a start, before it takes the tree's start lock: its source added to the
+    /// record as it stands, an empty one where it does not read, and nothing else, with the entry
+    /// of a start that waits under `token`. What it answers is why the record did not read, where it
+    /// was replaced.
+    pub(crate) fn begin(path: &Path, token: &str, source: Option<&str>) -> Result<Option<String>> {
+        Ok(Self::changed(path, true, |rec| {
+            if let Some(source) = source {
+                rec.sources.push(source.to_string());
+                rec.waiting.push(Waiting {
+                    token:  token.to_string(),
+                    source: source.to_string(),
+                });
+            }
+        })?
+        .1)
+    }
+
+    /// The record begun afresh by a start that binds, holding the tree's start lock: the run count
+    /// raised, its own source first and then the sources of the starts that wait on the lock, which
+    /// are kept so and wait no more in the record.
+    pub(crate) fn afresh(&mut self, token: &str, source: Option<&str>) {
+        let kept = self
+            .waiting
+            .iter()
+            .filter(|w| w.token != token)
+            .map(|w| w.source.clone());
+        *self = Self {
+            run: self.run + 1,
+            sources: source.map(str::to_string).into_iter().chain(kept).collect(),
+            ..Self::default()
+        };
+    }
+
+    /// The entry of the start of `token` taken out: it holds the start lock now.
+    pub(crate) fn holds(&mut self, token: &str) {
+        self.waiting.retain(|w| w.token != token);
+    }
+
+    /// The step that runs, the first marked running.
+    pub(crate) fn running_step(&self) -> Option<&Step> {
+        self.steps.iter().find(|s| s.outcome == Outcome::Running)
+    }
+
+    /// The first step that is pending, in the plan's order.
+    pub(crate) fn next_pending(&self) -> Option<&Step> {
+        self.steps.iter().find(|s| s.outcome == Outcome::Pending)
+    }
+
+    /// The step a process of the steps was at, where steps are owed: the one running, else the first
+    /// pending.
+    pub(crate) fn owed_at(&self) -> Option<&Step> {
+        self.running_step().or_else(|| self.next_pending())
     }
 
     /// The change made and written, and why the record did not read where it was replaced.
@@ -506,15 +645,6 @@ impl Record {
             .any(|s| matches!(s.outcome, Outcome::Pending | Outcome::Running))
     }
 
-    /// The end of a process of the steps: the second part released where a prompt accepted one,
-    /// and the running mark kept while a step is pending or running, since another process of the
-    /// steps may hold it.
-    pub(crate) fn end_of_steps(&mut self) -> Vec<String> {
-        let next = self.release();
-        self.running = !next.is_empty() || self.unfinished();
-        next
-    }
-
     /// The outcome of the step `id`, none where the record does not name it.
     pub(crate) fn outcome(&self, id: &str) -> Option<Outcome> {
         self.steps.iter().find(|s| s.id == id).map(|s| s.outcome)
@@ -560,8 +690,7 @@ impl Record {
         }) {
             return State::Failed(step.id.clone(), step.outcome);
         }
-        let unfinished = |o: Outcome| matches!(o, Outcome::Pending | Outcome::Running);
-        if self.running || self.steps.iter().any(|s| unfinished(s.outcome)) {
+        if self.unfinished() {
             return State::Running;
         }
         if self.steps.iter().any(|s| s.outcome == Outcome::Waits) {

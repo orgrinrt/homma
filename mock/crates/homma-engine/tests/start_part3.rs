@@ -456,9 +456,15 @@ fn leaves_the_tree_as_it_was(template: &str) {
         causes(d.path())
     );
     let after = listing(&d.path().join(".git/homma"));
+    // The start's own files, its record and the tree's start lock, which it takes before part 3,
+    // are not the generation's.
     let kept = |l: &[(String, Option<Vec<u8>>)]| {
         l.iter()
-            .filter(|(p, _)| !p.starts_with("start.toml") && !p.starts_with("seat.toml"))
+            .filter(|(p, _)| {
+                !p.starts_with("start.toml")
+                    && !p.starts_with("seat.toml")
+                    && p != "start-start.lock"
+            })
             .cloned()
             .collect::<Vec<_>>()
     };

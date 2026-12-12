@@ -154,9 +154,35 @@ pub(crate) struct RecordedStep {
     pub(crate) repositories:    Vec<String>,
     /// It is marked to wait for the first accepted prompt.
     pub(crate) prompt:          bool,
+    /// The program that shows whether what it puts in place is there and current; none for a step
+    /// with no check, and for a record written before the field.
+    #[serde(default)]
+    pub(crate) check:           Vec<String>,
+    /// The repository whose clone it runs from, none for a step that runs from the root, and for a
+    /// record written before the field.
+    #[serde(default)]
+    pub(crate) within:          Option<String>,
+    /// The seconds each program of it may run, none for a step whose programs have no limit, and
+    /// for a record written before the field.
+    #[serde(default)]
+    pub(crate) limit:           Option<u64>,
     /// It lies in the second part of the plan.
     pub(crate) waits_on_prompt: bool,
     given_by:                   Vec<String>,
+}
+
+impl RecordedStep {
+    /// The repositories the step needs cloned before it runs: those it names and the one it runs
+    /// within, each once.
+    pub(crate) fn clones(&self) -> Vec<String> {
+        let mut all = self.repositories.clone();
+        if let Some(within) = &self.within {
+            if !all.contains(within) {
+                all.push(within.clone());
+            }
+        }
+        all
+    }
 }
 
 /// A composed surface value as the record holds it.

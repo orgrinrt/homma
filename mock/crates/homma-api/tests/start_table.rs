@@ -17,6 +17,7 @@ host_version = ["host", "--version"]
 file = ["file-a-miss"]
 ask_seconds = 20
 kept_lines = 40
+reach_seconds = 90
 attach = "attach it by the host's own way"
 "#;
 
@@ -40,7 +41,22 @@ fn a_start_table_reads_every_key_the_design_names() {
     assert_eq!(t.file, words(&["file-a-miss"]));
     assert_eq!(t.ask_seconds, Some(20));
     assert_eq!(t.kept_lines, Some(40));
+    assert_eq!(t.reach_seconds, Some(90));
     assert_eq!(t.attach.as_deref(), Some("attach it by the host's own way"));
+}
+
+#[test]
+fn a_reach_of_zero_seconds_is_refused_naming_the_key() {
+    // Mutation: a key read as it is written reads zero, which would end every reach before it
+    // began.
+    let err = table("reach_seconds = 0\n").unwrap_err();
+    let line = err.message().to_string();
+    assert!(line.contains("`[start] reach_seconds`"), "{line}");
+    assert!(!line.contains('\n'), "one line: {line:?}");
+    // The control: a whole number above zero reads, and the key left out reads as none.
+    assert_eq!(table("reach_seconds = 1\n").unwrap().reach_seconds, Some(1));
+    assert_eq!(table("").unwrap().reach_seconds, None);
+    assert!(table("reach_seconds = -5\n").is_err());
 }
 
 #[test]
@@ -55,6 +71,7 @@ fn a_start_table_with_no_key_set_holds_none_of_them() {
     assert_eq!(t.file, None);
     assert_eq!(t.ask_seconds, None);
     assert_eq!(t.kept_lines, None);
+    assert_eq!(t.reach_seconds, None);
     assert_eq!(t.attach, None);
     assert_eq!(t, StartConfig::default());
 }

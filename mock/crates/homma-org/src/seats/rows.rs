@@ -119,10 +119,36 @@ pub struct StepRow {
     pub repositories: Vec<String>,
     /// It waits for the session's first accepted prompt.
     pub prompt:       bool,
+    /// The program that shows whether what the step puts in place is there and current; none says
+    /// the step runs at every start that selects it.
+    pub check:        Vec<String>,
+    /// The repository whose clone it runs from, none for a step that runs from the content
+    /// repository's root.
+    pub within:       Option<String>,
+    /// The seconds each program of the step may run, as the row wrote them: the check refuses one
+    /// that is not above zero. None says no program of the step has a limit.
+    pub limit:        Option<i64>,
+    /// Every seat runs it: the check refuses a seat whose plan lacks it.
+    pub every_seat:   bool,
     /// What it does.
     pub description:  String,
     /// The file the row was read from.
     pub file:         String,
+}
+
+impl StepRow {
+    /// The repositories the step needs cloned before it runs: those it names and the one it runs
+    /// within, each once.
+    #[must_use]
+    pub fn clones(&self) -> Vec<String> {
+        let mut all = self.repositories.clone();
+        if let Some(within) = &self.within {
+            if !all.contains(within) {
+                all.push(within.clone());
+            }
+        }
+        all
+    }
 }
 
 /// A `repository` row.

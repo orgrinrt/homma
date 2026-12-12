@@ -5,18 +5,20 @@
 
 //! `homma start wait`: blocks until the steps of the start end, or until they wait on a prompt,
 //! and prints how they ended. Exit 0 where every step passed, 1 where a step failed, 2 where the
-//! start stopped or was refused, 3 where steps wait on a prompt.
+//! start stopped, was refused, or the process of its steps ended before them, 3 where steps wait
+//! on a prompt. Whether steps still have a process it reads from the tree's three locks as `held`
+//! does, and from nothing else, so a process of the steps that was killed leaves no `wait` waiting.
 
 use std::time::Duration;
 
 use anyhow::Result;
 use homma_core::Config;
 
-use super::held;
-use super::record::{self, Loaded, Outcome as Step, Record, State};
+use super::held::{self, Steps};
+use super::record::{self, Loaded, Outcome as Step, State};
 use crate::cmd::Outcome;
 
-/// How often the record is read while the steps run.
+/// How often the record and the locks are read while the steps run.
 const POLL: Duration = Duration::from_millis(50);
 
 /// `homma start wait`.
@@ -24,12 +26,27 @@ const POLL: Duration = Duration::from_millis(50);
 /// # Errors
 /// The record cannot be read.
 pub fn wait(cfg: &Config) -> Result<Outcome> {
-    let Some(path) = record::path(&cfg.workspace.path)? else {
+    let Some(tree) = record::judged(&cfg.workspace.path)? else {
         return Ok(Outcome::Ok);
     };
+    // A wait from inside the steps of its own tree would wait on itself.
+    if let Some(refused) = super::inside::refused(&tree) {
+        return Ok(refused);
+    }
     let record = loop {
-        match Record::load(&path)? {
-            Loaded::Record(r) if r.running => std::thread::sleep(POLL),
+        let read = held::read(&tree)?;
+        match read.loaded {
+            // A start's own part runs, which writes the steps it will hand on.
+            _ if read.own_part => std::thread::sleep(POLL),
+            Loaded::Record(r) if r.unfinished() && read.steps == Steps::Ended => {
+                if let Some(line) = held::line(Some(&r), &Steps::Ended) {
+                    println!("{line}");
+                }
+                return Ok(Outcome::Exit(2));
+            },
+            // Steps owed have a process, or a process of the steps still has the repositories no
+            // step names to clone and the closing lines to write.
+            Loaded::Record(r) if r.unfinished() || read.busy => std::thread::sleep(POLL),
             Loaded::Record(r) => break Some(r),
             Loaded::Missing => break None,
             Loaded::Unreadable(why) => {
@@ -68,18 +85,9 @@ pub fn wait(cfg: &Config) -> Result<Outcome> {
     for line in &record.closing {
         println!("{line}");
     }
-    // The mark of a run is cleared and a step is still pending or running: the start ended before
-    // its steps, which no process of the steps is left to run.
-    if state == State::Running {
-        println!(
-            "the start ended while steps of it were still pending or running, so they were not \
-             run: run `homma start` again"
-        );
-        return Ok(Outcome::Exit(2));
-    }
     // A step that failed or was not run has been said by its lines above.
     if !matches!(state, State::Failed(..)) {
-        if let Some(line) = held::line(Some(&record)) {
+        if let Some(line) = held::line(Some(&record), &Steps::Live) {
             println!("{line}");
         }
     }

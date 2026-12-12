@@ -697,8 +697,8 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     name,
                 }) => start::field(&cfg, name),
                 Some(StartOp::Run {
-                    ids,
-                }) => start::run(&cfg, &manifest, ids),
+                    queue,
+                }) => start::run(&cfg, &manifest, *queue),
             }
         },
         Command::Surface {

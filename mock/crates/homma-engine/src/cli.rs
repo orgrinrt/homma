@@ -878,12 +878,15 @@ pub enum StartOp {
         name: String,
     },
 
-    /// Run the steps named, one at a time, in the order given. Called by a
-    /// start in a process of its own.
+    /// Run the steps the tree's record holds pending, one at a time, each
+    /// taken from the record before it runs. Called by a start in a process of
+    /// its own.
     #[command(hide = true)]
     Run {
-        /// The ids of the steps, in the plan's order.
-        ids: Vec<String>,
+        /// The open descriptor of the tree's queue lock a start hands on,
+        /// held until this process holds the tree's run lock.
+        #[arg(long)]
+        queue: Option<i32>,
     },
 }
 

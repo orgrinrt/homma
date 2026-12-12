@@ -29,6 +29,11 @@ const OWED: Duration = Duration::from_secs(60);
 /// The end of input a terminal gives on an empty line: control-D.
 pub const END_OF_INPUT: &[u8] = &[0x04];
 
+/// What the leader of a controlled terminal's session runs: the start it is given, then the wait
+/// for its steps, and the start's own exit as its own.
+const HELD: &str =
+    "\"$@\"; code=$?; \"$1\" --config \"$3\" start wait > /dev/null 2>&1; exit $code";
+
 /// A start running with a terminal for its input.
 pub struct Terminal {
     /// The near end, where the test types. Held open until the start has ended, since a terminal
@@ -57,6 +62,16 @@ impl Ended {
 
 /// `homma start <args>` over `root` with a terminal for its input and `vars` in its environment.
 pub fn begin(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Terminal {
+    launch(root, args, vars, false)
+}
+
+/// The same, with the terminal the controlling terminal of a session of the start's own, as a
+/// start a person runs at a shell has: a program of the start that opens the terminal finds it.
+pub fn begin_controlled(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Terminal {
+    launch(root, args, vars, true)
+}
+
+fn launch(root: &Path, args: &[&str], vars: &[(&str, &str)], controlling: bool) -> Terminal {
     std::fs::create_dir_all(super::surface::config(root)).unwrap();
     let near = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("a pseudo-terminal");
     grantpt(&near).expect("the far end granted");
@@ -68,7 +83,17 @@ pub fn begin(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Terminal {
         .custom_flags(OFlags::NOCTTY.bits().cast_signed())
         .open(std::ffi::OsStr::from_bytes(name.to_bytes()))
         .expect("the far end opens");
-    let mut command = Command::new(bin().get_program());
+    let mut command = if controlling {
+        // The session's leader stays until the steps have ended: a leader that ends takes its
+        // terminal's hangup to the process group the steps' process starts in.
+        let mut wrapped = Command::new("setsid");
+        wrapped
+            .args(["--ctty", "--wait", "sh", "-c", HELD, "sh"])
+            .arg(bin().get_program());
+        wrapped
+    } else {
+        Command::new(bin().get_program())
+    };
     command
         .arg("--config")
         .arg(root.join("homma.toml"))

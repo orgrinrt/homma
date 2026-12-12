@@ -7,7 +7,8 @@
 //! does its work for every prompt until one is accepted: a prompt is accepted where it binds the
 //! session or finds it bound and carries every field the bound seat asks for, and a refused one
 //! leaves the next to be read the same way. A session with no binding whose first prompt names no
-//! role has that prompt let through, and no prompt of the start is read for a role after it.
+//! role has that prompt let through, and no prompt of the start is read for a role after it. It
+//! holds the tree's start lock while it binds or releases steps, and hands them on as a start does.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -19,7 +20,7 @@ use homma_core::Config;
 
 use super::record::{self, Record, Refused};
 use super::role::{self, Named};
-use super::{checked_surface, field, spawn, steps};
+use super::{Owed, checked_surface, field, hand, locks, steps};
 use crate::cmd::seat::Composing;
 use crate::cmd::{Outcome, seat};
 
@@ -135,12 +136,25 @@ pub fn prompt(
     let Some(tree) = tree else {
         return Ok(Outcome::Ok);
     };
+    // A prompt from inside the steps of its own tree is refused before it takes any lock.
+    if let Some(refused) = super::inside::refused(&tree) {
+        return Ok(refused);
+    }
+    // The input read to its end before any lock is taken, so a prompt whose input is still being
+    // written holds no start of the tree.
+    // The input read to its end before any lock is taken, so a prompt whose input is still being
+    // written holds no start of the tree.
+    let text = text(cfg, as_text);
+    // The tree's start lock, held while the prompt binds or releases steps and until it has handed
+    // them on, as a start holds it, so no moment shows the steps owed with the tree's locks free;
+    // a prompt made while a start's own part runs reads the record that start leaves.
+    let mut held = Some(locks::Locks::of(&tree).start()?);
     let rec = Record::read(&tree.record())?.unwrap_or_default();
     // After a prompt that was accepted or let an unbound session through, the record alone says so.
     if rec.accepted || rec.let_through {
         return Ok(Outcome::Ok);
     }
-    let text = match text(cfg, as_text) {
+    let text = match text {
         Ok(text) => text,
         Err(line) => {
             println!("{line}");
@@ -163,9 +177,10 @@ pub fn prompt(
                 &wanted,
                 owes_clone,
                 again,
+                &mut held,
             )
         },
-        None => unbound_session(cfg, manifest, ws, &tree, &text, option),
+        None => unbound_session(cfg, manifest, ws, &tree, &text, option, &mut held),
     }
 }
 
@@ -180,6 +195,7 @@ fn bound_session(
     wanted: &[String],
     owes_clone: bool,
     again: Option<Option<String>>,
+    held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
     let path = &tree.record();
     let found = match read(text, &names(cfg, wanted)) {
@@ -201,23 +217,36 @@ fn bound_session(
             return accepted_where_refused(path, found, stopped);
         }
         let binds = super::payload::binds(&cfg.start, source.as_deref());
-        return steps(cfg, manifest, path, binds, source.as_deref(), Some(found));
+        return steps(
+            cfg,
+            manifest,
+            &Owed {
+                tree,
+                binds,
+                source: source.as_deref(),
+                prompt: Some(found),
+                before: None,
+            },
+            held,
+        );
     }
-    // Where the process of the steps still runs the first part it takes the second up itself.
-    let (ids, spawns) = Record::update(path, |rec| {
+    // The steps that waited on the prompt released as pending, and handed on as a start's are: a
+    // process of the steps that still runs takes them from the record, and one waits for them
+    // where it does not.
+    let hands = Record::update(path, |rec| {
         rec.accepted = true;
         rec.fields = found;
-        let started = !rec.running;
-        let ids = if rec.running { Vec::new() } else { rec.release() };
-        // The seat's repositories no step names are had once the second part has run, which
-        // the process of the steps does, so it is started where nothing else was.
-        let spawns = started && (!ids.is_empty() || owes_clone);
-        rec.running |= spawns;
-        (ids, spawns)
+        let released = !rec.release().is_empty();
+        // The seat's repositories no step names are had once the second part has run, which the
+        // process of the steps does, so it is handed on where it owes them.
+        released || owes_clone
     })?;
-    if spawns {
-        spawn(manifest, &ids)?;
-        println!("the steps of the start run: wait for them with `homma start wait`");
+    if hands {
+        let locks = locks::Locks::of(tree);
+        hand::on(manifest, &locks)?;
+        // Handed on, the start lock may go, as a start's does.
+        *held = None;
+        println!("{}", hand::line(tree, &locks, None));
     }
     Ok(Outcome::Ok)
 }
@@ -231,6 +260,7 @@ fn unbound_session(
     tree: &record::Judged,
     text: &str,
     option: Option<&str>,
+    held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
     let path = &tree.record();
     let refuse_bind = || -> Result<Outcome> {
@@ -301,12 +331,15 @@ fn unbound_session(
         println!("{}", not_taken(named, &role));
     }
     // A bind at a prompt is a start's bind: the record, as it stands under the lock, begins
-    // afresh, keeping its sources, and names the binding by the bytes its own bind wrote.
+    // afresh, keeping its sources and the entries of the starts that wait on the lock, so a start
+    // that binds after it keeps their sources still, and names the binding by the bytes its own
+    // bind wrote.
     let source = Record::update(path, |rec| {
         *rec = Record {
-            running: true,
+            run: rec.run + 1,
             binding: digest,
             sources: std::mem::take(&mut rec.sources),
+            waiting: std::mem::take(&mut rec.waiting),
             ..Record::default()
         };
         rec.sources.first().cloned()
@@ -318,5 +351,16 @@ fn unbound_session(
     if let Err(stopped) = checked_surface(cfg, manifest, tree)? {
         return accepted_where_refused(path, found, stopped);
     }
-    steps(cfg, manifest, path, true, source.as_deref(), Some(found))
+    steps(
+        cfg,
+        manifest,
+        &Owed {
+            tree,
+            binds: true,
+            source: source.as_deref(),
+            prompt: Some(found),
+            before: None,
+        },
+        held,
+    )
 }
