@@ -48,6 +48,8 @@ pub struct PlannedStep {
     pub check:           Vec<String>,
     /// The repository whose clone it runs from, which is cloned before it runs.
     pub within:          Option<String>,
+    /// The seconds each program of it may run, none for a step whose programs have no limit.
+    pub limit:           Option<u64>,
     /// It lies in the second part of the plan: it is marked, it clones in a seat whose
     /// classes give a prompt field, or it comes after one that waits.
     pub waits_on_prompt: bool,
@@ -85,6 +87,14 @@ pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
                 Some(_) => continue,
             };
             refused.push(Refusal::new(line));
+        }
+    }
+    for step in rows.steps.values() {
+        if step.limit.is_some_and(|n| n <= 0) {
+            refused.push(Refusal::new(format!(
+                "the start_step `{}` in {} has a `limit` that is no whole number above zero",
+                step.id, step.file
+            )));
         }
     }
     for cycle in cycles(rows) {
@@ -284,6 +294,8 @@ pub(crate) fn plan(
                 prompt:          step.prompt,
                 check:           step.check.clone(),
                 within:          step.within.clone(),
+                // The check has refused a limit that is no whole number above zero.
+                limit:           step.limit.and_then(|n| u64::try_from(n).ok()),
                 waits_on_prompt: second,
                 given_by:        given[id].clone(),
             });

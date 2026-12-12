@@ -189,7 +189,7 @@ pub(crate) fn run_into(
     sink: std::fs::File,
     limit: Option<Duration>,
     began: impl FnOnce(u32),
-) -> Result<Result<Ran, Stopped>, std::io::Error> {
+) -> Result<Result<Ran, Cut>, std::io::Error> {
     let (reader, writer) = std::io::pipe()?;
     command
         .stdin(std::process::Stdio::null())
@@ -202,13 +202,32 @@ pub(crate) fn run_into(
     let mut child = spawned?;
     began(child.id());
     let out = drain(Some(reader), Some(sink));
-    Ok(settle(&mut child, &[&out], limit).map(|status| {
-        Ran {
-            status,
-            stdout: out.bytes(),
-            stderr: Vec::new(),
-        }
-    }))
+    Ok(match settle(&mut child, &[&out], limit) {
+        Ok(status) => {
+            Ok(Ran {
+                status,
+                stdout: out.bytes(),
+                stderr: Vec::new(),
+            })
+        },
+        Err(why) => {
+            // The group is ended, so the pipe closes at once; what it held is what the child wrote.
+            out.ended_by(Instant::now() + GRACE);
+            Err(Cut {
+                why,
+                output: out.bytes(),
+            })
+        },
+    })
+}
+
+/// A run that was ended, with what the child had written to its pipe by then.
+#[derive(Debug)]
+pub(crate) struct Cut {
+    /// Why it was ended.
+    pub why:    Stopped,
+    /// What the child wrote before it was.
+    pub output: Vec<u8>,
 }
 
 /// The child waited on for at most `limit`, or with no bound where none is given, then for at most

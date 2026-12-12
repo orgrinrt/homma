@@ -11,39 +11,9 @@
 
 mod support;
 
-use std::path::Path;
-
+use support::left::{Reaper, alive, written};
 use support::start::{at, said};
 use support::steps::{step, wait, with_own};
-
-/// Whether a process of `pid` is there and not yet a zombie.
-fn alive(pid: &str) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat"))
-        .ok()
-        .and_then(|s| s.rsplit(')').next().map(|r| r.trim_start().to_string()))
-        .is_some_and(|rest| !rest.starts_with('Z'))
-}
-
-/// The process ids a program of a step wrote into `file` under `root`, one a line.
-fn written(root: &Path, file: &str) -> Vec<String> {
-    std::fs::read_to_string(root.join(file))
-        .map(|t| t.split_whitespace().map(str::to_string).collect())
-        .unwrap_or_default()
-}
-
-/// Ends the process of each id in `file` under `root` when dropped, so a test that fails leaves
-/// nothing of what its step started running.
-struct Reaper<'a>(&'a Path, &'a str);
-
-impl Drop for Reaper<'_> {
-    fn drop(&mut self) {
-        for pid in written(self.0, self.1) {
-            let _ = std::process::Command::new("kill")
-                .args(["-KILL", &pid])
-                .status();
-        }
-    }
-}
 
 #[test]
 fn a_process_a_step_leaves_holding_its_output_is_ended_with_the_step_s_group() {

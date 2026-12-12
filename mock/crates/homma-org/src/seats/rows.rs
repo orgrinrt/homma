@@ -125,6 +125,9 @@ pub struct StepRow {
     /// The repository whose clone it runs from, none for a step that runs from the content
     /// repository's root.
     pub within:       Option<String>,
+    /// The seconds each program of the step may run, as the row wrote them: the check refuses one
+    /// that is not above zero. None says no program of the step has a limit.
+    pub limit:        Option<i64>,
     /// What it does.
     pub description:  String,
     /// The file the row was read from.

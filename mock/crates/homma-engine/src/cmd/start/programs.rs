@@ -28,6 +28,8 @@ struct Done {
     lines:   Vec<String>,
     /// How long it ran.
     seconds: f64,
+    /// It was ended, past its limit or by a wait that failed, and its group with it.
+    cut:     bool,
 }
 
 /// What came of the programs of a step.
@@ -45,22 +47,33 @@ pub(super) struct Made {
     pub(super) current:       bool,
 }
 
+/// The lines of what a program wrote, any byte that is not UTF-8 replaced.
+fn text_lines(bytes: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(bytes)
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
 /// The line `line` added to the step's file, which is for a person to read: a line that cannot be
 /// added is not an error.
 fn said_to(file: &File, line: &str) {
     let _ = writeln!(&*file, "{line}");
 }
 
-/// The program `argv` run from `root` by the engine's law for a child it may have to end, with no
-/// limit: in a process group of its own, its output and its errors written into `file` as they come,
-/// and a process it leaves holding them given the law's second and then ended with the group. The
-/// file of the clone's run lock names the group, as `marked` keeps it, from when the program begins
-/// to when it ends, whole or failed.
+/// The program `argv` run from `root` by the engine's law for a child it may have to end, with
+/// `limit` where the step has one and none where it has none: in a process group of its own, its
+/// output and its errors written into `file` as they come, and a process it leaves holding them
+/// given the law's second and then ended with the group. Past the limit the group is ended and the
+/// lines are what the program wrote and one line naming the limit. The file of the clone's run lock
+/// names the group, as `marked` keeps it, from when the program begins to when it ends, whole or
+/// failed.
 fn execute(
     root: &Path,
     marked: &Marked<'_>,
     step: &str,
     argv: &[String],
+    limit: Option<Duration>,
     file: &File,
 ) -> Result<Done> {
     let tree_dir = marked.tree;
@@ -70,6 +83,7 @@ fn execute(
             code: None,
             lines: vec![line],
             seconds,
+            cut: false,
         }
     };
     let Some(mut command) = program::command(root, argv) else {
@@ -80,7 +94,7 @@ fn execute(
     let sink = file.try_clone().context("the file of the step's output")?;
     let started = Instant::now();
     let mut named = Ok(());
-    let ran = bounded::run_into(command, sink, None, |number| {
+    let ran = bounded::run_into(command, sink, limit, |number| {
         named = marked.begun(step, number);
     });
     let seconds = started.elapsed().as_secs_f64();
@@ -95,16 +109,33 @@ fn execute(
                 seconds,
             ))
         },
-        // With no limit only a wait that failed stops it.
-        Ok(Err(stopped)) => Ok(said(stopped.reason(Duration::ZERO), seconds)),
+        Ok(Err(cut)) => {
+            let mut lines = text_lines(&cut.output);
+            let line = match (cut.why, limit) {
+                (bounded::Stopped::RanPast, Some(seconds)) => {
+                    format!(
+                        "the program of the step `{step}` ran past its `limit` of {} s and was \
+                         ended with its group",
+                        seconds.as_secs()
+                    )
+                },
+                (why, _) => why.reason(limit.unwrap_or_default()),
+            };
+            said_to(file, &line);
+            lines.push(line);
+            Ok(Done {
+                code: None,
+                lines,
+                seconds,
+                cut: true,
+            })
+        },
         Ok(Ok(ran)) => {
             Ok(Done {
                 code: ran.status.code(),
-                lines: String::from_utf8_lossy(&ran.stdout)
-                    .lines()
-                    .map(str::to_string)
-                    .collect(),
+                lines: text_lines(&ran.stdout),
                 seconds,
+                cut: false,
             })
         },
     }
@@ -115,26 +146,31 @@ fn execute(
 /// found among it, makes the run, and on the run's exit 0 the check runs again, passing the step
 /// where it passes and failing it where it does not. A run that fails or stops is read as it is
 /// and the check is not run again. A step with no check is its run alone.
+///
+/// The step's `limit` is given whole to each of the programs. A program ended past it fails the
+/// step, naming the limit: a check ended is no exit of its own that makes the run, and a run ended
+/// is read as a run that failed.
 pub(super) fn make(root: &Path, marked: &Marked<'_>, step: &Planned, file: &File) -> Result<Made> {
     let id = &step.id;
+    let limit = step.limit.map(Duration::from_secs);
     let checked = !step.check.is_empty();
     let mut check_seconds = None;
     if checked {
         said_to(file, &format!("# the check of the step `{id}`"));
-        let before = execute(root, marked, id, &step.check, file)?;
+        let before = execute(root, marked, id, &step.check, limit, file)?;
         check_seconds = Some(before.seconds);
-        if before.code == Some(0) {
+        if before.code == Some(0) || before.cut {
             return Ok(Made {
-                outcome: Became::Passed,
+                outcome: if before.cut { Became::Failed } else { Became::Passed },
                 lines: before.lines,
                 seconds: 0.0,
                 check_seconds,
-                current: true,
+                current: !before.cut,
             });
         }
         said_to(file, &format!("# the run of the step `{id}`"));
     }
-    let ran = execute(root, marked, id, &step.run, file)?;
+    let ran = execute(root, marked, id, &step.run, limit, file)?;
     let outcome = match ran.code {
         Some(0) => Became::Passed,
         Some(2) => Became::Stopped,
@@ -153,7 +189,7 @@ pub(super) fn make(root: &Path, marked: &Marked<'_>, step: &Planned, file: &File
         file,
         &format!("# the check of the step `{id}` after its run"),
     );
-    let after = execute(root, marked, id, &step.check, file)?;
+    let after = execute(root, marked, id, &step.check, limit, file)?;
     let check_seconds = Some(check_seconds.unwrap_or(0.0) + after.seconds);
     if after.code == Some(0) {
         return Ok(Made {
@@ -165,9 +201,11 @@ pub(super) fn make(root: &Path, marked: &Marked<'_>, step: &Planned, file: &File
         });
     }
     let mut lines = after.lines;
-    lines.push(format!(
-        "the check of the step `{id}` did not pass after the run"
-    ));
+    if !after.cut {
+        lines.push(format!(
+            "the check of the step `{id}` did not pass after the run"
+        ));
+    }
     Ok(Made {
         outcome: Became::Failed,
         lines,

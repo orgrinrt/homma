@@ -162,6 +162,10 @@ pub(crate) struct RecordedStep {
     /// record written before the field.
     #[serde(default)]
     pub(crate) within:          Option<String>,
+    /// The seconds each program of it may run, none for a step whose programs have no limit, and
+    /// for a record written before the field.
+    #[serde(default)]
+    pub(crate) limit:           Option<u64>,
     /// It lies in the second part of the plan.
     pub(crate) waits_on_prompt: bool,
     given_by:                   Vec<String>,

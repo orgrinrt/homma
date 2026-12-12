@@ -473,7 +473,44 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 
 ## Part 8: `limit`
 
-Not yet built. Test: `limit`.
+Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/rows.rs`,
+`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
+`mock/crates/homma-engine/src/cmd/seat/record.rs`, `mock/crates/homma-engine/src/cmd/util/bounded.rs`,
+`mock/crates/homma-engine/src/cmd/start/programs.rs`, `mock/crates/homma-engine/tests/start_limit.rs`,
+`mock/crates/homma-engine/tests/support/left.rs`, `mock/crates/homma-engine/tests/support/mod.rs`,
+`mock/crates/homma-engine/tests/start_step_law.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs`,
+`mock/crates/homma-org/tests/seats/start_check.rs`
+
+### ADD: the field `limit` of a step, and the engine's law given it for each program
+
+- `start_step` gains `limit`, an integer, optional: the seconds each program of the step may run.
+  It is read into `StepRow` as written, the check refuses one that is not above zero naming the
+  step and the field, and the plan carries it as a number of seconds into the binding record, where
+  the engine reads it with a default. A `limit` that is no integer, a text or a fraction, is
+  refused by the registry as a field of the wrong type, naming the step and the field.
+- `programs::make` gives the step's `limit`, whole, to each of the step's programs, its check, its
+  run and its check after the run, through the `limit` that `bounded::run_into` already took and
+  part 1 passed none; the law is the engine's, as the design says, and nothing of it is copied.
+  Past the limit the group is ended with every process it started and the program's lines are what
+  it wrote and one line naming the step and the limit, which the step's file holds too. A check
+  ended that way fails the step with that, and the run is not made: a check cut by the law is no
+  exit of its own, which would have made the run. A run ended that way is a run that failed.
+- `bounded::run_into` returns, where the child was ended, the cause and what the child had written
+  to its pipe (`bounded::Cut`), so that a step's kept lines are what its program wrote. `bounded::run`
+  is as it was.
+- `a_run_past_its_limit_is_ended_with_every_program_it_started_and_the_step_fails_naming_it`,
+  `a_check_past_its_limit_is_ended_with_every_program_it_started_and_the_step_fails_naming_it` and
+  `a_step_under_its_limit_passes_and_the_limit_is_given_whole_to_each_program` (`start_limit.rs`, on
+  Linux). A program that is given no limit waits its five minutes and fails the bound the first two
+  hold; one ended without its group leaves the two processes it started alive; a limit shared by
+  the programs of a step ends the third, whose check, run and second check take two seconds each
+  under a limit of three. In `homma-org`: `a_limit_that_is_no_whole_number_above_zero_is_refused`
+  (`start_check.rs`) over zero, a negative number, a text and a fraction, with the control that one
+  and 3600 pass, and `a_step_s_limit_is_read_as_the_seconds_each_of_its_programs_may_run`
+  (`start_kinds.rs`); the field list there gains `limit` and a step's fields count nine.
+- The helpers that read what a step leaves running, `alive`, `written` and the guard that ends what
+  a failed test's step left, moved from `start_step_law.rs` into `tests/support/left.rs`, which both
+  files use.
 
 ## Part 9: `every_seat`
 

@@ -198,6 +198,32 @@ fn a_step_within_a_repository_the_seat_neither_reads_nor_pushes_to_is_refused() 
 }
 
 #[test]
+fn a_limit_that_is_no_whole_number_above_zero_is_refused() {
+    // Mutation: a `limit` read and not checked passes zero and a negative number, and one that
+    // reads a text or a fraction as none passes them too.
+    let rows = |limit: &str| {
+        [
+            step("build", &format!("limit = {limit}")),
+            class("c", "steps = [\"build\"]"),
+            seat("s", &["c"]),
+        ]
+        .concat()
+    };
+    for bad in ["0", "-3", "\"ten\"", "1.5"] {
+        let refused = checked(&rows(bad), None).expect_err(bad);
+        assert!(
+            refused
+                .iter()
+                .any(|l| l.contains("build") && l.contains("`limit`")),
+            "{bad}: {refused:?}"
+        );
+    }
+    // The control: a whole number above zero passes.
+    assert!(checked(&rows("1"), None).is_ok());
+    assert!(checked(&rows("3600"), None).is_ok());
+}
+
+#[test]
 fn a_step_repository_another_class_of_the_seat_reads_passes() {
     let rows = [
         repo("notes", "git@example.invalid:glade/notes.git", ""),

@@ -148,6 +148,11 @@ type = "repository"
 description = "The repository whose clone the step runs from; the clone is one the step names, cloned before it runs."
 
 [[registry.namespace.field]]
+name = "limit"
+type = "integer"
+description = "The seconds each program of the step, its check and its run, may run; absent, none has a limit."
+
+[[registry.namespace.field]]
 name = "check"
 type = "string[]"
 description = "A program that shows whether what the step puts in place is there and current: exit 0 says it is, anything else that the step's run is owed."
