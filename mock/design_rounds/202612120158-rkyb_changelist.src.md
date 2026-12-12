@@ -219,16 +219,32 @@ Built. Files: `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine
   step that runs. Which field of the record would say so is not designed.
 - Seams for later parts: `locks::Holder` gains the step's group, its leader's start time and the boot
   in part 5, and the process of the steps writes it again as each step begins and ends; the line of
-  an ended run built here is the one part 5 tests. Part 3 takes the start lock in the prompt verb,
-  which here releases its steps and hands them on with no start lock.
+  an ended run built here is the one part 5 tests.
 
 ## Part 3: the prompt verb in the same protocol
 
-Not yet built.
+Built. Files: `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
+`mock/crates/homma-engine/tests/start_prompt_probe.rs`.
 
-- `homma start prompt` holds the tree's start lock while it binds or releases steps, and hands
-  them on as a start does.
-- Test: the probe beside a prompt.
+### CHANGE: the prompt verb FROM writing its steps with no lock TO holding the start lock
+
+- `homma start prompt` takes the tree's start lock with no bound once it has judged the tree, before
+  it reads the record, and holds it while it binds, runs part 3 again or releases the steps that
+  waited on a prompt, until it has handed them on by the hand-over a start uses; a prompt that hands
+  nothing on lets it go as it exits. So a prompt made while a start's own part runs reads the record
+  that start leaves, and no moment of a prompt shows its steps owed with the tree's locks free.
+- The lock is taken before the prompt reads the record, so what it binds or releases is decided on
+  the record as it stands under the lock; a prompt refused for a field, or one after a prompt was
+  accepted, so holds it for as long as it takes to read its input and the record.
+- In part 2 the prompt already released its steps and handed them on through `hand::on`; it took no
+  start lock there.
+- `a_prompt_that_binds_is_read_as_a_start_s_own_part_until_it_has_handed_its_steps_on`: a prompt
+  binding an unbound session held inside its part 3 by a `[start] host_version` program that waits
+  for a file, `held` reading it as a start's own part. Fails where the prompt takes no start lock:
+  `held` passes the record the bind began afresh.
+- `held_and_wait_in_a_loop_beside_prompts_that_release_steps_never_read_a_live_run_as_ended`, bounded
+  by six rounds of a start and a prompt that releases its second part. Fails where the prompt
+  releases its steps and hands nothing on.
 
 ## Part 4: a start, a prompt or a wait from inside the steps refused
 

@@ -7,7 +7,8 @@
 //! does its work for every prompt until one is accepted: a prompt is accepted where it binds the
 //! session or finds it bound and carries every field the bound seat asks for, and a refused one
 //! leaves the next to be read the same way. A session with no binding whose first prompt names no
-//! role has that prompt let through, and no prompt of the start is read for a role after it.
+//! role has that prompt let through, and no prompt of the start is read for a role after it. It
+//! holds the tree's start lock while it binds or releases steps, and hands them on as a start does.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -135,6 +136,10 @@ pub fn prompt(
     let Some(tree) = tree else {
         return Ok(Outcome::Ok);
     };
+    // The tree's start lock, held while the prompt binds or releases steps and until it has handed
+    // them on, as a start holds it, so no moment shows the steps owed with the tree's locks free;
+    // a prompt made while a start's own part runs reads the record that start leaves.
+    let mut held = Some(locks::Locks::of(&tree).start()?);
     let rec = Record::read(&tree.record())?.unwrap_or_default();
     // After a prompt that was accepted or let an unbound session through, the record alone says so.
     if rec.accepted || rec.let_through {
@@ -163,9 +168,10 @@ pub fn prompt(
                 &wanted,
                 owes_clone,
                 again,
+                &mut held,
             )
         },
-        None => unbound_session(cfg, manifest, ws, &tree, &text, option),
+        None => unbound_session(cfg, manifest, ws, &tree, &text, option, &mut held),
     }
 }
 
@@ -180,6 +186,7 @@ fn bound_session(
     wanted: &[String],
     owes_clone: bool,
     again: Option<Option<String>>,
+    held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
     let path = &tree.record();
     let found = match read(text, &names(cfg, wanted)) {
@@ -211,7 +218,7 @@ fn bound_session(
                 prompt: Some(found),
                 before: None,
             },
-            &mut None,
+            held,
         );
     }
     // The steps that waited on the prompt released as pending, and handed on as a start's are: a
@@ -228,6 +235,8 @@ fn bound_session(
     if hands {
         let locks = locks::Locks::of(tree);
         hand::on(manifest, &locks)?;
+        // Handed on, the start lock may go, as a start's does.
+        *held = None;
         println!("{}", hand::line(tree, &locks, None));
     }
     Ok(Outcome::Ok)
@@ -242,6 +251,7 @@ fn unbound_session(
     tree: &record::Judged,
     text: &str,
     option: Option<&str>,
+    held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
     let path = &tree.record();
     let refuse_bind = || -> Result<Outcome> {
@@ -339,6 +349,6 @@ fn unbound_session(
             prompt: Some(found),
             before: None,
         },
-        &mut None,
+        held,
     )
 }
