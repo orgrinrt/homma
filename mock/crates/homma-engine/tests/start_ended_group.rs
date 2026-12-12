@@ -54,9 +54,12 @@ fn edit_group(root: &Path, change: impl FnOnce(&mut toml::value::Table)) {
     std::fs::write(file, toml::to_string(&value).unwrap()).unwrap();
 }
 
-/// The step's program ended by the kill sent to its group, waited for at most ten seconds.
-fn ended_by_the_kill(leader: i32) {
-    let status = ended_within(leader, 10).expect("the left program was ended");
+/// The step's program ended by the kill sent to its group, waited for at most ten seconds and out of
+/// the guard once waited on.
+fn ended_by_the_kill(leader: i32, groups: &mut Groups) {
+    let status = groups
+        .waited(leader, 10)
+        .expect("the left program was ended");
     assert_eq!(status.terminating_signal(), Some(9), "{status:?}");
 }
 
@@ -71,8 +74,7 @@ fn the_first_process_after_a_start_that_binds_ends_the_group_its_run_left() {
     let leader = ended_while_a_runs(root, &mut groups);
     passed(&at(root, "startup"));
     passed(&wait(root));
-    ended_by_the_kill(leader);
-    groups.reaped(leader);
+    ended_by_the_kill(leader, &mut groups);
     let printed = text(&show(root));
     assert!(
         printed.contains("step `a` ran, and the step's group") && printed.contains("was ended"),
@@ -94,8 +96,7 @@ fn a_process_of_another_tree_ends_the_group_and_says_so_in_its_own_record() {
     let out = start_in(root, &other, "startup");
     passed(&out);
     passed(&verb_in(root, &other, &["wait"]));
-    ended_by_the_kill(leader);
-    groups.reaped(leader);
+    ended_by_the_kill(leader, &mut groups);
     let there = shown(root, &other);
     assert!(there.contains("was ended"), "{there}");
     let main = git_dir_named(root);

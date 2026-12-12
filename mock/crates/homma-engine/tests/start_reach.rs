@@ -16,7 +16,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use support::http::asking;
-use support::left::{Reaper, alive, written};
+use support::left::{Reaper, alive, left, noted};
 use support::repos::{fixture, repository, table};
 use support::start::{run, said};
 use support::steps::{ran, step, step_output, wait};
@@ -40,15 +40,17 @@ fn needing(remote: &str, reach: &str) -> tempfile::TempDir {
     )
 }
 
-/// A program of the fixture's own that writes its number and its child's into `pids` under `root`
-/// and then waits five minutes, as a command that never answers does.
+/// A program of the fixture's own that writes its number and its child's, each with its start
+/// time, into `pids` under `root` and then waits five minutes, as a command that never answers does.
 fn never_answers(dir: &Path, root: &Path, name: &str) -> String {
     let path = dir.join(name);
+    let pids = root.join("pids").display().to_string();
     std::fs::write(
         &path,
         format!(
-            "#!/bin/sh\necho $$ >> {pids}\nsleep 300 &\necho $! >> {pids}\nwait\n",
-            pids = root.join("pids").display()
+            "#!/bin/sh\n{}\nsleep 300 &\n{}\nwait\n",
+            noted("$$", &pids),
+            noted("$!", &pids)
         ),
     )
     .unwrap();
@@ -82,12 +84,13 @@ fn gave_up(root: &Path, waited: &std::process::Output, took: Duration) {
     assert!(said(waited).contains("reach_seconds"), "{}", said(waited));
     assert!(ran(root).is_empty(), "the step that needs it is not run");
     assert!(!root.join("lib").exists(), "no clone was made");
-    let left = written(root, "pids");
+    let left = left(root, "pids");
     assert!(!left.is_empty(), "the stand-in was asked");
-    for pid in &left {
+    for process in &left {
         assert!(
-            !alive(pid),
-            "the process {pid} was ended with the ask's group"
+            !alive(process),
+            "the process {} was ended with the ask's group",
+            process.pid
         );
     }
 }

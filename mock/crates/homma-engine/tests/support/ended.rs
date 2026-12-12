@@ -112,6 +112,17 @@ impl Groups {
         self.0.retain(|n| *n != number);
     }
 
+    /// How the leader of the group `number`, this process's child, ended, waited for at most `secs`
+    /// seconds; the group leaves the guard the moment its leader is waited on, before anything is
+    /// asserted of how it ended. None where it has not ended by then, the group still kept.
+    pub fn waited(&mut self, number: i32, secs: u64) -> Option<WaitStatus> {
+        let status = ended_within(number, secs);
+        if status.is_some() {
+            self.reaped(number);
+        }
+        status
+    }
+
     /// The group `number` ended by the test and taken out of the guard.
     pub fn end(&mut self, number: i32) {
         self.0.retain(|n| *n != number);

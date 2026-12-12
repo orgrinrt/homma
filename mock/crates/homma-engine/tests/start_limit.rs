@@ -12,23 +12,26 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use support::left::{Reaper, alive, written};
+use support::left::{Reaper, alive, left, noted};
 use support::start::{at, said};
 use support::steps::{outcome, ran, step, wait, with_own};
 
 /// A program that writes a line, starts two more that run for five minutes, writing their numbers
-/// into `leftover`, and runs on itself.
-const HANGS: &str = "echo begun; sleep 300 & echo $! > leftover; sleep 300 & echo $! >> leftover; \
-                     sleep 300";
+/// and start times into `leftover`, and runs on itself.
+fn hangs() -> String {
+    let note = noted("$!", "leftover");
+    format!("echo begun; sleep 300 & {note} sleep 300 & {note} sleep 300")
+}
 
 /// Every process the program left is ended, and a line of the step names the limit.
 fn ended_and_named(root: &std::path::Path, id: &str) {
-    let left = written(root, "leftover");
+    let left = left(root, "leftover");
     assert_eq!(left.len(), 2, "{left:?}");
-    for pid in &left {
+    for process in &left {
         assert!(
-            !alive(pid),
-            "the process {pid} was ended with the step's group"
+            !alive(process),
+            "the process {} was ended with the step's group",
+            process.pid
         );
     }
     let (state, kept) = outcome(root, id).unwrap();
@@ -48,7 +51,7 @@ fn ended_and_named(root: &std::path::Path, id: &str) {
 fn a_run_past_its_limit_is_ended_with_every_program_it_started_and_the_step_fails_naming_it() {
     // Mutation: a run given no limit waits the whole five minutes, which the bound below fails;
     // one ended without its group leaves the two `sleep` processes alive.
-    let d = with_own(&[step("a", &["sh", "-c", HANGS], "limit = 1")]);
+    let d = with_own(&[step("a", &["sh", "-c", &hangs()], "limit = 1")]);
     let _reap = Reaper(d.path(), "leftover");
     let start = at(d.path(), "startup");
     assert_eq!(start.status.code(), Some(0), "{}", said(&start));
@@ -69,7 +72,7 @@ fn a_check_past_its_limit_is_ended_with_every_program_it_started_and_the_step_fa
     let d = with_own(&[step(
         "a",
         &["sh", "-c", "echo run-a >> ran"],
-        &format!("limit = 1\ncheck = [\"sh\", \"-c\", {HANGS:?}]"),
+        &format!("limit = 1\ncheck = [\"sh\", \"-c\", {:?}]", hangs()),
     )]);
     let _reap = Reaper(d.path(), "leftover");
     let start = at(d.path(), "startup");

@@ -11,7 +11,7 @@
 
 mod support;
 
-use support::left::{Reaper, alive, written};
+use support::left::{Reaper, alive, left, noted, written};
 use support::start::{at, said};
 use support::steps::{step, wait, with_own};
 
@@ -20,11 +20,8 @@ fn a_process_a_step_leaves_holding_its_output_is_ended_with_the_step_s_group() {
     // Mutation: a step run to its exit alone, its output going to a file it may keep open, returns
     // at once with the `sleep` still running, which fails the last assertion; one that waits for
     // the output to close and ends nothing waits the whole five minutes.
-    let d = with_own(&[step(
-        "a",
-        &["sh", "-c", "sleep 300 & echo $! > leftover; exit 0"],
-        "",
-    )]);
+    let program = format!("sleep 300 & {} exit 0", noted("$!", "leftover"));
+    let d = with_own(&[step("a", &["sh", "-c", &program], "")]);
     let _reap = Reaper(d.path(), "leftover");
     let start = at(d.path(), "startup");
     assert_eq!(start.status.code(), Some(0), "{}", said(&start));
@@ -35,7 +32,7 @@ fn a_process_a_step_leaves_holding_its_output_is_ended_with_the_step_s_group() {
         began.elapsed() < std::time::Duration::from_secs(60),
         "the step ended at the law's second, not with its leftover"
     );
-    let left = written(d.path(), "leftover");
+    let left = left(d.path(), "leftover");
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(
         !alive(&left[0]),
@@ -47,20 +44,16 @@ fn a_process_a_step_leaves_holding_its_output_is_ended_with_the_step_s_group() {
 fn a_process_a_step_leaves_that_lets_go_of_its_output_runs_on() {
     // The control: a program that lets go of the step's output is the step's to leave running.
     // Mutation: a law that ends the group at every step's exit ends this one too.
-    let d = with_own(&[step(
-        "a",
-        &[
-            "sh",
-            "-c",
-            "sleep 300 > /dev/null 2>&1 < /dev/null & echo $! > leftover; exit 0",
-        ],
-        "",
-    )]);
+    let program = format!(
+        "sleep 300 > /dev/null 2>&1 < /dev/null & {} exit 0",
+        noted("$!", "leftover")
+    );
+    let d = with_own(&[step("a", &["sh", "-c", &program], "")]);
     let _reap = Reaper(d.path(), "leftover");
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     let waited = wait(d.path());
     assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
-    let left = written(d.path(), "leftover");
+    let left = left(d.path(), "leftover");
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(alive(&left[0]), "it let go of the output and runs on");
 }
