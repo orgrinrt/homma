@@ -264,18 +264,30 @@ Built. Files: `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine
 ## Part 3: the prompt verb in the same protocol
 
 Built. Files: `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
-`mock/crates/homma-engine/tests/start_prompt_probe.rs`.
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/tests/start_prompt_probe.rs`, `mock/crates/homma-engine/tests/start_prompt_lock.rs`,
+`mock/crates/homma-engine/tests/start_start_lock.rs`, `mock/crates/homma-engine/tests/support/start.rs`.
 
 ### CHANGE: the prompt verb FROM writing its steps with no lock TO holding the start lock
 
-- `homma start prompt` takes the tree's start lock with no bound once it has judged the tree, before
-  it reads the record, and holds it while it binds, runs part 3 again or releases the steps that
+- `homma start prompt` reads its input to its end first, then takes the tree's start lock with no
+  bound, before it reads the record, and holds it while it binds, runs part 3 again or releases the steps that
   waited on a prompt, until it has handed them on by the hand-over a start uses; a prompt that hands
   nothing on lets it go as it exits. So a prompt made while a start's own part runs reads the record
   that start leaves, and no moment of a prompt shows its steps owed with the tree's locks free.
 - The lock is taken before the prompt reads the record, so what it binds or releases is decided on
   the record as it stands under the lock; a prompt refused for a field, or one after a prompt was
-  accepted, so holds it for as long as it takes to read its input and the record.
+  accepted, holds it for as long as it takes to read the record. A prompt whose input is still being
+  written holds no lock.
+- A prompt that binds an unbound session begins the record afresh by `Record::afresh`, the helper a
+  start that binds uses: the run count raised, the source the record began with first, then the
+  sources of the starts whose entries still wait, and nothing else of the record before it.
+- `a_prompt_waiting_on_its_input_holds_no_start_of_the_tree` (`start_prompt_lock.rs`): a start made
+  while a prompt's input stays open ends. Fails where the prompt takes the lock before it reads its
+  input. `a_prompt_that_binds_begins_the_record_afresh_keeping_the_sources_of_the_starts_that_wait`
+  (`start_start_lock.rs`): two starts wait on the start lock while a prompt binds, and the record
+  then holds the source it began with and theirs, not the source of a start before the bind. Fails
+  where the prompt's bind keeps every source of the record.
 - In part 2 the prompt already released its steps and handed them on through `hand::on`; it took no
   start lock there.
 - `a_prompt_that_binds_is_read_as_a_start_s_own_part_until_it_has_handed_its_steps_on`: a prompt
@@ -519,7 +531,8 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 `mock/crates/homma-engine/src/cmd/start/programs.rs`, `mock/crates/homma-engine/tests/start_limit.rs`,
 `mock/crates/homma-engine/tests/support/left.rs`, `mock/crates/homma-engine/tests/support/mod.rs`,
 `mock/crates/homma-engine/tests/start_step_law.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs`,
-`mock/crates/homma-org/tests/seats/start_check.rs`
+`mock/crates/homma-org/tests/seats/start_check.rs`, `mock/crates/homma-engine/tests/start_left_guard.rs`,
+`mock/crates/homma-engine/tests/support/ended.rs`, `mock/crates/homma-engine/tests/start_ended_group.rs`
 
 ### ADD: the field `limit` of a step, and the engine's law given it for each program
 
@@ -550,7 +563,15 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
   (`start_kinds.rs`); the field list there gains `limit` and a step's fields count nine.
 - The helpers that read what a step leaves running, `alive`, `written` and the guard that ends what
   a failed test's step left, moved from `start_step_law.rs` into `tests/support/left.rs`, which both
-  files use.
+  files and `start_reach.rs` use. A program of a step writes each number it leaves with the start
+  time of its process (`noted`); `alive` reads the pair, and the guard opens the process of each
+  number by a descriptor of its own, compares its start time with the one written and signals it
+  through that descriptor, so a number whose process ended and which the system gave to another is
+  signalled nothing. `the_guard_gives_nothing_to_a_number_that_is_no_longer_the_process_written`
+  (`start_left_guard.rs`, on Linux) records what the guard would signal over a process of the test's
+  own written with the start time of one that ended, and signals nothing; it fails where the start
+  time is not compared. The guard of the ended groups in `tests/support/ended.rs` lets a group go
+  the moment its leader is waited on, before how it ended is asserted.
 
 ## Part 9: `every_seat`
 
