@@ -540,7 +540,62 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 
 ## Part 10: `[start] reach_seconds` and the reach
 
-Not yet built. Tests: no terminal; the reach.
+Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-api/tests/start_table.rs`,
+`mock/crates/homma-core/tests/start_table.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/reach.rs`, `mock/crates/homma-engine/src/cmd/start/repos.rs`,
+`mock/crates/homma-engine/tests/start_reach.rs`, `mock/crates/homma-engine/tests/start_no_terminal.rs`,
+`mock/crates/homma-engine/tests/support/http.rs`, `mock/crates/homma-engine/tests/support/terminal.rs`,
+`mock/crates/homma-engine/tests/support/mod.rs`
+
+### ADD: the key `[start] reach_seconds`
+
+- `StartConfig` gains `reach_seconds`, a whole number of seconds read as the table's other keys are,
+  none where it is not written, and a value of zero refused where the table is read, in one line
+  naming the key. A key of the wrong type is refused as the others are. None means sixty, which
+  `reach::limit` says and no other place does.
+- `a_reach_of_zero_seconds_is_refused_naming_the_key` (`homma-api`, `start_table.rs`), with the
+  every-key and no-key tests gaining the key, and
+  `a_reach_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_above_zero_reads`
+  (`homma-core`, `start_table.rs`) over the manifest.
+
+### ADD: the reach before a clone
+
+- `start/reach.rs` asks the remote for its references, `git ls-remote --quiet -- <remote>` from the
+  root with `GIT_TERMINAL_PROMPT` as `0`, in a process group of its own through the engine's law
+  for a child (`bounded::spawn` and `bounded::run`), under `reach::limit`. A remote that answers
+  within it, with any exit, is followed by the clone as before; one that does not has the ask ended
+  with its group, nothing written to the clone's directory, and the repository's line says the
+  remote did not answer within the limit, that a credential helper or an ask program may be waiting,
+  and that `[start] reach_seconds` sets how long a start waits. The same line is in the step's file.
+  `Needs::attempt` makes the ask before it clones; the clone keeps passing `GIT_TERMINAL_PROMPT` as
+  `0` and nothing else of git's configuration.
+- homma's reader of git clears the variables git names as local to a repository before it starts git;
+  the reach does not, since the reader's list is private to `homma-core` and the design says the
+  reach runs through the engine's runner of a child and gives the reader no sentence. An `ls-remote`
+  of a remote address reads none of those variables, which is unobserved for a remote that is a path.
+- `a_remote_that_does_not_answer_within_the_reach_fails_its_repository_naming_the_key` (a command
+  the fixture gives git as its ssh, which never answers), `a_credential_helper_that_never_answers_is_a_remote_that_does_not_answer`
+  (a server on the loopback address that asks for a credential, and a helper that never answers) and
+  `a_clone_of_a_remote_that_asks_for_a_credential_fails_at_once_with_gits_line` (`start_reach.rs`,
+  on Linux), and the unit test `the_reach_waits_sixty_seconds_where_the_key_is_unset_and_what_it_says_otherwise`
+  (`reach.rs`). A reach with no limit waits the five minutes the stand-ins do and fails the bound the
+  first two hold; an ask ended without its group leaves their processes alive; the third fails where
+  the clone does not pass `GIT_TERMINAL_PROMPT` as `0`, which the test takes out of the environment
+  since the machine may set it.
+- Not built: the test of the reach where a fixture's ask program in git's configuration answers and
+  the clone passes. It needs a stand-in that serves git's smart protocol over http after a
+  credential, which this part did not write.
+
+### ADD: no terminal
+
+- Nothing of the engine changed: the process of the steps already starts a session of its own, from
+  part 2. `a_step_whose_program_reads_the_terminal_fails_at_once_and_the_run_goes_on`
+  (`start_no_terminal.rs`, on Linux) runs a start as the session leader of a pseudo-terminal that is
+  its controlling terminal (`begin_controlled`, which keeps the session's leader until the steps
+  have ended, since a leader that ends takes its terminal's hangup to the group the steps' process
+  starts in), a step whose program opens the terminal and a step that does not: the first fails at
+  once with no line naming its limit, and the second runs. It fails where the process of the steps
+  does not start its session, the program then stopped at its read until its limit.
 
 ## Part 11: the untouched test
 

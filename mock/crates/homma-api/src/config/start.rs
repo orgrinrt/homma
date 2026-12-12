@@ -33,6 +33,9 @@ pub struct StartConfig {
     pub ask_seconds:     Option<u64>,
     /// How many of its last lines a failed step keeps.
     pub kept_lines:      Option<usize>,
+    /// How long a start waits for a remote to answer before it clones from it, in seconds; none
+    /// says sixty, and zero is refused where the table is read.
+    pub reach_seconds:   Option<u64>,
     /// What says how the host attaches a repository.
     pub attach:          Option<String>,
     /// The levels of the payload a call's hook is handed, down to the field holding the tool's name.
@@ -54,6 +57,7 @@ struct RawStart {
     file:            Option<Vec<String>>,
     ask_seconds:     Option<u64>,
     kept_lines:      Option<usize>,
+    reach_seconds:   Option<u64>,
     attach:          Option<String>,
     call_tool_field: Option<Vec<String>>,
     shell_tool:      Option<String>,
@@ -76,6 +80,13 @@ impl TryFrom<RawStart> for StartConfig {
                 ));
             }
         }
+        if raw.reach_seconds == Some(0) {
+            return Err(
+                "`[start] reach_seconds` is zero, which would end every reach before it began; \
+                 write a whole number of seconds above zero"
+                    .to_string(),
+            );
+        }
         Ok(Self {
             source_field:    raw.source_field,
             prompt_field:    raw.prompt_field,
@@ -86,6 +97,7 @@ impl TryFrom<RawStart> for StartConfig {
             file:            raw.file,
             ask_seconds:     raw.ask_seconds,
             kept_lines:      raw.kept_lines,
+            reach_seconds:   raw.reach_seconds,
             attach:          raw.attach,
             call_tool_field: raw.call_tool_field,
             shell_tool:      raw.shell_tool,

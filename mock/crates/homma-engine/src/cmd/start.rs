@@ -34,6 +34,7 @@ mod plan;
 mod program;
 mod programs;
 mod prompt;
+mod reach;
 mod record;
 #[cfg(test)]
 mod record_tests;

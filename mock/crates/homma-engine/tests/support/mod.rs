@@ -20,6 +20,7 @@ pub use homma_core::testing::global_configs_now;
 
 #[cfg(target_os = "linux")]
 pub mod ended;
+pub mod http;
 #[cfg(target_os = "linux")]
 pub mod left;
 pub mod repos;

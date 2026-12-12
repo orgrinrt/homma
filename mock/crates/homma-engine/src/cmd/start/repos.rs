@@ -37,6 +37,8 @@ pub(crate) struct Needs {
     had:      BTreeSet<String>,
     /// The line of each id that could not be had.
     failed:   BTreeMap<String, String>,
+    /// How long a remote has to answer before a clone from it, `[start] reach_seconds`.
+    reach:    std::time::Duration,
 }
 
 /// The last line of `text` that holds something.
@@ -85,6 +87,7 @@ impl Needs {
             instance,
             had: BTreeSet::new(),
             failed: BTreeMap::new(),
+            reach: super::reach::limit(cfg.start.reach_seconds),
         }
     }
 
@@ -159,6 +162,12 @@ impl Needs {
                     ))
                 },
             };
+        }
+        // The remote is first asked for its references under the reach; one that does not answer
+        // fails the repository with the line saying so, and no clone is made.
+        if let Err(why) = super::reach::ask(&self.root, &row.remote, self.reach) {
+            let _ = writeln!(out, "{why}");
+            return Err(self.line(id, &why));
         }
         let said = git::named(
             &self.root,
