@@ -3484,9 +3484,10 @@ reads its answer, or only reads a file, homma cannot tell; a check that runs the
 thing shows it runs, and the row is the content repository's. A step with no
 check runs at every start that selects it, as a program safe to run again.
 
-A step past its `limit` in seconds has its programs ended, its process group
-asked to end and then made to, and fails with one line naming the limit, its
-kept lines what it wrote. Where `limit` is absent there is no limit, since a
+A step past its `limit` in seconds has its programs ended, the process group it
+runs in, as the section on a run whose process died says, asked to end and then
+made to, and fails with one line naming the limit, its kept lines what it
+wrote. Where `limit` is absent there is no limit, since a
 build from source may take an hour and only the row knows what is long for it.
 
 A step may assume that each step its `after` names, directly or through
@@ -3770,7 +3771,7 @@ directory of the tree the start ran in, never tracked, the binding record
 staying under the clone's common git directory, and holds the source of the
 start, the digest of the binding record it laid, every cause of a refusal at
 the surface, whether its bind was refused, the run count below, the process of
-the steps, per step its id, its outcome, the time it began, the seconds it
+the steps and the process group of the step that runs, per step its id, its outcome, the time it began, the seconds it
 took, the seconds of its check and its kept lines, whether a prompt was
 accepted and its fields, and the repositories the seat reads and pushes to.
 Nothing of a start is committed.
@@ -3846,11 +3847,12 @@ and a start that binds runs all its steps again, each with a check finding the
 thing there. The state that says where a run stopped is the record; nothing
 else is kept.
 
-The record names the process of the steps, which leads its own group; a step's
-programs are in that group unless they leave it. The next process of the steps,
-before its first step, waits while a process of a dead run's group still lives,
-saying so in one line naming the group, since a program of the step that ran
-when the process died may still be installing what the next run installs. A
+Each step runs in a process group of its own, which its programs are in unless
+they leave it, and the record names, beside the process of the steps, the
+group of the step that runs. The next process of the steps, before its first
+step, waits while a process of the group of the step a dead run was at still
+lives, saying so in one line naming the step and the group, since a program of
+that step may still be installing what the next run installs. A
 process the system reports ended and not yet reaped counts as ended, where the
 system says so of a process, as `/proc` does where there is one. The sketch
 `202612120215_a-lock-ends-with-its-holder-and-a-killed-run-leaves-its-group`
@@ -4232,7 +4234,8 @@ variables, that script is floor and carries nothing of a seat.
   requiring nothing.
 - The record: the run count raised by a start that binds and kept by one that
   keeps the binding; per step the time it began, its check's seconds and
-  whether it was current; the process of the steps named.
+  whether it was current; the process of the steps and the group of the step
+  that runs named, each step's group its own.
 - The file of a step's output: written as the step runs and readable before it
   ends, made new at the step's next run, named by `homma start show`.
 - Untouched: the file of the clone's run lock under the common git directory,
