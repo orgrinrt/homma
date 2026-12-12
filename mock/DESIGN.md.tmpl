@@ -2926,9 +2926,12 @@ row, a list or a user hook row without that list is refused with the list it
 owes. Where no blessing is configured every such commit is refused, naming the
 key to set. It lists as well each `start_step` row whose `miss` differs between
 the two commits, by its id, with the old and the new word, `stop` where the
-field is absent, so a commit that lets a check's failure pass, or makes it hold
-again, carries that in its message and its blessing as a change of what a seat
-is allowed does.
+field is absent; each step row added with `report`, by its id and that word; and
+each step row of `stop`, written or by absence, removed, by its id and that
+word. So a commit that lets a check's failure pass, by changing a row, adding
+one that reports or removing one that held, or makes one hold again, carries
+that in its message and its blessing as a change of what a seat is allowed does;
+a step row added with `stop` is not listed for its `miss`.
 
 Each side is read from that commit alone: its manifest and the layers git
 tracks at it, its `[surface] lists` and list files, its guard, its hook rows and
@@ -2968,8 +2971,10 @@ there would hold every session on that platform with no repair to name. At a
 place a person writes, the session's environment for `env_dialog` and the
 shared project file where a row's key is found, a drift follows its row's miss
 rule as a missing value does: a row of `miss = stop` stops the start, exit `2`,
-one line naming the key, the place and `differs`; a row of `miss = report`
-prints its line.
+one line naming the key, the place and `differs`; a row of `miss = report`, and
+a row with no miss rule, a key with no by-hand place, print the line. A stopping
+miss and a drift that stops are one thing wherever this design says what a
+stopping miss does to a start or a prompt.
 
 A produced key's value is laid by `put` alone, into both places; `write` lays
 none and leaves the key as the last `put` left it. So `check` compares a
@@ -3223,8 +3228,8 @@ record sees it.
    the tree's own files gives: git asked of every path to be written in the
    tree, `homma surface write` for the bound seat, the agent files, then
    `homma surface check` and `unlisted`; a refusal of the first two refuses
-   the start at the surface, a stopping miss stops the start with the check's
-   exit 2 and its one line, and either way no step runs. `unlisted` is handed
+   the start at the surface, a stopping miss or a drift that stops stops the
+   start with the check's exit 2 and its one line, and either way no step runs. `unlisted` is handed
    the host's version, the first line of
    what the program `[start] host_version` names prints; where the key is
    unset, it is not handed one and says so once.
@@ -3255,8 +3260,8 @@ seat's surface, in this order, each only once the one before it passed:
 3. The agent files, one a class with an agent facet, by the generation of the
    section on the agent corpus, at every start, bound or not, since they are
    the tree's and no seat's.
-4. `homma surface check`. A stopping miss stops the start with exit 2 and its
-   line; what 2 and 3 wrote stays written.
+4. `homma surface check`. A stopping miss, or a drift that stops, stops the
+   start with exit 2 and its line; what 2 and 3 wrote stays written.
 5. `homma surface unlisted`.
 
 A start refused at 1 leaves every file of the tree and of the home as they
@@ -3283,14 +3288,18 @@ writes no path under a member's directory and runs no member's generator.
 Which tree a verb judges and writes, `homma start`, `homma start prompt`,
 `homma start held`, `homma start wait`, `homma start show` and `homma start
 rehearse` alike, is one law, said here alone: the innermost working tree git
-resolves from the directory `--dir` names, where the command line gives that
-option; else from the directory the variable `[start] project_variable` names,
-wherever that variable is set in the verb's environment; else from the verb's
-own working directory. `--dir` is the option every command names its workspace
-by, the directory its manifest lies in, so where it is given the verb reads that
-tree's manifest and judges that tree; `--config`, or a workspace found by
-walking up from the working directory, leaves the tree to the variable and the
-working directory, as before. The innermost, since a linked worktree may lie
+resolves from the directory the variable `[start] project_variable` names,
+wherever that variable is set in the verb's environment; else from the
+directory `--dir` names, where the command line gives that option; else from
+the verb's own working directory. `--dir` keeps the meaning every command
+gives it, the workspace whose manifest the verb reads, and a start's verb takes
+its tree from it only where no variable names one. So a hook row that names its
+workspace by `--dir`, in a session opened in a linked tree, judges the tree the
+variable names, as before, and a repair run from a session's own call, given no
+variable, judges the tree its `--dir` names; where a call is given the variable,
+it names the tree the session started in, which is the tree the hook judged.
+`--config`, or a workspace found by walking up from the working directory,
+leaves the tree to the variable and the working directory, as before. The innermost, since a linked worktree may lie
 inside the main tree's directory, and both their roots then hold a directory of
 the worktree. The host's hooks page, at `code.claude.com/docs/en/hooks` as read
 on 29 October 2026, says the host sets that variable in a hook's environment,
@@ -3302,8 +3311,8 @@ into one, is judged by the tree it started in, where its start ran, and a
 sub-agent's calls, run under its session's hooks, by the same tree. A verb a
 session's own call runs is not given the variable, as the sketch
 `202612121024_a-call-of-a-session-is-given-its-session-and-no-project-directory`
-observed of a dispatched session's call, so it judges the tree of its working
-directory, unless `--dir` names one. A session opened in a linked worktree
+observed of a dispatched session's call, so it judges the tree `--dir` names,
+else the tree of its working directory. A session opened in a linked worktree
 started there, so that worktree is its tree.
 
 Each tree keeps its own records in its own git directory: the record of its
@@ -3563,8 +3572,11 @@ reported.
 from the directory the step runs from or absolute. Where a step has `inputs`
 and its check passed at an earlier start, the tree's record of checks passed,
 in its git directory beside the start record, holds for it the digest of the
-step as composed, its fields written in a fixed order by homma's one
-serialisation of a row, so a change in any layer the row is composed from
+step as composed, in the one form defined here: the fields the composed row
+holds, in the order homma's layer of kinds declares the fields of a
+`start_step`, written as TOML by the writer that writes the binding record, a
+field the row does not hold left out, so two engines of one revision write the
+same bytes for one row and a change in any layer the row is composed from
 changes it; the engine's own revision as `homma --version` prints it; the file
 the check's first item resolves to, found as the check is found, with the path
 it was found at, so a check edited, or another program of its name put earlier
@@ -3648,7 +3660,10 @@ calls, as the section on a step says. An
 engine a seat runs is reached so too, by a step whose check runs its launcher,
 and a start does the same whether or not a built file of that engine can be
 had, the launcher building from source where none is fetched, as the section on
-the engine at a pin says.
+the engine at a pin says. That check ends at `[start] check_seconds` where its
+row gives no `limit`, as the section on a step says, so a row whose check may
+build an engine from source gives a `limit` long enough for the build, or the
+step fails at the bound naming the key.
 
 ### When the checks run
 
@@ -3761,7 +3776,8 @@ It does its work for every prompt until one is accepted. A prompt is accepted
 where it binds the session or finds it bound, and carries every field the
 bound seat asks for; a prompt that is refused leaves the next one to be read
 the same way. Once one is accepted, the start record says so, and at any later
-prompt the verb reads the record, prints nothing and exits 0 at once.
+prompt the verb reads the record, prints the reported lines no earlier prompt
+printed and nothing else, and exits 0 at once.
 
 A prompt is read for a role only while no prompt of the start has been let
 through. A session with no binding whose first prompt names no role lets that
@@ -3798,9 +3814,9 @@ passed, so the session's calls stay held, as the section on holding them says,
 and the line that holds them names `homma start prompt --text`.
 
 Where a prompt binds a session that had no binding, the verb does then what
-the start did not: it writes and checks the surface and hands on the misses,
-parts 3 and 4 of homma's own part, and a stopping miss refuses the prompt with
-its exit 2; it then starts the seat's steps as a start does and exits 0. Where
+the start did not: it writes and checks the surface and hands on the misses
+and the drifts, parts 3 and 4 of homma's own part, and a stopping miss or a
+drift that stops refuses the prompt with its exit 2; it then starts the seat's steps as a start does and exits 0. Where
 it accepts a prompt for a session already bound, it starts the steps that
 waited on the prompt. Where part 3 is refused, at that prompt or at the start
 before it, the prompt is still accepted and no step is started, as the section
@@ -3810,8 +3826,9 @@ The fields of the accepted prompt lie in the start record, and `homma start
 field <name>` prints one, exit 1 where the prompt did not carry it, so a step
 reads what the prompt said through homma and never through a second reader.
 
-At every prompt, accepted or not, the verb prints each reported line the tree's
-record holds that no earlier prompt printed, once, and marks it printed in the
+The reported lines a prompt prints are each reported line the tree's record
+holds that no earlier prompt printed; the verb prints each once, at whichever
+prompt first finds it, the first among them, and marks it printed in the
 record, so a session reads that a failed step of `report` was let pass at its
 next prompt, which the host adds to what the session reads where the verb exits
 0, as that page says; the steps having run after the start returned, the start
@@ -3926,7 +3943,10 @@ never tracked, the binding record staying under the clone's common git
 directory, and holds the source of the start, the session's id the latest
 start's payload carried, the digest of the binding record
 it laid, every cause of a refusal at the surface, whether its bind was refused,
-each drift and each miss part 3 named, by its kind, the run count below, per
+each drift and each miss part 3 named, by its kind, a list every start
+replaces with what its own part 3 named, binding or keeping the binding, so the
+list is what the latest start saw and a drift mended and seen again is not
+hidden by an older entry, the run count below, per
 step its id, its
 outcome, whether it was current, cached or reported, whether its reported line
 was printed, the time it began, the seconds it took, the seconds of its check and
@@ -4163,6 +4183,22 @@ own part, which holds the tree's start lock and so the session's calls, is held
 by handing on is `[start] file_seconds` and the one second more the engine's law
 gives a child for its pipes, however many failures are owed.
 
+The three handers can run at once, a start's own part under the tree's start
+lock, the process of the steps under the run locks and a rehearsal under
+neither, and two that read one owed failure at once would hand it twice, or
+lose the other's removal. So every write of the file of ids handed and of the
+file of failures owed is whole under the record's lock, taken with the record's
+wait and held for that write alone, never while the program runs; and handing
+on is done by one hander at a time, under the tree's hand-on lock, the system's
+lock on a file of its own in the tree's git directory, tried once and never
+waited on. A hander that holds it reads what is owed, hands it and its own, and
+takes out what the program took; one that does not get it hands nothing,
+writes its failures to the file of failures owed and says they are owed, so the
+hander that holds the lock, or the next, hands them. So no failure is handed
+twice and no removal is lost, and the longest hold above stays true with two
+handers at once, since neither waits on the hand-on lock and the record's lock
+is held for a write alone.
+
 A kind is handed once until a start sees it pass. The ids handed lie in a file
 beside the start record, kept across starts, and a kind there is not handed
 again; a start that sees a kind pass, a miss no longer reported, a drift no
@@ -4270,7 +4306,14 @@ a terminal, one JSON object, the call the host hands a hook before every call,
 through the one reader of what the host hands a program, and reads it under a
 bound: what arrives within `[start] call_seconds`, one second where the key is
 unset and a value of zero refused, so an input left open and silent holds no
-call past it, an input cut short there being answered as with no input.
+call past it, an input cut short there being answered as with no input. The
+bound rests on the host closing a hook's input once the payload is written,
+which the read of a start's payload rests on too, and which is unobserved here:
+where the host keeps it open, every call waits the bound, every input reads as
+cut short and no repair passes, which holds closed. So a read ended at the bound
+adds to the line that the call was not read whole and no repair could pass,
+and a session whose repair is held reads why. A hook run with its input closed
+after its payload, and one with it left open, would observe it.
 `[start] call_command_field` is the levels at which the call holds its shell
 command, a list of text with no default, as `[start] call_tool_field` is. Where
 the tool at `[start] call_tool_field` is the one `[start] shell_tool` names and
@@ -4300,8 +4343,9 @@ hook, and cannot see what the session's own calls are given, nor whether it ran
 for the session that now works. `homma start rehearse [--plant]` is a check run
 by the session's agent from one of its calls, the one check of a seat that runs
 inside a turn. It judges its tree by the law of the section on the tree's own
-files, so from its working directory, a call being given no project directory
-variable as the sketch named above observed, or from `--dir`. In order:
+files, so, a call being given no project directory variable as the sketch named
+above observed, from `--dir` where given, else from its working directory. In
+order:
 
 1. The session. It reads, from its own environment, the variable `[start]
    session_variable` names, and compares it with the session's id the start
@@ -4372,7 +4416,8 @@ clone. Homma's own part writes the binding record and the file of the clone's
 run lock under the clone's common git directory; the start record, the file of
 the misses handed on, the generation record, the files of the tree's run lock,
 queue lock and start lock, the files of the steps' output, the record of checks
-passed, the file of failures owed and the rehearsal's file in the git
+passed, the file of failures owed, the file of the hand-on lock and the
+rehearsal's file in the git
 directory of the
 tree it runs in; the places the
 surface writes; the agent files; and `[session] role` in the clone's own file
@@ -4540,7 +4585,8 @@ variables, that script is floor and carries nothing of a seat.
   and a second prompt carrying the role's field binds nothing and is let
   through with nothing printed.
 - A prompt that binds an unbound session writes and checks the surface, refuses
-  the prompt on a stopping miss, and starts the seat's steps; one accepted for
+  the prompt on a stopping miss and on a drift that stops, and starts the
+  seat's steps; one accepted for
   a bound session starts the steps marked `prompt`.
 - Asking: under a pseudo-terminal with `ask_seconds` set, a start with no role
   lists every role row's id before it reads, and binds the answer, written
@@ -4567,8 +4613,8 @@ variables, that script is floor and carries nothing of a seat.
   start that binds, one that keeps the binding and one with no binding, before
   any step runs; a start's agent files equal `homma agents render`'s byte for
   byte; a refusal at the ask leaving every file as it was; a write exiting 1
-  leaving no agent file written and no directory made; a stopping miss leaving
-  the agent files written; no path under a member's directory written; no
+  leaving no agent file written and no directory made; a stopping miss, and a
+  drift that stops, leaving the agent files written; no path under a member's directory written; no
   registration of the project's place, no wrapper and nothing of the shared
   file written or read by a start, a fixture whose shared file holds one of
   homma's registrations leaving that file byte for byte as it was.
@@ -4593,8 +4639,9 @@ variables, that script is floor and carries nothing of a seat.
   from the main tree's directory with the variable naming the worktree's root
   judge and write the worktree, the innermost tree; with the variable unset,
   each judges the innermost tree of its working directory, the worktree from
-  inside it; with `--dir` naming one tree, each judges that tree whatever the
-  variable and the working directory name.
+  inside it; with the variable unset and `--dir` naming one tree, each judges
+  that tree whatever the working directory; with the variable set and `--dir`
+  naming another tree, each judges the variable's.
 - Asked of git: a path git does not ignore, untracked and tracked, each refuses
   the start before anything is written, with its line, the record saying so,
   `wait` exiting 2 and `held` exiting 2 naming the first cause; the same path
@@ -4741,8 +4788,9 @@ variables, that script is floor and carries nothing of a seat.
 - One repair a line: for each state `held` holds in, the line names exactly one
   command of the two forms, its `--dir` the workspace directory in the judged
   tree, or says that no repair passes as this design gives each state; the
-  repair, run from a working directory in another tree of the clone and from
-  outside any tree, starts or waits in the tree `held` judged, a manifest lying
+  repair, run with the project variable unset from a working directory in
+  another tree of the clone and from outside any tree, starts or waits in the
+  tree `held` judged, a manifest lying
   in a subdirectory of its tree among the fixtures; a root holding a space or a
   quote gets the line that no repair passes; the prompt's line names `homma
   start prompt --text`.
@@ -4754,9 +4802,9 @@ variables, that script is floor and carries nothing of a seat.
   nothing; a call with other fields beside its command passes on its command;
   the same with a space, a word, a second command or another directory before
   or after it, a call of another tool with that text, an input that is no JSON
-  object, an input left open past `[start] call_seconds`, and `[start]
-  call_command_field` unset are each answered as with no input; a passed start
-  passes every call.
+  object, an input left open past `[start] call_seconds`, whose line then says
+  the call was not read whole, and `[start] call_command_field` unset are each
+  answered as with no input; a passed start passes every call.
 - A check row: a step with a check and no run passes current where its check
   exits 0, and fails with the check's last lines where it exits otherwise or
   its first item is not found, nothing run after; a step with neither refused
@@ -4772,16 +4820,20 @@ variables, that script is floor and carries nothing of a seat.
   step whose run exits 2 stopping the start; a check row of `report` whose
   check exits 2 reported.
 - A reported line said: the next `homma start prompt` prints each reported line
-  once, the one after prints none, and a start at a compaction prints those no
-  prompt printed.
+  once and nothing else, the one after prints nothing, and a start at a
+  compaction prints those no prompt printed.
 - `changes` and `miss`: between two commits differing only in a step's `miss`,
-  `homma surface changes` lists the step with the old and the new word, and
-  `--check` refuses a message without it.
+  in a step added with `report`, and in a step of `stop` removed, `homma surface
+  changes` lists each with its words, and `--check` refuses a message without
+  it; a step added with `stop` is not listed for its `miss`.
 - A drift is a kind: a drift at the user settings or the local file handed on
   as `drift:` with its row and place, holding nothing; a drift of a `stop` row
-  in the session's environment stopping the start with exit 2 and its line;
-  one of a `report` row printed and handed on; a drift that goes taking its id
-  out of the file of ids handed.
+  in the session's environment stopping the start with exit 2 and its line, and
+  refusing a prompt that binds; one of a `report` row, and one of a row with no
+  miss rule found in the shared project file, printed and handed on; a drift
+  that goes taking its id out of the file of ids handed.
+- The record's list of part 3: a drift found at one start, mended at the next,
+  and planted again from a call is named by the rehearsal.
 - The record of checks passed: over a check row with `inputs` naming a file and
   a directory, a second start makes no check and records it cached; a file
   changed, a file added to the directory, a file under a subdirectory changed,
@@ -4790,7 +4842,8 @@ variables, that script is floor and carries nothing of a seat.
   the row changed in any layer and the engine's revision changed each run the
   check again; a check that failed runs again at the next start; a file whose
   modification time is not older than the record's write runs it again; a step
-  with no `inputs` runs its check at every start.
+  with no `inputs` runs its check at every start; two engines of one revision
+  write the same bytes for one composed step, in a unit test of the form.
 - After a compaction: a start of the compaction's word, listed in `[start]
   sources`, runs part 3 and every row whose `when` names it, a row of `stop`
   failing there holding the calls, and no row whose `when` lacks it.
@@ -4801,9 +4854,14 @@ variables, that script is floor and carries nothing of a seat.
   every later one of that start kept owed with no run of the program, each line
   printed; at the next start with the program taking them, each handed first,
   once, whether or not it still fails; an owed and a fresh failure of one kind
-  handed as one; over twenty owed failures and a program that never ends, a
-  start's own part ends its handing on within `[start] file_seconds` and one
-  second; `[start] file_seconds` sixty where unset and zero refused.
+  handed as one; over twenty owed failures and a program that never ends and
+  records each run it is given, the program run once, which shows the longest
+  hold by a count and not by a clock; `[start] file_seconds` sixty where unset
+  and zero refused.
+- One hander at a time: with the hand-on lock held by a test, a start hands
+  nothing, writes its failures owed and says so; two handers at once over one
+  owed failure hand it once; a removal written by one hander is in the file
+  after the other's write.
 - The session's id: written from the payload's field at `[start]
   session_field` by a start that binds and by one that keeps the binding, the
   later replacing the earlier; a payload lacking it leaving the id as it was
@@ -4827,9 +4885,9 @@ variables, that script is floor and carries nothing of a seat.
   over rows with no `report` row it says so once and plants nothing for it; the
   function that names a planted fault not named, over the lists of faults
   planted and faults named, unit-tested with a fault planted and not named.
-- Untouched, again: the record of checks passed, the file of failures owed and
-  the rehearsal's file join the files the untouched test allows, and nothing
-  else does.
+- Untouched, again: the record of checks passed, the file of failures owed, the
+  file of the hand-on lock and the rehearsal's file join the files the
+  untouched test allows, and nothing else does.
 
 ## A nudge
 
