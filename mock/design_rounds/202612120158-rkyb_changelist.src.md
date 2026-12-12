@@ -270,9 +270,9 @@ Built. Files: `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
 ### CHANGE: the prompt verb FROM writing its steps with no lock TO holding the start lock
 
 - `homma start prompt` reads its input to its end first, then takes the tree's start lock with no
-  bound, before it reads the record, and holds it while it binds, runs part 3 again or releases the steps that
-  waited on a prompt, until it has handed them on by the hand-over a start uses; a prompt that hands
-  nothing on lets it go as it exits. So a prompt made while a start's own part runs reads the record
+  bound, before it reads the record, and holds it while it binds, runs part 3 again or releases the
+  steps that waited on a prompt, until it has handed them on by the hand-over a start uses; a prompt
+  that hands nothing on lets it go as it exits. So a prompt made while a start's own part runs reads the record
   that start leaves, and no moment of a prompt shows its steps owed with the tree's locks free.
 - The lock is taken before the prompt reads the record, so what it binds or releases is decided on
   the record as it stands under the lock; a prompt refused for a field, or one after a prompt was
@@ -604,8 +604,9 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
   seat is not bound and no step runs. The engine reads the flag nowhere else.
   `a_start_that_binds_a_seat_lacking_a_step_marked_every_seat_is_refused_naming_both`
   (`start_every_seat.rs`) starts a seat lacking the marked step, refused with a line naming the seat
-  and the step and nothing run, and the same seat given the step, which binds and runs both. It
-  fails where the check does not hold the seat to the flag.
+  and the step and nothing run, with the exit 1 the refusal at the bind gives, and the same seat
+  given the step, which binds and runs both. It fails where the check does not hold the seat to the
+  flag, and where the refusal exits otherwise.
 
 ## Part 10: `[start] reach_seconds` and the reach
 
@@ -656,8 +657,8 @@ Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-ap
   and serves a bare repository through git's own `http-backend` where it carries one, and the
   fixture's git configuration alone names an ask program that answers. The step that needs the
   repository runs, the clone is there, and the ask program was asked. A clone that turns the ask
-  program off fails it. Where the machine's git has no `http-backend` the test says so and passes
-  by that check.
+  program off fails it. Where the machine's git has no `http-backend` the test fails, in one line
+  naming what is missing, so a machine that cannot run it never shows it passed.
 
 ### ADD: no terminal
 
