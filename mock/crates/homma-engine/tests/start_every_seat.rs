@@ -27,7 +27,8 @@ fn a_start_that_binds_a_seat_lacking_a_step_marked_every_seat_is_refused_naming_
     // the start exits 0 and runs `a`.
     let d = with_steps(support::start::TABLE, &[marks("a", "")], &[marked()]);
     let out = at(d.path(), "startup");
-    assert_ne!(out.status.code(), Some(0), "{}", said(&out));
+    // A bind that does not take the seat is a refusal at the bind, which exits 1.
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
     let printed = text(&out);
     assert!(
         printed
