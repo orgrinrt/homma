@@ -440,7 +440,36 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 
 ## Part 7: `within`
 
-Not yet built. Test: `within`.
+Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/rows.rs`,
+`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
+`mock/crates/homma-engine/src/cmd/seat/record.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/src/cmd/start/repos.rs`, `mock/crates/homma-engine/tests/start_within.rs`,
+`mock/crates/homma-org/tests/seats/start_kinds.rs`, `mock/crates/homma-org/tests/seats/start_check.rs`
+
+### ADD: the field `within` of a step, and the clone it runs from
+
+- `start_step` gains `within`, one `repository`, optional, read into `StepRow` and carried by the plan
+  into the binding record, where the engine reads it with a default. `StepRow::clones` and
+  `RecordedStep::clones` are the repositories a step needs cloned before it runs, those its
+  `repositories` names and its `within` once: the plan's prompt wait, the check that a seat reads or
+  pushes to what a step needs, the clones made before a step and the repositories no step names all
+  read it, so the clone of a `within` counts as one the step names.
+- A step with a `within` runs its check and its run from that repository's clone, found as the
+  design says: a bare name on the path, an absolute path as it is, any other from that directory.
+  `Needs::directory` gives the clone's place from the binding record's row; `programs::make` is
+  handed it as the directory to run from. A step whose clone cannot be had is named and not run,
+  as a step whose `repositories` cannot be had is.
+- A `within` naming a row no repository answers is refused by the registry's own check, naming the
+  step and the field. A `within` the seat neither reads nor pushes to is refused by the check, a
+  step that names the repository in both fields once.
+- `a_step_within_a_repository_runs_and_checks_from_its_clone_which_is_cloned_first`,
+  `a_relative_path_of_a_step_within_a_repository_is_found_from_its_clone` and
+  `a_step_whose_within_cannot_be_cloned_is_not_run` (`start_within.rs`): the first two fail where a
+  step runs from the root, the third where it runs with no clone. In `homma-org`:
+  `a_step_within_a_repository_the_seat_neither_reads_nor_pushes_to_is_refused` (`start_check.rs`),
+  which fails where the check reads `repositories` alone, and
+  `a_step_s_within_is_read_as_the_repository_it_runs_from` (`start_kinds.rs`); the field list there
+  gains `within` and the count of a step's fields becomes eight.
 
 ## Part 8: `limit`
 

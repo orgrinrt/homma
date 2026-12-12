@@ -30,6 +30,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
         ("start_step", "repositories", "repository[]", false),
         ("start_step", "prompt", "boolean", false),
         ("start_step", "check", "string[]", false),
+        ("start_step", "within", "repository", false),
         ("start_step", "description", "string", true),
         ("repository", "remote", "string", true),
         ("repository", "directory", "string", false),
@@ -49,7 +50,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     // The control: the declaration names no field the design does not give a step.
     let kinds = seats::kinds().unwrap();
     let step = kinds.get("start_step").unwrap();
-    assert_eq!(step.fields.len(), 7, "{:?}", step.fields);
+    assert_eq!(step.fields.len(), 8, "{:?}", step.fields);
     assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
 }
 
@@ -163,6 +164,31 @@ fn a_step_s_check_is_read_as_a_program_and_an_empty_one_is_refused() {
     assert_eq!(refused.len(), 1, "{refused:?}");
     assert!(
         refused[0].contains("tool") && refused[0].contains("check"),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn a_step_s_within_is_read_as_the_repository_it_runs_from() {
+    // Mutation: a step row read without its `within` holds none, and a `within` naming a row no
+    // repository answers is not refused by the registry.
+    let text = format!(
+        "{ROWS}\n[[start_step]]\nid = \"build\"\ndescription = \"d\"\nrun = [\"make\"]\nwithin = \
+         \"tools\"\n"
+    );
+    let rows = loaded(&text).unwrap();
+    assert_eq!(rows.steps()["build"].within.as_deref(), Some("tools"));
+    assert_eq!(rows.steps()["fetch"].within, None);
+    let nowhere = format!(
+        "{ROWS}\n[[start_step]]\nid = \"build\"\ndescription = \"d\"\nrun = [\"make\"]\nwithin = \
+         \"nowhere\"\n"
+    );
+    let refused = loaded(&nowhere).unwrap_err();
+    // A refusal names the step and the field, never a value written.
+    assert!(
+        refused
+            .iter()
+            .any(|l| l.contains("`build`") && l.contains("`within`")),
         "{refused:?}"
     );
 }

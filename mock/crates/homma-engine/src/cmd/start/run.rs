@@ -59,10 +59,7 @@ impl Seat {
             let c = b.composed;
             (c.plan, c.reads, c.pushes, c.repository_rows, asks)
         });
-        let named = plan
-            .iter()
-            .flat_map(|s| s.repositories.iter().cloned())
-            .collect();
+        let named = plan.iter().flat_map(|s| s.clones()).collect();
         Ok(Self {
             needs: Needs::of(cfg, manifest, &reads, &pushes, &rows),
             plan,
@@ -236,9 +233,9 @@ fn run_one(
     // step's file; each one that cannot be had is one line for the repository, and the step is not
     // run.
     let lacking: Vec<(String, String)> = step
-        .repositories
-        .iter()
-        .filter_map(|r| needs.have(r, &mut file).err().map(|line| (r.clone(), line)))
+        .clones()
+        .into_iter()
+        .filter_map(|r| needs.have(&r, &mut file).err().map(|line| (r, line)))
         .collect();
     if !lacking.is_empty() {
         let ids: Vec<&str> = lacking.iter().map(|(r, _)| r.as_str()).collect();
@@ -260,7 +257,13 @@ fn run_one(
             });
         });
     }
-    let done = programs::make(root, marked, step, &file)?;
+    // A step with a `within` runs from that repository's clone, which was had above.
+    let from = step
+        .within
+        .as_deref()
+        .and_then(|within| needs.directory(within))
+        .unwrap_or_else(|| root.clone());
+    let done = programs::make(&from, marked, step, &file)?;
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),

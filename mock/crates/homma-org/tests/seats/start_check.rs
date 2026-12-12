@@ -171,6 +171,33 @@ fn a_step_repository_the_seat_neither_reads_nor_pushes_to_is_refused() {
 }
 
 #[test]
+fn a_step_within_a_repository_the_seat_neither_reads_nor_pushes_to_is_refused() {
+    // Mutation: a check that reads `repositories` alone passes the seat with no `reads`, and a
+    // `within` that is read and not checked leaves the refusal out.
+    let rows = |class_fields: &str| {
+        [
+            repo("notes", "git@example.invalid:glade/notes.git", ""),
+            step("build", "within = \"notes\""),
+            class("c", &format!("steps = [\"build\"]\n{class_fields}")),
+            seat("s", &["c"]),
+        ]
+        .concat()
+    };
+    one_line(&rows(""), None, &["`s`", "`build`", "`notes`"]);
+    assert!(checked(&rows("reads = [\"notes\"]"), None).is_ok());
+    assert!(checked(&rows("pushes = [\"notes\"]"), None).is_ok());
+    // A step that names the repository twice, in `repositories` and in `within`, is refused once.
+    let twice = [
+        repo("notes", "git@example.invalid:glade/notes.git", ""),
+        step("build", "within = \"notes\"\nrepositories = [\"notes\"]"),
+        class("c", "steps = [\"build\"]"),
+        seat("s", &["c"]),
+    ]
+    .concat();
+    one_line(&twice, None, &["`s`", "`build`", "`notes`"]);
+}
+
+#[test]
 fn a_step_repository_another_class_of_the_seat_reads_passes() {
     let rows = [
         repo("notes", "git@example.invalid:glade/notes.git", ""),

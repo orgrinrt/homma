@@ -116,6 +116,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     repositories: list(&row, "repositories").unwrap_or_default(),
                     prompt: flag(&row, "prompt"),
                     check,
+                    within: text(&row, "within"),
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });

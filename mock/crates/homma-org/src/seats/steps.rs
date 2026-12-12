@@ -46,6 +46,8 @@ pub struct PlannedStep {
     /// The program that shows whether what it puts in place is there and current; none for a step
     /// that runs at every start that selects it.
     pub check:           Vec<String>,
+    /// The repository whose clone it runs from, which is cloned before it runs.
+    pub within:          Option<String>,
     /// It lies in the second part of the plan: it is marked, it clones in a seat whose
     /// classes give a prompt field, or it comes after one that waits.
     pub waits_on_prompt: bool,
@@ -210,7 +212,7 @@ pub(crate) fn seat_refusals(rows: &Rows, who: &str, held: &[&ClassRow]) -> Vec<R
             )));
         }
         for repo in step
-            .repositories
+            .clones()
             .iter()
             .filter(|r| !needed.contains(r.as_str()))
         {
@@ -239,7 +241,7 @@ pub(crate) fn plan(
         .collect();
     let mut waits: BTreeSet<&str> = steps
         .iter()
-        .filter(|(_, s)| s.prompt || (prompt_fields && !s.repositories.is_empty()))
+        .filter(|(_, s)| s.prompt || (prompt_fields && !s.clones().is_empty()))
         .map(|(id, _)| *id)
         .collect();
     loop {
@@ -281,6 +283,7 @@ pub(crate) fn plan(
                 repositories:    step.repositories.clone(),
                 prompt:          step.prompt,
                 check:           step.check.clone(),
+                within:          step.within.clone(),
                 waits_on_prompt: second,
                 given_by:        given[id].clone(),
             });

@@ -88,6 +88,12 @@ impl Needs {
         }
     }
 
+    /// Where the clone of the repository `id` lies, none where the binding record holds no row of
+    /// that id.
+    pub(crate) fn directory(&self, id: &str) -> Option<PathBuf> {
+        self.rows.get(id).map(|row| self.root.join(&row.directory))
+    }
+
     /// The ids the seat needs, a pushed one once.
     fn needed(&self) -> BTreeSet<&str> {
         self.reads

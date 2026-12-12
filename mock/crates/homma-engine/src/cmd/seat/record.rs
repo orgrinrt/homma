@@ -158,9 +158,27 @@ pub(crate) struct RecordedStep {
     /// with no check, and for a record written before the field.
     #[serde(default)]
     pub(crate) check:           Vec<String>,
+    /// The repository whose clone it runs from, none for a step that runs from the root, and for a
+    /// record written before the field.
+    #[serde(default)]
+    pub(crate) within:          Option<String>,
     /// It lies in the second part of the plan.
     pub(crate) waits_on_prompt: bool,
     given_by:                   Vec<String>,
+}
+
+impl RecordedStep {
+    /// The repositories the step needs cloned before it runs: those it names and the one it runs
+    /// within, each once.
+    pub(crate) fn clones(&self) -> Vec<String> {
+        let mut all = self.repositories.clone();
+        if let Some(within) = &self.within {
+            if !all.contains(within) {
+                all.push(within.clone());
+            }
+        }
+        all
+    }
 }
 
 /// A composed surface value as the record holds it.
