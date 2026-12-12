@@ -276,33 +276,65 @@ pub(crate) enum State {
 
 /// The tree a verb of a start judges, the clone's own or a linked worktree of it, and where its
 /// records lie in its own git directory.
-pub(crate) struct Judged(git::work_tree::WorkTree);
+pub(crate) struct Judged {
+    /// The tree git resolved.
+    tree:      git::work_tree::WorkTree,
+    /// The workspace directory as it lies in the tree: the tree's root joined with the path from the
+    /// clone's own tree root to the directory its manifest lies in, none where that path is not known.
+    workspace: Option<PathBuf>,
+}
 
 impl Judged {
     /// The root of the tree, which a start writes the places and the agent files of.
     pub(crate) fn root(&self) -> &Path {
-        self.0.root()
+        self.tree.root()
+    }
+
+    /// The workspace directory as it lies in this tree, which a repair `held` names is run over.
+    pub(crate) fn workspace(&self) -> Option<&Path> {
+        self.workspace.as_deref()
     }
 
     /// The tree's own git directory, where its records and its locks lie.
     pub(crate) fn git_dir(&self) -> &Path {
-        self.0.git_dir()
+        self.tree.git_dir()
     }
 
     /// The clone's common git directory, where the binding record and the clone's run lock lie.
     pub(crate) fn common_dir(&self) -> &Path {
-        self.0.common_dir()
+        self.tree.common_dir()
     }
 
     /// Where the tree's start record lies.
     pub(crate) fn record(&self) -> PathBuf {
-        record_in(self.0.git_dir())
+        record_in(self.tree.git_dir())
     }
 
     /// Where the ids of the misses handed on lie for the tree.
     pub(crate) fn filed(&self) -> PathBuf {
-        self.0.git_dir().join(FILED)
+        self.tree.git_dir().join(FILED)
     }
+}
+
+/// The directory the manifest of the clone lies in, as it lies in `tree`: `tree`'s root joined with
+/// the path from the clone's own tree `own` to `clone`, nothing joined where the manifest lies at the
+/// root. None where `clone` does not lie under `own`'s root, which only a link through the clone's
+/// own directory can bring about.
+fn workspace_in(
+    tree: &git::work_tree::WorkTree,
+    own: &git::work_tree::WorkTree,
+    clone: &Path,
+) -> Option<PathBuf> {
+    let resolve = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let rel = resolve(clone)
+        .strip_prefix(resolve(own.root()))
+        .ok()?
+        .to_path_buf();
+    Some(if rel.as_os_str().is_empty() {
+        tree.root().to_path_buf()
+    } else {
+        tree.root().join(rel)
+    })
 }
 
 /// The tree a verb of a start judges: the innermost one git resolves from the directory the variable
@@ -383,7 +415,10 @@ pub(crate) fn judged(cfg: &Config, dir: Option<&Path>) -> Result<Option<Judged>>
     let tree = git::work_tree::locate(&from)
         .with_context(|| format!("git cannot say which tree {} lies in", from.display()))?;
     if let Some(tree) = tree.as_ref().filter(|t| t.common_dir() == own.common_dir()) {
-        return Ok(Some(Judged(tree.clone())));
+        return Ok(Some(Judged {
+            workspace: workspace_in(tree, &own, clone),
+            tree:      tree.clone(),
+        }));
     }
     // Not the clone's by what git says from the directory: a tree of another repository or no work
     // tree, unless the directory lies in a worktree the clone keeps and git resolved no tree inside

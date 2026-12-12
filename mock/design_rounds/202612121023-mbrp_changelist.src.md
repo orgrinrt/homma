@@ -141,15 +141,54 @@ judge a tree (`held.rs`, `wait.rs`, `show.rs`, `field.rs`, `run.rs`, `prompt.rs`
 
 ## Part 3: one repair a line
 
-Not built. Files: `mock/crates/homma-engine/src/cmd/start/held.rs` and the verbs that print a held line.
+Built. Files: `mock/crates/homma-engine/src/cmd/start/held.rs`, `mock/crates/homma-engine/src/cmd/start/wait.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/tests/start_repair_line.rs`,
+`mock/crates/homma-engine/tests/start_held.rs`, `mock/crates/homma-engine/tests/start_held_lines.rs`,
+`mock/crates/homma-engine/tests/start_ended.rs`
 
-- Every line of `held` names one repair with every argument filled, or says no repair passes.
+- `Judged` holds the workspace directory as it lies in the judged tree: the tree's root joined with
+  the path from the clone's own tree root to the directory its manifest lies in, nothing joined
+  where the manifest lies at the root. `<root>` is computed there, in this part.
+- `held::Root` is that directory written only where each character is an ASCII letter, a digit, or
+  one of `/`, `.`, `_`, `-` and `+`; `held::Act` is the two commands, `homma start` and `homma start
+  wait`; `Root::command` makes the one repair of an act with `--dir` filled, none where the root is not
+  written. Every line of `held` is made by `held_line` from what holds the calls and an end that is
+  one repair in backticks, or the words that no repair passes. `wait` makes its lines through the
+  same functions.
+- A start that was never run, a start refused at the config, the payload, the bind or the surface, a
+  step that failed or was not run, a stopped start, a start record that does not read and a process
+  of the steps that ended before them end on `homma start --dir <root>`; a step that runs, steps
+  that wait on another tree's, steps that run and a start's own part end on `homma start wait --dir
+  <root>`.
+- A clone bound again, a start record naming no binding and a binding record that does not read name
+  `homma start --dir <root>` as the act and say that no repair passes; steps waiting on a prompt name
+  `homma start prompt --text` and say that no repair passes; a project variable naming no directory
+  and git unable to say the tree say what holds the calls and that no repair passes; a root outside
+  the set names the act in the tree, with no `--dir`, and says that no repair passes.
+- The sentence of the locked text that a tree whose root holds a character outside the set "names
+  the repair and says it cannot be passed" is built as the line that names the act with no `--dir`
+  and says that no repair passes, since the repair's text cannot carry the root; the test bullet
+  of the locked text says the line is that no repair passes.
+- The line of a binding record that does not read, and the line of a start record that does not read,
+  are states the locked text does not list among those with a repair; the first is built as a state
+  where no repair passes, as for a clone bound again, the second as one whose repair is a start.
+- The sentence on a start refused at part 3 names `homma start --dir <root>` as its one repair, run
+  after the row, path or template is mended; the line no longer names `homma start show`.
 - Tests changed with it: `start_held.rs`, whose lines at 55, 68 and 176 keep their words and whose
-  other line assertions move to the new lines; `start_held_lines.rs`; `start_ended.rs:61`, which
-  asserts that the line holds `homma start` in backticks and moves to the repair's form.
+  other line assertions move to the new lines (the two of the binding record's lines hold `homma start
+  --dir` and that no repair passes, and the line at 55 also ends on the wait's repair);
+  `start_held_lines.rs`, whose three lines end on the wait's repair; `start_ended.rs:61`, which
+  asserted that the line holds `homma start` in backticks and asserts the repair's form.
 - Tests that stay: `start_part3.rs:219`, `start_run.rs:226` and `:260`, `start_two_at_once.rs:88`, and
-  `start_git_fails.rs:368`, the line of a project variable naming no directory.
-- New tests: one repair a line; no repair passes.
+  `start_git_fails.rs:368`, the line of a project variable naming no directory, whose words the new
+  line keeps.
+- New tests, in `start_repair_line.rs`: `each_state_held_holds_in_ends_its_line_on_one_repair_naming_the_judged_trees_workspace`,
+  `the_repair_starts_and_waits_in_the_tree_held_judged_from_another_tree_and_from_outside_any`,
+  `a_root_holding_a_space_or_a_quote_gets_the_line_that_no_repair_passes` and
+  `no_repair_passes_where_it_would_loop_wait_on_a_person_or_have_no_tree_to_name`.
+- Seam for part 4: the line and the repair a line names are made together in `held_line` and
+  `Root::command`; part 4 has `held` keep the repair it made beside the line and compare the call
+  with it.
 
 ## Part 4: the pass
 
