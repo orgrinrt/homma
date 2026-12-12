@@ -119,7 +119,12 @@ Built. Files: `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine
   ended run is given on it. The line's wording and its tests are part 5's; it is built here since
   liveness is read from the locks here.
 - `wait` blocks while the start lock is held or steps are owed and a lock says a process has them,
-  so it returns only after the last step of every start that handed steps on.
+  so it returns only after the last step of every start that handed steps on. It blocks too while
+  the tree's run lock or queue lock is held with no step owed, and `held` then holds with the line
+  that the steps run: the process of the steps still has the repositories no step names to clone
+  and the closing lines to write, which the running mark covered before. The design names no
+  reading of that moment; this is the least that keeps `wait`'s closing lines and the clones it
+  reports written before it returns.
 - `a_record_is_read_back_as_written_and_a_text_of_another_form_is_not_a_record` (`record_tests.rs`)
   gains the earlier form read and a running mark of another type refused.
 - The tests of `start_record.rs` and `start_run.rs` that asserted the mark set or cleared now assert
