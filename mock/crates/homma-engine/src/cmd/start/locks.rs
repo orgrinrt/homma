@@ -163,36 +163,90 @@ impl Locks {
 }
 
 /// What the file of the clone's run lock names: the git directory of the tree whose process of the
-/// steps holds the lock. The group of the step that runs joins it in the part that ends a run's
-/// group.
+/// steps holds the lock, and, while a step runs, the group its program leads.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Holder {
     /// The git directory of the holder's tree.
-    pub(crate) tree: PathBuf,
+    pub(crate) tree:  PathBuf,
+    /// The group of the step that runs, none between steps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) group: Option<Group>,
+}
+
+/// The process group of a step that runs, as the file of the clone's run lock names it: the step,
+/// the group's number, the start time of its leader and the boot, so a later reader can tell the
+/// leader from a process that took its number after it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Group {
+    /// The id of the step whose program leads the group.
+    pub(crate) step:    String,
+    /// The group's number, which is its leader's process number.
+    pub(crate) number:  i32,
+    /// The start time of the leader as the system reports it, none where it reports none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) started: Option<u64>,
+    /// The system's boot id, none where it reports none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) boot:    Option<String>,
+}
+
+/// What a reader finds in the file of the clone's run lock.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Named {
+    /// No file, or one made and not yet written: it names nothing.
+    Nothing,
+    /// A file that does not read, half written by a writer the reader did not wait for or torn by a
+    /// writer ended in the middle: it names no tree and no group.
+    Unread,
+    /// What the file names.
+    Holder(Holder),
 }
 
 impl Holder {
-    /// What the file at `path` names, none where it is not there or does not read: a file half
-    /// written by a writer the reader did not wait for, or torn by a writer ended in the middle,
-    /// names no tree.
+    /// What the file at `path` names, none where it names nothing or does not read.
     pub(crate) fn read(path: &Path) -> Option<Self> {
-        let text = std::fs::read_to_string(path).ok()?;
-        toml::from_str(&text).ok()
+        match Self::named(path) {
+            Named::Holder(holder) => Some(holder),
+            Named::Nothing | Named::Unread => None,
+        }
+    }
+
+    /// What the file at `path` holds. A group numbered 1 or below is none a step's program leads,
+    /// since every such program is a child the engine started, so a file naming one does not read.
+    pub(crate) fn named(path: &Path) -> Named {
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Named::Nothing,
+            Err(_) => return Named::Unread,
+        };
+        if text.is_empty() {
+            return Named::Nothing;
+        }
+        match toml::from_str::<Self>(&text) {
+            Ok(holder) if holder.group.as_ref().is_none_or(|g| g.number > 1) => {
+                Named::Holder(holder)
+            },
+            _ => Named::Unread,
+        }
     }
 
     /// This written whole into `file`, the open file the clone's run lock is on, in place: the lock
-    /// is on that file, so it cannot be renamed into place.
+    /// is on that file, so it cannot be renamed into place. The text is written over the start of
+    /// the file and the file then cut to its length, so a writer ended in the middle leaves a file
+    /// that does not read or the one before, never an empty one.
     ///
     /// # Errors
     /// The file cannot be written.
     pub(crate) fn write(&self, file: &File) -> Result<()> {
         use std::io::{Seek, Write};
         let text = toml::to_string(self).context("the file of the clone's run lock")?;
+        let len = u64::try_from(text.len()).context("the length of the clone's run lock's file")?;
         let mut file = file;
-        file.set_len(0)
-            .and_then(|()| file.rewind())
+        file.rewind()
             .and_then(|()| file.write_all(text.as_bytes()))
+            .and_then(|()| file.set_len(len))
             .and_then(|()| file.flush())
             .context("writing the file of the clone's run lock")
     }

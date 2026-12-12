@@ -280,11 +280,102 @@ Built. Files: `mock/crates/homma-engine/src/cmd/start/inside.rs`,
 
 ## Part 5: a run whose process ended
 
-Not yet built. `held`'s and `wait`'s line for it; the next start that binds running the plan again,
-a start of another source saying the run ended; the step's group, its leader's start time and the
-boot in the clone's run lock's file, and the next process of any tree ending that group. Tests:
-ended after each step; ended while a step's program runs on; exit 2; the group half of the file of
-the clone's run lock.
+Built. Files: `mock/crates/homma-engine/src/cmd/util/bounded.rs`,
+`mock/crates/homma-engine/src/cmd/util/bounded/group.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/ended.rs`, `mock/crates/homma-engine/src/cmd/start/locks.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/tests/support/mod.rs`, `mock/crates/homma-engine/tests/support/ended.rs`,
+`mock/crates/homma-engine/tests/start_ended.rs`, `mock/crates/homma-engine/tests/start_ended_group.rs`,
+`mock/crates/homma-engine/tests/start_clone_run_group.rs`.
+
+### ADD: the group of the step that runs, in the clone's run lock's file
+
+- `bounded::group` holds what the system says of a group the law runs a child in: the start time of
+  a process, field 22 of `/proc/<pid>/stat`, and the boot id, `/proc/sys/kernel/random/boot_id`, each
+  on Linux and none elsewhere, and the one kill the law sends to a group, which `bounded` now sends
+  through it too. A process that ended and is not yet reaped still holds its number and its start
+  time, so it is read as its group's leader.
+- `bounded::run_into` gives the number of the child's group to a `began` it is handed, once the
+  child runs and before it is waited on.
+- `locks::Holder` gains `group`, a `Group` of the step's id, the group's number, its leader's start
+  time and the boot, the last two none where the system reports none. The step's id is in it since
+  the line of a group left names the step, and the record of the tree it ran in may have been begun
+  afresh since.
+- The process of the steps writes the file with the group as each program of a step begins, through
+  `ended::Marked`, and again with no group as it ends, whole or failed, so the file names a group
+  only while a step runs or after a process of the steps was ended while one ran.
+- `Holder::write` writes the text over the start of the file and then cuts the file to its length,
+  where it cut the file first: a writer ended in the middle leaves a file that does not read or the
+  one before, never an empty one. `Holder::named` tells three readings: no file, or an empty one,
+  which only a writer that made the file and ended before its first write leaves, names nothing; a
+  file that does not read, or names a group numbered 1 or below, which no program of a step leads,
+  is `Unread`; and what a file names.
+- `while_a_step_runs_the_file_names_its_group_and_once_it_ends_none` and
+  `a_file_cut_short_names_no_group_and_the_process_says_so` (`start_clone_run_group.rs`, on Linux):
+  the group's number, start time and boot as the step and the system give them, no group after a
+  step that failed, and the line of a file cut short in the record. Fail where the file is written
+  with the tree alone, where a group is not cleared as a step ends, and where a process of the steps
+  does not read the file.
+
+### ADD: the group a run that ended left, ended or left by the next process of any tree
+
+- `ended::taken_over`: the process of the steps of any tree, once it holds the clone's run lock and
+  before it writes the file or runs a step, reads it. Where it names a group, it is ended by the kill
+  sent to the group only where the system's boot id, where it reports one, is the one the file holds,
+  the file holds a start time, and the process of the group's number has that start time. Anywhere
+  else it is left: recorded under another boot, recorded where the system reports no start time, no
+  process of its number, or a process of its number with another start time. Either way one line
+  naming the tree and the step the file names, and the group, is added to `ended_runs` of the record
+  of the tree whose process read the file, which `homma start show` prints with the record. A file
+  that does not read adds its line too.
+- `the_first_process_after_a_start_that_binds_ends_the_group_its_run_left`,
+  `a_process_of_another_tree_ends_the_group_and_says_so_in_its_own_record`,
+  `a_group_whose_leader_is_gone_is_left_running_and_said`,
+  `a_group_whose_leader_s_start_time_differs_is_left_running_and_said` and
+  `a_group_recorded_under_another_boot_is_left_running_and_said` (`start_ended_group.rs`, on Linux).
+  The test process makes itself the reaper of what its runs leave, so the process of the steps and a
+  program it ran are its children: it kills the process of the steps alone, and sees the program
+  ended by the kill, or, for a group left, the group still answering. The leader that is gone ended
+  of itself and was reaped by the test, its group kept by a program it started; the start time and
+  the boot are changed in the file. Fail where the process of the steps does not read the file, and
+  where it ends a group by its number with the boot, the start time or the leader not compared.
+  Every group a test signals is one its fixture's step named, and a group leaves the test's guard
+  as its leader is reaped.
+
+### ADD: a start that keeps the binding over a run that ended
+
+- `held`'s and `wait`'s line for steps owed with the tree's three locks free is part 2's, and holds
+  as built: `held` holds naming the step the run was at and `homma start`, and `wait` prints it and
+  exits 2 at once.
+- A start that keeps the binding, holding the start lock, finds no process of the tree's steps where
+  the queue lock and the run lock are free. Steps the record owes then were left by a run that ended:
+  each is marked `left` in the record, and the start's one line says that the run ended before them
+  at the step it was at and that `homma start` runs them again, before the line its steps run with
+  where it hands any on. The process of the steps takes no step marked `left` (`Record::takes`,
+  `Record::next_to_run`), so a later start's steps run and the left ones stay owed, and `held` and
+  `wait` read them as a run that ended once its process is gone. A start that binds begins the
+  record afresh and so runs the plan again; a step a later start selects is written pending again
+  and is no longer left.
+- A stop by a step's exit 2 was kept across a start that keeps the binding and cleared by a start
+  that binds in part 2; this part tests it.
+- `a_run_ended_after_each_step_holds_waits_at_once_and_runs_again_at_a_start_that_binds` and
+  `a_stop_stays_across_a_start_that_keeps_the_binding_and_one_that_binds_runs_the_plan_again`
+  (`start_ended.rs`, on Linux). Fail where a start that keeps the binding leaves the owed steps to its
+  process, which runs the steps after the one the run ended at, and where a start that binds keeps
+  the stop.
+
+### Not built in this part
+
+- A step whose check finds its thing there makes no run at the start that binds after an ended run:
+  the check is part 6, so each step runs again, as the test says.
+- What a prompt that releases steps does over steps a run that ended left: the design says it of a
+  start of another source and of a start that binds. A prompt that re-runs part 3 for a start refused
+  at the surface writes its steps as that start would, and so marks them; one that releases the
+  second part hands on its steps as before, and a process of the steps then runs the pending steps
+  the ended run left, never the one that ran.
+- Seams moved: `execute` in `run.rs` takes the `Marked` file and the step's id beside the root, so
+  part 6's check runs through it as before and is named in the file the same way; `bounded::run_into`
+  gains `began` after its limit, the place part 8 gives a step's `limit`, which is unchanged.
 
 ## Part 6: `check`
 

@@ -16,6 +16,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub(crate) mod group;
 #[cfg(test)]
 mod tests;
 
@@ -96,17 +97,19 @@ pub(crate) fn end(child: &mut Child) {
 
 /// Signal the group the child leads, where the platform has groups.
 fn end_group(child: &Child) {
-    #[cfg(unix)]
-    {
-        // The group's id is the child's pid, since it was spawned to lead one. A group already gone
-        // has nothing left to end, so the signal's failure says nothing.
-        if let Some(pid) = pid(child) {
-            let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
-        }
+    // The group's id is the child's pid, since it was spawned to lead one.
+    if let Ok(number) = i32::try_from(child.id()) {
+        group::end(number);
     }
 }
 
-#[cfg(unix)]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    target_os = "freebsd",
+    target_os = "netbsd"
+))]
 fn pid(child: &Child) -> Option<rustix::process::Pid> {
     i32::try_from(child.id())
         .ok()
@@ -175,7 +178,8 @@ pub(crate) fn run(mut child: Child, input: &str, limit: Duration) -> Result<Ran,
 /// and each piece written to `sink` as it comes, so the file holds what the child wrote while it
 /// runs, in the order it wrote it. It is waited on by the law of [`run`]: at most `limit` where
 /// one is given and with no bound where none is, then [`GRACE`] for the pipe, past which its group
-/// is ended. Its input is nothing. What it wrote comes back as the run's output.
+/// is ended. Its input is nothing. What it wrote comes back as the run's output. `began` is given
+/// the number of the child's group once it runs, before it is waited on.
 ///
 /// # Errors
 /// The command did not start, the child ran past `limit`, or waiting on it failed; the last two
@@ -184,6 +188,7 @@ pub(crate) fn run_into(
     mut command: Command,
     sink: std::fs::File,
     limit: Option<Duration>,
+    began: impl FnOnce(u32),
 ) -> Result<Result<Ran, Stopped>, std::io::Error> {
     let (reader, writer) = std::io::pipe()?;
     command
@@ -195,6 +200,7 @@ pub(crate) fn run_into(
     // pipe ends when the child and what it left holding it have.
     drop(command);
     let mut child = spawned?;
+    began(child.id());
     let out = drain(Some(reader), Some(sink));
     Ok(settle(&mut child, &[&out], limit).map(|status| {
         Ran {

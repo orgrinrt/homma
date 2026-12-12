@@ -22,6 +22,7 @@ use crate::cmd::seat::RecordedStep;
 use crate::cmd::{Outcome, org, seat, surface};
 
 mod ask;
+mod ended;
 mod field;
 mod hand;
 mod held;
@@ -333,14 +334,23 @@ fn steps(
 ) -> Result<Outcome> {
     let path = &owed.tree.record();
     let bound = seat::bound_record(&cfg.workspace.path)?;
-    let hands = Record::update(path, |rec| {
+    let locks = locks::Locks::of(owed.tree);
+    // Holding the start lock, a start that keeps the binding finds no process of the tree's steps
+    // where the queue lock and the run lock are free: steps the record owes then were left by a run
+    // whose process ended, and stay owed until a start binds.
+    let none_runs = !owed.binds && {
+        let probe = locks.probe()?;
+        !(probe.queue || probe.run)
+    };
+    let (hands, ended) = Record::update(path, |rec| {
+        let ended = none_runs.then(|| rec.left_by_an_ended_run()).flatten();
         if let Some(fields) = owed.prompt.clone() {
             rec.accepted = true;
             rec.fields = fields;
         }
         // A session with no binding has no step.
         let Some(bound) = &bound else {
-            return false;
+            return (false, ended);
         };
         let seat = &bound.composed;
         rec.reads.clone_from(&seat.reads);
@@ -361,15 +371,24 @@ fn steps(
         // The process of the steps is also owed where the seat needs repositories to be had: what
         // no step names is cloned after the steps, and in a seat that asks a prompt for a field
         // only once a prompt is accepted.
-        pending || (!seat.reads.is_empty() && (seat.prompt_fields.is_empty() || rec.accepted))
+        let hands =
+            pending || (!seat.reads.is_empty() && (seat.prompt_fields.is_empty() || rec.accepted));
+        (hands, ended)
     })?;
+    // One line: that the run before ended, where it did, and how this start's steps run.
+    let ended = ended.map(|at| ended::line(&at));
     if hands {
-        let locks = locks::Locks::of(owed.tree);
         hand::on(manifest, &locks)?;
         // Handed on: a process holds the queue lock, or one waits there and reads the record once it
         // runs, so the start lock may go.
         *held = None;
-        println!("{}", hand::line(owed.tree, &locks, owed.before.as_ref()));
+        let line = hand::line(owed.tree, &locks, owed.before.as_ref());
+        match ended {
+            Some(ended) => println!("{ended}; {line}"),
+            None => println!("{line}"),
+        }
+    } else if let Some(ended) = ended {
+        println!("{ended}");
     }
     Ok(Outcome::Ok)
 }

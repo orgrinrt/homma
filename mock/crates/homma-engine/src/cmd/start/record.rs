@@ -101,6 +101,10 @@ pub(crate) struct Step {
     /// Its kept lines.
     #[serde(default)]
     pub(crate) kept:    Vec<String>,
+    /// Owed by a run whose process ended before it, as a start that kept the binding found it: no
+    /// process of a later start's steps runs it, and only a start that binds runs it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) left:    bool,
 }
 
 impl Step {
@@ -112,6 +116,7 @@ impl Step {
             began: None,
             seconds: 0.0,
             kept: Vec::new(),
+            left: false,
         }
     }
 
@@ -191,6 +196,10 @@ pub(crate) struct Record {
     /// no output to print and `wait` prints.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) closing:     Vec<String>,
+    /// What the process of this tree's steps said of the file of the clone's run lock as it took
+    /// the lock: a group a run that ended left there, ended or left, or a file that did not read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) ended_runs:  Vec<String>,
     /// The start stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) stopped:     Option<Stopped>,

@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use homma_core::Config;
 
+use super::ended::{self, Marked};
 use super::locks::{Holder, Locks};
 use super::program;
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
@@ -38,8 +39,17 @@ struct Done {
 
 /// The program `argv` run from `root` by the engine's law for a child it may have to end, with no
 /// limit: in a process group of its own, its output and its errors written into `file` as they come,
-/// and a process it leaves holding them given the law's second and then ended with the group.
-fn execute(root: &Path, tree_dir: &Path, argv: &[String], file: &File) -> Result<Done> {
+/// and a process it leaves holding them given the law's second and then ended with the group. The
+/// file of the clone's run lock names the group, as `marked` keeps it, from when the program begins
+/// to when it ends, whole or failed.
+fn execute(
+    root: &Path,
+    marked: &Marked<'_>,
+    step: &str,
+    argv: &[String],
+    file: &File,
+) -> Result<Done> {
+    let tree_dir = marked.tree;
     let said = |line: String, seconds: f64| {
         // The file is for a person to read; a line that cannot be added to it is still kept.
         let _ = writeln!(&*file, "{line}");
@@ -56,8 +66,15 @@ fn execute(root: &Path, tree_dir: &Path, argv: &[String], file: &File) -> Result
     command.env(super::inside::TREE_VAR, tree_dir);
     let sink = file.try_clone().context("the file of the step's output")?;
     let started = Instant::now();
-    let ran = bounded::run_into(command, sink, None);
+    let mut named = Ok(());
+    let ran = bounded::run_into(command, sink, None, |number| {
+        named = marked.begun(step, number);
+    });
     let seconds = started.elapsed().as_secs_f64();
+    // The group is cleared as the program ends, whole or failed, so the file names a group only
+    // while a step runs, or after a process of the steps was ended while one ran.
+    marked.ended()?;
+    named?;
     match ran {
         Err(e) => {
             Ok(said(
@@ -129,13 +146,12 @@ impl Seat {
 }
 
 /// The first step `rec` holds pending in the order of `plan`, then any pending step the plan does
-/// not hold, which is named and not run.
+/// not hold, which is named and not run; a step a run that ended left is neither.
 fn next(rec: &Record, plan: &[seat::RecordedStep]) -> Option<String> {
-    let pending = |id: &str| rec.outcome(id) == Some(Became::Pending);
     plan.iter()
         .map(|s| s.id.as_str())
-        .find(|id| pending(id))
-        .or_else(|| rec.next_pending().map(|s| s.id.as_str()))
+        .find(|id| rec.takes(id))
+        .or_else(|| rec.next_to_run().map(|s| s.id.as_str()))
         .map(str::to_string)
 }
 
@@ -166,11 +182,21 @@ pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome>
     #[cfg(unix)]
     drop(handed);
     let clone = locks.clone_run()?;
+    // Before its first step: a group a run that ended left, which the file still names, is ended
+    // or left, and what was found is said in this tree's record.
+    if let Some(line) = ended::taken_over(&locks.clone_run_path()) {
+        Record::update(&path, |rec| rec.ended_runs.push(line))?;
+    }
     // The file names the tree alone: no group of a step is written into it yet.
     Holder {
-        tree: locks.git_dir().to_path_buf(),
+        tree:  locks.git_dir().to_path_buf(),
+        group: None,
     }
     .write(clone.file())?;
+    let marked = Marked {
+        file: clone.file(),
+        tree: locks.git_dir(),
+    };
     let mut seat = Seat::read(cfg, manifest)?;
     let mut count = None;
     loop {
@@ -181,7 +207,7 @@ pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome>
         }
         count = Some(rec.run);
         if let Some(id) = next(&rec, &seat.plan) {
-            run_one(cfg, &path, locks.git_dir(), &mut seat, &id, rec.run)?;
+            run_one(cfg, &path, &marked, &mut seat, &id, rec.run)?;
             continue;
         }
         // A prompt accepted while the steps ran releases the second part to this process.
@@ -192,7 +218,7 @@ pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome>
         // where one has been accepted: what no step names is had last, and the lines closing the
         // start are written. A start that stopped has no more to run.
         let rec = Record::read(&path)?.unwrap_or_default();
-        if rec.next_pending().is_some() {
+        if rec.next_to_run().is_some() {
             continue;
         }
         let stopped = rec.stopped.is_some();
@@ -237,7 +263,7 @@ fn settled(path: &Path, run: u64, step: Step, stop: Option<Stopped>) -> Result<b
 fn run_one(
     cfg: &Config,
     path: &Path,
-    tree_dir: &Path,
+    marked: &Marked<'_>,
     seat: &mut Seat,
     id: &String,
     run: u64,
@@ -307,7 +333,7 @@ fn run_one(
             });
         });
     }
-    let done = execute(root, tree_dir, &step.run, &file)?;
+    let done = execute(root, marked, id, &step.run, &file)?;
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),
@@ -338,6 +364,7 @@ fn run_one(
             began,
             seconds: done.seconds,
             kept,
+            left: false,
         },
         stop,
     )
