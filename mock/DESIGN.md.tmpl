@@ -3496,7 +3496,12 @@ group is ended. A step's `limit` is that limit, given whole to each of its
 programs, so a check that hangs is ended as a run is; a step past it fails
 with one line naming the limit, its kept lines what its program wrote. Where
 `limit` is absent no program of the step has a limit, since a build from source
-may take an hour and only the row knows what is long for it.
+may take an hour and only the row knows what is long for it. The same law holds
+after a program exits: a process it leaves holding the step's output is given a
+second and then ended with the group, with a `limit` or without, so a step
+cannot leave a service running unless that service lets go of the step's output
+first. The step's file holds the check's output, the run's and the check's
+after the run, each under a line naming which.
 
 A step may assume that each step its `after` names, directly or through
 another, has passed or was current before it runs, and nothing more: two steps
@@ -3515,7 +3520,7 @@ unset, since a misspelt source would leave its step never run and nothing said; 
 repository the seat holding it neither reads nor pushes to; two `repository`
 rows whose clones would lie in one directory; a `directory` that is not
 one plain name, a separator, `.` or `..` among what it refuses; a `limit` that
-is no whole number above zero; and a seat whose plan holds no step marked
+is no whole number above zero; and a seat whose plan lacks a step marked
 `every_seat`, naming the seat and the step.
 
 ### Every seat
@@ -3531,7 +3536,11 @@ it can point nowhere.
 What a content repository wants on every seat, and what it wants on some, is
 its own rows, each a step with a check, and homma names none of them: present,
 or the start fails by name, is the one rule, the check run, and a check that
-does not pass after the run failing the step by its id, `held` naming it.
+does not pass after the run failing the step by its id, `held` naming it. An
+engine a seat runs is reached so too, by a step whose check runs its launcher,
+and a start does the same whether or not a built file of that engine can be
+had, the launcher building from source where none is fetched, as the section on
+the engine at a pin says.
 
 ### The order
 
@@ -3706,7 +3715,8 @@ ask program are left as they are, since a host may hand git its credentials
 through either, and one that never answers would keep git waiting whatever is
 set, as the sketch `202612120214_a-run-of-steps-cannot-be-asked-anything`
 showed. So the start first asks the remote for its references under `[start]
-reach_seconds`, sixty where unset, with git's arguments as homma's reader of
+reach_seconds`, sixty where unset, a value of zero refused where the config is
+read as a key that would end every reach before it began, with git's arguments as homma's reader of
 git gives them, run the way the engine runs every child it may have to end, as
 the section on a step says: an answer within the limit is followed by the
 clone under no limit, since a large history takes long and its credentials have
@@ -3765,8 +3775,7 @@ the record. The record lies in the git directory of the tree the start ran in,
 never tracked, the binding record staying under the clone's common git
 directory, and holds the source of the start, the digest of the binding record
 it laid, every cause of a refusal at the surface, whether its bind was refused,
-the run count below, the process group of the step that runs with the start
-time of the group's leader as the system reports it, per step its id, its
+the run count below, per step its id, its
 outcome, the time it began, the seconds it took, the seconds of its check and
 its kept lines, whether a prompt was accepted and its fields, and the
 repositories the seat reads and pushes to. It holds no mark of whether the
@@ -3774,8 +3783,10 @@ steps run: what the record owes is its steps pending or running, and whether a
 process will run them is the tree's three locks alone. Nothing of a start is
 committed.
 
-A start writes the record before anything else it does but take the tree's
-start lock below. The
+A start writes the record before anything else it does, adding its source, and
+only then takes the tree's start lock below, so a start the host ends while it
+waits there leaves its source in the record and every refusal after it is
+written there too. The
 record is the binding's in its tree: a start that binds begins the tree's
 record afresh, and a start that
 keeps the binding adds its own source and its steps' outcomes to it and clears
@@ -3797,7 +3808,10 @@ the clone from another tree while it runs is refused at the surface by the
 digest it names, as the section on the tree's own files says. So two starts of
 two trees may bind and write at once, and their steps run one after the other;
 two starts of one tree take their own parts in turn, by the tree's start lock
-below, since they write the same files. Four locks hold them so, each the
+below, since they write the same files. A start still returns at once, at most
+two of the record's waits later where a process of its tree waits in the queue,
+and its own part waits on another start's in the same tree. Four locks hold
+them so, each the
 system's lock on a file, the piece the record's writers share, which ends with
 its holder however the holder ends and is never removed, and none handed to a
 program a step runs:
@@ -3811,8 +3825,9 @@ program a step runs:
 - the tree's queue lock, beside it: held by the one process of the tree's
   steps that waits, until it holds the tree's run lock, and for an instant by a
   start that hands it to that process;
-- the tree's start lock, beside them: held by a start of the tree from before
-  its first write of the record until it has handed its steps on or ended, and
+- the tree's start lock, beside them: held by a start of the tree from just
+  after its first write of the record until it has handed its steps on or
+  ended, and
   by `homma start prompt` while it binds or releases steps, each taking it with
   no bound, since what it holds it for ends by itself.
 
@@ -3832,12 +3847,17 @@ the write, and where that take succeeds it starts a process. `homma start
 prompt`, where it releases the steps that waited on a prompt, holds the start
 lock while it releases them and hands them on the same way. So at most one
 process of a tree's steps runs and at most one waits, and while a start's own
-part runs, its start lock says so.
+part runs, its start lock says so. While a start waits on another's start
+lock, `held` answers from the record as the start before it left it, with the
+waiting start's source added, the start lock held by the other start holding
+the calls.
 
 On unix the lock is handed as an open descriptor to the one process the start
 starts, its number given as an argument, the descriptor closed on exec again
-there so no program of a step holds it; the sketch on locks observed a lock
-handed across an exec held until its receiver ended. On a platform with no way
+there so no program of a step holds it; the sketch on locks observed a lock so
+handed across an exec, to a runner that closed it on exec again and started a
+program of its own, held while the runner lived and free once it was killed,
+its program running on. On a platform with no way
 to hand an open descriptor to a child, the hand-over is not designed here, as
 `### Open` says.
 
@@ -3846,7 +3866,9 @@ first, in the plan's order, of the steps it holds pending, so steps a start or
 a prompt wrote while it ran are run by it, and no two processes run steps of
 one clone at once. While it holds the clone's run lock it writes into that
 lock's file the git directory of its tree, so a start in another tree can name
-it. The record holds a run count: a start that binds begins the record afresh
+it, and, as each step begins, the step's process group, the start time of the
+group's leader as the system reports it, and the system's boot id where it
+reports one, as the section on a run whose process ended says. The record holds a run count: a start that binds begins the record afresh
 with the count raised, and a start that keeps the binding adds its steps to the
 run there is. The process writes a step's outcome only where the count is the
 one it took the step under, so a step that ran across a start that bound leaves
@@ -3882,23 +3904,32 @@ stop across a start that keeps the binding, and a start that binds runs the
 plan again from its first step, as for an ended run.
 
 Each step's programs run in a process group of the step's own, by the law the
-section on a step names. The record names that group while the step runs, with
-the start time of its leader as the system reports it. Before its first step, a
-process of the steps that finds a group named by an ended run ends it, by the
-same kill sent to the group, rather than waiting for it, since the group is the
-start's own and a program left in it may still be installing what this run
-installs or may never end; it says so in one line naming the step. It ends the
-group only where the group's number is still that group's: where the process of
-that number has the start time the record holds, or where no process has the
-number and the group still answers, which the sketch
+section on a step names, and the file of the clone's run lock names the group
+of the step that runs, its leader's start time and the boot, as the section on
+one run of a clone's steps says. That file is the clone's and not a tree's, so
+what it names crosses a start that binds and begins its tree's record afresh,
+and every tree's next process reads it. A process of the steps of any tree of
+the clone, once it holds the clone's run lock and before its first step, reads
+the file: where it names a group a process that ended left there, the process
+ends it, by the same kill sent to the group, rather than waiting for it, since
+the group is the start's own and a program left in it may still be installing
+what this run installs into the places the clone's trees share, or may never
+end; it says so in one line naming the tree and the step. It ends the group
+only where the process of the group's number is that group's leader under the
+same boot: it has the start time the file holds, and the system's boot id, where
+it reports one, is the one the file holds. Anywhere else the group is left and
+said in the line: a group with no process of its number, though it still
+answers, which the sketch
 `202612120215_a-lock-ends-with-its-holder-and-a-killed-run-leaves-its-group`
-observed of a group whose leader had ended while a program of it ran on.
-Anywhere else, and where the system reports no start time, the group is left and
-said in the line. That a group's number is not given to another while a process
-of the group lives is the system's; it is not observed here, and a sketch that
-filled the system's process numbers would observe it. The same sketch observed a
-lock closed on exec free once its holder was killed while a program it started
-ran on, and a lock handed across an exec held until its receiver ended.
+shows apart from a group whose leader is there, since a number with no leader is
+tied to nothing that outlives a restart of the machine and may then name a
+stranger's group; a group whose leader's start time differs; and a group
+recorded where the system reports no start time. That a group's number is not
+given to another while a process of the group lives is the system's; it is not
+observed here, and a sketch that filled the system's process numbers would
+observe it. The same sketch observed a lock closed on exec free once its holder
+was killed while a program it started ran on, and a lock handed across an exec
+held until its receiver ended.
 
 A step's program that runs `homma start`, `homma start prompt` or `homma start
 wait` for the tree whose start runs it would wait on itself, or bind under
@@ -3971,7 +4002,10 @@ codes.
 A step with no `limit` that never ends is never ended: while it runs the
 session's calls stay held, every later start of every tree of the clone queues
 its steps behind it, and a compaction's session is held with them, until the
-step's programs are ended from outside or the step is given a `limit`.
+step's programs are ended from outside or the step is given a `limit`. A step's
+own fetch through a credential helper or an ask program that waits, a window
+nobody answers among them, on a row with no `limit`, is such a step: the
+reach's limit holds homma's own clones and no program of a step.
 
 Which calls pass while a start is held is the content repository's, not homma's:
 the reads, the wait, the repairs and the line that says a session is blocked
@@ -4259,6 +4293,10 @@ variables, that script is floor and carries nothing of a seat.
   a program it started among them, and the step fails naming the limit; a step
   under it passes; a `limit` that is no whole number above zero refused by the
   check.
+- The law after a step: a step whose program leaves a process holding the
+  step's output, with no `limit`, ends, the process ended with its group; the
+  step's file holds the check's output, the run's and the check's after it,
+  each under its line.
 - A second start changes nothing: over a fixture of three steps each with a
   check, a second start makes no run and the record names each step current.
 - Each declared thing broken in turn: over the same fixture, each thing a step
@@ -4277,6 +4315,8 @@ variables, that script is floor and carries nothing of a seat.
   beside a prompt that binds or releases steps, at every point of each: no
   start or prompt leaves its steps with no process, and `held` never reads a
   live run as ended, nor a start's own part as passed.
+- A start waiting on another's start lock: its record holds its source; ended
+  there, it leaves that and nothing owed, and the next start runs as any.
 - A start that binds while a step of the run before it runs: that step's
   outcome is not written into the new record, which runs it again.
 - Ended after each step: over a fixture of three steps, the process of the
@@ -4286,9 +4326,11 @@ variables, that script is floor and carries nothing of a seat.
   running only the steps its source selects and saying the run ended, `held`
   still holding; a start that binds running all three again, each current
   where it has a check.
-- Ended while a step's program runs on: the next process of the steps ends that
+- Ended while a step's program runs on: the next process of the same tree and
+  of another tree of the clone, the first after a start that binds, ends that
   step's group before its first step, with its line, and runs; a group whose
-  leader's start time differs from the record's left and said.
+  leader is gone, one whose leader's start time differs, and one recorded under
+  another boot each left and said.
 - A start inside the steps: a step running `homma start`, `homma start prompt`
   or `homma start wait` for its own tree refused with exit 1 and the line, the
   run going on; the same verbs for another tree not refused; `held` and `show`
@@ -4302,15 +4344,17 @@ variables, that script is floor and carries nothing of a seat.
   fixture's credential helper that never answers among the causes, gives the
   repository's line naming the key, its child's group ended, and leaves the
   steps needing it unrun; with the key unset the limit is sixty seconds; a
-  fixture's ask program in git's configuration that answers is run, and the
+  value of zero refused; a fixture's ask program in git's configuration that answers is run, and the
   clone passes.
 - `every_seat`: a seat whose plan lacks a step marked so refused by `homma seat
   check`, naming the seat and the step; a role naming classes checked as the
   seat it forms; no step marked requiring nothing.
 - The record: no running mark; the run count raised by a start that binds and
   kept by one that keeps the binding; per step the time it began, its check's
-  seconds and whether it was current; the group of the step that runs and its
-  leader's start time; a record written before this round still read.
+  seconds and whether it was current; a record written before this round still
+  read.
+- The file of the clone's run lock: the holder's tree, and, while a step runs,
+  its group, its leader's start time and the boot.
 - The file of a step's output: written as the step runs and readable before it
   ends, a clone's lines in it, made new at the step's next run, named by `homma
   start show`.
