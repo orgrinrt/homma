@@ -19,7 +19,7 @@ use homma_core::Config;
 
 use super::record::{self, Record, Refused};
 use super::role::{self, Named};
-use super::{checked_surface, field, spawn, steps};
+use super::{Owed, checked_surface, field, hand, locks, steps};
 use crate::cmd::seat::Composing;
 use crate::cmd::{Outcome, seat};
 
@@ -201,23 +201,34 @@ fn bound_session(
             return accepted_where_refused(path, found, stopped);
         }
         let binds = super::payload::binds(&cfg.start, source.as_deref());
-        return steps(cfg, manifest, path, binds, source.as_deref(), Some(found));
+        return steps(
+            cfg,
+            manifest,
+            &Owed {
+                tree,
+                binds,
+                source: source.as_deref(),
+                prompt: Some(found),
+                before: None,
+            },
+            &mut None,
+        );
     }
-    // Where the process of the steps still runs the first part it takes the second up itself.
-    let (ids, spawns) = Record::update(path, |rec| {
+    // The steps that waited on the prompt released as pending, and handed on as a start's are: a
+    // process of the steps that still runs takes them from the record, and one waits for them
+    // where it does not.
+    let hands = Record::update(path, |rec| {
         rec.accepted = true;
         rec.fields = found;
-        let started = !rec.running;
-        let ids = if rec.running { Vec::new() } else { rec.release() };
-        // The seat's repositories no step names are had once the second part has run, which
-        // the process of the steps does, so it is started where nothing else was.
-        let spawns = started && (!ids.is_empty() || owes_clone);
-        rec.running |= spawns;
-        (ids, spawns)
+        let released = !rec.release().is_empty();
+        // The seat's repositories no step names are had once the second part has run, which the
+        // process of the steps does, so it is handed on where it owes them.
+        released || owes_clone
     })?;
-    if spawns {
-        spawn(manifest, &ids)?;
-        println!("the steps of the start run: wait for them with `homma start wait`");
+    if hands {
+        let locks = locks::Locks::of(tree);
+        hand::on(manifest, &locks)?;
+        println!("{}", hand::line(tree, &locks, None));
     }
     Ok(Outcome::Ok)
 }
@@ -304,7 +315,6 @@ fn unbound_session(
     // afresh, keeping its sources, and names the binding by the bytes its own bind wrote.
     let source = Record::update(path, |rec| {
         *rec = Record {
-            running: true,
             run: rec.run + 1,
             binding: digest,
             sources: std::mem::take(&mut rec.sources),
@@ -319,5 +329,16 @@ fn unbound_session(
     if let Err(stopped) = checked_surface(cfg, manifest, tree)? {
         return accepted_where_refused(path, found, stopped);
     }
-    steps(cfg, manifest, path, true, source.as_deref(), Some(found))
+    steps(
+        cfg,
+        manifest,
+        &Owed {
+            tree,
+            binds: true,
+            source: source.as_deref(),
+            prompt: Some(found),
+            before: None,
+        },
+        &mut None,
+    )
 }

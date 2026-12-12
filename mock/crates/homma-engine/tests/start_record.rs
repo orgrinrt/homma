@@ -73,8 +73,13 @@ fn every_refusal_is_written_into_the_record_before_the_exit_and_the_start_no_lon
         let out = refuse(d.path());
         assert_eq!(out.status.code(), Some(1), "{what}: {}", said(&out));
         assert_eq!(word(d.path(), "refused").as_deref(), Some(place), "{what}");
-        let running = record(d.path()).and_then(|r| r.get("running").and_then(|v| v.as_bool()));
-        assert_eq!(running, Some(false), "{what}: the mark is cleared");
+        let waited = support::steps::wait(d.path());
+        assert_eq!(
+            waited.status.code(),
+            Some(2),
+            "{what}: nothing is left running to wait for: {}",
+            said(&waited)
+        );
     }
 }
 
@@ -84,7 +89,12 @@ fn a_start_that_is_not_refused_leaves_no_refusal_in_the_record() {
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     assert_eq!(word(d.path(), "refused"), None);
     let r = record(d.path()).unwrap();
-    assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(
+        r.get("running"),
+        None,
+        "the record keeps no running mark: {r}"
+    );
+    assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
 }
 
 /// The fixture whose seat asks the prompt for the field `ticket`, started at `startup` and its
@@ -224,7 +234,7 @@ fn a_stopping_miss_stops_the_start_with_exit_two_its_one_line_and_a_record_that_
         "{line}"
     );
     assert_eq!(stopped.get("step"), None, "no step made the stop");
-    assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(support::steps::wait(d.path()).status.code(), Some(2));
 }
 
 #[test]
@@ -318,43 +328,6 @@ fn the_bind_of_a_prompt_waits_for_the_lock_of_the_record_and_keeps_the_sources_i
     assert_eq!(sources(d.path()), ["startup", "resume"]);
 }
 
-#[test]
-fn a_second_start_while_the_first_runs_runs_the_step_in_a_process_of_its_own_and_wait_may_return_first()
- {
-    // The design owes two starts on one clone one at a time, and the tree does not give it: the
-    // second start starts a process of its own, so the step runs in both. While a step is pending
-    // or running the record says the steps run, but the first process to end can settle the step
-    // and clear the mark while the other still has the step to run, so `wait` returns and the calls
-    // pass before the second process has run it. This test holds that: it polls for the second
-    // run after `wait` has returned. It pins what the tree does, not what the design owes.
-    let d = support::steps::with_own(&[support::steps::waits_for_go("a", "")]);
-    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
-    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
-    let held = support::steps::held(d.path());
-    assert_eq!(held.status.code(), Some(2), "{}", said(&held));
-    assert!(text(&held).contains("run"), "{}", said(&held));
-    assert_eq!(
-        record(d.path())
-            .unwrap()
-            .get("running")
-            .and_then(|v| v.as_bool()),
-        Some(true)
-    );
-    std::fs::write(d.path().join("go"), "").unwrap();
-    assert_eq!(support::steps::wait(d.path()).status.code(), Some(0));
-    // The step ran in each of the two processes, one after the other's start.
-    let owed = std::time::Instant::now();
-    while support::steps::ran(d.path()).len() < 2 {
-        assert!(
-            owed.elapsed() < std::time::Duration::from_secs(30),
-            "the second process ran the step: {:?}",
-            support::steps::ran(d.path())
-        );
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
-}
-
 /// A key under a guarded entry committed to the surface's rows, which the surface refuses.
 fn guarded_key(root: &Path) {
     let overlay = root.join("registry/overlay.toml");
@@ -390,7 +363,6 @@ fn a_start_of_a_session_with_no_binding_goes_on_where_the_rows_do_not_read() {
     let r = record(d.path()).unwrap();
     assert!(r.get("stopped").is_none(), "no stop in the record: {r}");
     assert!(r.get("refused").is_none(), "no refusal in the record: {r}");
-    assert_eq!(r.get("running").and_then(|v| v.as_bool()), Some(false));
     assert_eq!(support::steps::held(d.path()).status.code(), Some(0));
 }
 

@@ -3,17 +3,18 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! `homma start`: what runs when a session begins. Homma's own part comes first, in its order:
-//! the record's running mark, the config, the payload and its source, the bind, the surface's
-//! three verbs, and the reported misses handed on. Every refusal is written into the record
-//! before the exit, and so is a failure that ends the start. Each write of the record is a change
-//! of the record as it stands under its lock.
+//! `homma start`: what runs when a session begins. Its first write adds its source to the record,
+//! and it then takes the tree's start lock, under which homma's own part comes, in its order: the
+//! config, the payload, the bind, the surface's three verbs, and the reported misses handed on;
+//! then its steps are written and handed on to a process of the steps. Every refusal is written
+//! into the record before the exit, and so is a failure that ends the start. Each write of the
+//! record is a change of the record as it stands under its lock.
 
 use std::collections::BTreeMap;
 use std::io::IsTerminal;
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use homma_core::Config;
 
 use crate::cli::LineFormat;
@@ -22,7 +23,9 @@ use crate::cmd::{Outcome, org, seat, surface};
 
 mod ask;
 mod field;
+mod hand;
 mod held;
+mod locks;
 mod miss;
 pub(crate) mod payload;
 mod plan;
@@ -63,17 +66,39 @@ pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outc
         return Ok(Outcome::Ok);
     };
     let path = tree.record();
-    // The first write of a start, added to the record as it stands. Everything that can fail in a
-    // start, the manifest's catalogue check among it, comes after it, so a failure leaves a stop.
-    let unread = Record::begin(&path)?;
-    match work(cfg, manifest, &tree, option, unread) {
+    // The payload is read before the first write where the config reads, so that write adds the
+    // start's source; a refusal of either is written under the start lock, as every refusal is.
+    let stdin = std::io::stdin();
+    let terminal = stdin.is_terminal();
+    let read = cfg
+        .layer_errors
+        .is_empty()
+        .then(|| payload::source(&cfg.start, &mut stdin.lock(), terminal));
+    let own = read
+        .as_ref()
+        .and_then(|r| r.as_ref().ok())
+        .cloned()
+        .flatten();
+    let token = record::token();
+    // The first write of a start: its source added to the record as it stands, and nothing else,
+    // before it takes the start lock, so a start ended while it waits there leaves its source. Every
+    // thing that can fail in a start, the manifest's catalogue check among it, comes after it, so a
+    // failure leaves a stop.
+    let unread = Record::begin(&path, &token, own.as_deref())?;
+    let mut held = Some(locks::Locks::of(&tree).start()?);
+    let started = Started {
+        tree: &tree,
+        token: &token,
+        terminal,
+    };
+    let outcome = match work(cfg, manifest, &started, option, unread, read, &mut held) {
         Ok(outcome) => Ok(outcome),
         Err(failure) => {
-            // A start that fails to go on is not at work, and the failure stays in the record as a
-            // stop, so no record that passes is left behind.
+            // A start that fails to go on leaves the failure in the record as a stop, so no record
+            // that passes is left behind.
             let line = format!("the start failed: {}", one_line(&failure));
             let written = Record::update_replacing(&path, |rec| {
-                rec.running = false;
+                rec.holds(&token);
                 rec.stopped = Some(Stopped {
                     line,
                     step: None,
@@ -84,7 +109,18 @@ pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outc
                 Err(e) => Err(failure.context(format!("and the record could not say so: {e:#}"))),
             }
         },
-    }
+    };
+    // The start lock is let go here at the latest, after the last write of the start.
+    drop(held);
+    outcome
+}
+
+/// A start under way: the tree it judged, the token of its entry while it waited on the start
+/// lock, and whether its input is a terminal.
+struct Started<'a> {
+    tree:     &'a record::Judged,
+    token:    &'a str,
+    terminal: bool,
 }
 
 /// `failure` and what it was caused by, on one line.
@@ -98,27 +134,29 @@ fn one_line(failure: &anyhow::Error) -> String {
 
 /// A refusal at `place`: written into the record, and the exit 1.
 fn refuse(path: &Path, place: Refused) -> Result<Outcome> {
-    Record::update(path, |rec| {
-        rec.refused = Some(place);
-        rec.running = false;
-    })?;
+    Record::update(path, |rec| rec.refused = Some(place))?;
     Ok(Outcome::Exit(1))
 }
 
-/// The five things of homma's own part, in their order.
+/// The five things of homma's own part, in their order, under the tree's start lock, `held`, which
+/// the hand-over of the steps lets go.
 fn work(
     cfg: &Config,
     manifest: &Path,
-    tree: &record::Judged,
+    started: &Started<'_>,
     option: Option<&str>,
     unread: Option<String>,
+    read: Option<Result<Option<String>, String>>,
+    held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
+    let tree = started.tree;
+    let terminal = started.terminal;
     let path = &tree.record();
-    // The manifest's catalogue, checked once the record says the start runs.
+    // The manifest's catalogue, checked once the record says a start was made.
     let ws = org::load(manifest)?;
     let ws = &ws;
     // 1. The config.
-    if !cfg.layer_errors.is_empty() {
+    let Some(read) = read else {
         println!(
             "a layer of the config does not read, so the start is refused: fix it and run the start again"
         );
@@ -126,11 +164,9 @@ fn work(
             println!("{line}");
         }
         return refuse(path, Refused::Config);
-    }
+    };
     // The payload, and with it the source.
-    let stdin = std::io::stdin();
-    let terminal = stdin.is_terminal();
-    let source = match payload::source(&cfg.start, &mut stdin.lock(), terminal) {
+    let source = match read {
         Ok(source) => source,
         Err(line) => {
             println!("{line}");
@@ -148,22 +184,23 @@ fn work(
              a start that binds begins the record afresh"
         )
     });
-    Record::update(path, |rec| {
+    // A start that binds begins the record afresh now that it holds the start lock, keeping the
+    // sources of the starts that wait on it; one that keeps the binding wrote its source already.
+    // The step that ran as it began is kept for its line.
+    let before = Record::update(path, |rec| {
+        let running = rec.running_step().map(hand::Running::of);
         if binds {
-            *rec = Record {
-                running: true,
-                run: rec.run + 1,
-                ..Record::default()
-            };
+            rec.afresh(started.token, source.as_deref());
+        } else {
+            rec.holds(started.token);
         }
-        rec.sources.extend(source.clone());
         if let Some(line) = &lost {
             rec.stopped = Some(Stopped {
                 line: line.clone(),
                 step: None,
             });
-            rec.running = false;
         }
+        running
     })?;
     if let Some(line) = lost {
         println!("{line}");
@@ -190,7 +227,18 @@ fn work(
         return Ok(stopped);
     }
     // 5. The steps of the bound seat.
-    steps(cfg, manifest, path, binds, source.as_deref(), None)
+    steps(
+        cfg,
+        manifest,
+        &Owed {
+            tree,
+            binds,
+            source: source.as_deref(),
+            prompt: None,
+            before,
+        },
+        held,
+    )
 }
 
 /// Parts 3 and 4 of homma's own part: the surface's three verbs for the bound seat, and the
@@ -239,7 +287,6 @@ fn checked_surface(
                 line,
                 step: None,
             });
-            rec.running = false;
         })?;
         return Ok(Err(Outcome::Exit(2)));
     }
@@ -260,81 +307,64 @@ fn selected(step: &RecordedStep, binds: bool, source: Option<&str>) -> bool {
     }
 }
 
-/// The steps the start names written into the record in the plan's order, and those that wait on
-/// nothing started in a process of their own. `prompt` holds the fields of a prompt this start
-/// accepts, written into the same change of the record.
+/// What a start or a prompt owes the steps: the tree, whether it binds, its source, the fields of a
+/// prompt it accepts, written into the same change of the record, and the step that ran as it
+/// began, for its line.
+struct Owed<'a> {
+    tree:   &'a record::Judged,
+    binds:  bool,
+    source: Option<&'a str>,
+    prompt: Option<BTreeMap<String, String>>,
+    before: Option<hand::Running>,
+}
+
+/// The steps the start names written into the record in the plan's order, under the tree's start
+/// lock `held`, and handed on to a process of the steps, the start lock let go only after.
 fn steps(
     cfg: &Config,
     manifest: &Path,
-    path: &Path,
-    binds: bool,
-    source: Option<&str>,
-    prompt: Option<BTreeMap<String, String>>,
+    owed: &Owed<'_>,
+    held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
+    let path = &owed.tree.record();
     let bound = seat::bound_record(&cfg.workspace.path)?;
-    let spawns = Record::update(path, |rec| {
-        if let Some(fields) = prompt {
+    let hands = Record::update(path, |rec| {
+        if let Some(fields) = owed.prompt.clone() {
             rec.accepted = true;
             rec.fields = fields;
         }
+        // A session with no binding has no step.
         let Some(bound) = &bound else {
-            // A session with no binding has no step.
-            rec.running = rec.unfinished();
-            return None;
+            return false;
         };
         let seat = &bound.composed;
         rec.reads.clone_from(&seat.reads);
         rec.pushes.clone_from(&seat.pushes);
-        let mut ids = Vec::new();
-        for step in seat.plan.iter().filter(|s| selected(s, binds, source)) {
-            let held = step.waits_on_prompt && !rec.accepted;
+        let mut pending = false;
+        for step in seat
+            .plan
+            .iter()
+            .filter(|s| selected(s, owed.binds, owed.source))
+        {
+            let waits = step.waits_on_prompt && !rec.accepted;
             rec.absorb(Step::of(
                 &step.id,
-                if held { Became::Waits } else { Became::Pending },
+                if waits { Became::Waits } else { Became::Pending },
             ));
-            if !held {
-                ids.push(step.id.clone());
-            }
+            pending |= !waits;
         }
         // The process of the steps is also owed where the seat needs repositories to be had: what
         // no step names is cloned after the steps, and in a seat that asks a prompt for a field
         // only once a prompt is accepted.
-        let owed = !seat.reads.is_empty() && (seat.prompt_fields.is_empty() || rec.accepted);
-        let spawn = !ids.is_empty() || owed;
-        // The mark stays while a step of the record is pending or running, which another process
-        // of the steps may hold.
-        rec.running = spawn || rec.unfinished();
-        spawn.then_some(ids)
+        pending || (!seat.reads.is_empty() && (seat.prompt_fields.is_empty() || rec.accepted))
     })?;
-    if let Some(ids) = spawns {
-        spawn(manifest, &ids)?;
-        println!("the steps of the start run: wait for them with `homma start wait`");
+    if hands {
+        let locks = locks::Locks::of(owed.tree);
+        hand::on(manifest, &locks)?;
+        // Handed on: a process holds the queue lock, or one waits there and reads the record once it
+        // runs, so the start lock may go.
+        *held = None;
+        println!("{}", hand::line(owed.tree, &locks, owed.before.as_ref()));
     }
     Ok(Outcome::Ok)
-}
-
-/// `homma start run <ids>` called in a process of its own, left to run when this one ends.
-fn spawn(manifest: &Path, ids: &[String]) -> Result<()> {
-    use std::process::{Command, Stdio};
-    let exe = std::env::current_exe().context("the engine's own path")?;
-    let mut command = Command::new(exe);
-    command
-        .arg("--config")
-        .arg(manifest)
-        .args(["start", "run"])
-        .args(ids)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    // Where the platform has process groups the process leads its own, so a signal to the start's
-    // group does not reach the steps; elsewhere it is a child like any other.
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    command
-        .spawn()
-        .context("starting the process of the steps")?;
-    Ok(())
 }

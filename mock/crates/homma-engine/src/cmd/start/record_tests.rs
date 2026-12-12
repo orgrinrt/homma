@@ -5,51 +5,45 @@
 
 use super::record::{Outcome, Record, Step};
 
-/// A record at work holding the steps `steps` with the outcomes given.
+/// A record holding the steps `steps` with the outcomes given.
 fn at_work(steps: &[(&str, Outcome)]) -> Record {
     Record {
-        running: true,
         steps: steps.iter().map(|(id, o)| Step::of(id, *o)).collect(),
         ..Record::default()
     }
 }
 
 #[test]
-fn the_end_of_one_process_of_the_steps_keeps_the_mark_while_a_step_is_pending() {
-    let mut rec = at_work(&[("a", Outcome::Passed), ("b", Outcome::Pending)]);
-    assert!(rec.end_of_steps().is_empty());
-    assert!(
-        rec.running,
-        "another process of the steps owes the pending step"
-    );
-}
-
-#[test]
-fn the_end_of_one_process_of_the_steps_keeps_the_mark_while_a_step_runs() {
-    let mut rec = at_work(&[("a", Outcome::Running)]);
-    rec.end_of_steps();
-    assert!(rec.running);
-}
-
-#[test]
-fn the_end_of_the_last_process_of_the_steps_clears_the_mark() {
-    let mut rec = at_work(&[
-        ("a", Outcome::Passed),
-        ("b", Outcome::Failed),
-        ("c", Outcome::NotRun),
-        ("d", Outcome::Waits),
-    ]);
-    assert!(rec.end_of_steps().is_empty());
-    assert!(!rec.running);
-}
-
-#[test]
-fn a_prompt_accepted_hands_the_second_part_on_and_keeps_the_mark() {
+fn a_prompt_accepted_releases_the_second_part_as_pending() {
     let mut rec = at_work(&[("a", Outcome::Passed), ("b", Outcome::Waits)]);
+    assert!(rec.release().is_empty(), "no prompt is accepted yet");
     rec.accepted = true;
-    assert_eq!(rec.end_of_steps(), ["b"]);
-    assert!(rec.running);
+    assert_eq!(rec.release(), ["b"]);
     assert_eq!(rec.outcome("b"), Some(Outcome::Pending));
+}
+
+#[test]
+fn a_start_that_binds_keeps_the_sources_of_the_starts_that_wait_and_its_own_first() {
+    // Mutation: a record begun afresh with its own source alone drops `resume`; one that keeps
+    // every source keeps `clear` of the run before.
+    let mut rec = at_work(&[("a", Outcome::Passed)]);
+    rec.run = 3;
+    rec.sources = vec!["clear".to_string()];
+    for (token, source) in [("one", "startup"), ("two", "resume")] {
+        rec.sources.push(source.to_string());
+        rec.waiting.push(super::record::Waiting {
+            token:  token.to_string(),
+            source: source.to_string(),
+        });
+    }
+    rec.afresh("one", Some("startup"));
+    assert_eq!(rec.run, 4);
+    assert_eq!(rec.sources, ["startup", "resume"]);
+    assert!(rec.steps.is_empty());
+    assert!(rec.waiting.is_empty(), "the kept sources wait no more");
+    // A waiting start that binds after it finds its entry gone and still puts its source first.
+    rec.afresh("two", Some("resume"));
+    assert_eq!(rec.sources, ["resume"]);
 }
 
 #[test]
@@ -78,10 +72,19 @@ fn the_file_of_every_step_lies_beside_the_record_whatever_its_id() {
 fn a_record_is_read_back_as_written_and_a_text_of_another_form_is_not_a_record() {
     let rec = at_work(&[("a", Outcome::Passed)]);
     let text = toml::to_string(&rec).unwrap();
+    assert!(
+        !text.contains("running"),
+        "no running mark is written: {text}"
+    );
     assert_eq!(Record::parse(&text), Ok(rec));
+    // A record written before the run count, its running mark read and dropped.
+    let earlier = Record::parse("running = true\nsources = [\"startup\"]\n").unwrap();
+    assert_eq!(earlier.run, 0);
+    assert_eq!(earlier.sources, ["startup"]);
     for (what, text) in [
         ("an empty text", ""),
-        ("no running mark", "sources = []\n"),
+        ("neither a run count nor a running mark", "sources = []\n"),
+        ("a running mark of another type", "running = 1\n"),
         (
             "a key it does not have",
             "running = false\nan_earlier_key = 1\n",

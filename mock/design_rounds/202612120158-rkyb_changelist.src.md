@@ -83,31 +83,138 @@ Built. Files: `mock/crates/homma-engine/src/cmd/util/bounded.rs`,
 
 ## Part 2: liveness and the runner, together
 
-Not yet built.
+Built. Files: `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/locks.rs`, `mock/crates/homma-engine/src/cmd/start/hand.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/src/cmd/start/held.rs`, `mock/crates/homma-engine/src/cmd/start/wait.rs`,
+`mock/crates/homma-engine/src/cmd/start/prompt.rs`, `mock/crates/homma-engine/src/cmd/start/tree.rs`,
+`mock/crates/homma-engine/src/cmd/start/record_tests.rs`, `mock/crates/homma-engine/tests/support/mod.rs`,
+`mock/crates/homma-engine/tests/support/runs.rs`, the tests named below, and the tests of
+`start_record.rs` and `start_run.rs` that read the running mark.
 
-- The running mark goes. Whether steps still have a process is read by `held` and `wait` from the
-  tree's run lock, queue lock and start lock alone, each tried once and let go at once.
-- The four locks: the clone's run lock under the common git directory, and the tree's run lock,
-  queue lock and start lock in the tree's git directory, each the system's lock on a file.
-- The process of the steps starts a session and a group of its own, its input nothing, and every
-  program of a step is given `HOMMA_START_TREE`, the tree's git directory.
-- A start's first write adds its source alone, before it takes the start lock; a start that binds
-  begins the record afresh once it holds the start lock, with the run count raised, keeping the
-  sources the starts waiting on that lock wrote meanwhile.
-- A start that holds the start lock writes its steps and takes the queue lock by the bounded take
-  of the record's writers; where it takes it, it hands it on unix to the process it starts, as an
-  open descriptor whose number is an argument, and only then lets the start lock go.
-- The process of the steps takes each next step from the record and writes an outcome only under
-  the run count it took the step under; while it holds the clone's run lock, it writes the git
-  directory of its tree into that lock's file, whole, in place. A file cut short reads as naming
-  no tree.
-- A second start's line names the tree whose steps run and its step; `held` gains its lines for a
-  start's own part, a step running with its seconds, and steps waiting on another tree's.
-- Tests: two starts at once, replacing
+### ADD: the four locks, each the record's lock piece
+
+- `files::Lock`, the system's lock on a file the record's writers share, is extended at its owner
+  rather than copied: `take_within`, the bounded take, answering none where the lock is still held
+  at its end; `wait_for`, a take with no bound; `is_free`, a lock tried once and let go at once,
+  a file that is not there free and nothing made; `file` and `into_file`, the open file the lock
+  is on.
+- `start/locks.rs` names the four: `homma/start-run.lock`, `homma/start-queue.lock` and
+  `homma/start-start.lock` in the tree's git directory, and `homma/start-clone-run.lock` under the
+  common git directory beside the binding record, named apart from the tree's run lock since the
+  clone's own tree has the common directory as its git directory. `Locks::probe` tries the tree's
+  three in the order a run is handed along, the start lock, the queue lock, the run lock, so a run
+  handed on while the probe runs is met at the lock it was handed to.
+
+### CHANGE: the running mark FROM the record's liveness TO gone, liveness read from the locks
+
+- The record holds no running mark and writes none. A record written before, which holds one, reads:
+  the mark is read and dropped, and a text with neither a run count nor a running mark is another
+  form, as a text with no mark was.
+- `held` and `wait` read the record, try the tree's three locks once each in that order, and read the
+  record again. Steps owed, the three locks free and the two reads equal is a run whose process
+  ended: `held` holds with a line naming the step it was at and `homma start`, and `wait` prints it
+  and exits 2 at once. Any write between the two reads is a live process's, and no answer of an
+  ended run is given on it. The line's wording and its tests are part 5's; it is built here since
+  liveness is read from the locks here.
+- `wait` blocks while the start lock is held or steps are owed and a lock says a process has them,
+  so it returns only after the last step of every start that handed steps on.
+- `a_record_is_read_back_as_written_and_a_text_of_another_form_is_not_a_record` (`record_tests.rs`)
+  gains the earlier form read and a running mark of another type refused.
+- The tests of `start_record.rs` and `start_run.rs` that asserted the mark set or cleared now assert
+  what it stood for: `wait` exiting 2 at once after a refusal or a stop, `held` exiting 0 after a
+  start that passed and 2 while a step runs, and the line of an ended run naming its step. The unit
+  tests of `end_of_steps` go with it, and
+  `a_prompt_accepted_releases_the_second_part_as_pending` holds what `release` does alone.
+
+### CHANGE: the start's first write and the record begun afresh
+
+- The payload is read before the first write where the config reads, and the first write adds the
+  start's source and nothing else, with an entry `waiting`, the start's token and source; the
+  start then takes the tree's start lock with no bound. A refusal at the config or the payload is
+  written under the lock, as every refusal is.
+- Under the start lock a start that binds begins the record afresh: the run count raised, its own
+  source first and then the sources of the starts whose entries still wait, which then wait no more
+  in the record. A start that keeps the binding takes its entry out. So a start killed while it
+  waits leaves its source, and the next start that binds keeps it once.
+- `a_start_that_binds_keeps_the_sources_of_the_starts_that_wait_and_its_own_first`
+  (`record_tests.rs`), and
+  `a_start_killed_while_it_waits_on_the_start_lock_leaves_its_source_and_nothing_owed`
+  (`start_start_lock.rs`).
+
+### CHANGE: the hand-over FROM a process started by every start TO the queue lock handed on
+
+- A start holding the start lock writes its steps, then takes the queue lock by the record's wait,
+  five seconds. Where it takes it, it clears close-on-exec on its descriptor, starts `homma start run
+  --queue <number>` in its own group and lets its own descriptor and then the start lock go. Where
+  the take ends with the lock held, it takes it once more and starts a process only where that take
+  succeeds.
+- `homma start run` takes no ids. It starts a session of its own by `setsid`, which fails where the
+  process already leads a group, as one a person starts from a shell does, and the process goes on;
+  marks the handed descriptor closed on exec again; takes the tree's run lock with no bound and only
+  then lets the queue lock go; takes the clone's run lock with no bound and writes the git directory
+  of its tree into that lock's file, whole and in place; then reads the record before each step and
+  takes the first pending one in the plan's order. It writes an outcome, a running mark of a step
+  and a stop only where the record's run count is the one it took the step under. It reads the
+  binding record again where the count changed, since a bind may give another seat. Every program
+  of a step is given `HOMMA_START_TREE`, the tree's git directory.
+- A step that exited 2 is read from the record: every pending step after it is named and not run,
+  in this process or a later one, until a start that binds begins the record afresh. A stopping
+  miss of the surface stops no later start's steps.
+- Off unix no descriptor is handed: the start lets the queue lock go before the process starts, and
+  the process takes the tree's run lock itself. The design leaves that hand-over open.
+- `two_starts_at_once_run_their_steps_one_at_a_time_and_wait_returns_after_the_last`
+  (`start_two_at_once.rs`) replaces
   `a_second_start_while_the_first_runs_runs_the_step_in_a_process_of_its_own_and_wait_may_return_first`
-  of `start_record.rs`; the probe beside a start; a start waiting on the start lock; a start that
-  binds while a step of the run before it runs; the tree half of the file of the clone's run lock;
-  `held`.
+  of `start_record.rs`, which is removed: its name and comment pinned a second start running its
+  steps in a process of its own beside the first's, which this part makes impossible. The new test
+  runs the matrix of a second start that binds and one that keeps the binding, from the same tree
+  and from a linked worktree, over a step that waits between its marks and a step that, run beside
+  it, would end it and cross the marks. Only a timed wait shows that nothing runs beside the first
+  step, so the test waits three seconds for a second begin before it lets the first step end, and
+  says so.
+- `three_starts_at_once_hold_at_most_one_process_of_a_tree_s_steps_running_and_one_waiting`
+  (`start_two_at_once.rs`, on Linux, which counts the processes of the steps off `/proc`).
+- `a_step_taken_under_the_run_before_a_bind_leaves_no_outcome_in_the_new_record`
+  (`start_bound_mid_step.rs`).
+- `held_and_wait_in_a_loop_beside_starts_never_read_a_live_run_as_ended` and
+  `held_reads_a_start_s_own_part_as_held_and_wait_waits_for_it` (`start_probe.rs`). The loop is
+  bounded by its count of starts, since only probes made over and over meet the instants a start
+  hands its steps on; the own part is held deterministically by a `[start] host_version` program
+  that waits for a file.
+
+### ADD: the clone's run lock's file, its tree half, and the lines that read it
+
+- The file holds `tree`, the git directory of the holder's tree, written whole in place by the
+  holder, the lock being on that file. A reader that cannot read it takes it as naming no tree.
+- A start that handed its steps on, where the clone's run lock is held and its file names a tree,
+  returns with the line that its steps run once the steps that run on this clone end, naming that
+  tree and the step that runs there with the time it began, from that tree's record, and `homma
+  start wait`. Where the file names the start's own tree, the step is the one that ran as the start
+  began, read from the record before a bind begins it afresh. Elsewhere it says the steps run.
+- `held` gains its lines: a start's own part runs, where the start lock is held; the step that runs,
+  named with its seconds so far; and steps waiting on another tree's, named by that tree's git
+  directory and the step that runs there, where the tree's steps are owed, none runs here and the
+  clone's run lock's file names another tree.
+- `the_holder_writes_its_tree_whole_into_the_file_in_place` and
+  `a_file_cut_short_names_no_tree_and_a_start_in_another_tree_names_the_holder_s`
+  (`start_clone_run_file.rs`, on unix).
+- `held_names_a_start_s_own_part_while_the_start_lock_is_held`,
+  `held_names_the_step_that_runs_with_its_seconds_so_far`,
+  `held_in_a_tree_whose_steps_wait_names_the_tree_and_the_step_that_run` and
+  `held_takes_no_lock_and_each_lock_a_test_holds_stays_held_across_it` (`start_held_lines.rs`).
+
+### Not built in this part
+
+- `held`'s line for a step that waits on the clone of a repository: the design names it among
+  `held`'s lines and its test, but the record holds nothing that says a step waits on a clone, and
+  `held` reads nothing else. The step is marked running before its clone, so `held` names it as the
+  step that runs. Which field of the record would say so is not designed.
+- Seams for later parts: `locks::Holder` gains the step's group, its leader's start time and the boot
+  in part 5, and the process of the steps writes it again as each step begins and ends; the line of
+  an ended run built here is the one part 5 tests. Part 3 takes the start lock in the prompt verb,
+  which here releases its steps and hands them on with no start lock.
 
 ## Part 3: the prompt verb in the same protocol
 

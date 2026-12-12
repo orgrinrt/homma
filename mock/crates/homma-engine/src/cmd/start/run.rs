@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use homma_core::Config;
 
+use super::locks::{Holder, Locks};
 use super::program;
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
 use super::repos::Needs;
@@ -38,7 +39,7 @@ struct Done {
 /// The program `argv` run from `root` by the engine's law for a child it may have to end, with no
 /// limit: in a process group of its own, its output and its errors written into `file` as they come,
 /// and a process it leaves holding them given the law's second and then ended with the group.
-fn execute(root: &Path, argv: &[String], file: &File) -> Result<Done> {
+fn execute(root: &Path, tree_dir: &Path, argv: &[String], file: &File) -> Result<Done> {
     let said = |line: String, seconds: f64| {
         // The file is for a person to read; a line that cannot be added to it is still kept.
         let _ = writeln!(&*file, "{line}");
@@ -48,9 +49,11 @@ fn execute(root: &Path, argv: &[String], file: &File) -> Result<Done> {
             seconds,
         }
     };
-    let Some(command) = program::command(root, argv) else {
+    let Some(mut command) = program::command(root, argv) else {
         return Ok(said("the step has no program to run".to_string(), 0.0));
     };
+    // Every program of the steps is given the git directory of the tree whose start runs it.
+    command.env("HOMMA_START_TREE", tree_dir);
     let sink = file.try_clone().context("the file of the step's output")?;
     let started = Instant::now();
     let ran = bounded::run_into(command, sink, None);
@@ -92,64 +95,111 @@ fn unmet(rec: &Record, id: &str, after: &[String]) -> Option<String> {
     ))
 }
 
-/// The steps `ids`, in the order given, run and written into the record as they go; and, once no
-/// step waits on a prompt any more, the repositories no step names are had and the two closing
-/// lines written.
+/// What the bound seat gives the process of the steps, read from the binding record as a run
+/// begins: the plan, whether the seat asks a prompt for a field, the repositories it needs and
+/// the ones a step names.
+struct Seat {
+    plan:  Vec<seat::RecordedStep>,
+    asks:  bool,
+    needs: Needs,
+    named: BTreeSet<String>,
+}
+
+impl Seat {
+    /// The seat the binding record at the root holds now, none bound giving an empty plan.
+    fn read(cfg: &Config, manifest: &Path) -> Result<Self> {
+        let bound = seat::bound_record(&cfg.workspace.path)?;
+        let empty = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), false);
+        let (plan, reads, pushes, rows, asks) = bound.map_or(empty, |b| {
+            let asks = !b.composed.prompt_fields.is_empty();
+            let c = b.composed;
+            (c.plan, c.reads, c.pushes, c.repository_rows, asks)
+        });
+        let named = plan
+            .iter()
+            .flat_map(|s| s.repositories.iter().cloned())
+            .collect();
+        Ok(Self {
+            needs: Needs::of(cfg, manifest, &reads, &pushes, &rows),
+            plan,
+            asks,
+            named,
+        })
+    }
+}
+
+/// The first step `rec` holds pending in the order of `plan`, then any pending step the plan does
+/// not hold, which is named and not run.
+fn next(rec: &Record, plan: &[seat::RecordedStep]) -> Option<String> {
+    let pending = |id: &str| rec.outcome(id) == Some(Became::Pending);
+    plan.iter()
+        .map(|s| s.id.as_str())
+        .find(|id| pending(id))
+        .or_else(|| rec.next_pending().map(|s| s.id.as_str()))
+        .map(str::to_string)
+}
+
+/// The process of the steps: a session and a group of its own, the tree's run lock taken before the
+/// queue lock handed to it as `queue` goes, then the clone's run lock, the tree written into that
+/// lock's file; then each next step taken from the record before it runs, so steps a start or a
+/// prompt wrote while this ran are run here; and, once none is pending and none waits on a prompt,
+/// the repositories no step names had and the two closing lines written.
 ///
 /// # Errors
-/// The record, or a file of the run, cannot be read or written.
-pub fn run(cfg: &Config, manifest: &Path, ids: &[String]) -> Result<Outcome> {
-    let root = &cfg.workspace.path;
-    let Some(path) = record::path(root)? else {
+/// The record, a lock or a file of the run cannot be read or written.
+pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome> {
+    // A session of its own, so no program a step runs has a controlling terminal; it fails where
+    // this process already leads a group, as one a person started from a shell does.
+    #[cfg(unix)]
+    let _ = rustix::process::setsid();
+    #[cfg(unix)]
+    let handed = queue.and_then(super::locks::received);
+    #[cfg(not(unix))]
+    let _ = queue;
+    let Some(tree) = record::judged(&cfg.workspace.path)? else {
         return Ok(Outcome::Ok);
     };
-    let bound = seat::bound_record(root)?;
-    let plan = bound
-        .as_ref()
-        .map(|b| b.composed.plan.clone())
-        .unwrap_or_default();
-    let (reads, pushes, asks, rows) = bound.as_ref().map_or_else(
-        || (Vec::new(), Vec::new(), false, Vec::new()),
-        |b| {
-            (
-                b.composed.reads.clone(),
-                b.composed.pushes.clone(),
-                !b.composed.prompt_fields.is_empty(),
-                b.composed.repository_rows.clone(),
-            )
-        },
-    );
-    let mut needs = Needs::of(cfg, manifest, &reads, &pushes, &rows);
-    let named: BTreeSet<String> = plan
-        .iter()
-        .flat_map(|s| s.repositories.iter().cloned())
-        .collect();
-    let mut stopped_at: Option<String> = None;
-    let mut ids = ids.to_vec();
+    let path = tree.record();
+    let locks = Locks::of(&tree);
+    let _run = locks.run()?;
+    // Holding the tree's run lock, this process no longer waits in the queue.
+    #[cfg(unix)]
+    drop(handed);
+    let clone = locks.clone_run()?;
+    // The file names the tree alone: no group of a step is written into it yet.
+    Holder {
+        tree: locks.git_dir().to_path_buf(),
+    }
+    .write(clone.file())?;
+    let mut seat = Seat::read(cfg, manifest)?;
+    let mut count = None;
     loop {
-        for id in &ids {
-            run_one(cfg, &path, &plan, id, &mut stopped_at, &mut needs)?;
+        let rec = Record::read(&path)?.unwrap_or_default();
+        // A start that bound since the last step began the record afresh, perhaps for another seat.
+        if count.is_some_and(|c| c != rec.run) {
+            seat = Seat::read(cfg, manifest)?;
         }
-        // A prompt accepted while the steps ran releases the second part to this process, the
-        // one that runs them, so no two processes run steps at once.
-        let next = Record::update(&path, Record::release)?;
-        if !next.is_empty() {
-            ids = next;
+        count = Some(rec.run);
+        if let Some(id) = next(&rec, &seat.plan) {
+            run_one(cfg, &path, locks.git_dir(), &mut seat, &id, rec.run)?;
+            continue;
+        }
+        // A prompt accepted while the steps ran releases the second part to this process.
+        if !Record::update(&path, Record::release)?.is_empty() {
             continue;
         }
         // The steps are over where none waits on a prompt, and in a seat that asks for a field
         // where one has been accepted: what no step names is had last, and the lines closing the
         // start are written. A start that stopped has no more to run.
         let rec = Record::read(&path)?.unwrap_or_default();
+        if rec.next_pending().is_some() {
+            continue;
+        }
         let stopped = rec.stopped.is_some();
-        if stopped || (!rec.waits() && (!asks || rec.accepted)) {
-            finish(&path, &mut needs, &named, stopped)?;
+        if stopped || (!rec.waits() && (!seat.asks || rec.accepted)) {
+            finish(&path, &mut seat.needs, &seat.named, stopped)?;
         }
-        // Where none was released meanwhile, the record says the steps no longer run.
-        ids = Record::update(&path, Record::end_of_steps)?;
-        if ids.is_empty() {
-            return Ok(Outcome::Ok);
-        }
+        return Ok(Outcome::Ok);
     }
 }
 
@@ -166,52 +216,67 @@ fn finish(path: &Path, needs: &mut Needs, named: &BTreeSet<String>, stopped: boo
     })
 }
 
-/// The step `id` of `plan` run, or named and not run, and what came of it written into the record.
+/// `step` settled in the record at `path`, only where its run count is still `run`: a step taken
+/// under a run a start that bound has since begun afresh leaves no outcome in the new record, which
+/// holds it pending and runs it again. Whether it was written.
+fn settled(path: &Path, run: u64, step: Step, stop: Option<Stopped>) -> Result<bool> {
+    Record::update(path, |rec| {
+        if rec.run != run {
+            return false;
+        }
+        if let Some(stop) = stop {
+            rec.stopped = Some(stop);
+        }
+        rec.settle(step);
+        true
+    })
+}
+
+/// The step `id` of the seat's plan run, or named and not run, under the run count `run`, and what
+/// came of it written into the record where the count is still that.
 fn run_one(
     cfg: &Config,
     path: &Path,
-    plan: &[seat::RecordedStep],
+    tree_dir: &Path,
+    seat: &mut Seat,
     id: &String,
-    stopped_at: &mut Option<String>,
-    needs: &mut Needs,
+    run: u64,
 ) -> Result<()> {
     let root = &cfg.workspace.path;
-    let Some(step) = plan.iter().find(|p| &p.id == id) else {
-        // The binding record was bound again after the start wrote its steps: the step is named
-        // and has no row to run, so it is settled and does not keep the start running.
-        return Record::update(path, |rec| {
-            rec.settle(Step {
-                kept: vec![format!(
-                    "the step `{id}` is not run: it is not in the plan of the binding record"
-                )],
-                ..Step::of(id, Became::NotRun)
-            });
-        });
+    let not_run = |line: String| {
+        Step {
+            kept: vec![line],
+            ..Step::of(id, Became::NotRun)
+        }
     };
-    let line = match stopped_at {
+    let Some(step) = seat.plan.iter().find(|p| &p.id == id) else {
+        // The binding record was bound again after the start wrote its steps: the step is named
+        // and has no row to run, so it is settled and owes nothing more.
+        let line =
+            format!("the step `{id}` is not run: it is not in the plan of the binding record");
+        return settled(path, run, not_run(line), None).map(drop);
+    };
+    // A step that exited 2 stopped the start: no step after it runs, in this process or a later.
+    let rec = Record::read(path)?.unwrap_or_default();
+    let line = match rec.stopped.as_ref().and_then(|s| s.step.as_ref()) {
         Some(at) => {
             Some(format!(
                 "the step `{id}` is not run: the start stopped at `{at}`"
             ))
         },
-        None => {
-            let rec = Record::read(path)?.unwrap_or_default();
-            unmet(&rec, id, &step.after)
-        },
+        None => unmet(&rec, id, &step.after),
     };
     if let Some(line) = line {
-        return Record::update(path, |rec| {
-            rec.settle(Step {
-                kept: vec![line],
-                ..Step::of(id, Became::NotRun)
-            });
-        });
+        return settled(path, run, not_run(line), None).map(drop);
     }
     // The step is marked running, with the time it began, and its file made new, before anything
     // of it runs, the clones it needs among them.
     let begun = Step::begun(id);
     let began = begun.began.clone();
-    Record::update(path, |rec| rec.settle(begun))?;
+    if !settled(path, run, begun, None)? {
+        return Ok(());
+    }
+    let needs = &mut seat.needs;
     let at = record::step_file(path, id);
     let mut file = File::create(&at).with_context(|| format!("making {}", at.display()))?;
     // The repositories the step names have a clone before it runs, what git says of each in the
@@ -229,6 +294,9 @@ fn run_one(
             ids.join(", ")
         );
         return Record::update(path, |rec| {
+            if rec.run != run {
+                return;
+            }
             for (repo, line) in lacking {
                 rec.uncloned_add(&repo, line);
             }
@@ -239,7 +307,7 @@ fn run_one(
             });
         });
     }
-    let done = execute(root, &step.run, &file)?;
+    let done = execute(root, tree_dir, &step.run, &file)?;
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),
@@ -250,29 +318,28 @@ fn run_one(
         _ => Became::Failed,
     };
     let stop = (outcome == Became::Stopped).then(|| {
-        done.lines
-            .iter()
-            .rev()
-            .find(|l| !l.trim().is_empty())
-            .cloned()
-            .unwrap_or_else(|| format!("the step `{id}` exited 2"))
-    });
-    if stop.is_some() {
-        *stopped_at = Some(id.clone());
-    }
-    Record::update(path, |rec| {
-        if let Some(line) = stop {
-            rec.stopped = Some(Stopped {
-                line,
-                step: Some(id.clone()),
-            });
+        Stopped {
+            line: done
+                .lines
+                .iter()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .cloned()
+                .unwrap_or_else(|| format!("the step `{id}` exited 2")),
+            step: Some(id.clone()),
         }
-        rec.settle(Step {
+    });
+    settled(
+        path,
+        run,
+        Step {
             id: id.clone(),
             outcome,
             began,
             seconds: done.seconds,
             kept,
-        });
-    })
+        },
+        stop,
+    )
+    .map(drop)
 }

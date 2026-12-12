@@ -19,6 +19,7 @@ use assert_cmd::Command;
 pub use homma_core::testing::global_configs_now;
 
 pub mod repos;
+pub mod runs;
 pub mod seats;
 pub mod start;
 pub mod steps;
