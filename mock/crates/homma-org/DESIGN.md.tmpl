@@ -613,7 +613,7 @@ the kinds and fields homma's code reads. A class's `steps`, `reads`, `pushes`
 and `prompt_fields` are set families of the composition with no denying side,
 declared by the one list of families beside `dispatches`. A `start_step` has,
 beside its other fields, `check`, a non-empty list of text, `within`, a
-`repository`, and `limit`, a whole number, each optional.
+`repository`, `limit`, a whole number, and `every_seat`, a flag, each optional.
 
 The rows are read through the registry's environment, which this crate
 implements over the content repository: its root as the repository root and as
@@ -634,9 +634,8 @@ step the seat does not run, the check naming both; a step's `when` names only wo
 `[start] sources` lists, and no word where that key is unset; a step's `repositories`, and its `within`, name only repositories every seat
 holding it reads or pushes to; a step's `limit` is a whole number above zero;
 no two `repository` rows share a directory, and each
-directory is one plain name; where `[start] every_seat` is set, every id it
-names answers to a `start_step` row, and every seat, a role naming classes
-checked as the seat it forms, holds each such step among its composed steps,
+directory is one plain name; every seat, a role naming classes checked as the
+seat it forms, holds every step marked `every_seat` among its composed steps,
 the check naming the seat and the step; a seat has a class; a role names exactly one of a seat and a non-empty
 list of classes; a seat's `agent` names a class it holds that carries a facet,
 and only where two or more do; a class dispatches only classes with a facet; no
