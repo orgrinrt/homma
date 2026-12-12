@@ -32,6 +32,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
         ("start_step", "check", "string[]", false),
         ("start_step", "within", "repository", false),
         ("start_step", "limit", "integer", false),
+        ("start_step", "every_seat", "boolean", false),
         ("start_step", "description", "string", true),
         ("repository", "remote", "string", true),
         ("repository", "directory", "string", false),
@@ -51,7 +52,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     // The control: the declaration names no field the design does not give a step.
     let kinds = seats::kinds().unwrap();
     let step = kinds.get("start_step").unwrap();
-    assert_eq!(step.fields.len(), 9, "{:?}", step.fields);
+    assert_eq!(step.fields.len(), 10, "{:?}", step.fields);
     assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
 }
 
@@ -202,6 +203,16 @@ fn a_step_s_limit_is_read_as_the_seconds_each_of_its_programs_may_run() {
     let rows = loaded(text).unwrap();
     assert_eq!(rows.steps()["slow"].limit, Some(3600));
     assert_eq!(rows.steps()["quick"].limit, None);
+}
+
+#[test]
+fn a_step_marked_every_seat_is_read_as_one_every_seat_runs() {
+    // Mutation: a step row read without its flag holds it false.
+    let text = "[[start_step]]\nid = \"trust\"\ndescription = \"d\"\nrun = [\"true\"]\nevery_seat = \
+                true\n\n[[start_step]]\nid = \"plain\"\ndescription = \"d\"\nrun = [\"true\"]\n";
+    let rows = loaded(text).unwrap();
+    assert!(rows.steps()["trust"].every_seat);
+    assert!(!rows.steps()["plain"].every_seat);
 }
 
 #[test]

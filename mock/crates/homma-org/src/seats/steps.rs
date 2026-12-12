@@ -202,18 +202,31 @@ fn cycles(rows: &Rows) -> Vec<Vec<String>> {
 }
 
 /// What a seat holding `held` is refused for of a start, one line each, `who` naming the seat or
-/// the role that forms it: a step whose `after` names a step the seat does not run, and a step's
-/// repository the seat neither reads nor pushes to.
+/// the role that forms it: a step marked `every_seat` the seat does not run, a step whose `after`
+/// names a step the seat does not run, and a step's repository the seat neither reads nor pushes
+/// to.
 pub(crate) fn seat_refusals(rows: &Rows, who: &str, held: &[&ClassRow]) -> Vec<Refusal> {
     let run: BTreeSet<&str> = held
         .iter()
         .flat_map(|c| c.steps.iter().map(String::as_str))
         .collect();
+    let mut refused = Vec::new();
+    // A step marked for every seat is one every seat's plan holds; with none marked, nothing is
+    // required.
+    for step in rows
+        .steps
+        .values()
+        .filter(|s| s.every_seat && !run.contains(s.id.as_str()))
+    {
+        refused.push(Refusal::new(format!(
+            "{who} does not run the step `{}`, which every seat runs",
+            step.id
+        )));
+    }
     let needed: BTreeSet<&str> = held
         .iter()
         .flat_map(|c| c.reads.iter().chain(&c.pushes).map(String::as_str))
         .collect();
-    let mut refused = Vec::new();
     for id in &run {
         let Some(step) = rows.steps.get(*id) else { continue };
         for after in step.after.iter().filter(|a| !run.contains(a.as_str())) {

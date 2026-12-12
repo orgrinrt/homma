@@ -128,6 +128,8 @@ pub struct StepRow {
     /// The seconds each program of the step may run, as the row wrote them: the check refuses one
     /// that is not above zero. None says no program of the step has a limit.
     pub limit:        Option<i64>,
+    /// Every seat runs it: the check refuses a seat whose plan lacks it.
+    pub every_seat:   bool,
     /// What it does.
     pub description:  String,
     /// The file the row was read from.

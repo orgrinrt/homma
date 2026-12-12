@@ -153,6 +153,11 @@ type = "integer"
 description = "The seconds each program of the step, its check and its run, may run; absent, none has a limit."
 
 [[registry.namespace.field]]
+name = "every_seat"
+type = "boolean"
+description = "Every seat runs this step: the check refuses a seat whose plan lacks it."
+
+[[registry.namespace.field]]
 name = "check"
 type = "string[]"
 description = "A program that shows whether what the step puts in place is there and current: exit 0 says it is, anything else that the step's run is owed."

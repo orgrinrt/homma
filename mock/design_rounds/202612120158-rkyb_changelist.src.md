@@ -514,7 +514,29 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 
 ## Part 9: `every_seat`
 
-Not yet built. Test: `every_seat`.
+Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/rows.rs`,
+`mock/crates/homma-org/src/seats/load.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
+`mock/crates/homma-org/tests/seats/start_check.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs`,
+`mock/crates/homma-engine/tests/seat_check.rs`
+
+### ADD: the flag `every_seat` of a step, and the seat that lacks the step it marks
+
+- `start_step` gains `every_seat`, a flag, optional, read into `StepRow` and not carried by the plan:
+  a flag on the row names no other row, and a seat that runs the step has it in its plan already.
+- The check of a seat, which is also the check of a role naming classes as the seat it forms, refuses
+  a seat whose composed steps lack a step marked `every_seat`, one line naming the seat or role and
+  the step. With no step marked, nothing is required. `homma seat check` prints that line and exits
+  1, through the check it already runs; no code of the engine reads the flag.
+- `a_seat_whose_plan_lacks_a_step_marked_every_seat_is_refused_naming_the_seat_and_the_step` (over a
+  seat, the same seat with a second class that gives the step, and a role naming classes) and
+  `with_no_step_marked_every_seat_nothing_is_required` (`start_check.rs`, `homma-org`),
+  `a_step_marked_every_seat_is_read_as_one_every_seat_runs` (`start_kinds.rs`; the field list there
+  gains `every_seat` and a step's fields count ten) and
+  `check_refuses_a_seat_whose_plan_lacks_a_step_marked_every_seat_naming_both` (`seat_check.rs`, over
+  the binary). Each fails where the check does not hold a seat, or a role's classes, to the flag.
+- Not tested here: a start that refuses such a seat. The design says a start and the commit hook
+  refuse it through the same check; nothing of a start reads the flag, so no start test of it was
+  written beyond the check's own.
 
 ## Part 10: `[start] reach_seconds` and the reach
 

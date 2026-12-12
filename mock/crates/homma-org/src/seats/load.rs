@@ -118,6 +118,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     check,
                     within: text(&row, "within"),
                     limit: row.field("limit").and_then(Value::<Unresolved>::as_integer),
+                    every_seat: flag(&row, "every_seat"),
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
