@@ -52,10 +52,10 @@ pinning the race), `a-step-that-checks-what-it-installs` (parts 6 to 9), `one-ru
 - `limit` and `reach_seconds` are whole numbers with zero refused where they are read, not a type
   that cannot hold zero; an empty `check` means no check; and the start lock held is an optional
   lock passed by reference, where a token taken by the hand-over would hold the rule by type.
-- A start or a prompt that binds begins the record afresh keeping the sources of the starts that
-  wait on the start lock, and those starts wait no more in the record. Where one of them binds when
-  it takes the lock, it keeps none of the others' sources, though they still wait. Telling a start
-  that still waits from one ended while it waited needs a mark the record does not hold.
+- A start that binds begins the record afresh keeping the sources of the starts that wait on the
+  start lock, and those starts wait no more in the record. Where one of them binds when it takes the
+  lock, it keeps none of the others' sources, though they still wait. Telling a start that still
+  waits from one ended while it waited needs a mark the record does not hold.
 
 ## Part 1: the record and the step's file
 
@@ -264,7 +264,6 @@ Built. Files: `mock/crates/homma-engine/src/files.rs`, `mock/crates/homma-engine
 ## Part 3: the prompt verb in the same protocol
 
 Built. Files: `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
-`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
 `mock/crates/homma-engine/tests/start_prompt_probe.rs`, `mock/crates/homma-engine/tests/start_prompt_lock.rs`,
 `mock/crates/homma-engine/tests/start_start_lock.rs`, `mock/crates/homma-engine/tests/support/start.rs`.
 
@@ -279,15 +278,19 @@ Built. Files: `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
   the record as it stands under the lock; a prompt refused for a field, or one after a prompt was
   accepted, holds it for as long as it takes to read the record. A prompt whose input is still being
   written holds no lock.
-- A prompt that binds an unbound session begins the record afresh by `Record::afresh`, the helper a
-  start that binds uses: the run count raised, the source the record began with first, then the
-  sources of the starts whose entries still wait, and nothing else of the record before it.
+- A prompt that binds an unbound session begins the record afresh with the run count raised, keeping
+  every source the record holds and the entries of the starts that still wait on the start lock, so
+  a start that binds after it keeps their sources as it keeps those of any start that waits. It does
+  not go through `Record::afresh`, which puts a start's own source first and drops the sources of the
+  starts before it: a prompt has no source of its own, and
+  `the_bind_of_a_prompt_waits_for_the_lock_of_the_record_and_keeps_the_sources_it_holds`
+  (`start_record.rs`) holds that its bind keeps every source it finds.
 - `a_prompt_waiting_on_its_input_holds_no_start_of_the_tree` (`start_prompt_lock.rs`): a start made
   while a prompt's input stays open ends. Fails where the prompt takes the lock before it reads its
-  input. `a_prompt_that_binds_begins_the_record_afresh_keeping_the_sources_of_the_starts_that_wait`
-  (`start_start_lock.rs`): two starts wait on the start lock while a prompt binds, and the record
-  then holds the source it began with and theirs, not the source of a start before the bind. Fails
-  where the prompt's bind keeps every source of the record.
+  input. `starts_that_wait_while_a_prompt_binds_keep_their_sources_through_a_start_that_binds_after_it`
+  (`start_start_lock.rs`): two starts wait on the start lock while a prompt binds, and a start that
+  binds after the prompt keeps both their sources after its own. Fails where the prompt's bind
+  drops the entries of the starts that wait.
 - In part 2 the prompt already released its steps and handed them on through `hand::on`; it took no
   start lock there.
 - `a_prompt_that_binds_is_read_as_a_start_s_own_part_until_it_has_handed_its_steps_on`: a prompt

@@ -37,30 +37,42 @@ fn ended(children: Vec<Child>) {
 }
 
 #[test]
-fn a_prompt_that_binds_begins_the_record_afresh_keeping_the_sources_of_the_starts_that_wait() {
-    // Mutation: a prompt's bind that keeps every source of the record keeps `resume` of the start
-    // before it; one that begins the record with its own source alone drops both `clear`.
+fn starts_that_wait_while_a_prompt_binds_keep_their_sources_through_a_start_that_binds_after_it() {
+    // Mutation: a prompt's bind that drops the entries of the starts that wait, keeping their
+    // sources alone, leaves the start that binds after it nothing to keep but its own source.
     let d = with_steps(PROMPT_TABLE, &[marks("a", "")], &[]);
     let root = d.path();
     without_a_role(root);
     passed(&at(root, "startup"));
-    passed(&at(root, "resume"));
-    assert_eq!(sources(root), ["startup", "resume"]);
+    assert_eq!(sources(root), ["startup"]);
     // Two starts wait on the tree's start lock while the prompt is made; each wrote its source and
-    // its entry, which an end of it while it waits leaves as they are.
+    // its entry, which an end of it while it waits leaves as they are, so the record holds what it
+    // holds while they wait.
     let start_lock = hold(&lock_files(root)[2]);
-    let children = vec![waits(root, "clear"), waits(root, "clear")];
-    let wrote = within(30, || sources(root).len() == 4);
+    let children = vec![waits(root, "clear"), waits(root, "resume")];
+    let wrote = within(30, || sources(root).len() == 3);
     ended(children);
     assert!(wrote, "the waiting starts' sources: {:?}", sources(root));
     drop(start_lock);
     let out = prompt(root, "role: builder");
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     passed(&wait(root));
+    let mut kept = sources(root);
+    kept[1 ..].sort();
     assert_eq!(
-        sources(root),
-        ["startup", "clear", "clear"],
-        "the source the record began with first, then the waiting starts'"
+        kept,
+        ["startup", "clear", "resume"],
+        "the prompt's bind keeps them"
+    );
+    // A start that binds after the prompt keeps the sources of the starts that still wait.
+    passed(&at(root, "startup"));
+    passed(&wait(root));
+    let mut kept = sources(root);
+    kept[1 ..].sort();
+    assert_eq!(
+        kept,
+        ["startup", "clear", "resume"],
+        "its own source first, then the waiting starts'"
     );
 }
 

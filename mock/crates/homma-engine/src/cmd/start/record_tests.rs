@@ -36,13 +36,13 @@ fn a_start_that_binds_keeps_the_sources_of_the_starts_that_wait_and_its_own_firs
             source: source.to_string(),
         });
     }
-    rec.afresh(Some("one"), Some("startup"));
+    rec.afresh("one", Some("startup"));
     assert_eq!(rec.run, 4);
     assert_eq!(rec.sources, ["startup", "resume"]);
     assert!(rec.steps.is_empty());
     assert!(rec.waiting.is_empty(), "the kept sources wait no more");
     // A waiting start that binds after it finds its entry gone and still puts its source first.
-    rec.afresh(Some("two"), Some("resume"));
+    rec.afresh("two", Some("resume"));
     assert_eq!(rec.sources, ["resume"]);
 }
 

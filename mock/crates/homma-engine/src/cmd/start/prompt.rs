@@ -330,14 +330,19 @@ fn unbound_session(
     {
         println!("{}", not_taken(named, &role));
     }
-    // A bind at a prompt is a start's bind: the record, as it stands under the lock, begins afresh
-    // as a start's does, the source of the start that began it first and then the sources of the
-    // starts that wait on the lock, and names the binding by the bytes its own bind wrote.
+    // A bind at a prompt is a start's bind: the record, as it stands under the lock, begins
+    // afresh, keeping its sources and the entries of the starts that wait on the lock, so a start
+    // that binds after it keeps their sources still, and names the binding by the bytes its own
+    // bind wrote.
     let source = Record::update(path, |rec| {
-        let source = rec.sources.first().cloned();
-        rec.afresh(None, source.as_deref());
-        rec.binding = digest;
-        source
+        *rec = Record {
+            run: rec.run + 1,
+            binding: digest,
+            sources: std::mem::take(&mut rec.sources),
+            waiting: std::mem::take(&mut rec.waiting),
+            ..Record::default()
+        };
+        rec.sources.first().cloned()
     })?;
     // A prompt that binds an unbound session wrote the record itself.
     // A prompt that binds and whose part 3 is refused is accepted all the same, since a prompt

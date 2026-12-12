@@ -544,15 +544,14 @@ impl Record {
         .1)
     }
 
-    /// The record begun afresh by a start that binds, or a prompt that binds, holding the tree's
-    /// start lock: the run count raised, its own source first and then the sources of the starts
-    /// that wait on the lock, which are kept so and wait no more in the record. `token` is the
-    /// binding start's own entry, none for a prompt, which wrote none.
-    pub(crate) fn afresh(&mut self, token: Option<&str>, source: Option<&str>) {
+    /// The record begun afresh by a start that binds, holding the tree's start lock: the run count
+    /// raised, its own source first and then the sources of the starts that wait on the lock, which
+    /// are kept so and wait no more in the record.
+    pub(crate) fn afresh(&mut self, token: &str, source: Option<&str>) {
         let kept = self
             .waiting
             .iter()
-            .filter(|w| Some(w.token.as_str()) != token)
+            .filter(|w| w.token != token)
             .map(|w| w.source.clone());
         *self = Self {
             run: self.run + 1,
