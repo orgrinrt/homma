@@ -1,12 +1,14 @@
 //! Whether the system's lock on a file is seen free once the process that held it is killed,
 //! whether a program that process started keeps it, and whether that program is still found by
-//! the process group of the killed holder.
+//! its process group, and known by the start time of the group's leader, once the holder is gone.
 //!
 //! A holder, started in a session of its own as a start's process of the steps would be, takes
 //! the lock std's `File::try_lock` takes, starts `sleep` as a step would, and waits. The sketch
-//! then kills the holder outright and asks: is the lock free, is the group still there, and once
-//! the group's last program is killed, is the group gone. Run twice: with the lock's descriptor
-//! closed on exec, as std opens every file, and with it handed to the program.
+//! then kills the holder outright and asks: is the lock free, is the group still there, does its
+//! leader still have the start time it had, and once the group is killed, is it gone. Three
+//! cases: the lock's descriptor closed on exec, as std opens every file, the program in the
+//! holder's group; the descriptor handed to the program; and the program in a group of its own,
+//! as each step runs. Nothing here prints a process id or names a process of the machine.
 
 use std::fs::{File, TryLockError};
 use std::os::fd::AsRawFd;
@@ -15,7 +17,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-/// The state letter of `pid` in `/proc/<pid>/stat`, or none where there is no such process.
+/// Field 22 of `/proc/<pid>/stat`, the start time of `pid` in clock ticks since boot, or none
+/// where there is no such process.
+fn started(pid: i32) -> Option<u64> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let after = stat.rsplit_once(") ")?.1;
+    // `after` begins at field 3; field 22 is the 20th of it.
+    after.split_whitespace().nth(19)?.parse().ok()
+}
+
+/// The state letter of `pid`, or none where there is no such process.
 fn state(pid: i32) -> Option<char> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     stat.rsplit_once(") ")?.1.chars().next()
@@ -32,13 +43,36 @@ fn free(path: &Path) -> bool {
     }
 }
 
-/// Whether any process is in the group `pgid`, by the signal 0 the system checks and does not send.
+/// Whether any process is in the group `pgid`, by the signal 0 the system checks and does not
+/// send.
 fn group_there(pgid: i32) -> bool {
     unsafe { libc::kill(-pgid, 0) == 0 }
 }
 
-/// The holder: takes the lock, hands it on or not, starts the program and says both ids.
-fn holder(lock: &str, ready: &str, hand: bool) -> ! {
+/// How the holder starts its program.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Case {
+    /// The descriptor closed on exec, the program in the holder's group.
+    ClosedOnExec,
+    /// The descriptor handed to the program.
+    HandedOn,
+    /// The descriptor closed on exec, the program in a group of its own.
+    OwnGroup,
+}
+
+impl Case {
+    fn word(self) -> &'static str {
+        match self {
+            Self::ClosedOnExec => "closed",
+            Self::HandedOn => "handed",
+            Self::OwnGroup => "own",
+        }
+    }
+}
+
+/// The holder: takes the lock, hands it on or not, starts the program and says both ids in its
+/// ready file, which only the sketch reads.
+fn holder(lock: &str, ready: &str, case: &str) -> ! {
     let file = File::options()
         .write(true)
         .create(true)
@@ -46,7 +80,7 @@ fn holder(lock: &str, ready: &str, hand: bool) -> ! {
         .open(lock)
         .unwrap();
     file.try_lock().expect("the holder takes the lock first");
-    if hand {
+    if case == "handed" {
         // Clear the close-on-exec flag, so the program started below keeps the descriptor.
         unsafe {
             let fd = file.as_raw_fd();
@@ -54,30 +88,27 @@ fn holder(lock: &str, ready: &str, hand: bool) -> ! {
             libc::fcntl(fd, libc::F_SETFD, flags & !libc::FD_CLOEXEC);
         }
     }
-    let child = Command::new("sleep")
-        .arg("30")
+    let mut cmd = Command::new("sleep");
+    cmd.arg("30")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+        .stderr(Stdio::null());
+    if case == "own" {
+        cmd.process_group(0);
+    }
+    let child = cmd.spawn().unwrap();
     std::fs::write(ready, format!("{} {}", std::process::id(), child.id())).unwrap();
     std::thread::sleep(Duration::from_secs(60));
     std::process::exit(0);
 }
 
-fn case(dir: &Path, hand: bool) {
-    let lock = dir.join(format!("run-{hand}.lock"));
-    let ready = dir.join(format!("ready-{hand}"));
+fn run(dir: &Path, case: Case) {
+    let lock = dir.join(format!("run-{}.lock", case.word()));
+    let ready = dir.join(format!("ready-{}", case.word()));
     let me = std::env::current_exe().unwrap();
     let mut cmd = Command::new(me);
-    cmd.args([
-        "holder",
-        lock.to_str().unwrap(),
-        ready.to_str().unwrap(),
-        if hand { "hand" } else { "keep" },
-    ])
-    .stdin(Stdio::null());
+    cmd.args(["holder", lock.to_str().unwrap(), ready.to_str().unwrap(), case.word()])
+        .stdin(Stdio::null());
     unsafe {
         cmd.pre_exec(|| {
             if libc::setsid() == -1 {
@@ -98,21 +129,25 @@ fn case(dir: &Path, hand: bool) {
         std::thread::sleep(Duration::from_millis(50));
     }
     let (h, c) = ids.expect("the holder said its ids");
-    let label = if hand { "handed to the program" } else { "closed on exec" };
-    println!("[{label}] holder {h}, program {c}, group {h}");
+    // The group the program is in: the holder's, or its own.
+    let group = if case == Case::OwnGroup { c } else { h };
+    let leader_start = started(group);
+    println!("[{case:?}]");
     println!("  while the holder lives: lock free = {}", free(&lock));
     unsafe { libc::kill(h, libc::SIGKILL) };
     let _ = holder.wait();
+    let still = started(group);
     println!(
-        "  the holder killed and reaped: lock free = {}, group there = {}, program state = {:?}",
+        "  the holder killed and reaped: lock free = {}, the program's group there = {}, program state = {:?}, the group's leader there with the start time it had = {}",
         free(&lock),
-        group_there(h),
-        state(c)
+        group_there(group),
+        state(c),
+        still.is_some() && still == leader_start,
     );
-    unsafe { libc::kill(-h, libc::SIGKILL) };
+    unsafe { libc::kill(-group, libc::SIGKILL) };
     let mut gone_after = None;
     for n in 0 .. 50 {
-        if !group_there(h) {
+        if !group_there(group) {
             gone_after = Some(n);
             break;
         }
@@ -129,16 +164,12 @@ fn case(dir: &Path, hand: bool) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("holder") {
-        holder(&args[2], &args[3], args[4] == "hand");
+        holder(&args[2], &args[3], &args[4]);
     }
     let dir: PathBuf = std::env::temp_dir().join(format!("sketch-lock-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    println!(
-        "this process is pid {}, the system's pid 1 is {:?}",
-        std::process::id(),
-        std::fs::read_to_string("/proc/1/comm").map(|s| s.trim().to_string())
-    );
-    case(&dir, false);
-    case(&dir, true);
+    run(&dir, Case::ClosedOnExec);
+    run(&dir, Case::HandedOn);
+    run(&dir, Case::OwnGroup);
     let _ = std::fs::remove_dir_all(&dir);
 }
