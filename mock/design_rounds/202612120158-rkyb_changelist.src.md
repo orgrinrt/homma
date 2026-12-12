@@ -419,7 +419,11 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
   `a_step_with_no_check_runs_as_before_at_every_start_that_selects_it` and
   `the_file_of_a_step_holds_the_check_the_run_and_the_check_after_it_each_under_a_line`
   (`start_check.rs`). Each fails where a step passes on its run's exit alone, runs whatever its check
-  says, or reads a check that cannot start as a pass.
+  says, or reads a check that cannot start as a pass; the second counts the check's two runs, so it
+  fails where the check after the run is not made.
+- `a_check_that_exits_two_stops_nothing_and_the_run_is_made` (`start_check.rs`): a check that exits 2
+  before and after the run makes the run, fails the step and lets the next step run. It fails where a
+  check's exit 2 is read as the step's stop.
 - Found as the session finds it: `of_two_programs_of_one_name_on_the_path_the_check_runs_the_first`
   and `a_check_with_a_relative_path_runs_from_the_root_and_an_absolute_one_as_it_is`
   (`start_check.rs`). The relative path from `within` is part 7's.
@@ -465,7 +469,8 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 - `a_step_within_a_repository_runs_and_checks_from_its_clone_which_is_cloned_first`,
   `a_relative_path_of_a_step_within_a_repository_is_found_from_its_clone` and
   `a_step_whose_within_cannot_be_cloned_is_not_run` (`start_within.rs`): the first two fail where a
-  step runs from the root, the third where it runs with no clone. In `homma-org`:
+  step runs from the root, the third where it runs with no clone, its program writing into a
+  temporary directory of the test's own by its whole path. In `homma-org`:
   `a_step_within_a_repository_the_seat_neither_reads_nor_pushes_to_is_refused` (`start_check.rs`),
   which fails where the check reads `repositories` alone, and
   `a_step_s_within_is_read_as_the_repository_it_runs_from` (`start_kinds.rs`); the field list there

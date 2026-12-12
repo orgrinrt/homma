@@ -84,14 +84,47 @@ fn a_step_whose_check_passes_is_recorded_current_and_its_run_is_not_made() {
 
 #[test]
 fn a_step_whose_check_fails_runs_and_checks_again_and_passes_where_the_check_then_passes() {
-    // Mutation: a step that does not run its check after the run reads `current` as it was, or
-    // runs nothing where the check fails, so `run-a` is missing.
-    let d = with_own(&[thing("a")]);
+    // Mutation: a step that does not run its check after the run writes one line of `checks`, not
+    // two; one that runs nothing where the check fails leaves `run-a` missing.
+    let d = with_own(&[checked(
+        "a",
+        "echo c >> checks; [ -e thing-a ]",
+        "echo run-a >> ran; touch thing-a",
+    )]);
     started(d.path());
     assert_eq!(ran(d.path()), ["run-a"]);
+    let checks = std::fs::read_to_string(d.path().join("checks")).unwrap();
+    assert_eq!(
+        checks.lines().count(),
+        2,
+        "the check ran before the run and after it: {checks:?}"
+    );
     assert_eq!(outcome(d.path(), "a").unwrap().0, "passed");
     assert!(!current(d.path(), "a"), "it was installed, not current");
     assert!(d.path().join("thing-a").exists());
+}
+
+#[test]
+fn a_check_that_exits_two_stops_nothing_and_the_run_is_made() {
+    // Mutation: a check's exit 2 read as the step's stop makes no run, records `a` stopped and
+    // leaves `b` unrun, the wait exiting 2.
+    let d = with_own(&[
+        checked("a", "echo c >> checks; exit 2", "echo run-a >> ran"),
+        step("b", &["sh", "-c", "echo run-b >> ran"], ""),
+    ]);
+    let start = at(d.path(), "startup");
+    assert_eq!(start.status.code(), Some(0), "{}", said(&start));
+    let waited = wait(d.path());
+    assert_eq!(
+        ran(d.path()),
+        ["run-a", "run-b"],
+        "the run was made and the start went on"
+    );
+    let checks = std::fs::read_to_string(d.path().join("checks")).unwrap();
+    assert_eq!(checks.lines().count(), 2, "{checks:?}");
+    let (state, kept) = outcome(d.path(), "a").unwrap();
+    assert_eq!(state, "failed", "{kept:?}");
+    assert_eq!(waited.status.code(), Some(1), "{}", said(&waited));
 }
 
 #[test]

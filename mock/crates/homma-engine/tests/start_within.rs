@@ -90,16 +90,23 @@ fn a_relative_path_of_a_step_within_a_repository_is_found_from_its_clone() {
 
 #[test]
 fn a_step_whose_within_cannot_be_cloned_is_not_run() {
-    // Mutation: a step that runs from the root where its clone is missing writes `ran`.
+    // Mutation: a step run where its clone is missing, from the root since the clone's directory is
+    // not there, writes `ran` into the test's own directory, which it names whole, so the write
+    // lands there from any directory and nothing is written outside the test's directories.
+    let seen = tempfile::tempdir().unwrap();
     let d = within(
         &support::repos::gone(),
-        "echo run-a >> ../ran",
+        &format!("echo run-a >> {}/ran", seen.path().display()),
         "within = \"lib\"",
     );
     let start = at(d.path(), "startup");
     assert_eq!(start.status.code(), Some(0), "{}", said(&start));
     let waited = wait(d.path());
+    assert!(
+        ran(seen.path()).is_empty(),
+        "the step was not run: {}",
+        said(&waited)
+    );
     assert_eq!(waited.status.code(), Some(1), "{}", said(&waited));
-    assert!(ran(d.path()).is_empty());
     assert!(!d.path().join("lib").exists());
 }
