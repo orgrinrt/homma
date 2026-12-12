@@ -80,8 +80,8 @@ fn spawn(manifest: &Path, queue: crate::files::Lock) -> Result<()> {
         command.arg("--queue").arg(fd.to_string());
         file
     };
-    // Off unix no descriptor is handed to a child, which this design leaves open: the queue lock
-    // goes here and the process takes the tree's run lock itself.
+    // Off unix no descriptor is handed to a child: the queue lock goes here and the process takes
+    // the tree's run lock itself.
     #[cfg(not(unix))]
     drop(queue);
     command
