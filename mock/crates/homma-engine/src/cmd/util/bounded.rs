@@ -161,67 +161,120 @@ pub(crate) fn run(mut child: Child, input: &str, limit: Duration) -> Result<Ran,
             let _ = stdin.write_all(body.as_bytes());
         });
     }
-    let out = drain(child.stdout.take());
-    let err = drain(child.stderr.take());
+    let out = drain(child.stdout.take(), None);
+    let err = drain(child.stderr.take(), None);
+    let status = settle(&mut child, &[&out, &err], Some(limit))?;
+    Ok(Ran {
+        status,
+        stdout: out.bytes(),
+        stderr: err.bytes(),
+    })
+}
+
+/// `command` spawned in a group of its own with its output and its errors on one pipe, read here
+/// and each piece written to `sink` as it comes, so the file holds what the child wrote while it
+/// runs, in the order it wrote it. It is waited on by the law of [`run`]: at most `limit` where
+/// one is given and with no bound where none is, then [`GRACE`] for the pipe, past which its group
+/// is ended. Its input is nothing. What it wrote comes back as the run's output.
+///
+/// # Errors
+/// The command did not start, the child ran past `limit`, or waiting on it failed; the last two
+/// end its group.
+pub(crate) fn run_into(
+    mut command: Command,
+    sink: std::fs::File,
+    limit: Option<Duration>,
+) -> Result<Result<Ran, Stopped>, std::io::Error> {
+    let (reader, writer) = std::io::pipe()?;
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(writer.try_clone()?)
+        .stderr(writer);
+    let spawned = spawn(&mut command);
+    // The command holds this process's end of the pipe's writing side; it is let go here, so the
+    // pipe ends when the child and what it left holding it have.
+    drop(command);
+    let mut child = spawned?;
+    let out = drain(Some(reader), Some(sink));
+    Ok(settle(&mut child, &[&out], limit).map(|status| {
+        Ran {
+            status,
+            stdout: out.bytes(),
+            stderr: Vec::new(),
+        }
+    }))
+}
+
+/// The child waited on for at most `limit`, or with no bound where none is given, then for at most
+/// [`GRACE`] for each of `pipes` to end; a pipe still open after it has its holder ended with the
+/// group. The child is reaped last.
+fn settle(
+    child: &mut Child,
+    pipes: &[&Pipe],
+    limit: Option<Duration>,
+) -> Result<ExitStatus, Stopped> {
     let start = Instant::now();
     loop {
-        match exited(&mut child) {
+        match exited(child) {
             Ok(true) => break,
-            Ok(false) if start.elapsed() >= limit => {
-                end(&mut child);
+            Ok(false) if limit.is_some_and(|l| start.elapsed() >= l) => {
+                end(child);
                 return Err(Stopped::RanPast);
             },
             Ok(false) => std::thread::sleep(Duration::from_millis(40)),
             Err(e) => {
-                end(&mut child);
+                end(child);
                 return Err(Stopped::Wait(e));
             },
         }
     }
     let until = Instant::now() + GRACE;
-    let (stdout, out_ended) = out.take(until);
-    let (stderr, err_ended) = err.take(until);
-    if !(out_ended && err_ended) {
-        end_group(&child);
+    let mut ended = true;
+    for pipe in pipes {
+        ended &= pipe.ended_by(until);
     }
-    let status = match child.wait() {
-        Ok(s) => s,
+    if !ended {
+        end_group(child);
+    }
+    match child.wait() {
+        Ok(s) => Ok(s),
         Err(e) => {
-            end(&mut child);
-            return Err(Stopped::Wait(e));
+            end(child);
+            Err(Stopped::Wait(e))
         },
-    };
-    Ok(Ran {
-        status,
-        stdout,
-        stderr,
-    })
+    }
 }
 
 /// What a pipe has delivered so far, and the signal that it reached its end.
 struct Pipe {
     bytes: Arc<Mutex<Vec<u8>>>,
     done:  Receiver<()>,
+    ended: std::cell::Cell<bool>,
 }
 
 impl Pipe {
-    /// The bytes read, after waiting until `until` for the end of the pipe, and whether it ended.
-    fn take(&self, until: Instant) -> (Vec<u8>, bool) {
-        let ended = self
-            .done
-            .recv_timeout(until.saturating_duration_since(Instant::now()))
-            .is_ok();
-        (
-            self.bytes.lock().map(|b| b.clone()).unwrap_or_default(),
-            ended,
-        )
+    /// Whether the pipe has ended, waiting until `until` for it.
+    fn ended_by(&self, until: Instant) -> bool {
+        if !self.ended.get() {
+            let ended = self
+                .done
+                .recv_timeout(until.saturating_duration_since(Instant::now()))
+                .is_ok();
+            self.ended.set(ended);
+        }
+        self.ended.get()
+    }
+
+    /// The bytes read so far.
+    fn bytes(&self) -> Vec<u8> {
+        self.bytes.lock().map(|b| b.clone()).unwrap_or_default()
     }
 }
 
 /// Read a pipe on a thread of its own, so a child that writes more than the pipe holds is never left
 /// waiting for a reader that is waiting for the child, and what arrived is there even if the pipe
-/// never ends.
-fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Pipe {
+/// never ends. Each piece read is written to `sink` too, where one is given.
+fn drain<R: Read + Send + 'static>(pipe: Option<R>, mut sink: Option<std::fs::File>) -> Pipe {
     let bytes = Arc::new(Mutex::new(Vec::new()));
     let (tx, done) = std::sync::mpsc::channel();
     let shared = Arc::clone(&bytes);
@@ -236,6 +289,10 @@ fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Pipe {
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(_) => break,
                 };
+                if let Some(file) = sink.as_mut() {
+                    // A file that cannot be written loses its copy; the bytes are still kept.
+                    let _ = file.write_all(&chunk[.. n]);
+                }
                 if let Ok(mut b) = shared.lock() {
                     b.extend_from_slice(&chunk[.. n]);
                 }
@@ -246,5 +303,6 @@ fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> Pipe {
     Pipe {
         bytes,
         done,
+        ended: std::cell::Cell::new(false),
     }
 }

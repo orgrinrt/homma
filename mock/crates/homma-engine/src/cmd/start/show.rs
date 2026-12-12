@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! `homma start show`: the start record as it lies.
+//! `homma start show`: the start record as it lies, and after it the file of each step's output,
+//! one comment line a step, so what is printed still reads as the record.
 
 use anyhow::{Context, Result};
 use homma_core::Config;
@@ -11,7 +12,8 @@ use homma_core::Config;
 use super::record::{self, Record};
 use crate::cmd::Outcome;
 
-/// The record printed whole, or one line and exit 1 where no start ran.
+/// The record printed whole, then the file of each step it names, or one line and exit 1 where no
+/// start ran.
 ///
 /// # Errors
 /// The record cannot be read.
@@ -22,11 +24,21 @@ pub fn show(cfg: &Config) -> Result<Outcome> {
     };
     match std::fs::read_to_string(&path) {
         Ok(text) => {
-            if let Err(why) = Record::parse(&text) {
-                println!("the start record does not read ({why}), so run `homma start` again");
-                return Ok(Outcome::Exit(1));
-            }
+            let rec = match Record::parse(&text) {
+                Ok(rec) => rec,
+                Err(why) => {
+                    println!("the start record does not read ({why}), so run `homma start` again");
+                    return Ok(Outcome::Exit(1));
+                },
+            };
             print!("{text}");
+            for step in &rec.steps {
+                println!(
+                    "# the file of the step `{}`: {}",
+                    step.id,
+                    record::step_file(&path, &step.id).display()
+                );
+            }
             Ok(Outcome::Ok)
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {

@@ -5,15 +5,16 @@
 
 //! The steps of a start, run one at a time in the order they are given, in a process of their
 //! own that no limit on a hook or a tool call ends. A step is a program run from the content
-//! repository's root with the session's environment: it passes on exit 0 and prints nothing, stops
-//! the start on exit 2, and fails on any other exit with its last lines kept in the record. A step
-//! that waits on one that holds no pass in the record is named and not run.
+//! repository's root with the session's environment, in a process group of its own, its output
+//! going as it comes to a file of the step's own beside the record: it passes on exit 0 and prints
+//! nothing, stops the start on exit 2, and fails on any other exit with its last lines kept in the
+//! record. A step that waits on one that holds no pass in the record is named and not run.
 
 use std::collections::BTreeSet;
-use std::io::{Read, Seek};
+use std::fs::File;
+use std::io::Write as _;
 use std::path::Path;
-use std::process::Stdio;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use homma_core::Config;
@@ -21,6 +22,7 @@ use homma_core::Config;
 use super::program;
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
 use super::repos::Needs;
+use crate::cmd::util::bounded;
 use crate::cmd::{Outcome, seat};
 
 /// What came of running a program: how it ended, and the lines it wrote.
@@ -33,45 +35,46 @@ struct Done {
     seconds: f64,
 }
 
-/// The program `argv` run from `root`, its output and its errors into one file.
-fn execute(root: &Path, argv: &[String]) -> Result<Done> {
-    let mut out = tempfile::tempfile().context("a file for the step's output")?;
-    let Some(mut command) = program::command(root, argv) else {
-        return Ok(Done {
-            code:    None,
-            lines:   vec!["the step has no program to run".to_string()],
-            seconds: 0.0,
-        });
+/// The program `argv` run from `root` by the engine's law for a child it may have to end, with no
+/// limit: in a process group of its own, its output and its errors written into `file` as they come,
+/// and a process it leaves holding them given the law's second and then ended with the group.
+fn execute(root: &Path, argv: &[String], file: &File) -> Result<Done> {
+    let said = |line: String, seconds: f64| {
+        // The file is for a person to read; a line that cannot be added to it is still kept.
+        let _ = writeln!(&*file, "{line}");
+        Done {
+            code: None,
+            lines: vec![line],
+            seconds,
+        }
     };
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(out.try_clone().context("the step's output")?))
-        .stderr(Stdio::from(out.try_clone().context("the step's errors")?));
+    let Some(command) = program::command(root, argv) else {
+        return Ok(said("the step has no program to run".to_string(), 0.0));
+    };
+    let sink = file.try_clone().context("the file of the step's output")?;
     let started = Instant::now();
-    let status = command.status();
+    let ran = bounded::run_into(command, sink, None);
     let seconds = started.elapsed().as_secs_f64();
-    let status = match status {
-        Ok(status) => status,
+    match ran {
         Err(e) => {
-            return Ok(Done {
-                code: None,
-                lines: vec![format!("the program `{}` could not be run: {:?}", argv[0], e.kind())],
+            Ok(said(
+                format!("the program `{}` could not be run: {:?}", argv[0], e.kind()),
                 seconds,
-            });
+            ))
         },
-    };
-    out.rewind().context("reading the step's output")?;
-    let mut bytes = Vec::new();
-    out.read_to_end(&mut bytes)
-        .context("reading the step's output")?;
-    Ok(Done {
-        code: status.code(),
-        lines: String::from_utf8_lossy(&bytes)
-            .lines()
-            .map(str::to_string)
-            .collect(),
-        seconds,
-    })
+        // With no limit only a wait that failed stops it.
+        Ok(Err(stopped)) => Ok(said(stopped.reason(Duration::ZERO), seconds)),
+        Ok(Ok(ran)) => {
+            Ok(Done {
+                code: ran.status.code(),
+                lines: String::from_utf8_lossy(&ran.stdout)
+                    .lines()
+                    .map(str::to_string)
+                    .collect(),
+                seconds,
+            })
+        },
+    }
 }
 
 /// The line naming why the step `id` is not run, where a step it waits on holds no pass in `rec`.
@@ -204,12 +207,20 @@ fn run_one(
             });
         });
     }
-    // The repositories the step names have a clone before it runs; each one that cannot be had
-    // is one line for the repository, and the step is not run.
+    // The step is marked running, with the time it began, and its file made new, before anything
+    // of it runs, the clones it needs among them.
+    let begun = Step::begun(id);
+    let began = begun.began.clone();
+    Record::update(path, |rec| rec.settle(begun))?;
+    let at = record::step_file(path, id);
+    let mut file = File::create(&at).with_context(|| format!("making {}", at.display()))?;
+    // The repositories the step names have a clone before it runs, what git says of each in the
+    // step's file; each one that cannot be had is one line for the repository, and the step is not
+    // run.
     let lacking: Vec<(String, String)> = step
         .repositories
         .iter()
-        .filter_map(|r| needs.have(r).err().map(|line| (r.clone(), line)))
+        .filter_map(|r| needs.have(r, &mut file).err().map(|line| (r.clone(), line)))
         .collect();
     if !lacking.is_empty() {
         let ids: Vec<&str> = lacking.iter().map(|(r, _)| r.as_str()).collect();
@@ -222,13 +233,13 @@ fn run_one(
                 rec.uncloned_add(&repo, line);
             }
             rec.settle(Step {
+                began,
                 kept: vec![kept],
                 ..Step::of(id, Became::NotRun)
             });
         });
     }
-    Record::update(path, |rec| rec.settle(Step::of(id, Became::Running)))?;
-    let done = execute(root, &step.run)?;
+    let done = execute(root, &step.run, &file)?;
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),
@@ -259,6 +270,7 @@ fn run_one(
         rec.settle(Step {
             id: id.clone(),
             outcome,
+            began,
             seconds: done.seconds,
             kept,
         });

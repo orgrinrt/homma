@@ -86,6 +86,9 @@ pub(crate) struct Step {
     pub(crate) id:      String,
     /// What became of it.
     pub(crate) outcome: Outcome,
+    /// When it began, none where it has not begun or was written before the time was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) began:   Option<String>,
     /// How long it ran.
     #[serde(default)]
     pub(crate) seconds: f64,
@@ -100,10 +103,37 @@ impl Step {
         Self {
             id: id.to_string(),
             outcome,
+            began: None,
             seconds: 0.0,
             kept: Vec::new(),
         }
     }
+
+    /// The step `id` begun now: running, with the time.
+    pub(crate) fn begun(id: &str) -> Self {
+        Self {
+            began: Some(jiff::Timestamp::now().to_string()),
+            ..Self::of(id, Outcome::Running)
+        }
+    }
+}
+
+/// Where the file of the output of the step `id` lies for the record at `record`: beside it, named
+/// by the id where it is a plain name and by the digest of the id where it is not, so no id names a
+/// path outside the directory.
+pub(crate) fn step_file(record: &Path, id: &str) -> PathBuf {
+    let plain = !id.is_empty()
+        && id != "."
+        && id != ".."
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    let name = if plain {
+        id.to_string()
+    } else {
+        blake3::hash(id.as_bytes()).to_hex()[.. 16].to_string()
+    };
+    record.with_file_name(format!("start-step.{name}.out"))
 }
 
 /// A start stopped: the one line it says, and the step that made it where a step did.
@@ -123,6 +153,9 @@ pub(crate) struct Stopped {
 pub(crate) struct Record {
     /// A start is at work: the first write of every start, cleared by whatever ends its work.
     pub(crate) running:     bool,
+    /// The run count: raised by a start that binds, which begins the record afresh, and kept by one
+    /// that keeps the binding.
+    pub(crate) run:         u64,
     /// Where a refusal was made, none where nothing was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) refused:     Option<Refused>,

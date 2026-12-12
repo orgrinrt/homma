@@ -109,16 +109,17 @@ impl Needs {
         format!("the repository `{id}` ({remote}, {access}) has no clone: {why}.{attach}")
     }
 
-    /// The repository `id` had, a clone made where none stands, or the line saying why it is not.
-    /// Asked again, it answers the same without another clone.
-    pub(crate) fn have(&mut self, id: &str) -> Result<(), String> {
+    /// The repository `id` had, a clone made where none stands, or the line saying why it is not;
+    /// what git said of a clone is written to `out`. Asked again, it answers the same without
+    /// another clone.
+    pub(crate) fn have(&mut self, id: &str, out: &mut dyn std::io::Write) -> Result<(), String> {
         if self.had.contains(id) {
             return Ok(());
         }
         if let Some(line) = self.failed.get(id) {
             return Err(line.clone());
         }
-        match self.attempt(id) {
+        match self.attempt(id, out) {
             Ok(()) => {
                 self.had.insert(id.to_string());
                 Ok(())
@@ -130,8 +131,8 @@ impl Needs {
         }
     }
 
-    /// One try at having the repository `id`.
-    fn attempt(&self, id: &str) -> Result<(), String> {
+    /// One try at having the repository `id`, what git said of a clone written to `out`.
+    fn attempt(&self, id: &str, out: &mut dyn std::io::Write) -> Result<(), String> {
         let Some(row) = self.rows.get(id) else {
             return Err(self.line(
                 id,
@@ -153,16 +154,24 @@ impl Needs {
                 },
             };
         }
-        let out = git::named(
+        let said = git::named(
             &self.root,
             &["clone", "--quiet", "--", &row.remote, &row.directory],
             &[("GIT_TERMINAL_PROMPT", "0")],
             None,
         );
-        match out {
-            Ok(out) if out.ok() => Ok(()),
-            Ok(out) => Err(self.line(id, &last_line(&out.stderr))),
-            Err(e) => Err(self.line(id, &e.to_string())),
+        // The file of a step's output is a record for a person to read; a write to it that fails
+        // changes nothing of the clone.
+        match said {
+            Ok(said) => {
+                let _ = out.write_all(said.stdout.as_bytes());
+                let _ = out.write_all(said.stderr.as_bytes());
+                if said.ok() { Ok(()) } else { Err(self.line(id, &last_line(&said.stderr))) }
+            },
+            Err(e) => {
+                let _ = writeln!(out, "{e}");
+                Err(self.line(id, &e.to_string()))
+            },
         }
     }
 
@@ -183,8 +192,14 @@ impl Needs {
             .filter(|id| !named.contains(*id))
             .map(str::to_string)
             .collect();
+        // A repository no step names has no step's file, so what git says of its clone goes
+        // nowhere but its line.
         ids.iter()
-            .filter_map(|id| self.have(id).err().map(|line| (id.clone(), line)))
+            .filter_map(|id| {
+                self.have(id, &mut std::io::sink())
+                    .err()
+                    .map(|line| (id.clone(), line))
+            })
             .collect()
     }
 

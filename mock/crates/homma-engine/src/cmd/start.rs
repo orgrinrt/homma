@@ -152,6 +152,7 @@ fn work(
         if binds {
             *rec = Record {
                 running: true,
+                run: rec.run + 1,
                 ..Record::default()
             };
         }

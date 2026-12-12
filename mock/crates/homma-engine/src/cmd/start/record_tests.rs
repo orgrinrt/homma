@@ -53,6 +53,28 @@ fn a_prompt_accepted_hands_the_second_part_on_and_keeps_the_mark() {
 }
 
 #[test]
+fn the_file_of_every_step_lies_beside_the_record_whatever_its_id() {
+    // Mutation: a file named by the id as it is puts `../x` outside the directory and `.` on the
+    // directory itself.
+    let record = std::path::Path::new("/g/homma/start.toml");
+    for id in ["a", "a-b_c.d", "../x", "a/b", ".", "..", ""] {
+        let file = super::record::step_file(record, id);
+        assert_eq!(file.parent(), record.parent(), "{id:?}: {}", file.display());
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(
+            name.starts_with("start-step.") && name.ends_with(".out"),
+            "{id:?}: {name}"
+        );
+        assert!(!name.contains('/'), "{id:?}: {name}");
+    }
+    assert_ne!(
+        super::record::step_file(record, "a/b"),
+        super::record::step_file(record, "a_b"),
+        "two ids, two files"
+    );
+}
+
+#[test]
 fn a_record_is_read_back_as_written_and_a_text_of_another_form_is_not_a_record() {
     let rec = at_work(&[("a", Outcome::Passed)]);
     let text = toml::to_string(&rec).unwrap();

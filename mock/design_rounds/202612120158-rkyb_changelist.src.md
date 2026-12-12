@@ -24,19 +24,62 @@ pinning the race), `a-step-that-checks-what-it-installs` (parts 6 to 9), `one-ru
 
 ## Part 1: the record and the step's file
 
-Not yet built.
+Built. Files: `mock/crates/homma-engine/src/cmd/util/bounded.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/src/cmd/start/repos.rs`, `mock/crates/homma-engine/src/cmd/start/show.rs`,
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
+`mock/crates/homma-engine/src/cmd/start/record_tests.rs`, `mock/crates/homma-engine/tests/support/steps.rs`,
+`mock/crates/homma-engine/tests/start_record_run.rs`, `mock/crates/homma-engine/tests/start_step_file.rs`,
+`mock/crates/homma-engine/tests/start_step_law.rs`
 
-- The record gains the run count, raised by a start that binds and kept by one that keeps the
-  binding, and per step the time it began; a record written before this part still reads.
-- Each program of a step runs by the engine's law for a child it may have to end, in a process
-  group of its own, with no limit, its output and errors written as they come into a file of the
-  step's own in the tree's git directory beside the start record, made new each time the step runs.
-  A process the program leaves holding the step's output is given the law's second and then ended
-  with the group.
-- The step that needs a repository is marked running before its clone, and the clone's lines go to
-  its file.
-- `homma start show` names each step's file.
-- Tests: the record; the file of a step's output; the law after a step.
+### ADD: the run count and the time each step began
+
+- The record holds `run`, the run count, raised by every write that begins the record afresh, the
+  bind of a start and the bind of a prompt, and kept by a start that keeps the binding. Each step
+  holds `began`, the time it began as an RFC 3339 timestamp, written as it is marked running.
+- A record written before either was kept reads: both are optional on read, the count none being
+  zero, so the next start that binds counts from one.
+- `a_start_that_binds_raises_the_run_count_and_one_that_keeps_the_binding_keeps_it`: startup,
+  resume, startup give 1, 1, 2. Fails where the count is not raised at a bind or raised at every
+  start.
+- `each_step_holds_the_time_it_began`: each step's time lies between the moments before the start
+  and after `wait`. Fails where a step is written with no time.
+- `a_record_written_before_the_run_count_and_the_times_still_reads`: a record of the earlier form
+  passes `held` and `show`, and a start that binds over it counts 1. Fails where the new keys are
+  required.
+
+### ADD: the engine's law for each program of a step, and the step's file
+
+- `bounded::run_into` is the engine's law for a child it may have to end, extended rather than
+  copied: the child in a group of its own, its output and errors on one pipe read on a thread of
+  its own and each piece written to a file as it comes, waited on with its limit where one is
+  given and with none where none is, then the law's second for the pipe, past which the group is
+  ended. `bounded::run` keeps its behaviour and now shares the wait with it.
+- Each program of a step runs through it with no limit, so a step is in a group of its own and a
+  process it leaves holding the step's output is ended with the group a second after the step's
+  program exits; one that let go of the output runs on.
+- The step's file is `start-step.<id>.out` beside the start record in the tree's git directory, the
+  id where it is a plain name of letters, digits, `-`, `_` and `.` and not `.` or `..`, and the first
+  sixteen hex digits of the id's digest where it is not, so no id names a path outside the directory.
+  It is made new each time the step begins.
+- The step is marked running, with its time, before the clones it needs, and what git says of each
+  clone it makes goes to the step's file. That is written once git has ended, since the clone runs
+  through homma's reader of git, which returns its output whole; a repository no step names has no
+  step's file and its clone's lines go nowhere but its line.
+- `homma start show` prints the record as it lies and after it one comment line a step,
+  `# the file of the step `<id>`: <path>`, so what it prints still reads as the record.
+- `the_file_of_a_step_is_written_as_it_runs_and_readable_before_the_step_ends`,
+  `the_file_of_a_step_is_made_new_at_its_next_run`,
+  `show_names_the_file_of_each_step_beside_the_record_in_the_tree_s_git_directory`,
+  `the_lines_of_a_clone_a_step_needs_go_to_that_step_s_file` (`start_step_file.rs`), and
+  `the_file_of_every_step_lies_beside_the_record_whatever_its_id` (`record_tests.rs`).
+- `a_process_a_step_leaves_holding_its_output_is_ended_with_the_step_s_group`,
+  `a_process_a_step_leaves_that_lets_go_of_its_output_runs_on` (the control) and
+  `each_program_of_a_step_leads_a_process_group_of_its_own` (`start_step_law.rs`, on Linux, which
+  reads `/proc` for a process's state and group).
+- Seams for later parts: `execute` in `run.rs` gives `bounded::run_into` no limit, where part 8
+  gives it a step's `limit`; part 6 runs the check through the same `execute` into
+  the same file under a line naming which program wrote what follows.
 
 ## Part 2: liveness and the runner, together
 

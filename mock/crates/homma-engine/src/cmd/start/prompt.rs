@@ -305,6 +305,7 @@ fn unbound_session(
     let source = Record::update(path, |rec| {
         *rec = Record {
             running: true,
+            run: rec.run + 1,
             binding: digest,
             sources: std::mem::take(&mut rec.sources),
             ..Record::default()
