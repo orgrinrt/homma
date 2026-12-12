@@ -93,6 +93,29 @@ pub fn run_in(
     cmd.output().unwrap()
 }
 
+/// `homma start` with `args` over `root` begun and not waited on, its input open for the test to
+/// write and close, its output let go: the test's own child, which it ends.
+pub fn spawned(root: &Path, args: &[&str]) -> std::process::Child {
+    std::fs::create_dir_all(config(root)).unwrap();
+    let mut cmd = std::process::Command::new(bin().get_program());
+    cmd.arg("--config")
+        .arg(root.join("homma.toml"))
+        .arg("start")
+        .args(args)
+        .current_dir(root)
+        .env_remove("CLAUDE_PROJECT_DIR")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    for (name, value) in environment(root, &[]) {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
+    cmd.spawn().unwrap()
+}
+
 /// What a run of `homma start` over `root` sets in its environment, in the order it is set: each
 /// name with its value, or none where the run is to go without it.
 pub fn environment(root: &Path, vars: &[(&str, &str)]) -> Vec<(String, Option<String>)> {

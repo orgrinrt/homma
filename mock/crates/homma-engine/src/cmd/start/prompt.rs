@@ -140,6 +140,11 @@ pub fn prompt(
     if let Some(refused) = super::inside::refused(&tree) {
         return Ok(refused);
     }
+    // The input read to its end before any lock is taken, so a prompt whose input is still being
+    // written holds no start of the tree.
+    // The input read to its end before any lock is taken, so a prompt whose input is still being
+    // written holds no start of the tree.
+    let text = text(cfg, as_text);
     // The tree's start lock, held while the prompt binds or releases steps and until it has handed
     // them on, as a start holds it, so no moment shows the steps owed with the tree's locks free;
     // a prompt made while a start's own part runs reads the record that start leaves.
@@ -149,7 +154,7 @@ pub fn prompt(
     if rec.accepted || rec.let_through {
         return Ok(Outcome::Ok);
     }
-    let text = match text(cfg, as_text) {
+    let text = match text {
         Ok(text) => text,
         Err(line) => {
             println!("{line}");
