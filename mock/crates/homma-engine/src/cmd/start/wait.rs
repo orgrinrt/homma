@@ -26,7 +26,7 @@ const POLL: Duration = Duration::from_millis(50);
 /// # Errors
 /// The record cannot be read.
 pub fn wait(cfg: &Config) -> Result<Outcome> {
-    let Some(tree) = record::judged(&cfg.workspace.path)? else {
+    let Some(tree) = record::judged(cfg)? else {
         return Ok(Outcome::Ok);
     };
     // A wait from inside the steps of its own tree would wait on itself.

@@ -120,7 +120,7 @@ pub fn prompt(
     // A prompt the host's event refuses never reaches the session's agent, so where the directory the
     // host named for the session is no directory, which nothing inside the session mends, the prompt
     // is let through with the line and the calls stay held by `held`.
-    let tree = match record::judged(&cfg.workspace.path) {
+    let tree = match record::judged(cfg) {
         Ok(tree) => tree,
         Err(failure) => {
             let Some(none) = failure.downcast_ref::<record::NoProjectDirectory>() else {

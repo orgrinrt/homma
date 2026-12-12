@@ -84,15 +84,32 @@ this changelist was written at (`7cfb48d9`), by each sentence's words:
 
 ## Part 1: the keys of the host's variables
 
-Not built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-engine/src/cmd/start/record.rs`,
-`mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/src/cmd/nudge/guards.rs`,
-`mock/crates/homma-engine/src/cmd/nudge/mod.rs`, `mock/crates/homma-engine/src/cli.rs`
+Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-api/tests/start_table.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs` and the verbs of `mock/crates/homma-engine/src/cmd/start/`
+that judge a tree, `mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/src/cmd/nudge/guards.rs`,
+`mock/crates/homma-engine/src/cmd/nudge/mod.rs`, `mock/crates/homma-engine/src/cmd/nudge/tests.rs`,
+`mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/tests/start_variable_keys.rs`
 
-- `[start] session_variable` and `[start] project_variable` read with the `[start]` table; where unset,
-  each names the host this was written against, in one place each and nowhere else in source.
-- The tree law, `homma capture` and the nudge's guards read them.
-- Tests: one variable a key (`homma capture` with no `--session`, the tree law and the nudge's guards,
-  each with the key set to another name); the tree bullet of `### The tests that hold it` with the key.
+- `[start] session_variable` and `[start] project_variable` are read with the `[start]` table, each
+  optional like every key of it. `StartConfig::session_variable` and `StartConfig::project_variable`
+  give the key's value or, where it is unset, the name of the host this was written against, which
+  each of the two constants of `mock/crates/homma-api/src/config/start.rs` holds and no other source
+  line does.
+- `record::judged` and `record::path` take the config and read the variable the key names; the verbs
+  that judge a tree pass the config they hold, which is the seam part 2 adds `--dir` at. The line of a
+  project directory naming no directory names the variable by the key.
+- `homma capture` reads the variable `[start] session_variable` names. The nudge's guards read the
+  project under the variable `[start] project_variable` names and are given it under that name.
+- The text of the host's settings hooks, `${CLAUDE_PROJECT_DIR}` in the commands the generators write
+  into a settings file, is a command the host runs and no read of the variable by a verb; it is left
+  as it is, as the topic of the keys leaves the host's configuration directory variable.
+- Tests: `the_variable_keys_read_and_each_names_the_hosts_variable_where_unset` in
+  `mock/crates/homma-api/tests/start_table.rs`; `capture_reads_the_session_the_key_names_and_not_the_hosts_own_variable`,
+  `the_tree_judged_is_the_one_the_variable_the_key_names_gives` and
+  `the_guards_read_and_are_given_the_project_under_the_variable_the_key_names` in
+  `mock/crates/homma-engine/tests/start_variable_keys.rs`, each over a key set to another name and with the
+  host's own variable set to a decoy or unset. The tree bullet of `### The tests that hold it` is held
+  by the second with the key, and by `start_tree_held.rs`, which runs unchanged.
 
 ## Part 2: `--dir` in the tree law
 

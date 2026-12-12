@@ -312,8 +312,9 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         } => {
             let cfg = load_config(&cli)?;
             let ws = org::load(&config_path(&cli))?;
-            // The harness names the session to every shell it starts.
-            let running = std::env::var("CLAUDE_CODE_SESSION_ID")
+            // The harness names the session to every shell it starts, by the variable the key
+            // `[start] session_variable` names.
+            let running = std::env::var(cfg.start.session_variable())
                 .ok()
                 .filter(|s| !s.is_empty());
             let ask = capture::Ask {

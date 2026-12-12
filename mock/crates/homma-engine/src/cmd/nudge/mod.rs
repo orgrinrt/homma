@@ -480,7 +480,7 @@ pub(crate) fn run(cfg: Result<homma_core::Config, String>, event: &str) {
         use crate::cmd::what::brief as made;
         brief::said_of(made::of_workspace(&root, Some(&cfg), work, made::LIMIT, &[]))
     };
-    let settings = Settings::of_host(&root);
+    let settings = Settings::of_host(&root, cfg.start.project_variable());
     let ctx = Ctx {
         root: &root,
         store,

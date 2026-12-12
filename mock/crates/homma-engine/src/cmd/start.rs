@@ -66,7 +66,7 @@ pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outc
     // `work_tree::locate`, and the binding record of the clone's common directory; each asks of the
     // root or the clone the judge resolved, and each fails closed where git fails or, inside the
     // start, no longer answers a work tree there.
-    let Some(tree) = record::judged(&cfg.workspace.path)? else {
+    let Some(tree) = record::judged(cfg)? else {
         return Ok(Outcome::Ok);
     };
     // A start from inside the steps of its own tree is refused before it writes anything.

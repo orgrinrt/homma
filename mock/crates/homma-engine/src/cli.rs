@@ -46,8 +46,9 @@ pub struct Cli {
     /// The launcher always passes this, resolved absolutely, so which
     /// directory the command was typed in never changes which clone it reads.
     /// The start verbs write and judge the tree they run in, the innermost
-    /// one git resolves from `CLAUDE_PROJECT_DIR` where it is set and from
-    /// the working directory where not, and keep their records in that tree's
+    /// one git resolves from the directory the variable `[start]
+    /// project_variable` names where it is set and from the working directory
+    /// where not, and keep their records in that tree's
     /// own git directory; this names the clone whose rows and steps they use.
     /// Typed by hand it does the same thing for the same reason.
     #[arg(long, global = true)]
@@ -327,8 +328,8 @@ pub enum Command {
         #[arg(long)]
         title:    String,
         /// A session id, or a transcript's path. Defaults to the session the
-        /// command runs inside, `CLAUDE_CODE_SESSION_ID`, and outside one to
-        /// the newest transcript the agent harness keeps for this workspace.
+        /// command runs inside, named by the variable `[start] session_variable`
+        /// names, and outside one to the newest transcript the agent harness keeps for this workspace.
         #[arg(long)]
         session:  Option<String>,
         /// Take nothing stamped at or before this instant (RFC 3339), for the

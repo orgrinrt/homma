@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use homma_core::Config;
 use homma_core::release::git;
 use homma_org::agents::Digest;
 use serde::{Deserialize, Serialize};
@@ -304,11 +305,11 @@ impl Judged {
     }
 }
 
-/// The tree a verb of a start judges: the innermost one git resolves from the directory
-/// `CLAUDE_PROJECT_DIR` names wherever that variable is set to a directory, else from the working
-/// directory, which is the case of a run by hand. The host's hooks page gives a handler's working
-/// directory as the session's current one, which follows the session into another tree, and the
-/// variable as the project's root where the session started.
+/// The tree a verb of a start judges: the innermost one git resolves from the directory the variable
+/// `[start] project_variable` names wherever that variable is set to a directory, else from the
+/// working directory, which is the case of a run by hand. The host's hooks page gives a handler's
+/// working directory as the session's current one, which follows the session into another tree, and
+/// the variable as the project's root where the session started.
 ///
 /// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
 /// directory is the clone's. The clone is located first, and must be a work tree git reads; a
@@ -321,7 +322,9 @@ impl Judged {
 ///
 /// # Errors
 /// As the paragraph above says, or git cannot be started.
-pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
+pub(crate) fn judged(cfg: &Config) -> Result<Option<Judged>> {
+    let clone = cfg.workspace.path.as_path();
+    let variable = cfg.start.project_variable();
     // The clone first: a clone git cannot read is no tree of no repository, whatever the directory
     // judged answers, and its tree is what every answer below is compared with.
     let own = git::work_tree::locate(clone)
@@ -346,7 +349,7 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
             own_git.display()
         );
     }
-    let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
+    let from = match std::env::var_os(variable).filter(|v| !v.is_empty()) {
         Some(dir) => {
             let dir = PathBuf::from(dir);
             let what = match std::fs::metadata(&dir) {
@@ -357,7 +360,7 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
             };
             if let Some(what) = what {
                 return Err(anyhow::Error::new(NoProjectDirectory(format!(
-                    "`CLAUDE_PROJECT_DIR` names {}, {what}, so the tree to judge is not known",
+                    "`{variable}` names {}, {what}, so the tree to judge is not known",
                     dir.display()
                 ))));
             }
@@ -405,7 +408,7 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
     Ok(None)
 }
 
-/// The directory `CLAUDE_PROJECT_DIR` names is no directory there is: gone, a file, or one that cannot
+/// The directory the variable `[start] project_variable` names is no directory there is: gone, a file, or one that cannot
 /// be read. The host sets the variable, so nothing a session does from inside mends it; the prompt
 /// verb tells it from every other failure of the judge.
 #[derive(Debug)]
@@ -452,8 +455,8 @@ pub(crate) fn binding_digest(root: &Path) -> Result<Option<Digest>> {
 ///
 /// # Errors
 /// As [`judged`].
-pub(crate) fn path(clone: &Path) -> Result<Option<PathBuf>> {
-    Ok(judged(clone)?.map(|tree| tree.record()))
+pub(crate) fn path(cfg: &Config) -> Result<Option<PathBuf>> {
+    Ok(judged(cfg)?.map(|tree| tree.record()))
 }
 
 /// What the file of the record holds.

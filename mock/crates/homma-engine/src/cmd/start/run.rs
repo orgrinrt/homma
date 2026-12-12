@@ -96,7 +96,7 @@ pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome>
     let handed = queue.and_then(super::locks::received);
     #[cfg(not(unix))]
     let _ = queue;
-    let Some(tree) = record::judged(&cfg.workspace.path)? else {
+    let Some(tree) = record::judged(cfg)? else {
         return Ok(Outcome::Ok);
     };
     let path = tree.record();
