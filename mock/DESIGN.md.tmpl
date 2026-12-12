@@ -3740,7 +3740,8 @@ uses; the start leaves those clones as they are.
 
 ### Running, and the record
 
-A step passes on exit 0 and prints nothing; its lines go to the record. Any
+A step passes on exit 0, a step with a check where its check passes as the
+section on a step says, and prints nothing; its lines go to the record. Any
 other exit fails it: its last `[start] kept_lines` lines are kept and printed,
 every line where the key is unset, and every step that waits on it by `after`,
 directly or through another, is named once and not run, while the steps that
