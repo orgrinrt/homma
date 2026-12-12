@@ -1,0 +1,187 @@
+# source changelist
+
+Descends from `202612121023-mbrp_changelist.doc.lock.md`, which designs one definition of a stood-up
+seat with one repair a refusal names and lets through, the tree a start's verb judges as one law, a
+check of a seat declared as a step row, a cache of passes, a drift as a kind of failure, a failure
+handed on once until it passes, each variable of the host in one key, and a rehearsal run inside a
+session, and orders the source in thirteen parts, each landing green alone and needing only the
+parts before it. This changelist lists the thirteen in that order with the tests each owes. A part
+says under its heading whether it is built; a part not yet built says what it will change and the
+tests it owes, and is written out whole when it is built. Each change that has behaviour has a test
+committed failing first, or shown failing with the mutation its comment names, and the code after it.
+
+The topics of the round, each carried by the parts below: `what-says-a-seat-is-stood-up-before-this-round`
+and `the-suite-before-the-design` (records of what is), `one-answer-and-the-one-repair-it-lets-through`
+(parts 1 to 4), `a-check-is-a-step-row` (parts 5 to 7), `a-failure-is-handed-on-once-a-kind` (parts 8
+and 9), `a-rehearsal-runs-inside-a-session` (parts 10 to 12) and `where-this-round-stops`, which names
+the boundary of the round and what stays open.
+
+## What is not built, and what is built only as far as a part says
+
+- Nothing here changes a dependency's version and no dependency is added.
+- No test writes outside a temporary directory, runs a start, a runner or a writer against a directory
+  outside one, reads a variable of the host it did not set itself, or ends a process or a group it
+  did not start itself.
+- A part not built is not built: the sentences of the design it names are owed and stay owed until
+  its part is written out whole below.
+- `## The command surface`, `### The tree's own files` and `### Holding the session's calls` are built
+  in the order the parts give; no part builds a sentence another part owns.
+- The variable names the generated hook commands of the host's settings hold, in the text `${...}`
+  the settings files carry, are another fact than the variable a verb reads in its own environment;
+  this round's keys name the second, and the first is left as it is.
+- The reads of the host's configuration directory variable stay another round's, as the doc
+  changelist says.
+
+## What the locked design does not say, and what is built for it
+
+Each is built as the sentence says, under the part named, and is said here because the locked text is
+silent on it.
+
+- Part 2: the option judges the tree only where no variable names one; where one does, the variable
+  names the tree `held` judged.
+- Part 3: `<root>` is the workspace directory as it lies in the judged tree, and is computed in this
+  part. A project variable naming no directory, in the test file of git failing, is among the tests
+  that stay, and the new line where no tree is judged keeps the words that test asserts.
+- Part 4: `held` reads its input only where its answer holds the calls; a passed start reads none.
+- Part 6: reported lines are printed and marked printed only by a prompt the verb exits 0 on; a
+  refused prompt prints and marks none.
+- Part 7: the unit test of the form of a composed step compares the bytes with a literal expected
+  form, over a row composed from two layers.
+- Part 8: a start that sees a kind pass takes its id out of the file of ids handed under the hand-on
+  lock where it holds it; where it does not, it writes the pass beside the owed failures, and the
+  holder takes the id out once its own write of that kind is done. The steps' process, which prints
+  to no session, says that failures are owed in the record's line for that run.
+- Part 9: a start that keeps the binding replaces the session's id and the list of part 3, and
+  clears nothing else.
+
+## Flat topics on other references
+
+The doc changelist names seven flat topics on two other rounds' references whose cited lines of
+`mock/DESIGN.md.tmpl` no longer hold what they cite. Where those lines lie now, counted at the head
+this changelist was written at (`7cfb48d9`), by each sentence's words:
+
+- The section on the engine at a pin begins at line 5306. Its text from that heading down to the
+  heading of `## What a clone is for` is the text the topics of its round cite, and every line of it
+  lies 952 lines later than that round's citations.
+  - `the-address-of-a-forge-releases-downloads`: 4376-4378 now 5328-5330, 4396-4399 now 5348-5351.
+  - `the-launchers-side-of-a-pin`: 4432-4450 now 5384-5402, 4452-4470 now 5404-5422, 4458-4467 now
+    5410-5419, 4469-4470 now 5421-5422, 4505-4507 now 5457-5459.
+  - `the-rows-the-engine-manifest-reads`: 4369-4399 now 5321-5351, 4401-4409 now 5353-5361,
+    4494-4503 now 5446-5455, 4460 now 5412, 4407-4409 now 5359-5361.
+  - `what-the-design-leaves-open-of-a-built-file`: 4486 now 5438, 4487-4488 now 5439-5440, 4489-4490
+    now 5441-5442, 4413-4416 now 5365-5368.
+  - `the-release-table-in-a-manifest`: the sentence on engines older than the reading of an unread
+    entry refusing a manifest with an entry they do not know is at 5298-5303, in the section on a
+    manifest entry an engine does not know, which begins at line 5253.
+- `the-gate-reads-the-hooks-value-with-a-reader-of-its-own`: the sentences at 1533-1538 are at
+  1546-1551, in the section on asking a question over a command's output, which begins at line 1134.
+- `the-stop-message-names-what-a-marker-call-cannot-carry`: the sentences at 4061-4063 are at
+  5002-5004, in `## A nudge`, which begins at line 4892. The lines numbered 4061-4063 themselves fall
+  in `### One run of a clone's steps at a time`, which begins at line 3973, and not in the section on a
+  run whose process ended, which begins at line 4066.
+- The section on the engine at a pin lies 952 lines later than that round's template has it, not
+  about eight hundred and seventy.
+
+## Part 1: the keys of the host's variables
+
+Not built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-engine/src/cmd/start/record.rs`,
+`mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/src/cmd/nudge/guards.rs`,
+`mock/crates/homma-engine/src/cmd/nudge/mod.rs`, `mock/crates/homma-engine/src/cli.rs`
+
+- `[start] session_variable` and `[start] project_variable` read with the `[start]` table; where unset,
+  each names the host this was written against, in one place each and nowhere else in source.
+- The tree law, `homma capture` and the nudge's guards read them.
+- Tests: one variable a key (`homma capture` with no `--session`, the tree law and the nudge's guards,
+  each with the key set to another name); the tree bullet of `### The tests that hold it` with the key.
+
+## Part 2: `--dir` in the tree law
+
+Not built. Files: `mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
+the verbs of `mock/crates/homma-engine/src/cmd/start/` that judge a tree, `mock/crates/homma-engine/src/cli.rs`
+
+- The law reads the variable, else `--dir`, else the working directory, and `--dir` keeps naming the
+  workspace for every verb.
+- Test: the tree judged, in the matrix its bullet gives.
+
+## Part 3: one repair a line
+
+Not built. Files: `mock/crates/homma-engine/src/cmd/start/held.rs` and the verbs that print a held line.
+
+- Every line of `held` names one repair with every argument filled, or says no repair passes.
+- Tests changed with it: `start_held.rs`, whose lines at 55, 68 and 176 keep their words and whose
+  other line assertions move to the new lines; `start_held_lines.rs`; `start_ended.rs:61`, which
+  asserts that the line holds `homma start` in backticks and moves to the repair's form.
+- Tests that stay: `start_part3.rs:219`, `start_run.rs:226` and `:260`, `start_two_at_once.rs:88`, and
+  `start_git_fails.rs:368`, the line of a project variable naming no directory.
+- New tests: one repair a line; no repair passes.
+
+## Part 4: the pass
+
+Not built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-engine/src/cmd/start/held.rs`.
+
+- `[start] call_command_field` and `[start] call_seconds`; `held` reads its input under the bound and
+  passes the one call; the sentence of the denial section on the reader; the renamed test of what
+  `held` reads.
+- Test: the repair passes.
+
+## Part 5: a check row and the check's bound
+
+Not built.
+
+- `run` optional and its refusal in homma's layer and in `homma seat check`; `[start] check_seconds`;
+  the runner's check row.
+- Tests: a check row; the check's bound, the four fixture files `start_check.rs`, `start_within.rs`,
+  `start_limit.rs` and `start_ended.rs` running unchanged.
+
+## Part 6: `miss` and the record's marks
+
+Not built.
+
+- The field, the reported mark, the worst outcome, `wait`'s line, exit 2 of a `report` run, the printed
+  mark and the prompt verb's later prompts; `changes` listing a changed, added or removed `miss`.
+- Tests: `miss`; a reported line said; `changes` lists `miss`.
+
+## Part 7: `inputs`, the form of a composed step and the record of checks passed
+
+Not built.
+
+- Tests: the record of checks passed; after a compaction.
+
+## Part 8: handing on
+
+Not built.
+
+- The record's lock for the two files' writes; the hand-on lock; `[start] file_seconds` as one budget
+  a hander; a step's failure handed by the steps' process; once until it passes; the file of
+  failures owed.
+- Tests: handed once until it passes; kept owed and bounded; one hander at a time.
+
+## Part 9: a drift as a kind
+
+Not built.
+
+- The drift's id; the record's list of part 3's drifts and misses, replaced at each start; holding by
+  its row's miss rule at a person's place.
+- The fixtures: the rows the drift tests of `surface_check.rs` change, `FIXTURE_REGION` of `miss = report`
+  and `greeting` with no miss rule, keep their tests' exit 0, which
+  `a_variable_of_the_session_differing_from_its_row_is_named_at_its_place` and
+  `a_key_a_row_names_found_in_the_shared_project_file_is_named_there` hold; a fixture row of
+  `miss = stop` with a by-hand place in `env_dialog` is added for the stopping drift.
+- Tests: a drift is a kind; the record's list of part 3.
+
+## Part 10: the session's id in the record
+
+Not built. `[start] session_field`. Test: the session's id.
+
+## Part 11: the rehearsal without planting
+
+Not built. The session, `held`, the record, the call's environment, the agents directory and the
+check rows under the clone's run lock. Test: the rehearsal.
+
+## Part 12: planting
+
+Not built. Planting and the function of planted and named. Test: planted.
+
+## Part 13: the untouched test with the new files
+
+Not built. Test: untouched.
