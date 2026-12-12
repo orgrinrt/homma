@@ -6,6 +6,8 @@
 //! `homma start show`: the start record as it lies, and after it the file of each step's output,
 //! one comment line a step, so what is printed still reads as the record.
 
+use std::path::Path;
+
 use anyhow::{Context, Result};
 use homma_core::Config;
 
@@ -17,8 +19,8 @@ use crate::cmd::Outcome;
 ///
 /// # Errors
 /// The record cannot be read.
-pub fn show(cfg: &Config) -> Result<Outcome> {
-    let Some(path) = record::path(cfg)? else {
+pub fn show(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
+    let Some(path) = record::path(cfg, dir)? else {
         println!("this tree is not the clone's, so no start is kept for it");
         return Ok(Outcome::Exit(1));
     };

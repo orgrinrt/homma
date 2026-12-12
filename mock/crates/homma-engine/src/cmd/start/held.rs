@@ -254,11 +254,11 @@ pub(crate) const OWN_PART: &str =
 ///
 /// # Errors
 /// The record cannot be read.
-pub fn held(cfg: &Config) -> Result<Outcome> {
+pub fn held(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
     // A tree that is not the clone's has no start to wait for and no repair to name: nothing is held.
     // Where git cannot say which tree this is, no start can have passed in it, so the calls are held
     // with the cause.
-    let tree = match record::judged(cfg) {
+    let tree = match record::judged(cfg, dir) {
         Ok(Some(tree)) => tree,
         Ok(None) => return Ok(Outcome::Ok),
         Err(why) => {

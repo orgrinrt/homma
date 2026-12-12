@@ -307,9 +307,11 @@ impl Judged {
 
 /// The tree a verb of a start judges: the innermost one git resolves from the directory the variable
 /// `[start] project_variable` names wherever that variable is set to a directory, else from the
-/// working directory, which is the case of a run by hand. The host's hooks page gives a handler's
-/// working directory as the session's current one, which follows the session into another tree, and
-/// the variable as the project's root where the session started.
+/// directory `--dir` names, which is `dir` where the command line gave the option, else from the
+/// working directory, which is the case of a run by hand. `--dir` keeps naming the workspace for
+/// every command; a verb of a start takes its tree from it only where no variable names one. The
+/// host's hooks page gives a handler's working directory as the session's current one, which follows
+/// the session into another tree, and the variable as the project's root where the session started.
 ///
 /// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
 /// directory is the clone's. The clone is located first, and must be a work tree git reads; a
@@ -322,7 +324,7 @@ impl Judged {
 ///
 /// # Errors
 /// As the paragraph above says, or git cannot be started.
-pub(crate) fn judged(cfg: &Config) -> Result<Option<Judged>> {
+pub(crate) fn judged(cfg: &Config, dir: Option<&Path>) -> Result<Option<Judged>> {
     let clone = cfg.workspace.path.as_path();
     let variable = cfg.start.project_variable();
     // The clone first: a clone git cannot read is no tree of no repository, whatever the directory
@@ -367,9 +369,15 @@ pub(crate) fn judged(cfg: &Config) -> Result<Option<Judged>> {
             dir
         },
         None => {
-            std::env::current_dir().context(
-                "the working directory of the verb is not there, so the tree to judge is not known",
-            )?
+            match dir {
+                Some(dir) => dir.to_path_buf(),
+                None => {
+                    std::env::current_dir().context(
+                        "the working directory of the verb is not there, so the tree to judge is \
+                         not known",
+                    )?
+                },
+            }
         },
     };
     let tree = git::work_tree::locate(&from)
@@ -455,8 +463,8 @@ pub(crate) fn binding_digest(root: &Path) -> Result<Option<Digest>> {
 ///
 /// # Errors
 /// As [`judged`].
-pub(crate) fn path(cfg: &Config) -> Result<Option<PathBuf>> {
-    Ok(judged(cfg)?.map(|tree| tree.record()))
+pub(crate) fn path(cfg: &Config, dir: Option<&Path>) -> Result<Option<PathBuf>> {
+    Ok(judged(cfg, dir)?.map(|tree| tree.record()))
 }
 
 /// What the file of the record holds.

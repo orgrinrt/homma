@@ -9,6 +9,7 @@
 //! on a prompt. Whether steps still have a process it reads from the tree's three locks as `held`
 //! does, and from nothing else, so a process of the steps that was killed leaves no `wait` waiting.
 
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::Result;
@@ -25,8 +26,8 @@ const POLL: Duration = Duration::from_millis(50);
 ///
 /// # Errors
 /// The record cannot be read.
-pub fn wait(cfg: &Config) -> Result<Outcome> {
-    let Some(tree) = record::judged(cfg)? else {
+pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
+    let Some(tree) = record::judged(cfg, dir)? else {
         return Ok(Outcome::Ok);
     };
     // A wait from inside the steps of its own tree would wait on itself.

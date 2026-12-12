@@ -47,10 +47,11 @@ pub struct Cli {
     /// directory the command was typed in never changes which clone it reads.
     /// The start verbs write and judge the tree they run in, the innermost
     /// one git resolves from the directory the variable `[start]
-    /// project_variable` names where it is set and from the working directory
-    /// where not, and keep their records in that tree's
-    /// own git directory; this names the clone whose rows and steps they use.
-    /// Typed by hand it does the same thing for the same reason.
+    /// project_variable` names where it is set, else from this directory, and
+    /// from the working directory where this is not given, and keep their
+    /// records in that tree's own git directory; this names the clone whose
+    /// rows and steps they use. Typed by hand it does the same thing for the
+    /// same reason.
     #[arg(long, global = true)]
     pub dir: Option<PathBuf>,
 

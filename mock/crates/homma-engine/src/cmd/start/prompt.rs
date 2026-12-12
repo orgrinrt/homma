@@ -112,6 +112,7 @@ fn not_taken(prompt: &str, bound: &str) -> String {
 pub fn prompt(
     cfg: &Config,
     manifest: &Path,
+    dir: Option<&Path>,
     ws: &Workspace,
     as_text: bool,
     option: Option<&str>,
@@ -120,7 +121,7 @@ pub fn prompt(
     // A prompt the host's event refuses never reaches the session's agent, so where the directory the
     // host named for the session is no directory, which nothing inside the session mends, the prompt
     // is let through with the line and the calls stay held by `held`.
-    let tree = match record::judged(cfg) {
+    let tree = match record::judged(cfg, dir) {
         Ok(tree) => tree,
         Err(failure) => {
             let Some(none) = failure.downcast_ref::<record::NoProjectDirectory>() else {
@@ -243,7 +244,7 @@ fn bound_session(
     })?;
     if hands {
         let locks = locks::Locks::of(tree);
-        hand::on(manifest, &locks)?;
+        hand::on(manifest, tree, &locks)?;
         // Handed on, the start lock may go, as a start's does.
         *held = None;
         println!("{}", hand::line(tree, &locks, None));

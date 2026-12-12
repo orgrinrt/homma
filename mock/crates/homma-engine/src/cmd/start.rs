@@ -58,7 +58,12 @@ pub use wait::wait;
 ///
 /// # Errors
 /// A file of the start or of the surface cannot be read or written.
-pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outcome> {
+pub fn start(
+    cfg: &Config,
+    manifest: &Path,
+    dir: Option<&Path>,
+    option: Option<&str>,
+) -> Result<Outcome> {
     // A start writes nothing in a tree that is not the clone's or a linked worktree of it. The tree
     // is judged once here: its record, its file of misses and the root part 3 writes are this
     // answer. The writers part 3 runs ask git again of that root, each through its own call, the
@@ -66,7 +71,7 @@ pub fn start(cfg: &Config, manifest: &Path, option: Option<&str>) -> Result<Outc
     // `work_tree::locate`, and the binding record of the clone's common directory; each asks of the
     // root or the clone the judge resolved, and each fails closed where git fails or, inside the
     // start, no longer answers a work tree there.
-    let Some(tree) = record::judged(cfg)? else {
+    let Some(tree) = record::judged(cfg, dir)? else {
         return Ok(Outcome::Ok);
     };
     // A start from inside the steps of its own tree is refused before it writes anything.
@@ -380,7 +385,7 @@ fn steps(
     // One line: that the run before ended, where it did, and how this start's steps run.
     let ended = ended.map(|at| ended::line(&at));
     if hands {
-        hand::on(manifest, &locks)?;
+        hand::on(manifest, owed.tree, &locks)?;
         // Handed on: a process holds the queue lock, or one waits there and reads the record once it
         // runs, so the start lock may go.
         *held = None;

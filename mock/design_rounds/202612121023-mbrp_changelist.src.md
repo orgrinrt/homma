@@ -113,12 +113,31 @@ that judge a tree, `mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma
 
 ## Part 2: `--dir` in the tree law
 
-Not built. Files: `mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
-the verbs of `mock/crates/homma-engine/src/cmd/start/` that judge a tree, `mock/crates/homma-engine/src/cli.rs`
+Built. Files: `mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
+`mock/crates/homma-engine/src/cmd/start.rs`, the verbs of `mock/crates/homma-engine/src/cmd/start/` that
+judge a tree (`held.rs`, `wait.rs`, `show.rs`, `field.rs`, `run.rs`, `prompt.rs`), `mock/crates/homma-engine/src/cmd/start/hand.rs`,
+`mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/tests/start_tree_dir.rs`
 
-- The law reads the variable, else `--dir`, else the working directory, and `--dir` keeps naming the
-  workspace for every verb.
-- Test: the tree judged, in the matrix its bullet gives.
+- `record::judged` and `record::path` take the option beside the config: the tree is the innermost one
+  git resolves from the directory the variable `[start] project_variable` names, else from the
+  directory `--dir` names, else from the working directory. The verbs of a start (`start`, `prompt`,
+  `held`, `wait`, `show`, `field`, `run`) take the option the command line gave, which the dispatch
+  of `homma start` hands them; `--dir` names the workspace for every command as before, and the
+  manifest is still read from `--config` where it is given.
+- Where a variable names a tree, the option names none: the variable names the tree `held` judged.
+  This is the sentence the locked text does not say, built as the part's line above gives it.
+- The process of the steps a start or a prompt hands its steps to is started with `--dir` naming the
+  root of the tree the start judged, so that it judges that tree wherever the variable is not set and
+  whatever its working directory is. The locked text names no argument of that process.
+- Tests, in `mock/crates/homma-engine/tests/start_tree_dir.rs`, each over a fixture started in its main
+  tree with a linked worktree that holds no record: `the_tree_judged_by_dir_is_the_variables_where_it_is_set`
+  (the variable names a tree whatever `--dir` names, both ways), `the_tree_judged_by_dir_is_the_options_where_no_variable_names_one`
+  (from a working directory in another tree), `the_tree_judged_by_dir_is_the_working_directorys_with_no_option_and_config_alone_adds_none`
+  (with neither, and with `--config` alone, as before), `the_tree_judged_by_dir_of_a_manifest_in_a_subdirectory_is_the_linked_worktree`
+  (the manifest in a subdirectory of its tree, `--dir` naming that directory in a linked worktree) and
+  `the_tree_judged_by_dir_is_the_one_a_start_and_a_prompt_write` (the start, its steps' process and the
+  prompt write the record of the tree `--dir` names). `start_tree_held.rs` and `start_trees.rs` run
+  unchanged and hold the rest of the matrix.
 
 ## Part 3: one repair a line
 

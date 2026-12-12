@@ -87,7 +87,12 @@ fn next(rec: &Record, plan: &[seat::RecordedStep]) -> Option<String> {
 ///
 /// # Errors
 /// The record, a lock or a file of the run cannot be read or written.
-pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome> {
+pub fn run(
+    cfg: &Config,
+    manifest: &Path,
+    dir: Option<&Path>,
+    queue: Option<i32>,
+) -> Result<Outcome> {
     // A session of its own, so no program a step runs has a controlling terminal; it fails where
     // this process already leads a group, as one a person started from a shell does.
     #[cfg(unix)]
@@ -96,7 +101,7 @@ pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome>
     let handed = queue.and_then(super::locks::received);
     #[cfg(not(unix))]
     let _ = queue;
-    let Some(tree) = record::judged(cfg)? else {
+    let Some(tree) = record::judged(cfg, dir)? else {
         return Ok(Outcome::Ok);
     };
     let path = tree.record();

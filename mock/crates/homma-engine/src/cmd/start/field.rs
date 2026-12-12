@@ -7,6 +7,7 @@
 //! `homma start field <name>` prints one the accepted prompt carried.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use anyhow::Result;
 use homma_core::Config;
@@ -64,8 +65,8 @@ pub(crate) fn lacking(names: &[&str]) -> String {
 ///
 /// # Errors
 /// The record cannot be read.
-pub fn field(cfg: &Config, name: &str) -> Result<Outcome> {
-    let Some(path) = record::path(cfg)? else {
+pub fn field(cfg: &Config, dir: Option<&Path>, name: &str) -> Result<Outcome> {
+    let Some(path) = record::path(cfg, dir)? else {
         return Ok(Outcome::Exit(1));
     };
     Ok(
