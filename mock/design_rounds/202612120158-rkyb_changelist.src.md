@@ -582,9 +582,13 @@ Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-ap
   first two hold; an ask ended without its group leaves their processes alive; the third fails where
   the clone does not pass `GIT_TERMINAL_PROMPT` as `0`, which the test takes out of the environment
   since the machine may set it.
-- Not built: the test of the reach where a fixture's ask program in git's configuration answers and
-  the clone passes. It needs a stand-in that serves git's smart protocol over http after a
-  credential, which this part did not write.
+- `an_ask_program_in_git_s_configuration_that_answers_is_run_and_the_clone_passes` (`start_reach.rs`,
+  on Linux): a server on the loopback address asks for a credential where a request carries none
+  and serves a bare repository through git's own `http-backend` where it carries one, and the
+  fixture's git configuration alone names an ask program that answers. The step that needs the
+  repository runs, the clone is there, and the ask program was asked. A clone that turns the ask
+  program off fails it. Where the machine's git has no `http-backend` the test says so and passes
+  by that check.
 
 ### ADD: no terminal
 

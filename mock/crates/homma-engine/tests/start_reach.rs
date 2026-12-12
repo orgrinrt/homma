@@ -128,6 +128,66 @@ fn a_credential_helper_that_never_answers_is_a_remote_that_does_not_answer() {
 }
 
 #[test]
+fn an_ask_program_in_git_s_configuration_that_answers_is_run_and_the_clone_passes() {
+    // Mutation: a reach or a clone that turns the ask program off, `GIT_ASKPASS` given empty, meets
+    // the credential the server asks for with no answer and fails, so the step does not run.
+    let Some(program) = support::http::backend() else {
+        println!("this machine's git has no `http-backend`, so no remote that answers is served");
+        return;
+    };
+    let tools = tempfile::tempdir().unwrap();
+    let served = tempfile::tempdir().unwrap();
+    support::committed_crate(served.path(), "source");
+    let out = support::git()
+        .arg("-C")
+        .arg(served.path())
+        .args(["clone", "-q", "--bare", "source", "lib.git"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let server = support::http::answering(&program, served.path());
+    let d = needing(&server.url, "reach_seconds = 30\n");
+    // The ask program says what it was asked on a line of `asked` and answers every question.
+    let asked = tools.path().join("asked");
+    let ask = tools.path().join("ask");
+    std::fs::write(
+        &ask,
+        format!(
+            "#!/bin/sh\necho \"$1\" >> {}\necho fixture\n",
+            asked.display()
+        ),
+    )
+    .unwrap();
+    let mut mode = std::fs::metadata(&ask).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o755);
+    std::fs::set_permissions(&ask, mode).unwrap();
+    // git's configuration is the fixture's alone, its ask program in it; the machine's own ask
+    // programs and helpers are out of the way.
+    let config = tools.path().join("gitconfig");
+    std::fs::write(&config, format!("[core]\n\taskPass = {}\n", ask.display())).unwrap();
+    let config = config.display().to_string();
+    let (waited, _) = started(d.path(), &[
+        ("GIT_CONFIG_GLOBAL", &config),
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+        ("GIT_ASKPASS", support::start::UNSET),
+        ("SSH_ASKPASS", support::start::UNSET),
+        ("NO_PROXY", "127.0.0.1"),
+        ("no_proxy", "127.0.0.1"),
+    ]);
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    assert_eq!(ran(d.path()), ["run-a"], "the step that needs it ran");
+    assert!(
+        d.path().join("lib/Cargo.toml").is_file(),
+        "the clone was made"
+    );
+    let questions = std::fs::read_to_string(&asked).unwrap_or_default();
+    assert!(
+        questions.contains("Username") && questions.contains("Password"),
+        "the ask program was run: {questions:?}"
+    );
+}
+
+#[test]
 fn a_clone_of_a_remote_that_asks_for_a_credential_fails_at_once_with_gits_line() {
     // Mutation: a clone that leaves git's terminal as it was fails with git's line about the
     // terminal it could not open, not the line that prompts are disabled.
