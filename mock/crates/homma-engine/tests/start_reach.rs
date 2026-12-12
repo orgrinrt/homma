@@ -131,9 +131,10 @@ fn a_credential_helper_that_never_answers_is_a_remote_that_does_not_answer() {
 fn an_ask_program_in_git_s_configuration_that_answers_is_run_and_the_clone_passes() {
     // Mutation: a reach or a clone that turns the ask program off, `GIT_ASKPASS` given empty, meets
     // the credential the server asks for with no answer and fails, so the step does not run.
+    // A machine whose git has no `http-backend` cannot run the test, and it fails there, so a pass
+    // is never shown by a machine that did not run it.
     let Some(program) = support::http::backend() else {
-        println!("this machine's git has no `http-backend`, so no remote that answers is served");
-        return;
+        panic!("this machine's git has no `http-backend`, so no remote that answers is served");
     };
     let tools = tempfile::tempdir().unwrap();
     let served = tempfile::tempdir().unwrap();
