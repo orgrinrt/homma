@@ -4,13 +4,15 @@
 //--------------------------------------------------------------------------------------------------
 
 //! `homma start show`: the start record as it lies, and after it the file of each step's output,
-//! one comment line a step, so what is printed still reads as the record.
+//! one comment line a step, so what is printed still reads as the record, and last, as a comment
+//! line, whether the calls pass, from `held`'s one function and no verdict of its own.
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use homma_core::Config;
 
+use super::held;
 use super::record::{self, Record};
 use crate::cmd::Outcome;
 
@@ -48,6 +50,13 @@ pub fn show(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
                     for line in lines.lines() {
                         println!("# {line}");
                     }
+                }
+            }
+            // Whether the calls pass, as `held`'s one function answers it, last.
+            if let Some(tree) = record::judged(cfg, dir)? {
+                match held::answer(cfg, &tree)? {
+                    Some(said) => println!("# {}", said.line),
+                    None => println!("# the calls pass"),
                 }
             }
             Ok(Outcome::Ok)

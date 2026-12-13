@@ -8,6 +8,8 @@
 //! start stopped, was refused, or the process of its steps ended before them, 3 where steps wait
 //! on a prompt. Whether steps still have a process it reads from the tree's three locks as `held`
 //! does, and from nothing else, so a process of the steps that was killed leaves no `wait` waiting.
+//! Whether the calls pass it takes from `held`'s one function, `held::answer`, and keeps no verdict
+//! of its own: the record's state says only which exit a held answer takes.
 
 use std::path::Path;
 use std::time::Duration;
@@ -27,8 +29,14 @@ const POLL: Duration = Duration::from_millis(50);
 /// # Errors
 /// The record cannot be read.
 pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
-    let Some(tree) = record::judged(cfg, dir)? else {
-        return Ok(Outcome::Ok);
+    // A tree git cannot say holds the calls with `held`'s own line for it, so the two do not part.
+    let tree = match record::judged(cfg, dir) {
+        Ok(Some(tree)) => tree,
+        Ok(None) => return Ok(Outcome::Ok),
+        Err(why) => {
+            println!("{}", held::unjudged(&why).line);
+            return Ok(Outcome::Exit(2));
+        },
     };
     // A wait from inside the steps of its own tree would wait on itself.
     if let Some(refused) = super::inside::refused(&tree) {
@@ -40,11 +48,14 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
         match read.loaded {
             // A start's own part runs, which writes the steps it will hand on.
             _ if read.own_part => std::thread::sleep(POLL),
+            // The process of the steps ended before them: the one function says so, and where a
+            // start came meanwhile and its answer changed, the record is read again.
             Loaded::Record(r) if r.unfinished() && read.steps == Steps::Ended => {
-                if let Some(said) = held::line(Some(&r), &Steps::Ended, &root) {
+                if let Some(said) = held::answer(cfg, &tree)? {
                     println!("{}", said.line);
+                    return Ok(Outcome::Exit(2));
                 }
-                return Ok(Outcome::Exit(2));
+                std::thread::sleep(POLL);
             },
             // Steps owed have a process, or a process of the steps still has the repositories no
             // step names to clone and the closing lines to write.
@@ -88,16 +99,20 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
     for line in &record.closing {
         println!("{line}");
     }
+    // Whether the calls pass is the one function's answer, which also sees a bind of the clone from
+    // another tree since; the record's state only says which exit a held answer takes.
+    let Some(said) = held::answer(cfg, &tree)? else {
+        return Ok(Outcome::Ok);
+    };
     // A step that failed or was not run has been said by its lines above.
-    if !matches!(state, State::Failed(..)) {
-        if let Some(said) = held::line(Some(&record), &Steps::Live, &root) {
-            println!("{}", said.line);
-        }
+    let failed = held::line(Some(&record), &Steps::Live, &root)
+        .filter(|own| matches!(state, State::Failed(..)) && own.line == said.line);
+    if failed.is_none() {
+        println!("{}", said.line);
     }
     Ok(match state {
-        State::Refused(_) | State::Stopped(_) | State::Running => Outcome::Exit(2),
         State::Failed(..) => Outcome::Exit(1),
         State::Waits => Outcome::Exit(3),
-        State::Passed => Outcome::Ok,
+        State::Refused(_) | State::Stopped(_) | State::Running | State::Passed => Outcome::Exit(2),
     })
 }
