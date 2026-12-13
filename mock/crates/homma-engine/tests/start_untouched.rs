@@ -12,10 +12,11 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
+use support::handing::with_file;
 use support::repos::{cloned, remote, repository};
 use support::seats::{run_git, text};
 use support::start::{PROMPT_TABLE, run, said, without_a_role};
-use support::steps::{step, wait, with_steps};
+use support::steps::{check_row, step, wait, with_steps};
 
 /// What a start must leave alone.
 #[derive(Debug, PartialEq, Eq)]
@@ -249,6 +250,60 @@ fn a_start_makes_in_the_git_directory_the_records_the_locks_and_the_steps_files_
     assert_eq!(made, allowed);
     // Nothing of it is in the tree: the status and the ignore files are what they were.
     assert_eq!(run_git(d.path(), &["status", "--porcelain"]), "");
+}
+
+// The files of the tree's git directory after a start with a program named for its failures, a
+// check row with inputs and a failing step, and a rehearsal after it: the files above and the
+// record of checks passed, the file of failures owed, the file of the hand-on lock and the
+// rehearsal's file, and no other; the program fails, so no id is handed and no file of ids handed is
+// made. Mutation: a file of another name, or one of the four not made, fails the equality.
+#[test]
+fn a_start_and_a_rehearsal_make_in_the_git_directory_the_files_the_design_names_and_no_other() {
+    let keys = "session_field = \"session_id\"\nsession_variable = \"FIXTURE_SESSION\"\n";
+    let d = with_file(
+        &[
+            check_row("a", &["true"], "inputs = [\"in.txt\"]\nlimit = 100"),
+            step("f", &["false"], ""),
+        ],
+        keys,
+        "exit 1",
+    );
+    without_keys(d.path());
+    std::fs::write(d.path().join("in.txt"), "one").unwrap();
+    let before = files_under(&d.path().join(".git"));
+    let payload = "{\"source\":\"startup\",\"session_id\":\"s-1\"}";
+    let out = run(d.path(), &[], payload, &[("FIXTURE_REGION", "north")]);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(wait(d.path()).status.code(), Some(1));
+    let rehearsed = run(d.path(), &["rehearse"], "", &[
+        ("FIXTURE_SESSION", "s-1"),
+        ("FIXTURE_REGION", "north"),
+    ]);
+    assert_eq!(rehearsed.status.code(), Some(1), "{}", said(&rehearsed));
+    let made: Vec<String> = files_under(&d.path().join(".git"))
+        .difference(&before)
+        .cloned()
+        .collect();
+    let mut allowed: Vec<String> = [
+        "homma/checks-passed.toml",
+        "homma/generated.toml",
+        "homma/seat.toml",
+        "homma/start-clone-run.lock",
+        "homma/start-hand-on.lock",
+        "homma/start-owed.toml",
+        "homma/start-queue.lock",
+        "homma/start-rehearsal.txt",
+        "homma/start-run.lock",
+        "homma/start-start.lock",
+        "homma/start-step.a.out",
+        "homma/start-step.f.out",
+        "homma/start.toml",
+        "homma/start.toml.lock",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    allowed.sort();
+    assert_eq!(made, allowed);
 }
 
 #[test]
