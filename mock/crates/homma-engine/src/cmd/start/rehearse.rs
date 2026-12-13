@@ -278,10 +278,17 @@ fn checks(
         return Ok(());
     };
     let plan = bound.composed.plan;
+    // A step not begun has no check to run again, and neither has a step not run: the third area
+    // names it, and its check is left alone.
     let wanted: Vec<(&Step, &seat::RecordedStep)> = rec
         .steps
         .iter()
-        .filter(|s| !matches!(s.outcome, Became::Pending | Became::Running | Became::Waits))
+        .filter(|s| {
+            !matches!(
+                s.outcome,
+                Became::Pending | Became::Running | Became::Waits | Became::NotRun
+            )
+        })
         .filter_map(|s| {
             plan.iter()
                 .find(|p| p.id == s.id && !p.check.is_empty())
