@@ -594,8 +594,79 @@ Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-ap
 
 ## Part 11: the rehearsal without planting
 
-Not built. The session, `held`, the record, the call's environment, the agents directory and the
-check rows under the clone's run lock. Test: the rehearsal.
+Built. Files: `mock/crates/homma-engine/src/cmd/start/rehearse.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/held.rs`, `mock/crates/homma-engine/src/cmd/start/filing.rs`,
+`mock/crates/homma-engine/src/cmd/start/locks.rs`, `mock/crates/homma-engine/src/cmd/start/record.rs`,
+`mock/crates/homma-engine/src/cmd/start/show.rs`, `mock/crates/homma-engine/src/cmd/agents.rs`,
+`mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma-engine/src/cli.rs`,
+`mock/crates/homma-engine/tests/start_rehearsal.rs`
+
+- `homma start rehearse`, in `rehearse.rs`, judges its tree by the law of the tree's own files, and in
+  order: the session, `held`, the record, the call's environment, the agents directory and the check
+  rows. Each fault is one line, printed and written into the rehearsal's file, `homma/start-rehearsal.txt`
+  under the tree's git directory, made new at each run and read by `homma start show` after the files
+  of the steps. Exit 0 where it names nothing, 1 where it names anything, 2 where the tree has no
+  start record, one that does not read, or no tree of the clone.
+- The session: the variable `[start] session_variable` names, in the rehearsal's own environment,
+  against `Record::session`. Unequal, or either missing, it says no start of this tree ran for this
+  session, as the kind `rehearsal:session`. With `[start] session_field` unset it says so once and
+  checks nothing of the session.
+- `held`: one function, `held::answer`, which `homma start held` now also reads; the rehearsal prints
+  its line where the calls are held and hands nothing of it, since a held state is the start's kind.
+  The line of a tree git cannot say is `held::unjudged`, shared the same way.
+- The record: each step failed, stopped, not run or reported is named by its id, with no kind of its
+  own, since the start hands it.
+- The call's environment: `surface::checked` run over the tree with the rehearsal's environment,
+  its printer never printed; each miss id and each drift kind it finds that `Record::named` does not
+  hold is named, as `rehearsal:environment:` and that kind.
+- The agents directory: `render::against`, which `homma agents render --against` now also reads,
+  compares the tree's `.claude/agents` with the files the classes give; each file `missing`, `differs`
+  or `extra`, as `rehearsal:agents:` and the file's name. Rows that do not load name their lines as
+  `rehearsal:agents:rows`; a directory not there where the classes give files names
+  `rehearsal:agents:directory`.
+- The check rows: every step the record holds that has begun and whose row in the binding record has a
+  check has that check run once by `programs::make` over the row with its `run` taken out, under the
+  step's `limit` or `[start] check_seconds`, from the repository its `within` names or the clone's
+  root, its output going to the null device. The clone's run lock is tried once, `Locks::try_clone_run`;
+  held, no check runs and a line names the tree its file names. Holding it, `ended::taken_over` ends
+  the group a run that ended left, and the lock's file is written as the steps' process writes it,
+  `Marked` clearing the group as each check ends. The record of checks passed is not read and not
+  written. A check that fails is named as `rehearsal:check:` and the step's id, with whether the
+  start recorded it passed, current, cached or reported.
+- Handing on: `[start] file` set, the faults with a kind are handed once until the kind passes, under
+  the budget and locks of part 8, by `filing::of_rehearsal`; a kind of an area the rehearsal checked
+  and did not name is a pass and leaves the file of ids handed. An area it did not check, a session
+  key unset, the check rows with the lock held, or a surface check that did not read its rows, passes
+  no kind.
+- What the locked design does not say, built as this part gives it: a step cached at the start is
+  named in a line that counts as no fault, since a cached pass is no failure; the clone's run lock held
+  elsewhere is a line and no fault, so the exit stays 0; a step that has not begun (pending, running,
+  waiting on a prompt) has its check left alone; the rehearsal's file also holds the lines that name
+  no fault; a tree that is not the clone's exits 2 with its line; the rehearsal is handed on in this
+  part, so part 12 adds the kinds of planting to a handing that stands.
+- Tests, in `start_rehearsal.rs`,
+  `a_rehearsal_over_a_start_that_passed_in_this_session_names_nothing_and_exits_0`,
+  `a_rehearsal_in_another_session_or_with_none_names_the_session`,
+  `a_rehearsal_with_the_session_field_unset_says_so_once_and_checks_no_session`,
+  `a_rehearsal_names_a_step_failed_and_the_line_of_held`,
+  `a_rehearsal_names_a_drift_the_start_did_not_list_and_not_one_it_did`,
+  `a_rehearsal_names_an_agent_file_taken_out_after_the_start_missing`,
+  `a_rehearsal_names_a_check_row_failing_from_its_process_and_that_the_start_recorded_it_current`,
+  `a_rehearsal_with_the_clones_run_lock_held_runs_no_check_and_says_so`,
+  `a_rehearsal_writes_its_file_show_prints_it_and_the_tree_and_settings_stay_as_they_were`,
+  `a_rehearsal_over_a_tree_with_no_start_record_exits_2` and
+  `a_rehearsal_hands_a_fault_on_once_by_its_kind_and_again_after_the_kind_passed`.
+- Not built here, and left open: the test that a rehearsal killed in a check leaves a
+  group the next holder ends; the clone's run lock's file and `ended::taken_over` that carry it are
+  built and exercised by the steps' tests, and the rehearsal calls them, but no test of the
+  rehearsal kills one.
+- Tests changed with it: none.
+- Functions of parts 1 to 10 that changed shape: `held` is split into `held::answer`, the one
+  function, and `held::unjudged`; `homma agents render --against` reads `render::against`, which
+  hands the differences back.
+- Seam for part 12: `Found::fault` takes the kind of a fault, `filing::rehearsal_kind("plant", word)`
+  makes the kind of a planted fault not named, and `filing::of_rehearsal` takes the areas checked, to
+  which `plant` is added. The flag `--plant` joins `StartOp::Rehearse`.
 
 ## Part 12: planting
 
