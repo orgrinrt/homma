@@ -121,7 +121,7 @@ fn handing_a_program_that_is_not_found_keeps_every_failure_of_the_start_owed() {
 fn handing_ends_a_program_at_the_budget_with_its_group_and_runs_it_once_over_twenty_owed() {
     let d = bare(
         "file_seconds = 1\n",
-        "echo run >> runs.log\nsleep 300 &\necho $! > pid\nwait",
+        "echo run >> runs.log\nsleep 300 &\necho $! > pid\ncat /proc/$!/stat > alive\nwait",
     );
     let root = d.path();
     let entries: Vec<(String, String)> = (0 .. 20)
@@ -149,8 +149,20 @@ fn handing_ends_a_program_at_the_budget_with_its_group_and_runs_it_once_over_twe
         .trim()
         .parse()
         .unwrap();
-    let state = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok();
-    let gone = state.is_none_or(|s| s.rsplit(") ").next().is_some_and(|r| r.starts_with('Z')));
+    // The program read the process's state while it ran, so `/proc` answers here and a state read
+    // after the end that finds no file is a process gone and not a path that never held one.
+    let alive = std::fs::read_to_string(root.join("alive")).unwrap_or_default();
+    let ended = |s: &str| s.rsplit(") ").next().is_some_and(|r| r.starts_with('Z'));
+    let gone = match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        Ok(state) => ended(&state),
+        Err(_) => alive.starts_with(&format!("{pid} (")),
+    };
+    if !gone {
+        // End what the program started, by its number alone, so a failure leaves nothing running.
+        let _ = std::process::Command::new("kill")
+            .args(["-KILL", &pid.to_string()])
+            .status();
+    }
     assert!(gone, "the group of the program was ended with it");
 }
 
