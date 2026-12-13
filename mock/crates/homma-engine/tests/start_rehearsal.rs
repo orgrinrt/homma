@@ -65,8 +65,27 @@ fn a_rehearsal_over_a_start_that_passed_in_this_session_names_nothing_and_exits_
     started(d.path(), "s-1", 0);
     let out = rehearse(d.path(), "s-1", &[]);
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
-    assert_eq!(text(&out), "", "names nothing");
-    assert!(file_lines(d.path()).is_empty());
+    assert_eq!(
+        passed_only(&out),
+        ["a"],
+        "names nothing but the step it passed"
+    );
+    assert_eq!(file_lines(d.path()).len(), 1);
+}
+
+/// The steps a rehearsal said passed, where every line it printed is the third area's line of a
+/// step that passed, which names no fault.
+fn passed_only(out: &std::process::Output) -> Vec<String> {
+    text(out)
+        .lines()
+        .map(|l| {
+            let id = l
+                .strip_prefix("the step `")
+                .and_then(|r| r.split_once("` passed: "))
+                .map(|(id, _)| id.to_string());
+            id.unwrap_or_else(|| panic!("a line that is no passed step's: {l}"))
+        })
+        .collect()
 }
 
 #[test]
@@ -140,7 +159,7 @@ fn a_rehearsal_names_a_drift_the_start_did_not_list_and_not_one_it_did() {
     assert_eq!(again.status.code(), Some(0), "{}", said(&again));
     let out = rehearse(d.path(), "s-1", &[("FIXTURE_REGION", "south")]);
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
-    assert_eq!(text(&out), "", "{}", said(&out));
+    assert_eq!(passed_only(&out), ["a"], "{}", said(&out));
 }
 
 #[test]
@@ -184,7 +203,11 @@ fn a_rehearsal_names_a_check_row_failing_from_its_process_and_that_the_start_rec
         "{}",
         said(&out)
     );
-    assert!(!shown.contains("`p`"), "{}", said(&out));
+    assert!(
+        !shown.contains("the check of the step `p`"),
+        "{}",
+        said(&out)
+    );
 }
 
 #[test]

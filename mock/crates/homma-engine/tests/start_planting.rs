@@ -93,5 +93,12 @@ fn planted_faults_leave_the_rows_the_history_and_the_real_environment_as_they_we
         ("FIXTURE_REGION", "north"),
     ]);
     assert_eq!(plain.status.code(), Some(0), "{}", said(&plain));
-    assert_eq!(text(&plain), "", "{}", said(&plain));
+    // Nothing but the third area's lines of the steps that passed.
+    for line in text(&plain).lines() {
+        assert!(
+            line.starts_with("the step `") && line.contains("` passed: "),
+            "{}",
+            said(&plain)
+        );
+    }
 }

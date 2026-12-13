@@ -98,26 +98,45 @@ fn session(cfg: &Config, rec: &Record, found: &mut Found) {
     }
 }
 
-/// The record: each step failed, not run or reported named, and each step cached as a note, since a
-/// cached check is no fault.
+/// The time a step began, its seconds and its check's seconds, as the third area says them.
+fn timing(step: &Step) -> String {
+    let began = step
+        .began
+        .as_deref()
+        .map_or_else(|| "not begun".to_string(), |t| format!("began {t}"));
+    let check = step.check_seconds.map_or_else(
+        || "no check run".to_string(),
+        |s| format!("its check {s:.1} s"),
+    );
+    format!("{began}, {:.1} s, {check}", step.seconds)
+}
+
+/// The record: each step with its outcome, the time it began, its seconds and its check's seconds.
+/// A step failed, not run or reported is a fault; a step that exited 2 and stopped the start failed,
+/// as every exit but 0 fails a step. A step cached, and every other, is said in a line that names
+/// no fault.
 fn steps(rec: &Record, found: &mut Found) {
     for step in &rec.steps {
-        let what = match step.outcome {
-            Became::Failed => "failed",
-            Became::Stopped => "stopped the start",
-            Became::NotRun => "was not run",
-            Became::Reported => "was reported",
-            _ => {
-                if step.cached {
-                    found.note(format!(
-                        "the step `{}` was cached: its check was not run at the start",
-                        step.id
-                    ));
-                }
-                continue;
-            },
+        let at = timing(step);
+        let fault = match step.outcome {
+            Became::Failed | Became::Stopped => Some("failed"),
+            Became::NotRun => Some("was not run"),
+            Became::Reported => Some("was reported"),
+            Became::Passed | Became::Pending | Became::Running | Became::Waits => None,
         };
-        found.fault(None, format!("the step `{}` {what}", step.id));
+        if let Some(what) = fault {
+            found.fault(None, format!("the step `{}` {what}: {at}", step.id));
+            continue;
+        }
+        let what = match (step.cached, step.current, step.outcome) {
+            (true, ..) => "was cached: its check was not run at the start",
+            (_, true, _) => "passed, current",
+            (_, _, Became::Passed) => "passed",
+            (_, _, Became::Waits) => "waits on a prompt",
+            (_, _, Became::Running) => "runs",
+            _ => "is pending",
+        };
+        found.note(format!("the step `{}` {what}: {at}", step.id));
     }
 }
 
