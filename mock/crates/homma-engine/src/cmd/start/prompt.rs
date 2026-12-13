@@ -357,6 +357,7 @@ fn unbound_session(
         *rec = Record {
             run: rec.run + 1,
             binding: digest,
+            session: rec.session.take(),
             sources: std::mem::take(&mut rec.sources),
             waiting: std::mem::take(&mut rec.waiting),
             ..Record::default()

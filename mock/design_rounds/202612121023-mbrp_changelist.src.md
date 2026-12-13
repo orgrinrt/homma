@@ -561,7 +561,36 @@ Built. Files: `mock/crates/homma-engine/src/cmd/surface/drift.rs`, `mock/crates/
 
 ## Part 10: the session's id in the record
 
-Not built. `[start] session_field`. Test: the session's id.
+Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-api/tests/start_session_field.rs`,
+`mock/crates/homma-core/tests/start_table.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/payload.rs`, `mock/crates/homma-engine/src/cmd/start/prompt.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/tests/start_session.rs`
+
+- `[start] session_field`, the payload's field holding the session's id, through
+  `StartConfig::session_field`, none where unset, in the three struct blocks of the table as
+  `file_seconds` is.
+- The payload is read once, by `payload::read`, which gives back `payload::Payload`: the source and the
+  session's id. The id is the text of the field `[start] session_field` names, and none where the key
+  is unset, the payload lacks the field or holds it as no text. Where `[start] source_field` is unset
+  and the session's field is set the payload is read all the same, its source none.
+- The record holds `session`. A start writes the id its payload carried in the same change of the
+  record that binds or keeps the binding, after the afresh of a bind, so the later id replaces the
+  earlier. A payload lacking the id leaves the record's as it was: `Record::afresh` and the bind of a
+  prompt keep it where they begin the record afresh.
+- Does not say, and is built so: a payload that refuses at the source (a missing source field, an
+  unlisted word) writes no id, since the start is refused before the record is changed; a payload that
+  does not read, with `[start] source_field` unset, refuses nothing and carries no id.
+- Tests, in `start_session.rs`,
+  `the_session_id_is_written_by_a_start_that_binds_and_by_one_that_keeps_the_binding`,
+  `a_payload_lacking_the_session_field_leaves_the_id_as_it_was_and_refuses_nothing`,
+  `with_the_session_field_unset_no_session_id_is_written` and
+  `a_session_id_is_written_where_the_source_field_is_unset`; in `homma-api`,
+  `a_session_field_is_read_as_written_and_none_where_it_is_unset`; in `homma-core`,
+  `a_session_field_of_start_is_read_with_the_manifest_and_none_where_unwritten`.
+- Tests changed with it: none.
+- Functions of parts 1 to 9 that changed shape: `payload::source` is `payload::read`, which gives the
+  source and the session's id; `Record::afresh` keeps the record's `session`.
+- Seam for part 11: the rehearsal compares the session's variable with the record's `session`.
 
 ## Part 11: the rehearsal without planting
 

@@ -90,12 +90,11 @@ pub fn start(
     let read = cfg
         .layer_errors
         .is_empty()
-        .then(|| payload::source(&cfg.start, &mut stdin.lock(), terminal));
+        .then(|| payload::read(&cfg.start, &mut stdin.lock(), terminal));
     let own = read
         .as_ref()
         .and_then(|r| r.as_ref().ok())
-        .cloned()
-        .flatten();
+        .and_then(|p| p.source.clone());
     let token = record::token();
     // The first write of a start: its source added to the record as it stands, and nothing else,
     // before it takes the start lock, so a start ended while it waits there leaves its source. Every
@@ -163,7 +162,7 @@ fn work(
     started: &Started<'_>,
     option: Option<&str>,
     unread: Option<String>,
-    read: Option<Result<Option<String>, String>>,
+    read: Option<Result<payload::Payload, String>>,
     held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
     let tree = started.tree;
@@ -183,13 +182,14 @@ fn work(
         return refuse(path, Refused::Config);
     };
     // The payload, and with it the source.
-    let source = match read {
-        Ok(source) => source,
+    let payload = match read {
+        Ok(payload) => payload,
         Err(line) => {
             println!("{line}");
             return refuse(path, Refused::Payload);
         },
     };
+    let source = payload.source;
     // 2. The bind, or the binding there is.
     let binds = payload::binds(&cfg.start, source.as_deref());
     // A start that keeps the binding clears nothing in the record, so one that replaced a record
@@ -210,6 +210,11 @@ fn work(
             rec.afresh(started.token, source.as_deref());
         } else {
             rec.holds(started.token);
+        }
+        // The session's id the payload carried replaces the one before; a payload lacking it leaves
+        // the record's as it was.
+        if let Some(id) = &payload.session {
+            rec.session = Some(id.clone());
         }
         if let Some(line) = &lost {
             rec.stopped = Some(Stopped {

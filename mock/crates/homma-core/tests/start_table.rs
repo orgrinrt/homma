@@ -86,6 +86,17 @@ fn a_file_budget_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_abo
 }
 
 #[test]
+fn a_session_field_of_start_is_read_with_the_manifest_and_none_where_unwritten() {
+    // Mutation: a key the `[start]` table does not carry is refused as one it does not know, so the
+    // parse fails; one read into another field fails the second assertion.
+    let text = MANIFEST.replace("kept_lines = 12", "session_field = \"session_id\"");
+    let cfg = Config::parse(&text).unwrap();
+    assert_eq!(cfg.start.session_field.as_deref(), Some("session_id"));
+    assert_eq!(cfg.start.source_field.as_deref(), Some("source"));
+    assert_eq!(Config::parse(MANIFEST).unwrap().start.session_field, None);
+}
+
+#[test]
 fn a_key_of_start_the_manifest_does_not_know_refuses_it_naming_the_key() {
     let text = MANIFEST.replace("kept_lines = 12", "kept_line = 12");
     let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());

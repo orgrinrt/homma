@@ -195,6 +195,11 @@ pub(crate) struct Record {
     /// Where a refusal was made, none where nothing was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) refused:     Option<Refused>,
+    /// The session's id the latest start that carried one handed, the payload's field `[start]
+    /// session_field` names. A start whose payload lacks it leaves it as it was, and a start that
+    /// binds begins the record afresh keeping it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) session:     Option<String>,
     /// The digest of the bytes of the clone's binding record as the start left it, none where the
     /// clone had no binding record. A binding record that now has other bytes was written by a bind
     /// from another tree since, which holds this tree until a start here.
@@ -633,6 +638,7 @@ impl Record {
             .map(|w| w.source.clone());
         *self = Self {
             run: self.run + 1,
+            session: self.session.take(),
             sources: source.map(str::to_string).into_iter().chain(kept).collect(),
             ..Self::default()
         };

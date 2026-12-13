@@ -36,6 +36,9 @@ const FILE_SECONDS: u64 = 60;
 pub struct StartConfig {
     /// The payload's field holding the source, the host's word for how the session began.
     pub source_field:       Option<String>,
+    /// The payload's field holding the session's id, written into the start record by every start
+    /// that carries it; none says no id is read.
+    pub session_field:      Option<String>,
     /// The payload's field holding a prompt's text.
     pub prompt_field:       Option<String>,
     /// The prompt's field holding the role a session is started with.
@@ -119,6 +122,7 @@ impl StartConfig {
 #[serde(deny_unknown_fields)]
 struct RawStart {
     source_field:       Option<String>,
+    session_field:      Option<String>,
     prompt_field:       Option<String>,
     role_field:         Option<String>,
     sources:            Option<Vec<String>>,
@@ -186,6 +190,7 @@ impl TryFrom<RawStart> for StartConfig {
         }
         Ok(Self {
             source_field:       raw.source_field,
+            session_field:      raw.session_field,
             prompt_field:       raw.prompt_field,
             role_field:         raw.role_field,
             sources:            raw.sources,
