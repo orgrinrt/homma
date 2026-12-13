@@ -38,6 +38,7 @@ use homma_org::surface_keys::{
 use serde_json::{Map, Value};
 
 use super::drift::{Drift, Drifts, SHARED_PLACE, id_of, stops};
+use super::env::Env;
 use super::place::{json, read, value_at};
 use super::write::{Given, home_moved, path, writer};
 use super::{Printer, guard, rows};
@@ -104,8 +105,18 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
 
 /// `homma surface check`, with the misses it found handed back by their kind.
 pub(crate) fn checked(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Checked> {
+    checked_in(cfg, manifest, &Env::process(), out)
+}
+
+/// `checked`, reading the variables of the session from `env` and not from the process.
+pub(crate) fn checked_in(
+    cfg: &Config,
+    manifest: &Path,
+    env: &Env,
+    out: &mut Printer,
+) -> Result<Checked> {
     if let Some(record) = seat::bound_record(&cfg.workspace.path)? {
-        return bound(cfg, manifest, record, out);
+        return bound(cfg, manifest, record, env, out);
     }
     let Some(rows) = rows(cfg, manifest, out)? else {
         return Ok(Checked::ended(Outcome::Exit(1)));
@@ -113,7 +124,7 @@ pub(crate) fn checked(cfg: &Config, manifest: &Path, out: &mut Printer) -> Resul
     let mut drifts = Drifts::default();
     shared(cfg, &rows, &mut drifts, out)?;
     not_checked(&rows, out);
-    Ok(misses(&rows, None, out).with(drifts))
+    Ok(misses(&rows, None, env, out).with(drifts))
 }
 
 /// The check of the seat `record` binds, from the key rows and the hook rows
@@ -126,6 +137,7 @@ fn bound(
     cfg: &Config,
     manifest: &Path,
     record: seat::Recorded,
+    env: &Env,
     out: &mut Printer,
 ) -> Result<Checked> {
     if home_moved(cfg)? {
@@ -188,7 +200,7 @@ fn bound(
         else {
             continue;
         };
-        if std::env::var(name).is_ok_and(|now| now != *want) {
+        if env.var(name).is_some_and(|now| now != *want) {
             let here = KeyPlace::ByHand(ByHand::EnvDialog);
             let line = Shown::line()
                 .levels(row.key())
@@ -207,7 +219,7 @@ fn bound(
     );
     shared(cfg, &given.rows, &mut drifts, out)?;
     not_checked(&given.rows, out);
-    Ok(misses(&given.rows, Some(&user), out).with(drifts))
+    Ok(misses(&given.rows, Some(&user), env, out).with(drifts))
 }
 
 /// Each produced key compared at the project's local file against its value in the user settings,
@@ -341,7 +353,7 @@ fn same_set(a: &Value, b: &Value) -> bool {
 /// produced row whose value no `put` wrote to the user settings `user`.
 /// Handed back with the misses of `miss = report` and those of `miss = stop` by their kind, and
 /// the exit 2 where a stopping miss was among them.
-fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> Checked {
+fn misses(rows: &Rows, user: Option<&Map<String, Value>>, env: &Env, out: &mut Printer) -> Checked {
     let mut found = Checked::ended(Outcome::Ok);
     for row in rows.keys().values() {
         let produced = row.value() == Some(&SurfaceValue::Produced);
@@ -354,7 +366,7 @@ fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> 
                         .key()
                         .as_slice()
                         .first()
-                        .is_some_and(|name| std::env::var_os(name).is_none())
+                        .is_some_and(|name| env.var_os(name).is_none())
             },
         };
         if !missing {

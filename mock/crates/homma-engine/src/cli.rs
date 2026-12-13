@@ -860,8 +860,14 @@ pub enum StartOp {
     /// directory and the check rows run again under the clone's run lock. One
     /// line a fault, printed and written beside the record: exit 0 where it
     /// names nothing, 1 where it names anything, 2 where the tree has no start
-    /// record.
-    Rehearse {},
+    /// record. With `--plant`, a drift and a missing key of each miss rule
+    /// are planted in its own memory over the live rows, and each must be
+    /// named by the check.
+    Rehearse {
+        /// Plant a fault of each rule over the live rows, in memory only.
+        #[arg(long)]
+        plant: bool,
+    },
 
     /// The host's prompt event, its payload on the input. Reads the prompt for
     /// the role of a session with no binding and for the fields the bound

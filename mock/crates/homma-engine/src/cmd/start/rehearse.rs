@@ -24,7 +24,7 @@ use super::ended::{self, Marked};
 use super::filing::{self, Failure};
 use super::locks::{Holder, Locks};
 use super::record::{self, Judged, Loaded, Outcome as Became, Record, Step};
-use super::{held, programs, repos};
+use super::{held, planted, programs, repos};
 use crate::cli::LineFormat;
 use crate::cmd::agents::render::{self, Against};
 use crate::cmd::agents::{self, tree as agent_files};
@@ -157,6 +157,57 @@ fn environment(
         found.fault(
             Some(filing::rehearsal_kind("environment", &kind)),
             format!("found from this call and not at the start: `{kind}`{said}"),
+        );
+    }
+    Ok(())
+}
+
+/// The faults planted over the live rows, each in its own memory: the surface check run over an
+/// environment that differs from this one in one variable, and each planted fault the check does
+/// not name is a fault of the rehearsal. A rule no row takes is said once and plants nothing.
+fn plant(cfg: &Config, manifest: &Path, tree: &Judged, found: &mut Found) -> Result<()> {
+    let mut tree_cfg = cfg.clone();
+    tree_cfg.workspace.path = tree.root().to_path_buf();
+    let Some((planted, lacking)) = surface::planted(&tree_cfg, manifest)? else {
+        found.note("the surface rows did not read, so nothing was planted".to_string());
+        return Ok(());
+    };
+    for rule in lacking {
+        found.note(format!(
+            "no row takes the rule `{}`, so nothing is planted for it",
+            rule.word()
+        ));
+    }
+    let mut named: Vec<String> = Vec::new();
+    for fault in &planted {
+        let mut out = surface::Printer::new(LineFormat::Text);
+        let checked = surface::checked_in(&tree_cfg, manifest, &fault.env, &mut out)?;
+        if matches!(checked.outcome, Outcome::Exit(1)) {
+            found.note(
+                "the surface check did not read its rows, so nothing was planted".to_string(),
+            );
+            return Ok(());
+        }
+        let seen = match fault.rule {
+            surface::Rule::Drift => checked.drifts.iter().any(|d| d.row == fault.id),
+            surface::Rule::Stop => {
+                matches!(checked.outcome, Outcome::Exit(2)) && checked.missed.contains(&fault.id)
+            },
+            surface::Rule::Report => checked.reported.iter().any(|r| r.id == fault.id),
+        };
+        if seen {
+            named.push(fault.word());
+        }
+    }
+    found.checked.push("plant");
+    let words: Vec<String> = planted.iter().map(surface::Planted::word).collect();
+    for word in &named {
+        found.note(format!("planted and named: `{word}`"));
+    }
+    for word in planted::not_named(&words, &named) {
+        found.fault(
+            Some(filing::rehearsal_kind("plant", word)),
+            format!("the fault planted as `{word}` was not named by the surface check"),
         );
     }
     Ok(())
@@ -319,7 +370,12 @@ fn sink() -> Result<File> {
 ///
 /// # Errors
 /// A file of the tree cannot be read or written.
-pub fn rehearse(cfg: &Config, manifest: &Path, dir: Option<&Path>) -> Result<Outcome> {
+pub fn rehearse(
+    cfg: &Config,
+    manifest: &Path,
+    dir: Option<&Path>,
+    planting: bool,
+) -> Result<Outcome> {
     let tree = match record::judged(cfg, dir) {
         Ok(Some(tree)) => tree,
         Ok(None) => {
@@ -353,6 +409,10 @@ pub fn rehearse(cfg: &Config, manifest: &Path, dir: Option<&Path>) -> Result<Out
     steps(&rec, &mut found);
     // 4. The environment of a call.
     environment(cfg, manifest, &tree, &rec, &mut found)?;
+    // 4b. With `--plant`, the faults planted over the live rows.
+    if planting {
+        plant(cfg, manifest, &tree, &mut found)?;
+    }
     // 5. The agents directory.
     agents_dir(cfg, manifest, &tree, &mut found)?;
     // 6. The check rows.

@@ -34,6 +34,7 @@ mod pass;
 mod passed;
 pub(crate) mod payload;
 mod plan;
+mod planted;
 mod program;
 mod programs;
 mod prompt;

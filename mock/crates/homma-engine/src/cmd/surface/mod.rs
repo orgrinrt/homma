@@ -21,18 +21,21 @@ use crate::cmd::{Outcome, seat};
 mod changes;
 mod check;
 mod drift;
+mod env;
 mod place;
 #[cfg(test)]
 mod place_tests;
+mod plant;
 mod put;
 mod unlisted;
 mod write;
 
 pub use changes::changes;
 pub use check::check;
-pub(crate) use check::{Reported, checked, entry_of};
+pub(crate) use check::{Reported, checked, checked_in, entry_of};
 pub(crate) use drift::Drift;
 pub(crate) use place::{lay, read};
+pub(crate) use plant::{Planted, Rule, planted};
 pub use put::put;
 pub(crate) use unlisted::note_host;
 pub use unlisted::unlisted;
