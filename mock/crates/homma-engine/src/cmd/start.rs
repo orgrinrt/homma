@@ -24,6 +24,7 @@ use crate::cmd::{Outcome, org, seat, surface};
 mod ask;
 mod ended;
 mod field;
+mod filing;
 mod hand;
 mod held;
 mod inside;
@@ -314,9 +315,20 @@ fn checked_surface(
         })?;
         return Ok(Err(Outcome::Exit(2)));
     }
-    // 4. The reported misses, handed on once by their ids.
-    for line in miss::hand_on(cfg, &cfg.start, &checked.reported, &judged.filed())? {
-        println!("{line}");
+    // 4. The failures kept owed, then each reported miss, handed on once by their kinds under one
+    // budget; a miss no longer reported is a kind that passed, where the check read its rows.
+    if cfg.start.file.is_some() {
+        let files = filing::Files::of(judged);
+        let read = matches!(checked.outcome, Outcome::Ok);
+        let seen = filing::misses(&files, &checked.reported, read)?;
+        let hand = filing::Hand {
+            start: &cfg.start,
+            root:  &cfg.workspace.path,
+            files: &files,
+        };
+        for line in filing::hand_on(&hand, seen)? {
+            println!("{line}");
+        }
     }
     Ok(Ok(()))
 }

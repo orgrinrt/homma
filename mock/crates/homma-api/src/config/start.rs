@@ -20,6 +20,10 @@ const CALL_SECONDS: u64 = 1;
 /// seconds.
 const CHECK_SECONDS: u64 = 600;
 
+/// How long one hander may spend handing failures on where `[start] file_seconds` is unset, in
+/// seconds.
+const FILE_SECONDS: u64 = 60;
+
 /// `[start]`: the words a host's events use, and the programs and limits a start runs with.
 ///
 /// Every key is optional and a key that is not written reads as none, and each use of a key says what
@@ -66,6 +70,9 @@ pub struct StartConfig {
     /// How long a check of a step with no `limit` may run, in seconds; none says six hundred, and
     /// zero is refused where the table is read.
     pub check_seconds:      Option<u64>,
+    /// How long a start may spend handing its failures on, one budget for each of the three
+    /// handers, in seconds; none says sixty, and zero is refused where the table is read.
+    pub file_seconds:       Option<u64>,
     /// The name of the host's variable that holds the session's id.
     pub session_variable:   Option<String>,
     /// The name of the host's variable that holds the project directory.
@@ -99,6 +106,12 @@ impl StartConfig {
     pub fn check_seconds(&self) -> u64 {
         self.check_seconds.unwrap_or(CHECK_SECONDS)
     }
+
+    /// The budget of one hander for handing failures on, in seconds: the key's value, else sixty.
+    #[must_use]
+    pub fn file_seconds(&self) -> u64 {
+        self.file_seconds.unwrap_or(FILE_SECONDS)
+    }
 }
 
 /// `[start]` as written, before the one refusal made over it.
@@ -121,6 +134,7 @@ struct RawStart {
     call_command_field: Option<Vec<String>>,
     call_seconds:       Option<u64>,
     check_seconds:      Option<u64>,
+    file_seconds:       Option<u64>,
     session_variable:   Option<String>,
     project_variable:   Option<String>,
 }
@@ -163,6 +177,13 @@ impl TryFrom<RawStart> for StartConfig {
                     .to_string(),
             );
         }
+        if raw.file_seconds == Some(0) {
+            return Err(
+                "`[start] file_seconds` is zero, which would end every handing on before it \
+                 began; write a whole number of seconds above zero"
+                    .to_string(),
+            );
+        }
         Ok(Self {
             source_field:       raw.source_field,
             prompt_field:       raw.prompt_field,
@@ -180,6 +201,7 @@ impl TryFrom<RawStart> for StartConfig {
             call_command_field: raw.call_command_field,
             call_seconds:       raw.call_seconds,
             check_seconds:      raw.check_seconds,
+            file_seconds:       raw.file_seconds,
             session_variable:   raw.session_variable,
             project_variable:   raw.project_variable,
         })

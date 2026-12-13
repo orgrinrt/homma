@@ -33,8 +33,14 @@ pub(crate) fn record_in(git_dir: &Path) -> PathBuf {
 /// Who holds the lock of the record, for the refusal.
 const WRITER: &str = "a verb of `homma start`";
 
-/// Where the ids of the misses handed on lie, beside the record.
+/// Where the ids of the failures handed on lie, beside the record.
 const FILED: &str = "homma/start-filed";
+
+/// Where the failures owed lie, beside the record.
+const OWED: &str = "homma/start-owed.toml";
+
+/// Where the file of the hand-on lock lies, beside the record.
+const HAND_LOCK: &str = "homma/start-hand-on.lock";
 
 /// Where a start was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -321,9 +327,19 @@ impl Judged {
         record_in(self.tree.git_dir())
     }
 
-    /// Where the ids of the misses handed on lie for the tree.
+    /// Where the ids of the failures handed on lie for the tree.
     pub(crate) fn filed(&self) -> PathBuf {
         self.tree.git_dir().join(FILED)
+    }
+
+    /// Where the failures owed lie for the tree.
+    pub(crate) fn owed(&self) -> PathBuf {
+        self.tree.git_dir().join(OWED)
+    }
+
+    /// Where the file of the tree's hand-on lock lies.
+    pub(crate) fn hand_lock(&self) -> PathBuf {
+        self.tree.git_dir().join(HAND_LOCK)
     }
 }
 
@@ -776,15 +792,12 @@ pub(crate) fn filed(path: &Path) -> Result<Vec<String>> {
     }
 }
 
-/// `id` added to the ids handed on.
-pub(crate) fn file(path: &Path, id: &str) -> Result<()> {
-    use std::io::Write;
-    let dir = path.parent().context("the file of ids has a directory")?;
+/// `held` run while the lock of the record at `path` is held, for a write of a file beside the
+/// record: taken with the record's wait and let go as `held` returns, so it is held for that write
+/// alone and never while a program runs.
+pub(crate) fn locked<T>(path: &Path, held: impl FnOnce() -> Result<T>) -> Result<T> {
+    let dir = path.parent().context("the record has a directory")?;
     std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .with_context(|| format!("opening {}", path.display()))?;
-    writeln!(f, "{id}").with_context(|| format!("writing {}", path.display()))
+    let _held = Lock::take(path.with_extension("toml.lock"), LOCK_WAIT, WRITER)?;
+    held()
 }

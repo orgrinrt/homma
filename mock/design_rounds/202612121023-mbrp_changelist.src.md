@@ -417,12 +417,85 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 
 ## Part 8: handing on
 
-Not built.
+Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-api/tests/start_file_seconds.rs`,
+`mock/crates/homma-core/tests/start_table.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/filing.rs`, `mock/crates/homma-engine/src/cmd/start/filing_tests.rs`,
+`mock/crates/homma-engine/src/cmd/start/miss.rs`, `mock/crates/homma-engine/src/cmd/start/record.rs`,
+`mock/crates/homma-engine/src/cmd/start/run.rs`, `mock/crates/homma-engine/tests/start_handing.rs`,
+`mock/crates/homma-engine/tests/start_handing_owed.rs`, `mock/crates/homma-engine/tests/support/handing.rs`,
+`mock/crates/homma-engine/tests/support/mod.rs`
 
-- The record's lock for the two files' writes; the hand-on lock; `[start] file_seconds` as one budget
-  a hander; a step's failure handed by the steps' process; once until it passes; the file of
-  failures owed.
-- Tests: handed once until it passes; kept owed and bounded; one hander at a time.
+- `[start] file_seconds`, one budget of one hander, through `StartConfig::file_seconds` sixty where
+  unset and zero refused where the table is read, naming the key.
+- `cmd/start/filing.rs` is the one hander. A kind of failure is an id: a reported miss by its key row's
+  id with no word leading it, a step by `step:` and its id, a drift by `drift:` and a fault the
+  rehearsal names by `rehearsal:`; `filing::is_miss` is the one place that tells the first from the
+  others. A hander is given what it `Seen`: its failures, each a kind with its one line, and the kinds
+  it saw pass.
+- The two files lie in the tree's git directory beside the record: `homma/start-filed`, one id a
+  line as before, and `homma/start-owed.toml`, a list of entries each with the kind's id, its line,
+  the time it was seen and, for the pass of a kind, a mark. Both are read and written together by
+  `Files::change`, whole, renamed over the old one and under the record's own lock (`record::locked`,
+  which is the lock `Record::update` takes), held for that one change alone and never while the
+  program runs; a file left empty is taken out.
+- A hander writes what it saw to the file of failures owed first, so the file always holds what is
+  owed, then takes the hand-on lock, `homma/start-hand-on.lock`, tried once and never waited on.
+  A hander that does not get it hands nothing, says which failures of its own are kept owed, and
+  the one that holds the lock, or the next, hands them. A hander that gets it takes the entries in the
+  order they were seen: a failure of a kind the file of ids holds is dropped, as it was handed;
+  a failure the file does not hold is given to the program with the id and the line as arguments,
+  from the content repository's root, by the engine's law for a child it may have to end, bounded by
+  what is left of the hander's budget, and its id is written to the file of ids once the program
+  exited 0; a pass takes its id out of the file of ids. The first failure the program does not take,
+  by its exit, its bound or its absence, or a budget that is spent, ends the handing on there, and
+  every failure not yet handed stays in the file and is said as kept owed. So the longest a start's
+  own part is held by handing on is `[start] file_seconds` and the second the law gives a child for
+  its pipes.
+- An owed failure and a fresh one of one kind with no pass between them are one entry with the later
+  line and the first time seen. A pass is kept in the file only where its kind is held or owed and
+  has none after its last entry, so the file does not grow at every start for a kind nobody holds.
+- Start part 4 (`checked_surface`) hands the failures owed and then each reported miss in one
+  budget, and takes a miss kind the files hold out of them where the check read its rows (exit 0)
+  and no longer reports it. Where `[start] file` is unset nothing is handed or kept, as before.
+- The process of the steps hands, once the last step of its run has ended and after the closing lines
+  are written, each step the record holds failed, reported or stopped as the kind `step:` and its id
+  with a line naming the step and the last line it kept, and sees each step passed pass. The lines it
+  has to say, which it has no session to print, are added to the record's closing lines, which `wait`
+  prints. A hander that cannot read or write a file says so in the same lines and the run ends as it
+  would.
+- What the locked design does not say, built as this part gives it: a step that exited 2 and stopped
+  the start is a failure of its kind as a failed one is; a file of failures owed that does not read is
+  replaced by what is written and the hander says that what it held is lost; the program's own output
+  is read and dropped, so the failure it was handed is the only thing it adds to a session's text.
+- Tests, in `start_handing.rs`, `handing_a_step_failing_at_two_starts_is_handed_once_by_step_and_its_id`,
+  `handing_a_step_failing_passing_and_failing_again_is_handed_twice`,
+  `handing_a_reported_step_and_a_stopping_one_are_handed_as_steps_and_a_pass_is_not`,
+  `handing_a_miss_no_longer_reported_leaves_the_file_and_is_handed_again_when_it_comes_back`,
+  `handing_a_miss_passing_leaves_the_ids_of_other_kinds_where_they_are` and
+  `handing_with_the_key_unset_keeps_nothing_for_a_failed_step`; in `start_handing_owed.rs`,
+  `handing_a_program_that_exits_1_keeps_the_failure_owed_and_says_so_in_the_closing_line`,
+  `handing_every_later_start_hands_the_failures_owed_first_whether_or_not_the_kind_still_fails`,
+  `handing_a_program_that_is_not_found_keeps_every_failure_of_the_start_owed`,
+  `handing_ends_a_program_at_the_budget_with_its_group_and_runs_it_once_over_twenty_owed` (the longest
+  hold shown by the count of the program's runs, one, and not by a clock),
+  `handing_with_the_lock_held_a_start_hands_nothing_writes_its_failures_owed_and_says_so`,
+  `handing_an_owed_and_a_fresh_failure_of_one_kind_are_handed_as_one_with_the_later_line`,
+  `handing_a_pass_seen_without_the_lock_is_written_beside_the_owed_failures_and_applied_by_the_holder`,
+  `handing_a_pass_of_a_kind_nobody_holds_writes_nothing` and
+  `handing_two_handers_at_once_hand_one_owed_failure_once`; as unit tests of `filing`, in
+  `filing_tests.rs`, `filing_two_writers_never_lose_each_others_write_or_removal` (a removal written by
+  one hander is in the file after the other's write), and six of the state's laws; the key's value in
+  `a_file_budget_of_zero_is_refused_naming_the_key_and_sixty_is_the_default` (`homma-api`) and
+  `a_file_budget_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_above_zero_reads`
+  (`homma-core`).
+- Tests changed with it: none. `start_file.rs` runs unchanged and holds the miss's own matrix.
+- Functions of parts 1 to 7 that changed shape: `miss::hand_on` and `record::file`, which part 4 of a
+  start used and which `filing` replaces; the id file's reader `record::filed` is kept.
+- Seam for parts 9 and 11: a hander is given a `filing::Seen` and `filing::Hand`, and `filing::hand_on`
+  is the one function that hands; part 9 adds the drifts it finds to what start part 4 sees
+  (`filing::misses` becomes the list of both) and takes their `drift:` kinds out where no longer
+  found, by the same `Seen::passed`; the rehearsal hands its `rehearsal:` kinds by the same function
+  with its own budget, and `Files::kinds` is where a hander finds the kinds the files hold.
 
 ## Part 9: a drift as a kind
 

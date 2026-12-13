@@ -23,7 +23,7 @@ use super::ended::{self, Marked};
 use super::locks::{Holder, Locks};
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
 use super::repos::Needs;
-use super::{passed, programs};
+use super::{filing, passed, programs};
 use crate::cmd::{Outcome, seat};
 
 /// The line naming why the step `id` is not run, where a step it waits on holds no pass in `rec`.
@@ -156,8 +156,22 @@ pub fn run(
         if stopped || (!rec.waits() && (!seat.asks || rec.accepted)) {
             finish(&path, &mut seat.needs, &seat.named, stopped)?;
         }
+        hand_on(cfg, &tree, &path)?;
         return Ok(Outcome::Ok);
     }
+}
+
+/// The steps the record holds failed handed on as the kinds of their failures, once the last step of
+/// the run has ended, and the lines it has to say, which this process has no session to print, added
+/// to the closing lines `wait` prints. A hander that fails to read or write its files says so in the
+/// same place and the run ends as it would.
+fn hand_on(cfg: &Config, tree: &record::Judged, path: &Path) -> Result<()> {
+    let said = filing::of_steps(cfg, tree)
+        .unwrap_or_else(|e| vec![format!("the failures could not be handed on: {e:#}")]);
+    if said.is_empty() {
+        return Ok(());
+    }
+    Record::update(path, |rec| rec.closing.extend(said))
 }
 
 /// The repositories no step names had, unless the start stopped, and the closing lines, written

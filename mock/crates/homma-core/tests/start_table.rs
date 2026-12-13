@@ -76,6 +76,16 @@ fn a_check_bound_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_abo
 }
 
 #[test]
+fn a_file_budget_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_above_zero_reads() {
+    // Mutation: a `[start]` table whose file budget is read without the refusal reads the zero.
+    let text = MANIFEST.replace("kept_lines = 12", "file_seconds = 0");
+    let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());
+    assert!(err.contains("[start] file_seconds"), "{err}");
+    let ok = MANIFEST.replace("kept_lines = 12", "file_seconds = 5");
+    assert_eq!(Config::parse(&ok).unwrap().start.file_seconds, Some(5));
+}
+
+#[test]
 fn a_key_of_start_the_manifest_does_not_know_refuses_it_naming_the_key() {
     let text = MANIFEST.replace("kept_lines = 12", "kept_line = 12");
     let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());
