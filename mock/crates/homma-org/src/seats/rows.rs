@@ -155,6 +155,9 @@ pub struct StepRow {
     pub every_seat:   bool,
     /// What a failure of it does.
     pub miss:         StepMiss,
+    /// The paths its check reads, each a file or a directory, from the directory the step runs
+    /// from or absolute; none says the check runs at every start that selects the step.
+    pub inputs:       Vec<String>,
     /// What it does.
     pub description:  String,
     /// The file the row was read from.

@@ -30,6 +30,7 @@ mod inside;
 mod locks;
 mod miss;
 mod pass;
+mod passed;
 pub(crate) mod payload;
 mod plan;
 mod program;

@@ -34,6 +34,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
         ("start_step", "limit", "integer", false),
         ("start_step", "every_seat", "boolean", false),
         ("start_step", "miss", "string", false),
+        ("start_step", "inputs", "string[]", false),
         ("start_step", "description", "string", true),
         ("repository", "remote", "string", true),
         ("repository", "directory", "string", false),
@@ -53,7 +54,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     // The control: the declaration names no field the design does not give a step.
     let kinds = seats::kinds().unwrap();
     let step = kinds.get("start_step").unwrap();
-    assert_eq!(step.fields.len(), 11, "{:?}", step.fields);
+    assert_eq!(step.fields.len(), 12, "{:?}", step.fields);
     assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
 }
 
@@ -253,6 +254,29 @@ fn step_miss_is_read_as_stop_or_report_and_any_other_word_is_refused_naming_the_
         assert_eq!(refused.len(), 1, "{bad}: {refused:?}");
         assert!(refused[0].contains("`miss`"), "{bad}: {refused:?}");
     }
+}
+
+#[test]
+fn step_inputs_is_read_as_the_paths_a_check_reads_and_an_empty_list_is_refused_naming_the_step() {
+    // Mutation: a row read without its `inputs` holds none, and an empty list written is read as
+    // none where it must be refused.
+    let row = |fields: &str| {
+        format!("[[start_step]]\nid = \"s\"\ndescription = \"d\"\ncheck = [\"c\"]\n{fields}\n")
+    };
+    assert!(loaded(&row("")).unwrap().steps()["s"].inputs.is_empty());
+    assert_eq!(
+        loaded(&row("inputs = [\"a.lock\", \"src\"]"))
+            .unwrap()
+            .steps()["s"]
+            .inputs,
+        ["a.lock", "src"]
+    );
+    let refused = loaded(&row("inputs = []")).unwrap_err();
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].contains("`s`") && refused[0].contains("`inputs`"),
+        "{refused:?}"
+    );
 }
 
 #[test]

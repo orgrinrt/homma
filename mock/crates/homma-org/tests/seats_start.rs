@@ -11,6 +11,8 @@ use std::path::Path;
 
 #[path = "seats/start_check.rs"]
 mod start_check;
+#[path = "seats/start_form.rs"]
+mod start_form;
 #[path = "seats/start_gifts.rs"]
 mod start_gifts;
 #[path = "seats/start_kinds.rs"]

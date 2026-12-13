@@ -162,6 +162,11 @@ type = "string"
 description = "What a failure of the step does: stop, which holds the session's calls and is the word where absent, or report, which lets it pass and says so."
 
 [[registry.namespace.field]]
+name = "inputs"
+type = "string[]"
+description = "The paths its check reads, each a file or a directory: where they are as at the check's last pass, the check is not run."
+
+[[registry.namespace.field]]
 name = "check"
 type = "string[]"
 description = "A program that shows whether what the step puts in place is there and current: exit 0 says it is, anything else that the step's run is owed."

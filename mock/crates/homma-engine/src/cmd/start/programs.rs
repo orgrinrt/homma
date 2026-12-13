@@ -87,6 +87,23 @@ pub(super) struct Made {
     pub(super) check_seconds: Option<f64>,
     /// Its check found what it puts in place there and current, so its run was not made.
     pub(super) current:       bool,
+    /// Its check was not run: the record of checks passed held its pass.
+    pub(super) cached:        bool,
+}
+
+impl Made {
+    /// A step whose check was not run, the record of checks passed holding its pass: it passes,
+    /// recorded current and cached, with nothing run.
+    pub(super) const fn cached() -> Self {
+        Self {
+            outcome:       Became::Passed,
+            lines:         Vec::new(),
+            seconds:       0.0,
+            check_seconds: None,
+            current:       true,
+            cached:        true,
+        }
+    }
 }
 
 /// The lines of what a program wrote, any byte that is not UTF-8 replaced.
@@ -215,6 +232,7 @@ pub(super) fn make(
                 seconds: 0.0,
                 check_seconds,
                 current: passed,
+                cached: false,
             });
         }
         said_to(file, &format!("# the run of the step `{id}`"));
@@ -232,6 +250,7 @@ pub(super) fn make(
             seconds: ran.seconds,
             check_seconds,
             current: false,
+            cached: false,
         });
     }
     said_to(
@@ -247,6 +266,7 @@ pub(super) fn make(
             seconds: ran.seconds,
             check_seconds,
             current: false,
+            cached: false,
         });
     }
     let mut lines = after.lines;
@@ -261,5 +281,6 @@ pub(super) fn make(
         seconds: ran.seconds,
         check_seconds,
         current: false,
+        cached: false,
     })
 }

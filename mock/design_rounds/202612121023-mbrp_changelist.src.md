@@ -348,9 +348,72 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
 
 ## Part 7: `inputs`, the form of a composed step and the record of checks passed
 
-Not built.
+Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/load.rs`,
+`mock/crates/homma-org/src/seats/rows.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
+`mock/crates/homma-org/src/seats/form.rs`, `mock/crates/homma-org/src/seats/mod.rs`,
+`mock/crates/homma-org/src/agents/record.rs`, `mock/crates/homma-org/tests/seats_start.rs`,
+`mock/crates/homma-org/tests/seats/start_form.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs`,
+`mock/crates/homma-engine/src/cmd/seat/record.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/passed.rs`, `mock/crates/homma-engine/src/cmd/start/programs.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/tests/start_checks_passed.rs`, `mock/crates/homma-engine/tests/start_after_compaction.rs`
 
-- Tests: the record of checks passed; after a compaction.
+- `inputs` is a text list field of `start_step` in homma's layer of kinds, declared after `miss`,
+  optional, read as `StepRow::inputs`, carried by the plan (`PlannedStep::inputs`) and by the binding
+  record (`RecordedStep::inputs`, empty for a record written before the field). A written `inputs`
+  that is empty is refused at the load, naming the step and the field, as an empty `run` or `check`
+  is.
+- `homma_org::seats::StepForm` is the form of a composed step: the id, then the fields the step holds
+  in the order the layer declares them for a `start_step` (`run`, `after`, `when`, `repositories`,
+  `prompt`, `within`, `limit`, `miss`, `inputs`, `check`), written by `toml::to_string`, which writes
+  the binding record, a field the step does not hold left out. `miss` is left out where it is `stop`.
+  `PlannedStep` and `RecordedStep` both give it, so the engine reads the form of the step it runs
+  from the binding record and the text is the same one the plan gives.
+- `Stat::of_link` in `homma-org`'s generation record is the entry of a path with a link taken as the
+  link; the record of checks passed uses it and the rest of that record's law (`Stat`, `Digest`,
+  `Revision`, `listing`, the rule that an entry not older than the record's own write is taken as
+  changed) as they are.
+- `start/passed.rs` is the record of checks passed, `homma/checks-passed.toml` in the tree's own git
+  directory. It holds the engine's revision and for each kept step the digest of the form, the path
+  the check's first item was found at (a bare name on the session's path, a path from the directory
+  the step runs from) with the program file's entry, and for each input and everything under a
+  directory among them its entry: a file's size, time and inode, a directory's and its listing, a
+  link's own entry and the path it names, never followed, an input not there as absent. A step with
+  `inputs` and a `check` is looked up before the runner makes its programs: where the record holds it
+  and the form, the program, the path and every entry are as held, and no entry's time is not older
+  than the record's own last write, the check is not run, nothing is run, and the step is recorded
+  passed, `current` and `cached` (`Step::cached`, written only where true), with one line in the
+  step's file saying so. Any difference runs the programs as before. After them a step that passed has
+  its pass written whole, and a step that did not pass is taken out of the record, so only a pass is
+  kept. A record that does not read or was written by another revision of the engine holds no pass,
+  and the next write replaces it.
+- What the locked design does not say, built as this part gives it: the form is of the composed step
+  as the plan and the binding record hold it, so `every_seat` and `description`, which they do not
+  hold and no check reads, are not in it; the record of checks passed is written by the steps'
+  process alone, one step at a time under the clone's run lock, as a whole file renamed over the old
+  one, and takes no lock of its own; a step with `inputs` and no `check` keeps and reads nothing.
+- Tests: in `start_checks_passed.rs`, `checks_passed_a_second_start_makes_no_check_and_records_it_cached`,
+  `checks_passed_a_step_with_no_inputs_runs_its_check_at_every_start`,
+  `checks_passed_each_change_to_what_a_pass_rests_on_runs_the_check_again` (a file changed, a file
+  added to the directory, a file under a subdirectory changed, an input not there coming to be, a
+  link's target changed, the row changed in a layer, the engine's revision changed, and the control of
+  no change),
+  `checks_passed_a_link_is_held_as_the_link_and_the_file_it_names_is_not_followed`,
+  `checks_passed_a_file_not_older_than_the_records_write_runs_the_check_again`,
+  `checks_passed_the_checks_program_file_and_the_path_it_was_found_at_are_held` (another program of
+  its name earlier on the path, the program file changed) and
+  `checks_passed_only_a_pass_is_kept_and_a_check_that_failed_runs_again`; after a compaction, in
+  `start_after_compaction.rs`, `compaction_start_runs_the_rows_naming_it_and_no_other_and_a_failing_stop_holds_the_calls`;
+  in `homma-org`, `start_form.rs` holds `the_form_of_a_composed_step_is_the_literal_text_of_its_fields_in_the_layers_order`,
+  `the_form_is_the_same_text_for_one_row_whichever_layer_gives_a_field_and_changes_with_any` and
+  `the_fields_of_the_form_are_written_in_the_order_the_layer_declares_a_start_step`, which compare the
+  bytes with literal text over a plan composed from the rows of two files, the step after the one in
+  the other, and `start_kinds.rs`
+  holds `step_inputs_is_read_as_the_paths_a_check_reads_and_an_empty_list_is_refused_naming_the_step`.
+- Tests changed with it: `the_layer_declares_the_start_kinds_with_the_fields_the_design_gives`, which
+  holds `inputs` among twelve fields of a step.
+- Seam for parts 8 and 9: `Step::cached` sits beside `current`; the form is the one text a step is
+  held as where something rests on it being the same step.
 
 ## Part 8: handing on
 

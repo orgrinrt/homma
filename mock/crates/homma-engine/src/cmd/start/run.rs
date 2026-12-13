@@ -12,6 +12,7 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
+use std::io::Write as _;
 use std::path::Path;
 use std::time::Duration;
 
@@ -20,9 +21,9 @@ use homma_core::Config;
 
 use super::ended::{self, Marked};
 use super::locks::{Holder, Locks};
-use super::programs;
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
 use super::repos::Needs;
+use super::{passed, programs};
 use crate::cmd::{Outcome, seat};
 
 /// The line naming why the step `id` is not run, where a step it waits on holds no pass in `rec`.
@@ -269,8 +270,27 @@ fn run_one(
         .as_deref()
         .and_then(|within| needs.directory(within))
         .unwrap_or_else(|| root.clone());
-    let bound = Duration::from_secs(cfg.start.check_seconds());
-    let done = programs::make(&from, marked, step, &file, bound)?;
+    // A pass the record of checks passed holds, everything it rests on as held: the check is not
+    // run, and the step is recorded current and cached.
+    let cached = passed::held(marked.tree, step, &from);
+    let done = if cached {
+        let _ = writeln!(
+            &file,
+            "# the check of the step `{id}` was not run: the record of checks passed holds its pass"
+        );
+        programs::Made::cached()
+    } else {
+        let bound = Duration::from_secs(cfg.start.check_seconds());
+        programs::make(&from, marked, step, &file, bound)?
+    };
+    // Only a pass is kept: a step whose check did not pass is taken out of the record.
+    if !cached && !step.inputs.is_empty() && !step.check.is_empty() {
+        if done.outcome == Became::Passed {
+            passed::keep(marked.tree, step, &from)?;
+        } else {
+            passed::forget(marked.tree, id)?;
+        }
+    }
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),
@@ -304,6 +324,7 @@ fn run_one(
             kept,
             left: false,
             current: done.current,
+            cached: done.cached,
             check_seconds: done.check_seconds,
             printed: false,
         },

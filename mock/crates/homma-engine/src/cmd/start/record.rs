@@ -111,6 +111,10 @@ pub(crate) struct Step {
     /// Its check found what it puts in place there and current, so its run was not made.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) current:       bool,
+    /// Its check was not run: the record of checks passed held its pass, and everything that pass
+    /// rests on was as held, so the step is recorded current and cached.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) cached:        bool,
     /// How long its check ran, both runs of it together, none for a step with no check or one whose
     /// check was not run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -131,6 +135,7 @@ impl Step {
             kept: Vec::new(),
             left: false,
             current: false,
+            cached: false,
             check_seconds: None,
             printed: false,
         }

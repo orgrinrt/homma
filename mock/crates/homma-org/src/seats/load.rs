@@ -109,6 +109,14 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     )));
                     continue;
                 }
+                let inputs = list(&row, "inputs").unwrap_or_default();
+                if row.field("inputs").is_some() && inputs.is_empty() {
+                    refused.push(Refusal::new(format!(
+                        "the start_step `{id}` in {file} has an empty `inputs`, and the paths a \
+                         check reads are at least one"
+                    )));
+                    continue;
+                }
                 let miss = match row.field("miss") {
                     None => Some(StepMiss::Stop),
                     Some(_) => text(&row, "miss").as_deref().and_then(StepMiss::read),
@@ -132,6 +140,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     limit: row.field("limit").and_then(Value::<Unresolved>::as_integer),
                     every_seat: flag(&row, "every_seat"),
                     miss,
+                    inputs,
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });

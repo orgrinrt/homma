@@ -169,6 +169,10 @@ pub(crate) struct RecordedStep {
     /// What a failure of it does, `stop` for a record written before the field.
     #[serde(default)]
     pub(crate) miss:            homma_org::seats::StepMiss,
+    /// The paths its check reads, none for a step whose check runs at every start, and for a record
+    /// written before the field.
+    #[serde(default)]
+    pub(crate) inputs:          Vec<String>,
     /// It lies in the second part of the plan.
     pub(crate) waits_on_prompt: bool,
     given_by:                   Vec<String>,
@@ -185,6 +189,24 @@ impl RecordedStep {
             }
         }
         all
+    }
+
+    /// The step as composed, in the one form `homma-org` defines, which a kept pass of its check
+    /// rests on.
+    pub(crate) fn form(&self) -> homma_org::seats::StepForm {
+        homma_org::seats::StepForm {
+            id:           self.id.clone(),
+            run:          self.run.clone(),
+            after:        self.after.clone(),
+            when:         self.when.clone(),
+            repositories: self.repositories.clone(),
+            prompt:       self.prompt,
+            within:       self.within.clone(),
+            limit:        self.limit,
+            miss:         self.miss,
+            inputs:       self.inputs.clone(),
+            check:        self.check.clone(),
+        }
     }
 }
 
