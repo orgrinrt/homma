@@ -151,9 +151,14 @@ fn one_line(failure: &anyhow::Error) -> String {
         .join(" ")
 }
 
-/// A refusal at `place`: written into the record, and the exit 1.
+/// A refusal at `place`: written into the record, and the exit 1. A start refused at the config, the
+/// payload or the bind ran no part 3, so the record's list of what the latest start's part 3 named is
+/// emptied with it, and no list of an earlier start stays.
 fn refuse(path: &Path, place: Refused) -> Result<Outcome> {
-    Record::update(path, |rec| rec.refused = Some(place))?;
+    Record::update(path, |rec| {
+        rec.refused = Some(place);
+        rec.named.clear();
+    })?;
     Ok(Outcome::Exit(1))
 }
 
