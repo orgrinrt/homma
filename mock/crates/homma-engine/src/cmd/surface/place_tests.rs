@@ -391,7 +391,7 @@ fn a_write_in_the_denied_config_directory_lands_the_file_and_the_record_and_noth
     assert_eq!(names(&config.join("homma")), ["written.toml"]);
     let beside: Vec<String> = names(&config)
         .into_iter()
-        .filter(|n| n != "settings.json" && n != "homma" && !n.contains("lock"))
+        .filter(|n| n != "settings.json" && n != "homma")
         .collect();
     assert!(beside.is_empty(), "{beside:?} written beside the place");
 }
@@ -429,7 +429,14 @@ fn a_record_that_leads_to_another_file_of_the_denied_config_directory_is_still_r
     std::os::unix::fs::symlink("../.credentials.json", config.join("homma/written.toml")).unwrap();
     let before = held(&config);
     let (refused, _) = writer_in_the_denied_config(dir.path());
-    assert!(refused.is_err(), "the record was taken for homma's");
+    let line = refused
+        .err()
+        .expect("the record was taken for homma's")
+        .to_string();
+    assert!(
+        line.contains("which is outside the workspace root"),
+        "{line}"
+    );
     assert_eq!(held(&config), before);
 }
 
@@ -461,9 +468,59 @@ fn a_record_directory_that_links_to_another_directory_under_the_config_directory
     std::os::unix::fs::symlink(config.join("projects"), config.join("homma")).unwrap();
     let before = held(&config);
     let (refused, _) = writer_in_the_denied_config(dir.path());
-    assert!(
-        refused.is_err(),
-        "the link was taken for the record's directory"
-    );
+    let line = refused
+        .err()
+        .expect("the link was taken for the record's directory")
+        .to_string();
+    assert!(line.contains("homma"), "{line}");
+    assert!(line.contains("resolves to"), "{line}");
     assert_eq!(held(&config), before);
+}
+
+#[test]
+fn a_record_directory_that_links_outside_the_config_directory_is_refused_and_leaves_every_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("home/.claude");
+    let outside = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(config.join(".credentials.json"), "secret").unwrap();
+    std::fs::write(outside.join("notes"), "other").unwrap();
+    std::os::unix::fs::symlink(&outside, config.join("homma")).unwrap();
+    let before = (held(&config), held(&outside));
+    let (refused, _) = writer_in_the_denied_config(dir.path());
+    let line = refused
+        .err()
+        .expect("the link was taken for the record's directory")
+        .to_string();
+    assert!(line.contains("homma"), "{line}");
+    assert!(line.contains("resolves to"), "{line}");
+    assert_eq!((held(&config), held(&outside)), before);
+}
+
+#[test]
+fn a_record_directory_of_the_clone_that_links_elsewhere_is_refused_and_leaves_every_file() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("config")).unwrap();
+    std::fs::create_dir_all(dir.path().join("clone/.claude")).unwrap();
+    std::fs::create_dir_all(dir.path().join("git")).unwrap();
+    let outside = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("notes"), "other").unwrap();
+    std::os::unix::fs::symlink(&outside, dir.path().join("git/homma")).unwrap();
+    let before = (held(&dir.path().join("git")), held(&outside));
+    let home = AbsPath::new(dir.path().join("home")).unwrap();
+    let refused = Writer::new(
+        &AbsPath::new(dir.path().join("config")).unwrap(),
+        &AbsPath::new(dir.path().join("clone")).unwrap(),
+        &AbsPath::new(dir.path().join("git")).unwrap(),
+        &Denied::under_home(&home),
+    );
+    let line = refused
+        .err()
+        .expect("the link was taken for the record's directory")
+        .to_string();
+    assert!(line.contains("homma"), "{line}");
+    assert!(line.contains("resolves to"), "{line}");
+    assert_eq!((held(&dir.path().join("git")), held(&outside)), before);
 }

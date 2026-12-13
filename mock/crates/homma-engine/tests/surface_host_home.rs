@@ -81,9 +81,7 @@ fn a_write_with_the_config_directory_unset_lands_the_settings_and_the_record_the
     assert_eq!(names(&claude.join("homma")), ["written.toml"]);
     let beside: Vec<String> = names(&claude)
         .into_iter()
-        .filter(|n| {
-            n != "settings.json" && n != "homma" && n != ".credentials.json" && !n.contains("lock")
-        })
+        .filter(|n| n != "settings.json" && n != "homma" && n != ".credentials.json")
         .collect();
     assert!(beside.is_empty(), "{beside:?} written beside the place");
     assert_eq!(
@@ -132,6 +130,11 @@ fn a_record_leading_to_another_file_of_the_config_directory_is_still_refused() {
     let before = held(&claude);
     let out = write_at_home(clone.path(), home.path());
     assert!(!out.status.success(), "{}", support::seats::text(&out));
+    let text = support::seats::text(&out);
+    assert!(
+        text.contains("which is outside the workspace root"),
+        "{text}"
+    );
     assert_eq!(held(&claude), before);
 }
 
@@ -144,7 +147,26 @@ fn a_record_directory_linked_to_the_config_directory_is_refused_and_leaves_every
     let before = held(&claude);
     let out = write_at_home(clone.path(), home.path());
     assert!(!out.status.success(), "{}", support::seats::text(&out));
+    let text = support::seats::text(&out);
+    assert!(text.contains("resolves to"), "{text}");
     assert_eq!(held(&claude), before);
+}
+
+#[test]
+fn a_record_directory_linked_outside_the_config_directory_is_refused_and_leaves_every_file() {
+    let home = home();
+    let clone = present();
+    let claude = home.path().join(".claude");
+    let outside = home.path().join("elsewhere");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("notes"), "other").unwrap();
+    std::os::unix::fs::symlink(&outside, claude.join("homma")).unwrap();
+    let before = (held(&claude), held(&outside));
+    let out = write_at_home(clone.path(), home.path());
+    assert!(!out.status.success(), "{}", support::seats::text(&out));
+    let text = support::seats::text(&out);
+    assert!(text.contains("resolves to"), "{text}");
+    assert_eq!((held(&claude), held(&outside)), before);
 }
 
 #[test]
@@ -158,5 +180,7 @@ fn a_record_directory_linked_to_another_directory_under_it_is_refused_and_leaves
     let before = held(&claude);
     let out = write_at_home(clone.path(), home.path());
     assert!(!out.status.success(), "{}", support::seats::text(&out));
+    let text = support::seats::text(&out);
+    assert!(text.contains("resolves to"), "{text}");
     assert_eq!(held(&claude), before);
 }

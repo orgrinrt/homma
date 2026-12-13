@@ -77,6 +77,11 @@ impl Place {
                 // own is, since that directory may be the denied one itself. Permitting it reaches
                 // only `homma/` under it, and only where `homma` is that directory and no link
                 // leading elsewhere in it.
+                //
+                // The guard leaves a window it does not close: between its resolve of `homma` and
+                // the root's own resolve, a `homma` swapped for a link would set the root at the
+                // link's target. Only a process already writing in the config directory can swap
+                // it. Stated here so the residue is visible rather than implied by its absence.
                 let want = beside.resolved()?.join("homma");
                 let got = at.resolved()?;
                 if got != want {
