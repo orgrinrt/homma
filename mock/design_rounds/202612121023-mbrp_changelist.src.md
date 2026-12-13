@@ -27,9 +27,10 @@ the boundary of the round and what stays open.
   its part is written out whole below.
 - `## The command surface`, `### The tree's own files` and `### Holding the session's calls` are built
   in the order the parts give; no part builds a sentence another part owns.
-- The variable names the generated hook commands of the host's settings hold, in the text `${...}`
-  the settings files carry, are another fact than the variable a verb reads in its own environment;
-  this round's keys name the second, and the first is left as it is.
+- The variable name the generated hook commands of the host's settings hold, in the text `${...}`
+  the settings files carry, is another fact than the variable a verb reads in its own environment.
+  Parts 1 to 13 left it as it was; the last part of part 14 reads it from `[start] project_variable`
+  where those commands are written.
 - The reads of the host's configuration directory variable stay another round's, as the doc
   changelist says.
 
@@ -107,9 +108,9 @@ that judge a tree, `mock/crates/homma-engine/src/cmd/mod.rs`, `mock/crates/homma
   project directory naming no directory names the variable by the key.
 - `homma capture` reads the variable `[start] session_variable` names. The nudge's guards read the
   project under the variable `[start] project_variable` names and are given it under that name.
-- The text of the host's settings hooks, `${CLAUDE_PROJECT_DIR}` in the commands the generators write
-  into a settings file, is a command the host runs and no read of the variable by a verb; it is left
-  as it is, as the topic of the keys leaves the host's configuration directory variable.
+- The text of the host's settings hooks, the project variable in the commands the generators write
+  into a settings file, is a command the host runs and no read of the variable by a verb; this part
+  left it as it was, and the line of part 14 on the project variable's name brought it to the key.
 - Tests: `the_variable_keys_read_and_each_names_the_hosts_variable_where_unset` in
   `mock/crates/homma-api/tests/start_table.rs`; `capture_reads_the_session_the_key_names_and_not_the_hosts_own_variable`,
   `the_tree_judged_is_the_one_the_variable_the_key_names_gives` and
@@ -743,13 +744,15 @@ Built. Files: `mock/crates/homma-engine/tests/start_untouched.rs`
 
 ## Part 14: the source brought to the design
 
-Built in part: five of its nine lines, each below with the sentence it builds and its test. The
-lines of the planted drift taken from the rows the check can name, the name of the project variable
-where the hook commands are written, a missing agents directory or class rows that do not read, and
-the tests that pass with their sentence broken, are not built yet: each is owed as the doc changelist
-words it, with its test, by the next part of this work.
+Built: all nine of its lines, each below with the sentence it builds and its test.
 
-Files: `mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/src/cmd/start/show.rs`,
+Files: `mock/crates/homma-engine/src/cmd/surface/plant.rs`, `mock/crates/homma-engine/src/cmd/surface/write.rs`,
+`mock/crates/homma-engine/src/cmd/aggregate.rs`, `mock/crates/homma-engine/src/cmd/gates.rs`,
+`mock/crates/homma-engine/src/cmd/declared.rs`, `mock/crates/homma-engine/src/cmd/nudge/wrapper.rs`,
+`mock/crates/homma-engine/src/cmd/agent.rs`, `mock/crates/homma-org/src/surface_keys/registrations.rs`,
+`mock/crates/homma-engine/tests/start_planting.rs`, `mock/crates/homma-engine/tests/start_untouched.rs`,
+`mock/crates/homma-engine/tests/start_after_compaction.rs`, `mock/crates/homma-engine/tests/start_handing_owed.rs`,
+and `mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/src/cmd/start/show.rs`,
 `mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cmd/start/rehearse.rs`,
 `mock/crates/homma-engine/tests/start_one_answer.rs`, `mock/crates/homma-engine/tests/start_list_replaced.rs`,
 `mock/crates/homma-engine/tests/start_rehearsal_record.rs`, `mock/crates/homma-engine/tests/start_rehearsal_killed.rs`,
@@ -801,5 +804,47 @@ Files: `mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engi
   rehearsal, which ends the group; the test is the reaper of the processes the killed one leaves, and
   signals only its own child and the group the file names. Test, in `start_rehearsal_killed.rs`,
   `killed_in_a_check_a_rehearsal_leaves_a_group_the_next_holder_ends`.
-- Functions of parts 1 to 13 that changed shape: none. `held::answer` is read by `wait` and `show`
-  as part 11 built it; `refuse` of `start.rs` empties the list as it writes the place.
+- The planted drift taken from the rows the check can name: the paragraph of `--plant` in `### A
+  rehearsal`. A drift is named at a place only for a bound seat, over a row the seat sets to a text
+  at the user's place, so the faults planted are taken from those rows and from no other. Where the
+  tree holds no binding, or its binding sets no variable row to a text, the rule is said once with
+  `no row takes the rule` and nothing is planted for it, so no fault is named of it. Test, in
+  `start_planting.rs`,
+  `planted_over_variable_rows_the_check_cannot_name_at_a_place_says_the_drift_once`, over a start
+  with no role.
+- The name of the project variable read from its key where the hook commands are written: the
+  sentence of `### What the host hands a start` that each such name is one key of the `[start]`
+  table, written there and nowhere else. `wrapper_command` takes the variable and the name of the
+  wrapper, and the generators that write commands, the per-repo wrappers, the workspace gate, the
+  declared hooks and the nudges' wrappers, are given `[start] project_variable` by the verb that
+  runs them, as is the reader of the wrappers a clone holds. Test, in
+  `mock/crates/homma-engine/src/cmd/aggregate_tests.rs`,
+  `project_variable_key_names_the_variable_every_hook_command_is_written_with`, over the key set to
+  another name and the commands of a wrapper, the gate and a declared hook.
+- A missing agents directory, or class rows that do not read, passing no kind of a file: the fifth
+  area of `### A rehearsal`. The area is counted as checked only where the agents directory is there
+  and compared, or is missing where no class gives a file; a missing directory where classes give
+  files and rows that do not read name `rehearsal:agents:directory` and `rehearsal:agents:rows` and
+  leave the file's id in the file of ids handed. Test, in `start_rehearsal.rs`,
+  `a_rehearsal_without_the_agents_directory_or_with_rows_that_do_not_read_names_its_own_kind`.
+- The tests that pass with their sentence broken, each made to fail where it breaks: the planting
+  test of what a plant leaves also holds the record, its list of part 3 among it, and the commits as
+  they were (`planted_faults_leave_the_rows_the_history_and_the_real_environment_as_they_were`); the
+  rehearsal's test of what it leaves also compares the configuration directory, shown not empty,
+  and the start's own files except the rehearsal's file
+  (`a_rehearsal_writes_its_file_show_prints_it_and_the_tree_and_settings_stay_as_they_were`); the
+  untouched test also holds the bytes of every file the clone and its git directory had
+  (`a_start_leaves_the_tree_as_it_found_it`); the test after a compaction takes the clone's settings
+  file out first and shows part 3 writing it again at the compaction
+  (`compaction_start_runs_the_rows_naming_it_and_no_other_and_a_failing_stop_holds_the_calls`); and
+  the test of handing on whose program is ended at its bound has the program read its child's state
+  while it lives, so a state absent afterwards is a process gone, and ends the child by its number
+  where the check fails
+  (`handing_ends_a_program_at_the_budget_with_its_group_and_runs_it_once_over_twenty_owed`). Each was
+  shown failing with its sentence broken, one mutation at a time.
+- Functions of parts 1 to 13 that changed shape: `wrapper_command`, `Wrappers::read`,
+  `aggregate_repo`, `install_workspace_gate`, `install_declared` and `install_wrappers` take the
+  variable's name, since the commands they write name it and no function reads the key but the verb
+  that runs them. `surface::planted` reads the binding record to find the rows the check names.
+  `held::answer` is read by `wait` and `show` as part 11 built it; `refuse` of `start.rs` empties the
+  list as it writes the place.
