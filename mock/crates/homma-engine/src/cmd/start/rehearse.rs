@@ -239,8 +239,9 @@ fn agents_dir(cfg: &Config, manifest: &Path, tree: &Judged, found: &mut Found) -
     tree_cfg.workspace.path = tree.root().to_path_buf();
     let dst = tree_cfg.workspace.path.join(agents::GENERATED);
     if !dst.is_dir() {
-        // A tree with no agents directory lacks nothing where no class gives a file.
-        found.checked.push("agents");
+        // A tree with no agents directory lacks nothing where no class gives a file, and only
+        // there is the area checked: a missing directory or rows that do not read name their own
+        // kind and pass no kind of a file.
         match agent_files::generate(&tree_cfg, manifest, false) {
             Ok(g) if !g.report.files.is_empty() => {
                 found.fault(
@@ -248,7 +249,7 @@ fn agents_dir(cfg: &Config, manifest: &Path, tree: &Judged, found: &mut Found) -
                     format!("the agents directory {} is not there", dst.display()),
                 );
             },
-            Ok(_) => {},
+            Ok(_) => found.checked.push("agents"),
             Err(e) => {
                 found.fault(
                     Some(filing::rehearsal_kind("agents", "rows")),

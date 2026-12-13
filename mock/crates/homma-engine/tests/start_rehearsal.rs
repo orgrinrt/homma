@@ -14,7 +14,7 @@ mod support;
 
 use std::path::Path;
 
-use support::handing::{TAKES, filed, took_ids, with_file};
+use support::handing::{TAKES, filed, seed_filed, took_ids, with_file};
 use support::runs::{hold, lock_files};
 use support::seats::text;
 use support::start::{TABLE, UNSET, listing, run, said, with_agent_classes};
@@ -266,6 +266,46 @@ fn a_rehearsal_over_a_tree_with_no_start_record_exits_2() {
     let out = rehearse(d.path(), "s-1", &[]);
     assert_eq!(out.status.code(), Some(2), "{}", said(&out));
     assert!(text(&out).contains("no start ran"), "{}", said(&out));
+}
+
+/// A fixture whose start wrote the agent files and handed a kind of a file, and whose agents
+/// directory is then taken out, so the classes give files where the tree has none.
+fn without_the_agents_directory() -> tempfile::TempDir {
+    let d = with_file(&[step("a", &["true"], "")], KEYS, TAKES);
+    with_agent_classes(d.path());
+    started(d.path(), "s-1", 0);
+    std::fs::remove_dir_all(d.path().join(".claude/agents")).unwrap();
+    seed_filed(d.path(), &["rehearsal:agents:reviewing.md"]);
+    d
+}
+
+#[test]
+fn a_rehearsal_without_the_agents_directory_or_with_rows_that_do_not_read_names_its_own_kind() {
+    // Mutation: the agents area counted as checked where the directory is missing or the rows do
+    // not read, which takes the kind of a file out of the file of ids handed.
+    let d = without_the_agents_directory();
+    assert_eq!(rehearse(d.path(), "s-1", &[]).status.code(), Some(1));
+    let kept = filed(d.path());
+    assert!(
+        kept.contains(&"rehearsal:agents:directory".to_string()),
+        "{kept:?}"
+    );
+    assert!(
+        kept.contains(&"rehearsal:agents:reviewing.md".to_string()),
+        "{kept:?}"
+    );
+    let d = without_the_agents_directory();
+    std::fs::write(d.path().join("registry/classes.toml"), "[[seat_class\n").unwrap();
+    assert_eq!(rehearse(d.path(), "s-1", &[]).status.code(), Some(1));
+    let kept = filed(d.path());
+    assert!(
+        kept.contains(&"rehearsal:agents:rows".to_string()),
+        "{kept:?}"
+    );
+    assert!(
+        kept.contains(&"rehearsal:agents:reviewing.md".to_string()),
+        "{kept:?}"
+    );
 }
 
 #[test]
