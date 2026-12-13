@@ -33,7 +33,7 @@ pub enum Access {
 pub struct PlannedStep {
     /// The step row's id.
     pub id:              String,
-    /// The program and its arguments.
+    /// The program and its arguments; empty for a check row.
     pub run:             Vec<String>,
     /// The steps that must have passed before it.
     pub after:           Vec<String>,
@@ -90,6 +90,13 @@ pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
         }
     }
     for step in rows.steps.values() {
+        if step.run.is_empty() && step.check.is_empty() {
+            refused.push(Refusal::new(format!(
+                "the start_step `{}` in {} has neither a `run` nor a `check`, and a step is a \
+                 program or a check",
+                step.id, step.file
+            )));
+        }
         if step.limit.is_some_and(|n| n <= 0) {
             refused.push(Refusal::new(format!(
                 "the start_step `{}` in {} has a `limit` that is no whole number above zero",

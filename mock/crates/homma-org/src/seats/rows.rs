@@ -109,7 +109,8 @@ pub struct ClassRow {
 pub struct StepRow {
     /// The row's id.
     pub id:           String,
-    /// The program and its arguments, never empty.
+    /// The program and its arguments; empty in a check row, a step with a `check` and no `run`,
+    /// which the check refuses where `check` is empty as well.
     pub run:          Vec<String>,
     /// The steps that must have passed before it, ids of `start_step` rows.
     pub after:        Vec<String>,

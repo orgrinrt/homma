@@ -119,8 +119,7 @@ description = "A program a start runs for a seat whose classes give it."
 [[registry.namespace.field]]
 name = "run"
 type = "string[]"
-required = true
-description = "The program and its arguments, never a line handed to a shell."
+description = "The program and its arguments, never a line handed to a shell; absent in a check row, a step with a check and no run."
 
 [[registry.namespace.field]]
 name = "after"

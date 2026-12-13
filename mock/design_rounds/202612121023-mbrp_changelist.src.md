@@ -236,12 +236,54 @@ Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-ap
 
 ## Part 5: a check row and the check's bound
 
-Not built.
+Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-api/tests/start_check_seconds.rs`,
+`mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/load.rs`,
+`mock/crates/homma-org/src/seats/rows.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
+`mock/crates/homma-org/tests/seats/start_kinds.rs`, `mock/crates/homma-org/tests/seats/start_check.rs`,
+`mock/crates/homma-engine/src/cmd/start/programs.rs`, `mock/crates/homma-engine/src/cmd/start/run.rs`,
+`mock/crates/homma-engine/tests/start_check_row.rs`, `mock/crates/homma-engine/tests/start_check_bound.rs`,
+`mock/crates/homma-engine/tests/seat_check.rs`, `mock/crates/homma-engine/tests/support/steps.rs`,
+`mock/crates/homma-core/tests/start_table.rs`
 
-- `run` optional and its refusal in homma's layer and in `homma seat check`; `[start] check_seconds`;
-  the runner's check row.
-- Tests: a check row; the check's bound, the four fixture files `start_check.rs`, `start_within.rs`,
-  `start_limit.rs` and `start_ended.rs` running unchanged.
+- `run` of a `start_step` is optional in homma's layer of kinds. A `run` written empty is still
+  refused at the load, naming the step; a `run` not written is read as no program. The check adds
+  the refusal of a step with neither a `run` nor a `check`, naming the step, over the rows of a
+  start whichever seat holds them, so `homma seat check` and the content repository's commit hook
+  refuse it by the one function that refuses a `limit` that is no whole number above zero.
+- `[start] check_seconds`, a whole number of seconds with no refusal but zero, through
+  `StartConfig::check_seconds` six hundred where unset; zero is refused where the table is read,
+  naming the key, as `reach_seconds` and `call_seconds` are.
+- The steps' process bounds each program of a step by a bound it is given with the program: the
+  step's `limit` for every program of a step that has one, and for a step with none `[start]
+  check_seconds` for its check, before the run and after it, and no bound for its run. A check past
+  `[start] check_seconds` is ended with its group by the engine's one law for a child it may have
+  to end, and the step fails with a line naming the step and the key. A check past a `limit` fails
+  with the line parts 1 to 4 already wrote, naming the `limit`.
+- A check row, a step with a `check` and no `run`, runs its check once: exit 0 passes it recorded
+  current, any other exit, a first item not found and a check past its bound fail it with the
+  check's last lines and nothing run after. It is ordered, selected, locked, recorded and named by
+  `held` as a step is, since the runner reads no new row.
+- Tests: in `start_check_row.rs`, `a_check_row_whose_check_exits_0_passes_current_and_its_check_runs_once`,
+  `a_check_row_whose_check_exits_otherwise_fails_with_its_last_lines_and_nothing_runs_after`,
+  `a_check_row_whose_first_item_is_not_found_fails_it` and `a_check_row_is_ordered_by_after_and_run_as_a_step_is`;
+  in `start_check_bound.rs`, `check_bound_ends_a_check_with_no_limit_with_its_group_and_fails_naming_the_key`,
+  `check_bound_ends_the_one_check_of_a_step_with_no_run_and_the_step_fails`,
+  `check_bound_ends_the_check_after_the_run_as_it_ends_the_check_before_it`,
+  `check_bound_is_the_limit_where_the_row_gives_one_and_the_line_names_the_limit` and
+  `check_bound_keeps_no_limit_on_a_run_with_none`; the key's value, six hundred where unset and zero
+  refused, in `a_check_bound_of_zero_is_refused_naming_the_key_and_six_hundred_is_the_default`
+  (`homma-api`) and `a_check_bound_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_above_zero_reads`
+  (`homma-core`); the refusal of a step with neither in
+  `a_step_with_neither_run_nor_check_is_refused_naming_the_step` (`homma-org`) and
+  `check_refuses_a_step_with_neither_run_nor_check_naming_it_and_passes_a_check_row` (`homma seat
+  check`, in `seat_check.rs`); a check row loads in `a_check_row_loads_with_a_check_and_no_run`.
+- Tests changed with it: `the_layer_declares_the_start_kinds_with_the_fields_the_design_gives`, which
+  now holds `run` as not required.
+- The four fixture files `start_check.rs`, `start_within.rs`, `start_limit.rs` and `start_ended.rs`
+  run unchanged.
+- Seam for part 6 and part 7: the outcome of a check row is the `Made` of `programs::make`, which
+  part 6 gives the reported mark and part 7 gives the cached mark; `Bound` names what ended a
+  program, so the line of a check ended is one place.
 
 ## Part 6: `miss` and the record's marks
 

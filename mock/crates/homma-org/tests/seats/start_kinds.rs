@@ -24,7 +24,7 @@ fn declared(kind: &str, field: &str) -> (String, bool) {
 #[test]
 fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     let fields = [
-        ("start_step", "run", "string[]", true),
+        ("start_step", "run", "string[]", false),
         ("start_step", "after", "start_step[]", false),
         ("start_step", "when", "string[]", false),
         ("start_step", "repositories", "repository[]", false),
@@ -168,6 +168,22 @@ fn a_step_s_check_is_read_as_a_program_and_an_empty_one_is_refused() {
         refused[0].contains("tool") && refused[0].contains("check"),
         "{refused:?}"
     );
+}
+
+#[test]
+fn a_check_row_loads_with_a_check_and_no_run() {
+    // Mutation: a `run` the kind declares required refuses the row at the load, and a row read
+    // with a run it does not hold fails the assertion on the empty list.
+    let text = "[[start_step]]\nid = \"seen\"\ndescription = \"d\"\ncheck = [\"tool\", \
+                \"--version\"]\n";
+    let rows = loaded(text).unwrap();
+    assert!(rows.steps()["seen"].run.is_empty());
+    assert_eq!(rows.steps()["seen"].check, ["tool", "--version"]);
+    // The control: the row's neighbour with a run and no check loads and holds a run.
+    let both =
+        format!("{text}\n[[start_step]]\nid = \"made\"\ndescription = \"d\"\nrun = [\"true\"]\n");
+    let rows = loaded(&both).unwrap();
+    assert_eq!(rows.steps()["made"].run, ["true"]);
 }
 
 #[test]

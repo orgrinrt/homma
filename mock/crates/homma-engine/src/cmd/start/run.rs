@@ -13,6 +13,7 @@
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use homma_core::Config;
@@ -268,7 +269,8 @@ fn run_one(
         .as_deref()
         .and_then(|within| needs.directory(within))
         .unwrap_or_else(|| root.clone());
-    let done = programs::make(&from, marked, step, &file)?;
+    let bound = Duration::from_secs(cfg.start.check_seconds());
+    let done = programs::make(&from, marked, step, &file, bound)?;
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),

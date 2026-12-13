@@ -93,7 +93,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
             },
             "start_step" => {
                 let run = list(&row, "run").unwrap_or_default();
-                if run.is_empty() {
+                if row.field("run").is_some() && run.is_empty() {
                     refused.push(Refusal::new(format!(
                         "the start_step `{id}` in {file} has an empty `run`, and a step is a \
                          program"
