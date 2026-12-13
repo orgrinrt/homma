@@ -29,6 +29,7 @@ mod held;
 mod inside;
 mod locks;
 mod miss;
+mod pass;
 pub(crate) mod payload;
 mod plan;
 mod program;

@@ -41,8 +41,8 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
             // A start's own part runs, which writes the steps it will hand on.
             _ if read.own_part => std::thread::sleep(POLL),
             Loaded::Record(r) if r.unfinished() && read.steps == Steps::Ended => {
-                if let Some(line) = held::line(Some(&r), &Steps::Ended, &root) {
-                    println!("{line}");
+                if let Some(said) = held::line(Some(&r), &Steps::Ended, &root) {
+                    println!("{}", said.line);
                 }
                 return Ok(Outcome::Exit(2));
             },
@@ -52,7 +52,7 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
             Loaded::Record(r) => break Some(r),
             Loaded::Missing => break None,
             Loaded::Unreadable(why) => {
-                println!("{}", held::unreadable(&why, &root));
+                println!("{}", held::unreadable(&why, &root).line);
                 return Ok(Outcome::Exit(2));
             },
         }
@@ -89,8 +89,8 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
     }
     // A step that failed or was not run has been said by its lines above.
     if !matches!(state, State::Failed(..)) {
-        if let Some(line) = held::line(Some(&record), &Steps::Live, &root) {
-            println!("{line}");
+        if let Some(said) = held::line(Some(&record), &Steps::Live, &root) {
+            println!("{}", said.line);
         }
     }
     Ok(match state {

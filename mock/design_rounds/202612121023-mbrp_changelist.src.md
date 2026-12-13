@@ -192,12 +192,47 @@ Built. Files: `mock/crates/homma-engine/src/cmd/start/held.rs`, `mock/crates/hom
 
 ## Part 4: the pass
 
-Not built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-engine/src/cmd/start/held.rs`.
+Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-api/tests/start_host_keys.rs`,
+`mock/crates/homma-engine/src/cmd/start/held.rs`, `mock/crates/homma-engine/src/cmd/start/pass.rs`,
+`mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/seat/denied.rs`, `mock/crates/homma-engine/tests/start_repair_passes.rs`,
+`mock/crates/homma-engine/tests/start_held.rs`
 
-- `[start] call_command_field` and `[start] call_seconds`; `held` reads its input under the bound and
-  passes the one call; the sentence of the denial section on the reader; the renamed test of what
-  `held` reads.
-- Test: the repair passes.
+- `[start] call_command_field`, a list of text with no default, and `[start] call_seconds`, one second
+  through `StartConfig::call_seconds` where unset and zero refused where the table is read naming the
+  key.
+- `held` makes each line and the repair it names together (`held::Said`), and keeps the repair beside
+  the line. Where its answer holds the calls and the line names a repair that passes, it reads its
+  input under `[start] call_seconds` through `pass::read`, one thread that reads the input and a
+  bounded wait for it, and compares the call through the one reader of what the host hands a program
+  (`payload::text_at`): the tool at `[start] call_tool_field` is `[start] shell_tool` and the text at
+  `[start] call_command_field` is the repair byte for byte. Then it prints nothing and exits 0. No
+  other field of the call is read.
+- Any other call, an input that is no JSON object, a call lacking either field, a key unset and an
+  input that is a terminal are answered as with no input. A read the bound ends adds to the line
+  that the call was not read whole within the seconds of the key and that no repair could pass; the
+  thread that holds the read ends with the process.
+- A passed start, and a state whose line says no repair passes, read no input: the input is read only
+  where its answer holds the calls and the line names a repair that passes. This is the sentence the
+  locked text does not say, built as the part's line above gives it.
+- The sentence of the denial section is carried by the doc comment of `homma seat denied`, which says
+  that `held` is the one place a shell command's text is read; the verb itself reads none.
+- Tests changed: `start_host_keys.rs` no longer holds `call_command_field` among the keys refused as
+  shell text, since this part adds it (the other two stay refused), and holds it among the keys of
+  the call; `start_held.rs`: `held_reads_nothing_but_the_record_and_the_binding_digest` is renamed
+  `held_reads_the_record_the_binding_digest_the_locks_and_the_call_and_nothing_else` and keeps its body.
+- New tests: `a_call_of_zero_seconds_is_refused_naming_the_key_and_one_second_is_the_default` in
+  `mock/crates/homma-api/tests/start_host_keys.rs`, and in `start_repair_passes.rs`
+  `the_pass_is_the_repair_a_line_names_and_nothing_near_it` (over five states with a repair: the repair
+  passes with fields beside its command, and a space, a word, a second command, another directory,
+  a cut or changed repair, another tool, an input that is no object and a call lacking a field do
+  not), `the_pass_answers_a_key_left_unset_as_with_no_input`,
+  `the_pass_reads_a_call_left_open_to_its_bound_and_says_it_was_not_read_whole` and
+  `the_pass_of_a_passed_start_reads_no_input_and_passes_every_call` (both show a bound in time by a
+  timed wait that is a minute against a bound of one second and one of an hour, and assert on the line
+  and the exit, never on a clock), and `the_pass_holds_the_call_where_no_repair_passes_and_where_the_act_differs`.
+- Seam for the later parts: `held::Said` and `held::End` carry the line and its repair, and
+  `pass::is_the_repair` is the one comparison, which `rehearse` reads through `held`.
 
 ## Part 5: a check row and the check's bound
 

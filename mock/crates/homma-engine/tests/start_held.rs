@@ -160,7 +160,7 @@ fn a_failure_stays_held_across_a_start_that_keeps_the_binding_and_a_start_that_b
 }
 
 #[test]
-fn held_reads_nothing_but_the_record_and_the_binding_digest() {
+fn held_reads_the_record_the_binding_digest_the_locks_and_the_call_and_nothing_else() {
     let d = with_own(&[marks("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     assert_eq!(wait(d.path()).status.code(), Some(0));

@@ -17,6 +17,7 @@ use homma_core::Config;
 
 use super::hand::same;
 use super::locks::{Holder, Locks, Probe};
+use super::pass;
 use super::record::{self, Judged, Loaded, Outcome as Step, Record, State};
 use crate::cmd::Outcome;
 
@@ -160,31 +161,76 @@ impl Root {
 
     /// The end of a line that names the repair of `act` after `then`; where there is no root, the
     /// act is named for a person to run in the tree, and no repair passes.
-    fn repair(&self, then: &str, act: Act) -> String {
+    fn repair(&self, then: &str, act: Act) -> End {
         match self.command(act) {
-            Some(command) => format!("{then} `{command}`"),
-            None => format!("{then} `{}` in this tree; no repair passes", act.words()),
+            Some(command) => {
+                End {
+                    text:   format!("{then} `{command}`"),
+                    repair: Some(command),
+                }
+            },
+            None => {
+                End::none(format!(
+                    "{then} `{}` in this tree; no repair passes",
+                    act.words()
+                ))
+            },
         }
     }
 
     /// The end of a line that names the act of `act` after `then` and says no repair passes: the
     /// act is one a person makes, and a call of the session's own would loop.
-    fn act(&self, then: &str, act: Act) -> String {
+    fn act(&self, then: &str, act: Act) -> End {
         match self.command(act) {
-            Some(command) => format!("{then} `{command}`; no repair passes"),
-            None => format!("{then} `{}` in this tree; no repair passes", act.words()),
+            Some(command) => End::none(format!("{then} `{command}`; no repair passes")),
+            None => {
+                End::none(format!(
+                    "{then} `{}` in this tree; no repair passes",
+                    act.words()
+                ))
+            },
         }
     }
 }
 
+/// How a line ends: its words, and the repair they name where one passes.
+pub(crate) struct End {
+    /// The words the line ends on.
+    text:   String,
+    /// The one repair they name, which is the call that passes, none where no repair passes.
+    repair: Option<String>,
+}
+
+impl End {
+    /// An end that names no repair that passes.
+    fn none(text: impl Into<String>) -> End {
+        End {
+            text:   text.into(),
+            repair: None,
+        }
+    }
+}
+
+/// A line of `held` and the one repair it names, made together in one place: the repair the line
+/// ends on is the call that passes, so no list of passes kept apart can refuse the repair it names.
+pub(crate) struct Said {
+    /// The line.
+    pub(crate) line:   String,
+    /// The repair it names, none where no repair passes.
+    pub(crate) repair: Option<String>,
+}
+
 /// A line that holds the calls: `what` holds them, and `end` is what repairs it or says none does.
-fn held_line(what: &str, end: &str) -> String {
-    format!("the calls are held: {what}; {end}")
+fn held_line(what: &str, end: &End) -> Said {
+    Said {
+        line:   format!("the calls are held: {what}; {}", end.text),
+        repair: end.repair.clone(),
+    }
 }
 
 /// What a record that holds the calls says, one line, or none where they pass. `steps` says
 /// whether the steps it owes have a process, and `root` is what a repair is written over.
-pub(crate) fn line(record: Option<&Record>, steps: &Steps, root: &Root) -> Option<String> {
+pub(crate) fn line(record: Option<&Record>, steps: &Steps, root: &Root) -> Option<Said> {
     let Some(record) = record else {
         return Some(held_line("no start ran", &root.repair("run", Act::Start)));
     };
@@ -228,7 +274,7 @@ pub(crate) fn line(record: Option<&Record>, steps: &Steps, root: &Root) -> Optio
         State::Waits => {
             Some(held_line(
                 "steps wait on a prompt",
-                "send one with `homma start prompt --text`; no repair passes",
+                &End::none("send one with `homma start prompt --text`; no repair passes"),
             ))
         },
     }
@@ -236,7 +282,7 @@ pub(crate) fn line(record: Option<&Record>, steps: &Steps, root: &Root) -> Optio
 
 /// The line of a record that owes steps: the process ended before them, naming the step it was at;
 /// a step that runs, with its seconds so far; steps that wait on another tree's; or steps that run.
-fn running_line(record: &Record, steps: &Steps, root: &Root) -> String {
+fn running_line(record: &Record, steps: &Steps, root: &Root) -> Said {
     let at = record
         .owed_at()
         .map_or_else(String::new, |s| format!(" at `{}`", s.id));
@@ -271,7 +317,7 @@ fn running_line(record: &Record, steps: &Steps, root: &Root) -> String {
 
 /// The line of a start refused at the surface: its first cause in the order of part 3, which names
 /// the row, the path or the template, and the start that runs part 3 again once it is mended.
-fn surface_line(causes: &[String], root: &Root) -> String {
+fn surface_line(causes: &[String], root: &Root) -> Said {
     let first = causes
         .first()
         .map_or("the surface was refused", String::as_str);
@@ -285,7 +331,7 @@ fn surface_line(causes: &[String], root: &Root) -> String {
 /// the binding record's bytes are no longer the ones the record names the digest of. A repair passed
 /// of itself would have two trees of one clone bind it back to each other with no end, so the line
 /// names the act that binds it back and says that no repair passes.
-fn bound_again(record: &Record, workspace: &Path, root: &Root) -> Option<String> {
+fn bound_again(record: &Record, workspace: &Path, root: &Root) -> Option<Said> {
     // A binding record that is there and cannot be read holds the calls, whatever the reason.
     let now = match record::binding_digest(workspace) {
         Ok(now) => now,
@@ -316,7 +362,7 @@ fn bound_again(record: &Record, workspace: &Path, root: &Root) -> Option<String>
 }
 
 /// The line of a record that does not read, which holds the calls as a missing one does.
-pub(crate) fn unreadable(why: &str, root: &Root) -> String {
+pub(crate) fn unreadable(why: &str, root: &Root) -> Said {
     held_line(
         &format!("the start record does not read ({why})"),
         &root.repair("run", Act::Start),
@@ -324,7 +370,7 @@ pub(crate) fn unreadable(why: &str, root: &Root) -> String {
 }
 
 /// The line of steps that have a process and no step running.
-fn steps_run(root: &Root) -> String {
+fn steps_run(root: &Root) -> Said {
     held_line(
         "the steps of the start run",
         &root.repair("wait for them with", Act::Wait),
@@ -332,7 +378,7 @@ fn steps_run(root: &Root) -> String {
 }
 
 /// The line of a start's own part that runs in the tree, or a prompt that binds or releases steps.
-pub(crate) fn own_part(root: &Root) -> String {
+pub(crate) fn own_part(root: &Root) -> Said {
     held_line(
         "a start's own part runs in this tree",
         &root.repair("wait for it with", Act::Wait),
@@ -354,22 +400,20 @@ pub fn held(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
             // The host sets the variable, so a start mends nothing of a directory it names that is
             // none; the line names what is waited for instead.
             if let Some(none) = why.downcast_ref::<record::NoProjectDirectory>() {
-                println!(
-                    "{}",
-                    held_line(
-                        &none.to_string(),
-                        "they are held until the host names a directory there is; no repair passes"
-                    )
+                let end = End::none(
+                    "they are held until the host names a directory there is; no repair passes",
                 );
+                println!("{}", held_line(&none.to_string(), &end).line);
             } else {
-                println!("{}", held_line(&super::one_line(&why), "no repair passes"));
+                let end = End::none("no repair passes");
+                println!("{}", held_line(&super::one_line(&why), &end).line);
             }
             return Ok(Outcome::Exit(2));
         },
     };
     let root = Root::of(&tree);
     let read = read(&tree)?;
-    let line = if read.own_part {
+    let said = if read.own_part {
         Some(own_part(&root))
     } else {
         match &read.loaded {
@@ -382,11 +426,26 @@ pub fn held(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
             },
         }
     };
-    Ok(match line {
-        None => Outcome::Ok,
-        Some(line) => {
-            println!("{line}");
-            Outcome::Exit(2)
-        },
-    })
+    // A passed start passes every call and reads no input: the input is read only where the answer
+    // holds the calls, and only for a state whose line names a repair that passes.
+    let Some(said) = said else {
+        return Ok(Outcome::Ok);
+    };
+    let mut line = said.line;
+    if let Some(repair) = &said.repair {
+        match pass::read(&cfg.start) {
+            pass::Read::Call(call) if pass::is_the_repair(&cfg.start, &call, repair) => {
+                return Ok(Outcome::Ok);
+            },
+            pass::Read::Cut => {
+                line.push_str(&format!(
+                    "; the call was not read whole within {} s, so no repair could pass",
+                    cfg.start.call_seconds()
+                ));
+            },
+            pass::Read::Call(_) | pass::Read::Nothing => {},
+        }
+    }
+    println!("{line}");
+    Ok(Outcome::Exit(2))
 }
