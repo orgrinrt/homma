@@ -340,8 +340,8 @@ Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/sr
   `changes_check_refuses_a_message_without_the_list_of_a_step_miss_and_passes_one_with_it`.
 - Tests changed with it: `the_layer_declares_the_start_kinds_with_the_fields_the_design_gives`, which
   holds `miss` among eleven fields of a step.
-- Not built here: the handing on of a reported step's failure, which part 8 owns. A reported
-  step is recorded and said, and nothing of it is filed.
+- Not built in this part: the handing on of a reported step's failure, which part 8 owns and has
+  built. In this part a reported step is recorded and said, and nothing of it is filed.
 - Seam for the later parts: `Outcome::Reported`, `Step::printed` and `reported::take` carry the marks;
   part 7 adds `cached` beside `current` on `Step`, and part 8 reads `Outcome::Reported` where it
   hands a step's failure on.
@@ -670,8 +670,66 @@ Built. Files: `mock/crates/homma-engine/src/cmd/start/rehearse.rs`, `mock/crates
 
 ## Part 12: planting
 
-Not built. Planting and the function of planted and named. Test: planted.
+Built. Files: `mock/crates/homma-engine/src/cmd/surface/env.rs`, `mock/crates/homma-engine/src/cmd/surface/plant.rs`,
+`mock/crates/homma-engine/src/cmd/surface/check.rs`, `mock/crates/homma-engine/src/cmd/surface/mod.rs`,
+`mock/crates/homma-engine/src/cmd/start/planted.rs`, `mock/crates/homma-engine/src/cmd/start/rehearse.rs`,
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cmd/mod.rs`,
+`mock/crates/homma-engine/src/cli.rs`, `mock/crates/homma-engine/tests/start_planting.rs`
+
+- `homma start rehearse --plant` plants, in the rehearsal's own memory and over the live rows, one
+  fault of each rule, after the call's environment and before the agents directory. `Env` in
+  `surface/env.rs` is the process's environment with changes laid over it in memory; the surface check
+  reads its variables from it through `checked_in`, and `checked` is `checked_in` over the process's
+  own, so the check run by a start reads what it read before. Nothing is written and no variable of
+  the process is set, so a killed run leaves nothing.
+- `surface::planted`, in `surface/plant.rs`, reads the live rows and gives, for each rule, the first
+  row by hand in the dialog that the rule takes: a variable row with a text value for the drift, a row
+  of `miss = stop` and a row of `miss = report` for the two missing keys. The drift is that
+  row's variable set to another text, a missing key is that row's variable taken out. A rule no row
+  takes is returned, and the rehearsal says once that no row takes it and plants nothing for it.
+- Each planted fault is run alone through `checked_in`: a drift is named where the check lists a
+  drift of its row, a missing key of a `stop` row where the check stops with exit 2 and holds the row
+  among its misses, and one of a `report` row where the check reports it. A fault named prints the
+  line `planted and named:` and its word, which is no fault. A fault not named is a fault of the kind
+  `rehearsal:plant:` and its word, handed on as the other kinds are, and `plant` is among the areas
+  checked, so a later rehearsal that names it taken out of the file of ids handed.
+- `planted::not_named`, in `start/planted.rs`, is the function of the faults planted and the faults
+  named: the words planted that the words named do not hold, each once, in the order planted.
+- What the locked design does not say, built as this part gives it: a planted fault's word is its rule
+  and its row's id, `drift:`, `stop:` or `report:` and the id; a planted fault named prints a line that
+  counts as no fault; where the surface check does not read its rows, nothing is planted and a line
+  says so, and `plant` is not among the areas checked; the drift is planted over the first row the
+  rule takes, in the rows' order, not over every such row.
+- Tests: in `start_planting.rs`,
+  `planted_faults_of_each_rule_are_each_named_and_the_rehearsal_exits_0`,
+  `planted_over_rows_with_no_report_row_says_so_once_and_plants_nothing_for_it` and
+  `planted_faults_leave_the_rows_the_history_and_the_real_environment_as_they_were`; the unit tests
+  of `planted.rs`, `a_planted_fault_the_check_did_not_name_is_what_planted_and_named_leaves`,
+  `planted_and_named_leaves_nothing_where_every_planted_fault_is_named`,
+  `a_fault_is_named_by_its_whole_word_and_not_by_a_row_that_shares_its_start` and
+  `nothing_planted_leaves_nothing`.
+- Not built here, and left open: a test that a planted fault whose check does not name it is handed
+  on by its kind through a rehearsal; the function that names it is unit-tested, and the line that
+  hands it on is the handing of part 11.
+- Tests changed with it: none.
+- Functions of earlier parts that changed shape: `surface::checked` now calls `checked_in`, which
+  takes the environment; `start::rehearse` takes whether to plant; `StartOp::Rehearse` carries the
+  flag `--plant`.
 
 ## Part 13: the untouched test with the new files
 
-Not built. Test: untouched.
+Built. Files: `mock/crates/homma-engine/tests/start_untouched.rs`
+
+- The test of what a start leaves untouched gets a test of the git directory beside the existing one,
+  `a_start_and_a_rehearsal_make_in_the_git_directory_the_files_the_design_names_and_no_other`: a
+  start of a fixture with a program named for its failures that fails, a check row with `inputs` and
+  a failing step, then a rehearsal; the files made in the git directory are the records, the locks
+  and the steps' files of the existing test and the record of checks passed, the file of failures
+  owed, the file of the hand-on lock and the rehearsal's file, and no other. The existing test is
+  left as it was: its fixture makes none of the four, and it stays the test of a start with none.
+- What the locked design does not say, built as this part gives it: the file of ids handed is made
+  only where the program takes an id, so the fixture's program fails and the file is not among the
+  files made; the surface of the fixture holds no key, so the write record of the surface is not made.
+- Every part is built, and nothing is listed as not built that is built; what stays open is named
+  under its part: the rehearsal killed in a check (part 11) and the handing of a planted fault not
+  named through a rehearsal (part 12).
