@@ -243,7 +243,18 @@ fn a_rehearsal_writes_its_file_show_prints_it_and_the_tree_and_settings_stay_as_
             .filter(|(path, _)| !path.starts_with(".git"))
             .collect()
     };
-    let before = (outside(d.path()), listing(&config(d.path())));
+    // The start's own files, which the rehearsal's file is the one addition to.
+    let own = |root: &Path| -> Vec<(String, Option<Vec<u8>>)> {
+        listing(&root.join(".git/homma"))
+            .into_iter()
+            .filter(|(path, _)| path != "start-rehearsal.txt")
+            .collect()
+    };
+    assert!(
+        !own(d.path()).is_empty() && !listing(&config(d.path())).is_empty(),
+        "the comparison holds files of the start and of the configuration directory"
+    );
+    let before = (outside(d.path()), listing(&config(d.path())), own(d.path()));
     let first = rehearse(d.path(), "s-1", &[]);
     assert_eq!(first.status.code(), Some(1), "{}", said(&first));
     assert_eq!(file_lines(d.path()).len(), text(&first).lines().count());
@@ -256,7 +267,10 @@ fn a_rehearsal_writes_its_file_show_prints_it_and_the_tree_and_settings_stay_as_
         "{}",
         said(&shown)
     );
-    assert_eq!((outside(d.path()), listing(&config(d.path()))), before);
+    assert_eq!(
+        (outside(d.path()), listing(&config(d.path())), own(d.path())),
+        before
+    );
 }
 
 #[test]
