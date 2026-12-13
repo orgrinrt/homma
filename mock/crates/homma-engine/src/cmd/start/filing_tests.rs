@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-use super::{Failure, Files, State, is_miss, step_kind};
+use super::{Failure, Files, State, drift_kind, is_drift, is_miss, step_kind};
 
 /// The files of a fixture directory.
 fn files(dir: &std::path::Path) -> Files {
@@ -124,6 +124,17 @@ fn filing_a_miss_is_the_kind_with_no_word_leading_its_id() {
     assert!(!is_miss(&step_kind("a")));
     assert!(!is_miss("drift:row:place"));
     assert!(!is_miss("rehearsal:session"));
+}
+
+// Mutation: a kind that leaves out its place, or a test of a drift that reads any id as one, fails
+// the first assertion or the second.
+#[test]
+fn filing_a_drift_kind_names_its_row_and_its_place_and_is_told_from_the_others() {
+    let kind = drift_kind("FIXTURE_REGION", "env_dialog");
+    assert_eq!(kind, "drift:FIXTURE_REGION:env_dialog");
+    assert_ne!(kind, drift_kind("FIXTURE_REGION", "user_settings"));
+    assert!(is_drift(&kind) && !is_miss(&kind));
+    assert!(!is_drift("FIXTURE_REGION") && !is_drift(&step_kind("a")));
 }
 
 // Mutation: a file that does not read refused where it is replaced fails the start that finds it,

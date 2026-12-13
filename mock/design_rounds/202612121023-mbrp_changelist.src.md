@@ -499,16 +499,65 @@ Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-ap
 
 ## Part 9: a drift as a kind
 
-Not built.
+Built. Files: `mock/crates/homma-engine/src/cmd/surface/drift.rs`, `mock/crates/homma-engine/src/cmd/surface/check.rs`,
+`mock/crates/homma-engine/src/cmd/surface/mod.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/filing.rs`, `mock/crates/homma-engine/src/cmd/start/filing_tests.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/tests/start_drift.rs`,
+`mock/crates/homma-engine/tests/surface_check.rs`
 
-- The drift's id; the record's list of part 3's drifts and misses, replaced at each start; holding by
-  its row's miss rule at a person's place.
-- The fixtures: the rows the drift tests of `surface_check.rs` change, `FIXTURE_REGION` of `miss = report`
-  and `greeting` with no miss rule, keep their tests' exit 0, which
+- A drift is a failure of a kind: its id is `drift:`, the id of its row and its place's word, joined
+  by colons, `filing::drift_kind`, and `filing::is_drift` tells it from the others as `filing::is_miss`
+  tells a miss. The id of a row is the levels of its key joined by a dot, the id a miss has. The words
+  of the places are the five a key place names, and `shared_settings` for the shared project file. A
+  drift of one row at one place is one kind however many lines say it.
+- `surface::check` hands each drift back beside the misses, by its row and its place (`Drift`, kept in
+  `cmd/surface/drift.rs` with the collector `Drifts`): the laid keys, the guarded lists and the
+  produced keys at the user settings and the local file, the variable of `env_dialog` against the
+  session's environment, and the keys a row names found in the shared project file. A drift at a place
+  the generator writes never stops. A drift at a place a person writes stops where its row's miss rule
+  is `stop`, so `Checked::stopping` holds the lines of the drifts that stop before those of the misses
+  that stop and the check's exit is 2; a row of `report`, and a row with no miss rule, print the line.
+  `homma surface check` exits 2 on a drift that stops, as it does on a stopping miss, and `--format
+  json` carries the drift's line with its key and its place.
+- `Checked` also hands back `missed`, the id of every miss named whatever its rule, each once.
+- Start part 3 stops a start on a stopping drift as on a stopping miss, with its line in the record's
+  stop, and so does the check of a prompt, which shares `checked_surface`. Start part 4 hands the
+  failures owed and then each reported miss and each drift in one budget; `filing::of_check` sees each
+  drift a failure of its kind and, where the check read its rows, each `drift:` kind the files hold
+  that is no longer found a pass, which takes its id out of the file of ids handed.
+- The record holds `named`, each miss and each drift part 3 of the latest start named, by its kind,
+  a list every start replaces with what its own part 3 named, binding or keeping the binding; a start
+  refused before the check empties it. A start that binds begins the record afresh and so empties it
+  before it writes its own.
+- What the locked design does not say, built as this part gives it: a key a seat no longer gives,
+  named stale, is no drift, since it has no value of a row to differ from; a guarded entry of a list
+  or of the hooks is the row of its drift, by the levels of the entry; a drift that stops the start
+  hands nothing, as a stopping miss hands nothing, since the start stops before part 4; the record's
+  list holds each miss by its id, those of a rule that is not handed included, so the rehearsal that
+  compares against it finds the same kinds.
+- Fixtures: the rows the drift tests of `surface_check.rs` change are kept, `FIXTURE_REGION` of `miss =
+  report` and `greeting` with no miss rule, and keep their tests' exit 0, which
   `a_variable_of_the_session_differing_from_its_row_is_named_at_its_place` and
-  `a_key_a_row_names_found_in_the_shared_project_file_is_named_there` hold; a fixture row of
-  `miss = stop` with a by-hand place in `env_dialog` is added for the stopping drift.
-- Tests: a drift is a kind; the record's list of part 3.
+  `a_key_a_row_names_found_in_the_shared_project_file_is_named_there` hold. The row of `miss = stop`
+  with a by-hand place in `env_dialog`, `FIXTURE_ZONE` with a value of its own, is added by the tests
+  that need it as a file of the registry, so no other test of the fixture meets a variable it has to
+  set.
+- Tests, in `start_drift.rs`, `a_drift_of_a_report_row_in_the_session_is_printed_and_handed_as_a_drift_kind`,
+  `a_drift_is_handed_once_and_when_mended_is_taken_out_and_handed_again_when_it_returns`,
+  `a_drift_of_a_stop_row_in_the_session_stops_the_start_with_exit_2_and_its_line`,
+  `a_drift_of_a_stop_row_refuses_a_prompt_that_binds`,
+  `a_drift_in_the_shared_file_follows_its_rows_miss_rule_and_is_handed_on`,
+  `a_drift_at_a_place_the_generator_writes_is_handed_on_and_holds_nothing` and
+  `the_record_lists_each_drift_and_miss_of_the_latest_start_by_kind_each_start_replacing_it`; in
+  `surface_check.rs`, `a_drift_of_a_stop_row_in_the_session_stops_the_check_with_exit_2_and_one_line`;
+  as a unit test of `filing`, `filing_a_drift_kind_names_its_row_and_its_place_and_is_told_from_the_others`.
+- Tests changed with it: none.
+- Functions of parts 1 to 8 that changed shape: `filing::misses` is `filing::of_check`, which takes the
+  drifts beside the reported misses, since a start's own part hands both under one budget;
+  `surface::Checked` gains `missed` and `drifts`; `shared`, `produced_drift` and `guarded_drift` of
+  `cmd/surface/check.rs` take the collector of drifts.
+- Seam for part 11: the rehearsal compares the drifts and misses it finds, by the same kinds, with the
+  record's `named`.
 
 ## Part 10: the session's id in the record
 

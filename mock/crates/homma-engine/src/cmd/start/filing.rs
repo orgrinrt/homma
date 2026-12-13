@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use super::program;
 use super::record::{self, Judged, Outcome, Record, Step};
-use crate::cmd::surface::Reported;
+use crate::cmd::surface::{Drift, Reported};
 use crate::cmd::util::bounded;
 use crate::files::{self, Lock};
 
@@ -40,6 +40,16 @@ const REHEARSAL: &str = "rehearsal:";
 /// The id of the kind of a failure of the step `id`.
 pub(crate) fn step_kind(id: &str) -> String {
     format!("{STEP}{id}")
+}
+
+/// The id of the kind of the drift of the row `row` at the place `place`, by the word of each.
+pub(crate) fn drift_kind(row: &str, place: &str) -> String {
+    format!("{DRIFT}{row}:{place}")
+}
+
+/// Whether `id` is the kind of a drift.
+pub(crate) fn is_drift(id: &str) -> bool {
+    id.starts_with(DRIFT)
 }
 
 /// Whether `id` is the kind of a reported miss of the surface check, which has no word leading it, as
@@ -402,18 +412,30 @@ fn quoted(ids: &[String]) -> String {
         .join(", ")
 }
 
-/// What a start's own part saw of the reported misses: each `reported` miss a failure of its kind,
-/// and where the check read its rows, each miss kind the files hold that is no longer reported a pass.
+/// What a start's own part saw of the surface check: each `reported` miss and each of the `drifts` a
+/// failure of its kind, and where the check read its rows, each miss kind the files hold that is no
+/// longer reported and each drift kind they hold that is no longer found a pass.
 ///
 /// # Errors
 /// A file cannot be read.
-pub(crate) fn misses(files: &Files, reported: &[Reported], read: bool) -> Result<Seen> {
+pub(crate) fn of_check(
+    files: &Files,
+    reported: &[Reported],
+    drifts: &[Drift],
+    read: bool,
+) -> Result<Seen> {
+    let found: Vec<(String, String)> = drifts
+        .iter()
+        .map(|d| (drift_kind(&d.row, d.place), d.line.to_string()))
+        .collect();
     let failed = reported
         .iter()
-        .map(|m| {
+        .map(|m| (m.id.clone(), m.line.to_string()))
+        .chain(found.iter().cloned())
+        .map(|(id, line)| {
             Failure {
-                id:   m.id.clone(),
-                line: m.line.to_string(),
+                id,
+                line,
             }
         })
         .collect();
@@ -421,7 +443,10 @@ pub(crate) fn misses(files: &Files, reported: &[Reported], read: bool) -> Result
         files
             .kinds()?
             .into_iter()
-            .filter(|id| is_miss(id) && !reported.iter().any(|r| r.id == *id))
+            .filter(|id| {
+                (is_miss(id) && !reported.iter().any(|r| r.id == *id))
+                    || (is_drift(id) && !found.iter().any(|(kind, _)| kind == id))
+            })
             .collect()
     } else {
         Vec::new()

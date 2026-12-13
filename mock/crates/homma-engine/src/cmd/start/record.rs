@@ -203,6 +203,11 @@ pub(crate) struct Record {
     /// Every cause of a refusal at the surface, one line each, in the order of part 3.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) causes:      Vec<String>,
+    /// Each drift and each miss part 3 of the latest start named, by its kind. Every start replaces
+    /// it with what its own part 3 named, one that keeps the binding too, so it is what the latest
+    /// start saw and a drift mended and seen again is not hidden by an older entry.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) named:       Vec<String>,
     /// The sources of the start that began the record and of each later start that kept the
     /// binding, in order.
     pub(crate) sources:     Vec<String>,

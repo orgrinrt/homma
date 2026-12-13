@@ -267,8 +267,9 @@ fn work(
 }
 
 /// Parts 3 and 4 of homma's own part: the surface's three verbs for the bound seat, and the
-/// reported misses handed on once by their ids. The exit of a start the surface stopped, its
-/// record written: a stopping miss stops it with exit 2, and a start that keeps the binding over a
+/// reported misses and the drifts handed on once by their kinds, the record's list of what part 3
+/// named replaced. The exit of a start the surface stopped, its record written: a stopping miss
+/// or a drift that stops stops it with exit 2, and a start that keeps the binding over a
 /// binding record that does not read meets that refusal at the surface and is refused with exit 1.
 fn checked_surface(
     cfg: &Config,
@@ -283,6 +284,8 @@ fn checked_surface(
     tree_cfg.workspace.path = judged.root().to_path_buf();
     let mut out = surface::Printer::new(LineFormat::Text);
     if let Err(refused) = tree::lay(&tree_cfg, manifest, path, &mut out)? {
+        // A start refused before the check named nothing, so the list of the latest start is empty.
+        Record::update(path, |rec| rec.named.clear())?;
         return Ok(Err(refused));
     }
     let checked = surface::checked(&tree_cfg, manifest, &mut out)?;
@@ -303,16 +306,35 @@ fn checked_surface(
         },
     }
     out.print()?;
+    // The record's list is what this start's own part 3 named, whatever it did after.
+    let named: Vec<String> = checked
+        .missed
+        .iter()
+        .cloned()
+        .chain(
+            checked
+                .drifts
+                .iter()
+                .map(|d| filing::drift_kind(&d.row, d.place)),
+        )
+        .collect();
     // A verb of the surface that exits 1 has printed its lines and the start goes on: the design
     // gives a start no exit for it, and a session with no binding goes on as one.
-    if let (Outcome::Exit(2), Some(line)) = (&checked.outcome, checked.stopping.first()) {
-        let line = line.to_string();
-        Record::update(path, |rec| {
+    let stopped = match (&checked.outcome, checked.stopping.first()) {
+        (Outcome::Exit(2), Some(line)) => Some(line.to_string()),
+        _ => None,
+    };
+    let stops = stopped.is_some();
+    Record::update(path, |rec| {
+        rec.named = named;
+        if let Some(line) = stopped {
             rec.stopped = Some(Stopped {
                 line,
                 step: None,
             });
-        })?;
+        }
+    })?;
+    if stops {
         return Ok(Err(Outcome::Exit(2)));
     }
     // 4. The failures kept owed, then each reported miss, handed on once by their kinds under one
@@ -320,7 +342,7 @@ fn checked_surface(
     if cfg.start.file.is_some() {
         let files = filing::Files::of(judged);
         let read = matches!(checked.outcome, Outcome::Ok);
-        let seen = filing::misses(&files, &checked.reported, read)?;
+        let seen = filing::of_check(&files, &checked.reported, &checked.drifts, read)?;
         let hand = filing::Hand {
             start: &cfg.start,
             root:  &cfg.workspace.path,
