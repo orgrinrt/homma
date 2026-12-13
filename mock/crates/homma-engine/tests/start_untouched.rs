@@ -138,6 +138,33 @@ fn without_keys(root: &Path) {
     run_git(root, &["commit", "-qam", "a surface with no key"]);
 }
 
+/// The bytes of every file of the clone at `root` and of its git directory, by path, except the
+/// start's own directory under the git directory and the index, which the tree's `index` field holds
+/// entry by entry.
+fn held(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fn walk(base: &Path, dir: &Path, found: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            let rel = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            if rel == ".git/homma" || rel == ".git/index" || rel.ends_with(".lock") {
+                continue;
+            }
+            if path.is_dir() && !path.is_symlink() {
+                walk(base, &path, found);
+            } else {
+                found.insert(rel, std::fs::read(&path).unwrap_or_default());
+            }
+        }
+    }
+    let mut found = std::collections::BTreeMap::new();
+    walk(root, root, &mut found);
+    found
+}
+
 /// The records of a start lie under the common git directory.
 fn records_lie_under_the_git_directory(root: &Path) {
     for file in ["homma/start.toml", "homma/seat.toml"] {
@@ -147,12 +174,19 @@ fn records_lie_under_the_git_directory(root: &Path) {
 
 // The surface of the fixture reaches the clone, and an ignore file names every path a start writes
 // there. Mutation: a start that writes a path no ignore file names shows it in the status and fails
-// the equality; one that writes nothing into the clone fails the assertion that it was reached.
+// the equality; one that writes nothing into the clone fails the assertion that it was reached; one
+// that rewrites a file the clone already had, an ignored one or one of the git directory, fails the
+// assertion over every existing file.
 #[test]
 fn a_start_leaves_the_tree_as_it_found_it() {
     let d = keyed();
     let host = host();
     let before = tree(d.path());
+    let files = held(d.path());
+    assert!(
+        files.contains_key(".git/HEAD"),
+        "the files held include the git directory's"
+    );
     let out = started(d.path(), host.path());
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     let waited = wait(d.path());
@@ -163,6 +197,14 @@ fn a_start_leaves_the_tree_as_it_found_it() {
     );
     assert_eq!(tree(d.path()), before);
     assert!(!before.own);
+    let after = held(d.path());
+    for (path, bytes) in &files {
+        assert_eq!(
+            after.get(path),
+            Some(bytes),
+            "{path} is as the start found it"
+        );
+    }
     records_lie_under_the_git_directory(d.path());
 }
 
