@@ -73,7 +73,19 @@ impl Place {
         let record = match beside {
             Some(beside) => {
                 let at = beside.join("homma");
-                let records = Root::new(&at, denied.clone().permitting(&at))?;
+                // The record's root is permitted by the directory it lies beside, as the place's
+                // own is, since that directory may be the denied one itself. Permitting it reaches
+                // only `homma/` under it, and only where `homma` is that directory and no link
+                // leading elsewhere in it.
+                let want = beside.resolved()?.join("homma");
+                let got = at.resolved()?;
+                if got != want {
+                    return Err(anyhow!(
+                        "the record's directory {at} resolves to {got}, and it must be {want}, the \
+                         directory `homma` of {beside} itself"
+                    ));
+                }
+                let records = Root::new(&at, denied.clone().permitting(beside))?;
                 let record = records.contain(&at.join(RECORD))?;
                 Some((records, record))
             },
