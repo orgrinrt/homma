@@ -46,7 +46,12 @@ fn compaction_start_runs_the_rows_naming_it_and_no_other_and_a_failing_stop_hold
     assert_eq!(ran(root), ["bound"]);
     assert_eq!(held(root).status.code(), Some(0), "{}", said(&held(root)));
     // The compaction: the binding is kept, the source is added, and only the row naming it runs.
+    // Part 3 runs there too, which writes again the file of the clone's surface taken out first.
+    let written = root.join(".claude/settings.local.json");
+    assert!(written.is_file(), "the first start wrote the surface");
+    std::fs::remove_file(&written).unwrap();
     started(root, "compact", 1);
+    assert!(written.is_file(), "part 3 ran at the compaction");
     assert_eq!(ran(root), ["bound"], "no other row ran at the compaction");
     assert_eq!(sources(root), ["startup", "compact"]);
     assert_eq!(outcome(root, "a").unwrap().0, "failed");
