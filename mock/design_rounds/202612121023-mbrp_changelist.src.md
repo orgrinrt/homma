@@ -5,7 +5,8 @@ seat with one repair a refusal names and lets through, the tree a start's verb j
 check of a seat declared as a step row, a cache of passes, a drift as a kind of failure, a failure
 handed on once until it passes, each variable of the host in one key, and a rehearsal run inside a
 session, and orders the source in thirteen parts, each landing green alone and needing only the
-parts before it. This changelist lists the thirteen in that order with the tests each owes. A part
+parts before it, and a fourteenth, the source brought to the design, line by line. This changelist
+lists the fourteen in that order with the tests each owes. A part
 says under its heading whether it is built; a part not yet built says what it will change and the
 tests it owes, and is written out whole when it is built. Each change that has behaviour has a test
 committed failing first, or shown failing with the mutation its comment names, and the code after it.
@@ -53,6 +54,12 @@ silent on it.
   to no session, says that failures are owed in the record's line for that run.
 - Part 9: a start that keeps the binding replaces the session's id and the list of part 3, and
   clears nothing else.
+- Part 14: `wait` exits 2 where the one function holds the calls in a state its exits do not name,
+  a clone bound again from another tree among them, and prints the line of `held`; `show` prints the
+  answer of the one function last, as a comment line, the line of `held` where the calls are held
+  and `the calls pass` where they pass. The third area's line of a step says its outcome, then
+  `began` and the time or `not begun`, its seconds, and `its check` and its seconds or `no check
+  run`; a step that is pending, runs or waits on a prompt is said in a line that names no fault.
 
 ## Flat topics on other references
 
@@ -733,3 +740,66 @@ Built. Files: `mock/crates/homma-engine/tests/start_untouched.rs`
 - Every part is built, and nothing is listed as not built that is built; what stays open is named
   under its part: the rehearsal killed in a check (part 11) and the handing of a planted fault not
   named through a rehearsal (part 12).
+
+## Part 14: the source brought to the design
+
+Built in part: five of its nine lines, each below with the sentence it builds and its test. The
+lines of the planted drift taken from the rows the check can name, the name of the project variable
+where the hook commands are written, a missing agents directory or class rows that do not read, and
+the tests that pass with their sentence broken, are not built yet: each is owed as the doc changelist
+words it, with its test, by the next part of this work.
+
+Files: `mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/src/cmd/start/show.rs`,
+`mock/crates/homma-engine/src/cmd/start.rs`, `mock/crates/homma-engine/src/cmd/start/rehearse.rs`,
+`mock/crates/homma-engine/tests/start_one_answer.rs`, `mock/crates/homma-engine/tests/start_list_replaced.rs`,
+`mock/crates/homma-engine/tests/start_rehearsal_record.rs`, `mock/crates/homma-engine/tests/start_rehearsal_killed.rs`,
+`mock/crates/homma-engine/tests/start_rehearsal.rs`, `mock/crates/homma-engine/tests/start_planting.rs`
+
+- `wait`'s verdict and `show` through the one function: the sentence of `### Holding the session's
+  calls` that `held`, `wait`, `show` and `homma start rehearse` read it through one function. `wait`
+  waits as before, and then asks `held::answer`: no line is exit 0; a held answer takes the exit the
+  record's state names, 1 for a step failed or not run, 3 for steps that wait on a prompt and 2 for
+  every other, a clone bound again from another tree among them, and its line is printed unless it is
+  the line of the step failed that the lines above already said. Where the process of the steps ended
+  before them the line is the one function's too, and a tree git cannot say gives `held::unjudged`'s
+  line and exit 2, as `held` does. `show` prints, last, `#` and the line of `held` where the calls
+  are held, and `# the calls pass` where they pass. Test, in `start_one_answer.rs`,
+  `one_answer_after_a_bind_from_another_tree_held_wait_and_show_agree`.
+- The record's list of part 3 replaced at every start, a refused one among them: the sentence of
+  `### Running, and the record` that every start replaces the list with what its own part 3 named. A
+  refusal at the config, the payload or the bind empties the list as it writes its place, since such
+  a start ran no part 3; a start that binds has begun the record afresh before its bind, which empties
+  it too. A start that keeps the binding is never refused at the bind, which only a start that binds
+  makes, so the bind's case is a start that binds. Test, in `start_list_replaced.rs`,
+  `list_replaced_by_a_start_refused_at_the_config_the_payload_or_the_bind`.
+- The check of a step not run left alone: the sixth area of `### A rehearsal`. The check rows run
+  again are those of the steps the record holds passed, failed, stopped or reported; a step not run,
+  as one pending, running or waiting on a prompt, has its check left alone and is named by the third
+  area alone. Test, in `start_rehearsal_record.rs`,
+  `not_run_left_alone_a_rehearsal_runs_no_check_of_a_step_not_run`.
+- The times and seconds of each step in the third area: the third area of `### A rehearsal`. Each
+  step of the record has one line with its outcome, the time it began, its seconds and its check's
+  seconds. A step failed, reported or not run is a fault. A step that exited 2 and stopped the start
+  is named `failed`: by `### Running, and the record` any exit but 0 fails a step, and the exit 2
+  stops the start besides, so it is a step failed by the design's own outcomes. A step cached is
+  said with `was cached` in a line that names no fault, as every other step is. The tests of a
+  rehearsal that asserted it printed nothing over a passed start now assert that it prints only the
+  third area's lines of the steps that passed: in `start_rehearsal.rs`,
+  `a_rehearsal_over_a_start_that_passed_in_this_session_names_nothing_and_exits_0` and
+  `a_rehearsal_names_a_drift_the_start_did_not_list_and_not_one_it_did`, and in `start_planting.rs`,
+  `planted_faults_leave_the_rows_the_history_and_the_real_environment_as_they_were`; the check row
+  that passes in
+  `a_rehearsal_names_a_check_row_failing_from_its_process_and_that_the_start_recorded_it_current` is
+  asserted to have no line of its check, where its step's own line is now said. Tests, in
+  `start_rehearsal_record.rs`, `third_area_says_each_step_its_outcome_time_begun_seconds_and_checks_seconds`
+  and `third_area_names_a_step_that_stopped_the_start_failed`.
+- A rehearsal killed in a check, whose group the next holder of the clone's run lock ends: the sixth
+  area of `### A rehearsal` and the section on a run whose process ended. No source changes: the
+  rehearsal writes the check's group into the lock's file and ends a group the file names as it
+  takes the lock, as part 11 built. The test starts a rehearsal as its own child over a check row
+  whose check runs on, reads the group from the lock's file, kills the rehearsal, and runs a second
+  rehearsal, which ends the group; the test is the reaper of the processes the killed one leaves, and
+  signals only its own child and the group the file names. Test, in `start_rehearsal_killed.rs`,
+  `killed_in_a_check_a_rehearsal_leaves_a_group_the_next_holder_ends`.
+- Functions of parts 1 to 13 that changed shape: none. `held::answer` is read by `wait` and `show`
+  as part 11 built it; `refuse` of `start.rs` empties the list as it writes the place.
