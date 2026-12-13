@@ -14,7 +14,7 @@ mod support;
 use std::path::Path;
 
 use support::seats::{run_git, text};
-use support::start::{TABLE, run, said, without_a_role};
+use support::start::{TABLE, record_path, run, said, without_a_role};
 use support::steps::{step, wait, with_steps};
 use support::surface::edit;
 
@@ -118,7 +118,20 @@ fn planted_faults_leave_the_rows_the_history_and_the_real_environment_as_they_we
     // Mutation: a fault planted by writing the settings or the process's environment, which a
     // plain rehearsal after the planted one then names.
     let d = started(None);
+    // The record, its list of part 3 among it, and every commit as they stood before the plant.
+    let record = std::fs::read(record_path(d.path())).unwrap();
+    let commits = run_git(d.path(), &["rev-list", "--all"]);
     assert_eq!(plant(d.path()).status.code(), Some(0));
+    assert_eq!(
+        std::fs::read(record_path(d.path())).unwrap(),
+        record,
+        "a plant leaves the record and its list as they were"
+    );
+    assert_eq!(
+        run_git(d.path(), &["rev-list", "--all"]),
+        commits,
+        "a plant leaves the commits as they were"
+    );
     let plain = run(d.path(), &["rehearse"], "", &[
         ("FIXTURE_SESSION", "s-1"),
         ("FIXTURE_REGION", "north"),
