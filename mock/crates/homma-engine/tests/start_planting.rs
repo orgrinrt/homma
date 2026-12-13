@@ -14,7 +14,7 @@ mod support;
 use std::path::Path;
 
 use support::seats::{run_git, text};
-use support::start::{TABLE, run, said};
+use support::start::{TABLE, run, said, without_a_role};
 use support::steps::{step, wait, with_steps};
 use support::surface::edit;
 
@@ -78,6 +78,37 @@ fn planted_over_rows_with_no_report_row_says_so_once_and_plants_nothing_for_it()
     assert!(
         !shown.contains("planted and named: `report:"),
         "{}",
+        said(&out)
+    );
+}
+
+#[test]
+fn planted_over_variable_rows_the_check_cannot_name_at_a_place_says_the_drift_once() {
+    // Mutation: a drift planted over a row the check names at no place, which the check then does
+    // not name and the rehearsal exits 1 for; or the rule said at every row, or not said.
+    let d = with_steps(&format!("{TABLE}{KEYS}"), &[step("a", &["true"], "")], &[]);
+    without_a_role(d.path());
+    let payload = "{\"source\":\"startup\",\"session_id\":\"s-1\"}";
+    let out = run(d.path(), &[], payload, &[("FIXTURE_REGION", "north")]);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let waited = wait(d.path());
+    assert_eq!(waited.status.code(), Some(0), "{}", said(&waited));
+    let out = plant(d.path());
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let shown = text(&out);
+    let said_once = shown
+        .lines()
+        .filter(|l| l.contains("no row takes the rule `drift`"))
+        .count();
+    assert_eq!(said_once, 1, "{}", said(&out));
+    assert!(
+        !shown.contains("planted and named: `drift:"),
+        "{}",
+        said(&out)
+    );
+    assert!(
+        !shown.contains("was not named by the surface check"),
+        "no fault is named of it: {}",
         said(&out)
     );
 }

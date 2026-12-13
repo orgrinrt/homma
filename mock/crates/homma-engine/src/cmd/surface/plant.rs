@@ -7,17 +7,20 @@
 //! of the first row the rule takes, and the environment that differs from the real one in that
 //! variable alone. Nothing is written anywhere.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::Result;
 use homma_api::surface_keys::{ByHand, Form, Miss};
 use homma_core::Config;
-use homma_org::surface_keys::{KeyRow, SurfaceValue};
+use homma_org::surface_keys::{KeyRow, Put, SurfaceValue};
 
 use super::drift::id_of;
 use super::env::Env;
+use super::write::Given;
 use super::{Printer, rows};
 use crate::cli::LineFormat;
+use crate::cmd::seat;
 
 /// What a planted fault is, by the rule of the row it is planted over.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -62,6 +65,26 @@ impl Planted {
     }
 }
 
+/// The ids of the rows whose drift the check can name at a place: those the bound seat sets to a
+/// text at the user's place, which is where the check compares a variable with its row. A tree
+/// with no binding, or whose binding does not read, names none.
+fn drifts_nameable(cfg: &Config, manifest: &Path) -> Result<BTreeSet<String>> {
+    let Some(record) = seat::bound_record(&cfg.workspace.path)? else {
+        return Ok(BTreeSet::new());
+    };
+    let mut sink = Printer::new(LineFormat::Text);
+    let Some(given) = Given::read(cfg, manifest, record, &mut sink)? else {
+        return Ok(BTreeSet::new());
+    };
+    Ok(given
+        .laid
+        .at(given.laid.user())
+        .iter()
+        .filter(|l| matches!(l.put(), Put::Set(SurfaceValue::Text(_))))
+        .map(|l| l.row().as_str().to_string())
+        .collect())
+}
+
 /// The faults the live rows allow, one for each rule that a row takes, and the rules no row takes.
 /// Rows that do not read give none and say so by `None`.
 pub(crate) fn planted(cfg: &Config, manifest: &Path) -> Result<Option<(Vec<Planted>, Vec<Rule>)>> {
@@ -74,16 +97,25 @@ pub(crate) fn planted(cfg: &Config, manifest: &Path) -> Result<Option<(Vec<Plant
             && r.by_hand().contains(&ByHand::EnvDialog)
             && !r.key().as_slice().is_empty()
     };
+    let nameable = drifts_nameable(cfg, manifest)?;
     let mut made = Vec::new();
     let mut lacking = Vec::new();
     for rule in Rule::ALL {
-        let row = rows.keys().values().filter(by_hand).find(|r| {
-            match rule {
-                Rule::Drift => matches!(r.value(), Some(SurfaceValue::Text(_))),
-                Rule::Stop => matches!(r.miss(), Some(Miss::Stop(_))),
-                Rule::Report => r.miss() == Some(Miss::Report),
-            }
-        });
+        let row = rows
+            .keys()
+            .iter()
+            .filter(|(_, r)| by_hand(r))
+            .find(|(id, r)| {
+                match rule {
+                    Rule::Drift => {
+                        nameable.contains(id.as_str())
+                            && matches!(r.value(), Some(SurfaceValue::Text(_)))
+                    },
+                    Rule::Stop => matches!(r.miss(), Some(Miss::Stop(_))),
+                    Rule::Report => r.miss() == Some(Miss::Report),
+                }
+            })
+            .map(|(_, r)| r);
         let Some(row) = row else {
             lacking.push(rule);
             continue;
