@@ -22,6 +22,27 @@ fn install(ws: &Path, rows: &str) -> crate::cmd::declared::Declared {
     .unwrap()
 }
 
+// Mutation: the nudges' wrapper command written with the host's own variable name wherever the key
+// names another, which fails the command's assertion.
+#[test]
+fn the_nudges_wrapper_command_names_the_variable_the_key_names() {
+    let ws = tempfile::tempdir().unwrap();
+    let table: AgentTable = toml::from_str(GREP).unwrap();
+    let d = install_declared(
+        &test_root(ws.path()),
+        "GLADE_PROJECT",
+        &table,
+        &[],
+        &homma_core::scope::Scope::everything(),
+    )
+    .unwrap();
+    assert_eq!(d.entries.len(), 1, "{:?}", d.entries);
+    assert_eq!(
+        d.entries[0].command,
+        "\"${GLADE_PROJECT}\"/.claude/hooks/_nudges--PreToolUse.sh"
+    );
+}
+
 #[test]
 fn one_wrapper_per_event_the_rows_name_with_their_tools_joined() {
     let ws = tempfile::tempdir().unwrap();
