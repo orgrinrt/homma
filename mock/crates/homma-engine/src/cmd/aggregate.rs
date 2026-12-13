@@ -115,6 +115,7 @@ pub(crate) struct Aggregated {
 /// `settings_entries` accumulates the per-hook registrations of the run.
 pub(crate) fn aggregate_repo(
     root: &Root,
+    variable: &str,
     repo_name: &str,
     repo_abs_path: &Path,
     settings_entries: &mut Vec<HookEntry>,
@@ -162,6 +163,7 @@ pub(crate) fn aggregate_repo(
     let mut written = Vec::new();
     out.hooks = aggregate_hooks(
         root,
+        variable,
         &claude_dir,
         &ws_hooks,
         repo_name,
@@ -239,6 +241,7 @@ fn clean_stale(
 /// nowhere.
 fn aggregate_hooks(
     root: &Root,
+    variable: &str,
     repo_claude_dir: &Path,
     dst_dir: &ContainedPath,
     repo_name: &str,
@@ -362,7 +365,7 @@ fn aggregate_hooks(
         // replaces named the workspace that
         // generated the file, so every other clone either could not find the
         // command at all or, on the same machine, ran somebody else's copy.
-        let command = wrapper_command(&target_name);
+        let command = wrapper_command(variable, &target_name);
         for r in registrations {
             let command = if r.args.is_empty() {
                 command.clone()

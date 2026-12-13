@@ -66,7 +66,7 @@ pub(crate) fn plant_repo(ws: &Path, hooks: &[(&str, &str)], settings: &str) -> P
 pub(crate) fn regen(ws: &Path, repo: &Path) -> (Aggregated, serde_json::Value) {
     let root = test_root(ws);
     let mut entries = Vec::new();
-    let a = aggregate_repo(&root, "acre", repo, &mut entries).unwrap();
+    let a = aggregate_repo(&root, "CLAUDE_PROJECT_DIR", "acre", repo, &mut entries).unwrap();
     let mut hooks = serde_json::Map::new();
     for e in &entries {
         let hook = serde_json::json!({ "type": "command", "command": e.command });
@@ -321,7 +321,8 @@ fn the_mark_is_what_makes_a_file_hommas() {
     assert!(!carries_the_mark(&dir.path().join("absent")));
 
     let ws = tempfile::tempdir().unwrap();
-    crate::cmd::gates::install_workspace_gate(&test_root(ws.path()), &[]).unwrap();
+    crate::cmd::gates::install_workspace_gate(&test_root(ws.path()), "CLAUDE_PROJECT_DIR", &[])
+        .unwrap();
     assert!(
         carries_the_mark(
             &ws.path()
@@ -387,12 +388,15 @@ fn a_file_under_the_gates_name_that_homma_did_not_write_is_refused_and_left() {
     let mine = "#!/bin/sh\n# somebody's own\n";
     fs::write(&gate, mine).unwrap();
 
-    let err = crate::cmd::gates::install_workspace_gate(&test_root(ws.path()), &[]).unwrap_err();
+    let err =
+        crate::cmd::gates::install_workspace_gate(&test_root(ws.path()), "CLAUDE_PROJECT_DIR", &[])
+            .unwrap_err();
     assert!(err.to_string().contains("not written by homma"), "{err}");
     assert_eq!(fs::read_to_string(&gate).unwrap(), mine);
 
     // The control: with the file gone the gate is written.
     fs::remove_file(&gate).unwrap();
-    crate::cmd::gates::install_workspace_gate(&test_root(ws.path()), &[]).unwrap();
+    crate::cmd::gates::install_workspace_gate(&test_root(ws.path()), "CLAUDE_PROJECT_DIR", &[])
+        .unwrap();
     assert!(carries_the_mark(&gate));
 }

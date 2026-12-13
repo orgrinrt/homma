@@ -48,6 +48,7 @@ pub(crate) struct Declared {
 /// that is neither in `repos` nor outside the scope is a problem.
 pub(crate) fn install_declared(
     root: &Root,
+    variable: &str,
     table: &AgentTable,
     repos: &[(String, String)],
     scope: &homma_core::scope::Scope,
@@ -132,12 +133,19 @@ pub(crate) fn install_declared(
         out.entries.push(HookEntry {
             event:   event.to_string(),
             matcher: row.matcher().to_string(),
-            command: aggregate::wrapper_command(&name),
+            command: aggregate::wrapper_command(variable, &name),
         });
         written.insert(name);
     }
 
-    crate::cmd::nudge::install_wrappers(root, &hooks_dir, &table.nudges, &mut out, &mut written)?;
+    crate::cmd::nudge::install_wrappers(
+        root,
+        variable,
+        &hooks_dir,
+        &table.nudges,
+        &mut out,
+        &mut written,
+    )?;
 
     // A declared wrapper no row wrote this time is one whose row is gone, and
     // is removed if it is homma's. One that is not keeps its place.

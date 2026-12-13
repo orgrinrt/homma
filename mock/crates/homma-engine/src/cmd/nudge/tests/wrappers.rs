@@ -14,6 +14,7 @@ fn install(ws: &Path, rows: &str) -> crate::cmd::declared::Declared {
     let table: AgentTable = toml::from_str(rows).unwrap();
     install_declared(
         &test_root(ws),
+        "CLAUDE_PROJECT_DIR",
         &table,
         &[],
         &homma_core::scope::Scope::everything(),
