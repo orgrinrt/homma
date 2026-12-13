@@ -104,6 +104,28 @@ pub struct ClassRow {
     pub file:          String,
 }
 
+/// What a failure of a step does: the two words a row's `miss` holds, `stop` where it is absent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StepMiss {
+    /// The failure holds the session's calls.
+    #[default]
+    Stop,
+    /// The failure is reported and lets the session's calls pass.
+    Report,
+}
+
+impl StepMiss {
+    /// The miss a row's word names, none for any other word.
+    pub fn read(word: &str) -> Option<Self> {
+        match word {
+            "stop" => Some(Self::Stop),
+            "report" => Some(Self::Report),
+            _ => None,
+        }
+    }
+}
+
 /// A `start_step` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StepRow {
@@ -131,6 +153,8 @@ pub struct StepRow {
     pub limit:        Option<i64>,
     /// Every seat runs it: the check refuses a seat whose plan lacks it.
     pub every_seat:   bool,
+    /// What a failure of it does.
+    pub miss:         StepMiss,
     /// What it does.
     pub description:  String,
     /// The file the row was read from.

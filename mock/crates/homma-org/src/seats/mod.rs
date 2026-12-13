@@ -64,6 +64,7 @@ pub use rows::{
     RoleTarget,
     Rows,
     SeatRow,
+    StepMiss,
     StepRow,
     ToolRow,
 };

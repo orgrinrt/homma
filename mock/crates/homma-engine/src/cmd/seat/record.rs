@@ -166,6 +166,9 @@ pub(crate) struct RecordedStep {
     /// for a record written before the field.
     #[serde(default)]
     pub(crate) limit:           Option<u64>,
+    /// What a failure of it does, `stop` for a record written before the field.
+    #[serde(default)]
+    pub(crate) miss:            homma_org::seats::StepMiss,
     /// It lies in the second part of the plan.
     pub(crate) waits_on_prompt: bool,
     given_by:                   Vec<String>,

@@ -45,6 +45,8 @@ impl Said {
     pub const A_ROLE_NO_ROW_ANSWERS: Self = Self("a role no row answers");
     /// A seat no row answers, in its place.
     pub const A_SEAT_NO_ROW_ANSWERS: Self = Self("a seat no row answers");
+    /// A start step no row answers, in its place.
+    pub const A_START_STEP_NO_ROW_ANSWERS: Self = Self("a start step no row answers");
     /// A surface key no row answers, in its place.
     pub const A_SURFACE_KEY_NO_ROW_ANSWERS: Self = Self("a surface key no row answers");
     /// Ahead of the role a bind took.
@@ -162,6 +164,8 @@ impl Said {
     pub const THE_ROLE_VARIABLE_NAMES: Self = Self("the variable `[session] role_var` names");
     /// Ahead of a seat's id.
     pub const THE_SEAT: Self = Self("the seat");
+    /// Ahead of a start step row's id.
+    pub const THE_START_STEP: Self = Self("the start step");
     /// Ahead of a surface key row's id.
     pub const THE_SURFACE_KEY: Self = Self("the surface key");
     /// The variable's role is taken over the key's.

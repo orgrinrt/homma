@@ -72,6 +72,7 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
                     println!("{line}");
                 }
             },
+            Step::Reported => println!("{}", super::reported::line(step)),
             Step::NotRun => {
                 for line in &step.kept {
                     println!("{line}");

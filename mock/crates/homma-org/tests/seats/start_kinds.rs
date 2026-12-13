@@ -33,6 +33,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
         ("start_step", "within", "repository", false),
         ("start_step", "limit", "integer", false),
         ("start_step", "every_seat", "boolean", false),
+        ("start_step", "miss", "string", false),
         ("start_step", "description", "string", true),
         ("repository", "remote", "string", true),
         ("repository", "directory", "string", false),
@@ -52,7 +53,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     // The control: the declaration names no field the design does not give a step.
     let kinds = seats::kinds().unwrap();
     let step = kinds.get("start_step").unwrap();
-    assert_eq!(step.fields.len(), 10, "{:?}", step.fields);
+    assert_eq!(step.fields.len(), 11, "{:?}", step.fields);
     assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
 }
 
@@ -219,6 +220,39 @@ fn a_step_s_limit_is_read_as_the_seconds_each_of_its_programs_may_run() {
     let rows = loaded(text).unwrap();
     assert_eq!(rows.steps()["slow"].limit, Some(3600));
     assert_eq!(rows.steps()["quick"].limit, None);
+}
+
+#[test]
+fn step_miss_is_read_as_stop_or_report_and_any_other_word_is_refused_naming_the_step() {
+    // Mutation: a `miss` read as none leaves `report` read as `stop`; a word other than the two
+    // read as `stop` loads where it must be refused.
+    use homma_org::seats::StepMiss;
+    let row = |fields: &str| {
+        format!("[[start_step]]\nid = \"s\"\ndescription = \"d\"\nrun = [\"true\"]\n{fields}\n")
+    };
+    assert_eq!(loaded(&row("")).unwrap().steps()["s"].miss, StepMiss::Stop);
+    assert_eq!(
+        loaded(&row("miss = \"stop\"")).unwrap().steps()["s"].miss,
+        StepMiss::Stop
+    );
+    assert_eq!(
+        loaded(&row("miss = \"report\"")).unwrap().steps()["s"].miss,
+        StepMiss::Report
+    );
+    for bad in ["\"warn\"", "\"Report\""] {
+        let refused = loaded(&row(&format!("miss = {bad}"))).unwrap_err();
+        assert_eq!(refused.len(), 1, "{bad}: {refused:?}");
+        assert!(
+            refused[0].contains("`s`") && refused[0].contains("`miss`"),
+            "{bad}: {refused:?}"
+        );
+    }
+    // A word of another type is the registry's refusal of the field, which names the field.
+    for bad in ["1", "[\"stop\"]"] {
+        let refused = loaded(&row(&format!("miss = {bad}"))).unwrap_err();
+        assert_eq!(refused.len(), 1, "{bad}: {refused:?}");
+        assert!(refused[0].contains("`miss`"), "{bad}: {refused:?}");
+    }
 }
 
 #[test]

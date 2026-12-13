@@ -287,11 +287,64 @@ Built. Files: `mock/crates/homma-api/src/config/start.rs`, `mock/crates/homma-ap
 
 ## Part 6: `miss` and the record's marks
 
-Not built.
+Built. Files: `mock/crates/homma-org/data/kinds.toml`, `mock/crates/homma-org/src/seats/load.rs`,
+`mock/crates/homma-org/src/seats/rows.rs`, `mock/crates/homma-org/src/seats/steps.rs`,
+`mock/crates/homma-org/src/seats/named.rs`, `mock/crates/homma-org/src/seats/mod.rs`,
+`mock/crates/homma-org/src/surface_keys/shown/said_seat.rs`, `mock/crates/homma-org/tests/seats/start_kinds.rs`,
+`mock/crates/homma-engine/src/cmd/seat/record.rs`, `mock/crates/homma-engine/src/cmd/start.rs`,
+`mock/crates/homma-engine/src/cmd/start/record.rs`, `mock/crates/homma-engine/src/cmd/start/reported.rs`,
+`mock/crates/homma-engine/src/cmd/start/run.rs`, `mock/crates/homma-engine/src/cmd/start/wait.rs`,
+`mock/crates/homma-engine/src/cmd/start/prompt.rs`, `mock/crates/homma-engine/src/cmd/surface/changes.rs`,
+`mock/crates/homma-engine/src/cmd/surface/changes/rows.rs`, `mock/crates/homma-engine/tests/start_step_miss.rs`,
+`mock/crates/homma-engine/tests/start_reported_line.rs`, `mock/crates/homma-engine/tests/surface_changes_step_miss.rs`
 
-- The field, the reported mark, the worst outcome, `wait`'s line, exit 2 of a `report` run, the printed
-  mark and the prompt verb's later prompts; `changes` listing a changed, added or removed `miss`.
-- Tests: `miss`; a reported line said; `changes` lists `miss`.
+- `miss` of a `start_step` is a text field of homma's layer of kinds, read as `homma_org::seats::StepMiss`:
+  `stop` where absent or written, `report` where written; any other word is refused at the load,
+  naming the step and the field, and a value of another type is the registry's refusal of the field.
+  The plan carries the word beside each step, and the binding record reads it as `stop` where a
+  record written before the field lacks it.
+- A step that fails and whose row says `report` is recorded with the outcome `reported`. The outcome
+  counts as passed everywhere a pass is read: the record's worst outcome, `held`, and the `after` of
+  every step that names it, so the steps after it run. An exit 2 of a run stops the start whatever the
+  row says, since the steps' process maps only a failure; a check's exit 2 is a check that does not
+  pass, so a check row of `report` whose check exits 2 is recorded reported.
+- The record holds per step whether its reported line was printed (`printed`, written only where
+  true). `reported::line` is the one line of a reported step, naming it, saying that its row says
+  `report` and the calls are not held, and ending on the last line the failed program wrote; `wait`
+  prints it for each reported step and exits 0 where nothing else failed, and marks nothing.
+- `reported::take` returns the lines of the steps that are reported and not printed, in the record's
+  order, and marks each printed in the same write under the record's lock. It reads the record first
+  and writes only where a line is owed. `homma start prompt` takes them after the prompt, where the
+  prompt exits 0, so the first prompt it exits 0 on finds each line and every later one finds none; a
+  start that keeps the binding takes them after its steps are handed on, where it exits 0, a
+  compaction's among them. This is the sentence the locked text does not say, built as the part's line
+  above gives it: a prompt the verb refuses prints and marks none, and a start that binds begins the
+  record afresh and so owes none.
+- `homma surface changes` lists, by `homma_org::seats::named::Named::Step`, each `start_step` whose
+  `miss` differs between the two commits as the step's id, the old word and the new (`miss stop to
+  miss report`), a step added with `report` as its id, `added` and `miss report`, and a step of `stop`,
+  written or by absence, taken out as its id, `taken out` and `miss stop`. A step added with `stop`
+  and a step of `report` taken out are not listed, and a word the same by absence and by `stop` is no
+  difference. The lines join the list `--check` holds a commit message to.
+- Tests: in `start_step_miss.rs`, `step_miss_report_records_a_failed_step_reported_and_the_steps_after_it_run`,
+  `step_miss_stop_and_a_step_with_no_miss_hold_the_calls_where_they_fail`,
+  `step_miss_report_run_that_exits_2_stops_the_start_whatever_the_row_says` and
+  `step_miss_report_check_row_whose_check_exits_2_is_reported_and_does_not_stop`, and in
+  `start_kinds.rs`, `step_miss_is_read_as_stop_or_report_and_any_other_word_is_refused_naming_the_step`;
+  in `start_reported_line.rs`, `reported_line_said_by_the_next_prompt_once_and_by_none_after`,
+  `reported_line_said_a_refused_prompt_prints_and_marks_none` and
+  `reported_line_said_a_start_that_keeps_the_binding_prints_the_ones_no_prompt_printed`; in
+  `surface_changes_step_miss.rs`, `changes_lists_a_step_miss_that_differs_by_its_id_with_the_old_and_the_new_word`,
+  `changes_lists_a_step_added_with_report_and_not_one_added_with_stop`,
+  `changes_lists_a_step_of_stop_removed_and_not_one_of_report` and
+  `changes_check_refuses_a_message_without_the_list_of_a_step_miss_and_passes_one_with_it`.
+- Tests changed with it: `the_layer_declares_the_start_kinds_with_the_fields_the_design_gives`, which
+  holds `miss` among eleven fields of a step.
+- Not built here: the handing on of a reported step's failure, which part 8 owns. A reported
+  step is recorded and said, and nothing of it is filed.
+- Seam for the later parts: `Outcome::Reported`, `Step::printed` and `reported::take` carry the marks;
+  part 7 adds `cached` beside `current` on `Step`, and part 8 reads `Outcome::Reported` where it
+  hands a step's failure on.
 
 ## Part 7: `inputs`, the form of a composed step and the record of checks passed
 

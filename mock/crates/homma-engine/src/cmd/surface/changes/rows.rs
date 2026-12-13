@@ -11,8 +11,46 @@
 use std::collections::BTreeSet;
 
 use homma_api::surface_keys::{KeyPlace, Miss};
-use homma_org::seats::Rows;
+use homma_org::seats::named::{self, Named};
+use homma_org::seats::{Rows, StepMiss};
 use homma_org::surface_keys::{KeyLevels, KeyRow, Said, Shown, SurfaceValue, ValueRow};
+
+/// A line each of the `miss` of a `start_step` that differs between `old` and `new`, by the step's
+/// id: the old word and the new where a step is in both and the words differ, `added` with `report`
+/// where a step of `report` is new, and `taken out` with `stop` where a step of `stop`, written or by
+/// absence, is gone. A step added with `stop` and a step of `report` taken out are listed for no
+/// `miss`, since neither changes what a failure holds.
+pub(super) fn steps(old: &Rows, new: &Rows) -> Vec<Shown> {
+    let word = |m: StepMiss| {
+        match m {
+            StepMiss::Stop => Said::MISS_STOP,
+            StepMiss::Report => Said::MISS_REPORT,
+        }
+    };
+    let ids: BTreeSet<&String> = old.steps().keys().chain(new.steps().keys()).collect();
+    let mut out = Vec::new();
+    for id in ids {
+        let line = |rows: &Rows| named::id(Shown::line(), rows, Named::Step, id);
+        match (old.steps().get(id), new.steps().get(id)) {
+            (Some(w), Some(n)) if w.miss != n.miss => {
+                out.push(
+                    line(new)
+                        .said(word(w.miss))
+                        .said(Said::TO)
+                        .said(word(n.miss)),
+                );
+            },
+            (None, Some(n)) if n.miss == StepMiss::Report => {
+                out.push(line(new).said(Said::ADDED).said(Said::MISS_REPORT));
+            },
+            (Some(w), None) if w.miss == StepMiss::Stop => {
+                out.push(line(old).said(Said::TAKEN_OUT).said(Said::MISS_STOP));
+            },
+            _ => {},
+        }
+    }
+    out
+}
 
 /// A line each of what changed from the rows `old` to the rows `new`: the key
 /// rows by their key, then the values classes give by their key and row.

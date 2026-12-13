@@ -22,6 +22,7 @@ use super::rows::{
     RoleTarget,
     Rows,
     SeatRow,
+    StepMiss,
     StepRow,
     ToolRow,
 };
@@ -108,6 +109,17 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     )));
                     continue;
                 }
+                let miss = match row.field("miss") {
+                    None => Some(StepMiss::Stop),
+                    Some(_) => text(&row, "miss").as_deref().and_then(StepMiss::read),
+                };
+                let Some(miss) = miss else {
+                    refused.push(Refusal::new(format!(
+                        "the start_step `{id}` in {file} has a `miss` that is neither `stop` nor \
+                         `report`"
+                    )));
+                    continue;
+                };
                 rows.steps.insert(id.clone(), StepRow {
                     id,
                     run,
@@ -119,6 +131,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     within: text(&row, "within"),
                     limit: row.field("limit").and_then(Value::<Unresolved>::as_integer),
                     every_seat: flag(&row, "every_seat"),
+                    miss,
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });

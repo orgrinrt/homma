@@ -106,6 +106,7 @@ pub fn changes(
         },
     };
     let mut listed = rows::listed(&old.rows, &new.rows);
+    listed.extend(rows::steps(&old.rows, &new.rows));
     listed.extend(seat_lines(&was, &old.lines, &now, &new.lines));
     listed.extend(role_lines(&old.rows, &new.rows));
     listed.extend(registrations(&old.hooks, &new.hooks));

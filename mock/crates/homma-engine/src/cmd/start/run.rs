@@ -29,7 +29,7 @@ use crate::cmd::{Outcome, seat};
 fn unmet(rec: &Record, id: &str, after: &[String]) -> Option<String> {
     let waits = after
         .iter()
-        .find(|dep| rec.outcome(dep) != Some(Became::Passed))?;
+        .find(|dep| !matches!(rec.outcome(dep), Some(Became::Passed | Became::Reported)))?;
     let why = match rec.outcome(waits) {
         Some(Became::Failed | Became::Stopped) => "which failed",
         Some(Became::NotRun) => "which was not run",
@@ -275,7 +275,12 @@ fn run_one(
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),
     };
-    let outcome = done.outcome;
+    // A failure of a step whose row says `report` is recorded reported; an exit 2 of a run stops the
+    // start whatever the row says, since it is no failure.
+    let outcome = match (done.outcome, step.miss) {
+        (Became::Failed, homma_org::seats::StepMiss::Report) => Became::Reported,
+        (outcome, _) => outcome,
+    };
     let stop = (outcome == Became::Stopped).then(|| {
         Stopped {
             line: done
@@ -300,6 +305,7 @@ fn run_one(
             left: false,
             current: done.current,
             check_seconds: done.check_seconds,
+            printed: false,
         },
         stop,
     )

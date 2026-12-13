@@ -50,6 +50,8 @@ pub struct PlannedStep {
     pub within:          Option<String>,
     /// The seconds each program of it may run, none for a step whose programs have no limit.
     pub limit:           Option<u64>,
+    /// What a failure of it does.
+    pub miss:            super::rows::StepMiss,
     /// It lies in the second part of the plan: it is marked, it clones in a seat whose
     /// classes give a prompt field, or it comes after one that waits.
     pub waits_on_prompt: bool,
@@ -316,6 +318,7 @@ pub(crate) fn plan(
                 within:          step.within.clone(),
                 // The check has refused a limit that is no whole number above zero.
                 limit:           step.limit.and_then(|n| u64::try_from(n).ok()),
+                miss:            step.miss,
                 waits_on_prompt: second,
                 given_by:        given[id].clone(),
             });

@@ -39,6 +39,7 @@ mod reach;
 mod record;
 #[cfg(test)]
 mod record_tests;
+mod reported;
 mod repos;
 mod role;
 mod run;
@@ -241,7 +242,7 @@ fn work(
         return Ok(stopped);
     }
     // 5. The steps of the bound seat.
-    steps(
+    let outcome = steps(
         cfg,
         manifest,
         &Owed {
@@ -252,7 +253,15 @@ fn work(
             before,
         },
         held,
-    )
+    )?;
+    // A start that keeps the binding, a compaction's among them, prints the reported lines no prompt
+    // printed, and marks them so, where it exits 0.
+    if !binds && matches!(outcome, Outcome::Ok) {
+        for line in reported::take(path)? {
+            println!("{line}");
+        }
+    }
+    Ok(outcome)
 }
 
 /// Parts 3 and 4 of homma's own part: the surface's three verbs for the bound seat, and the

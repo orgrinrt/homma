@@ -60,6 +60,8 @@ pub(crate) enum Outcome {
     Running,
     /// It exited 0.
     Passed,
+    /// It failed and its row says `report`: it counts as passed, and its failure is said.
+    Reported,
     /// It exited otherwise.
     Failed,
     /// It exited 2 and stopped the start.
@@ -75,7 +77,7 @@ impl Outcome {
     /// a prompt, which comes before a pass.
     const fn rank(self) -> u8 {
         match self {
-            Self::Passed => 0,
+            Self::Passed | Self::Reported => 0,
             Self::Waits => 1,
             Self::Pending | Self::Running => 2,
             Self::Failed | Self::NotRun => 3,
@@ -113,6 +115,9 @@ pub(crate) struct Step {
     /// check was not run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) check_seconds: Option<f64>,
+    /// A reported step's line was printed by a prompt or by a start that kept the binding.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) printed:       bool,
 }
 
 impl Step {
@@ -127,6 +132,7 @@ impl Step {
             left: false,
             current: false,
             check_seconds: None,
+            printed: false,
         }
     }
 
