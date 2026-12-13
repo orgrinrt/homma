@@ -30,6 +30,14 @@ pub(crate) fn record_in(git_dir: &Path) -> PathBuf {
     git_dir.join(RECORD)
 }
 
+/// Where the rehearsal's file lies under the git directory of its tree, beside the record.
+const REHEARSAL: &str = "homma/start-rehearsal.txt";
+
+/// Where the rehearsal's file of the tree whose git directory is `git_dir` lies.
+pub(crate) fn rehearsal_in(git_dir: &Path) -> PathBuf {
+    git_dir.join(REHEARSAL)
+}
+
 /// Who holds the lock of the record, for the refusal.
 const WRITER: &str = "a verb of `homma start`";
 
@@ -350,6 +358,11 @@ impl Judged {
     /// Where the file of the tree's hand-on lock lies.
     pub(crate) fn hand_lock(&self) -> PathBuf {
         self.tree.git_dir().join(HAND_LOCK)
+    }
+
+    /// Where the rehearsal's file lies for the tree.
+    pub(crate) fn rehearsal(&self) -> PathBuf {
+        rehearsal_in(self.tree.git_dir())
     }
 }
 

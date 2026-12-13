@@ -854,6 +854,15 @@ pub enum StartOp {
     /// pass, one line and exit 2 where they are held.
     Held {},
 
+    /// The one check of a seat a session's agent runs inside a turn: the
+    /// session's id against the record's, whether the calls are held, the
+    /// steps of the record, the surface check in this environment, the agents
+    /// directory and the check rows run again under the clone's run lock. One
+    /// line a fault, printed and written beside the record: exit 0 where it
+    /// names nothing, 1 where it names anything, 2 where the tree has no start
+    /// record.
+    Rehearse {},
+
     /// The host's prompt event, its payload on the input. Reads the prompt for
     /// the role of a session with no binding and for the fields the bound
     /// seat asks for, and accepts it where it binds the session or finds it

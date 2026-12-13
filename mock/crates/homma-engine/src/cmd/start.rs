@@ -41,6 +41,7 @@ mod reach;
 mod record;
 #[cfg(test)]
 mod record_tests;
+mod rehearse;
 mod reported;
 mod repos;
 mod role;
@@ -54,6 +55,7 @@ pub use held::held;
 pub use plan::plan;
 pub use prompt::prompt;
 use record::{Outcome as Became, Record, Refused, Step, Stopped};
+pub use rehearse::rehearse;
 pub use run::run;
 pub use show::show;
 pub use wait::wait;

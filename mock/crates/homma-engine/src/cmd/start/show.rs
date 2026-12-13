@@ -41,6 +41,15 @@ pub fn show(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
                     record::step_file(&path, &step.id).display()
                 );
             }
+            // The rehearsal's file of the latest run, where one was made, after the files of the steps.
+            if let Some(git_dir) = path.parent().and_then(Path::parent) {
+                if let Ok(lines) = std::fs::read_to_string(record::rehearsal_in(git_dir)) {
+                    println!("# the rehearsal of the latest run:");
+                    for line in lines.lines() {
+                        println!("# {line}");
+                    }
+                }
+            }
             Ok(Outcome::Ok)
         },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {

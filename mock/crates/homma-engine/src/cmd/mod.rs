@@ -690,6 +690,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 Some(StartOp::Wait {}) => start::wait(&cfg, dir),
                 Some(StartOp::Show {}) => start::show(&cfg, dir),
                 Some(StartOp::Held {}) => start::held(&cfg, dir),
+                Some(StartOp::Rehearse {}) => start::rehearse(&cfg, &manifest, dir),
                 Some(StartOp::Prompt {
                     text,
                     role: prompt_role,

@@ -385,6 +385,43 @@ pub(crate) fn own_part(root: &Root) -> Said {
     )
 }
 
+/// The line of a tree git cannot say, which holds the calls with the cause and names no repair, since
+/// none names a tree. The host sets the variable, so a start mends nothing of a directory it names
+/// that is none; the line names what is waited for instead.
+pub(crate) fn unjudged(why: &anyhow::Error) -> Said {
+    if let Some(none) = why.downcast_ref::<record::NoProjectDirectory>() {
+        let end =
+            End::none("they are held until the host names a directory there is; no repair passes");
+        held_line(&none.to_string(), &end)
+    } else {
+        held_line(&super::one_line(why), &End::none("no repair passes"))
+    }
+}
+
+/// What `held`, `wait`, `show` and `rehearse` read of the record, the three locks and the binding
+/// digest of the judged `tree`: the line that holds the calls and the repair it names, or none where
+/// the start passed. Nothing of the call's input is read here.
+///
+/// # Errors
+/// The record cannot be read, or a lock file is there and cannot be locked.
+pub(crate) fn answer(cfg: &Config, tree: &Judged) -> Result<Option<Said>> {
+    let root = Root::of(tree);
+    let read = read(tree)?;
+    Ok(if read.own_part {
+        Some(own_part(&root))
+    } else {
+        match &read.loaded {
+            Loaded::Missing => line(None, &read.steps, &root),
+            Loaded::Unreadable(why) => Some(unreadable(why, &root)),
+            Loaded::Record(record) => {
+                line(Some(record), &read.steps, &root)
+                    .or_else(|| read.busy.then(|| steps_run(&root)))
+                    .or_else(|| bound_again(record, &cfg.workspace.path, &root))
+            },
+        }
+    })
+}
+
 /// `homma start held`.
 ///
 /// # Errors
@@ -397,35 +434,11 @@ pub fn held(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
         Ok(Some(tree)) => tree,
         Ok(None) => return Ok(Outcome::Ok),
         Err(why) => {
-            // The host sets the variable, so a start mends nothing of a directory it names that is
-            // none; the line names what is waited for instead.
-            if let Some(none) = why.downcast_ref::<record::NoProjectDirectory>() {
-                let end = End::none(
-                    "they are held until the host names a directory there is; no repair passes",
-                );
-                println!("{}", held_line(&none.to_string(), &end).line);
-            } else {
-                let end = End::none("no repair passes");
-                println!("{}", held_line(&super::one_line(&why), &end).line);
-            }
+            println!("{}", unjudged(&why).line);
             return Ok(Outcome::Exit(2));
         },
     };
-    let root = Root::of(&tree);
-    let read = read(&tree)?;
-    let said = if read.own_part {
-        Some(own_part(&root))
-    } else {
-        match &read.loaded {
-            Loaded::Missing => line(None, &read.steps, &root),
-            Loaded::Unreadable(why) => Some(unreadable(why, &root)),
-            Loaded::Record(record) => {
-                line(Some(record), &read.steps, &root)
-                    .or_else(|| read.busy.then(|| steps_run(&root)))
-                    .or_else(|| bound_again(record, &cfg.workspace.path, &root))
-            },
-        }
-    };
+    let said = answer(cfg, &tree)?;
     // A passed start passes every call and reads no input: the input is read only where the answer
     // holds the calls, and only for a state whose line names a repair that passes.
     let Some(said) = said else {

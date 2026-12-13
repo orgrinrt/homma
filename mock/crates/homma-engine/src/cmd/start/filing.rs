@@ -508,6 +508,40 @@ pub(crate) fn of_steps(cfg: &Config, tree: &Judged) -> Result<Vec<String>> {
     )
 }
 
+/// The id of the kind of a rehearsal's fault of `area`, then `what` where it names one: `rehearsal:`
+/// and the area's word, then `:` and `what`.
+pub(crate) fn rehearsal_kind(area: &str, what: &str) -> String {
+    if what.is_empty() {
+        format!("{REHEARSAL}{area}")
+    } else {
+        format!("{REHEARSAL}{area}:{what}")
+    }
+}
+
+/// What a rehearsal saw: each fault named a failure of its kind, and each kind of the files that
+/// leads with `rehearsal:` and the word of an area the rehearsal checked, and was not named, a pass.
+/// An area the rehearsal did not check, a session key unset or the check rows with the clone's run
+/// lock held among them, passes no kind.
+///
+/// # Errors
+/// A file cannot be read.
+pub(crate) fn of_rehearsal(files: &Files, failed: Vec<Failure>, checked: &[&str]) -> Result<Seen> {
+    let passed = files
+        .kinds()?
+        .into_iter()
+        .filter(|id| {
+            id.strip_prefix(REHEARSAL).is_some_and(|rest| {
+                let area = rest.split(':').next().unwrap_or_default();
+                checked.contains(&area)
+            }) && !failed.iter().any(|f| f.id == *id)
+        })
+        .collect();
+    Ok(Seen {
+        failed,
+        passed,
+    })
+}
+
 #[cfg(test)]
 #[path = "filing_tests.rs"]
 mod tests;
