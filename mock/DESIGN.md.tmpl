@@ -696,7 +696,8 @@ exits 1 on any, and prints nothing and exits 0 when all hold:
   values;
 - a removal's path that lies under no directory `[start] removal_roots` names,
   read as written, a `..` among its levels refused, and every path of a removal
-  where that key is unset.
+  where that key is unset; a path holding a wildcard; a `limit` that is no whole
+  number above zero; a reference to a `removal` that no row answers.
 
 It runs at every start on the seat bound, before work is let through, and in the
 content repository's commit hook when a row of these kinds or a row a family
