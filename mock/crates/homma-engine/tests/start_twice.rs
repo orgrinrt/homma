@@ -125,11 +125,12 @@ fn a_second_start_over_the_same_inputs_asks_git_once_and_changes_nothing_of_part
     assert_eq!(runs, 1, "git is asked once: {asked}");
 }
 
-// Mutation: a start that reads no row file or does not list the directories misses the row file
-// given with the change of the class row that dispatches its class, which fails the first
-// assertion; one that skips by the record where the engine's entry differs fails the third. A row
-// file added alone cannot be held for a bound seat here: a seat is given the files of the classes
-// its own rows list, so a row file gives it a file only with a change of the row that lists it.
+// Mutation: a start that reads no row file misses the class the row file gives, which fails the
+// first assertion. A start that does not list the directories still makes every file here, since
+// the bind gives the seat another set of files and that alone makes a full run; the row file added
+// alone is held by the test of it after this one. A start that names no file put by hand fails the
+// second assertion, and one that skips by the record where the engine's entry differs leaves the
+// file changed by hand and fails the assertion that it is written back.
 #[test]
 fn a_row_file_given_with_its_dispatch_a_file_put_by_hand_and_a_record_of_another_build_are_found() {
     let d = started();

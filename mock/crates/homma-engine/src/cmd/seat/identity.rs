@@ -29,10 +29,11 @@ fn refused(line: &str) -> Outcome {
 /// The handle of the identity of the bound seat on standard output, exit 0; with `address` the
 /// entry's agent address, marked with the session's id the tree's start record holds where it holds
 /// one the catalogue reads as a handle, and where it holds none, or one it does not read so, the
-/// address with no mark and one line on standard error saying so, exit 0. One line on standard error and exit 1 where no seat is bound, where the bound seat
-/// names no identity, a seat formed of a role's classes among them, where `address` is asked of an
-/// entry that holds none, and where the binding record does not read. The line that the rows now
-/// compose the seat otherwise is one on standard error beside an answer.
+/// address with no mark and one line on standard error saying so, exit 0. One line on standard
+/// error and exit 1 where no seat is bound, where the bound seat names no identity, a seat formed of
+/// a role's classes among them, where `address` is asked of an entry that holds none, and where the
+/// binding record does not read. The line that the rows now compose the seat otherwise is one on
+/// standard error beside an answer.
 ///
 /// # Errors
 /// The manifest's catalogue does not read.
