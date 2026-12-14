@@ -4,14 +4,13 @@ Descends from the locked doc changelist of this round, `202612112151-dkxs_change
 
 ## What this changelist builds and does not build
 
-This changelist opens with part 1 alone. The other six parts are not built yet, and each waits on what the doc changelist says it waits on:
+This changelist builds parts 1 and 2 of the doc changelist's "The source, in parts", in that order, each landing green alone. Part 1 is built. Part 2 is the section after part 1's, and what it builds is named there. The other five parts are not built, and each is worded here as the doc changelist words it, with what it waits on:
 
-- Part 2, the launcher and the engine moved to the release of the launcher library that carries the exports under "The one reader", with the readme line and the words of an unread entry under each pin form. Waits on a round of the launcher library that makes the exports, then on that release of it and of its members, served by the registry.
-- Part 3, the engine's reading of `homma_built` through the launcher library's reader, with the engine's manifest type passing the table over. Waits on part 2.
-- Part 4, the rows written into the tag's message at step 6, each field through the contracts crate's kinds, the address of part 1 where the run attaches, printed last and carried by `Released`, and the two tests of the tag alone replaced. Waits on parts 1 and 3.
-- Part 5, `homma engine pin`, with its tests. Waits on parts 2, 3 and 4.
+- Part 3, the engine's reading of `homma_built` through `with_manifest` and `StackedBuilt`, wherever it loads its manifest, with its tests; the engine's manifest type passing the table over. Waits on part 2.
+- Part 4, the rows written into the tag's message at step 6, each field through the crate of contracts' kinds, the address of part 1 where the run attaches, printed last and carried by `Released`; the two tests of the tag alone replaced. Waits on part 3.
+- Part 5, `homma engine pin`, with its tests, a target with a dot in a segment written as one quoted segment and read back among them. Waits on part 2 for `Header::of_keys`, `stacked`, `<SHORT>_ENGINE_URL` and the store, on part 3 for the reading of a row, and on part 4 for the message its fixture tags hold.
 - Part 6, the run that finishes a release its tag began, reading its rows, those without `url` among them. Waits on part 4.
-- Part 7, this repository's declaration of its engine in the root manifest and the launcher's test of its built key against it. Waits on parts 2 and 4, and on the engine's dependencies being reachable from the machine that releases.
+- Part 7, this repository's declaration of its engine in the root manifest, and the launcher's test of its built key against it. Waits on parts 2 and 4, and on the engine's dependencies being reachable from the machine that releases.
 
 ## What part 1 builds, and who calls it
 
