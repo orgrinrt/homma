@@ -89,6 +89,36 @@ impl Rig {
         ]);
     }
 
+    /// An annotated tag `name` on the head as git signs one: its message the name and then `rows`,
+    /// and a signature block after it, made with no key by writing the tag object whole.
+    pub(super) fn signed(&self, name: &str, rows: &str) {
+        let object = format!(
+            "object {}\ntype commit\ntag {name}\ntagger t <t@t> 0 +0000\n\n{name}\n\n{rows}-----BEGIN \
+             PGP SIGNATURE-----\n\niQEzBAABCAAdFiEE\n-----END PGP SIGNATURE-----\n",
+            self.head
+        );
+        let file = self.made.path().join(".git").join("signed-tag-object");
+        std::fs::write(&file, object).unwrap();
+        let made = git(self.made.path(), &[
+            "hash-object",
+            "-t",
+            "tag",
+            "-w",
+            file.to_str().unwrap(),
+        ]);
+        git(self.made.path(), &[
+            "update-ref",
+            &format!("refs/tags/{name}"),
+            &made,
+        ]);
+        git(self.made.path(), &[
+            "push",
+            "--quiet",
+            "origin",
+            &format!("refs/tags/{name}"),
+        ]);
+    }
+
     pub(super) fn lightweight(&self, name: &str) {
         git(self.made.path(), &["tag", name]);
         git(self.made.path(), &[
@@ -180,6 +210,24 @@ fn a_tag_pin_is_rewritten_in_its_own_key_with_the_rows_of_the_release() {
         "{text}"
     );
     assert!(rig.scratch_is_empty());
+}
+
+#[test]
+fn a_signed_tag_gives_its_rows_as_an_unsigned_one_does() {
+    // Mutation: a message read with its signature block, which is no table, fails the first call.
+    let signed = Rig::new();
+    signed.signed("0.4.0", &row(LINUX, &signed.head, Some(&https("a"))));
+    signed.write("homma.toml", TAG_PIN);
+    let moved = signed.pin("0.4.0").unwrap();
+    let unsigned = Rig::new();
+    unsigned.annotated("0.4.0", &row(LINUX, &unsigned.head, Some(&https("a"))));
+    unsigned.write("homma.toml", TAG_PIN);
+    assert_eq!(unsigned.pin("0.4.0").unwrap(), moved);
+    assert_eq!(signed.rows_read(), [(
+        LINUX.to_owned(),
+        signed.head.clone()
+    )]);
+    assert!(!signed.text("homma.toml").contains("SIGNATURE"));
 }
 
 #[test]

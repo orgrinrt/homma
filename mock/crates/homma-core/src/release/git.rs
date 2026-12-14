@@ -60,10 +60,12 @@ pub struct Subject {
 }
 
 mod ignored;
+mod message;
 mod remote;
 mod vars;
 pub mod work_tree;
 pub use ignored::not_ignored;
+pub use message::tag_message;
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
 use vars::local_vars;

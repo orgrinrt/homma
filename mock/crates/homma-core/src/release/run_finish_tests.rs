@@ -139,6 +139,54 @@ fn a_resumed_run_over_a_tag_whose_rows_have_no_url_attaches_nothing_and_finishes
     }
 }
 
+/// The tag `tag` made again as git signs one: its object with a signature block after the message,
+/// written whole with no key, in the clone and on the remote.
+fn signed(f: &Fixture, tag: &str) {
+    let object = f.git(&["cat-file", "tag", tag]);
+    let object = format!(
+        "{object}\n-----BEGIN PGP SIGNATURE-----\n\niQEzBAABCAAdFiEE\n-----END PGP SIGNATURE-----\n"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("object");
+    std::fs::write(&file, object).unwrap();
+    for at in [f.root(), f.origin()] {
+        let made = sh::run(at, "git", &[
+            "hash-object",
+            "-t",
+            "tag",
+            "-w",
+            file.to_str().unwrap(),
+        ])
+        .unwrap();
+        assert!(made.ok(), "{}", made.log());
+        let moved = sh::run(at, "git", &[
+            "update-ref",
+            &format!("refs/tags/{tag}"),
+            made.stdout.trim(),
+        ])
+        .unwrap();
+        assert!(moved.ok(), "{}", moved.log());
+    }
+}
+
+#[test]
+fn a_resumed_run_reads_the_rows_of_a_signed_tag_as_those_of_the_tag_it_was_made_as() {
+    // Mutation: a message read with its signature block, which is no table, refuses the tag.
+    let r = two();
+    let gate = green_run(&r.f.git(&["rev-parse", "dev"]));
+    let done = r.release().unwrap();
+    signed(&r.f, "v0.1.1");
+    assert!(
+        r.f.git(&["cat-file", "tag", "v0.1.1"])
+            .contains("BEGIN PGP SIGNATURE")
+    );
+    r.forge.events.borrow_mut().clear();
+    r.runner.0.borrow_mut().clear();
+    let finished = finish(&r, &gate);
+    assert_eq!(finished.rows, done.rows);
+    assert_eq!(finished.rows.len(), 2);
+}
+
 #[test]
 fn a_forge_release_that_is_there_is_not_made_again_and_one_that_is_not_is_made() {
     // Mutation: a release asked of the forge whether it holds one or not fails the first half; a

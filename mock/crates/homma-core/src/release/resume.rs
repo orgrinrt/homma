@@ -148,7 +148,7 @@ fn rows_of(root: &Path, tag: &str, declared: &[Built]) -> Result<Vec<Row>, Relea
     if !git::tag_is_annotated(root, &name)? {
         return Ok(Vec::new());
     }
-    let message = git::trimmed(root, &["for-each-ref", "--format=%(contents)", &name])?;
+    let message = git::tag_message(root, &name)?;
     let after = message.split_once('\n').map_or("", |(_, rest)| rest);
     let mut out = Vec::new();
     for b in declared {
@@ -181,7 +181,7 @@ fn rows_of(root: &Path, tag: &str, _declared: &[Built]) -> Result<Vec<Row>, Rele
     if !git::tag_is_annotated(root, &name)? {
         return Ok(Vec::new());
     }
-    let message = git::trimmed(root, &["for-each-ref", "--format=%(contents)", &name])?;
+    let message = git::tag_message(root, &name)?;
     let after = message.split_once('\n').map_or("", |(_, rest)| rest);
     if after.trim().is_empty() {
         return Ok(Vec::new());

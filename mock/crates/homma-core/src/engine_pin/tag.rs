@@ -91,9 +91,7 @@ pub(super) fn fetch(parent: &Path, url: &str, tag: &str) -> Result<Fetched, Stri
     let commit = git::sha(dir, &name).map_err(|e| why(&e))?;
     let annotated = git::tag_is_annotated(dir, &name).map_err(|e| why(&e))?;
     let message = if annotated {
-        let contents = git::trimmed(dir, &["for-each-ref", "--format=%(contents)", &name])
-            .map_err(|e| why(&e))?;
-        Some(contents)
+        Some(git::tag_message(dir, &name).map_err(|e| why(&e))?)
     } else {
         None
     };
