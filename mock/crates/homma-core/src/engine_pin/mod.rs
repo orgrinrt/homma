@@ -9,10 +9,10 @@
 //! The manifest is read as the launcher reads it, by the launcher library's own readers: the pin
 //! by its key names alone, the layer that holds it by the one walk of the merge rule, and every
 //! row of every layer with the layer that holds it. The tag is fetched alone from the url the
-//! launcher told the engine into a scratch repository removed after, and its message is read after
-//! the tag's name by the manifest crate's store, each row by the walk of one table and the kinds
-//! of the crate of contracts. The write goes through that store's writer, a key at a time over the
-//! manifest's own text, so every other byte stays where it was and no layer is written. The lock
+//! launcher told the engine into a scratch repository removed after, and its message is read by
+//! the reader the release's writer of that message has beside it. The write goes through the
+//! manifest crate's store, a key at a time over the manifest's own text, so every other byte stays
+//! where it was and no layer is written. The lock
 //! is the launcher's: it follows the changed pin at its next run, and nothing is committed or
 //! built here.
 //!
@@ -20,8 +20,6 @@
 
 mod manifest;
 mod refusal;
-mod rows;
-mod store;
 mod tag;
 
 use std::path::Path;
@@ -29,9 +27,11 @@ use std::path::Path;
 use manifest::{Kind, Pin};
 pub use refusal::{Note, Refusal};
 use renki_config::Version;
-pub(crate) use rows::every_row;
 
 use crate::config::pin::KEYS;
+use crate::release::built_rows::Row;
+use crate::release::built_rows::read::of_message;
+use crate::release::built_rows::store::{field_key, set};
 
 /// The variable the launcher tells an engine the url its pin resolved against in: the tool's
 /// short name in capitals and `_ENGINE_URL`, as the launcher library spells it.
@@ -127,28 +127,28 @@ pub fn run(asked: &Asked<'_>) -> Result<Moved, Refusal> {
     })?;
     let held = match &fetched.message {
         Some(message) => {
-            let after = message.split_once('\n').map_or("", |(_, rest)| rest);
-            rows::of_text(after, KEYS.built).map_err(|line| {
+            of_message(message, KEYS.built).map_err(|line| {
                 Refusal::Malformed {
                     whose: release.to_owned(),
                     line,
                 }
             })?
         },
-        None => rows::Held::default(),
+        None => Vec::new(),
     };
-    for row in &held.rows {
-        if row.rev != fetched.commit {
+    let (whole, no_url): (Vec<&Row>, Vec<&Row>) = held.iter().partition(|r| r.url().is_some());
+    for row in &whole {
+        if row.rev() != fetched.commit {
             return Err(Refusal::Rev {
-                target:  row.target.clone(),
+                target:  row.target().to_owned(),
                 release: release.to_owned(),
-                rev:     row.rev.clone(),
+                rev:     row.rev().to_owned(),
                 commit:  fetched.commit.clone(),
             });
         }
-        if row.local {
+        if row.is_local() {
             return Err(Refusal::File {
-                target:  row.target.clone(),
+                target:  row.target().to_owned(),
                 release: release.to_owned(),
             });
         }
@@ -163,27 +163,26 @@ pub fn run(asked: &Asked<'_>) -> Result<Moved, Refusal> {
                 line:  refused.line,
             }
         })?;
-    for row in &held.rows {
-        let highest = in_manifest.iter().rev().find(|h| h.target == row.target);
+    for row in &whole {
+        let highest = in_manifest.iter().rev().find(|h| h.target == row.target());
         if let Some(h) = highest.filter(|h| h.at.above && !h.at.untracked) {
             return Err(Refusal::RowAbove {
-                target: row.target.clone(),
+                target: row.target().to_owned(),
                 file:   h.at.file.clone(),
             });
         }
     }
-    let mut notes: Vec<Note> = held
-        .no_url
+    let mut notes: Vec<Note> = no_url
         .iter()
-        .map(|target| {
+        .map(|row| {
             Note::NoUrl {
-                target:  target.clone(),
+                target:  row.target().to_owned(),
                 release: release.to_owned(),
             }
         })
         .collect();
     for h in in_manifest.iter().filter(|h| h.base) {
-        let named = held.rows.iter().any(|r| r.target == h.target);
+        let named = whole.iter().any(|r| r.target() == h.target);
         let again = notes
             .iter()
             .any(|n| matches!(n, Note::Left { target, .. } if *target == h.target));
@@ -196,7 +195,7 @@ pub fn run(asked: &Asked<'_>) -> Result<Moved, Refusal> {
         }
     }
     let before = text_of(asked.manifest)?;
-    let (after, written) = write(&before, kind, release, &held.rows).map_err(Refusal::Manifest)?;
+    let (after, written) = write(&before, kind, release, &whole).map_err(Refusal::Manifest)?;
     let said = if after != before {
         std::fs::write(asked.manifest, &after).map_err(|e| {
             Refusal::Manifest(format!(
@@ -220,21 +219,21 @@ fn write(
     text: &str,
     kind: Kind,
     release: &str,
-    rows: &[rows::TagRow],
+    rows: &[&Row],
 ) -> Result<(String, Vec<String>), String> {
-    let mut text = store::set(text, kind.key(), release)?;
+    let mut text = set(text, kind.key(), release)?;
     let mut written = Vec::new();
     for row in rows {
         let before = text.clone();
-        for (field, value) in [("rev", &row.rev), ("url", &row.url), ("sha256", &row.sha256)] {
-            text = store::set(
-                &text,
-                &store::field_key(KEYS.built, &row.target, field),
-                value,
-            )?;
+        let fields = [("rev", Some(row.rev())), ("url", row.url()), ("sha256", Some(row.sha256()))];
+        for (field, value) in fields {
+            let Some(value) = value else {
+                continue;
+            };
+            text = set(&text, &field_key(KEYS.built, row.target(), field), value)?;
         }
         if text != before {
-            written.push(row.target.clone());
+            written.push(row.target().to_owned());
         }
     }
     Ok((text, written))

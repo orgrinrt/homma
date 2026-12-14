@@ -68,3 +68,33 @@ fn the_rows_text_is_each_rows_lines_in_order_and_the_message_is_the_name_then_th
     assert_eq!(message("v1.0.0", &[]), "v1.0.0");
     assert_eq!(super::text(&[]), "");
 }
+
+#[cfg(unix)]
+#[test]
+fn what_a_message_holds_is_read_back_as_the_rows_it_was_made_of() {
+    // Mutation: the name line read as part of a row, rows read in another order, a row with no
+    // `url` dropped or left holding the address it is read on, a rule that the rows come after
+    // the first line held anywhere but here, or a target with a dot read as two segments fails
+    // here.
+    let of =
+        |target: &str, url: Option<&str>| Row::new("tool_built", target, REV, url, SHA).unwrap();
+    let rows = [
+        of(LINUX, Some(URL)),
+        of("thumbv8m.main-none-eabi", None),
+        of("aarch64-apple-darwin", Some(URL)),
+    ];
+    let said = message("v1.0.0", &rows);
+    assert_eq!(read::of_message(&said, "tool_built").unwrap(), rows);
+    // a message that is its name alone, and a key the rows are not under, hold none
+    assert_eq!(read::of_message("v1.0.0", "tool_built").unwrap(), []);
+    assert_eq!(read::of_message(&said, "other_built").unwrap(), []);
+    // a row the kinds refuse is refused by their line, whichever row it is
+    let bad = said.replacen(REV, "abc1234", 1);
+    let line = read::of_message(&bad, "tool_built").unwrap_err();
+    assert!(
+        line.starts_with(&format!("tool_built.{LINUX}.rev: ")),
+        "{line}"
+    );
+    assert_eq!(after_name("v1.0.0\n\nrows"), "\nrows");
+    assert_eq!(after_name("v1.0.0"), "");
+}

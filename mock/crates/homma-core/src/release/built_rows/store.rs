@@ -5,7 +5,8 @@
 
 //! A TOML text read and written by the launcher library's manifest store: the shelves it reads
 //! into are the ones the store's own two sizing functions say, and a key is set by the store's
-//! writer, which keeps every other byte of the text where it was.
+//! writer, which keeps every other byte of the text where it was. The rows a tag's message holds
+//! are read through it, and the verb that copies them into a manifest writes through it.
 
 use renki_config::{Literal, Rendered, Store};
 use renki_manifest::{Toml, TomlDocument, Unread, write_key};
@@ -20,7 +21,7 @@ fn unread(why: Unread) -> String {
 }
 
 /// `f` handed the document `text` is, read into shelves sized for it.
-pub(super) fn with_doc<R>(text: &str, f: impl FnOnce(&TomlDocument<'_>) -> R) -> Result<R, String> {
+pub(crate) fn with_doc<R>(text: &str, f: impl FnOnce(&TomlDocument<'_>) -> R) -> Result<R, String> {
     let mut nodes = vec![Node::EMPTY; Toml::nodes_for(text.len())];
     let spelling = Result::from(Toml::spelling_for(text, &mut nodes)).map_err(unread)?;
     let mut room = vec![0u8; spelling];
@@ -31,7 +32,7 @@ pub(super) fn with_doc<R>(text: &str, f: impl FnOnce(&TomlDocument<'_>) -> R) ->
 
 /// The dotted key of the field `field` of the row of `target` under the table `table`, the target
 /// one segment, quoted where its name holds anything a bare key does not, a dot among them.
-pub(super) fn field_key(table: &str, target: &str, field: &str) -> String {
+pub(crate) fn field_key(table: &str, target: &str, field: &str) -> String {
     let mut key = format!("{table}.");
     // writing into a string cannot fail
     let _ = write_key(target, &mut key);
@@ -42,7 +43,7 @@ pub(super) fn field_key(table: &str, target: &str, field: &str) -> String {
 
 /// `text` with `key` set to the text `value`, every other byte kept; `text` as it is where the key
 /// already holds that text.
-pub(super) fn set(text: &str, key: &str, value: &str) -> Result<String, String> {
+pub(crate) fn set(text: &str, key: &str, value: &str) -> Result<String, String> {
     with_doc(text, |doc| {
         if matches!(Option::from(Toml::get(doc, key)), Some(Literal::Str(s)) if s == value) {
             return Ok(text.to_owned());

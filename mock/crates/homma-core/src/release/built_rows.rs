@@ -6,12 +6,21 @@
 //! `[<pin_key>.<target>]`, made at step 6 from the file, the commit the tag names and the address
 //! the file will have on the forge release, written into the tag's message after the tag's name,
 //! and printed last. Each field is spelt through the kind the launcher library's crate of
-//! contracts holds for it, so no row here has a field that library would not read.
+//! contracts holds for it, so no row here has a field that library would not read. [`read`] is the
+//! reader of what is written here, beside it.
 
 use super::built_build::{BuildError, BuiltFile};
 use super::plan::Plan;
 use super::run::{ReleaseError, Setup};
 use crate::forge::url;
+
+/// The rows of a tag's message read back, the one reader of them.
+#[cfg(unix)]
+pub(crate) mod read;
+/// The launcher library's manifest store, the reader of rows and the verb that writes them take
+/// their text through.
+#[cfg(unix)]
+pub(crate) mod store;
 
 /// The kinds a row's fields are spelt through, where the launcher library is built.
 #[cfg(unix)]
@@ -40,6 +49,10 @@ mod kinds {
         Result::from(Sha256::parse(text))
             .map(|v| v.to_string())
             .map_err(|e| e.to_string())
+    }
+
+    pub(super) fn is_local(text: &str) -> bool {
+        Result::from(Address::parse(text)).is_ok_and(|a| a.is_local())
     }
 }
 
@@ -121,6 +134,12 @@ impl Row {
     /// The digest of the file's bytes.
     pub fn sha256(&self) -> &str {
         &self.sha256
+    }
+
+    /// Whether the address is a `file:` one, which names a path on one machine.
+    #[cfg(unix)]
+    pub(crate) fn is_local(&self) -> bool {
+        self.url.as_deref().is_some_and(kinds::is_local)
     }
 
     /// The row as a TOML table, one line each: its header, `rev`, `url` where there is one, and
@@ -224,6 +243,11 @@ pub fn message(tag: &str, rows: &[Row]) -> String {
         return tag.to_string();
     }
     format!("{tag}\n\n{}", text(rows))
+}
+
+/// What `message` of a tag holds after its first line, the name: the rows, where there are any.
+pub(crate) fn after_name(message: &str) -> &str {
+    message.split_once('\n').map_or("", |(_, rest)| rest)
 }
 
 #[cfg(test)]

@@ -17,6 +17,10 @@ use homma_api::{GateRun, Verdict, Version};
 use super::built::Built;
 use super::built_build::{self, BuiltFile, sha256_hex};
 use super::built_rows::Row;
+#[cfg(not(unix))]
+use super::built_rows::after_name;
+#[cfg(unix)]
+use super::built_rows::read::of_message;
 use super::plan::{self, Plan};
 use super::registry::Registry;
 use super::run::{GateRuns, ReleaseError, Setup, step_badges, step_hold_tag, step_publish};
@@ -149,26 +153,9 @@ fn rows_of(root: &Path, tag: &str, declared: &[Built]) -> Result<Vec<Row>, Relea
         return Ok(Vec::new());
     }
     let message = git::tag_message(root, &name)?;
-    let after = message.split_once('\n').map_or("", |(_, rest)| rest);
     let mut out = Vec::new();
     for b in declared {
-        for row in crate::engine_pin::every_row(after, &b.pin_key).map_err(refused)? {
-            out.push(
-                Row::new(
-                    &b.pin_key,
-                    &row.target,
-                    &row.rev,
-                    row.url.as_deref(),
-                    &row.sha256,
-                )
-                .map_err(|why| {
-                    ReleaseError::TagRows {
-                        tag: tag.to_string(),
-                        why,
-                    }
-                })?,
-            );
-        }
+        out.extend(of_message(&message, &b.pin_key).map_err(refused)?);
     }
     Ok(out)
 }
@@ -182,8 +169,7 @@ fn rows_of(root: &Path, tag: &str, _declared: &[Built]) -> Result<Vec<Row>, Rele
         return Ok(Vec::new());
     }
     let message = git::tag_message(root, &name)?;
-    let after = message.split_once('\n').map_or("", |(_, rest)| rest);
-    if after.trim().is_empty() {
+    if after_name(&message).trim().is_empty() {
         return Ok(Vec::new());
     }
     Err(ReleaseError::TagRows {
