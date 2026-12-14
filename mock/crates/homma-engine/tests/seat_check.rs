@@ -101,6 +101,47 @@ description = \"Greets.\"
 classes = [\"greeter\"]
 ";
 
+/// A step every seat runs, a seat that runs it and a seat that does not.
+const EVERY_SEAT: &str = "\
+[[start_step]]
+id = \"trust\"
+description = \"Puts the tools in place.\"
+run = [\"true\"]
+every_seat = true
+
+[[seat_class]]
+id = \"trusting\"
+description = \"Runs the step.\"
+steps = [\"trust\"]
+
+[[seat_class]]
+id = \"bare\"
+description = \"Runs nothing.\"
+
+[[seat]]
+id = \"trusted\"
+description = \"Runs it.\"
+classes = [\"trusting\"]
+
+[[seat]]
+id = \"unprepared\"
+description = \"Does not.\"
+classes = [\"bare\"]
+";
+
+#[test]
+fn check_refuses_a_seat_whose_plan_lacks_a_step_marked_every_seat_naming_both() {
+    // Mutation: a check that does not hold a seat to the flag exits 0 over the seat that runs
+    // nothing.
+    let lacking = check_with(EVERY_SEAT, None, &["unprepared"]);
+    assert_eq!(lacking.status.code(), Some(1), "{}", text(&lacking));
+    one_line(&lacking, &["`unprepared`", "`trust`"]);
+    // The control: the seat that runs the step passes in silence.
+    let running = check_with(EVERY_SEAT, None, &["trusted"]);
+    assert_eq!(running.status.code(), Some(0), "{}", text(&running));
+    assert_eq!(text(&running), "");
+}
+
 #[test]
 fn check_reads_the_sources_the_manifest_lists_for_a_step_s_when_word() {
     // Listed: nothing to refuse.
@@ -121,6 +162,25 @@ fn check_reads_the_sources_the_manifest_lists_for_a_step_s_when_word() {
     // The key unset: every `when` word is refused.
     let unset = check_with(STEP_AT_RESUME, None, &[]);
     one_line(&unset, &["`greet`", "resume"]);
+}
+
+#[test]
+fn check_refuses_a_step_with_neither_run_nor_check_naming_it_and_passes_a_check_row() {
+    // Mutation: a check that reads `run` alone refuses the check row, one that reads neither
+    // passes the step with nothing to do.
+    let neither = check_with(
+        "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\n",
+        None,
+        &[],
+    );
+    one_line(&neither, &["`idle`", "`run`", "`check`"]);
+    let row = check_with(
+        "[[start_step]]\nid = \"seen\"\ndescription = \"d\"\ncheck = [\"true\"]\n",
+        None,
+        &[],
+    );
+    assert_eq!(row.status.code(), Some(0), "{}", text(&row));
+    assert_eq!(text(&row), "");
 }
 
 #[test]

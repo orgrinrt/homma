@@ -12,18 +12,29 @@ use std::path::{Path, PathBuf};
 
 mod support;
 
-use support::seats::{CLASSES, MANIFEST, put, text};
+use support::seats::{CLASSES, IGNORED, MANIFEST, bind_as, put, run_git, text};
 
 fn persona(name: &str) -> String {
     format!("---\nname: {name}\ndescription: The {name} persona.\n---\n\nBody of {{{{ name }}}}.\n")
 }
 
-/// The fixture's manifest and class rows, with the two personas its classes name authored, and the
-/// files they give written under `.claude/agents` by the generation.
+/// The fixture's manifest and class rows in a git work tree, with the two personas its classes
+/// name authored, the seat of the role `coordinator` bound, which is given both files, and the
+/// files written under `.claude/agents` by the generation.
 fn generated() -> tempfile::TempDir {
+    let d = bound();
+    let out = run(d.path(), &["agents", "render"], None);
+    assert!(out.status.success(), "{}", text(&out));
+    d
+}
+
+/// The same tree before anything is generated.
+fn bound() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "homma.toml", MANIFEST);
     put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), ".gitignore", IGNORED);
+    run_git(d.path(), &["init", "-q"]);
     for n in ["coordinating", "reviewing"] {
         put(
             d.path(),
@@ -31,8 +42,7 @@ fn generated() -> tempfile::TempDir {
             &persona(n),
         );
     }
-    let out = run(d.path(), &["agents", "render"], None);
-    assert!(out.status.success(), "{}", text(&out));
+    bind_as(d.path(), "coordinator");
     d
 }
 
@@ -51,6 +61,15 @@ fn against(root: &Path, dir: &Path) -> std::process::Output {
     run(
         root,
         &["agents", "render", "--against", dir.to_str().unwrap()],
+        None,
+    )
+}
+
+/// The same with the id of the seat or the role whose files are compared.
+fn against_seat(root: &Path, dir: &Path, seat: &str) -> std::process::Output {
+    run(
+        root,
+        &["agents", "render", "--against", dir.to_str().unwrap(), seat],
         None,
     )
 }
@@ -82,6 +101,49 @@ fn against_a_directory_equal_to_the_classes_files_prints_nothing_and_exits_zero(
     // for every file, and one that prints a summary prints that.
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
     assert_eq!(text(&out), "");
+    // The seat named is the one compared: the bound seat's role is equal to the files, whether it
+    // is named by its role or by its seat.
+    for id in ["coordinator", "coord"] {
+        let out = against_seat(d.path(), &d.path().join(".claude/agents"), id);
+        assert_eq!(out.status.code(), Some(0), "{id}: {}", text(&out));
+        assert_eq!(text(&out), "", "{id}");
+    }
+}
+
+// Mutation: a comparison of a seat named that reads the bound seat's files instead prints nothing
+// for the role `review`, which is given the reviewer's file alone.
+#[test]
+fn against_a_seat_named_compares_the_files_that_seat_is_given() {
+    let d = generated();
+    let dir = d.path().join(".claude/agents");
+    let out = against_seat(d.path(), &dir, "review");
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(text(&out), "coordinating.md extra\n");
+    fs::remove_file(dir.join("reviewing.md")).unwrap();
+    let out = against_seat(d.path(), &dir, "review");
+    assert_eq!(text(&out), "coordinating.md extra\nreviewing.md missing\n");
+    let out = against_seat(d.path(), &dir, "nobody");
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(!text(&out).is_empty());
+    assert!(!text(&out).contains(".md"), "{}", text(&out));
+}
+
+// Mutation: a comparison with no binding that reads the classes' files, as it did, finds a
+// directory of both files equal.
+#[test]
+fn against_with_no_binding_and_no_id_names_every_file_of_the_directory_extra() {
+    let d = generated();
+    fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
+    let dir = d.path().join(".claude/agents");
+    put(
+        d.path(),
+        ".shared/hands/pike/character.md",
+        "---\nname: pike\nrole: the hand\n---\n\n# pike\n",
+    );
+    fs::write(dir.join("pike.md"), "an identity's definition\n").unwrap();
+    let out = against(d.path(), &dir);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(text(&out), "coordinating.md extra\nreviewing.md extra\n");
 }
 
 #[test]
@@ -168,16 +230,7 @@ fn against_a_directory_under_the_host_s_config_directory_is_compared() {
 
 #[test]
 fn against_writes_nothing_and_a_path_that_is_no_directory_is_refused() {
-    let d = tempfile::tempdir().unwrap();
-    put(d.path(), "homma.toml", MANIFEST);
-    put(d.path(), "registry/classes.toml", CLASSES);
-    for n in ["coordinating", "reviewing"] {
-        put(
-            d.path(),
-            &format!(".shared/agents/{n}.md.tmpl"),
-            &persona(n),
-        );
-    }
+    let d = bound();
     let empty = d.path().join("elsewhere");
     fs::create_dir_all(&empty).unwrap();
     let before = tree(d.path());

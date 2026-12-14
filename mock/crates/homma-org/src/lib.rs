@@ -9,6 +9,7 @@
 //! a session ends is a transcript; what the entry describes is still true, so
 //! starting it again restores a participant rather than creating a new one.
 
+pub mod admit;
 pub mod agents;
 pub mod catalogue;
 pub mod character;
@@ -20,6 +21,7 @@ pub mod provision;
 pub mod remote;
 pub mod rules;
 pub mod seats;
+mod skill_files;
 pub mod skills;
 pub mod surface;
 pub mod surface_keys;

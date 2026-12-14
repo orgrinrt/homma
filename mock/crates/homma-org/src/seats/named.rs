@@ -23,6 +23,10 @@ pub enum Named {
     Class,
     /// A `surface_key` row.
     Key,
+    /// A `start_step` row.
+    Step,
+    /// A `removal` row.
+    Removal,
 }
 
 impl Named {
@@ -33,6 +37,8 @@ impl Named {
             Named::Role => Said::THE_ROLE,
             Named::Class => Said::THE_CLASS,
             Named::Key => Said::THE_SURFACE_KEY,
+            Named::Step => Said::THE_START_STEP,
+            Named::Removal => Said::THE_REMOVAL,
         }
     }
 
@@ -43,6 +49,8 @@ impl Named {
             Named::Role => Said::A_ROLE_NO_ROW_ANSWERS,
             Named::Class => Said::A_CLASS_NO_ROW_ANSWERS,
             Named::Key => Said::A_SURFACE_KEY_NO_ROW_ANSWERS,
+            Named::Step => Said::A_START_STEP_NO_ROW_ANSWERS,
+            Named::Removal => Said::A_REMOVAL_NO_ROW_ANSWERS,
         }
     }
 }
@@ -55,6 +63,8 @@ impl Rows {
             Named::Role => self.roles.get(name).map(|r| RowId::read(r.id.clone())),
             Named::Class => self.classes.get(name).map(|r| RowId::read(r.id.clone())),
             Named::Key => self.keys.get(name).map(|r| r.id().clone()),
+            Named::Step => self.steps.get(name).map(|r| RowId::read(r.id.clone())),
+            Named::Removal => self.removals.get(name).map(|r| RowId::read(r.id.clone())),
         }
     }
 }

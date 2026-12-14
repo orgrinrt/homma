@@ -47,6 +47,7 @@ impl Ws {
             Some(self.root().join("managed")),
             Some(self.root().join("user")),
             self.root().to_path_buf(),
+            "CLAUDE_PROJECT_DIR",
         );
         let ctx = Ctx {
             settings: &settings,

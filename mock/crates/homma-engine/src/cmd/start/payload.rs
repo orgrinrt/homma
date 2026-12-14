@@ -10,40 +10,66 @@ use std::io::Read;
 
 use homma_api::StartConfig;
 
-/// The source of a start: the word of the payload's field, none for a start by hand, for a start
-/// whose input holds nothing, and where `[start] source_field` is unset and no field is read. A
-/// line is what refuses the start.
+/// What a start takes of its payload: the source and the session's id.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct Payload {
+    /// The word of the payload's field `[start] source_field` names, none for a start by hand, for
+    /// a start whose input holds nothing, and where the key is unset.
+    pub(crate) source:  Option<String>,
+    /// The text of the payload's field `[start] session_field` names, none where the key is unset,
+    /// the payload lacks the field or holds it as no text, none of which refuses the start.
+    pub(crate) session: Option<String>,
+}
+
+/// The payload of a start: its source and its session's id, read once from the input. A line is
+/// what refuses the start.
 ///
 /// # Errors
-/// The input is no JSON object, lacks the field, holds it as no text, or holds a word
-/// `[start] sources` does not list: one line naming the field or the word, never the payload.
-pub(crate) fn source(
+/// Where `[start] source_field` is set: the input is no JSON object, lacks the field, holds it as
+/// no text, or holds a word `[start] sources` does not list: one line naming the field or the word,
+/// never the payload.
+pub(crate) fn read(
     start: &StartConfig,
     input: &mut impl Read,
     terminal: bool,
-) -> Result<Option<String>, String> {
-    let Some(field) = &start.source_field else {
-        return Ok(None);
-    };
-    if terminal {
-        return Ok(None);
+) -> Result<Payload, String> {
+    if terminal || (start.source_field.is_none() && start.session_field.is_none()) {
+        return Ok(Payload::default());
     }
     let mut text = String::new();
     if input.read_to_string(&mut text).is_err() {
-        return Err(format!(
-            "the payload does not read, so the field `{field}` is not found"
-        ));
+        return match &start.source_field {
+            Some(field) => {
+                Err(format!(
+                    "the payload does not read, so the field `{field}` is not found"
+                ))
+            },
+            None => Ok(Payload::default()),
+        };
     }
     if text.trim().is_empty() {
-        return Ok(None);
+        return Ok(Payload::default());
     }
+    let session = start
+        .session_field
+        .as_ref()
+        .and_then(|field| text_at(&text, std::slice::from_ref(field)).ok());
+    let Some(field) = &start.source_field else {
+        return Ok(Payload {
+            source: None,
+            session,
+        });
+    };
     let word = text_at(&text, std::slice::from_ref(field))?;
     if start.sources.as_ref().is_some_and(|s| !s.contains(&word)) {
         return Err(format!(
             "the source `{word}` is not one `[start] sources` lists"
         ));
     }
-    Ok(Some(word))
+    Ok(Payload {
+        source: Some(word),
+        session,
+    })
 }
 
 /// The text a payload holds at the end of `levels`: each level but the last names an object of the

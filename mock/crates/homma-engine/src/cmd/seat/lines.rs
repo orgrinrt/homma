@@ -95,6 +95,17 @@ fn who(line: Shown, rows: &Rows, record: &Recorded) -> Shown {
     }
 }
 
+/// The refusal of `seat identity` for a seat the record holds that names no identity, a seat
+/// formed of a role's classes among them.
+pub(super) fn no_identity(rows: &Rows, record: &Recorded) -> Shown {
+    who(Shown::line(), rows, record).said(Said::WORKS_UNDER_NO_IDENTITY_SO_NONE_IS_POSTED)
+}
+
+/// The refusal of `seat identity --address` for a seat whose identity's entry holds no address.
+pub(super) fn no_address(rows: &Rows, record: &Recorded) -> Shown {
+    who(Shown::line(), rows, record).said(Said::THE_ENTRY_OF_ITS_IDENTITY_HOLDS_NO_ADDRESS)
+}
+
 /// The answer that the class `class` may be dispatched, and the seat it runs
 /// under.
 pub(super) fn may(rows: &Rows, record: &Recorded, class: &str) -> Shown {

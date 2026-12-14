@@ -12,23 +12,34 @@ use std::path::Path;
 
 mod support;
 
-use support::seats::{CLASSES, MANIFEST, put, text};
+use support::seats::{CLASSES, IGNORED, MANIFEST, bind_as, put, run_git, text};
 
 fn persona(name: &str) -> String {
     format!("---\nname: {name}\ndescription: The {name} persona.\n---\n\nBody of {{{{ name }}}}.\n")
 }
 
-/// The fixture's manifest and class rows, with the personas `names` authored.
+/// The fixture's manifest and class rows, with the personas `names` authored, in a git work tree
+/// where the seat of the role `coordinator` is bound: it dispatches the class `reviewer` and runs
+/// the facet of the class `coordinator`, so it is given both files the fixture's classes name. The
+/// two templates are authored for the bind, and the one `names` leaves out is taken away after it.
 fn content(names: &[&str]) -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     put(d.path(), "homma.toml", MANIFEST);
     put(d.path(), "registry/classes.toml", CLASSES);
-    for n in names {
+    put(d.path(), ".gitignore", IGNORED);
+    run_git(d.path(), &["init", "-q"]);
+    for n in names.iter().chain(&["coordinating", "reviewing"]) {
         put(
             d.path(),
             &format!(".shared/agents/{n}.md.tmpl"),
             &persona(n),
         );
+    }
+    bind_as(d.path(), "coordinator");
+    for n in ["coordinating", "reviewing"] {
+        if !names.contains(&n) {
+            fs::remove_file(d.path().join(format!(".shared/agents/{n}.md.tmpl"))).unwrap();
+        }
     }
     d
 }
@@ -59,6 +70,18 @@ fn render_writes_one_file_a_class_with_an_agent_facet_and_names_a_template_no_cl
         "{}",
         text(&out)
     );
+}
+
+// Mutation: a generation that gives every class's file whether or not a seat is bound writes both
+// files for a session with no binding.
+#[test]
+fn a_session_with_no_binding_is_written_no_agent_file() {
+    let d = content(&["coordinating", "reviewing", "loose"]);
+    fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
+    let out = render(d.path());
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("0 agent files"), "{}", text(&out));
+    assert!(!d.path().join(".claude/agents").exists());
 }
 
 #[test]

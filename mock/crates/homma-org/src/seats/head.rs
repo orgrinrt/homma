@@ -71,9 +71,12 @@ impl Change {
 }
 
 /// Refuse each layer of the manifest named in `untracked`, the layers git does
-/// not track, that carries a hook row of the user place, `[surface] lists`, or
-/// a `[[registry.namespace]]` table declaring one of homma's kinds, one line a
-/// table. A layer that is not TOML is the manifest reader's to refuse.
+/// not track, that carries a hook row of the user place, `[surface] lists`, a
+/// `[[registry.namespace]]` table declaring one of homma's kinds, `[start]
+/// removal_roots` or `floor_programs`, a key under `[org]` or `[offices]`, or an
+/// `unset` of a path under either, of either key of `[start]` or of `[start]` whole, one line a
+/// table. A layer that is not TOML is
+/// the manifest reader's to refuse.
 pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
     let kinds = own_kinds();
     let mut refused = Vec::new();
@@ -123,9 +126,59 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
                 "a declaration of `{kind}`, one of homma's kinds"
             )));
         }
+        // The directories a removal may reach and the programs a removal never takes are what a
+        // seat may lose, so a layer no commit carries sets neither.
+        for key in START_GUARDED {
+            if table.get("start").and_then(|s| s.get(key)).is_some() {
+                refused.push(refuse(&format!("`[start] {key}`")));
+            }
+        }
+        // The catalogue's entries and the offices are what a session's identity is answered from.
+        for guarded in CATALOGUE {
+            let held = table
+                .get(guarded)
+                .and_then(toml::Value::as_table)
+                .is_some_and(|t| !t.is_empty());
+            if held {
+                refused.push(refuse(&format!("a key under `[{guarded}]`")));
+            }
+        }
+        let unset: Vec<&str> = table
+            .get("unset")
+            .and_then(toml::Value::as_array)
+            .map(|paths| paths.iter().filter_map(toml::Value::as_str).collect())
+            .unwrap_or_default();
+        for guarded in CATALOGUE {
+            if unset
+                .iter()
+                .any(|path| path.split('.').next() == Some(guarded))
+            {
+                refused.push(refuse(&format!("an `unset` of a path under `[{guarded}]`")));
+            }
+        }
+        // What may not be set may not be unset: dropping the roots or the floor programs, or the
+        // table that holds them, takes the same protection away.
+        for key in START_GUARDED {
+            if unset.iter().any(|path| {
+                let mut levels = path.split('.');
+                levels.next() == Some("start") && levels.next() == Some(key)
+            }) {
+                refused.push(refuse(&format!("an `unset` of `[start] {key}`")));
+            }
+        }
+        if unset.contains(&"start") {
+            refused.push(refuse("an `unset` of `[start]` whole"));
+        }
     }
     refused
 }
+
+/// The tables of the configuration an identity is answered from: the catalogue's entries and the
+/// offices.
+const CATALOGUE: [&str; 2] = ["org", "offices"];
+
+/// The keys of `[start]` a layer no commit carries sets and unsets neither.
+const START_GUARDED: [&str; 2] = ["removal_roots", "floor_programs"];
 
 /// Whether `text`, the file at `path`, holds a row of one of homma's kinds, as
 /// the registry's carrier of table files reads it and its kinds fold a kind's

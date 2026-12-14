@@ -69,6 +69,8 @@ pub struct Content {
     /// The name the host gives its shell tool in a permission line, none where
     /// `[start] shell_tool` is unset.
     shell_tool: Option<String>,
+    /// What the check of a removal reads beside the rows.
+    facts:      super::removals::Facts,
 }
 
 impl Content {
@@ -86,6 +88,7 @@ impl Content {
             guarded: Guarded::shipped().clone(),
             sources: None,
             shell_tool: None,
+            facts: super::removals::Facts::default(),
         }
     }
 
@@ -139,6 +142,56 @@ impl Content {
     /// The name the host gives its shell tool, or none where the key is unset.
     pub fn shell_tool_name(&self) -> Option<&str> {
         self.shell_tool.as_deref()
+    }
+
+    /// The same, with the directories `[start] removal_roots` lists, or none where the key is
+    /// unset, which the check holds every path of a removal under.
+    #[must_use]
+    pub fn removal_roots(mut self, roots: Option<Vec<String>>) -> Self {
+        self.facts.roots = roots;
+        self
+    }
+
+    /// The same, with the home of the process checking, which a path beginning `~/` is read under;
+    /// none where the process has none.
+    #[must_use]
+    pub fn home(mut self, home: Option<PathBuf>) -> Self {
+        self.facts.home = home;
+        self
+    }
+
+    /// The same, with the host's configuration directory, which no removal may be, lie inside or
+    /// hold.
+    #[must_use]
+    pub fn config_dir(mut self, dir: Option<PathBuf>) -> Self {
+        self.facts.config_dir = dir;
+        self
+    }
+
+    /// The same, with the files of the places the surface writes, which no removal may be, lie inside
+    /// or hold.
+    #[must_use]
+    pub fn place_files(mut self, files: Vec<PathBuf>) -> Self {
+        self.facts.place_files = files;
+        self
+    }
+
+    /// The same, with the content repository's root the check of a removal protects, where the
+    /// rows are read under another directory than the repository's own, as a commit's files are.
+    #[must_use]
+    pub fn repository_root(mut self, root: &Path) -> Self {
+        self.facts.root = root.to_path_buf();
+        self
+    }
+
+    /// What the check of a removal reads beside the rows: the repository's root is the one handed in
+    /// or, with none, the one the rows are read under.
+    pub(crate) fn removal_facts(&self) -> super::removals::Facts {
+        let mut facts = self.facts.clone();
+        if facts.root.as_os_str().is_empty() {
+            facts.root = self.root.clone();
+        }
+        facts
     }
 
     /// The guarded lists, each a name and its file under the root.

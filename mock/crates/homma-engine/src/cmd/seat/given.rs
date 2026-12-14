@@ -28,7 +28,7 @@ use homma_org::surface_keys::{
 };
 
 use super::against::compared;
-use super::compose::{composed, of_role};
+use super::compose::named;
 use super::rows_now;
 use crate::cmd::Outcome;
 use crate::cmd::surface::{Given, Printer, entry_of, guard};
@@ -60,27 +60,13 @@ pub fn given(
             Given::read(cfg, manifest, record, out)?
         },
         Some(id) => {
-            let (rows, seats) = match composed(cfg, manifest, ws, &[id.to_string()])? {
+            let (rows, seat) = match named(cfg, manifest, ws, id)? {
                 Ok(c) => c,
                 Err(refused) => {
                     for line in refused {
                         out.refusal(&line);
                     }
                     return Ok(Outcome::Exit(1));
-                },
-            };
-            let seat = match seats.into_iter().find(|s| s.row_id().as_str() == id) {
-                Some(seat) => seat,
-                None => {
-                    match of_role(&rows, ws, id) {
-                        Ok(seat) => seat,
-                        Err(refused) => {
-                            for line in refused {
-                                out.refusal(&line);
-                            }
-                            return Ok(Outcome::Exit(1));
-                        },
-                    }
                 },
             };
             Given::of_composed(cfg, rows, &seat, out)?

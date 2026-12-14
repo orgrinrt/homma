@@ -418,7 +418,12 @@ order and reads each, **`surface::render`** renders a template through a fresh
 environment, **`surface::write`** writes a generated file ending in one newline,
 and **`surface::unclaimed`** lists what sits in the generated place and no source
 claims. The rules, the principles, the skills and the modes go through it, each a
-`Kind`; the personas' corpus has the same shape and moves onto it later.
+`Kind`; the personas' corpus has the same shape and moves onto it later. Which
+items of them a session loads is one function of this crate's, over the
+audience an item declares, `roles` and `where`, read from a rule's meta and a
+skill's alike, and the session; the rule corpus, the skill corpus and `homma
+rules load`, the one entry of what a session loads, each ask it, and none of
+them has a reader of its own.
 
 ### The surface keys
 
@@ -611,7 +616,29 @@ data, in the form upstream mockspace's registry crate takes a declaration in,
 `start_step` and `repository`, with the fields the root design gives, and only
 the kinds and fields homma's code reads. A class's `steps`, `reads`, `pushes`
 and `prompt_fields` are set families of the composition with no denying side,
-declared by the one list of families beside `dispatches`.
+declared by the one list of families beside `dispatches`. A `start_step` has,
+beside its other fields, `run`, a non-empty list of text, `check`, a non-empty
+list of text, `within`, a `repository`, `limit`, a whole number, `every_seat`,
+a flag, `miss`, `stop` or `report`, and `inputs`, a non-empty list of text,
+each optional. It declares `removal` too, with `paths` and `limit`, and a class's `removes` and
+`keeps`, which are one set family with a denying side, a keep on that side,
+declared by the one list of families. The checks of a removal are this crate's
+with the rest: its paths against `[start] removal_roots`, read as written, a
+wildcard and a `..` refused; each path against what is known before the run,
+each handed in as a fact and refused by name, the home and the roots where the
+path is one or holds one, the content repository's root, the repositories'
+directories, the configuration directory and the surface's places where it is
+one, lies inside one or holds one; and each removed path against each kept
+path of the same seat. So is the one function that answers whether an entry is
+protected at the run, over the facts the engine reads there and hands it, the
+git directories and working trees found, the engine's files and the files the
+floor programs resolve to with the links passed, by device and inode, and
+whether an entry is a mount point, by its device against its parent's and the
+mount table's mark, so the matrix of protected kinds and of mounts is tested
+here without a file and with no privilege. A bind refuses an untracked layer
+carrying `[start] removal_roots`, any key under `[org]` or `[offices]`, or an
+`unset` of a path under either, by name, here with the rest of what such a
+layer may not carry.
 
 The rows are read through the registry's environment, which this crate
 implements over the content repository: its root as the repository root and as
@@ -629,9 +656,13 @@ changed either is refused; every reference to a `seat_class`, a `seat`, a `surfa
 `start_step` or a `repository` answers to a row; no cycle runs through the steps' `after`,
 the check naming the steps of one it finds; no seat holds a step whose `after` names a
 step the seat does not run, the check naming both; a step's `when` names only words
-`[start] sources` lists, and no word where that key is unset; a step's `repositories` names only repositories every seat
-holding it reads or pushes to; no two `repository` rows share a directory, and each
-directory is one plain name; a seat has a class; a role names exactly one of a seat and a non-empty
+`[start] sources` lists, and no word where that key is unset; a step's `repositories`, and its `within`, name only repositories every seat
+holding it reads or pushes to; a step's `limit` is a whole number above zero;
+a step has a `run` or a `check`, the refusal naming the step;
+no two `repository` rows share a directory, and each
+directory is one plain name; no seat, a role naming classes checked as the
+seat it forms, has a plan that lacks a step marked `every_seat`, the check
+naming the seat and the step; a seat has a class; a role names exactly one of a seat and a non-empty
 list of classes; a seat's `agent` names a class it holds that carries a facet,
 and only where two or more do; a class dispatches only classes with a facet; no
 two classes name one persona template. The identity of a seat is checked through
@@ -679,17 +710,20 @@ the same seat. `homma seat bind` writes the binding record from it, under the
 clone's common git directory: the role, the seat or the word `formed` with the
 classes, the composed seat whole, the hook rows of the user place and the
 surface key rows the start read, the key rows in their row form and read back
-through the read of a row, and a digest of the bytes of the row and list
-files it was composed from. Every later question asked for the session reads
+through the read of a row, the tool rows and the denial rows of the seat's
+classes in their row form, read back the same way, and a digest of the bytes of
+the row and list files it was composed from. Every later question asked for the session reads
 that record; where the rows now compose the seat otherwise, it answers from the
 record and says so in one line. Such a question first takes the digest of the
 same files as they now are, and composes again only where it differs from the
 record's. A bind that is refused removes the record it would have replaced, and
 one that finds no role removes it and passes, so the session has no binding.
 
-The agent files are generated by class: one file a class with an agent facet,
-rendered from the template it names through the same path the personas take; a
-template no class names is reported and not written. The check refuses a class
+The agent files are generated by the bound seat: one file a class with an
+agent facet that the seat may dispatch or whose facet its main thread runs,
+rendered from the template it names through the same path the personas take,
+and none for a session with no binding; a template no class names is reported
+and not written. The check refuses a class
 naming a template the corpus does not hold, beside two classes naming one. The
 generation asks git, through homma's reader of git, of each path it would
 create or change in a git work tree, and refuses one git does not ignore; it
@@ -698,10 +732,11 @@ write of a root under the lock of its directory; and it keeps the tree's
 generation record, read and written here: for each file it wrote and each it
 read to make it, the size, modification time and inode last seen; for each
 directory whose entries decide which files those are, the names it lists; the
-digest of each file's bytes it wrote; and the engine's revision as one entry.
+digest of each file's bytes it wrote; the set of classes the bound seat gives
+files for as one entry; and the engine's revision as one entry.
 Where every entry and listing a file rests on is as recorded, and the file is
 older than the record's own write, the file is not made again; a file the record holds as written, its
-bytes still those recorded, that no class names any more is taken away, and any
-other file no class names is reported and left. The comparer of the files the
-classes give with a directory, which `homma agents render --against` runs, is
+bytes still those recorded, that the bound seat no longer gives is taken away,
+and any other file it does not give is reported and left. The comparer of the
+files a seat is given with a directory, which `homma agents render --against` runs, is
 this crate's, as the comparer of a seat with a settings file is.

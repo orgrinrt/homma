@@ -312,8 +312,9 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         } => {
             let cfg = load_config(&cli)?;
             let ws = org::load(&config_path(&cli))?;
-            // The harness names the session to every shell it starts.
-            let running = std::env::var("CLAUDE_CODE_SESSION_ID")
+            // The harness names the session to every shell it starts, by the variable the key
+            // `[start] session_variable` names.
+            let running = std::env::var(cfg.start.session_variable())
                 .ok()
                 .filter(|s| !s.is_empty());
             let ask = capture::Ask {
@@ -444,6 +445,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 RulesOp::Load {
                     session,
                     principles,
+                    modes,
                     all,
                 } => {
                     let cfg = load_config(&cli)?;
@@ -452,6 +454,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                         &config_path(&cli),
                         session,
                         principles,
+                        modes,
                         *all,
                         cli.output,
                     )?;
@@ -476,11 +479,14 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     };
                     tools::listing::run(&cfg, &config_path(&cli), shown)
                 },
-                Some(ToolsOp::Uncovered {}) => {
+                Some(ToolsOp::Uncovered {
+                    principles,
+                    modes,
+                }) => {
                     let cfg = load_config(&cli)?;
                     let manifest = config_path(&cli);
                     let ws = org::load(&manifest)?;
-                    tools::uncovered::run(&cfg, &manifest, &ws)
+                    tools::uncovered::run(&cfg, &manifest, &ws, principles, modes)
                 },
                 Some(ToolsOp::Run {
                     name,
@@ -596,11 +602,11 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     Ok(Outcome::Ok)
                 },
                 SkillsOp::Render {
+                    session,
                     modes,
-                    no_effort,
                 } => {
                     let cfg = load_config(&cli)?;
-                    skills::render::run(&cfg, modes, !*no_effort, cli.output)?;
+                    skills::render::run(&cfg, &config_path(&cli), session, modes, cli.output)?;
                     Ok(Outcome::Ok)
                 },
             }
@@ -616,9 +622,16 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 },
                 AgentsOp::Render {
                     against,
+                    seat,
                 } => {
                     let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, &config_path(&cli), against.as_deref(), cli.output)
+                    agents::render::run(
+                        &cfg,
+                        &config_path(&cli),
+                        against.as_deref(),
+                        seat.as_deref(),
+                        cli.output,
+                    )
                 },
             }
         },
@@ -647,6 +660,17 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
                 },
                 SeatOp::Denied {} => seat::denied(&cfg, &mut std::io::stdin().lock()),
+                SeatOp::Identity {
+                    address,
+                } => seat::identity(&cfg, &manifest, cli.dir.as_deref(), *address),
+                SeatOp::Offered {
+                    format,
+                    denied,
+                    id,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    seat::offered(&cfg, &manifest, &ws, id.as_deref(), *denied, *format)
+                },
                 SeatOp::Given {
                     format,
                     id,
@@ -675,30 +699,40 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         } => {
             let cfg = load_config(&cli)?;
             let manifest = config_path(&cli);
+            // The option the command line gave, which names the tree a verb judges where no
+            // variable of the host does.
+            let dir = cli.dir.as_deref();
             match op {
-                None => start::start(&cfg, &manifest, role.as_deref()),
+                None => start::start(&cfg, &manifest, dir, role.as_deref()),
                 Some(StartOp::Plan {
                     name,
                 }) => {
                     let ws = org::load(&manifest)?;
                     start::plan(&cfg, &manifest, &ws, name.as_deref())
                 },
-                Some(StartOp::Wait {}) => start::wait(&cfg),
-                Some(StartOp::Show {}) => start::show(&cfg),
-                Some(StartOp::Held {}) => start::held(&cfg),
+                Some(StartOp::Wait {}) => start::wait(&cfg, dir),
+                Some(StartOp::Show {}) => start::show(&cfg, dir),
+                Some(StartOp::Held {}) => start::held(&cfg, dir),
+                Some(StartOp::Rehearse {
+                    plant,
+                }) => start::rehearse(&cfg, &manifest, dir, *plant),
                 Some(StartOp::Prompt {
                     text,
                     role: prompt_role,
                 }) => {
                     let ws = org::load(&manifest)?;
-                    start::prompt(&cfg, &manifest, &ws, *text, prompt_role.as_deref())
+                    start::prompt(&cfg, &manifest, dir, &ws, *text, prompt_role.as_deref())
                 },
                 Some(StartOp::Field {
                     name,
-                }) => start::field(&cfg, name),
+                }) => start::field(&cfg, dir, name),
                 Some(StartOp::Run {
-                    ids,
-                }) => start::run(&cfg, &manifest, ids),
+                    queue,
+                }) => start::run(&cfg, &manifest, dir, *queue),
+                Some(StartOp::Removal {
+                    id,
+                }) => start::removal(&cfg, id),
+                Some(StartOp::Found) => start::found(&cfg),
             }
         },
         Command::Surface {

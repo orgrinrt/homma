@@ -56,6 +56,47 @@ fn a_binds_word_the_sources_do_not_list_refuses_the_manifest_naming_the_word() {
 }
 
 #[test]
+fn a_reach_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_above_zero_reads() {
+    // Mutation: a `[start]` table read without the refusal reads the zero.
+    let text = MANIFEST.replace("kept_lines = 12", "reach_seconds = 0");
+    let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());
+    assert!(err.contains("[start] reach_seconds"), "{err}");
+    let ok = MANIFEST.replace("kept_lines = 12", "reach_seconds = 5");
+    assert_eq!(Config::parse(&ok).unwrap().start.reach_seconds, Some(5));
+}
+
+#[test]
+fn a_check_bound_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_above_zero_reads() {
+    // Mutation: a `[start]` table whose check bound is read without the refusal reads the zero.
+    let text = MANIFEST.replace("kept_lines = 12", "check_seconds = 0");
+    let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());
+    assert!(err.contains("[start] check_seconds"), "{err}");
+    let ok = MANIFEST.replace("kept_lines = 12", "check_seconds = 5");
+    assert_eq!(Config::parse(&ok).unwrap().start.check_seconds, Some(5));
+}
+
+#[test]
+fn a_file_budget_of_zero_seconds_refuses_the_manifest_naming_the_key_and_one_above_zero_reads() {
+    // Mutation: a `[start]` table whose file budget is read without the refusal reads the zero.
+    let text = MANIFEST.replace("kept_lines = 12", "file_seconds = 0");
+    let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());
+    assert!(err.contains("[start] file_seconds"), "{err}");
+    let ok = MANIFEST.replace("kept_lines = 12", "file_seconds = 5");
+    assert_eq!(Config::parse(&ok).unwrap().start.file_seconds, Some(5));
+}
+
+#[test]
+fn a_session_field_of_start_is_read_with_the_manifest_and_none_where_unwritten() {
+    // Mutation: a key the `[start]` table does not carry is refused as one it does not know, so the
+    // parse fails; one read into another field fails the second assertion.
+    let text = MANIFEST.replace("kept_lines = 12", "session_field = \"session_id\"");
+    let cfg = Config::parse(&text).unwrap();
+    assert_eq!(cfg.start.session_field.as_deref(), Some("session_id"));
+    assert_eq!(cfg.start.source_field.as_deref(), Some("source"));
+    assert_eq!(Config::parse(MANIFEST).unwrap().start.session_field, None);
+}
+
+#[test]
 fn a_key_of_start_the_manifest_does_not_know_refuses_it_naming_the_key() {
     let text = MANIFEST.replace("kept_lines = 12", "kept_line = 12");
     let err = homma_core::resolve::chain(&Config::parse(&text).unwrap_err());

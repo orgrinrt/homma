@@ -65,13 +65,65 @@ impl Lock {
     /// is spent. `who` names the writer that holds such a lock, for the
     /// refusal.
     pub fn take(path: PathBuf, wait: Duration, who: &str) -> Result<Self> {
-        let file = File::options()
+        let file = Self::opened(&path)?;
+        Self::held(file, &path, wait, who)
+    }
+
+    /// Lock `path` by the same take as [`Self::take`], retried until `wait` is
+    /// spent, and none where its holder still holds it then.
+    pub fn take_within(path: &Path, wait: Duration) -> Result<Option<Self>> {
+        let file = Self::opened(path)?;
+        Self::tried(file, path, wait)
+    }
+
+    /// Lock `path`, made empty where it is not there, waiting with no bound for
+    /// whoever holds it.
+    pub fn wait_for(path: &Path) -> Result<Self> {
+        let file = Self::opened(path)?;
+        file.lock()
+            .with_context(|| format!("locking {}", path.display()))?;
+        Ok(Self {
+            _held: file,
+        })
+    }
+
+    /// Whether nobody holds the lock on `path`: tried once and let go at once,
+    /// never retried, and a file that is not there free, nothing made.
+    pub fn is_free(path: &Path) -> Result<bool> {
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+            Err(e) => return Err(e).with_context(|| format!("opening {}", path.display())),
+        };
+        match file.try_lock() {
+            Ok(()) => Ok(true),
+            Err(TryLockError::WouldBlock) => Ok(false),
+            Err(TryLockError::Error(e)) => {
+                Err(e).with_context(|| format!("locking {}", path.display()))
+            },
+        }
+    }
+
+    /// The open file the lock is on, which holds it for as long as it, or a
+    /// descriptor of the same opening, is open.
+    pub fn into_file(self) -> File {
+        self._held
+    }
+
+    /// The open file the lock is on, for a holder that writes into the file
+    /// it locks.
+    pub const fn file(&self) -> &File {
+        &self._held
+    }
+
+    /// The lock file at `path`, made empty where it is not there.
+    fn opened(path: &Path) -> Result<File> {
+        File::options()
             .write(true)
             .create(true)
             .truncate(false)
-            .open(&path)
-            .with_context(|| format!("opening {}", path.display()))?;
-        Self::held(file, &path, wait, who)
+            .open(path)
+            .with_context(|| format!("opening {}", path.display()))
     }
 
     /// Lock the directory `dir` through a handle of it, made first by `make`
@@ -107,20 +159,31 @@ impl Lock {
 
     /// The lock on the open `file` at `path`, retried until `wait` is spent.
     fn held(file: File, path: &Path, wait: Duration, who: &str) -> Result<Self> {
+        match Self::tried(file, path, wait)? {
+            Some(held) => Ok(held),
+            None => {
+                bail!(
+                    "{} is held; another {who} is writing, and its lock ends with it",
+                    path.display()
+                )
+            },
+        }
+    }
+
+    /// The lock on the open `file` at `path`, retried until `wait` is spent,
+    /// none where it is still held then.
+    fn tried(file: File, path: &Path, wait: Duration) -> Result<Option<Self>> {
         let start = Instant::now();
         loop {
             match file.try_lock() {
                 Ok(()) => {
-                    return Ok(Self {
+                    return Ok(Some(Self {
                         _held: file,
-                    });
+                    }));
                 },
                 Err(TryLockError::WouldBlock) => {
                     if start.elapsed() >= wait {
-                        bail!(
-                            "{} is held; another {who} is writing, and its lock ends with it",
-                            path.display()
-                        );
+                        return Ok(None);
                     }
                     std::thread::sleep(Duration::from_millis(10));
                 },

@@ -25,6 +25,17 @@ pub fn step(id: &str, run: &[&str], fields: &str) -> (String, String) {
     (id.to_string(), row)
 }
 
+/// A check row: its id and its text, `check` the program and its arguments, no `run`, `fields`
+/// written after.
+pub fn check_row(id: &str, check: &[&str], fields: &str) -> (String, String) {
+    let argv: Vec<String> = check.iter().map(|a| format!("{a:?}")).collect();
+    let row = format!(
+        "[[start_step]]\nid = \"{id}\"\ndescription = \"d\"\ncheck = [{}]\n{fields}\n",
+        argv.join(", ")
+    );
+    (id.to_string(), row)
+}
+
 /// A step that writes its own id on a line of `ran` under the root, and so shows it ran.
 pub fn marks(id: &str, fields: &str) -> (String, String) {
     step(id, &["sh", "-c", &format!("echo {id} >> ran")], fields)
@@ -148,6 +159,35 @@ pub fn named(root: &Path) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The file of the step `id`'s output as `homma start show` names it, none where it names none.
+pub fn step_file(root: &Path, id: &str) -> Option<std::path::PathBuf> {
+    let shown = show(root);
+    let opening = format!("# the file of the step `{id}`: ");
+    String::from_utf8_lossy(&shown.stdout)
+        .lines()
+        .find_map(|l| l.strip_prefix(&opening).map(std::path::PathBuf::from))
+}
+
+/// What the file of the step `id`'s output holds, empty where there is no file.
+pub fn step_output(root: &Path, id: &str) -> String {
+    step_file(root, id)
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .unwrap_or_default()
+}
+
+/// Polls `done` every twentieth of a second until it holds, for at most `secs` seconds, and says
+/// whether it held: the bound of a test that waits on another process.
+pub fn within(secs: u64, mut done: impl FnMut() -> bool) -> bool {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+    while std::time::Instant::now() < until {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    done()
 }
 
 /// A step that waits for a file `go` under the root to appear, then ends, and a start that has

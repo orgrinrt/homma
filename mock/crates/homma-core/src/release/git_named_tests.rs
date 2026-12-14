@@ -196,8 +196,12 @@ fn the_hooks_directory_and_path_are_read_from_the_repository_named() {
         )
     };
     let before = read(ours.path());
-    assert!(before.0.starts_with(ours.path()), "{before:?}");
-    assert_eq!(before.1, Some(ours.path().join("ours-hooks")));
+    // both are read as the directories they name, so the temporary directory
+    // is compared in its canonical form, which is the one a link in its path
+    // would change
+    let canonical = ours.path().canonicalize().unwrap();
+    assert!(before.0.starts_with(&canonical), "{before:?}");
+    assert_eq!(before.1, Some(canonical.join("ours-hooks")));
     // SAFETY: this test's own process, and the test has started no thread.
     unsafe { handed(&own, other.path()) };
     assert_eq!(read(ours.path()), before);

@@ -20,7 +20,18 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use homma_api::{AbsPath, Denied, Root};
-use homma_org::agents::{Digest, Persona, Personas, Record, Revision, Stat, Written, key, listing};
+use homma_org::agents::{
+    Digest,
+    Facets,
+    Persona,
+    Personas,
+    Record,
+    Revision,
+    Stat,
+    Written,
+    key,
+    listing,
+};
 use homma_org::seats::Rows;
 
 use crate::files::Lock;
@@ -41,6 +52,9 @@ pub(crate) struct Where<'a> {
     pub record: Option<&'a Path>,
     /// What a root refuses to write under.
     pub denied: &'a Denied,
+    /// The files the run is given: the classes the bound seat may dispatch and its main thread's
+    /// facet, none for a session with no binding.
+    pub given:  &'a Facets,
 }
 
 /// What a full run reads first, given by the caller: the rows, which name every file before any
@@ -112,7 +126,8 @@ fn moved(path: &Path, held: &Stat, at: &Stat, digest_held: Option<&Digest>) -> b
 
 /// Whether anything every file rests on is not as the record holds it.
 fn global_moved(at: &Where, record: &Record, written_at: &Stat) -> bool {
-    if record.engine != Revision::of(crate::cli::VERSION) {
+    if record.engine != Revision::of(crate::cli::VERSION) || record.given.as_ref() != Some(at.given)
+    {
         return true;
     }
     let read_moved = record
@@ -254,11 +269,7 @@ fn full_run(
     let recorded = old
         .iter()
         .flat_map(|r| r.written.keys().map(String::as_str));
-    let named: Vec<&str> = rows
-        .classes()
-        .values()
-        .filter_map(|c| c.agent.as_deref())
-        .collect();
+    let named: Vec<&str> = at.given.templates(&rows).into_iter().collect();
     if !named.is_empty() || recorded.clone().next().is_some() {
         ask(at, named.iter().copied().chain(recorded))?;
     }
@@ -269,7 +280,7 @@ fn full_run(
         identities,
     } = gather()?;
     let (files, unnamed) = corpus
-        .files(&rows)
+        .files_of(&rows, at.given)
         .with_context(|| format!("generating the agent files into {}", at.dst.display()))?;
     let mut report = Report {
         full: true,
@@ -289,6 +300,7 @@ fn full_run(
         .transpose()?;
     let mut record = Record {
         engine: Revision::of(crate::cli::VERSION),
+        given: Some(at.given.clone()),
         ..Record::default()
     };
     for (name, text) in &files {
@@ -313,7 +325,7 @@ fn full_run(
             report.removed.push(name.clone());
         }
     }
-    let mut unclaimed = corpus.unclaimed(&rows, at.dst)?;
+    let mut unclaimed = corpus.unclaimed_of(&rows, at.dst, at.given)?;
     unclaimed.retain(|name| !identities.contains(name));
     report.unclaimed = unclaimed;
     for path in &read {

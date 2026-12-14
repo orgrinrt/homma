@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
 use homma_core::Config;
+use homma_org::agents::Facets;
 use homma_org::seats::{ComposedSeat, RecordUnread, RecordedRows};
 use homma_org::surface_keys::{KeyRowForm, RecordedCalls, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
@@ -94,6 +95,12 @@ pub(crate) struct Recorded {
     /// The denial rows, read as the key rows are and with no default.
     #[serde(rename = "denials")]
     _denials:            serde::de::IgnoredAny,
+    /// The tool rows of the seat's classes, read as the denial rows are and with no default.
+    #[serde(rename = "tools")]
+    _tools:              serde::de::IgnoredAny,
+    /// The removal rows of the seat's classes, read as the denial rows are and with no default.
+    #[serde(rename = "removals")]
+    _removals:           serde::de::IgnoredAny,
 }
 
 /// The composed seat as the record holds it.
@@ -102,8 +109,10 @@ pub(crate) struct Recorded {
 pub(crate) struct RecordedSeat {
     pub(super) of: RecordedOf,
     classes: Vec<String>,
+    /// The identity as the bind resolved it, none for a seat with no identity. A record of an
+    /// earlier build holds the handle as a bare text, which does not read as this table.
     #[serde(default)]
-    identity: Option<String>,
+    pub(super) identity: Option<RecordedIdentity>,
     #[serde(default)]
     agent: Option<RecordedGiven>,
     pub(super) dispatches: RecordedItems,
@@ -114,6 +123,9 @@ pub(crate) struct RecordedSeat {
     /// The calls the seat is given, the lines of its tool rows allowed and the lines of its denials
     /// denied. Read with no default, as the hook rows are.
     calls: RecordedCalls,
+    /// The removals the seat's classes give, each with the classes that gave it, and the removals
+    /// they keep on the denying side. Read with no default, as the hook rows are.
+    pub(super) removals: RecordedItems,
     /// The steps of the plan, in the plan's order. Read with no default, as the hook rows are.
     pub(crate) plan: Vec<RecordedStep>,
     /// The repositories the seat reads, a pushed one among them.
@@ -124,6 +136,18 @@ pub(crate) struct RecordedSeat {
     pub(crate) prompt_fields: Vec<String>,
     /// The rows of the repositories the seat needs, as the bind read them.
     pub(crate) repository_rows: Vec<RecordedRepository>,
+}
+
+/// The identity a seat works under as the record holds it: the handle of the catalogue's entry and
+/// its agent address, as the bind resolved them, none for an entry that holds no address.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecordedIdentity {
+    /// The entry's handle.
+    pub(crate) handle:  String,
+    /// The entry's agent address.
+    #[serde(default)]
+    pub(crate) address: Option<String>,
 }
 
 /// A repository the seat needs as the record holds its row.
@@ -154,9 +178,60 @@ pub(crate) struct RecordedStep {
     pub(crate) repositories:    Vec<String>,
     /// It is marked to wait for the first accepted prompt.
     pub(crate) prompt:          bool,
+    /// The program that shows whether what it puts in place is there and current; none for a step
+    /// with no check, and for a record written before the field.
+    #[serde(default)]
+    pub(crate) check:           Vec<String>,
+    /// The repository whose clone it runs from, none for a step that runs from the root, and for a
+    /// record written before the field.
+    #[serde(default)]
+    pub(crate) within:          Option<String>,
+    /// The seconds each program of it may run, none for a step whose programs have no limit, and
+    /// for a record written before the field.
+    #[serde(default)]
+    pub(crate) limit:           Option<u64>,
+    /// What a failure of it does, `stop` for a record written before the field.
+    #[serde(default)]
+    pub(crate) miss:            homma_org::seats::StepMiss,
+    /// The paths its check reads, none for a step whose check runs at every start, and for a record
+    /// written before the field.
+    #[serde(default)]
+    pub(crate) inputs:          Vec<String>,
     /// It lies in the second part of the plan.
     pub(crate) waits_on_prompt: bool,
     given_by:                   Vec<String>,
+}
+
+impl RecordedStep {
+    /// The repositories the step needs cloned before it runs: those it names and the one it runs
+    /// within, each once.
+    pub(crate) fn clones(&self) -> Vec<String> {
+        let mut all = self.repositories.clone();
+        if let Some(within) = &self.within {
+            if !all.contains(within) {
+                all.push(within.clone());
+            }
+        }
+        all
+    }
+
+    /// The step as composed, in the one form `homma-org` defines, which a kept pass of its check
+    /// rests on.
+    pub(crate) fn form(&self) -> homma_org::seats::StepForm {
+        homma_org::seats::StepForm {
+            id:           self.id.clone(),
+            run:          self.run.clone(),
+            after:        self.after.clone(),
+            when:         self.when.clone(),
+            repositories: self.repositories.clone(),
+            prompt:       self.prompt,
+            within:       self.within.clone(),
+            limit:        self.limit,
+            miss:         self.miss,
+            inputs:       self.inputs.clone(),
+            check:        self.check.clone(),
+        }
+    }
 }
 
 /// A composed surface value as the record holds it.
@@ -252,6 +327,15 @@ impl Recorded {
         &self.composed.lists
     }
 
+    /// The agent files the seat is given: the classes it may dispatch, and the template of the
+    /// facet its main thread runs.
+    pub(crate) fn facets(&self) -> Facets {
+        Facets::of(
+            self.composed.dispatches.allowed.keys().cloned(),
+            self.composed.agent.as_ref().map(|a| a.value.clone()),
+        )
+    }
+
     /// The calls the seat is given as the record holds them, whose lines the permission lines are
     /// written from.
     pub(crate) const fn calls(&self) -> &RecordedCalls {
@@ -282,10 +366,20 @@ struct RecordedGiven {
 #[serde(deny_unknown_fields)]
 pub(super) struct RecordedItems {
     pub(super) allowed: BTreeMap<String, Vec<String>>,
-    denied:             BTreeMap<String, Vec<String>>,
+    pub(super) denied:  BTreeMap<String, Vec<String>>,
 }
 
 impl RecordedSeat {
+    /// The removals the seat runs, given by a class and kept by none, in the order of their ids.
+    pub(crate) fn removals_run(&self) -> Vec<String> {
+        self.removals.allowed.keys().cloned().collect()
+    }
+
+    /// The removals a class of the seat keeps, each with the classes that keep it; none of them runs.
+    pub(crate) fn removals_kept(&self) -> BTreeMap<String, Vec<String>> {
+        self.removals.denied.clone()
+    }
+
     /// The composed seat `seat` in the record's form.
     pub(super) fn of_seat(seat: &ComposedSeat) -> Result<Self> {
         toml::Value::try_from(seat)
@@ -311,6 +405,8 @@ impl RecordedSeat {
             && given(&self.agent, &other.agent)
             && self.dispatches.allowed == other.dispatches.allowed
             && self.dispatches.denied == other.dispatches.denied
+            && self.removals.allowed == other.removals.allowed
+            && self.removals.denied == other.removals.denied
             && self.values == other.values
             && self.lists == other.lists
             && self.plan == other.plan
