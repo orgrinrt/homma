@@ -29,6 +29,8 @@ mod matching;
 mod offered;
 #[path = "seats/overlay.rs"]
 mod overlay;
+#[path = "seats/protected.rs"]
+mod protected;
 #[path = "seats/recorded_denials.rs"]
 mod recorded_denials;
 #[path = "seats/schema.rs"]
