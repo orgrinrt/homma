@@ -112,6 +112,7 @@ fn not_taken(prompt: &str, bound: &str) -> String {
 pub fn prompt(
     cfg: &Config,
     manifest: &Path,
+    dir: Option<&Path>,
     ws: &Workspace,
     as_text: bool,
     option: Option<&str>,
@@ -120,7 +121,7 @@ pub fn prompt(
     // A prompt the host's event refuses never reaches the session's agent, so where the directory the
     // host named for the session is no directory, which nothing inside the session mends, the prompt
     // is let through with the line and the calls stay held by `held`.
-    let tree = match record::judged(&cfg.workspace.path) {
+    let tree = match record::judged(cfg, dir) {
         Ok(tree) => tree,
         Err(failure) => {
             let Some(none) = failure.downcast_ref::<record::NoProjectDirectory>() else {
@@ -140,15 +141,33 @@ pub fn prompt(
     if let Some(refused) = super::inside::refused(&tree) {
         return Ok(refused);
     }
-    // The input read to its end before any lock is taken, so a prompt whose input is still being
-    // written holds no start of the tree.
+    let outcome = in_tree(cfg, manifest, &tree, ws, as_text, option)?;
+    // A prompt the verb exits 0 on prints each reported line no earlier prompt printed, once, and
+    // marks it printed; a prompt it refuses prints and marks none.
+    if matches!(outcome, Outcome::Ok) {
+        for line in super::reported::take(&tree.record())? {
+            println!("{line}");
+        }
+    }
+    Ok(outcome)
+}
+
+/// The prompt over the tree `tree` judged: the start lock held while it binds or releases steps.
+fn in_tree(
+    cfg: &Config,
+    manifest: &Path,
+    tree: &record::Judged,
+    ws: &Workspace,
+    as_text: bool,
+    option: Option<&str>,
+) -> Result<Outcome> {
     // The input read to its end before any lock is taken, so a prompt whose input is still being
     // written holds no start of the tree.
     let text = text(cfg, as_text);
     // The tree's start lock, held while the prompt binds or releases steps and until it has handed
     // them on, as a start holds it, so no moment shows the steps owed with the tree's locks free;
     // a prompt made while a start's own part runs reads the record that start leaves.
-    let mut held = Some(locks::Locks::of(&tree).start()?);
+    let mut held = Some(locks::Locks::of(tree).start()?);
     let rec = Record::read(&tree.record())?.unwrap_or_default();
     // After a prompt that was accepted or let an unbound session through, the record alone says so.
     if rec.accepted || rec.let_through {
@@ -171,7 +190,7 @@ pub fn prompt(
             bound_session(
                 cfg,
                 manifest,
-                &tree,
+                tree,
                 &text,
                 bound.role.as_str(),
                 &wanted,
@@ -180,7 +199,7 @@ pub fn prompt(
                 &mut held,
             )
         },
-        None => unbound_session(cfg, manifest, ws, &tree, &text, option, &mut held),
+        None => unbound_session(cfg, manifest, ws, tree, &text, option, &mut held),
     }
 }
 
@@ -243,7 +262,7 @@ fn bound_session(
     })?;
     if hands {
         let locks = locks::Locks::of(tree);
-        hand::on(manifest, &locks)?;
+        hand::on(manifest, tree, &locks)?;
         // Handed on, the start lock may go, as a start's does.
         *held = None;
         println!("{}", hand::line(tree, &locks, None));
@@ -338,6 +357,7 @@ fn unbound_session(
         *rec = Record {
             run: rec.run + 1,
             binding: digest,
+            session: rec.session.take(),
             sources: std::mem::take(&mut rec.sources),
             waiting: std::mem::take(&mut rec.waiting),
             ..Record::default()

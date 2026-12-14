@@ -202,6 +202,7 @@ fn a_variable_that_is_not_valid_unicode_is_refused_naming_it_by_its_key_and_not_
         .arg("--config")
         .arg(d.path().join("homma.toml"))
         .args(["seat", "bind"])
+        .env("CLAUDE_CONFIG_DIR", support::surface::config(d.path()))
         .env(VAR, std::ffi::OsStr::from_bytes(b"re\xffview"))
         .output()
         .unwrap();

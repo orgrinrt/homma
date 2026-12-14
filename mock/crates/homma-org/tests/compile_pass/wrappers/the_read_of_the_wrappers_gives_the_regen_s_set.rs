@@ -7,7 +7,7 @@ use homma_api::ContainedPath;
 use homma_org::surface_keys::{PlaceGiven, SharedSweep, Wrappers};
 
 fn read(dir: &ContainedPath, rewritten: Vec<String>) -> (PlaceGiven, SharedSweep) {
-    let read = Wrappers::read(dir);
+    let read = Wrappers::read(dir, "CLAUDE_PROJECT_DIR");
     (read.local(rewritten), read.shared())
 }
 

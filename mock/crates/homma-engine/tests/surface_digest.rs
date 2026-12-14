@@ -14,7 +14,7 @@ use std::path::Path;
 
 use support::bin;
 use support::seats::{put, run_git, seat, text};
-use support::surface::{over, present, put_value, user};
+use support::surface::{config, over, present, put_value, user};
 
 /// The line a verb prints where the rows now compose the seat otherwise.
 const OTHERWISE: &str = "compose this seat otherwise";
@@ -35,6 +35,7 @@ fn rendered(root: &Path) -> String {
         .arg("--config")
         .arg(root.join("homma.toml"))
         .args(["rules", "render"])
+        .env("CLAUDE_CONFIG_DIR", config(root))
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", text(&out));

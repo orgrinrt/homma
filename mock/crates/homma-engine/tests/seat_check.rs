@@ -165,6 +165,25 @@ fn check_reads_the_sources_the_manifest_lists_for_a_step_s_when_word() {
 }
 
 #[test]
+fn check_refuses_a_step_with_neither_run_nor_check_naming_it_and_passes_a_check_row() {
+    // Mutation: a check that reads `run` alone refuses the check row, one that reads neither
+    // passes the step with nothing to do.
+    let neither = check_with(
+        "[[start_step]]\nid = \"idle\"\ndescription = \"d\"\n",
+        None,
+        &[],
+    );
+    one_line(&neither, &["`idle`", "`run`", "`check`"]);
+    let row = check_with(
+        "[[start_step]]\nid = \"seen\"\ndescription = \"d\"\ncheck = [\"true\"]\n",
+        None,
+        &[],
+    );
+    assert_eq!(row.status.code(), Some(0), "{}", text(&row));
+    assert_eq!(text(&row), "");
+}
+
+#[test]
 fn check_prints_a_reference_no_row_answers() {
     let out = check_with(
         "[[role]]\nid = \"lost\"\ndescription = \"Names no seat there is.\"\nseat = \"nowhere\"\n",

@@ -12,7 +12,10 @@
 //! read, as not checked; and each by-hand place of the rows against the
 //! session's environment, a secret by its name alone, one of `miss = stop`
 //! stopping the start with exit `2` and any other printing its line and
-//! passing.
+//! passing. Each drift is handed back by its row and its place: one at a place
+//! the generator writes never stops, and one at a place a person writes, the
+//! session's environment and the shared project file, stops where its row says
+//! `miss = stop`.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -34,6 +37,8 @@ use homma_org::surface_keys::{
 };
 use serde_json::{Map, Value};
 
+use super::drift::{Drift, Drifts, SHARED_PLACE, id_of, stops};
+use super::env::Env;
 use super::place::{json, read, value_at};
 use super::write::{Given, home_moved, path, writer};
 use super::{Printer, guard, rows};
@@ -49,16 +54,22 @@ pub(crate) struct Reported {
     pub(crate) line: Shown,
 }
 
-/// What a check hands back beside the lines it printed: how it ended, and the misses it found by
-/// their kind, so no caller tells a miss from a word or a prefix of a printed line.
+/// What a check hands back beside the lines it printed: how it ended, and the misses and drifts it
+/// found by their kind, so no caller tells one from a word or a prefix of a printed line.
 pub(crate) struct Checked {
     /// Exit 0, or 1 where the rows or lists of the seat did not read, or 2 where a stopping miss
-    /// was found.
+    /// or a drift that stops was found.
     pub(crate) outcome:  Outcome,
     /// The misses of `miss = report`, each key once.
     pub(crate) reported: Vec<Reported>,
-    /// The lines of the misses of `miss = stop`, in the rows' order.
+    /// The lines of the misses of `miss = stop` and of the drifts that stop, the drifts first, each
+    /// group in the rows' order.
     pub(crate) stopping: Vec<Shown>,
+    /// The id of every miss named, whatever its rule, each once.
+    pub(crate) missed:   Vec<String>,
+    /// Every drift named, at the places the generator writes and at those a person writes, each
+    /// row and place once.
+    pub(crate) drifts:   Vec<Drift>,
 }
 
 impl Checked {
@@ -68,7 +79,22 @@ impl Checked {
             outcome,
             reported: Vec::new(),
             stopping: Vec::new(),
+            missed: Vec::new(),
+            drifts: Vec::new(),
         }
+    }
+
+    /// The check with the drifts `found` added: the drifts that stop stop it, and stand before the
+    /// misses that stop.
+    fn with(mut self, found: Drifts) -> Self {
+        if !found.stopping.is_empty() {
+            self.outcome = Outcome::Exit(2);
+        }
+        let mut stopping = found.stopping;
+        stopping.append(&mut self.stopping);
+        self.stopping = stopping;
+        self.drifts = found.found;
+        self
     }
 }
 
@@ -79,15 +105,26 @@ pub fn check(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Outcome
 
 /// `homma surface check`, with the misses it found handed back by their kind.
 pub(crate) fn checked(cfg: &Config, manifest: &Path, out: &mut Printer) -> Result<Checked> {
+    checked_in(cfg, manifest, &Env::process(), out)
+}
+
+/// `checked`, reading the variables of the session from `env` and not from the process.
+pub(crate) fn checked_in(
+    cfg: &Config,
+    manifest: &Path,
+    env: &Env,
+    out: &mut Printer,
+) -> Result<Checked> {
     if let Some(record) = seat::bound_record(&cfg.workspace.path)? {
-        return bound(cfg, manifest, record, out);
+        return bound(cfg, manifest, record, env, out);
     }
     let Some(rows) = rows(cfg, manifest, out)? else {
         return Ok(Checked::ended(Outcome::Exit(1)));
     };
-    shared(cfg, &rows, out)?;
+    let mut drifts = Drifts::default();
+    shared(cfg, &rows, &mut drifts, out)?;
     not_checked(&rows, out);
-    Ok(misses(&rows, None, out))
+    Ok(misses(&rows, None, env, out).with(drifts))
 }
 
 /// The check of the seat `record` binds, from the key rows and the hook rows
@@ -100,6 +137,7 @@ fn bound(
     cfg: &Config,
     manifest: &Path,
     record: seat::Recorded,
+    env: &Env,
     out: &mut Printer,
 ) -> Result<Checked> {
     if home_moved(cfg)? {
@@ -110,29 +148,33 @@ fn bound(
     };
     let writer = writer(cfg)?;
     let guarded = guard(cfg);
+    let mut drifts = Drifts::default();
     for at in given.laid.places() {
         let place = at.reached();
         let held = writer.held(place)?;
         let owned = given.owned(at);
+        let here = KeyPlace::Reachable(place);
         for laid in owned.laid() {
             let Some(row) = given.rows.keys().get(laid.row().as_str()) else {
                 continue;
             };
-            let line = Shown::line()
-                .levels(row.key())
-                .key_place(KeyPlace::Reachable(place));
+            let line = Shown::line().levels(row.key()).key_place(here);
+            let id = id_of(row.key().as_slice());
             match (laid.put(), value_at(&held, laid.path())) {
-                (Put::Set(v), None) => out.line(shown(line.word(Word::Missing), v)),
+                (Put::Set(v), None) => {
+                    drifts.name(out, id, here, shown(line.word(Word::Missing), v), false);
+                },
                 (Put::Set(v), Some(now)) if *now != json(v) => {
-                    out.line(shown(line.word(Word::Differs), v));
+                    drifts.name(out, id, here, shown(line.word(Word::Differs), v), false);
                 },
                 (Put::Take, Some(_)) => {
-                    out.line(line.word(Word::Differs).value(&SurfaceValue::Absent));
+                    let line = line.word(Word::Differs).value(&SurfaceValue::Absent);
+                    drifts.name(out, id, here, line, false);
                 },
                 _ => {},
             }
         }
-        guarded_drift(&guarded, place, &held, &owned, &writer, out)?;
+        guarded_drift(&guarded, place, &held, &owned, &writer, &mut drifts, out)?;
         for levels in writer.stale(place, &owned)? {
             let by_row = given.rows.keys().values().find(|r| r.key() == &levels);
             let line = match (by_row, entry_of(&guarded, levels.as_slice())) {
@@ -158,13 +200,13 @@ fn bound(
         else {
             continue;
         };
-        if std::env::var(name).is_ok_and(|now| now != *want) {
-            out.line(
-                Shown::line()
-                    .levels(row.key())
-                    .key_place(KeyPlace::ByHand(ByHand::EnvDialog))
-                    .word(Word::Differs),
-            );
+        if env.var(name).is_some_and(|now| now != *want) {
+            let here = KeyPlace::ByHand(ByHand::EnvDialog);
+            let line = Shown::line()
+                .levels(row.key())
+                .key_place(here)
+                .word(Word::Differs);
+            drifts.name(out, id_of(row.key().as_slice()), here, line, stops(row));
         }
     }
     let user = writer.held(Reachable::UserSettings)?;
@@ -172,11 +214,12 @@ fn bound(
         &given.rows,
         &user,
         &writer.held(Reachable::ProjectSettings)?,
+        &mut drifts,
         out,
     );
-    shared(cfg, &given.rows, out)?;
+    shared(cfg, &given.rows, &mut drifts, out)?;
     not_checked(&given.rows, out);
-    Ok(misses(&given.rows, Some(&user), out))
+    Ok(misses(&given.rows, Some(&user), env, out).with(drifts))
 }
 
 /// Each produced key compared at the project's local file against its value in the user settings,
@@ -187,20 +230,23 @@ fn produced_drift(
     rows: &Rows,
     user: &Map<String, Value>,
     local: &Map<String, Value>,
+    drifts: &mut Drifts,
     out: &mut Printer,
 ) {
+    let here = KeyPlace::Reachable(Reachable::ProjectSettings);
     for row in rows.keys().values() {
         if row.value() != Some(&SurfaceValue::Produced) {
             continue;
         }
         let Some(at) = path(row) else { continue };
         let Some(want) = value_at(user, &at) else { continue };
-        let line = Shown::line()
-            .levels(row.key())
-            .key_place(KeyPlace::Reachable(Reachable::ProjectSettings));
+        let line = Shown::line().levels(row.key()).key_place(here);
+        let id = id_of(row.key().as_slice());
         match value_at(local, &at) {
-            None => out.line(line.word(Word::Missing)),
-            Some(now) if now != want => out.line(line.word(Word::Differs)),
+            None => drifts.name(out, id, here, line.word(Word::Missing), false),
+            Some(now) if now != want => {
+                drifts.name(out, id, here, line.word(Word::Differs), false);
+            },
             Some(_) => {},
         }
     }
@@ -235,13 +281,14 @@ fn guarded_drift(
     held: &Map<String, Value>,
     owned: &PlaceGiven,
     writer: &super::place::Writer,
+    named: &mut Drifts,
     out: &mut Printer,
 ) -> Result<()> {
-    let mut drifts: Vec<(&GuardEntry, Word)> = Vec::new();
+    let mut found: Vec<(&GuardEntry, Word)> = Vec::new();
     let mut drift = |path: &[String], word: Word| {
         if let Some(entry) = entry_of(guarded, path) {
-            if !drifts.contains(&(entry, word)) {
-                drifts.push((entry, word));
+            if !found.contains(&(entry, word)) {
+                found.push((entry, word));
             }
         }
     };
@@ -279,13 +326,13 @@ fn guarded_drift(
             drift(&hooks_at, Word::Differs);
         }
     }
-    for (entry, word) in drifts {
-        out.line(
-            Shown::line()
-                .levels(entry.levels())
-                .key_place(KeyPlace::Reachable(place))
-                .word(word),
-        );
+    let here = KeyPlace::Reachable(place);
+    for (entry, word) in found {
+        let line = Shown::line()
+            .levels(entry.levels())
+            .key_place(here)
+            .word(word);
+        named.name(out, id_of(entry.levels().as_slice()), here, line, false);
     }
     Ok(())
 }
@@ -306,7 +353,7 @@ fn same_set(a: &Value, b: &Value) -> bool {
 /// produced row whose value no `put` wrote to the user settings `user`.
 /// Handed back with the misses of `miss = report` and those of `miss = stop` by their kind, and
 /// the exit 2 where a stopping miss was among them.
-fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> Checked {
+fn misses(rows: &Rows, user: Option<&Map<String, Value>>, env: &Env, out: &mut Printer) -> Checked {
     let mut found = Checked::ended(Outcome::Ok);
     for row in rows.keys().values() {
         let produced = row.value() == Some(&SurfaceValue::Produced);
@@ -319,13 +366,17 @@ fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> 
                         .key()
                         .as_slice()
                         .first()
-                        .is_some_and(|name| std::env::var_os(name).is_none())
+                        .is_some_and(|name| env.var_os(name).is_none())
             },
         };
         if !missing {
             continue;
         }
-        if produced && !matches!(row.miss(), Some(Miss::Stop(_))) {
+        let named = id_of(row.key().as_slice());
+        if !found.missed.contains(&named) {
+            found.missed.push(named);
+        }
+        if produced && !stops(row) {
             out.line(
                 Shown::line()
                     .levels(row.key())
@@ -350,7 +401,7 @@ fn misses(rows: &Rows, user: Option<&Map<String, Value>>, out: &mut Printer) -> 
                     .levels(row.key())
                     .key_place(KeyPlace::ByHand(ByHand::EnvDialog))
                     .word(Word::Missing);
-                let id = row.key().as_slice().join(".");
+                let id = id_of(row.key().as_slice());
                 if other == Some(Miss::Report) && !found.reported.iter().any(|r| r.id == id) {
                     found.reported.push(Reported {
                         id,
@@ -388,7 +439,7 @@ fn not_checked(rows: &Rows, out: &mut Printer) {
 
 /// Every key a row names that the clone's shared `.claude/settings.json`
 /// holds, a line each.
-fn shared(cfg: &Config, rows: &Rows, out: &mut Printer) -> Result<()> {
+fn shared(cfg: &Config, rows: &Rows, drifts: &mut Drifts, out: &mut Printer) -> Result<()> {
     let file = cfg.workspace.path.join(".claude/settings.json");
     if !file.is_file() {
         return Ok(());
@@ -399,12 +450,12 @@ fn shared(cfg: &Config, rows: &Rows, out: &mut Printer) -> Result<()> {
             continue;
         };
         if value_at(&held, &path).is_some() {
-            out.line(
-                Shown::line()
-                    .levels(row.key())
-                    .said(Said::IN_THE_SHARED_SETTINGS)
-                    .word(Word::Differs),
-            );
+            let line = Shown::line()
+                .levels(row.key())
+                .said(Said::IN_THE_SHARED_SETTINGS)
+                .word(Word::Differs);
+            out.line(line.clone());
+            drifts.add(id_of(row.key().as_slice()), SHARED_PLACE, line, stops(row));
         }
     }
     Ok(())

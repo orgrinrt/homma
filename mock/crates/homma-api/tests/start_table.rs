@@ -76,6 +76,24 @@ fn a_start_table_with_no_key_set_holds_none_of_them() {
     assert_eq!(t, StartConfig::default());
 }
 
+// Mutation: a key read into the wrong field, or an accessor that ignores the key, fails the first
+// two assertions; an accessor with no name for an unset key, or one with a different name than the
+// host's, fails the last two.
+#[test]
+fn the_variable_keys_read_and_each_names_the_hosts_variable_where_unset() {
+    let set = table("session_variable = \"GLADE_SESSION\"\nproject_variable = \"GLADE_PROJECT\"\n")
+        .unwrap();
+    assert_eq!(set.session_variable(), "GLADE_SESSION");
+    assert_eq!(set.project_variable(), "GLADE_PROJECT");
+    // The keys read as none where unset, as every key of the table does, and name the host's
+    // variables through the accessors.
+    let unset = table("").unwrap();
+    assert_eq!(unset.session_variable, None);
+    assert_eq!(unset.project_variable, None);
+    assert_eq!(unset.session_variable(), "CLAUDE_CODE_SESSION_ID");
+    assert_eq!(unset.project_variable(), "CLAUDE_PROJECT_DIR");
+}
+
 #[test]
 fn a_start_table_refuses_a_key_it_does_not_know_naming_it() {
     // `rows` among them: no key says where registry rows lie. `source_fields` is one letter from a key.

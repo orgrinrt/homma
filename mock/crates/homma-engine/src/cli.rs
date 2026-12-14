@@ -46,10 +46,12 @@ pub struct Cli {
     /// The launcher always passes this, resolved absolutely, so which
     /// directory the command was typed in never changes which clone it reads.
     /// The start verbs write and judge the tree they run in, the innermost
-    /// one git resolves from `CLAUDE_PROJECT_DIR` where it is set and from
-    /// the working directory where not, and keep their records in that tree's
-    /// own git directory; this names the clone whose rows and steps they use.
-    /// Typed by hand it does the same thing for the same reason.
+    /// one git resolves from the directory the variable `[start]
+    /// project_variable` names where it is set, else from this directory, and
+    /// from the working directory where this is not given, and keep their
+    /// records in that tree's own git directory; this names the clone whose
+    /// rows and steps they use. Typed by hand it does the same thing for the
+    /// same reason.
     #[arg(long, global = true)]
     pub dir: Option<PathBuf>,
 
@@ -327,8 +329,8 @@ pub enum Command {
         #[arg(long)]
         title:    String,
         /// A session id, or a transcript's path. Defaults to the session the
-        /// command runs inside, `CLAUDE_CODE_SESSION_ID`, and outside one to
-        /// the newest transcript the agent harness keeps for this workspace.
+        /// command runs inside, named by the variable `[start] session_variable`
+        /// names, and outside one to the newest transcript the agent harness keeps for this workspace.
         #[arg(long)]
         session:  Option<String>,
         /// Take nothing stamped at or before this instant (RFC 3339), for the
@@ -851,6 +853,21 @@ pub enum StartOp {
     /// answered from the start record alone: nothing and exit 0 where they
     /// pass, one line and exit 2 where they are held.
     Held {},
+
+    /// The one check of a seat a session's agent runs inside a turn: the
+    /// session's id against the record's, whether the calls are held, the
+    /// steps of the record, the surface check in this environment, the agents
+    /// directory and the check rows run again under the clone's run lock. One
+    /// line a fault, printed and written beside the record: exit 0 where it
+    /// names nothing, 1 where it names anything, 2 where the tree has no start
+    /// record. With `--plant`, a drift and a missing key of each miss rule
+    /// are planted in its own memory over the live rows, and each must be
+    /// named by the check.
+    Rehearse {
+        /// Plant a fault of each rule over the live rows, in memory only.
+        #[arg(long)]
+        plant: bool,
+    },
 
     /// The host's prompt event, its payload on the input. Reads the prompt for
     /// the role of a session with no binding and for the fields the bound

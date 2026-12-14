@@ -323,6 +323,43 @@ fn a_stopping_miss_stops_the_start_with_one_line_naming_what_and_where() {
 }
 
 #[test]
+fn a_drift_of_a_stop_row_in_the_session_stops_the_check_with_exit_2_and_one_line() {
+    // Mutation: a drift that never stops, so the exit is 0 where the variable differs.
+    let d = written();
+    support::seats::put(
+        d.path(),
+        "registry/zone.toml",
+        "[[surface_key]]\nid = \"zone\"\nkey = [\"FIXTURE_ZONE\"]\nform = \"variable\"\ntext = \
+         \"inner\"\nby_hand = [\"env_dialog\"]\nmiss = \"stop\"\n",
+    );
+    support::seats::run_git(d.path(), &["add", "."]);
+    support::seats::run_git(d.path(), &["commit", "-q", "-m", "a row that stops"]);
+    let out = support::seats::seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = over(d.path(), &["write"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let session = |zone: &'static str| {
+        [("FIXTURE_REGION", "north"), ("FIXTURE_TOKEN", "x"), ("FIXTURE_ZONE", zone)]
+    };
+    assert_eq!(check(d.path(), &session("inner")), Vec::<String>::new());
+    let (code, said) = missed(d.path(), &session("outer"), &[]);
+    assert_eq!(code, Some(2), "{said}");
+    assert_eq!(said.lines().collect::<Vec<_>>(), [
+        "FIXTURE_ZONE env_dialog differs"
+    ]);
+    let (code, said) = missed(d.path(), &session("outer"), &["--format", "json"]);
+    assert_eq!(code, Some(2), "{said}");
+    let lines: serde_json::Value = serde_json::from_str(&said).unwrap();
+    let line = lines.as_array().unwrap();
+    assert_eq!(line.len(), 1, "{said}");
+    let words = line[0].to_string();
+    assert!(
+        words.contains("FIXTURE_ZONE") && words.contains("env_dialog") && words.contains("differs"),
+        "the key, the place and the word are carried: {words}"
+    );
+}
+
+#[test]
 fn a_secret_is_checked_by_its_name_alone_and_never_printed() {
     let d = written();
     for value in ["SENTINEL_secret", ""] {

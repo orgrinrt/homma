@@ -11,7 +11,7 @@ fn from_the_layout(layout: &Layout) -> [ReachedPlace; 2] {
 }
 
 fn from_the_regen(dir: &ContainedPath) -> SharedFile {
-    Wrappers::read(dir).shared_file()
+    Wrappers::read(dir, "CLAUDE_PROJECT_DIR").shared_file()
 }
 
 fn handed_to_the_writer<W>(writer: &W, layout: &Layout, set: W::Set)

@@ -56,6 +56,7 @@ pub(crate) const GATE_SCRIPT_NAME: &str = "_workspace--mockspace-gate.sh";
 /// handles both.
 pub(crate) fn install_workspace_gate(
     root: &homma_api::Root,
+    variable: &str,
     repos: &[(String, String)],
 ) -> Result<HookEntry> {
     // Proven, like every other write this pass performs. This one installs an
@@ -99,7 +100,7 @@ pub(crate) fn install_workspace_gate(
     Ok(HookEntry {
         event:   "PreToolUse".to_string(),
         matcher: "Bash".to_string(),
-        command: crate::cmd::aggregate::wrapper_command(GATE_SCRIPT_NAME),
+        command: crate::cmd::aggregate::wrapper_command(variable, GATE_SCRIPT_NAME),
     })
 }
 

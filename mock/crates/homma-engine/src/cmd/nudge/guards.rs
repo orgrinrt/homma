@@ -40,33 +40,38 @@ const MANAGED_DIR: Option<&str> = None;
 #[derive(Debug, Clone)]
 pub(crate) struct Settings {
     /// The settings files; one that is absent registers nothing.
-    pub files:   Vec<PathBuf>,
+    pub files:    Vec<PathBuf>,
     /// Drop-in directories, each of whose `*.json` files is read as a settings
     /// file; one that is absent registers nothing.
-    pub dirs:    Vec<PathBuf>,
-    /// What a hook reads as `CLAUDE_PROJECT_DIR`, and runs in where the payload
-    /// names no `cwd` that is there.
-    pub project: PathBuf,
+    pub dirs:     Vec<PathBuf>,
+    /// What a hook reads as the variable `variable` names, and runs in where the
+    /// payload names no `cwd` that is there.
+    pub project:  PathBuf,
+    /// The name of the host's variable of the project directory, which is
+    /// `[start] project_variable`.
+    pub variable: String,
 }
 
 impl Settings {
     /// The host's settings of the session the verb runs in: the managed policy's
     /// file and drop-ins, the user's under `CLAUDE_CONFIG_DIR`, else `~/.claude`,
-    /// and the project's under `CLAUDE_PROJECT_DIR`, else the workspace root.
-    pub(crate) fn of_host(root: &Path) -> Settings {
-        let project = std::env::var_os("CLAUDE_PROJECT_DIR")
-            .map_or_else(|| root.to_path_buf(), PathBuf::from);
+    /// and the project's under the directory the variable `variable` names, which
+    /// is `[start] project_variable`, else the workspace root.
+    pub(crate) fn of_host(root: &Path, variable: &str) -> Settings {
+        let project = std::env::var_os(variable).map_or_else(|| root.to_path_buf(), PathBuf::from);
         let user = std::env::var_os("CLAUDE_CONFIG_DIR")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".claude")));
-        Settings::at(MANAGED_DIR.map(PathBuf::from), user, project)
+        Settings::at(MANAGED_DIR.map(PathBuf::from), user, project, variable)
     }
 
-    /// The settings under a managed directory, a user directory and a project.
+    /// The settings under a managed directory, a user directory and a project, which a hook
+    /// reads as the variable `variable`.
     pub(crate) fn at(
         managed: Option<PathBuf>,
         user: Option<PathBuf>,
         project: PathBuf,
+        variable: &str,
     ) -> Settings {
         let mut files = Vec::new();
         let mut dirs = Vec::new();
@@ -83,6 +88,7 @@ impl Settings {
             files,
             dirs,
             project,
+            variable: variable.to_string(),
         }
     }
 
@@ -292,7 +298,7 @@ fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
             .arg("-c")
             .arg(&hook.command)
             .current_dir(cwd)
-            .env("CLAUDE_PROJECT_DIR", &settings.project)
+            .env(&settings.variable, &settings.project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped()),

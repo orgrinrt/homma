@@ -155,6 +155,18 @@ impl Locks {
         Lock::wait_for(&path)
     }
 
+    /// The clone's run lock tried once, none where another holds it.
+    ///
+    /// # Errors
+    /// Its file cannot be made, opened or locked.
+    pub(crate) fn try_clone_run(&self) -> Result<Option<Lock>> {
+        let path = self.clone_run_path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
+        }
+        Lock::take_within(&path, std::time::Duration::ZERO)
+    }
+
     /// The directory of the tree's locks, made where it is not there.
     fn made(&self) -> Result<()> {
         let dir = self.git_dir.join("homma");

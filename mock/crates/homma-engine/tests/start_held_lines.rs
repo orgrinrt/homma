@@ -34,6 +34,13 @@ fn held_names_a_start_s_own_part_while_the_start_lock_is_held() {
     let out = held(root);
     assert_eq!(out.status.code(), Some(2), "{}", said(&out));
     assert!(text(&out).contains("own part runs"), "{}", said(&out));
+    assert!(
+        text(&out)
+            .trim_end()
+            .ends_with(&format!("`homma start wait --dir {}`", root.display())),
+        "{}",
+        said(&out)
+    );
     drop(lock);
 }
 
@@ -48,6 +55,13 @@ fn held_names_the_step_that_runs_with_its_seconds_so_far() {
     std::fs::write(root.join("go"), "").unwrap();
     assert_eq!(out.status.code(), Some(2), "{}", said(&out));
     assert!(text(&out).contains("s so far"), "{}", said(&out));
+    assert!(
+        text(&out)
+            .trim_end()
+            .ends_with(&format!("`homma start wait --dir {}`", root.display())),
+        "{}",
+        said(&out)
+    );
     passed(&verb_in(root, root, &["wait"]));
 }
 
@@ -67,6 +81,12 @@ fn held_in_a_tree_whose_steps_wait_names_the_tree_and_the_step_that_run() {
     let line = text(&out);
     assert!(
         line.contains("wait on the steps of the tree") && line.contains("`a`"),
+        "{line}"
+    );
+    // The repair is the other tree's wait, over the workspace directory as it lies in that tree.
+    assert!(
+        line.trim_end()
+            .ends_with(&format!("`homma start wait --dir {}`", other.display())),
         "{line}"
     );
     passed(&verb_in(root, &other, &["wait"]));

@@ -53,6 +53,12 @@ fn the_calls_are_held_while_the_steps_run() {
     let d = with_own(&[waits_for_go("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     holds(d.path(), "steps run", &["homma start wait"]);
+    let line = text(&held(d.path()));
+    assert!(
+        line.trim_end()
+            .ends_with(&format!("`homma start wait --dir {}`", d.path().display())),
+        "{line}"
+    );
     std::fs::write(d.path().join("go"), "").unwrap();
     assert_eq!(wait(d.path()).status.code(), Some(0));
     passes(d.path(), "the steps ended");
@@ -154,7 +160,7 @@ fn a_failure_stays_held_across_a_start_that_keeps_the_binding_and_a_start_that_b
 }
 
 #[test]
-fn held_reads_nothing_but_the_record_and_the_binding_digest() {
+fn held_reads_the_record_the_binding_digest_the_locks_and_the_call_and_nothing_else() {
     let d = with_own(&[marks("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     assert_eq!(wait(d.path()).status.code(), Some(0));
@@ -191,7 +197,8 @@ fn a_binding_record_that_is_there_and_cannot_be_read_holds_the_calls() {
     std::fs::create_dir(&file).unwrap();
     holds(d.path(), "an unreadable binding record", &[
         "binding record does not read",
-        "homma start",
+        "homma start --dir",
+        "no repair passes",
     ]);
 }
 
@@ -207,7 +214,8 @@ fn a_start_record_that_names_no_binding_is_told_from_a_clone_bound_again_elsewhe
     });
     holds(d.path(), "a record naming no binding", &[
         "does not name",
-        "homma start",
+        "homma start --dir",
+        "no repair passes",
     ]);
     assert!(
         !text(&held(d.path())).contains("bound again"),

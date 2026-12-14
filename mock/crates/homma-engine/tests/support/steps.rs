@@ -25,6 +25,17 @@ pub fn step(id: &str, run: &[&str], fields: &str) -> (String, String) {
     (id.to_string(), row)
 }
 
+/// A check row: its id and its text, `check` the program and its arguments, no `run`, `fields`
+/// written after.
+pub fn check_row(id: &str, check: &[&str], fields: &str) -> (String, String) {
+    let argv: Vec<String> = check.iter().map(|a| format!("{a:?}")).collect();
+    let row = format!(
+        "[[start_step]]\nid = \"{id}\"\ndescription = \"d\"\ncheck = [{}]\n{fields}\n",
+        argv.join(", ")
+    );
+    (id.to_string(), row)
+}
+
 /// A step that writes its own id on a line of `ran` under the root, and so shows it ran.
 pub fn marks(id: &str, fields: &str) -> (String, String) {
     step(id, &["sh", "-c", &format!("echo {id} >> ran")], fields)
