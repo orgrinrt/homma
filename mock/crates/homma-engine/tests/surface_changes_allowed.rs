@@ -354,13 +354,17 @@ fn with_calls() -> tempfile::TempDir {
     d
 }
 
+/// A case of an edit to the rows: the edits made, each the text it replaces and its replacement,
+/// and the lines the change is listed by.
+type EditCase<'a> = (&'a [(&'a str, &'a str)], &'a [&'a str]);
+
 // Mutation that fails it: `of_seat` leaving the seat's allowed calls out of the lines it compares
 // fails the tool row cases, which list none.
 #[test]
 fn a_tool_row_added_taken_out_or_changed_is_listed_by_its_line_and_refused_without_the_list() {
     let given = "[[tool]]\nid = \"given\"\ndescription = \"Given.\"\nverb = [\"seat\", \
                  \"given\"]\nreach = \"host\"\n\n[[seat_class]]\nid = \"building\"";
-    let cases: [(&[(&str, &str)], &[&str]); 3] = [
+    let cases: [EditCase<'_>; 3] = [
         (
             &[
                 ("tools = [\"checks\"]", "tools = [\"checks\", \"given\"]"),
@@ -416,7 +420,7 @@ fn calls_nothing(edits: &[(&str, &str)]) {
 #[test]
 fn each_field_of_a_denial_that_alters_its_lines_changed_alone_is_listed_and_refused_without_the_list()
  {
-    let cases: [(&[(&str, &str)], &[&str]); 4] = [
+    let cases: [EditCase<'_>; 4] = [
         (
             &[(
                 "lines = [\"Write(/etc/**)\"]",

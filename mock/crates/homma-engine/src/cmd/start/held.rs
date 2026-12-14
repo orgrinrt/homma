@@ -431,7 +431,7 @@ pub(crate) fn answer(cfg: &Config, tree: &Judged) -> Result<Option<Said>> {
             Loaded::Missing => line(None, &read.steps, &root),
             Loaded::Unreadable(why) => Some(unreadable(why, &root)),
             Loaded::Record(record) => {
-                line(Some(record), &read.steps, &root)
+                line(Some(record.as_ref()), &read.steps, &root)
                     .or_else(|| read.busy.then(|| steps_run(&root)))
                     .or_else(|| bound_again(record, &cfg.workspace.path, &root))
             },

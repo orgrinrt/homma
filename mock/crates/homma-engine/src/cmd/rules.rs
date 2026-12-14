@@ -36,11 +36,6 @@ fn load(dir: &Path) -> Result<Corpus> {
     Corpus::load(dir).with_context(|| format!("reading the rule corpus at {}", dir.display()))
 }
 
-/// The rules authored under the workspace, without the principles.
-pub(crate) fn authored(cfg: &Config) -> Result<Corpus> {
-    load(&authored_dir(cfg))
-}
-
 /// The rules and, where their directory is named, the principles: every card a
 /// session loads, read and not yet checked against the role rows.
 pub(crate) fn read_cards(cfg: &Config, p: &PrinciplesArgs) -> Result<Corpus> {

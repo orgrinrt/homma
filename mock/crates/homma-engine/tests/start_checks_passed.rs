@@ -141,12 +141,15 @@ fn checks_passed_a_step_with_no_inputs_runs_its_check_at_every_start() {
     assert!(!marked(d.path(), "cached"));
 }
 
+/// A case of a change to what a pass rests on: what it is and the change made to the tree.
+type Change<'a> = (&'a str, fn(&Path));
+
 #[test]
 fn checks_passed_each_change_to_what_a_pass_rests_on_runs_the_check_again() {
     // Mutation: any one of the entries left out of what a pass rests on, or an entry compared by
     // its name alone, leaves the count of its case at one. The control is the case of no change,
     // which holds the count at one.
-    let cases: [(&str, fn(&Path)); 8] = [
+    let cases: [Change<'_>; 8] = [
         ("no change", |_| {}),
         ("a file changed", |r| {
             std::fs::write(r.join("in.txt"), "two!").unwrap()
