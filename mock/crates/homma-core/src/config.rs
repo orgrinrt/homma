@@ -789,6 +789,6 @@ mod unread_tests;
 
 mod built;
 mod keys;
-mod pin;
+pub(crate) mod pin;
 mod unread;
 pub use keys::{KeysUnread, keys};

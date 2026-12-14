@@ -24,8 +24,7 @@ const NO_FORM: &str = "Move the manifest's engine pin to an engine that lists th
 /// The names of the pin keys and of the table of built files under this tool's prefix, which the
 /// launcher library gives and nothing here spells.
 #[cfg(unix)]
-pub(super) const KEYS: renki::PinKeys = renki::pin_keys!("homma");
-
+pub(crate) const KEYS: renki::PinKeys = renki::pin_keys!("homma");
 /// What to do, by the pin of the manifest whose base is `manifest`.
 #[cfg(unix)]
 pub(super) fn words(manifest: &Path) -> String {

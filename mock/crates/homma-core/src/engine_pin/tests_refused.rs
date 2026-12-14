@@ -1,0 +1,298 @@
+//! What the verb refuses, one test each: the line it says, the manifest's bytes as they were, and
+//! no scratch repository left behind.
+
+use super::tests::{BUILT, DIGEST, OLD, Rig, https, row};
+use super::*;
+
+const LINUX: &str = "x86_64-unknown-linux-gnu";
+const TAG_PIN: &str = "# the engine\nhomma_tag = \"0.3.0\"\n";
+
+/// The refusal of `ask`, with the manifest as it was and the scratch directory empty.
+fn refused(rig: &Rig, release: Option<&str>, url: Option<&str>) -> Refusal {
+    let before = std::fs::read(rig.manifest()).ok();
+    let err = rig.ask(release, url).unwrap_err();
+    assert_eq!(std::fs::read(rig.manifest()).ok(), before, "{err}");
+    assert!(rig.scratch_is_empty(), "{err}");
+    err
+}
+
+/// The same asked of the fixture's own url for the release `0.4.0`.
+fn refused_of_remote(rig: &Rig) -> Refusal {
+    refused(rig, Some("0.4.0"), Some(&rig.url()))
+}
+
+fn rig_with(manifest: &str) -> Rig {
+    let rig = Rig::new();
+    rig.annotated("0.4.0", &row(LINUX, &rig.head, Some(&https("a"))));
+    rig.write("homma.toml", manifest);
+    rig
+}
+
+#[test]
+fn no_release_is_refused() {
+    // Mutation: a verb that goes on with no release, or reads an empty one, fails here.
+    let rig = rig_with(TAG_PIN);
+    assert_eq!(refused(&rig, None, Some(&rig.url())), Refusal::NoRelease);
+    assert_eq!(
+        refused(&rig, Some(""), Some(&rig.url())),
+        Refusal::NoRelease
+    );
+    assert_eq!(
+        Refusal::NoRelease.to_string(),
+        "homma engine pin: name the release to move the pin to"
+    );
+}
+
+#[test]
+fn a_manifest_that_pins_no_engine_is_refused() {
+    // Mutation: a manifest with no pin that gets a pin written, or a missing manifest that is
+    // made, fails here.
+    let rig = rig_with("[other]\nkey = 1\n");
+    let none = Refusal::NoPin {
+        unread: None,
+    };
+    assert_eq!(refused_of_remote(&rig), none);
+    std::fs::remove_file(rig.manifest()).unwrap();
+    assert_eq!(refused_of_remote(&rig), none);
+    assert!(!rig.manifest().exists());
+    assert!(
+        none.to_string()
+            .contains("set `homma_tag` or `homma_version`")
+    );
+}
+
+#[test]
+fn a_range_a_branch_and_a_revision_pin_are_refused_in_every_form() {
+    // Mutation: a form moved that is not a tag or a version pin, or a short revision taken for
+    // none, fails the matching line.
+    let cases = [
+        ("homma_version = \"^0.4\"\n", "a range", "^0.4"),
+        (
+            "homma_version = \">=0.4, <0.6\"\n",
+            "a range",
+            ">=0.4, <0.6",
+        ),
+        ("homma_branch = \"main\"\n", "a branch", "main"),
+        (
+            "homma_rev = \"0123456789abcdef0123456789abcdef01234567\"\n",
+            "a revision",
+            "",
+        ),
+        ("homma_rev = \"0123abc\"\n", "a revision", "0123abc"),
+    ];
+    for (text, form, value) in cases {
+        let rig = rig_with(text);
+        match refused_of_remote(&rig) {
+            Refusal::Form {
+                form: got,
+                value: v,
+            } => {
+                assert_eq!(got, form, "{text}");
+                assert!(v.contains(value), "{text}: {v}");
+            },
+            other => panic!("{text}: {other}"),
+        }
+    }
+}
+
+#[test]
+fn a_pin_of_the_local_file_is_refused_naming_it() {
+    // Mutation: the manifest's own pin moved while the local file's runs fails here.
+    let rig = rig_with(TAG_PIN);
+    rig.write("homma.local.toml", "homma_tag = \"0.9.0\"\n");
+    match refused_of_remote(&rig) {
+        Refusal::PinUntracked {
+            file,
+        } => assert!(file.ends_with("homma.local.toml"), "{file}"),
+        other => panic!("{other}"),
+    }
+    assert_eq!(rig.text("homma.local.toml"), "homma_tag = \"0.9.0\"\n");
+}
+
+#[test]
+fn a_pin_of_a_tracked_overlay_is_refused_naming_its_file() {
+    // Mutation: the base's pin moved while a tracked layer above it runs, or the refusal
+    // naming the base, fails here; the control: the same layer holding no pin refuses nothing.
+    let rig = rig_with(TAG_PIN);
+    rig.write("homma.team.toml", "homma_tag = \"0.9.0\"\n");
+    match refused_of_remote(&rig) {
+        Refusal::PinAbove {
+            file,
+        } => assert!(file.ends_with("homma.team.toml"), "{file}"),
+        other => panic!("{other}"),
+    }
+    rig.write("homma.team.toml", "[other]\nkey = 2\n");
+    assert!(rig.pin("0.4.0").is_ok());
+}
+
+#[test]
+fn a_row_of_a_tracked_overlay_is_refused_naming_its_file() {
+    // Mutation: the base's row written while a tracked layer above it holds the target's row
+    // fails here; the control: a row of a target the release names no row for sits in the same
+    // layer and refuses nothing.
+    let rig = rig_with(TAG_PIN);
+    rig.write(
+        "homma.team.toml",
+        &row(LINUX, OLD, Some("https://team.test/f")),
+    );
+    match refused_of_remote(&rig) {
+        Refusal::RowAbove {
+            target,
+            file,
+        } => {
+            assert_eq!(target, LINUX);
+            assert!(file.ends_with("homma.team.toml"), "{file}");
+        },
+        other => panic!("{other}"),
+    }
+    rig.write(
+        "homma.team.toml",
+        &row("aarch64-apple-darwin", OLD, Some("https://team.test/f")),
+    );
+    assert!(rig.pin("0.4.0").is_ok());
+}
+
+#[test]
+fn a_version_pin_given_what_is_no_version_is_refused() {
+    // Mutation: a release written to a version pin whatever it is fails here.
+    let rig = rig_with("homma_version = \"0.3.0\"\n");
+    for given in ["v0.4.0", "latest", "0.4"] {
+        match refused(&rig, Some(given), Some(&rig.url())) {
+            Refusal::NoVersion {
+                release,
+                ..
+            } => assert_eq!(release, given),
+            other => panic!("{given}: {other}"),
+        }
+    }
+    // the control: a tag pin takes a release that is no version
+    let tagged = rig_with(TAG_PIN);
+    tagged.annotated("nightly", "");
+    assert!(tagged.ask(Some("nightly"), Some(&tagged.url())).is_ok());
+}
+
+#[test]
+fn an_engine_told_no_url_is_refused() {
+    // Mutation: a url guessed from the manifest or the environment, or an empty one asked, fails.
+    let rig = rig_with(TAG_PIN);
+    assert_eq!(refused(&rig, Some("0.4.0"), None), Refusal::NoUrl);
+    assert_eq!(refused(&rig, Some("0.4.0"), Some("")), Refusal::NoUrl);
+}
+
+#[test]
+fn a_url_that_cannot_be_asked_or_lacks_the_tag_is_refused() {
+    // Mutation: a fetch that is not asked of the tag alone, or a failure dropped, fails here.
+    let rig = rig_with(TAG_PIN);
+    match refused(&rig, Some("0.4.0"), Some("file:///nonexistent-remote")) {
+        Refusal::Unasked {
+            url,
+            release,
+            why,
+        } => {
+            assert_eq!(url, "file:///nonexistent-remote");
+            assert_eq!(release, "0.4.0");
+            assert!(!why.is_empty() && !why.contains('\n'), "{why}");
+        },
+        other => panic!("{other}"),
+    }
+    match refused(&rig, Some("9.9.9"), Some(&rig.url())) {
+        Refusal::Unasked {
+            release,
+            ..
+        } => assert_eq!(release, "9.9.9"),
+        other => panic!("{other}"),
+    }
+}
+
+#[test]
+fn a_malformed_row_is_refused_by_the_line_of_the_kind() {
+    // Mutation: a malformed row skipped as a row with no `url` is, written, or refused by words
+    // of this crate's own, fails the lines.
+    let cases = [
+        (
+            format!(
+                "[{BUILT}.{LINUX}]\nrev = \"{OLD}\"\nurl = \"{}\"\n",
+                https("a")
+            ),
+            format!("0.4.0: {BUILT}.{LINUX} has no sha256"),
+        ),
+        (
+            format!(
+                "[{BUILT}.{LINUX}]\nrev = \"{OLD}\"\nurl = \"{}\"\nsha256 = \"{DIGEST}\"\nsize = \
+                 \"1\"\n",
+                https("a")
+            ),
+            format!("0.4.0: {BUILT}.{LINUX} has size, which is none of rev, url and sha256"),
+        ),
+        (
+            row("linux", OLD, Some(&https("a"))),
+            format!("0.4.0: {BUILT}.linux: "),
+        ),
+        (
+            format!(
+                "[{BUILT}.{LINUX}]\nrev = \"abc\"\nurl = \"{}\"\nsha256 = \"{DIGEST}\"\n",
+                https("a")
+            ),
+            format!("0.4.0: {BUILT}.{LINUX}.rev: "),
+        ),
+        (
+            "homma_built = 1\n".to_owned(),
+            format!("0.4.0: {BUILT} holds"),
+        ),
+    ];
+    for (rows, line) in cases {
+        let rig = Rig::new();
+        rig.annotated("0.4.0", &rows);
+        rig.write("homma.toml", TAG_PIN);
+        let said = refused_of_remote(&rig).to_string();
+        assert!(said.starts_with("homma engine pin: "), "{said}");
+        assert!(said[18 ..].starts_with(&line), "{said}\n!= {line}");
+    }
+}
+
+#[test]
+fn a_row_of_another_commit_than_the_tags_is_refused() {
+    // Mutation: a `rev` that is not compared with the commit the tag names fails here; the
+    // control: the same row of the tag's own commit is written.
+    let rig = Rig::new();
+    rig.annotated("0.4.0", &row(LINUX, OLD, Some(&https("a"))));
+    rig.write("homma.toml", TAG_PIN);
+    assert_eq!(refused_of_remote(&rig), Refusal::Rev {
+        target:  LINUX.into(),
+        release: "0.4.0".into(),
+        rev:     OLD.into(),
+        commit:  rig.head.clone(),
+    });
+    let own = Rig::new();
+    own.annotated("0.4.0", &row(LINUX, &own.head, Some(&https("a"))));
+    own.write("homma.toml", TAG_PIN);
+    assert!(own.pin("0.4.0").is_ok());
+}
+
+#[test]
+fn a_file_row_is_refused() {
+    // Mutation: a `file:` address copied into the committed manifest fails here.
+    let rig = Rig::new();
+    rig.annotated("0.4.0", &row(LINUX, &rig.head, Some("file:///opt/eng/a")));
+    rig.write("homma.toml", TAG_PIN);
+    assert_eq!(refused_of_remote(&rig), Refusal::File {
+        target:  LINUX.into(),
+        release: "0.4.0".into(),
+    });
+}
+
+#[test]
+fn a_manifest_row_the_launcher_library_refuses_is_refused_naming_the_manifest() {
+    // Mutation: a manifest whose rows cannot be read written over anyway fails here.
+    let rig = rig_with(&format!("{TAG_PIN}\n[{BUILT}.{LINUX}]\nrev = \"abc\"\n"));
+    match refused_of_remote(&rig) {
+        Refusal::Malformed {
+            whose,
+            line,
+        } => {
+            assert!(whose.ends_with("homma.toml"), "{whose}");
+            assert!(line.starts_with(&format!("{BUILT}.{LINUX}")), "{line}");
+        },
+        other => panic!("{other}"),
+    }
+}
