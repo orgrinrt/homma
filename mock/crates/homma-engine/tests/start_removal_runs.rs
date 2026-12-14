@@ -12,7 +12,7 @@
 
 mod support;
 
-use support::removals::{Sandbox, plant, removal, text};
+use support::removals::{Sandbox, naming, plant, removal, running, text};
 use support::seats::run_git;
 
 /// The sandbox with the class `taking` removing `tidy`, whose one path is the file `a.txt` under
@@ -168,4 +168,61 @@ fn removal_children_started_under_a_count_a_bind_raised_write_nothing_into_the_n
     children(now);
     assert_eq!(sandbox.paths("tidy")[0].1, "removed");
     assert_eq!(sandbox.found()[0].1, ["new.txt"]);
+}
+
+/// Whether the record holds the step `id` running.
+fn step_running(sandbox: &Sandbox, id: &str) -> bool {
+    let rec = sandbox.record();
+    rec.get("steps")
+        .and_then(|s| s.as_array())
+        .is_some_and(|steps| {
+            steps
+                .iter()
+                .any(|s| s["id"].as_str() == Some(id) && s["outcome"].as_str() == Some("running"))
+        })
+}
+
+// Fails where the sandbox leaves behind what its start runs once a test fails before its wait: the
+// process of the steps and the program of its step, which stops itself and so never ends, are then
+// still there after the sandbox is dropped. Whatever is found there is ended by the test before it
+// asserts, so no process outlives it either way.
+#[test]
+fn removal_sandbox_ends_what_its_start_runs_where_a_test_fails_before_the_wait() {
+    let sandbox = Sandbox::new();
+    let marker = sandbox.base.join("stopped-step");
+    let step = format!(
+        "[[start_step]]\nid = \"stopped\"\ndescription = \"d\"\nlimit = 300\nrun = [\"sh\", \"-c\", \
+         \"kill -STOP $$ # {}\"]\n\n[[seat_class]]\nid = \"taking\"\ndescription = \"d\"\nsteps = \
+         [\"stopped\"]\n",
+        marker.display()
+    );
+    sandbox.content("", &step);
+    let engine = sandbox.engine.clone();
+    let out = sandbox.start(&[], r#"{"source": "startup"}"#);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    // A timed wait, bounded: the step's program is seen to have begun before the test fails.
+    let began = std::time::Instant::now();
+    while !step_running(&sandbox, "stopped") {
+        assert!(
+            began.elapsed() < std::time::Duration::from_secs(120),
+            "the step never began: {:?}",
+            sandbox.record()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let _dropped_as_it_unwinds = sandbox;
+        panic!("an assertion that fails before the wait");
+    }));
+    assert!(failed.is_err());
+    let marker = marker.display().to_string();
+    let mut left = running(&engine);
+    left.extend(naming(&marker));
+    for pid in left
+        .iter()
+        .filter_map(|p| rustix::process::Pid::from_raw(*p))
+    {
+        let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    }
+    assert!(left.is_empty(), "left running after the sandbox: {left:?}");
 }

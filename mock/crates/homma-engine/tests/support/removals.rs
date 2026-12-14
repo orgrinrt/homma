@@ -307,6 +307,105 @@ impl Sandbox {
     }
 }
 
+impl Drop for Sandbox {
+    /// Every process the sandbox's copy of the engine runs ended with its group, and where one leads
+    /// a session of its own, as the process of the steps does, every process of that session, a
+    /// step's program among them: a test whose assertion fails before its wait leaves none behind.
+    fn drop(&mut self) {
+        end_started(&self.engine);
+    }
+}
+
+/// The processes of this machine whose executable is `engine`, or was before it was taken away,
+/// by their ids.
+pub fn running(engine: &Path) -> Vec<i32> {
+    let gone = PathBuf::from(format!("{} (deleted)", engine.display()));
+    pids()
+        .into_iter()
+        .filter(|pid| {
+            std::fs::read_link(format!("/proc/{pid}/exe"))
+                .is_ok_and(|exe| exe == engine || exe == gone)
+        })
+        .collect()
+}
+
+/// The processes of this machine whose words hold `word`, by their ids.
+pub fn naming(word: &str) -> Vec<i32> {
+    pids()
+        .into_iter()
+        .filter(|pid| {
+            std::fs::read(format!("/proc/{pid}/cmdline"))
+                .is_ok_and(|words| String::from_utf8_lossy(&words).contains(word))
+        })
+        .collect()
+}
+
+/// The ids of every process of this machine.
+fn pids() -> Vec<i32> {
+    std::fs::read_dir("/proc")
+        .map(|dir| {
+            dir.flatten()
+                .filter_map(|e| e.file_name().to_str()?.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The group and the session of the process `pid`, as `/proc` gives them; none where it is gone.
+fn group_and_session(pid: i32) -> Option<(i32, i32)> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let after = stat.get(stat.rfind(')')? + 1 ..)?;
+    // After the name: the state, the parent, the group and the session.
+    let mut fields = after.split_whitespace().skip(2);
+    let group = fields.next()?.parse().ok()?;
+    let session = fields.next()?.parse().ok()?;
+    Some((group, session))
+}
+
+/// The process `pid` sent the signal that ends it, or its group where `group` is set.
+fn end(pid: i32, group: bool) {
+    use rustix::process::{Pid, Signal, kill_process, kill_process_group};
+    let Some(pid) = Pid::from_raw(pid.max(0)) else {
+        return;
+    };
+    let _ = if group {
+        kill_process_group(pid, Signal::KILL)
+    } else {
+        kill_process(pid, Signal::KILL)
+    };
+}
+
+/// The processes `engine` runs ended, each with its group, and every process of a session one of
+/// them leads, until none runs; never the group or the session of the test itself.
+fn end_started(engine: &Path) {
+    let own = i32::try_from(std::process::id())
+        .ok()
+        .and_then(group_and_session);
+    for _ in 0 .. 200 {
+        let started = running(engine);
+        if started.is_empty() {
+            return;
+        }
+        for pid in started {
+            let Some((group, session)) = group_and_session(pid) else {
+                continue;
+            };
+            if session == pid && own.is_none_or(|(_, s)| s != session) {
+                for member in pids() {
+                    if group_and_session(member).is_some_and(|(_, s)| s == session) {
+                        end(member, false);
+                    }
+                }
+            }
+            if own.is_none_or(|(g, _)| g != group) {
+                end(group, true);
+            }
+            end(pid, false);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
 /// What `spawn` gives, made again while the system says the copy of the engine is busy: a test
 /// beside this one that forks while the copy's file is open for writing holds it open in its child
 /// until that child runs its own program, a moment at most.
