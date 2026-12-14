@@ -203,6 +203,38 @@ fn a_row_file_given_with_its_dispatch_a_file_put_by_hand_and_a_record_of_another
     );
 }
 
+// Mutation: a generation record that holds no listing of the registry's directory, or a start that
+// keeps the binding and compares no listing, leaves the row file added alone unread, which fails
+// the first assertion; a start that gives the bound seat the file of every class a row file
+// declares, not only of the classes its own rows list, writes the row file's file and fails the
+// second.
+#[test]
+fn a_row_file_added_alone_is_read_at_a_start_that_keeps_the_binding_and_gives_no_file() {
+    let d = started();
+    let record = d.path().join(".git/homma/generated.toml");
+    let was: toml::Value = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    assert!(
+        was["read"].get("registry/more.toml").is_none(),
+        "the row file is not there before: {was:?}"
+    );
+    put(
+        d.path(),
+        "registry/more.toml",
+        "[[seat_class]]\nid = \"sparing\"\ndescription = \"d\"\nagent = \"spare\"\n",
+    );
+    let out = at(d.path(), "resume");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let kept: toml::Value = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    assert!(
+        kept["read"].get("registry/more.toml").is_some(),
+        "the row file added alone is read and kept in the record: {kept:?}"
+    );
+    assert!(
+        !d.path().join(".claude/agents/spare.md").exists(),
+        "the class it gives is dispatched by no row of the bound seat, so no file is written"
+    );
+}
+
 /// A time long before any record a test makes, which a file is given so that the record's own write
 /// is later than the file's.
 const LONG_AGO: u64 = 1_000_000_000;
