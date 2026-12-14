@@ -137,7 +137,27 @@ fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_f
         "registry/more.toml",
         "[[seat_class]]\nid = \"sparing\"\ndescription = \"d\"\nagent = \"spare\"\n",
     );
-    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    // A file is given to the seat that dispatches its class, and the seat is bound at a start that
+    // binds, so the class the row file gives is dispatched by the class row of the fixture, whose
+    // file changes with it.
+    let classes = d.path().join("registry/classes.toml");
+    let rows = std::fs::read_to_string(&classes).unwrap();
+    std::fs::write(
+        &classes,
+        rows.replace(
+            "[\"voicing\", \"checking\"]",
+            "[\"voicing\", \"checking\", \"sparing\"]",
+        ),
+    )
+    .unwrap();
+    run_git(d.path(), &["add", "registry"]);
+    run_git(d.path(), &[
+        "commit",
+        "-qm",
+        "a row file and the dispatch of its class",
+    ]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
     assert!(
         d.path().join(".claude/agents/spare.md").is_file(),
         "the row file added alone gives its file"
@@ -267,6 +287,17 @@ fn a_second_start_opens_no_row_file_whose_entry_is_as_recorded() {
         "registry/more.toml",
         "[[seat_class]]\nid = \"sparing\"\ndescription = \"d\"\nagent = \"aaaaa\"\n",
     );
+    // The seat that the start binds dispatches the class, so it is given the file.
+    let classes = d.path().join("registry/classes.toml");
+    let rows = std::fs::read_to_string(&classes).unwrap();
+    std::fs::write(
+        &classes,
+        rows.replace(
+            "[\"voicing\", \"checking\"]",
+            "[\"voicing\", \"checking\", \"sparing\"]",
+        ),
+    )
+    .unwrap();
     run_git(d.path(), &["add", ".shared", "registry"]);
     run_git(d.path(), &[
         "commit",

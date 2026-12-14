@@ -232,17 +232,32 @@ fn plant(cfg: &Config, manifest: &Path, tree: &Judged, found: &mut Found) -> Res
     Ok(())
 }
 
-/// The tree's agents directory compared with the files the classes give, as `homma agents render
-/// --against` compares one: each file `missing`, `differs` or `extra`.
+/// The tree's agents directory compared with the files the bound seat is given, as `homma agents
+/// render --against` compares one: each file `missing`, `differs` or `extra`; a session with no
+/// binding lacks nothing.
 fn agents_dir(cfg: &Config, manifest: &Path, tree: &Judged, found: &mut Found) -> Result<()> {
     let mut tree_cfg = cfg.clone();
     tree_cfg.workspace.path = tree.root().to_path_buf();
     let dst = tree_cfg.workspace.path.join(agents::GENERATED);
+    // The files the bound seat is given; a session with no binding lacks nothing.
+    let given = match agent_files::bound(&tree_cfg.workspace.path) {
+        Ok(given) => given,
+        Err(e) => {
+            found.fault(
+                Some(filing::rehearsal_kind("agents", "rows")),
+                format!(
+                    "the agent files could not be rendered: {}",
+                    super::one_line(&e)
+                ),
+            );
+            return Ok(());
+        },
+    };
     if !dst.is_dir() {
-        // A tree with no agents directory lacks nothing where no class gives a file, and only
-        // there is the area checked: a missing directory or rows that do not read name their own
-        // kind and pass no kind of a file.
-        match agent_files::generate(&tree_cfg, manifest, false) {
+        // A tree with no agents directory lacks nothing where the bound seat is given no file, and
+        // only there is the area checked: a missing directory or rows that do not read name their
+        // own kind and pass no kind of a file.
+        match agent_files::generate(&tree_cfg, manifest, &given, false) {
             Ok(g) if !g.report.files.is_empty() => {
                 found.fault(
                     Some(filing::rehearsal_kind("agents", "directory")),
@@ -264,7 +279,7 @@ fn agents_dir(cfg: &Config, manifest: &Path, tree: &Judged, found: &mut Found) -
     }
     let src = agents::authored_dir(&tree_cfg);
     let corpus = if src.is_dir() { agents::load(&src)? } else { Personas::default() };
-    match render::against(&tree_cfg, manifest, &corpus, &dst)? {
+    match render::against(&tree_cfg, manifest, &corpus, &dst, &given)? {
         Against::Refused(lines) => {
             for line in lines {
                 found.fault(Some(filing::rehearsal_kind("agents", "rows")), line);

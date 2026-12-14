@@ -285,8 +285,15 @@ pub fn said(out: &std::process::Output) -> String {
 }
 
 /// The fixture at `root` given two classes with an agent facet and the templates they name, the
-/// template of a third persona that no class names, committed.
+/// template of a third persona that no class names, and a class that dispatches the two, which its
+/// seat holds, so the seat a start binds is given both agent files; committed.
 pub fn with_agent_classes(root: &Path) {
+    super::surface::edit(
+        root,
+        "registry/classes.toml",
+        "\"building\", \"reading\"",
+        "\"building\", \"reading\", \"dispatching\"",
+    );
     for (rel, body) in super::seats::TEMPLATES {
         put(root, rel, body);
     }
@@ -299,7 +306,8 @@ pub fn with_agent_classes(root: &Path) {
     let mut rows = std::fs::read_to_string(&classes).unwrap();
     rows.push_str(
         "\n[[seat_class]]\nid = \"voicing\"\ndescription = \"d\"\nagent = \"coordinating\"\n\n\
-         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n",
+         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n\n\
+         [[seat_class]]\nid = \"dispatching\"\ndescription = \"d\"\ndispatches = [\"voicing\", \"checking\"]\n",
     );
     std::fs::write(&classes, rows).unwrap();
     run_git(root, &["add", ".shared", "registry"]);

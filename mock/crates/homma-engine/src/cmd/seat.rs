@@ -38,7 +38,7 @@ pub(crate) use bind::bind_written;
 pub use bound::may_dispatch;
 pub(crate) use bound::{OTHERWISE, RecordUnread, bound_record, otherwise, read_record, rows_now};
 pub use compose::check;
-pub(crate) use compose::{Composing, composed, composing, of_role, role_ids};
+pub(crate) use compose::{Composing, composed, composing, named, of_role, role_ids};
 pub use denied::denied;
 pub use given::given;
 pub use identity::identity;

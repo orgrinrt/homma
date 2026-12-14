@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use homma_api::session::RoleName;
 use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
 use homma_core::Config;
+use homma_org::agents::Facets;
 use homma_org::seats::{ComposedSeat, RecordUnread, RecordedRows};
 use homma_org::surface_keys::{KeyRowForm, RecordedCalls, RecordedList, SurfaceValue};
 use serde::{Deserialize, Serialize};
@@ -324,6 +325,15 @@ impl Recorded {
     /// handed to the guard again where it is read back.
     pub(crate) fn lists(&self) -> &[RecordedList] {
         &self.composed.lists
+    }
+
+    /// The agent files the seat is given: the classes it may dispatch, and the template of the
+    /// facet its main thread runs.
+    pub(crate) fn facets(&self) -> Facets {
+        Facets::of(
+            self.composed.dispatches.allowed.keys().cloned(),
+            self.composed.agent.as_ref().map(|a| a.value.clone()),
+        )
     }
 
     /// The calls the seat is given as the record holds them, whose lines the permission lines are

@@ -49,6 +49,9 @@ fn the_place_writer_refuses_a_path_git_does_not_ignore() {
 #[test]
 fn the_generation_refuses_a_path_git_does_not_ignore() {
     let d = content(None);
+    // The seat of the role `coordinator` is bound, so the generation has files to write.
+    let bound = support::seats::seat(d.path(), Some("coordinator"), &["bind"]);
+    assert!(bound.status.success(), "{}", text(&bound));
     ignoring(d.path(), "/homma.local.toml\n");
     let out = bin()
         .arg("--config")

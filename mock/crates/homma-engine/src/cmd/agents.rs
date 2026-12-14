@@ -5,8 +5,9 @@
 
 //! `homma agents ...`: the workspace's own personas.
 //!
-//! `list` says what exists and what each one is for. `render` writes one agent
-//! file a class with an agent facet, from the template the class names.
+//! `list` says what exists and what each one is for. `render` writes the agent files of the bound
+//! seat: one a class with an agent facet that the seat may dispatch or whose facet its main thread
+//! runs, from the template the class names, and none for a session with no binding.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -102,7 +103,7 @@ pub mod list {
 }
 
 pub mod render {
-    use homma_org::agents::{How, compare};
+    use homma_org::agents::{Facets, How, compare};
     use homma_org::seats;
 
     use super::*;
@@ -183,19 +184,25 @@ pub mod render {
         }
     }
 
-    /// `homma agents render`: the class rows of the content repository at
-    /// the manifest `manifest` say which personas are generated. With `against`, nothing is
-    /// written and the files the classes give are compared with that directory instead.
+    /// `homma agents render`: the class rows of the content repository at the manifest `manifest`
+    /// and the seat bound in the clone say which personas are generated, none where no seat is
+    /// bound. With `against`, nothing is written and the files the bound seat is given, or those
+    /// of the seat or role `seat` names, are compared with that directory instead.
     pub fn run(
         cfg: &Config,
         manifest: &Path,
         against: Option<&Path>,
+        seat: Option<&str>,
         format: OutputFormat,
     ) -> Result<Outcome> {
         if let Some(dir) = against {
-            return against_dir(cfg, manifest, dir);
+            return against_dir(cfg, manifest, dir, seat);
         }
-        let generated = match tree::generate(cfg, manifest, true) {
+        let given = match tree::bound(&cfg.workspace.path) {
+            Ok(given) => given,
+            Err(failure) => return unread(failure),
+        };
+        let generated = match tree::generate(cfg, manifest, &given, true) {
             Ok(generated) => generated,
             Err(e) => {
                 let Some(refused) = e.downcast_ref::<tree::RowsRefused>() else {
@@ -226,11 +233,49 @@ pub mod render {
         Ok(Outcome::Ok)
     }
 
-    /// The classes' files compared with `dir`: the corpus, the identities and the rows read, and
-    /// nothing written.
-    fn against_dir(cfg: &Config, manifest: &Path, dir: &Path) -> Result<Outcome> {
+    /// A binding record that does not read is its one line and exit 1, any other failure is the
+    /// failure.
+    fn unread(failure: anyhow::Error) -> Result<Outcome> {
+        if failure
+            .downcast_ref::<crate::cmd::seat::RecordUnread>()
+            .is_none()
+        {
+            return Err(failure);
+        }
+        println!("{failure}");
+        Ok(Outcome::Exit(1))
+    }
+
+    /// The files of the bound seat, or of the seat or role `seat` names, compared with `dir`: the
+    /// corpus, the identities and the rows read, and nothing written.
+    fn against_dir(
+        cfg: &Config,
+        manifest: &Path,
+        dir: &Path,
+        seat: Option<&str>,
+    ) -> Result<Outcome> {
+        let given = match seat {
+            None => {
+                match tree::bound(&cfg.workspace.path) {
+                    Ok(given) => given,
+                    Err(failure) => return unread(failure),
+                }
+            },
+            Some(id) => {
+                let ws = crate::cmd::org::load(manifest)?;
+                match crate::cmd::seat::named(cfg, manifest, &ws, id)? {
+                    Ok((_, seat)) => tree::of_seat(&seat),
+                    Err(lines) => {
+                        for line in lines {
+                            println!("{line}");
+                        }
+                        return Ok(Outcome::Exit(1));
+                    },
+                }
+            },
+        };
         let corpus = load(&authored_dir(cfg))?;
-        match against(cfg, manifest, &corpus, dir)? {
+        match against(cfg, manifest, &corpus, dir, &given)? {
             Against::Refused(lines) => {
                 for line in lines {
                     println!("{line}");
@@ -254,7 +299,7 @@ pub mod render {
         Compared(Vec<(String, &'static str)>),
     }
 
-    /// The files the classes give compared with the agent files of `dir`, which lies under the
+    /// The files `given` names compared with the agent files of `dir`, which lies under the
     /// workspace root or the host's config directory: each file that differs, its name and
     /// `differs`, `missing` or `extra`, no text of a file. An identity's definition in `dir` is not
     /// extra. The corpus, the identities and the rows are read, and nothing is written.
@@ -263,6 +308,7 @@ pub mod render {
         manifest: &Path,
         corpus: &Personas,
         dir: &Path,
+        given: &Facets,
     ) -> Result<Against> {
         // An identity's definition sits in the same directory and is neither a persona's to
         // overwrite nor stray.
@@ -288,8 +334,8 @@ pub mod render {
             return Ok(Against::Refused(vec![format!("{dir} is not a directory")]));
         }
         let (files, _) = corpus
-            .files(&rows)
-            .context("rendering the agent files the classes give")?;
+            .files_of(&rows, given)
+            .context("rendering the agent files the seat is given")?;
         let differences = compare(&files, dir.as_path(), |stem| {
             identities.iter().any(|n| n == stem)
         })

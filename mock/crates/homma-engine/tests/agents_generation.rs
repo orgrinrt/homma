@@ -47,6 +47,8 @@ fn tree() -> tempfile::TempDir {
         ".shared/hands/pike/character.md",
         "---\nname: pike\nrole: the hand\n---\n\n# pike\n",
     );
+    // The seat of the role `coordinator` is bound, and is given both files.
+    support::seats::bind_as(d.path(), "coordinator");
     tick();
     d
 }
@@ -571,17 +573,70 @@ fn a_tree_that_is_no_git_work_tree_keeps_no_record_and_takes_nothing_away() {
             &persona(n, "Body of"),
         );
     }
+    // A directory that is no git work tree holds no binding record, so no seat is bound there and
+    // it is given no file; a file in it is put by hand.
+    put(d.path(), ".claude/agents/reviewing.md", "by hand\n");
     tick();
     let first = render(d.path());
     let second = render(d.path());
     // Mutation: a record kept where there is no git directory, or a run that skips by it.
-    assert_eq!(names(&first, "made"), ["coordinating", "reviewing"]);
-    assert_eq!(names(&second, "made"), ["coordinating", "reviewing"]);
-    assert!(names(&second, "written").is_empty(), "{second}");
+    assert!(names(&first, "made").is_empty(), "{first}");
+    assert!(names(&second, "made").is_empty(), "{second}");
+    assert_eq!(names(&second, "unclaimed"), ["reviewing"], "{second}");
+    assert!(!d.path().join(".git").exists());
     without_facet(d.path(), "reviewer");
     let third = render(d.path());
     assert!(names(&third, "removed").is_empty(), "{third}");
+    assert_eq!(
+        fs::read_to_string(agent(d.path(), "reviewing")).unwrap(),
+        "by hand\n"
+    );
+}
+
+// Mutation: a generation that gives every class's file whatever is bound writes both files for a
+// session with no binding, and one that does not take away what the record holds leaves them.
+#[test]
+fn a_session_with_no_binding_is_written_none_and_the_recorded_files_are_taken_away() {
+    let d = tree();
+    render(d.path());
+    assert!(agent(d.path(), "coordinating").is_file());
+    tick();
+    fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
+    let report = render(d.path());
+    assert_eq!(
+        names(&report, "removed"),
+        ["coordinating", "reviewing"],
+        "{report}"
+    );
+    assert!(names(&report, "agents").is_empty(), "{report}");
+    assert!(!agent(d.path(), "coordinating").exists());
+    assert!(!agent(d.path(), "reviewing").exists());
+    let again = render(d.path());
+    assert!(names(&again, "made").is_empty(), "{again}");
+}
+
+// Mutation: a generation whose record holds no entry of the set it was given, or one that does
+// not compare it, finds nothing moved after another seat is bound over rows that did not change,
+// and leaves the file the new seat is not given.
+#[test]
+fn binding_another_seat_over_rows_that_did_not_change_makes_the_files_again() {
+    let d = tree();
+    let first = render(d.path());
+    assert_eq!(names(&first, "agents"), ["coordinating", "reviewing"]);
+    tick();
+    let out = support::seats::seat(d.path(), Some("review"), &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let second = render(d.path());
+    assert_eq!(names(&second, "agents"), ["reviewing"], "{second}");
+    assert_eq!(names(&second, "removed"), ["coordinating"], "{second}");
+    assert!(second["full"].as_bool().unwrap(), "{second}");
+    assert!(!agent(d.path(), "coordinating").exists());
     assert!(agent(d.path(), "reviewing").is_file());
+    let held: toml::Table = fs::read_to_string(record(d.path()))
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(held.contains_key("given"), "{held}");
 }
 
 #[test]

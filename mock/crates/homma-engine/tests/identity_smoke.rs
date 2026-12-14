@@ -190,6 +190,34 @@ fn reviewer_class(root: &Path) {
     .unwrap();
 }
 
+/// The workspace made a git work tree, the class of [`reviewer_class`] held by a seat that a role
+/// starts on, and that seat bound: it is given the file of the class, which is what the agents pass
+/// writes for a seat.
+fn bind_the_reviewer(root: &Path, cfg: &Path) {
+    use support::seats::{put, run_git};
+    let classes = fs::read_to_string(root.join("registry/classes.toml")).unwrap();
+    put(
+        root,
+        "registry/classes.toml",
+        &format!(
+            "{classes}\n[[seat]]\nid = \"reviewer_seat\"\ndescription = \"d\"\nclasses = [\"reviewer\"]\n\n\
+             [[role]]\nid = \"reviewing\"\ndescription = \"d\"\nseat = \"reviewer_seat\"\n"
+        ),
+    );
+    put(
+        root,
+        ".gitignore",
+        "/.claude/agents/\n/.claude/agent-memory/\n",
+    );
+    run_git(root, &["init", "-q"]);
+    run_git(root, &["add", "."]);
+    run_git(root, &["commit", "-q", "-m", "rows"]);
+    support::bin()
+        .args(["--config", cfg.to_str().unwrap(), "seat", "bind", "--role", "reviewing"])
+        .assert()
+        .success();
+}
+
 #[test]
 fn an_identitys_definition_is_not_reported_as_stray_by_the_agents_pass() {
     let (dir, cfg) = workspace();
@@ -224,6 +252,7 @@ fn an_unrelated_broken_character_does_not_stop_the_agents_pass() {
     )
     .unwrap();
     reviewer_class(dir.path());
+    bind_the_reviewer(dir.path(), &cfg);
     support::bin()
         .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
         .assert()

@@ -619,9 +619,16 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 },
                 AgentsOp::Render {
                     against,
+                    seat,
                 } => {
                     let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, &config_path(&cli), against.as_deref(), cli.output)
+                    agents::render::run(
+                        &cfg,
+                        &config_path(&cli),
+                        against.as_deref(),
+                        seat.as_deref(),
+                        cli.output,
+                    )
                 },
             }
         },

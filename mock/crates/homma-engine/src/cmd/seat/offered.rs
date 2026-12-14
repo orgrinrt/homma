@@ -19,7 +19,7 @@ use homma_core::Config;
 use homma_org::seats::{Offered, Rows};
 use serde::Serialize;
 
-use super::compose::{composed, of_role};
+use super::compose::named;
 use super::{OTHERWISE, bound_record, otherwise};
 use crate::cli::LineFormat;
 use crate::cmd::Outcome;
@@ -132,27 +132,13 @@ pub fn offered(
         print(&listing(&got, denied), format)?;
         return Ok(Outcome::Ok);
     };
-    let (rows, seats) = match composed(cfg, manifest, ws, &[id.to_string()])? {
+    let (rows, seat) = match named(cfg, manifest, ws, id)? {
         Ok(c) => c,
         Err(refused) => {
             for line in refused {
                 eprintln!("{line}");
             }
             return Ok(Outcome::Exit(1));
-        },
-    };
-    let seat = match seats.into_iter().find(|s| s.row_id().as_str() == id) {
-        Some(seat) => seat,
-        None => {
-            match of_role(&rows, ws, id) {
-                Ok(seat) => seat,
-                Err(refused) => {
-                    for line in refused {
-                        eprintln!("{line}");
-                    }
-                    return Ok(Outcome::Exit(1));
-                },
-            }
         },
     };
     let held = |pick: fn(&homma_org::seats::ClassRow) -> &Vec<String>, rows: &Rows| {
