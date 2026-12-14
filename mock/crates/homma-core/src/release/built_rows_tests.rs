@@ -71,6 +71,36 @@ fn the_rows_text_is_each_rows_lines_in_order_and_the_message_is_the_name_then_th
 
 #[cfg(unix)]
 #[test]
+fn a_header_is_the_key_the_manifest_store_writes_for_the_row_and_a_key_it_would_quote_is_refused() {
+    // Mutation: a header spelt by hand with a dotted target bare, or with every target quoted,
+    // fails the two spellings; a key check that lets a segment through that the store would quote
+    // fails the refusals.
+    let header = |target: &str| {
+        Row::new("tool_built", target, REV, None, SHA)
+            .unwrap()
+            .lines()
+            .remove(0)
+    };
+    assert_eq!(header(LINUX), format!("[tool_built.{LINUX}]"));
+    assert_eq!(
+        header("thumbv8m.main-none-eabi"),
+        "[tool_built.\"thumbv8m.main-none-eabi\"]"
+    );
+    for target in [LINUX, "thumbv8m.main-none-eabi"] {
+        let key = store::row_key("tool_built", target);
+        assert_eq!(header(target), format!("[{key}]"), "{target}");
+    }
+    // a declared key of dotted segments the store writes bare is a header key
+    let dotted = Row::new("tool.built", LINUX, REV, None, SHA).unwrap();
+    assert_eq!(dotted.lines()[0], format!("[tool.built.{LINUX}]"));
+    for key in ["tool..built", ".tool", "tool.", "to ol", "tool.\"built\"", "tool\u{f6}"] {
+        let why = Row::new(key, LINUX, REV, None, SHA).unwrap_err();
+        assert!(why.contains("no key a table header holds"), "{key}: {why}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
 fn what_a_message_holds_is_read_back_as_the_rows_it_was_made_of() {
     // Mutation: the name line read as part of a row, rows read in another order, a row with no
     // `url` dropped or left holding the address it is read on, a rule that the rows come after

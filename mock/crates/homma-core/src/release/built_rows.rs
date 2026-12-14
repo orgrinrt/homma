@@ -26,6 +26,7 @@ pub(crate) mod store;
 #[cfg(unix)]
 mod kinds {
     use renki_config::{Address, Commit, Sha256, Target};
+    use renki_manifest::write_key;
 
     pub(super) fn commit(text: &str) -> Result<String, String> {
         Result::from(Commit::parse(text))
@@ -54,6 +55,17 @@ mod kinds {
     pub(super) fn is_local(text: &str) -> bool {
         Result::from(Address::parse(text)).is_ok_and(|a| a.is_local())
     }
+
+    /// Whether the manifest store writes `segment` as it is in a key, bare.
+    pub(super) fn bare(segment: &str) -> bool {
+        let mut written = String::new();
+        write_key(segment, &mut written).is_ok() && written == segment
+    }
+
+    /// The header of the row of `target` under `pin_key`, as the manifest store writes its key.
+    pub(super) fn header(pin_key: &str, target: &str) -> Result<String, String> {
+        Ok(format!("[{}]", super::store::row_key(pin_key, target)))
+    }
 }
 
 /// Where the launcher library is not built no field has a kind to be spelt through, so no row is
@@ -78,6 +90,14 @@ mod kinds {
     pub(super) fn sha256(_: &str) -> Result<String, String> {
         Err(NOT_BUILT.to_owned())
     }
+
+    pub(super) fn bare(_: &str) -> bool {
+        false
+    }
+
+    pub(super) fn header(_: &str, _: &str) -> Result<String, String> {
+        Err(NOT_BUILT.to_owned())
+    }
 }
 
 /// One file's row, under the key the declaration names and the target the file runs on. A row
@@ -87,6 +107,7 @@ mod kinds {
 pub struct Row {
     pin_key: String,
     target:  String,
+    header:  String,
     rev:     String,
     url:     Option<String>,
     sha256:  String,
@@ -103,6 +124,7 @@ impl Row {
     ) -> Result<Row, String> {
         let (pin_key, target) = keys(pin_key, target)?;
         Ok(Row {
+            header: kinds::header(&pin_key, &target)?,
             pin_key,
             target,
             rev: kinds::commit(rev)?,
@@ -143,14 +165,10 @@ impl Row {
     }
 
     /// The row as a TOML table, one line each: its header, `rev`, `url` where there is one, and
-    /// `sha256`. A target whose name holds a dot is one quoted segment of the header.
+    /// `sha256`. The header is the key the manifest store writes for the row, so a target whose
+    /// name holds a dot is one quoted segment of it.
     pub fn lines(&self) -> Vec<String> {
-        let segment = if self.target.contains('.') {
-            format!("\"{}\"", self.target)
-        } else {
-            self.target.clone()
-        };
-        let mut lines = vec![format!("[{}.{segment}]", self.pin_key)];
+        let mut lines = vec![self.header.clone()];
         lines.push(format!("rev = \"{}\"", self.rev));
         lines.extend(self.url.iter().map(|u| format!("url = \"{}\"", escaped(u))));
         lines.push(format!("sha256 = \"{}\"", self.sha256));
@@ -163,20 +181,11 @@ fn escaped(text: &str) -> String {
     text.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-/// Whether `b` may stand in a bare key of a header.
-fn bare(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
-}
-
 /// The key and the target of a row, as a header can hold them: the target through its kind, the
-/// key as dotted segments of bare characters.
+/// key as dotted segments each of which the manifest store writes bare.
 pub(super) fn keys(pin_key: &str, target: &str) -> Result<(String, String), String> {
     let target = kinds::target(target)?;
-    if pin_key.is_empty()
-        || !pin_key
-            .split('.')
-            .all(|s| !s.is_empty() && s.bytes().all(bare))
-    {
+    if pin_key.is_empty() || !pin_key.split('.').all(kinds::bare) {
         return Err(format!(
             "`{pin_key}` is no key a table header holds: dotted segments of letters, digits, `_` \
              and `-`"

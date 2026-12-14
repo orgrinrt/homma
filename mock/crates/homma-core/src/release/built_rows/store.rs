@@ -30,12 +30,19 @@ pub(crate) fn with_doc<R>(text: &str, f: impl FnOnce(&TomlDocument<'_>) -> R) ->
     Ok(f(&doc))
 }
 
-/// The dotted key of the field `field` of the row of `target` under the table `table`, the target
-/// one segment, quoted where its name holds anything a bare key does not, a dot among them.
-pub(crate) fn field_key(table: &str, target: &str, field: &str) -> String {
+/// The dotted key of the row of `target` under the table `table`, the target one segment, quoted
+/// where its name holds anything a bare key does not, a dot among them. It is the key a row's
+/// header holds, and the key of every field of the row begins with it.
+pub(crate) fn row_key(table: &str, target: &str) -> String {
     let mut key = format!("{table}.");
     // writing into a string cannot fail
     let _ = write_key(target, &mut key);
+    key
+}
+
+/// The dotted key of the field `field` of the row of `target` under the table `table`.
+pub(crate) fn field_key(table: &str, target: &str, field: &str) -> String {
+    let mut key = row_key(table, target);
     key.push('.');
     key.push_str(field);
     key
