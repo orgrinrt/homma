@@ -499,3 +499,7 @@ mod refusal;
 #[cfg(unix)]
 #[path = "run_built_rows_tests.rs"]
 mod rows;
+
+#[cfg(unix)]
+#[path = "run_engine_pin_tests.rs"]
+mod engine_pin;
