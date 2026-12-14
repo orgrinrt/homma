@@ -296,3 +296,36 @@ fn a_manifest_row_the_launcher_library_refuses_is_refused_naming_the_manifest() 
         other => panic!("{other}"),
     }
 }
+
+#[test]
+fn a_row_a_layer_holds_that_the_launcher_library_refuses_is_refused_naming_that_layer() {
+    // Mutation: the manifest's own path named for a row a layer beside it holds fails the layers;
+    // the control: a row of the manifest itself still names the manifest.
+    let bad = format!("[{BUILT}.{LINUX}]\nrev = \"abc\"\n");
+    for layer in ["homma.local.toml", "homma.team.toml"] {
+        let rig = rig_with(&format!(
+            "{TAG_PIN}\n{}",
+            row(LINUX, OLD, Some(&https("a")))
+        ));
+        rig.write(layer, &bad);
+        match refused_of_remote(&rig) {
+            Refusal::Malformed {
+                whose,
+                line,
+            } => {
+                assert!(whose.ends_with(layer), "{layer}: {whose}");
+                assert!(line.starts_with(&format!("{BUILT}.{LINUX}")), "{line}");
+            },
+            other => panic!("{other}"),
+        }
+    }
+    let rig = rig_with(&format!("{TAG_PIN}\n{bad}"));
+    rig.write("homma.team.toml", &row(LINUX, OLD, Some(&https("a"))));
+    match refused_of_remote(&rig) {
+        Refusal::Malformed {
+            whose,
+            ..
+        } => assert!(whose.ends_with("homma.toml"), "{whose}"),
+        other => panic!("{other}"),
+    }
+}

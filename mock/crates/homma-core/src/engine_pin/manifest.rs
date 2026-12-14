@@ -10,9 +10,10 @@
 use std::path::Path;
 
 use renki::Reference;
-use renki_config::{Layer, Meta, Part, Stack, StackedBuilt, Walk, stacked};
+use renki_config::{Layer, Meta, Part, Stack, stacked};
 use renki_manifest::Toml;
 
+use crate::config::built::{Refused, walk};
 use crate::config::pin::KEYS;
 
 /// Where a layer sits against the base, and which file it is.
@@ -151,33 +152,24 @@ pub(super) struct HeldRow {
     pub base:   bool,
 }
 
-/// Every row of every layer of the manifest, lowest layer first, each with its layer, or the line
-/// of the first row the launcher library refuses.
-pub(super) fn rows(manifest: &Path) -> Result<Result<Vec<HeldRow>, String>, String> {
+/// Every row of every layer of the manifest, lowest layer first, each with its layer, or the first
+/// row the launcher library refuses, with the file of the layer that holds it.
+pub(super) fn rows(manifest: &Path) -> Result<Result<Vec<HeldRow>, Refused>, String> {
     renki::with_manifest(manifest, |stack| {
         let mut held = Vec::new();
-        let mut walk = StackedBuilt::new(stack, KEYS.built);
-        while let Some(step) = walk.step().map_or(None, Some) {
-            match Result::from(step) {
-                Ok((part, target, row)) => {
-                    let Some(layer) = stack.layers().iter().find_map(|slot| {
-                        Option::<Layer<'_, Toml>>::from(*slot).filter(|l| l.part() == part)
-                    }) else {
-                        continue;
-                    };
-                    held.push(HeldRow {
-                        target: target.to_string(),
-                        rev:    row.rev().to_string(),
-                        at:     placed(&stack, &layer),
-                        base:   part == Part::Base,
-                    });
-                },
-                Err(bad @ renki_config::BadBuilt::Table(_)) => {
-                    return Ok(Err(format!("{} {bad}", KEYS.built)));
-                },
-                Err(bad) => return Ok(Err(format!("{}.{bad}", KEYS.built))),
+        let walked = walk(stack, KEYS.built, |part, target, row| {
+            let layer = stack.layers().iter().find_map(|slot| {
+                Option::<Layer<'_, Toml>>::from(*slot).filter(|l| l.part() == part)
+            });
+            if let Some(layer) = layer {
+                held.push(HeldRow {
+                    target: target.to_string(),
+                    rev:    row.rev().to_string(),
+                    at:     placed(&stack, &layer),
+                    base:   part == Part::Base,
+                });
             }
-        }
-        Ok(Ok(held))
+        });
+        Ok(walked.map(|()| held))
     })
 }

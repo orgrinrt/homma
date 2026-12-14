@@ -240,6 +240,34 @@ fn a_malformed_row_of_any_layer_is_refused_whichever_layer_holds_it() {
     );
 }
 
+/// The file a refusal's line names: what comes before its first `: `.
+fn file_named(line: &str) -> &str {
+    line.split_once(": ")
+        .expect("a file, a colon and the words")
+        .0
+}
+
+#[test]
+fn a_refusal_names_the_file_of_the_layer_that_holds_the_row() {
+    // Mutation: the manifest's own path named whatever layer holds the row fails the layer cases;
+    // a layer's file named for the manifest's own row fails the control.
+    let bad = row(TARGET, "abc1234", HTTPS, SHA);
+    let good = format!("{BASE}{}", whole(HTTPS));
+    for layer in ["homma.local.toml", "homma.team.toml", "homma.defaults.toml"] {
+        let line = refused(&good, &[(layer, &bad)]);
+        assert!(file_named(&line).ends_with(layer), "{layer}: {line}");
+    }
+    // a `file:` row of a layer the words do not name is refused naming that layer's file as well
+    let line = refused(&good, &[("homma.team.toml", &whole(FILE))]);
+    assert!(file_named(&line).ends_with("homma.team.toml"), "{line}");
+    // the control: a refused row of the manifest names the manifest, with a good layer beside it
+    let line = refused(&format!("{BASE}{}", row(TARGET, "abc1234", HTTPS, SHA)), &[
+        ("homma.team.toml", &whole(HTTPS)),
+    ]);
+    assert!(file_named(&line).ends_with("homma.toml"), "{line}");
+    assert!(!file_named(&line).ends_with("team.toml"), "{line}");
+}
+
 #[test]
 fn a_manifest_the_launcher_library_cannot_read_says_nothing_of_its_rows() {
     let bad = format!("{BASE}{}", row(TARGET, "abc1234", HTTPS, SHA));

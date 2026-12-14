@@ -155,10 +155,12 @@ pub fn run(asked: &Asked<'_>) -> Result<Moved, Refusal> {
     }
     let in_manifest = manifest::rows(asked.manifest)
         .map_err(Refusal::Manifest)?
-        .map_err(|line| {
+        .map_err(|refused| {
             Refusal::Malformed {
-                whose: asked.manifest.display().to_string(),
-                line,
+                whose: refused
+                    .file
+                    .unwrap_or_else(|| asked.manifest.display().to_string()),
+                line:  refused.line,
             }
         })?;
     for row in &held.rows {

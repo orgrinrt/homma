@@ -787,7 +787,7 @@ mod tests;
 #[cfg(test)]
 mod unread_tests;
 
-mod built;
+pub(crate) mod built;
 mod keys;
 pub(crate) mod pin;
 mod unread;

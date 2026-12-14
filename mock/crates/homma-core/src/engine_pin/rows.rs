@@ -7,10 +7,11 @@
 //! tag's message after its name read by the manifest store, each row by the walk of one table and
 //! the kinds of the launcher library's crate of contracts.
 
-use renki_config::{BadBuilt, BuiltTable, Walk};
+use renki_config::{BadBuilt, Built, BuiltTable, Target};
 use renki_manifest::Toml;
 
 use super::store::{field_key, set, with_doc};
+use crate::config::built::{first_refused, worded};
 
 /// What a row with no `url` is given to be read on, so the rows after it are read: an address the
 /// kind reads, never written anywhere.
@@ -54,25 +55,20 @@ fn walk(text: &str, key: &str) -> Result<Result<Walked, String>, String> {
     with_doc(text, |doc| {
         let mut table = BuiltTable::<Toml>::new(*doc, key);
         let mut rows = Vec::new();
-        while let Some(step) = table.step().map_or(None, Some) {
-            match Result::from(step) {
-                Ok((target, row)) => {
-                    rows.push(TagRow {
-                        target: target.to_string(),
-                        rev:    row.rev().to_string(),
-                        url:    row.url().to_string(),
-                        sha256: row.sha256().to_string(),
-                        local:  row.url().is_local(),
-                    });
-                },
-                Err(BadBuilt::Missing(target, "url")) => {
-                    return Ok(Walked::NoUrl(target.to_owned()));
-                },
-                Err(bad @ BadBuilt::Table(_)) => return Err(format!("{key} {bad}")),
-                Err(bad) => return Err(format!("{key}.{bad}")),
-            }
+        let refused = first_refused(&mut table, |(target, row): (Target<'_>, Built<'_>)| {
+            rows.push(TagRow {
+                target: target.to_string(),
+                rev:    row.rev().to_string(),
+                url:    row.url().to_string(),
+                sha256: row.sha256().to_string(),
+                local:  row.url().is_local(),
+            });
+        });
+        match refused {
+            None => Ok(Walked::Whole(rows)),
+            Some(BadBuilt::Missing(target, "url")) => Ok(Walked::NoUrl(target.to_owned())),
+            Some(bad) => Err(worded(key, &bad)),
         }
-        Ok(Walked::Whole(rows))
     })
 }
 
