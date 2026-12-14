@@ -68,8 +68,9 @@ pub struct Row {
     /// with no `paths:` scope.
     pub cards:        usize,
     pub bytes:        usize,
-    /// The admitted cards loaded only against matching files, on a card row
-    /// alone.
+    /// The admitted cards loaded only against matching files, on a card row and
+    /// a principle row, a `paths:` scope gating a principle as it gates a
+    /// rule's; a skill row and a mode row carry none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scoped_cards: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
