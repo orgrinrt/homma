@@ -5719,8 +5719,8 @@ They name the entries, say that an engine which reads one lists its keys under
 the launcher reads it, so a pin of `homma.local.toml` over the manifest's is the
 one named: on a branch or a range, `homma pin update` moves the lock to the
 newest engine of it, and an entry that engine does not list either is one no
-engine of it reads yet, or is misspelt; on a version, `homma engine pin` moves
-it to a release that lists it; on a revision or a tag, the pin is moved to an
+engine of it reads yet, or is misspelt; on a tag or a version, `homma engine
+pin` moves it to a release that lists it; on a revision, the pin is moved to an
 engine that lists it; with no pin, one is set to such an engine. The stderr line is the one word a verb that
 does not read the entry gives, since a misspelt table name passes there with
 nothing else to show for it; a manifest with nothing unread prints nothing more.
@@ -5799,8 +5799,9 @@ commit, an address and a digest. The engine reads the table through the
 launcher library's own reader of the stacked manifest: every layer the launcher
 stacks, in its order, `meta.overlays.*` and the includes read as the launcher
 reads them, and every layer's table walked as the launcher walks it. It holds no
-second reading of a row, of a layer or of the pin, so a row the engine takes is
-one the launcher takes, and the pin it names is the one the launcher resolves.
+second reading of a row, of a layer or of the pin, so a row the engine accepts
+is one the launcher accepts, and the pin it names is the one the launcher
+resolves.
 Its own manifest type accepts `homma_built` and the five pin keys, so its strict
 parse takes a manifest carrying them, and reads none of them. The engine uses
 nothing of a row, but where it loads its
@@ -5880,9 +5881,12 @@ declaring no more than renki asks of a tool that takes built files:
 - the launcher's own reader, shared with the engine: the manifest read with
   every layer into room grown until the read fits, the stack it hands checked;
   the untracked words of that stack; and every layer's table of built files
-  walked, a `file:` row of a layer the words do not name refused, no row taken;
+  walked, each row with its layer, a `file:` row of a layer the words do not
+  name refused, no row taken;
 - the pin read from a stack by the tool's key names alone, with no descriptor
   and no working directory, as the launcher reads it;
+- the layer holding any key of a stack, by the one walk of the merge rule, so a
+  pin held by a tracked layer above the base is told apart from the base's;
 - the url the pin resolved against, told to the engine it starts wherever the
   commit it runs is told;
 - one text, a tag's message, read by the store of renki's manifest crate into
@@ -5894,6 +5898,12 @@ which its next release builds. homma takes all of them by the first release of
 renki and of its crate of contracts that a registry serves with them, the
 launcher's requirement and the engine's moved together. What the launcher says
 in each case, how it refuses, and the tests of that behaviour are renki's.
+renki's sentence on what a tool reads of a pin key names its header among the
+readers, and the header names the layer a pin was read from only where the
+untracked words name it; the walk of the merge rule, which names the layer
+holding any key, is public and is not among the readers that sentence names.
+Whether the header names the pin's layer of any kind, or the sentence names
+that walk, is renki's to say; the verb reads the walk meanwhile.
 
 renki's design says what a tool built on it reads, and only through its public
 readers, and says nothing of a tool writing a pin key. `homma engine pin`,
@@ -5907,11 +5917,12 @@ moves the lock, as it does for a change made by hand.
 ### What a consumer owes
 
 A repository that pins the engine to a release pins one release, by an exact
-`homma_version`, and writes for each target it wants served a row of that
-release under `homma_built`. `homma engine pin`, below, moves the pin and the
-rows to a release in one write, and the lock follows at the launcher's next
-run. A range, a branch, a tag or a revision pin takes a row as the section above
-says, and its rows are written by whoever moves it.
+`homma_tag` or `homma_version`, and writes for each target it wants served a
+row of that release under `homma_built`, copied from the release's tag. Which
+of the two forms it keeps is its own. `homma engine pin`, below, moves the pin
+and writes the rows of a release in one write, and the lock follows at the
+launcher's next run. A range, a branch or a revision pin takes a row as the
+section above says, and its rows are written by whoever moves it.
 
 What runs on a fresh machine before the launcher can, installing the launcher
 and running one command of it, is the consumer's. Where a built file is held,
@@ -5931,19 +5942,22 @@ them does not hold, the launcher builds the pinned commit from source.
 
 ### Moving the pin to a release
 
-`homma engine pin <release>` moves the repository's version pin to a release
-and writes that release's rows beside it, in one write of the committed
-manifest. `<release>` is the release's version, which for this engine is its
-tag, since the launcher's descriptor names no other tag of a version. The verb
-sits in `homma engine`, the engine at a pin, since the launcher answers every
-call whose first word is `pin` itself, before an engine runs. It moves a
-version pin alone: the launcher's check of newer engines answers a version pin
-and names nothing newer for a tag, so a tag pin has no next release to move to.
+`homma engine pin <release>` moves the repository's exact pin to a release and
+copies that release's rows from its tag into the manifest beside it, in one
+write of the committed manifest. `<release>` is the release's version, which
+for this engine is its tag, since the launcher's descriptor names no other tag
+of a version. The verb sits in `homma engine`, the engine at a pin, since the
+launcher answers every call whose first word is `pin` itself, before an engine
+runs. It is given its release, so it asks nothing of what is newer, and it
+rewrites a tag pin or a version pin in its own key, keeping the repository's
+form.
 
 It runs on the engine the lock still names, which is kept, so nothing is built.
 It reads the pin as the launcher reads it, by the launcher library's reader of
-the pin by its key names, and the url the pin resolved against, which the
-launcher tells the engine it starts. It fetches the tag alone from that url into
+the pin by its key names, the layer holding the pin by the walk of the merge
+rule over the same stack, each row of the manifest with its layer by the walk
+of the rows, and the url the pin resolved against, which the launcher tells the
+engine it starts. It fetches the tag alone from that url into
 a scratch repository removed after, and reads the tag's message after the tag's
 name with the store of the launcher library's manifest crate, its shelves sized
 by that store's two functions, each row by the walk of one table and the kinds
@@ -5951,8 +5965,10 @@ of the crate of contracts. A tag that is not annotated holds no rows.
 
 Its one write goes through that store's writer, a key at a time over the
 committed manifest's own text, every other byte kept, comments and order among
-them, and no layer written: `homma_version` set to `<release>`, and every field
-of each whole row of the tag set under `homma_built`. The writer sets keys and
+them, and no layer written: the pin's own key, `homma_tag` or `homma_version`,
+set to `<release>`, and every field of each whole row of the tag written under
+`homma_built`, a target whose name holds a dot handed to the writer as one
+quoted segment. The writer sets keys and
 takes none out, so a row of a target the tag names no whole row for is left as
 it is and named; it is of another commit, which the launcher takes for no pin,
 and taking it out is the repository's. A row without `url` is named and not
@@ -5965,26 +5981,33 @@ says one line naming the release and the targets written.
 It moves no lock and commits nothing. The launcher's next run sees the pin's
 text changed, resolves it, takes the file by the row of that commit and writes
 the lock. So one call of a repository's own step at each release is `homma
-engine pin` with the version `homma pin check` names under `newer_outside`, then
-`homma pin update`, then a commit of `homma.toml` and `homma.lock`, and nothing
-in it asks anything or builds. The check names no pre-release, so the step
-follows releases and never a release candidate; a candidate is moved to only
-where its version is named to the verb.
+engine pin <release>`, then `homma pin update`, then a commit of `homma.toml`
+and `homma.lock`, and nothing in it asks anything or builds. For a version pin
+the release is the version `homma pin check` names under `newer_outside`; the
+check names no pre-release, so the step follows releases and never a release
+candidate, and a candidate is moved to only where its version is named to the
+verb. For a tag pin the check answers nothing newer, so the step names the
+release from a source of the repository's own; the launcher library gives it
+none.
 
 It refuses by one line, the manifest left as it is, where no release is given;
-the manifest pins no engine; the pin is a range, a branch, a tag or a revision,
-full or short, whose form the verb does not move; the pin is held by a layer
-the untracked words name; the release is no full version; the engine was told
-no url, as under `--engine`; the url cannot be asked or does not hold the tag;
-a row is malformed, refused by the line of the crate of contracts; a row's
-`rev` is not the commit the tag names; or a row names a `file:` address, which
-the committed manifest does not take.
+the manifest pins no engine; the pin is a range, a branch or a revision, full
+or short, whose form the verb does not move; the pin is held by a layer the
+untracked words name; the pin, or a row of a target the release names, is held
+by a layer above the base that git tracks, which the launcher would read over
+the base's, named by that layer's file; a version pin is given a release that
+is no full version; the engine was told no url, as under `--engine`; the url
+cannot be asked or does not hold the tag; a row is malformed, refused by the
+line of the crate of contracts; a row's `rev` is not the commit the tag names;
+or a row names a `file:` address, which the committed manifest does not take.
 
 ```
 homma engine pin: name the release to move the pin to
-homma engine pin: the manifest pins no engine; set `homma_version` to a release
-homma engine pin: the pin is <form> <value>, and this moves only a version pin, the one form the launcher names a newer release for
+homma engine pin: the manifest pins no engine; set `homma_tag` or `homma_version` to a release
+homma engine pin: the pin is <form> <value>, and this moves only a tag or a version pin
 homma engine pin: the pin is from <file>, which the untracked words name, so the committed manifest's pin is not the one that runs
+homma engine pin: the pin is held by <file>, a layer above the manifest that git tracks, which the launcher reads over the manifest's; move the pin into the manifest or out of that layer
+homma engine pin: the row for <target> is held by <file>, a layer above the manifest that git tracks, which the launcher reads over the manifest's; move the row into the manifest or out of that layer
 homma engine pin: <release> is no version: <the version's refusal>
 homma engine pin: the engine was told no url its pin resolved against
 homma engine pin: <url> could not be asked for the tag <release> (<why>)
@@ -5993,10 +6016,10 @@ homma engine pin: the row for <target> in <release> is of <rev>, and the tag nam
 homma engine pin: the row for <target> in <release> names a file: address, which the committed manifest does not take
 homma engine pin: the row for <target> in <release> has no url, so it is not written
 homma engine pin: the row for <target> is of <rev>, and <release> names no row for <target>; it is left as it is
-homma engine pin: moved homma_version to <release>, with rows for <targets>
+homma engine pin: moved <form> to <release>, with rows for <targets>
 ```
 
-Rows taken so trust whoever may write the tags of the pin's url, the same party
+Rows written so trust whoever may write the tags of the pin's url, the same party
 whose source a build at that tag compiles. What is checked is that each row's
 `rev` is the commit the tag names when it is read. A tag rewritten afterwards,
 at that commit or another, changes nothing the repository committed, and a row
@@ -6017,28 +6040,33 @@ launcher, which builds from source.
 
 The engine's reading of its manifest, through the launcher library's reader:
 
-- `homma_built` with rows taken, beside each pin form, a version pin, a range
-  and a tag pin among them;
+- `homma_built` with rows accepted, beside each pin form, a version pin, a
+  range and a tag pin among them;
 - each malformed row is refused naming its key: a key that is no target triple,
   a missing field, a row with no `url` among them, an unknown field, a `rev`
   that is no full commit, a `sha256` that is no digest, a `url` neither https
   nor an absolute `file:`;
 - a `file:` row of a layer the untracked words do not name is refused, and the
-  same row in `homma.local.toml` is taken;
+  same row in `homma.local.toml` is accepted;
 - a manifest with a layer the engine's own `layers` list does not name, with a
   `meta.overlays.order`, and with an untracked list in `defaults`, where the
-  engine refuses and takes exactly what the launcher library's readers do;
+  engine refuses and accepts exactly what the launcher library's readers do;
 - a misspelt `homma_bulit` is refused;
 - the words of an unread entry name `homma pin update` under a branch and a
-  range pin, `homma engine pin` under a version pin, and neither under a
-  revision or a tag, the pin read as the launcher reads it, a pin of
+  range pin, `homma engine pin` under a tag and a version pin, and neither under
+  a revision, the pin read as the launcher reads it, a pin of
   `homma.local.toml` over the manifest's the one named.
 
 The verb that moves the pin, in `homma-core` and `homma-engine`, over a fixture
 remote holding annotated and lightweight tags, with a recorder for builds:
 
 - the verb found under `homma engine`;
-- a `homma_version` pin rewritten in its own key, and no build recorded;
+- a `homma_tag` pin and a `homma_version` pin each rewritten in its own key,
+  and no build recorded;
+- a pin held by a tracked layer above the base, and a row of a target the
+  release names held by one, each refused naming that layer's file;
+- a target `thumbv8m.main-none-eabi` written as one quoted segment and read
+  back by the walk of the rows as that one target;
 - the rows read equal to the rows the release's writer wrote, and the scratch
   repository gone after every call, refused or not;
 - a manifest with comments and other tables around the pin and the table equal
@@ -6050,8 +6078,8 @@ remote holding annotated and lightweight tags, with a recorder for builds:
   named;
 - a second call writing and printing nothing, and the first call's line;
 - each refusal above, one test each, leaving the manifest's bytes as they
-  were, a tag pin and a tag whose rows name another commit among them;
-- a release candidate's version taken where it is named;
+  were, a range pin and a tag whose rows name another commit among them;
+- a release candidate's version written where it is named;
 - the lock's bytes unchanged, nothing committed, and nothing read from standard
   input.
 
