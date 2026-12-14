@@ -86,6 +86,41 @@ fn id(st: &Stat) -> FileId {
     FileId::new(st.st_dev, st.st_ino)
 }
 
+/// What the one function of what is protected answers of the directory at `path`, opened as `fd`,
+/// by its name and the names it holds alone: a git directory or a git working tree, none where it
+/// is neither. Nothing guarded and no mount point is asked here.
+fn git_kind(path: &Path, fd: &OwnedFd) -> Result<Option<String>, Errno> {
+    let st = fstat(fd)?;
+    let held = names(fd)?;
+    let reached = Reached {
+        name:          path.file_name().unwrap_or(OsStr::new("/")),
+        file:          id(&st),
+        parent_device: st.st_dev,
+        marked:        false,
+        holds:         Holds::of(held.iter().map(OsString::as_os_str)),
+    };
+    Ok(protection(&reached, &Guarded::new()).map(|p| p.said().to_string()))
+}
+
+/// Why every path under the resolved root `root`, opened as `fd`, is refused: the root is a git
+/// directory or a git working tree, or a directory above it is one; none where none is.
+fn root_refused(root: &Path, fd: &OwnedFd) -> Result<Option<String>, Errno> {
+    if let Some(kind) = git_kind(root, fd)? {
+        return Ok(Some(format!("its root is {kind}")));
+    }
+    for above in root.ancestors().skip(1) {
+        let fd = rustix::fs::open(
+            above,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?;
+        if let Some(kind) = git_kind(above, &fd)? {
+            return Ok(Some(format!("its root lies in {kind}")));
+        }
+    }
+    Ok(None)
+}
+
 impl<O: Opens> Walk<'_, O> {
     /// The directory `name` at a middle level of a path, in `dir`, opened by a held handle following
     /// no link, with its device and inode read from that handle. Where it does not open, what became
@@ -165,6 +200,13 @@ impl<O: Opens> Walk<'_, O> {
             Ok(st) => st.st_dev,
             Err(e) => return (PathOutcome::Failed, Some(kind(e))),
         };
+        // The root's own entries, and those of each directory above it, are asked before anything
+        // under the root is opened.
+        match root_refused(root, &dir) {
+            Ok(None) => {},
+            Ok(Some(why)) => return (PathOutcome::Refused, Some(why)),
+            Err(e) => return (PathOutcome::Failed, Some(kind(e))),
+        }
         for name in middle {
             at.push(name);
             let (next, st) = match self.opened(&dir, name) {
