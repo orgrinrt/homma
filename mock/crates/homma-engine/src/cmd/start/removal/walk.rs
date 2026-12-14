@@ -83,12 +83,19 @@ fn names(fd: &OwnedFd) -> Result<Vec<OsString>, Errno> {
     Ok(out)
 }
 
-/// The device of the file `st` describes, as the identity the protection answers over: where the
-/// system keeps it signed and 32 bits wide, the same bits read unsigned, so equal devices stay
-/// equal and none becomes another.
+/// A device the system keeps as a signed 32 bit integer, as the 64 bit identity the guarded files
+/// carry: sign-extended, as the standard library reads the same field, so the walk and the files
+/// guarded from metadata agree for every device, one with its high bit set included.
+#[cfg(any(test, target_vendor = "apple"))]
+fn widened(raw: i32) -> u64 {
+    i64::from(raw).cast_unsigned()
+}
+
+/// The device of the file `st` describes, as the identity the protection answers over, read as
+/// the standard library reads it.
 #[cfg(target_vendor = "apple")]
 fn device_of(st: &Stat) -> u64 {
-    u64::from(st.st_dev.cast_unsigned())
+    widened(st.st_dev)
 }
 
 /// The device of the file `st` describes, as the identity the protection answers over.
