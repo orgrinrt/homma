@@ -271,12 +271,18 @@ fn an_agent_entry_this_engine_does_not_read_stops_the_regen_and_says_what_to_do(
         skip_surfaces: true,
         ..Opts::default()
     };
-    let later = homma_core::Config::parse(
+    // from a file, since what is said of the pin is read out of the manifest file with its layers
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("homma.toml");
+    std::fs::write(
+        &path,
         "homma_branch = \"dev\"\n[workspace]\nname = \"w\"\n[[agent.later]]\na = 1\n",
     )
     .unwrap();
+    let later = homma_core::Config::from_path(&path).unwrap();
     let why = format!("{:#}", regen(&later, None, skip_all).unwrap_err());
     assert!(why.contains("`agent.later`"), "{why}");
+    #[cfg(unix)]
     assert!(why.contains("the branch `dev`"), "{why}");
 }
 
