@@ -257,6 +257,15 @@ pub enum Command {
         op: MilestoneOp,
     },
 
+    /// The engine a repository's manifest pins: moving its exact pin to a release.
+    ///
+    /// The launcher answers every call whose first word is `pin` itself, before an engine runs,
+    /// so the verb that moves the pin is `homma engine pin`.
+    Engine {
+        #[command(subcommand)]
+        op: EngineOp,
+    },
+
     /// The git hooks: one entrypoint per event in the repository's own hooks
     /// directory, or an entry registered with git-shook where that owns the
     /// hooks path, running the entries `[hooks]` in `homma.toml` and in the
@@ -1427,6 +1436,27 @@ pub enum EstateOp {
     Jumps,
     /// Only what is tagged and not published.
     Missing,
+}
+
+/// `engine` subcommands: the engine a repository's manifest pins.
+#[derive(Debug, Subcommand)]
+pub enum EngineOp {
+    /// Move the exact engine pin to a release and copy that release's rows into the manifest.
+    ///
+    /// The release is the version a tag pin or a version pin is moved to, which for this engine is
+    /// its tag. The pin is rewritten in its own key, and every whole row the release's annotated
+    /// tag holds is written under `homma_built` in the same write of the manifest, every other
+    /// byte kept and no layer written. The tag is fetched alone from the url the launcher told
+    /// the engine its pin resolved against.
+    ///
+    /// It moves no lock and commits nothing: the launcher's next run writes the lock for the
+    /// changed pin, and `homma pin update` does at once. It refuses a range, a branch and a
+    /// revision pin, a pin held by a layer the untracked words name or by a tracked layer above
+    /// the manifest, and a row of a target the release names held by such a layer.
+    Pin {
+        /// The release's version, which for this engine is its tag.
+        release: Option<String>,
+    },
 }
 
 /// `milestone` subcommands: one record, the steps that write it and four
