@@ -167,11 +167,14 @@ fn the_record_holds_each_entry_listing_digest_and_the_engine_s_revision() {
     );
 }
 
+/// A case of a hand change: what it is, the change made to the tree, and the files rendered again.
+type HandChange<'a> = (&'a str, fn(&Path), &'a [&'a str]);
+
 #[test]
 fn a_hand_change_of_each_kind_is_found_and_the_file_made_again() {
     // Each case changes the tree alone, runs once, and names the files rendered. A file changed
     // or taken out is made again alone; what every file rests on moving makes every file again.
-    let cases: [(&str, fn(&Path), &[&str]); 7] = [
+    let cases: [HandChange<'_>; 7] = [
         (
             "a template changed",
             |d| {

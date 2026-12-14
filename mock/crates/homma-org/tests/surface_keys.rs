@@ -402,10 +402,10 @@ fn a_surface_value_with_no_value_two_or_item_field_alone_is_refused() {
 
 #[test]
 fn a_surface_value_flag_at_a_variable_is_refused_as_its_key_row_is() {
-    let line = refused_once(&format!(
+    let line = refused_once(
         "[[surface_value]]\nid = \"probe\"\nkey = \"var\"\nflag = true\n\n[[surface_key]]\nid = \
-         \"var\"\nkey = [\"VAR\"]\nform = \"variable\"\n"
-    ));
+         \"var\"\nkey = [\"VAR\"]\nform = \"variable\"\n",
+    );
     assert!(
         line.contains("`flag`") && line.contains("variable"),
         "{line}"

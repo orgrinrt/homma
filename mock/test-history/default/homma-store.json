@@ -3,14 +3,14 @@
   "flavour": "",
   "member": "homma-store",
   "green": {
-    "full": "006fbb53b07b68d9bebf6255b31e485d96e5c783e19e518d2658ea29ae6814bb",
+    "full": "984fca0e10a5e82c0735af80b4f8929dfe78766df70643a6697a613c17049e67",
     "own": {
-      "homma-api": "40d726caf884b1fbb3dca23bfe597ce79576dec12146f163e46bfc50d9a4f24b",
+      "homma-api": "2d2f06384d3d13e612294417eb6420b620c0941ef3aacd4dce2d878005cdb94b",
       "homma-store": "d2c07f2820b15ba71457a6a44b54cd4d82d540e1378d5535738cfdf0e3130df5"
     }
   },
   "tests": {},
   "bins": {
-    "homma-store": "25b232f803c6c9ff743198d82f757e3f70586a14a0b7e8df0b930253a13b64de"
+    "homma-store": "9ef531bf82ca8c6bf77756025c8e3078ee2342baaf35e77af5189c316fee74be"
   }
 }

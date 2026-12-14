@@ -104,6 +104,15 @@ pub(crate) fn text_at(payload: &str, levels: &[String]) -> Result<String, String
     }
 }
 
+/// Whether a start of `source` binds: a start by hand does, every source does where `[start]
+/// binds` is unset, and otherwise the sources it lists.
+pub(crate) fn binds(start: &StartConfig, source: Option<&str>) -> bool {
+    match (source, &start.binds) {
+        (Some(word), Some(binds)) => binds.iter().any(|b| b == word),
+        _ => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::text_at;
@@ -137,14 +146,5 @@ mod tests {
             assert!(text_at(payload, &levels(&["a"])).is_err(), "{payload}");
         }
         assert!(text_at("{\"a\":\"t\"}", &[]).is_err());
-    }
-}
-
-/// Whether a start of `source` binds: a start by hand does, every source does where `[start]
-/// binds` is unset, and otherwise the sources it lists.
-pub(crate) fn binds(start: &StartConfig, source: Option<&str>) -> bool {
-    match (source, &start.binds) {
-        (Some(word), Some(binds)) => binds.iter().any(|b| b == word),
-        _ => true,
     }
 }

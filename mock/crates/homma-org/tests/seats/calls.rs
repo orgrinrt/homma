@@ -154,6 +154,30 @@ fn a_seat_s_permission_allow_is_its_lists_allow_lines_and_its_allowed_calls_less
     assert_eq!(seat.permission_deny(), keys(&seat.calls().denied));
 }
 
+// Mutation that fails it: `allows_as` leaving the items of a list, or the key a list lies under,
+// out of what it compares fails the cases that differ in one of them; one comparing the order the
+// items were written in fails the case that only reorders them.
+#[test]
+fn a_seat_allows_as_another_when_its_guarded_lists_spell_the_same_lines() {
+    let rows = ROWS.replace("denies =", "lists = [\"base\"]\ndenies =");
+    let composed = |list: &str| {
+        seat(
+            checked_with(&rows, Some("Bash"), &[("base", list)]).unwrap(),
+            "giving",
+        )
+    };
+    let base = composed(r#"{ "permissions": { "allow": ["Read", "Bash(ls)"] } }"#);
+    let reordered = composed(r#"{ "permissions": { "allow": ["Bash(ls)", "Read"] } }"#);
+    let other_item = composed(r#"{ "permissions": { "allow": ["Read", "Bash(pwd)"] } }"#);
+    let fewer = composed(r#"{ "permissions": { "allow": ["Read"] } }"#);
+    let other_key = composed(r#"{ "enabledPlugins": { "a@b": false } }"#);
+    assert!(base.allows_as(&base));
+    assert!(base.allows_as(&reordered) && reordered.allows_as(&base));
+    for different in [&other_item, &fewer, &other_key] {
+        assert!(!base.allows_as(different) && !different.allows_as(&base));
+    }
+}
+
 #[test]
 fn a_seat_with_no_class_giving_a_call_has_no_calls() {
     let seats = checked(

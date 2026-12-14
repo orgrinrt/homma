@@ -121,6 +121,9 @@ fn unescaped(field: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Every mount point among `mounts` as a set of paths, for the walk to ask by path.
+pub(super) type Mounts = BTreeSet<PathBuf>;
+
 #[cfg(test)]
 mod tests {
     use super::unescaped;
@@ -132,6 +135,3 @@ mod tests {
         assert_eq!(unescaped("/plain"), "/plain");
     }
 }
-
-/// Every mount point among `mounts` as a set of paths, for the walk to ask by path.
-pub(super) type Mounts = BTreeSet<PathBuf>;

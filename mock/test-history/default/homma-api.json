@@ -3,41 +3,33 @@
   "flavour": "",
   "member": "homma-api",
   "green": {
-    "full": "700565f8ca95eab9d8a78dc482f138d8d52da5f5a5a4d5f32e76437e3dd6dfde",
+    "full": "1324cc5cc401d823e8ed04a132f04944b7d0b97e7e16ff0d34f006808b2ecf23",
     "own": {
-      "homma-api": "8ee870ca49083df469fde354350d5dc284d26215a30e4572f5c4a700335bc45f",
-      "homma-fixture": "86be8f1e0e8c34213c6cda9d60b86d1c2c5a14d8a3ac00e0626606c66b494fe7"
+      "homma-api": "5b5d9e73f680ce323624430343ea246b7331387ff724fa9dd40566e60d677ef6",
+      "homma-fixture": "cb3ad8a8e24e77b14ea9c62b42812e3fa6731dedbf506ed903e54f143b1c979b"
     }
   },
-  "tests": {
-    "homma-api::compile_fail": {
-      "the_place_writer_takes_a_reachable_place_and_not_a_persons": {
-        "secs": 8.7,
-        "passed": true,
-        "passed_at": "e828fd414af4dfcaf87ba55765ef860e79d0c68b1217c6d67ab96e4ef8514185"
-      }
-    }
-  },
+  "tests": {},
   "bins": {
-    "homma-api": "0c9b1605fbbc34d2590a269e2870b9ca377551355571d857eb0267978719375e",
-    "homma-api::agent_hook_place": "c6969bd5877d8dd0cee913b605e8c4572e46e58edd8ce67c01a301f16a2be3c2",
-    "homma-api::audience": "32a2582d51e570e3b5867d17490d7b0851861c213c6bf01d85d02d60abe7213d",
-    "homma-api::compile_fail": "e828fd414af4dfcaf87ba55765ef860e79d0c68b1217c6d67ab96e4ef8514185",
-    "homma-api::frontmatter": "b065a0122148ef59c498d806294df0d0ed9d07327cc14e4f72ee614ff2ce2884",
-    "homma-api::keys": "b10476340e88e5a519d928084af0879a153be6833c147780907b16afc183f8b3",
-    "homma-api::paths_unread": "b8f5bfe846c33bf02ebb67431e8902be93548324b029afdd83b342aa8bfee6ae",
-    "homma-api::root_write": "51311331a66562c4cdaf9796e40a59f56b9105b581edc51934c27bc0a29fccb4",
-    "homma-api::rule_meta": "c3e0fd461d81626744b5b249cb1a1fb0c2eb84f65f477278a9666b1644387a15",
-    "homma-api::session": "0a6731eb2e206b0f2b0768cc6ae62e9b9e482fa862ec30697c4ad357abf06187",
-    "homma-api::skill_meta": "457b5ab571c369844739b3e1a6bf2e820e47a232a8a02eb214436e6a96c930cb",
-    "homma-api::start_check_seconds": "d4280ffa7b3d797fff5b8e66136af374e1a2bba1db16d2d1277797cc26b4b899",
-    "homma-api::start_file_seconds": "8fa505b618f5f5e59c4e6d7b0e589b4735fcb6dd0eb42e86cd501c3c721715aa",
-    "homma-api::start_found_seconds": "5693eea2ab5b30685b54c1c2100f7db355e4037f79ea49d43636d224a3b66a48",
-    "homma-api::start_host_keys": "2ad9a7075e9b54e6fef616f09d65059778998e95252f147bff4f6b930cba65e7",
-    "homma-api::start_removal_roots": "72d61f8472026bb047d5c9a774f87a3803123eda489c73ec5f16b473ae1ff3fd",
-    "homma-api::start_session_field": "734ec0c2d54dfbb0c6da17d08b50ef5462279f1a4d573928788bbeb9139ae0dc",
-    "homma-api::start_table": "6c43ab1f141b9df59744c8e4db07334bca23d990d9445565d4f2b8273094e1c5",
-    "homma-api::surface_table": "ef5be5745ebfd178900be501e18ddd23c1b0d8583f108e56e4ad59e2399f4c3b",
-    "homma-api::the_home_must_be_known": "27a5b558edeb317eed94da04c4c1f447bbdde1b3e4f7490976797e5e6fe63b6f"
+    "homma-api": "c57bc3b8b9aeef469600f777049312e51859f3ec1ad997acc739469233e861f6",
+    "homma-api::agent_hook_place": "3a0c0ecd7dd414944039db96ccd815d958bd3efc90f3107026420d32456c6680",
+    "homma-api::audience": "cc3a58b8f26f2b71876635e0fafc2ba87f49b89cc2851ea3652184ccd097ab72",
+    "homma-api::compile_fail": "00d66b9465ef59868f74677c5e9de257e102311f26d66e73b3e83a4f84b3f29a",
+    "homma-api::frontmatter": "9226f35d55084818bb1b0c0283a6c82b32af2d8a8e552608d80ac1841c7d2d5e",
+    "homma-api::keys": "10fb7cb7e5f72866f562a8ca33fddc138b70fdbfab184bc5a2291e4a0dafa13a",
+    "homma-api::paths_unread": "ee5e1bb21de8d6afe310e3f52aada66f7602e0f483b3e02f92213162c44aceb9",
+    "homma-api::root_write": "faae4616cf3627104d959818ab2b52a51344106ff70438199b896200e1e0f6cb",
+    "homma-api::rule_meta": "b590e441de53f587595c383079789d847f7039cc699b14cec0ed6df28fe3132e",
+    "homma-api::session": "7d301b5671394213dc655592b354ae54c4fac1800f1b5457f113b7b028dc7f3a",
+    "homma-api::skill_meta": "abd022816fd852e321fef2321c02a09d9afd873e331b91b7077a9892c6edb744",
+    "homma-api::start_check_seconds": "784697afb10431743e80d164a0a217e1b16a6a438343ca297649c9ff193cb514",
+    "homma-api::start_file_seconds": "3f9c21b642c7c15800292b6d75dcb29228845572cc2703f9f867c156b348fbb1",
+    "homma-api::start_found_seconds": "d5cb6d315ce5b82960c3e2be3ad29db8ca99963be28ba9b103e9aa869de8f857",
+    "homma-api::start_host_keys": "c09f02a6be0df654e672bfe7dc59d4d32c1aa10ca6f38299e76b3efaf7078fb5",
+    "homma-api::start_removal_roots": "b2a12b11a4d831f66e163e558df64d31b65084ae65b66a61c49896ee16729d33",
+    "homma-api::start_session_field": "1c33bd64f0f9be8508d315cf6d1623092da9c2670cda53503e5c50575a297ec0",
+    "homma-api::start_table": "153f7a575b04ccb33bff5b322010718b27080438aec92629c9738cc08b10c7b5",
+    "homma-api::surface_table": "a3d443b27593a4eaac05c9a638e9836bbcc952ac8a0f8565f42fb4fcae1bc5cf",
+    "homma-api::the_home_must_be_known": "09505d3ec478c219281706ccfdfd3e210677dbc236a40f76d10529f33aa19f5b"
   }
 }

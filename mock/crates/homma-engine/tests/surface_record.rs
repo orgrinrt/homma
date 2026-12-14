@@ -148,11 +148,17 @@ fn a_person_s_registration_under_the_workspace_root_the_record_does_not_hold_is_
         serde_json::json!([{ "hooks": [{ "type": "command", "command": mine }] }]);
     std::fs::write(&file, serde_json::to_string_pretty(&v).unwrap()).unwrap();
     written(d.path());
-    assert_eq!(registered(d.path(), "Notification"), [mine.clone()]);
+    assert_eq!(
+        registered(d.path(), "Notification"),
+        std::slice::from_ref(&mine)
+    );
     let out = seat(d.path(), None, &["bind"]);
     assert!(out.status.success(), "{}", text(&out));
     written(d.path());
-    assert_eq!(registered(d.path(), "Notification"), [mine.clone()]);
+    assert_eq!(
+        registered(d.path(), "Notification"),
+        std::slice::from_ref(&mine)
+    );
     assert!(
         recorded(d.path()).iter().all(|(_, _, c)| *c != mine),
         "{:?}",

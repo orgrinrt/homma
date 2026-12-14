@@ -133,6 +133,12 @@ pub struct Rendered {
     pub unnamed: Vec<String>,
 }
 
+/// The name and the bytes of each agent file a generation gives, in the order of their names.
+pub type AgentFiles = Vec<(String, String)>;
+
+/// What a generation gives without writing it: the agent files, and the templates no class names.
+pub type Generation = (AgentFiles, Vec<String>);
+
 /// What a persona's template renders against.
 #[derive(Debug, Serialize)]
 struct Ctx<'a> {
@@ -366,7 +372,7 @@ impl Personas {
     /// The one rendering the generation writes and `--against` compares, so the two cannot differ.
     /// Two classes naming one template are refused, and so is a class naming a template that is not
     /// authored.
-    pub fn files(&self, rows: &Rows) -> Result<(Vec<(String, String)>, Vec<String>), AgentsError> {
+    pub fn files(&self, rows: &Rows) -> Result<Generation, AgentsError> {
         self.files_of(rows, &Facets::every(rows))
     }
 

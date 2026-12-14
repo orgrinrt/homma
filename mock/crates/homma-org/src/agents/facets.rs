@@ -16,7 +16,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{AgentsError, GENERATED_SUFFIX, Personas};
+use super::{AgentsError, GENERATED_SUFFIX, Generation, Personas};
 use crate::seats::Rows;
 
 /// What decides which agent files a session is given.
@@ -78,11 +78,7 @@ impl Personas {
     /// # Errors
     /// Two classes name one template, a class names one that is not authored, or a template does
     /// not render.
-    pub fn files_of(
-        &self,
-        rows: &Rows,
-        facets: &Facets,
-    ) -> Result<(Vec<(String, String)>, Vec<String>), AgentsError> {
+    pub fn files_of(&self, rows: &Rows, facets: &Facets) -> Result<Generation, AgentsError> {
         let given = facets.templates(rows);
         let mut named: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for class in rows.classes().values() {

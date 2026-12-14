@@ -228,7 +228,7 @@ fn two_tool_rows_with_one_verb_or_a_shared_stands_for_entry_are_refused_naming_b
             .any(|l| l.contains("search") && l.contains("second")),
         "{same_verb:?}"
     );
-    let first = format!("{TOOL}").replace("reach", "stands_for = [\"Grep\"]\nreach");
+    let first = TOOL.replace("reach", "stands_for = [\"Grep\"]\nreach");
     let shared = refused_with(&format!("{first}{}{denial}", other("\"find\"", "\"Grep\"")));
     assert!(
         shared
