@@ -20,10 +20,18 @@ Built with `cargo build --offline` under the repository's toolchain, run as a pr
 
 The run showed the drop real: the directory the process opened before was refused after it, and the capability set was empty. The table held the same entries before and after, field for field. Every mount point the table named was also found by its device differing from its parent's, none was found by the table alone, and no entry had a root other than the root of its file system. The contrast directory was not named by the table and carried its parent's device. Two paths each held two stacked mounts, and for each the table gave both while `stat` gave the device of the upper one only.
 
+The counts of the run:
+
+- entries read as started: 26; with no privilege: 26;
+- the same before and after: 26; in one of the two only: 0;
+- found by device: 25, every entry but the root of the tree; found by the table alone: 0;
+- entries under a mount stacked on the same path, whose table device is not the one `stat` gives: 2, one on each of two paths;
+- entries with a root other than the root of their file system, a bind mount's mark: 0.
+
 Shown able to fail: the drop is seen by the refusal of the directory the process opened before; the contrast directory, on the same device as its parent, is not named by the table; and the stacked mounts show a table entry whose device is not the one `stat` gives, so the comparison of the two does tell them apart.
 
 ## The result
-- A process with no user, group or capability of privilege reads the whole mount table: the same entries, field for field, that the privileged process read.
+- A process with no user, group or capability of privilege reads the whole mount table: the same 26 entries, field for field, that the privileged process read.
 - The table names each mount point by its path. Where two mounts lie on one path, it names both, and `stat` gives the device of the upper one only, so the table's device is not the device of what is reached there. The mark the protected-path function is handed is therefore that the table names the path as a mount point, matched by path, and never the table's device.
 - On the machine of the run every mount point the table names is also found by its device differing from its parent's. No entry carries a root other than the root of its file system, so no bind mount of a directory is in the table, and none of the same device as its parent.
 - A directory that is no mount point is not named by the table and carries its parent's device.
