@@ -69,6 +69,7 @@ fn removal_past_its_limit_is_ended_with_its_group_and_fails_as_a_step_past_its_l
         Path::new(&dir),
         &marked,
         "takes_too_long",
+        1,
         &argv,
         Duration::from_secs(1),
         &output,
@@ -130,6 +131,7 @@ fn removal_s_listing_past_found_seconds_is_ended_with_its_group_and_fails() {
     let taken = programs::list(
         Path::new(&dir),
         &marked,
+        1,
         &argv,
         Duration::from_secs(1),
         &output,

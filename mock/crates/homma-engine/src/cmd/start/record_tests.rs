@@ -140,3 +140,29 @@ fn a_removal_owed_by_a_run_that_ended_is_left_and_named_where_the_run_was() {
     assert!(rec.next_removal().is_none(), "no later process takes it");
     assert!(rec.unfinished(), "it stays owed until a start binds");
 }
+
+// Mutation: a run that ended marking no listing left fails the first assertion over a pending
+// listing, which a later process would take, and the second over a running one.
+#[test]
+fn a_removal_listing_owed_by_a_run_that_ended_is_left_as_a_removal_is() {
+    for owed in [Outcome::Pending, Outcome::Running] {
+        let mut rec = removing(&[("r", Outcome::Passed)], &[("a", Outcome::Pending)]);
+        rec.found = Some(super::removed::Found {
+            outcome: owed,
+            ..super::removed::Found::pending()
+        });
+        rec.left_by_an_ended_run();
+        assert!(
+            !rec.listing_pending(),
+            "{owed:?}: no later process takes it"
+        );
+        assert!(
+            rec.found.as_ref().is_some_and(|f| f.left),
+            "{owed:?}: it is marked left"
+        );
+        assert!(
+            rec.unfinished(),
+            "{owed:?}: it stays owed until a start binds"
+        );
+    }
+}

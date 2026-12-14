@@ -95,6 +95,10 @@ pub(crate) struct Found {
     /// Per root, what was found there.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) roots:   Vec<FoundRoot>,
+    /// Owed by a run whose process ended before it, as a start that kept the binding found it: no
+    /// process of a later start's steps runs it, and only a start that binds lists again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) left:    bool,
 }
 
 impl Found {
@@ -105,6 +109,7 @@ impl Found {
             seconds: 0.0,
             lines:   Vec::new(),
             roots:   Vec::new(),
+            left:    false,
         }
     }
 }
@@ -169,19 +174,24 @@ impl Record {
             || self.found.as_ref().is_some_and(|f| owed(f.outcome))
     }
 
-    /// Whether the listing of what is found waits for the process of the steps to run it.
+    /// Whether the listing of what is found waits for the process of the steps to run it: it is
+    /// pending, and no run that ended left it.
     pub(crate) fn listing_pending(&self) -> bool {
         self.found
             .as_ref()
-            .is_some_and(|f| f.outcome == Outcome::Pending)
+            .is_some_and(|f| f.outcome == Outcome::Pending && !f.left)
     }
 
-    /// Every removal the record owes marked left by a run that ended, and the removal that run was
-    /// at, none where none is owed.
+    /// Every removal the record owes, and the listing of what is found where it is owed, marked
+    /// left by a run that ended, and the removal that run was at, none where no removal is owed.
     pub(crate) fn removals_left_by_an_ended_run(&mut self) -> Option<String> {
+        let owed = |o: Outcome| matches!(o, Outcome::Pending | Outcome::Running);
+        if let Some(found) = self.found.as_mut().filter(|f| owed(f.outcome)) {
+            found.left = true;
+        }
         let at = self.owed_removal()?.id.clone();
         for removal in &mut self.removals {
-            if matches!(removal.outcome, Outcome::Pending | Outcome::Running) {
+            if owed(removal.outcome) {
                 removal.left = true;
             }
         }

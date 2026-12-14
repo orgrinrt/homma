@@ -20,7 +20,7 @@ use homma_core::Config;
 use homma_org::seats::read_written;
 
 use super::ended::Marked;
-use super::inside::TREE_VAR;
+use super::inside::{RUN_VAR, TREE_VAR};
 use super::programs;
 use super::record::{Outcome as Became, Record};
 use super::removed::{FoundRoot, UNLISTED};
@@ -62,6 +62,7 @@ pub(super) fn run_listing(cfg: &Config, path: &Path, marked: &Marked<'_>, run: u
     let taken = programs::list(
         &cfg.workspace.path,
         marked,
+        run,
         &argv(&exe),
         Duration::from_secs(limit),
         &file,
@@ -79,9 +80,11 @@ pub(super) fn run_listing(cfg: &Config, path: &Path, marked: &Marked<'_>, run: u
 }
 
 /// `homma start found`: the child a start lists what is found under the roots by. It reads the tree
-/// from the variable every program of the steps is given, the roots from `[start] removal_roots` and
-/// the removal rows from the binding record, writes per root the entries no row names into the
-/// tree's record, and exits 0, or 1 with one line where it cannot run.
+/// from the variable every program of the steps is given, the run count it was started under from
+/// the variable the start's own children are given, the roots from `[start] removal_roots` and the
+/// removal rows from the binding record, writes per root the entries no row names into the tree's
+/// record where the record's run count is still the one it was started under, and exits 0, or 1
+/// with one line where it cannot run.
 ///
 /// # Errors
 /// The binding record or the record cannot be read or written.
@@ -94,6 +97,12 @@ pub fn found(cfg: &Config) -> Result<Outcome> {
         return said(format!(
             "the listing of what is found is run by a start's steps, which name their tree in \
              `{TREE_VAR}`, and it is unset"
+        ));
+    };
+    let Some(run) = super::removal::started_under() else {
+        return said(format!(
+            "the listing of what is found is run by a start's steps, which name the run count it is \
+             started under in `{RUN_VAR}`, and it is unset or no count"
         ));
     };
     let Some(bound) = seat::bound_record(&cfg.workspace.path)? else {
@@ -130,7 +139,12 @@ pub fn found(cfg: &Config) -> Result<Outcome> {
         })
         .collect();
     let record = super::record::record_in(Path::new(&tree));
+    // A start that bound since this child was started began the record afresh under a raised
+    // count, and nothing of this run is written into it.
     Record::update(&record, |rec| {
+        if rec.run != run {
+            return;
+        }
         if let Some(f) = rec.found.as_mut() {
             f.roots = listed;
         }

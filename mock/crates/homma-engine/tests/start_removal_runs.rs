@@ -116,3 +116,56 @@ fn removal_of_a_path_under_the_home_is_taken_at_the_run() {
     )]);
     assert_eq!(sandbox.outcome("home"), "passed");
 }
+
+/// The variable naming the tree that the process of the steps gives every program it runs.
+const TREE_VAR: &str = "HOMMA_START_TREE";
+
+/// The variable naming the run count that the process of the steps gives a child of the start's
+/// own.
+const RUN_VAR: &str = "HOMMA_START_RUN";
+
+// Fails where the child of a removal or the child of the listing writes its part of the record with
+// no check of the run count it was started under: each, started under the count a start that bound
+// has since raised, then writes into the new record. The same children started under the count the
+// record holds show that each writes there.
+#[test]
+fn removal_children_started_under_a_count_a_bind_raised_write_nothing_into_the_new_record() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let file = roots.join("a.txt");
+    plant(&file, "a");
+    let row = removal("tidy", &[file.to_str().unwrap()]);
+    sandbox.given(&[&roots], "found_seconds = 30\n", &["tidy"], &[row]);
+    for _ in 0 .. 2 {
+        let out = sandbox.bind_and_wait();
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    }
+    let before = sandbox.record();
+    let now = before["run"].as_integer().unwrap();
+    assert_eq!(sandbox.paths("tidy")[0].1, "absent");
+    let git_dir = sandbox.git_dir();
+    let tree = git_dir.to_str().unwrap();
+    let children = |run: i64| {
+        let count = run.to_string();
+        for verb in [&["start", "removal", "tidy"][..], &["start", "found"]] {
+            let out = sandbox.run(&sandbox.repo, verb, &[(TREE_VAR, tree), (RUN_VAR, &count)]);
+            assert_eq!(out.status.code(), Some(0), "{verb:?}: {}", text(&out));
+        }
+    };
+    plant(&file, "again");
+    plant(&roots.join("new.txt"), "n");
+    children(now - 1);
+    assert!(
+        !file.exists(),
+        "the child of the earlier count ran and took the path"
+    );
+    assert_eq!(
+        sandbox.record(),
+        before,
+        "nothing of the earlier count is written"
+    );
+    plant(&file, "again");
+    children(now);
+    assert_eq!(sandbox.paths("tidy")[0].1, "removed");
+    assert_eq!(sandbox.found()[0].1, ["new.txt"]);
+}

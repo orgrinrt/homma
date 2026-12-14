@@ -19,7 +19,7 @@ use homma_core::Config;
 use homma_org::seats::read_written;
 
 use super::ended::Marked;
-use super::inside::TREE_VAR;
+use super::inside::{RUN_VAR, TREE_VAR};
 use super::programs;
 use super::record::{Outcome as Became, Record};
 use super::removed::{PathOutcome, TakenPath};
@@ -96,6 +96,7 @@ pub(super) fn run_one(
         &cfg.workspace.path,
         marked,
         id,
+        run,
         &argv(&exe, id),
         Duration::from_secs(limit),
         &file,
@@ -126,9 +127,11 @@ fn settle(
 }
 
 /// `homma start removal <id>`: the child a start runs a removal by. It reads the tree from the
-/// variable every program of the steps is given and the row and the bound seat from the binding
-/// record, and exits 0 where every path of the row was taken away or absent, 1 otherwise, with one
-/// line.
+/// variable every program of the steps is given, the run count it was started under from the
+/// variable the start's own children are given, and the row and the bound seat from the binding
+/// record. It writes each path's outcome into the record only where the record's run count is still
+/// the one it was started under, and exits 0 where every path of the row was taken away or absent,
+/// 1 otherwise, with one line.
 ///
 /// # Errors
 /// The binding record or the record cannot be read or written.
@@ -141,6 +144,12 @@ pub fn removal(cfg: &Config, id: &str) -> Result<Outcome> {
         return said(format!(
             "the removal `{id}` is run by a start's steps, which name their tree in `{TREE_VAR}`, \
              and it is unset"
+        ));
+    };
+    let Some(run) = started_under() else {
+        return said(format!(
+            "the removal `{id}` is run by a start's steps, which name the run count it is started \
+             under in `{RUN_VAR}`, and it is unset or no count"
         ));
     };
     let Some(bound) = seat::bound_record(&cfg.workspace.path)? else {
@@ -172,7 +181,12 @@ pub fn removal(cfg: &Config, id: &str) -> Result<Outcome> {
     }
     let taken = paths_taken(cfg, &row.paths, home.as_deref(), &roots);
     let record = super::record::record_in(Path::new(&tree));
+    // A start that bound since this child was started began the record afresh under a raised
+    // count, and nothing of this run is written into it.
     Record::update(&record, |rec| {
+        if rec.run != run {
+            return;
+        }
         if let Some(r) = rec.removal_mut(id) {
             r.paths.clone_from(&taken);
         }
@@ -189,6 +203,12 @@ pub fn removal(cfg: &Config, id: &str) -> Result<Outcome> {
         }
     }
     Ok(if passed { Outcome::Ok } else { Outcome::Exit(1) })
+}
+
+/// The run count a child of the start's own was started under, as the process of the steps names
+/// it; none where the variable is unset or names no count.
+pub(super) fn started_under() -> Option<u64> {
+    std::env::var(RUN_VAR).ok()?.parse().ok()
 }
 
 /// Each of `paths`, as the row wrote them, taken from under the roots `roots` by the walk, over the

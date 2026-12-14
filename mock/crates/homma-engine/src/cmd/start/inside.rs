@@ -18,6 +18,11 @@ use crate::cmd::Outcome;
 /// start runs it.
 pub(crate) const TREE_VAR: &str = "HOMMA_START_TREE";
 
+/// The variable the child of a removal and the child of the listing of what is found are given,
+/// naming the run count of the record the process of the steps started them under: each writes its
+/// part of the record only where the count is still that.
+pub(crate) const RUN_VAR: &str = "HOMMA_START_RUN";
+
 /// The line the three verbs refuse with inside the steps of their own tree.
 const REFUSED: &str = "a step may not start, prompt or wait on a start of its own tree";
 
