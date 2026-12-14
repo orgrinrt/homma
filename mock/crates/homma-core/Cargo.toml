@@ -40,6 +40,16 @@ gix = { version = "0.87", default-features = false, features = [
     "revision",
 ] }
 
+# The engine's pin is read the way the launcher reads it, by renki's own readers, for the words an
+# unread manifest entry is answered with. renki builds on unix only, so this crate reaches it
+# there only; elsewhere it reads neither the table nor the pin, and the words name no pin form.
+[target.'cfg(unix)'.dependencies]
+# At the exact versions the launcher takes, so the launcher and the engine build one renki;
+# `tests/one_renki.rs` of the engine fails while they differ.
+renki = "=0.0.5-rc.7"
+renki-config = "=0.0.3-rc.2"
+renki-manifest = "=0.0.1-rc.2"
+
 [dev-dependencies]
 tempfile = "3"
 homma-fixture = { path = "../homma-fixture" }

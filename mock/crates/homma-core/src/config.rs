@@ -186,25 +186,38 @@ pub struct Config {
     #[serde(default)]
     pub status: crate::inject::StatusConfig,
 
-    /// The engine pin, which belongs to the launcher and not to this program.
+    /// The manifest file this config was loaded from, made absolute, set by
+    /// [`Config::from_path`] and empty for a config built from a string. What
+    /// is said of an unread entry reads the engine pin out of it, with its
+    /// layers, as the launcher does.
+    #[serde(skip)]
+    pub manifest: PathBuf,
+
+    /// The engine pin and the table of built files, which belong to the
+    /// launcher and not to this program.
     ///
     /// The launcher reads this same file to decide which engine to build and
-    /// run, and it looks for exactly these five keys. They are declared here so
-    /// `deny_unknown_fields` does not reject the file the launcher just used to
-    /// find this binary, which is the same reason `paths` and `org` are above.
+    /// run, and it looks for exactly these five pin keys and for the table of
+    /// built files beside them. They are declared here so `deny_unknown_fields`
+    /// does not reject the file the launcher just used to find this binary,
+    /// which is the same reason `paths` and `org` are above.
     ///
-    /// Nothing here reads them. They are the launcher's answer to a question
-    /// that was already settled by the time a command body runs.
+    /// Nothing here reads them, and they are held as the values they are
+    /// written as. They are the launcher's answer to a question that was
+    /// already settled by the time a command body runs; what is said of the
+    /// pin is read through the launcher library's own reader of the manifest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_version: Option<String>,
+    pub homma_version: Option<toml::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_rev:     Option<String>,
+    pub homma_rev:     Option<toml::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_branch:  Option<String>,
+    pub homma_branch:  Option<toml::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_tag:     Option<String>,
+    pub homma_tag:     Option<toml::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_git:     Option<String>,
+    pub homma_git:     Option<toml::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homma_built:   Option<toml::Value>,
 }
 
 impl Config {
@@ -292,6 +305,7 @@ impl Config {
             .map(crate::layers::LayerError::report)
             .collect();
         cfg.layers_dir = beside.to_path_buf();
+        cfg.manifest = absolute.clone();
         // The workspace root rather than the manifest's own directory. The two
         // are the same thing whenever `workspace.path` is left at `.`, which is
         // the ordinary case, and they are not when it is set. Detecting beside
@@ -752,10 +766,13 @@ impl std::error::Error for ConfigError {
 #[cfg(test)]
 mod keys_tests;
 #[cfg(test)]
+mod pin_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod unread_tests;
 
 mod keys;
+mod pin;
 mod unread;
 pub use keys::{KeysUnread, keys};

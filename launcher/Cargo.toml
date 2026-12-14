@@ -41,8 +41,8 @@ include = ["src/**/*.rs", "LICENSE"]
 # prerelease number is a caret requirement and would take newer releases too.
 # The contracts crate is the one that renki was built against, so the two
 # cannot disagree.
-renki = "=0.0.5-rc.6"
-renki-config = "=0.0.3-rc.1"
+renki = "=0.0.5-rc.7"
+renki-config = "=0.0.3-rc.2"
 notko = { version = "0.0.1", default-features = false }
 
 # The engine's config type, so a test can hold both ends of the one file this
