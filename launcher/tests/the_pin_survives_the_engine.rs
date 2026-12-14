@@ -109,6 +109,12 @@ fn the_engine_accepts_every_key_the_launcher_reads() {
              file: {:?}",
             parsed.err()
         );
+        // Taken as an entry of a newer engine is no acceptance: the engine reads the key's name.
+        let unread = parsed.unwrap().unread;
+        assert!(
+            unread.is_empty(),
+            "the engine takes `{key}` for an entry it does not read: {unread:?}"
+        );
     }
 }
 

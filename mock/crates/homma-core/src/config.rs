@@ -202,20 +202,20 @@ pub struct Config {
     /// does not reject the file the launcher just used to find this binary,
     /// which is the same reason `paths` and `org` are above.
     ///
-    /// Nothing here reads them, and they are held as the values they are
+    /// Nothing here reads them, and the table is held as the value it was
     /// written as. They are the launcher's answer to a question that was
     /// already settled by the time a command body runs; what is said of the
     /// pin is read through the launcher library's own reader of the manifest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_version: Option<toml::Value>,
+    pub homma_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_rev:     Option<toml::Value>,
+    pub homma_rev:     Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_branch:  Option<toml::Value>,
+    pub homma_branch:  Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_tag:     Option<toml::Value>,
+    pub homma_tag:     Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub homma_git:     Option<toml::Value>,
+    pub homma_git:     Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homma_built:   Option<toml::Value>,
 }
