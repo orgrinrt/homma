@@ -479,11 +479,14 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     };
                     tools::listing::run(&cfg, &config_path(&cli), shown)
                 },
-                Some(ToolsOp::Uncovered {}) => {
+                Some(ToolsOp::Uncovered {
+                    principles,
+                    modes,
+                }) => {
                     let cfg = load_config(&cli)?;
                     let manifest = config_path(&cli);
                     let ws = org::load(&manifest)?;
-                    tools::uncovered::run(&cfg, &manifest, &ws)
+                    tools::uncovered::run(&cfg, &manifest, &ws, principles, modes)
                 },
                 Some(ToolsOp::Run {
                     name,

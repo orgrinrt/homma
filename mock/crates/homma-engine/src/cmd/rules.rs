@@ -42,9 +42,8 @@ pub(crate) fn authored(cfg: &Config) -> Result<Corpus> {
 }
 
 /// The rules and, where their directory is named, the principles: every card a
-/// session loads, each rule's roles checked against the role rows there are.
-/// Gives the corpus and the ids of the role rows.
-fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corpus, Vec<String>)> {
+/// session loads, read and not yet checked against the role rows.
+pub(crate) fn read_cards(cfg: &Config, p: &PrinciplesArgs) -> Result<Corpus> {
     let mut corpus = load(&authored_dir(cfg))?;
     if let (Some(dir), Some(card_prefix), Some(title_prefix)) =
         (&p.principles, &p.principle_prefix, &p.principle_title)
@@ -57,6 +56,13 @@ fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corp
             })
             .with_context(|| format!("reading the principles at {}", dir.display()))?;
     }
+    Ok(corpus)
+}
+
+/// Every card a session loads, each rule's roles checked against the role rows
+/// there are. Gives the corpus and the ids of the role rows.
+fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corpus, Vec<String>)> {
+    let corpus = read_cards(cfg, p)?;
     let roles = role_rows(cfg, manifest)?;
     let known: Vec<&str> = roles.iter().map(String::as_str).collect();
     corpus.check_roles(&known)?;

@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The second question of `homma tools uncovered`: a `homma` command a rule or a skill names that
-//! a seat which loads it is not offered.
+//! The second question of `homma tools uncovered`: a `homma` command a rule, a principle, a skill
+//! or a mode names that a seat which loads it is not offered.
 //!
 //! A session of a seat is a session bound to a role that gives the seat: the role a seat row
 //! names, or the role that forms the seat from its classes, at either place. An item is asked of
@@ -25,7 +25,7 @@ use crate::cmd::seat;
 
 /// An item of a corpus a session loads, the code spans of its text and the audience it declares.
 pub(super) struct Item<'a> {
-    /// What the item is: `rule` or `skill`.
+    /// What the item is: `rule`, `principle`, `skill` or `mode`.
     pub kind:     &'static str,
     /// The item's name.
     pub name:     &'a str,

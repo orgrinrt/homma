@@ -502,8 +502,16 @@ pub enum ToolsOp {
         format: LineFormat,
     },
     /// Every command a rule names that no tool row and no line of any seat covers: one line a
-    /// command, the rule's name and the command; non-zero while there is any.
-    Uncovered {},
+    /// command, the rule's name and the command; then a `homma` command of a rule, a principle, a
+    /// skill or a mode that a seat which loads it is not offered. Non-zero while there is any. The
+    /// principles and the modes are read by the options `rules load` takes for them.
+    Uncovered {
+        #[command(flatten)]
+        principles: PrinciplesArgs,
+
+        #[command(flatten)]
+        modes: ModesArgs,
+    },
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.
