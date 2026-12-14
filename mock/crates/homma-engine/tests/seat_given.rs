@@ -207,6 +207,7 @@ fn the_print_is_set_by_the_format_flag_of_the_verb_and_by_no_other_flag() {
         .arg(d.path().join("homma.toml"))
         .args(["--output", "json", "seat", "given"])
         .env_remove(support::seats::VAR)
+        .env("CLAUDE_CONFIG_DIR", support::surface::config(d.path()))
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", text(&out));

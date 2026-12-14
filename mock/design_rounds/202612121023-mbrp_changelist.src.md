@@ -852,3 +852,32 @@ and `mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/
   that runs them. `surface::planted` reads the binding record to find the rows the check names.
   `held::answer` is read by `wait` and `show` as part 11 built it; `refuse` of `start.rs` empties the
   list as it writes the place.
+
+## The merge with the trunk: the tests of the seat over the host's config directory
+
+Built. Files: `mock/crates/homma-engine/tests/support/seats.rs`, `mock/crates/homma-engine/tests/seat.rs`,
+`mock/crates/homma-engine/tests/seat_denied.rs`, `mock/crates/homma-engine/tests/seat_git.rs`,
+`mock/crates/homma-engine/tests/seat_given.rs`, `mock/crates/homma-engine/tests/surface_digest.rs`,
+`mock/crates/homma-engine/tests/rules_session_smoke.rs`
+
+- The trunk brought the round that lays the home's record, `homma/written.toml`, under the host's
+  config directory also where that directory is the home's own `.claude`, as the design's sentence
+  on where a record lies says. Before it, the record's root there was refused and the read of the
+  home's record found none. The design is not changed by either side.
+- `seat may-dispatch` and `rules` print the line that the home's user settings are now another
+  seat's where the home's record names another seat than the bound one, as the design's sentence on
+  two clones on one home says. The tests of `seat` and `rules` ran the binary with the host's config
+  directory unset, so the child read the home's record of the machine the tests ran on, and where
+  that record named a seat of its own the line led the answer. Five tests asserted the whole answer
+  and failed: `may_dispatch_from_a_worktree_answers_from_the_clone_s_record`,
+  `may_dispatch_passes_a_listed_class_naming_the_bound_seat_and_refuses_an_unlisted_one`,
+  `may_dispatch_for_a_formed_seat_names_the_role_and_the_word_formed`,
+  `a_hand_edited_record_reaches_a_line_only_as_the_ids_rows_answer` and
+  `may_dispatch_names_no_class_no_row_answers`. No source falls short of either sentence.
+- Every run of the binary in the tests of `seat` and `rules` is given the host's config directory
+  under its fixture's temporary directory, as the tests of `surface` are: `seat` of the seats
+  fixture, the run of `seat bind` with a variable that is no unicode, `seat denied`, `seat bind`
+  from another git directory, `seat given` as JSON, `rules render` of the digest tests and the runs
+  of the tests of `rules` by role. No expectation of a test is changed.
+- What the locked design does not say: that a test of a verb reading the home's record hands it a
+  config directory of its own; it is taken from the tests of `surface`, which do.
