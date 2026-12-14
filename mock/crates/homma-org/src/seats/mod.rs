@@ -62,6 +62,7 @@ pub use offered::Offered;
 pub use protected::{FileId, Guard, Guarded, Holds, Protection, Reached, protection};
 pub use recorded::{RecordUnread, RecordedRows};
 pub use refused::fault_in;
+pub use removals::read_written;
 pub use rows::{
     ClassList,
     ClassRow,

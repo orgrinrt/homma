@@ -5,13 +5,220 @@
 
 //! A start's removals, each run by a copy of the built engine in a sandbox of its own: a temporary
 //! directory holding the copy, its home, its configuration directory and its search path, and the
-//! content repository and the roots a removal may reach beside them.
+//! content repository and the roots a removal may reach beside them. Every root and every path a
+//! removal names lies under the sandbox, asserted before the start runs.
 
 #![cfg(target_os = "linux")]
 
 mod support;
 
-use support::removals::Sandbox;
+use std::path::Path;
+
+use support::removals::{Sandbox, removal, taking, text};
+
+/// Writes `body` at `path`, its directories made.
+fn plant(path: &Path, body: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, body).unwrap();
+}
+
+/// The sandbox's content repository with `roots` as `[start] removal_roots` and floor programs
+/// `floor`, the class `taking` removing `ids`, and the removal rows `rows`, each root and each path
+/// asserted to lie under the sandbox.
+fn given(sandbox: &Sandbox, roots: &[&Path], floor: &[&str], ids: &[&str], rows: &[String]) {
+    for root in roots {
+        assert!(
+            sandbox.holds(root),
+            "{} lies outside the sandbox",
+            root.display()
+        );
+    }
+    let quoted = |v: Vec<String>| v.join(", ");
+    let start = format!(
+        "removal_roots = [{}]\nfloor_programs = [{}]\n",
+        quoted(
+            roots
+                .iter()
+                .map(|r| format!("{:?}", r.display().to_string()))
+                .collect()
+        ),
+        quoted(floor.iter().map(|f| format!("{f:?}")).collect())
+    );
+    for row in rows {
+        for line in row.lines().filter(|l| l.starts_with("paths")) {
+            for path in line.split('"').skip(1).step_by(2) {
+                assert!(
+                    sandbox.holds(Path::new(path)),
+                    "{path} lies outside the sandbox"
+                );
+            }
+        }
+    }
+    sandbox.content(&start, &format!("{}\n{}", rows.join("\n"), taking(ids)));
+}
+
+// Fails where the walk does not take a planted file and a planted directory a removal names, where
+// it takes a path beside them no removal names, or where a second start records anything but
+// `absent`.
+#[test]
+fn removal_takes_what_it_names_leaves_the_rest_and_finds_it_absent_the_second_time() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let file = roots.join("a.txt");
+    let dir = roots.join("dir");
+    let beside = roots.join("beside.txt");
+    plant(&file, "a");
+    plant(&dir.join("x"), "x");
+    plant(&dir.join("y/z"), "z");
+    plant(&beside, "b");
+    let row = removal("tidy", &[file.to_str().unwrap(), dir.to_str().unwrap()]);
+    given(&sandbox, &[&roots], &[], &["tidy"], &[row]);
+    let out = sandbox.bind_and_wait();
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert!(!file.exists() && !dir.exists(), "the named paths are gone");
+    assert!(beside.exists(), "the path no removal names stays");
+    let outcomes: Vec<String> = sandbox.paths("tidy").into_iter().map(|p| p.1).collect();
+    assert_eq!(outcomes, ["removed", "removed"]);
+    assert_eq!(sandbox.outcome("tidy"), "passed");
+    let again = sandbox.bind_and_wait();
+    assert_eq!(again.status.code(), Some(0), "{}", text(&again));
+    let outcomes: Vec<String> = sandbox.paths("tidy").into_iter().map(|p| p.1).collect();
+    assert_eq!(outcomes, ["absent", "absent"]);
+}
+
+// Fails where an entry under a protected directory is opened for removal before the directory is
+// refused: with the order turned, the walk takes the clone's file and only then finds its `.git`.
+#[test]
+fn removal_refuses_a_working_tree_before_anything_under_it_is_taken() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let clone = roots.join("clone");
+    plant(&clone.join("file.txt"), "f");
+    plant(&clone.join(".git/HEAD"), "ref: refs/heads/dev\n");
+    let row = removal("clone", &[clone.to_str().unwrap()]);
+    given(&sandbox, &[&roots], &[], &["clone"], &[row]);
+    sandbox.bind_and_wait();
+    assert!(
+        clone.join("file.txt").exists(),
+        "nothing under the clone was taken"
+    );
+    assert_eq!(sandbox.paths("clone")[0].1, "refused");
+    assert_eq!(sandbox.paths("clone")[0].2, "a git working tree");
+    assert_eq!(sandbox.outcome("clone"), "failed");
+}
+
+// Fails where a `.git` file, a bare repository or a directory holding a `.git` entry inside a
+// directory taken away whole is taken, or where the directories above them are.
+#[test]
+fn removal_of_a_directory_whole_leaves_each_git_kind_with_every_directory_above_it() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let boxed = roots.join("box");
+    plant(&boxed.join("loose.txt"), "l");
+    plant(&boxed.join("sub/.git"), "gitdir: elsewhere\n");
+    plant(&boxed.join("bare/HEAD"), "ref: refs/heads/dev\n");
+    std::fs::create_dir_all(boxed.join("bare/objects")).unwrap();
+    std::fs::create_dir_all(boxed.join("bare/refs")).unwrap();
+    let row = removal("boxed", &[boxed.to_str().unwrap()]);
+    given(&sandbox, &[&roots], &[], &["boxed"], &[row]);
+    sandbox.bind_and_wait();
+    assert!(
+        !boxed.join("loose.txt").exists(),
+        "what nothing protects is taken"
+    );
+    assert!(
+        boxed.join("sub/.git").exists(),
+        "the separated git directory's file stays"
+    );
+    assert!(
+        boxed.join("bare/HEAD").exists(),
+        "the bare repository stays"
+    );
+    assert_eq!(sandbox.paths("boxed")[0].1, "refused");
+    assert_eq!(sandbox.outcome("boxed"), "failed");
+}
+
+// Fails where a link a removal names is followed rather than unlinked, or where a link at a middle
+// level of a path is followed: the file the links reach lies outside the root, inside the sandbox,
+// and is there afterwards.
+#[test]
+fn removal_unlinks_a_link_it_names_and_follows_none_out_of_its_root() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let outside = sandbox.base.join("outside");
+    let kept = outside.join("keep.txt");
+    plant(&kept, "k");
+    std::fs::create_dir_all(&roots).unwrap();
+    let link = roots.join("link");
+    let middle = roots.join("middle");
+    std::os::unix::fs::symlink(&kept, &link).unwrap();
+    std::os::unix::fs::symlink(&outside, &middle).unwrap();
+    let through = middle.join("keep.txt");
+    let row = removal("links", &[
+        link.to_str().unwrap(),
+        through.to_str().unwrap(),
+    ]);
+    given(&sandbox, &[&roots], &[], &["links"], &[row]);
+    sandbox.bind_and_wait();
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the link is unlinked"
+    );
+    assert!(kept.exists(), "the file outside the root stays");
+    let paths = sandbox.paths("links");
+    assert_eq!(paths[0].1, "removed");
+    assert_eq!(
+        (paths[1].1.as_str(), paths[1].2.as_str()),
+        ("failed", "a level is a link")
+    );
+}
+
+// Fails where a floor program, `git` or one `[start] floor_programs` names, resolved through the
+// search path and its links, or the engine's own executable, is taken, or where another program
+// of the search path's directory is left.
+#[test]
+fn removal_leaves_the_floor_programs_and_the_engine_and_takes_another_program() {
+    let sandbox = Sandbox::new();
+    let root = sandbox.base.clone();
+    let other = sandbox.path.join("other");
+    plant(&other, "#!/bin/sh\n");
+    let mut mode = std::fs::metadata(&other).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o755);
+    std::fs::set_permissions(&other, mode).unwrap();
+    let git = sandbox.path.join("git");
+    let sh = sandbox.path.join("sh");
+    let engine = sandbox.engine.clone();
+    let row = removal("floor", &[
+        other.to_str().unwrap(),
+        git.to_str().unwrap(),
+        sh.to_str().unwrap(),
+        engine.to_str().unwrap(),
+    ]);
+    let whole = removal("path_whole", &[sandbox.path.to_str().unwrap()]);
+    given(&sandbox, &[&root], &["sh"], &["floor", "path_whole"], &[
+        row, whole,
+    ]);
+    sandbox.bind_and_wait();
+    assert!(
+        !other.exists(),
+        "another program of the search path is taken"
+    );
+    for left in [&git, &sh, &engine] {
+        assert!(
+            std::fs::symlink_metadata(left).is_ok(),
+            "{} stays",
+            left.display()
+        );
+    }
+    let why: Vec<String> = sandbox.paths("floor").into_iter().map(|p| p.2).collect();
+    assert_eq!(why, [
+        "",
+        "a floor program",
+        "a floor program",
+        "the engine's own executable"
+    ]);
+    assert_eq!(sandbox.paths("path_whole")[0].1, "refused");
+}
 
 // Fails where the child's verb is listed by the help of homma or of `homma start`.
 #[test]

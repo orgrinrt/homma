@@ -11,17 +11,27 @@
 //! path's outcome into the tree's record.
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use homma_core::Config;
+use homma_org::seats::read_written;
 
 use super::ended::Marked;
 use super::inside::TREE_VAR;
 use super::programs;
 use super::record::{Outcome as Became, Record};
+use super::removed::{PathOutcome, TakenPath};
 use crate::cmd::{Outcome, seat};
+
+#[cfg(unix)]
+mod facts;
+#[cfg(unix)]
+mod walk;
+
+#[cfg(unix)]
+use walk::Walk;
 
 /// The words a start runs a removal's child by, after the engine's own executable.
 fn argv(exe: &Path, id: &str) -> Vec<String> {
@@ -142,13 +152,135 @@ pub fn removal(cfg: &Config, id: &str) -> Result<Outcome> {
         ));
     }
     let rows = bound.rows(cfg)?;
-    let Some(_row) = rows.removals().get(id) else {
+    let Some(row) = rows.removals().get(id) else {
         return said(format!(
             "the removal `{id}` is not run: the binding record holds no row of it"
         ));
     };
-    let _ = tree;
-    said(format!("the walk of the removal `{id}` is not built"))
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let roots: Vec<PathBuf> = cfg
+        .start
+        .removal_roots
+        .iter()
+        .flatten()
+        .filter_map(|r| read_written(r, home.as_deref()))
+        .collect();
+    if roots.is_empty() {
+        return said(format!(
+            "the removal `{id}` is not run: `[start] removal_roots` names no root"
+        ));
+    }
+    let taken = paths_taken(cfg, &row.paths, home.as_deref(), &roots);
+    let record = super::record::record_in(Path::new(&tree));
+    Record::update(&record, |rec| {
+        if let Some(r) = rec.removal_mut(id) {
+            r.paths.clone_from(&taken);
+        }
+    })?;
+    let mut passed = true;
+    for path in &taken {
+        if matches!(path.outcome, PathOutcome::Refused | PathOutcome::Failed) {
+            passed = false;
+            println!(
+                "the removal `{id}` left `{}`: {}",
+                path.path,
+                path.why.as_deref().unwrap_or("")
+            );
+        }
+    }
+    Ok(if passed { Outcome::Ok } else { Outcome::Exit(1) })
+}
+
+/// Each of `paths`, as the row wrote them, taken from under the roots `roots` by the walk, over the
+/// files guarded and the mount points the table names, read here at the run.
+#[cfg(unix)]
+fn paths_taken(
+    cfg: &Config,
+    paths: &[String],
+    home: Option<&Path>,
+    roots: &[PathBuf],
+) -> Vec<TakenPath> {
+    let built = crate::cmd::dirs::root::<renki_dirs::Cache>().ok();
+    let floor = cfg.start.floor_programs.clone().unwrap_or_default();
+    let guarded = facts::guarded(
+        &floor,
+        std::env::var_os("PATH").as_deref(),
+        built.as_deref(),
+    );
+    let mounts = facts::mounts();
+    let walk = Walk {
+        guarded: &guarded,
+        mounts:  &mounts,
+    };
+    paths
+        .iter()
+        .map(|written| {
+            let (outcome, why) = match read_written(written, home) {
+                None => {
+                    (
+                        PathOutcome::Failed,
+                        Some("unreadable as written".to_string()),
+                    )
+                },
+                Some(path) => taken_under(&walk, roots, &path),
+            };
+            TakenPath {
+                path: written.clone(),
+                outcome,
+                why,
+            }
+        })
+        .collect()
+}
+
+/// Each of `paths` failed: a removal is walked by the handles of a unix system alone.
+#[cfg(not(unix))]
+fn paths_taken(
+    _cfg: &Config,
+    paths: &[String],
+    _home: Option<&Path>,
+    _roots: &[PathBuf],
+) -> Vec<TakenPath> {
+    paths
+        .iter()
+        .map(|written| {
+            TakenPath {
+                path:    written.clone(),
+                outcome: PathOutcome::Failed,
+                why:     Some("a removal runs on unix alone".to_string()),
+            }
+        })
+        .collect()
+}
+
+/// The path `path` taken from under the root among `roots` it lies under, the narrowest: that root
+/// resolved first, a root that is a link taken as its target, and failed where that target lies under
+/// no root named.
+#[cfg(unix)]
+fn taken_under(walk: &Walk<'_>, roots: &[PathBuf], path: &Path) -> (PathOutcome, Option<String>) {
+    let Some(root) = roots
+        .iter()
+        .filter(|r| path.starts_with(r) && path != r.as_path())
+        .max_by_key(|r| r.components().count())
+    else {
+        return (
+            PathOutcome::Failed,
+            Some("it lies under no root".to_string()),
+        );
+    };
+    let resolved = match std::fs::canonicalize(root) {
+        Ok(resolved) => resolved,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (PathOutcome::Absent, None),
+        Err(e) => return (PathOutcome::Failed, Some(format!("{:?}", e.kind()))),
+    };
+    if resolved != *root && !roots.iter().any(|r| resolved.starts_with(r)) {
+        return (
+            PathOutcome::Failed,
+            Some("its root is a link to a target under no root".to_string()),
+        );
+    }
+    let rel = path.strip_prefix(root).unwrap_or(path);
+    walk.take(&resolved, rel)
 }
 
 #[cfg(test)]

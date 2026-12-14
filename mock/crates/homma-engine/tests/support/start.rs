@@ -20,19 +20,24 @@ pub const TABLE: &str = "[start]\nsource_field = \"source\"\nsources = [\"startu
 /// role `builder` set by the key. The manifest holds `[session] role = "builder"` already.
 pub fn content(table: &str, rows: &str) -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
+    content_in(d.path(), table, rows);
+    d
+}
+
+/// The same fixture written and committed in the directory `dir`, which is there and empty.
+pub fn content_in(dir: &Path, table: &str, rows: &str) {
     for (rel, body) in PRESENT {
         let body = match *rel {
             "homma.toml" => format!("{body}\n{table}"),
             "registry/classes.toml" => format!("{body}\n{rows}"),
             _ => (*body).to_string(),
         };
-        put(d.path(), rel, &body);
+        put(dir, rel, &body);
     }
-    put(d.path(), ".gitignore", super::seats::IGNORED);
-    run_git(d.path(), &["init", "-q"]);
-    run_git(d.path(), &["add", "."]);
-    run_git(d.path(), &["commit", "-q", "-m", "rows"]);
-    d
+    put(dir, ".gitignore", super::seats::IGNORED);
+    run_git(dir, &["init", "-q"]);
+    run_git(dir, &["add", "."]);
+    run_git(dir, &["commit", "-q", "-m", "rows"]);
 }
 
 /// A program file of the content repository that prints `body` as a script, made executable and

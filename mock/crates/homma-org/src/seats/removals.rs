@@ -78,6 +78,13 @@ fn read(written: &str, home: Option<&Path>) -> Result<PathBuf, Unread> {
     }
 }
 
+/// A path of a removal or a root read as the check reads it, under `home`: none where it is
+/// unreadable as written, which the check refused before any run.
+#[must_use]
+pub fn read_written(written: &str, home: Option<&Path>) -> Option<PathBuf> {
+    read(written, home).ok()
+}
+
 /// How a path stands to another, by their levels.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Meets {

@@ -5,12 +5,17 @@
 
 //! A sandbox for the tests of a start's removals: one temporary directory holding a copy of the
 //! built engine, a home, a configuration directory and a search path of its own, and the content
-//! repository beside them. Every run of the copy is handed those as its home, its configuration
-//! directory, its working directory and its search path, and asserts before it runs that each lies
-//! under the temporary directory, so no removal a test runs can reach a path outside it.
+//! repository and the roots beside them. Every run of the copy is handed those as its home, its
+//! configuration directory, its working directory and its search path, and asserts before it runs
+//! that each lies under the temporary directory, so no removal a test runs can reach a path outside
+//! it.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+
+use super::seats::run_git;
+use super::start::{TABLE, content_in};
 
 /// The programs the search path of the sandbox holds, each a link to the machine's own.
 const PROGRAMS: [(&str, &str); 2] = [("git", "/usr/bin/git"), ("sh", "/bin/sh")];
@@ -29,19 +34,22 @@ pub struct Sandbox {
     pub config: PathBuf,
     /// The one directory of the search path.
     pub path:   PathBuf,
+    /// The content repository, none until [`Self::content`] writes it.
+    pub repo:   PathBuf,
 }
 
 impl Sandbox {
-    /// A new sandbox: the built engine copied in, a home, a configuration directory and a search
-    /// path holding links to the programs a start needs.
-    pub fn new() -> Self {
+    /// A new sandbox: the built engine copied to `engine` under it, a home, a configuration
+    /// directory and a search path holding links to the programs a start needs.
+    pub fn at(engine: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let base = dir.path().canonicalize().unwrap();
-        let engine = base.join("engine").join("homma-engine");
+        let engine = base.join(engine);
         let home = base.join("home");
         let config = base.join("config");
         let path = base.join("path");
-        for made in [engine.parent().unwrap(), &home, &config, &path] {
+        let repo = base.join("repo");
+        for made in [engine.parent().unwrap(), &home, &config, &path, &repo] {
             std::fs::create_dir_all(made).unwrap();
         }
         let built = assert_cmd::cargo::cargo_bin("homma-engine");
@@ -56,7 +64,13 @@ impl Sandbox {
             home,
             config,
             path,
+            repo,
         }
+    }
+
+    /// A new sandbox with the engine copied to `engine/homma-engine` under it.
+    pub fn new() -> Self {
+        Self::at("engine/homma-engine")
     }
 
     /// Whether `path` lies under the sandbox, by its levels as written.
@@ -64,10 +78,26 @@ impl Sandbox {
         path.starts_with(&self.base) && !path.components().any(|c| c.as_os_str() == "..")
     }
 
+    /// The content repository written with `start`, lines added to the start table, and `rows`
+    /// appended to its classes, the class `taking` among them given to the seat the role binds.
+    pub fn content(&self, start: &str, rows: &str) {
+        let rows = format!("{rows}\n");
+        content_in(&self.repo, &format!("{TABLE}{start}\n"), &rows);
+        let classes = self.repo.join("registry/classes.toml");
+        let text = std::fs::read_to_string(&classes).unwrap();
+        let given = text.replace(
+            "classes = [\"building\", \"reading\"]",
+            "classes = [\"building\", \"reading\", \"taking\"]",
+        );
+        assert_ne!(given, text, "the fixture's seat holds the class `taking`");
+        std::fs::write(&classes, given).unwrap();
+        run_git(&self.repo, &["commit", "-qam", "taking"]);
+    }
+
     /// The copy of the engine run with `args` from `cwd`, with the sandbox's home, configuration
-    /// directory and search path and nothing else of the test's environment but what `vars` adds.
-    /// Every one of them is asserted to lie under the sandbox before it runs.
-    pub fn engine(&self, cwd: &Path, args: &[&str], vars: &[(&str, &Path)]) -> Command {
+    /// directory and search path and nothing else of the test's environment but `vars`. Each place
+    /// and each variable naming a path is asserted to lie under the sandbox before it runs.
+    pub fn engine(&self, cwd: &Path, args: &[&str], vars: &[(&str, &str)]) -> Command {
         for place in [&self.engine, &self.home, &self.config, &self.path, &cwd.to_path_buf()] {
             assert!(
                 self.holds(place),
@@ -77,17 +107,18 @@ impl Sandbox {
         }
         for (name, value) in vars {
             assert!(
-                self.holds(value),
-                "{name} names {} outside the sandbox",
-                value.display()
+                !value.starts_with('/') || self.holds(Path::new(value)),
+                "{name} names {value} outside the sandbox"
             );
         }
         let mut cmd = Command::new(&self.engine);
         cmd.env_clear()
             .env("HOME", &self.home)
             .env("XDG_CONFIG_HOME", &self.config)
+            .env("XDG_CACHE_HOME", self.base.join("cache"))
             .env("CLAUDE_CONFIG_DIR", &self.config)
             .env("PATH", &self.path)
+            .env("FIXTURE_TOKEN", "set")
             .args(args)
             .current_dir(cwd);
         for (name, value) in vars {
@@ -97,7 +128,123 @@ impl Sandbox {
     }
 
     /// The output of [`Self::engine`] run to its end.
-    pub fn run(&self, cwd: &Path, args: &[&str], vars: &[(&str, &Path)]) -> Output {
-        self.engine(cwd, args, vars).output().unwrap()
+    pub fn run(&self, cwd: &Path, args: &[&str], vars: &[(&str, &str)]) -> Output {
+        let mut cmd = self.engine(cwd, args, vars);
+        busy_retried(|| cmd.output())
     }
+
+    /// `homma start <args>` over the content repository with `payload` on its input.
+    pub fn start(&self, args: &[&str], payload: &str) -> Output {
+        let manifest = self.repo.join("homma.toml");
+        let mut all = vec!["--config", manifest.to_str().unwrap(), "start"];
+        all.extend_from_slice(args);
+        let mut cmd = self.engine(&self.repo, &all, &[]);
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = busy_retried(|| cmd.spawn());
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(payload.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    }
+
+    /// A start that binds, then `homma start wait` until its steps and removals end.
+    pub fn bind_and_wait(&self) -> Output {
+        let out = self.start(&[], r#"{"source": "startup"}"#);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+        self.start(&["wait"], "")
+    }
+
+    /// The record of the start, as a table.
+    pub fn record(&self) -> toml::Value {
+        let out = Command::new("git")
+            .args(["rev-parse", "--absolute-git-dir"])
+            .current_dir(&self.repo)
+            .output()
+            .unwrap();
+        let git = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
+        let text = std::fs::read_to_string(git.join("homma/start.toml")).unwrap();
+        toml::from_str(&text).unwrap()
+    }
+
+    /// Each path of the removal `id` with its outcome and why, as the record holds them.
+    pub fn paths(&self, id: &str) -> Vec<(String, String, String)> {
+        let rec = self.record();
+        let removals = rec
+            .get("removals")
+            .and_then(|r| r.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let removal = removals
+            .iter()
+            .find(|r| r["id"].as_str() == Some(id))
+            .unwrap_or_else(|| panic!("no removal `{id}` in {rec:?}"));
+        let word =
+            |v: &toml::Value, k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+        removal
+            .get("paths")
+            .and_then(|p| p.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .map(|p| (word(p, "path"), word(p, "outcome"), word(p, "why")))
+            .collect()
+    }
+
+    /// The outcome of the removal `id` in the record.
+    pub fn outcome(&self, id: &str) -> String {
+        let rec = self.record();
+        rec.get("removals")
+            .and_then(|r| r.as_array())
+            .and_then(|r| r.iter().find(|r| r["id"].as_str() == Some(id)))
+            .and_then(|r| r["outcome"].as_str())
+            .unwrap_or("")
+            .to_string()
+    }
+}
+
+/// What `spawn` gives, made again while the system says the copy of the engine is busy: a test
+/// beside this one that forks while the copy's file is open for writing holds it open in its child
+/// until that child runs its own program, a moment at most.
+fn busy_retried<T>(mut spawn: impl FnMut() -> std::io::Result<T>) -> T {
+    for _ in 0 .. 200 {
+        match spawn() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            },
+            other => return other.unwrap(),
+        }
+    }
+    spawn().unwrap()
+}
+
+/// A removal row of `id` over `paths`, with a limit of 60 seconds.
+pub fn removal(id: &str, paths: &[&str]) -> String {
+    let quoted: Vec<String> = paths.iter().map(|p| format!("{p:?}")).collect();
+    format!(
+        "[[removal]]\nid = \"{id}\"\ndescription = \"d\"\nlimit = 60\npaths = [{}]\n",
+        quoted.join(", ")
+    )
+}
+
+/// The class `taking`, removing `removes`.
+pub fn taking(removes: &[&str]) -> String {
+    let quoted: Vec<String> = removes.iter().map(|p| format!("{p:?}")).collect();
+    format!(
+        "[[seat_class]]\nid = \"taking\"\ndescription = \"d\"\nremoves = [{}]\n",
+        quoted.join(", ")
+    )
+}
+
+/// What a run wrote on its output and its errors.
+pub fn text(out: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
 }
