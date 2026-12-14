@@ -552,6 +552,17 @@ pub(crate) fn path(cfg: &Config, dir: Option<&Path>) -> Result<Option<PathBuf>> 
     Ok(judged(cfg, dir)?.map(|tree| tree.record()))
 }
 
+/// The session's id the start record of the tree judged holds, none where the tree is not the
+/// clone's, git cannot say which tree it is, there is no record, it does not read, or it holds no
+/// id: in each the session has no mark to post under, and none is guessed.
+pub(crate) fn recorded_session(cfg: &Config, dir: Option<&Path>) -> Option<String> {
+    let tree = judged(cfg, dir).ok().flatten()?;
+    match Record::load(&tree.record()) {
+        Ok(Loaded::Record(record)) => record.session.filter(|id| !id.is_empty()),
+        _ => None,
+    }
+}
+
 /// What the file of the record holds.
 pub(crate) enum Loaded {
     /// There is no file: no start ran.

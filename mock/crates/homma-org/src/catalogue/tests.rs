@@ -183,6 +183,21 @@ fn the_king_is_no_agent_and_every_other_role_is() {
 }
 
 #[test]
+fn a_tagged_address_is_its_launcher_s_once_normalised() {
+    // Mutation: the tag put after the domain, or a tag that is not a plus tag, which the
+    // normalised address would keep.
+    for address in ["pike@example.invalid", "vale.pikenen@example.invalid"] {
+        let marked = tagged(address, "s-1");
+        assert_ne!(marked, address);
+        assert_eq!(normalise(&marked), normalise(address), "{marked}");
+    }
+    assert_eq!(
+        tagged("pike@example.invalid", "s-1"),
+        "pike+s-1@example.invalid"
+    );
+}
+
+#[test]
 fn a_name_resolves_through_its_aliases_to_the_one_entry() {
     let w = ws(CATALOGUE);
     assert_eq!(resolve(&w, "pike").map(|i| i.handle.as_str()), Some("pike"));

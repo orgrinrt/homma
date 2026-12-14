@@ -302,6 +302,74 @@ fn an_alias_is_composed_as_the_entry_s_handle() {
     );
 }
 
+/// The seats of the identity fixture's first two rows composed against the catalogue `org`.
+fn resolved_against(org: &str) -> Vec<ComposedSeat> {
+    let rows = include_str!("../fixtures/seats/identity.toml")
+        .split("\n\n")
+        .take(2)
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "registry/classes.toml", CLASSES);
+    put(d.path(), "registry/rows.toml", &rows);
+    let loaded = seats::load(&Content::new(d.path(), Vec::new())).unwrap();
+    seats::check(&loaded, &Workspace::parse(org).unwrap(), &[]).unwrap()
+}
+
+const WITH_ADDRESSES: &str = r#"
+content_repo = "git@example.invalid:someone/content.git"
+
+[org.oz]
+role = "king"
+handle = "oz"
+
+[org.pike]
+role = "hand"
+handle = "pike"
+aliases = ["pk"]
+git_email = "Pike+Old@Example.invalid"
+committer_email = "committer@example.invalid"
+"#;
+
+#[test]
+fn a_resolved_identity_holds_the_entry_s_handle_and_its_author_address_as_the_catalogue_compares_it()
+ {
+    // Mutation: the address taken as written (case and plus tag kept), or the committer's address
+    // in the author's place, or the address left out of the composed seat.
+    let seats = resolved_against(WITH_ADDRESSES);
+    assert_eq!(seats.len(), 2);
+    for seat in &seats {
+        assert_eq!(seat.identity(), Some("pike"));
+        assert_eq!(seat.address(), Some("pike@example.invalid"), "{seat:?}");
+    }
+}
+
+#[test]
+fn a_resolved_identity_of_an_entry_with_no_address_holds_the_handle_and_no_address() {
+    // Mutation: a made-up address, or the handle in the address's place.
+    let seats = resolved_against(ORG);
+    assert!(
+        seats
+            .iter()
+            .all(|s| s.identity() == Some("pike") && s.address().is_none()),
+        "{seats:?}"
+    );
+}
+
+#[test]
+fn a_resolved_identity_is_one_table_of_the_record_whose_address_is_left_out_where_there_is_none() {
+    // Mutation: the identity written as the bare handle, as the record held it before, or the
+    // address written as an empty text where there is none.
+    let written = |seat: &ComposedSeat| toml::Value::try_from(seat).unwrap()["identity"].clone();
+    let with = &resolved_against(WITH_ADDRESSES)[0];
+    let table = written(with);
+    assert_eq!(table["handle"].as_str(), Some("pike"));
+    assert_eq!(table["address"].as_str(), Some("pike@example.invalid"));
+    let without = written(&resolved_against(ORG)[0]);
+    assert_eq!(without["handle"].as_str(), Some("pike"));
+    assert!(without.get("address").is_none(), "{without:?}");
+}
+
 #[test]
 fn naming_a_seat_checks_that_seat_alone() {
     let d = tempfile::tempdir().unwrap();

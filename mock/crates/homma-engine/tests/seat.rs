@@ -41,7 +41,8 @@ fn bind_writes_the_record_under_the_common_git_directory_with_the_seat_and_its_d
     assert_eq!(r["seat"].as_str(), Some("coord"));
     assert_eq!(r["digest"].as_str().map(str::len), Some(64));
     let composed = r["composed"].as_table().expect("the composed seat whole");
-    assert_eq!(composed["identity"].as_str(), Some("pike"));
+    assert_eq!(composed["identity"]["handle"].as_str(), Some("pike"));
+    assert!(composed["identity"].get("address").is_none());
     assert!(
         composed["dispatches"]["allowed"]
             .as_table()

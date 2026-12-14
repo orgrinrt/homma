@@ -650,6 +650,9 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
                 },
                 SeatOp::Denied {} => seat::denied(&cfg, &mut std::io::stdin().lock()),
+                SeatOp::Identity {
+                    address,
+                } => seat::identity(&cfg, &manifest, cli.dir.as_deref(), *address),
                 SeatOp::Offered {
                     format,
                     denied,

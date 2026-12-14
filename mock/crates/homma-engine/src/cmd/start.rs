@@ -55,6 +55,7 @@ pub use field::field;
 pub use held::held;
 pub use plan::plan;
 pub use prompt::prompt;
+pub(crate) use record::recorded_session;
 use record::{Outcome as Became, Record, Refused, Step, Stopped};
 pub use rehearse::rehearse;
 pub use run::run;

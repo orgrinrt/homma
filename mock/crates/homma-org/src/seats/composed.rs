@@ -30,12 +30,33 @@ pub enum SeatOf {
     Formed(String),
 }
 
+/// The identity a seat works under as `resolve` gave it at the check: the handle of the catalogue's
+/// entry the seat's identity names, and the entry's agent address, the first the catalogue's index
+/// of agent addresses holds for it, none for an entry that holds no address. Made by the check
+/// alone, and what the binding record holds, so a later verb answers from it and resolves nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ResolvedIdentity {
+    handle:  String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    address: Option<String>,
+}
+
+impl ResolvedIdentity {
+    /// The identity of the entry `handle`, with `address`. Not public: the check is the only maker.
+    pub(crate) const fn new(handle: String, address: Option<String>) -> Self {
+        Self {
+            handle,
+            address,
+        }
+    }
+}
+
 /// What a seat's classes add up to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComposedSeat {
     of:              SeatOf,
     classes:         ClassList,
-    identity:        Option<String>,
+    identity:        Option<ResolvedIdentity>,
     agent:           Option<Given<String>>,
     dispatches:      Items<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -101,7 +122,7 @@ impl ComposedSeat {
     pub(crate) const fn new(
         of: SeatOf,
         classes: ClassList,
-        identity: Option<String>,
+        identity: Option<ResolvedIdentity>,
         agent: Option<Given<String>>,
         dispatches: Items<String>,
         values: BTreeMap<String, Given<SurfaceValue>>,
@@ -280,7 +301,13 @@ impl ComposedSeat {
 
     /// The handle of the identity its sessions work under, where it has one.
     pub fn identity(&self) -> Option<&str> {
-        self.identity.as_deref()
+        self.identity.as_ref().map(|i| i.handle.as_str())
+    }
+
+    /// The agent address of the entry its identity names, the address a session posts under before
+    /// any mark; none where the seat has no identity or the entry holds no address.
+    pub fn address(&self) -> Option<&str> {
+        self.identity.as_ref().and_then(|i| i.address.as_deref())
     }
 
     /// The agent facet its main thread runs, where a class gives one.

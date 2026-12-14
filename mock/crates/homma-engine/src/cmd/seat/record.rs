@@ -108,8 +108,10 @@ pub(crate) struct Recorded {
 pub(crate) struct RecordedSeat {
     pub(super) of: RecordedOf,
     classes: Vec<String>,
+    /// The identity as the bind resolved it, none for a seat with no identity. A record of an
+    /// earlier build holds the handle as a bare text, which does not read as this table.
     #[serde(default)]
-    identity: Option<String>,
+    pub(super) identity: Option<RecordedIdentity>,
     #[serde(default)]
     agent: Option<RecordedGiven>,
     pub(super) dispatches: RecordedItems,
@@ -133,6 +135,18 @@ pub(crate) struct RecordedSeat {
     pub(crate) prompt_fields: Vec<String>,
     /// The rows of the repositories the seat needs, as the bind read them.
     pub(crate) repository_rows: Vec<RecordedRepository>,
+}
+
+/// The identity a seat works under as the record holds it: the handle of the catalogue's entry and
+/// its agent address, as the bind resolved them, none for an entry that holds no address.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecordedIdentity {
+    /// The entry's handle.
+    pub(crate) handle:  String,
+    /// The entry's agent address.
+    #[serde(default)]
+    pub(crate) address: Option<String>,
 }
 
 /// A repository the seat needs as the record holds its row.

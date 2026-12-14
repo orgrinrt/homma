@@ -975,6 +975,19 @@ pub enum SeatOp {
         id:     Option<String>,
     },
 
+    /// Print the handle of the identity the bound seat works under, which is who a session posts as,
+    /// answered from the binding record as the bind resolved it and from nothing a session writes for
+    /// itself. With `--address`, print the entry's agent address with the session's id the tree's
+    /// start record holds as its mark after a plus; where the record holds none, print the address
+    /// with no mark and say so on standard error. One line on standard error and exit 1 where no
+    /// seat is bound, the seat names no identity, a seat formed of a role's classes among them, or
+    /// the binding record does not read.
+    Identity {
+        /// The entry's agent address, marked with the session's id, in place of the handle.
+        #[arg(long)]
+        address: bool,
+    },
+
     /// Print what a seat is given, through the printer: the bound seat from the binding record, or
     /// the seat or role named, composed from the checked-out head with nothing written. `--format
     /// json` prints the same lines as one array. With `--against`, compare instead: print each

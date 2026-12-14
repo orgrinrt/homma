@@ -113,10 +113,17 @@ impl Said {
     pub const NO_SEAT_IS_BOUND_SO_NO_CLASS_MAY_BE_DISPATCHED: Self = Self(
         "no seat is bound, so no class may be dispatched: a start binds one with `homma seat bind`",
     );
+    /// Where a seat's identity is asked of a session no start bound.
+    pub const NO_SEAT_IS_BOUND_SO_NO_IDENTITY_IS_POSTED: Self = Self(
+        "no seat is bound, so no identity is posted: a start binds one with `homma seat bind`",
+    );
     /// Ahead of the seats there are, where a name `check` is given answers no
     /// seat row and no role row.
     pub const NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN: Self =
         Self("no seat row and no role row answers a name given; the seats there are");
+    /// Beside an address a session posts under where the start record holds no session's id.
+    pub const NO_SESSION_S_ID_IS_RECORDED_SO_THE_ADDRESS_HAS_NO_MARK: Self =
+        Self("no session's id is recorded, so the address carries no mark");
     /// After the agent facet's name.
     pub const OF_THE_MAIN_THREAD: Self = Self("of the main thread");
     /// After the count of a set's items the seat lacks, the file having them.
@@ -147,6 +154,9 @@ impl Said {
     pub const THE_CLASS: Self = Self("the class");
     /// Ahead of the ids of several classes.
     pub const THE_CLASSES: Self = Self("the classes");
+    /// After a seat whose identity's entry holds no address.
+    pub const THE_ENTRY_OF_ITS_IDENTITY_HOLDS_NO_ADDRESS: Self =
+        Self("works under an identity whose entry holds no address, so none is posted");
     /// Ahead of a removal row's id.
     pub const THE_REMOVAL: Self = Self("the removal");
     /// Ahead of a role's id.
@@ -189,6 +199,9 @@ impl Said {
     /// After a seat's id whose identity no entry of the catalogue answers.
     pub const WORKS_UNDER_AN_IDENTITY_NO_ENTRY_ANSWERS: Self =
         Self("works under an identity no entry of the catalogue answers");
+    /// After a seat, or the classes a role forms one of, that names no identity.
+    pub const WORKS_UNDER_NO_IDENTITY_SO_NONE_IS_POSTED: Self =
+        Self("works under no identity, so none is posted");
     /// After a seat's id whose identity is the king's.
     pub const WORKS_UNDER_THE_KING_S_IDENTITY: Self =
         Self("works under the king's identity, and a seat's identity is an agent's");
