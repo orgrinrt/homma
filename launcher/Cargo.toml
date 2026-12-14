@@ -7,9 +7,8 @@ edition = "2024"
 # workspace pins, so it needs no version relationship to it.
 publish = true
 description = "One command for a directory of repositories that belong together. Speaks git and the forge apis itself, no shelling out to a provider cli."
-# The repository's own, since this crate is the whole of what an operator
-# installs. Cargo ships whatever `readme` names whether or not `include`
-# mentions it, which is the only way to reach a file above the package.
+# The readme beside this manifest. Cargo ships whatever `readme` names whether
+# or not `include` mentions it.
 readme = "README.md"
 # `renki` is the floor and it declares 1.89. Stated here too, or an older
 # toolchain fails somewhere inside a dependency instead of at this manifest.
@@ -20,20 +19,12 @@ homepage = "https://github.com/orgrinrt/homma"
 categories = ["development-tools", "command-line-utilities"]
 keywords = ["homma", "workspace", "multi-repo", "git"]
 
-# The package ships no test, and that is the honest answer rather than a gap.
+# The package ships no test. Every test here is about this repository: three
+# of them read `mock/crates/homma-engine/`, which is the engine's source and
+# sits above this package, and one reaches `homma-core` through a path
+# dev-dependency that cargo strips on publish. In a tarball none of that is
+# there, and `cargo publish` verifies the lib and the bins and no test at all.
 #
-# Every test here is a test about this repository. Three of them read
-# `mock/crates/homma-engine/`, which is the engine's source and sits above this
-# package, and one reaches `homma-core` through a path dev-dependency cargo
-# strips on publish. In a tarball none of that is there, so the package's own
-# suite goes red on a fresh machine.
-#
-# `cargo publish` never notices either shape: verification builds the lib and
-# the bins and no test at all. So the first person to meet it is whoever
-# unpacks the crate, against a version that cannot be replaced.
-#
-# Shipping a test would mean writing one whose subject is the launcher alone.
-# There is nothing stopping that and nothing currently needing it.
 # The licence is a symlink to the one at the repository root, so the two cannot
 # drift and the text still lands inside the package: cargo resolves it when it
 # copies. `include` overrides cargo's defaults, and MPL-2.0 section 3.1 wants
@@ -42,13 +33,14 @@ include = ["src/**/*.rs", "LICENSE"]
 
 # The launcher machinery is `renki` and is shared with every other tool built
 # the same way. What is left here is this tool's own: a descriptor, its four
-# settings, and the one command it answers without the engine.
+# settings, and `homma workspace`, which is its own beside the `config` and
+# `locate` that `renki` gives every tool.
 [dependencies]
-# The renki crates are required exactly, `=`, and that is the point: this is
-# the launcher every operator installs, and it moves when the number here
-# moves. A bare prerelease number is a caret requirement and would take newer
-# releases too. The contracts crate is what that renki was built against, so
-# the two cannot disagree.
+# The renki crates are required exactly, with `=`, since this is the launcher
+# every operator installs and it moves when the number here moves. A bare
+# prerelease number is a caret requirement and would take newer releases too.
+# The contracts crate is the one that renki was built against, so the two
+# cannot disagree.
 renki = "=0.0.5-rc.6"
 renki-config = "=0.0.3-rc.1"
 notko = { version = "0.0.1", default-features = false }

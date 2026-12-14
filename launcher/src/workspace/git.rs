@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! Git as a subprocess, which is how the scripts this replaces reached it.
+//! Git as a subprocess.
 //!
 //! The launcher depends on renki and the two crates beside it and on nothing
 //! else; the engine has gix and the engine is not here. Every question asked of git is one the
@@ -56,8 +56,8 @@ pub fn has_branch(url: &str, branch: &str) -> bool {
 /// otherwise whatever its HEAD points at.
 ///
 /// A plain clone takes the forge's default, which is the public face and
-/// moves on a release, so a workspace cloned that way runs the rules as of
-/// the last release rather than the ones being worked on.
+/// moves on a release, so a workspace cloned that way holds the last release
+/// rather than what is being worked on.
 pub fn trunk_of(url: &str) -> Result<String, String> {
     if has_branch(url, "dev") {
         return Ok("dev".into());

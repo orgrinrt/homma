@@ -1,7 +1,7 @@
 [package]
 name = "homma-core"
 version = "0.0.0"
-description = "Core library for homma: workspace management for multi-repo Rust workspaces."
+description = "The mechanism layer of homma: git, the forges, the filesystem, the release and the milestone"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

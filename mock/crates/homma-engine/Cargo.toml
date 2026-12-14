@@ -1,7 +1,7 @@
 [package]
 name = "homma-engine"
 version = "0.0.0"
-description = "Workspace management CLI for multi-repo Rust workspaces. Native git/forge ops, replaces gh-CLI usage."
+description = "One command for a directory of repositories that belong together. Speaks git and the forge apis itself, no shelling out to a provider cli."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

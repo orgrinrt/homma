@@ -4,7 +4,7 @@
 
 > One command for a directory of repositories that belong together. Speaks git and the forge apis itself, no shelling out to a provider cli.
 
-This package is the launcher, the small binary that goes on `PATH`. It finds the workspace, reads the engine version the workspace pins in its manifest, builds that engine once into a shared cache and hands over to it. The commands themselves are the engine's, and they are listed in the [repository readme](https://github.com/orgrinrt/homma).
+This package is the launcher, the small binary that goes on `PATH`. It finds the workspace, reads the engine version the workspace pins in its manifest, builds that engine once into a shared cache and hands over to it. The commands themselves are the engine's, and they are listed in the [repository readme](https://github.com/orgrinrt/homma). Three are the launcher's own and run with no engine, so they work before there is a workspace to pin one in: `homma workspace`, `homma config` and `homma locate`, the last of which prints the root, the manifest and the working directory as `key=value` lines for scripts to read.
 
 ## Usage
 
@@ -12,7 +12,9 @@ This package is the launcher, the small binary that goes on `PATH`. It finds the
 cargo install homma
 ```
 
-Pin the engine at the top of the workspace's `homma.toml` with one of `homma_version`, `homma_tag`, `homma_rev` or `homma_branch`. `--engine <path>` points the launcher at a checkout instead, which is for working on the engine itself.
+Pin the engine at the top of the workspace's `homma.toml` with one of `homma_version`, `homma_tag`, `homma_rev` or `homma_branch`, and `homma_git` names another repository to fetch it from. With no pin the launcher stops and says where to add one. `--engine <path>` points the launcher at the engine's own package directory in a checkout instead, the directory of the `homma-engine` package and not the top of the repository, which the launcher names when it is given the top, and which is for working on the engine itself.
+
+A launcher installed from a git branch looks at that branch at most once an hour and reinstalls itself where it has moved, and `HOMMA_NO_SELF_UPDATE` set turns that off. One installed from the registry stays as it is.
 
 ## License
 

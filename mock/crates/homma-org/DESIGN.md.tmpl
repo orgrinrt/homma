@@ -41,8 +41,8 @@ standing a workspace up elsewhere on purpose is a real thing to do.
 **The content repository is configured as a git URI, or as `local`, which is the
 default.** A URI because that is what a workspace is cloned from; configuring a
 name instead means resolving it into one, and the resolution has to come from
-somewhere, which the round that tried took from the root's own remote, a fact
-about the operator's shell rather than about the workspace.
+somewhere, and the root's own remote is a fact about the operator's shell
+rather than about the workspace.
 
 **`local` means the configuration's own directory is the content repository**,
 initialised if it is not one yet. That is the shape a workspace starts in before
@@ -60,12 +60,11 @@ Resolution walks the components from the root and follows every symlink it meets
 whether or not that link's target exists, so a symlink cannot hide an ancestor
 and `..` cannot invent one. A directory counts as a repository when it carries a
 `.git` **or** when it is itself bare. Computing containment from the path alone
-is what let five rounds each close one route and open the next.
+closes one route and leaves the next open.
 
-An earlier version of this paragraph described resolving "as far as it exists"
-and re-appending the rest, which is what the code did until the ninth round
-deleted it: `Path::exists()` follows a link, so a dangling one read as absent and
-was taken as written, while the write followed it anyway.
+Resolving "as far as it exists" and re-appending the rest is not enough, because
+`Path::exists()` follows a link: a dangling one reads as absent and is taken as
+written, while the write follows it anyway.
 
 **And containment is not the only question.** It asks whether a path stays inside
 a root the operator named, which says nothing about whether that root was
@@ -87,21 +86,21 @@ they are one directory.
 it.** A path is a way of writing a directory down and a filesystem is free to
 accept several: this one is case-insensitive, so `~/.CLAUDE` and `~/.claude` are
 one inode, and `/Users/<user>` is a firmlink to `/System/Volumes/Data/Users/<user>`,
-which is not a symlink and which no amount of link resolution collapses. Both
-were reproduced against a live deny list. A comparison of path components
-answers no in each case and the write lands beside the operator's credentials.
+which is not a symlink and which no amount of link resolution collapses. A
+comparison of path components answers no in each case and the write lands beside
+the operator's credentials.
 
 What a directory is, is `(dev, ino)`. The check walks the candidate's ancestors,
 stats each one that exists, and compares that pair against the denied location's,
 because the leaf is usually about to be created and the answer lives at the
 deepest existing prefix.
 
-**The two together were still not enough, and the region they missed is the one
-that mattered.** The identity comparison answers nothing about a directory that
+**The two together are still not enough, and the region they miss is the one
+that matters.** The identity comparison answers nothing about a directory that
 does not exist yet, so for an absent denied location only the component
-comparison ran, and that is the comparison folding defeats. Absent plus folded
-was answered by neither, and all three deny items were reproduced being written
-into on exactly that condition.
+comparison runs, and that is the comparison folding defeats. Absent plus folded
+is answered by neither, and a write into any of the three deny items lands on
+exactly that condition.
 
 So the comparison stops trying to be exact. It asks whether two paths **could**
 denote one directory, which is the honest question when one of them cannot be
@@ -128,29 +127,27 @@ hands in. `Root::contain` asks whether a path resolves inside the workspace root
 against the filesystem, and it is the only thing that can produce the
 `ContainedPath` the write functions accept.
 
-**The proven surface is stated rather than assumed**, because ten review rounds
-each closed one route while a sentence here claimed the class was shut:
+**The proven surface is stated rather than assumed**, because closing one route
+leaves the class open and a claim that it is shut would be wrong:
 
 - `Root::create_dir_all` and `link_memory` take a proven path, so neither can be
-  called without one. That is the whole of what the types enforce. An earlier
-  version of this bullet said a write computed from an unchecked path does not
-  compile, and a reviewer compiled a counterexample in one line: `std::fs`
-  accepts anything that is `AsRef<Path>`, which every path type here satisfies.
+  called without one. That is the whole of what the types enforce. A write
+  computed from an unchecked path still compiles, since `std::fs` accepts
+  anything that is `AsRef<Path>`, which every path type here satisfies.
 - Every path `Layout` hands out is proven, and `prepare` and `write_definitions`
   take those. That is a fact about these functions and not a property of the
   crate, because nothing stops a new function taking a bare path.
 - The **body** of the memory symlink is proven too. It is a path the kernel
   follows, it was computed lexically between as-written paths while the link was
   created at its resolved location, and a link in the chain made the two disagree
-  by a level. That is the tenth round's defect and it is why this list exists in
-  place of a claim of totality.
+  by a level. That is why this list exists in place of a claim of totality.
 - `AbsPath::resolved` follows a dangling link rather than treating it as absent,
   because every write opens with `O_CREAT` and follows one.
 
 **What is not closed, said plainly.** Proving a path and then creating it leaves
 a window a concurrent writer can plant a link in. Closing it means walking and
 creating one component at a time with the check between each, which is a larger
-change than any round so far has carried. Creation re-proves afterwards, which
+change than any of the above. Creation re-proves afterwards, which
 turns a silent escape into a loud one and is half of an answer rather than an
 answer.
 
@@ -160,10 +157,6 @@ not exist is refused, and that is a rule rather than a nicety:
 and the root's ancestors are above the root by definition, so containment says
 nothing about them. With the root under a home directory that reached
 `~/.claude/`, which is denied outright.
-
-An earlier version of this paragraph argued the opposite and was wrong in its
-quantifier: it ranged over prefixes below the root, which is where the argument
-holds, while the call it described does not stop there.
 
 **A workspace is refused when it sits inside another repository.** Not "under
 the workspace root", which is false: a workspace legitimately lives outside the
@@ -193,12 +186,10 @@ included, because a root inside a workspace is backwards and the workspace is
 required to sit outside the root. The workspace itself is checked against the
 same list minus its own entry, or it would deny itself.
 
-**The aggregation pass goes through the same mechanism**, and the two rounds
-before this one each got it wrong in a different way. The first left it out and
-called the question somebody else's. The second added a check on the directory
-and left every write below it built with an ordinary join, which a symlink one
-component down carries straight out, while refusing the operator's own workspace
-by accident and documenting that it had not.
+**The aggregation pass goes through the same mechanism**, since there are two
+ways to get it wrong. One is to leave it out and call the question somebody
+else's. The other is to check the directory and leave every write below it built
+with an ordinary join, which a symlink one component down carries straight out.
 
 What it may not aggregate into: a home directory's own `.claude`, which is never
 a workspace, and any workspace belonging to another participant. What it may:
