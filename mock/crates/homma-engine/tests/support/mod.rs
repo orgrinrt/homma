@@ -24,6 +24,8 @@ pub mod handing;
 pub mod http;
 #[cfg(target_os = "linux")]
 pub mod left;
+#[cfg(target_os = "linux")]
+pub mod removals;
 pub mod repos;
 pub mod runs;
 pub mod seats;

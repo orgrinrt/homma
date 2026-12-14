@@ -24,7 +24,7 @@ use homma_api::composition::{Answer, Union};
 
 use super::clash::{Clash, role_at, seat_line};
 use super::compose::{Items, compose_keyed, compose_union};
-use super::composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
+use super::composed::{ComposedList, ComposedRepository, ComposedSeat, ResolvedIdentity, SeatOf};
 use super::families::{
     AgentFacet,
     Calls,
@@ -91,6 +91,7 @@ pub fn check(
     let mut refused = classes(rows);
     refused.extend(steps::rows_refusals(rows));
     refused.extend(super::calls::rows_refusals(rows));
+    refused.extend(super::removals::rows_refusals(rows));
     for name in only {
         if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
             let line = Shown::line().said(Said::NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN);
@@ -214,10 +215,15 @@ pub fn unauthored(rows: &Rows, held: &[&str]) -> Vec<Refusal> {
         .collect()
 }
 
-/// The handle of the entry a seat's identity answers to, through `resolve`:
-/// none for a seat with no identity, refused where no entry answers it and
-/// where the entry is the king's, since a session is an agent.
-fn identity(rows: &Rows, ws: &Workspace, seat: &SeatRow) -> Result<Option<String>, Refusal> {
+/// The identity of the entry a seat's identity answers to, through `resolve`: the entry's handle
+/// and its agent address, the first the catalogue's index of agent addresses holds for it. None
+/// for a seat with no identity, refused where no entry answers it and where the entry is the
+/// king's, since a session is an agent.
+fn identity(
+    rows: &Rows,
+    ws: &Workspace,
+    seat: &SeatRow,
+) -> Result<Option<ResolvedIdentity>, Refusal> {
     let Some(name) = &seat.identity else {
         return Ok(None);
     };
@@ -234,7 +240,14 @@ fn identity(rows: &Rows, ws: &Workspace, seat: &SeatRow) -> Result<Option<String
                 &the_seat().said(Said::WORKS_UNDER_THE_KING_S_IDENTITY),
             ))
         },
-        Some(entry) => Ok(Some(entry.handle.clone())),
+        Some(entry) => {
+            let address = crate::OrgRegistry::new(ws)
+                .agent_addresses()
+                .into_iter()
+                .find(|(_, id)| id.handle == entry.handle)
+                .map(|(address, _)| address);
+            Ok(Some(ResolvedIdentity::new(entry.handle.clone(), address)))
+        },
     }
 }
 
@@ -242,7 +255,7 @@ fn identity(rows: &Rows, ws: &Workspace, seat: &SeatRow) -> Result<Option<String
 fn one_seat(
     rows: &Rows,
     seat: &SeatRow,
-    identity: Option<String>,
+    identity: Option<ResolvedIdentity>,
 ) -> Result<ComposedSeat, Vec<Refusal>> {
     let answer = match &seat.agent {
         None => Vec::new(),
@@ -300,7 +313,7 @@ fn compose(
     rows: &Rows,
     of: SeatOf,
     classes: &ClassList,
-    identity: Option<String>,
+    identity: Option<ResolvedIdentity>,
     answer: &[Answer<AgentFacet>],
     answers: &[Answer<SurfaceValues>],
 ) -> Result<ComposedSeat, Vec<Clash>> {
@@ -380,6 +393,7 @@ fn compose(
     )
     .with_lists(lists(rows, &held))
     .with_calls(calls(rows, &held))
+    .with_removals(super::removals::composed(&held))
     .with_start(
         plan,
         reads.into_keys().collect(),
@@ -405,7 +419,9 @@ fn given_of<F: Union<Item = String>>(
 /// The refusals of a start's rows a seat holding `classes` is given, `who` naming the seat.
 fn start_lines(rows: &Rows, who: &str, classes: &ClassList) -> Vec<Refusal> {
     let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
-    steps::seat_refusals(rows, who, &held)
+    let mut refused = steps::seat_refusals(rows, who, &held);
+    refused.extend(super::removals::seat_refusals(rows, who, &held));
+    refused
 }
 
 /// The calls the classes `held` give, composed by the law of a set with a denying side: the lines

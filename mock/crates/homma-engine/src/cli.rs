@@ -502,8 +502,16 @@ pub enum ToolsOp {
         format: LineFormat,
     },
     /// Every command a rule names that no tool row and no line of any seat covers: one line a
-    /// command, the rule's name and the command; non-zero while there is any.
-    Uncovered {},
+    /// command, the rule's name and the command; then a `homma` command of a rule, a principle, a
+    /// skill or a mode that a seat which loads it is not offered. Non-zero while there is any. The
+    /// principles and the modes are read by the options `rules load` takes for them.
+    Uncovered {
+        #[command(flatten)]
+        principles: PrinciplesArgs,
+
+        #[command(flatten)]
+        modes: ModesArgs,
+    },
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.
@@ -739,16 +747,22 @@ pub enum RulesOp {
         principles: PrinciplesArgs,
     },
 
-    /// The cards a session loads, with their sizes.
+    /// What a session loads, of every corpus, with sizes.
     ///
-    /// With `--all`, the count and bytes for each role row and a session of no
-    /// role, at each place, instead.
+    /// One row a kind, the cards, the principles, the skills and the modes,
+    /// each item with its bytes. With `--all`, the count and bytes of each kind
+    /// for each role row and a session of no role, at each place, instead. The
+    /// skills are read where `skills render` reads them, and the modes by the
+    /// options it takes.
     Load {
         #[command(flatten)]
         session: SessionArgs,
 
         #[command(flatten)]
         principles: PrinciplesArgs,
+
+        #[command(flatten)]
+        modes: ModesArgs,
 
         /// Every role row and a session of no role, at each place, one line
         /// each.
@@ -801,6 +815,10 @@ pub struct ModesArgs {
     /// The most characters a mode's body may hold.
     #[arg(long, requires = "modes")]
     pub mode_body_max: Option<usize>,
+
+    /// Take every `effort` key out and leave no mode skill.
+    #[arg(long)]
+    pub no_effort: bool,
 }
 
 /// `skills` subcommands.
@@ -820,13 +838,17 @@ pub enum SkillsOp {
     /// its `effort` key as written, unless `--no-effort` says a change of
     /// effort would not keep the cache: then every effort key is taken out and
     /// no mode skill is left.
+    ///
+    /// Only the skills and modes the session loads are written, by the role the
+    /// binding record names or `--role` and by the place the cloud variable
+    /// says or `--place`; one an earlier run wrote that the session now
+    /// excludes is taken away.
     Render {
         #[command(flatten)]
-        modes: ModesArgs,
+        session: SessionArgs,
 
-        /// Take every `effort` key out and leave no mode skill.
-        #[arg(long)]
-        no_effort: bool,
+        #[command(flatten)]
+        modes: ModesArgs,
     },
 }
 
@@ -905,6 +927,22 @@ pub enum StartOp {
         #[arg(long)]
         queue: Option<i32>,
     },
+
+    /// Take away the paths of one removal of the bound seat, reading its row from the binding
+    /// record and the tree from the variable the process of the steps hands every child. Run by
+    /// the process of the steps as a child of its own, under the removal's limit.
+    #[command(hide = true)]
+    Removal {
+        /// The removal row's id.
+        id: String,
+    },
+
+    /// List the entries found directly in each root a removal may reach that no removal and no
+    /// keep of the bound seat names, into the record of the tree the process of the steps hands
+    /// every child. Run by the process of the steps as a child of its own, under `[start]
+    /// found_seconds`.
+    #[command(hide = true)]
+    Found,
 }
 
 /// `seat` subcommands.
@@ -943,6 +981,36 @@ pub enum SeatOp {
     /// reason and its allowed form as one line on standard error and exit 2; where none does or no
     /// seat is bound, print nothing and exit 0. A line in parentheses is matched against no call.
     Denied {},
+
+    /// Print the verbs a seat is offered: a line a verb, the row's id, its verb and its reach, from
+    /// the tool rows the seat's classes give that no deny line of the seat matches. With no id the
+    /// bound seat, answered from the binding record; with a seat's or a role's id, that seat
+    /// composed from the checked-out head with nothing written. `--denied` prints the verbs its
+    /// classes give that a deny line takes off, each with the id of the denial whose line matched.
+    /// With no seat bound it says so on standard error and prints the listing of nothing.
+    Offered {
+        /// How the verbs are printed: a line each, or one JSON array.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+        /// The verbs taken off, with the denial of each, in place of the verbs offered.
+        #[arg(long)]
+        denied: bool,
+        /// A seat's or a role's id; none means the bound seat.
+        id:     Option<String>,
+    },
+
+    /// Print the handle of the identity the bound seat works under, which is who a session posts as,
+    /// answered from the binding record as the bind resolved it and from nothing a session writes for
+    /// itself. With `--address`, print the entry's agent address with the session's id the tree's
+    /// start record holds as its mark after a plus; where the record holds none, print the address
+    /// with no mark and say so on standard error. One line on standard error and exit 1 where no
+    /// seat is bound, the seat names no identity, a seat formed of a role's classes among them, or
+    /// the binding record does not read.
+    Identity {
+        /// The entry's agent address, marked with the session's id, in place of the handle.
+        #[arg(long)]
+        address: bool,
+    },
 
     /// Print what a seat is given, through the printer: the bound seat from the binding record, or
     /// the seat or role named, composed from the checked-out head with nothing written. `--format
@@ -1045,26 +1113,35 @@ pub enum AgentsOp {
     /// Every persona, and the sentence saying when to reach for it.
     List {},
 
-    /// Generate one agent file a class with an agent facet, from the template
-    /// the class names.
+    /// Generate the agent files of the bound seat: one a class with an agent facet that the seat
+    /// may dispatch or whose facet its main thread runs, from the template the class names. A
+    /// session with no binding is given none.
     ///
     /// Each generated file is rewritten whole, so editing one by hand loses the
     /// edit on the next run. A template no class names is reported and not
-    /// generated; a generated file whose template is gone is named and left
-    /// where it is.
+    /// generated; a generated file the bound seat is not given, or whose
+    /// template is gone, is taken away where the generation wrote it and
+    /// otherwise named and left where it is.
     ///
-    /// With `--against <dir>` nothing is written: the files the classes give
-    /// are compared with the agent files of the directory, which lies under the
-    /// workspace root or the host's config directory. One line each file that
-    /// differs, `missing` or `extra`, an identity's definition not counted
-    /// extra, no text of a file printed; a file whose name does not end in
-    /// `.md` or begins with a dot is not compared. Exit 1 where any line is
+    /// With `--against <dir>` nothing is written: the files the bound seat is
+    /// given, or those of the seat or role named, are compared with the agent
+    /// files of the directory, which lies under the workspace root or the
+    /// host's config directory. One line each file that differs, `missing`
+    /// where the seat is given it and the directory lacks it, or `extra` where
+    /// the seat is not given it, an identity's definition not counted extra, no
+    /// text of a file printed; a file whose name does not end in `.md` or
+    /// begins with a dot is not compared. With no binding and no seat named,
+    /// every file of the directory is `extra`. Exit 1 where any line is
     /// printed, 0 with nothing printed where the two are equal.
     Render {
         /// Compare the generated files with this directory instead of writing
         /// them.
         #[arg(long)]
         against: Option<PathBuf>,
+        /// The id of a seat or a role whose files are compared; none means the
+        /// bound seat.
+        #[arg(requires = "against")]
+        seat:    Option<String>,
     },
 }
 

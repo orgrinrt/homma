@@ -137,6 +137,17 @@ pub fn run(
             seat = Seat::read(cfg, manifest)?;
         }
         count = Some(rec.run);
+        // The removals run before the first step of the plan's first part, in the order of their
+        // ids.
+        if let Some(id) = rec.next_removal().map(|r| r.id.clone()) {
+            super::removal::run_one(cfg, &path, &marked, &id, rec.run)?;
+            continue;
+        }
+        // Then the listing of what is found under the roots, one more child.
+        if rec.listing_pending() {
+            super::found::run_listing(cfg, &path, &marked, rec.run)?;
+            continue;
+        }
         if let Some(id) = next(&rec, &seat.plan) {
             run_one(cfg, &path, &marked, &mut seat, &id, rec.run)?;
             continue;

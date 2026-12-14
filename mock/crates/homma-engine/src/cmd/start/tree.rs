@@ -119,7 +119,13 @@ pub(super) fn lay(
     // met again.
     let local: &[&str] = if read.is_some() { &[".claude/settings.local.json"] } else { &[] };
     asked.also(local);
-    match agent_files::generate(cfg, manifest, false) {
+    // The files this start gives: the bound seat's, read from the very record whose bytes were
+    // digested above, and none for a start that binds nothing.
+    let given = read
+        .as_ref()
+        .map(|(record, _)| record.facets())
+        .unwrap_or_default();
+    match agent_files::generate(cfg, manifest, &given, false) {
         Err(failure) if failure.downcast_ref::<NotIgnored>().is_some() => {
             return refuse(path, lines(&failure));
         },
@@ -143,8 +149,9 @@ pub(super) fn lay(
         Err(failure) if no_lock(&failure) => say_nothing_is_written(&failure),
         Err(failure) => return refuse(path, lines(&failure)),
     }
-    // 3.3 The agent files, bound or not.
-    match agent_files::generate(cfg, manifest, true) {
+    // 3.3 The agent files of the bound seat; a start with no binding writes none and takes away
+    // the ones the record holds.
+    match agent_files::generate(cfg, manifest, &given, true) {
         Err(failure) if no_lock(&failure) => say_nothing_is_written(&failure),
         Ok(generated) => {
             let report = generated.report;

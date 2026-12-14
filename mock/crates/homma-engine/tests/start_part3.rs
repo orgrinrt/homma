@@ -92,7 +92,8 @@ fn a_start_that_binds_writes_the_agent_files_before_any_step_runs() {
     );
 }
 
-// Mutation: agent files written only by a start that binds fail the second and third assertions.
+// Mutation: agent files written only by a start that binds fail the second assertion; a start with
+// no binding that writes the files of every class fails the third.
 #[test]
 fn a_start_that_keeps_the_binding_and_one_with_no_binding_write_them_too() {
     let d = fixture();
@@ -109,9 +110,10 @@ fn a_start_that_keeps_the_binding_and_one_with_no_binding_write_them_too() {
     without_a_role(bare.path());
     assert_eq!(by_hand(bare.path()).status.code(), Some(0));
     assert!(
-        bare.path().join(".claude/agents/coordinating.md").is_file(),
-        "a session with no binding is given them"
+        !bare.path().join(".claude/agents/coordinating.md").exists(),
+        "a session with no binding is written none"
     );
+    assert!(!bare.path().join(".claude/agents/reviewing.md").exists());
 }
 
 // Mutation: a start that runs the regen or sweeps the shared file changes the shared file's bytes,
@@ -294,7 +296,10 @@ fn a_start_says_the_agents_directory_it_made_and_the_file_it_took_away() {
     put(
         d.path(),
         "registry/classes.toml",
-        &rows.replace("agent = \"reviewing\"\n", ""),
+        // The seat dispatches the class that loses its facet no more, which a class cannot do.
+        &rows
+            .replace("agent = \"reviewing\"\n", "")
+            .replace("[\"voicing\", \"checking\"]", "[\"voicing\"]"),
     );
     support::seats::run_git(d.path(), &["commit", "-qam", "a class without its facet"]);
     let after = at(d.path(), "startup");

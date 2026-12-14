@@ -19,10 +19,13 @@ use std::path::Path;
 use anyhow::Result;
 use homma_api::Workspace;
 use homma_core::Config;
+use homma_org::modes::Modes;
 use homma_org::seats::{Call, ComposedSeat, Rows, line_matches};
 use pulldown_cmark::{Event, Parser};
 
-use crate::cmd::{Outcome, rules, seat};
+use super::not_offered::{self, Item};
+use crate::cli::{ModesArgs, PrinciplesArgs};
+use crate::cmd::{Outcome, rules, seat, skills};
 
 /// The code spans of `text`, as a CommonMark reader gives them: the text a run of backticks
 /// encloses, whatever the run's length, across a line break within a paragraph. What a fence or an
@@ -87,18 +90,27 @@ fn matched_by_a_seat(seats: &[ComposedSeat], shell: &str, command: &str) -> bool
 }
 
 /// `homma tools uncovered`: one line a command not covered, the rule's name and the command apart
-/// by a tab, and exit 1 on any; nothing and exit 0 where every one is covered. Where the seats or
+/// by a tab, then one line a `homma` command of a rule or a skill that a seat loading it is not
+/// offered ([`not_offered`]), and exit 1 on any; nothing and exit 0 where every one is covered
+/// and offered. The second question reads the principles and the modes where `rules load` reads
+/// them, by the options it takes for them. Where the seats or
 /// the rows do not compose, the lines `seat check` says, and exit 1; where a command needs a match
 /// and `[start] shell_tool` is unset, the one line naming the key, and exit 1.
 ///
 /// # Errors
-/// The rules, the rows or the organisation cannot be read.
-pub fn run(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
+/// The rules, the principles, the modes, the rows or the organisation cannot be read.
+pub fn run(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    principles: &PrinciplesArgs,
+    modes: &ModesArgs,
+) -> Result<Outcome> {
     let (rows, seats) = match seat::composed(cfg, manifest, ws, &[])? {
         Ok(composed) => composed,
         Err(lines) => return Ok(said(&lines)),
     };
-    let corpus = rules::authored(cfg)?;
+    let corpus = rules::read_cards(cfg, principles)?;
     let root = &cfg.workspace.path;
     let mut named = BTreeSet::new();
     let mut unset = false;
@@ -127,6 +139,61 @@ pub fn run(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
         .into_iter()
         .map(|(rule, command)| format!("{rule}\t{command}"))
         .collect();
+    let skills = skills::authored(cfg)?;
+    let mut items: Vec<Item<'_>> = corpus
+        .rules
+        .iter()
+        .map(|rule| {
+            Item {
+                kind:     "rule",
+                name:     &rule.name,
+                audience: &rule.meta,
+                spans:    spans(&rule.card)
+                    .into_iter()
+                    .chain(spans(&rule.elaboration))
+                    .collect(),
+            }
+        })
+        .collect();
+    for principle in &corpus.principles {
+        items.push(Item {
+            kind:     "principle",
+            name:     &principle.name,
+            audience: &principle.meta,
+            spans:    spans(&principle.card)
+                .into_iter()
+                .chain(spans(&principle.elaboration))
+                .collect(),
+        });
+    }
+    for skill in &skills.skills {
+        items.push(Item {
+            kind:     "skill",
+            name:     &skill.name,
+            audience: &skill.meta,
+            spans:    spans(&skill.template()?),
+        });
+    }
+    // A change of effort that would not keep the cache leaves no mode skill, so no session loads
+    // a mode.
+    let read = skills::modes(cfg, modes)?;
+    let modes = if modes.no_effort { Modes::default() } else { read };
+    let mode_names: Vec<String> = modes.modes.iter().map(|m| modes.skill_name(m)).collect();
+    for (mode, name) in modes.modes.iter().zip(&mode_names) {
+        items.push(Item {
+            kind: "mode",
+            name,
+            audience: &mode.meta,
+            spans: spans(&modes.skill_text(mode)?),
+        });
+    }
+    // With the shell tool unset no tool row composes, so no verb is offered and no line needs it.
+    lines.extend(not_offered::named(
+        &rows,
+        &seats,
+        rows.shell_tool().unwrap_or_default(),
+        &items,
+    ));
     if unset {
         lines.push(
             "`[start] shell_tool` is unset, so no command a tool row does not cover is matched"

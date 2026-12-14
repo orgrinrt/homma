@@ -9,7 +9,7 @@ error[E0624]: associated function `new` is private
   | /     pub(crate) const fn new(
   | |         of: SeatOf,
   | |         classes: ClassList,
-  | |         identity: Option<String>,
+  | |         identity: Option<ResolvedIdentity>,
 ... |
   | |         values: BTreeMap<String, Given<SurfaceValue>>,
   | |     ) -> Self {

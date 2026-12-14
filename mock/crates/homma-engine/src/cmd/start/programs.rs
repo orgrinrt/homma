@@ -41,6 +41,10 @@ enum Bound {
     Limit(Duration),
     /// `[start] check_seconds`, the bound of a check of a step with no `limit`.
     Key(Duration),
+    /// A removal's `limit`, given whole to its child.
+    Removal(Duration),
+    /// `[start] found_seconds`, given whole to the child that lists what is found under the roots.
+    Found(Duration),
 }
 
 impl Bound {
@@ -48,7 +52,7 @@ impl Bound {
     const fn duration(self) -> Option<Duration> {
         match self {
             Self::Unbounded => None,
-            Self::Limit(d) | Self::Key(d) => Some(d),
+            Self::Limit(d) | Self::Key(d) | Self::Removal(d) | Self::Found(d) => Some(d),
         }
     }
 
@@ -70,8 +74,83 @@ impl Bound {
                     seconds.as_secs()
                 ))
             },
+            Self::Removal(_) => {
+                Some(format!(
+                    "the removal `{step}` ran past its `limit` of {} s and was ended with its group",
+                    seconds.as_secs()
+                ))
+            },
+            Self::Found(_) => {
+                Some(format!(
+                    "the listing of what is found under the roots ran past `[start] found_seconds` \
+                     of {} s and was ended with its group",
+                    seconds.as_secs()
+                ))
+            },
         }
     }
+}
+
+/// What came of a removal's child: what became of the removal, the lines its child wrote, and how
+/// long it ran.
+pub(super) struct Taken {
+    /// What became of the removal: passed on exit 0, failed on anything else.
+    pub(super) outcome: Became,
+    /// The lines the child wrote, with the line naming its limit where it ran past it.
+    pub(super) lines:   Vec<String>,
+    /// How long it ran.
+    pub(super) seconds: f64,
+}
+
+/// The child of the removal `id` run from `root` by the runner every program of a step is run by:
+/// `argv`, the engine's own executable as `homma start removal <id>` at a run, in a group of its
+/// own, its output into `file`, ended with its group past `limit`, and given the run count `run` it
+/// is started under. Exit 0 passes the removal, and any other end fails it as a step whose failure
+/// nothing qualifies fails, past its limit among them.
+pub(super) fn take(
+    root: &Path,
+    marked: &Marked<'_>,
+    id: &str,
+    run: u64,
+    argv: &[String],
+    limit: Duration,
+    file: &File,
+) -> Result<Taken> {
+    ran(root, marked, id, run, argv, Bound::Removal(limit), file)
+}
+
+/// The child that lists what is found under the roots run as a removal's child is, under `[start]
+/// found_seconds` as its `limit`: `argv`, the engine's own executable as the listing's verb, given
+/// the run count `run` it is started under.
+pub(super) fn list(
+    root: &Path,
+    marked: &Marked<'_>,
+    run: u64,
+    argv: &[String],
+    limit: Duration,
+    file: &File,
+) -> Result<Taken> {
+    ran(root, marked, "found", run, argv, Bound::Found(limit), file)
+}
+
+/// A child of the start run by the runner of a step's programs under `bound`, given the run count
+/// `run`: exit 0 passes it, and any other end fails it, past its bound among them.
+fn ran(
+    root: &Path,
+    marked: &Marked<'_>,
+    id: &str,
+    run: u64,
+    argv: &[String],
+    bound: Bound,
+    file: &File,
+) -> Result<Taken> {
+    let done = execute(root, marked, id, Some(run), argv, bound, file)?;
+    let outcome = if done.code == Some(0) && !done.cut { Became::Passed } else { Became::Failed };
+    Ok(Taken {
+        outcome,
+        lines: done.lines,
+        seconds: done.seconds,
+    })
 }
 
 /// What came of the programs of a step.
@@ -125,11 +204,13 @@ fn said_to(file: &File, line: &str) {
 /// come, and a process it leaves holding them given the law's second and then ended with the
 /// group. Past the bound the group is ended and the lines are what the program wrote and one line
 /// naming the bound. The file of the clone's run lock names the group, as `marked` keeps it, from
-/// when the program begins to when it ends, whole or failed.
+/// when the program begins to when it ends, whole or failed. A child of the start's own is given
+/// the run count `run` it is started under; a step's program is given none.
 fn execute(
     root: &Path,
     marked: &Marked<'_>,
     step: &str,
+    run: Option<u64>,
     argv: &[String],
     bound: Bound,
     file: &File,
@@ -150,6 +231,9 @@ fn execute(
     };
     // Every program of the steps is given the git directory of the tree whose start runs it.
     command.env(super::inside::TREE_VAR, tree_dir);
+    if let Some(run) = run {
+        command.env(super::inside::RUN_VAR, run.to_string());
+    }
     let sink = file.try_clone().context("the file of the step's output")?;
     let started = Instant::now();
     let mut named = Ok(());
@@ -221,7 +305,7 @@ pub(super) fn make(
     let mut check_seconds = None;
     if checked {
         said_to(file, &format!("# the check of the step `{id}`"));
-        let before = execute(root, marked, id, &step.check, check_bound, file)?;
+        let before = execute(root, marked, id, None, &step.check, check_bound, file)?;
         check_seconds = Some(before.seconds);
         let row = step.run.is_empty();
         if before.code == Some(0) || before.cut || row {
@@ -237,7 +321,7 @@ pub(super) fn make(
         }
         said_to(file, &format!("# the run of the step `{id}`"));
     }
-    let ran = execute(root, marked, id, &step.run, run_bound, file)?;
+    let ran = execute(root, marked, id, None, &step.run, run_bound, file)?;
     let outcome = match ran.code {
         Some(0) => Became::Passed,
         Some(2) => Became::Stopped,
@@ -257,7 +341,7 @@ pub(super) fn make(
         file,
         &format!("# the check of the step `{id}` after its run"),
     );
-    let after = execute(root, marked, id, &step.check, check_bound, file)?;
+    let after = execute(root, marked, id, None, &step.check, check_bound, file)?;
     let check_seconds = Some(check_seconds.unwrap_or(0.0) + after.seconds);
     if after.code == Some(0) {
         return Ok(Made {

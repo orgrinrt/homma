@@ -245,15 +245,29 @@ pub(crate) struct Record {
     /// the lock: a group a run that ended left there, ended or left, or a file that did not read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) ended_runs:  Vec<String>,
+    /// The line saying that nothing under the roots is listed, where a start that binds has roots
+    /// and no `[start] found_seconds`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) unlisted:    Option<String>,
     /// The start stopped.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) stopped:     Option<Stopped>,
     /// The fields of the accepted prompt, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) fields:      BTreeMap<String, String>,
+    /// The removals a class of the seat keeps that another gives, none of which runs, each with the
+    /// classes that keep it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) kept:        BTreeMap<String, Vec<String>>,
     /// The steps the start names, in the plan's order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) steps:       Vec<Step>,
+    /// The removals a start that binds runs, in the order of their ids.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) removals:    Vec<super::removed::Removal>,
+    /// The listing of what is found under the roots, where a start that binds runs one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) found:       Option<super::removed::Found>,
     /// The repositories the start could not clone, each with the one line it printed for it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) uncloned:    Vec<Uncloned>,
@@ -299,6 +313,9 @@ pub(crate) enum State {
     Refused(Refused),
     /// The start stopped.
     Stopped(Stopped),
+    /// A removal failed or the run refused it, the first of them by its id: it counts as a step
+    /// whose failure nothing qualifies.
+    RemovalFailed(String),
     /// A step failed or was not run, the first of them by its id and outcome.
     Failed(String, Outcome),
     /// The steps run.
@@ -552,6 +569,17 @@ pub(crate) fn path(cfg: &Config, dir: Option<&Path>) -> Result<Option<PathBuf>> 
     Ok(judged(cfg, dir)?.map(|tree| tree.record()))
 }
 
+/// The session's id the start record of the tree judged holds, none where the tree is not the
+/// clone's, git cannot say which tree it is, there is no record, it does not read, or it holds no
+/// id: in each the session has no mark to post under, and none is guessed.
+pub(crate) fn recorded_session(cfg: &Config, dir: Option<&Path>) -> Option<String> {
+    let tree = judged(cfg, dir).ok().flatten()?;
+    match Record::load(&tree.record()) {
+        Ok(Loaded::Record(record)) => record.session.filter(|id| !id.is_empty()),
+        _ => None,
+    }
+}
+
 /// What the file of the record holds.
 pub(crate) enum Loaded {
     /// There is no file: no start ran.
@@ -735,11 +763,14 @@ impl Record {
         self.steps.iter().any(|s| s.outcome == Outcome::Waits)
     }
 
-    /// Whether a step is pending or running in the record, which a process of the steps owes an end.
+    /// Whether a removal, the listing of what is found or a step is pending or running in the
+    /// record, which a process of the steps owes an end.
     pub(crate) fn unfinished(&self) -> bool {
-        self.steps
-            .iter()
-            .any(|s| matches!(s.outcome, Outcome::Pending | Outcome::Running))
+        self.removals_unfinished()
+            || self
+                .steps
+                .iter()
+                .any(|s| matches!(s.outcome, Outcome::Pending | Outcome::Running))
     }
 
     /// The outcome of the step `id`, none where the record does not name it.
@@ -770,14 +801,18 @@ impl Record {
         }
     }
 
-    /// What the record answers with, the worst of what it holds: a refusal or a stop, then a step
-    /// failed or not run, then the steps running, then steps waiting on a prompt, then a pass.
+    /// What the record answers with, the worst of what it holds: a refusal or a stop, then a
+    /// removal failed, which runs before the steps, then a step failed or not run, then the removals
+    /// or the steps running, then steps waiting on a prompt, then a pass.
     pub(crate) fn state(&self) -> State {
         if let Some(place) = self.refused {
             return State::Refused(place);
         }
         if let Some(stopped) = &self.stopped {
             return State::Stopped(stopped.clone());
+        }
+        if let Some(removal) = self.failed_removal() {
+            return State::RemovalFailed(removal.id.clone());
         }
         if let Some(step) = self.steps.iter().find(|s| {
             matches!(

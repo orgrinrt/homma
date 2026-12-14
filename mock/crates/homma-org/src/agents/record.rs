@@ -10,7 +10,7 @@
 //! modification time and its inode; for each directory whose entries decide which files those
 //! are, the names it lists; for each template a file was made from, the same of the template; for
 //! each file written, the same of it and the digest of its bytes; and, as one entry, the revision
-//! of the engine that wrote it. A file whose modification time is not older than the record's own
+//! of the engine that wrote it, and the set of files it was given. A file whose modification time is not older than the record's own
 //! write is taken as possibly changed, as git takes an entry not older than its index.
 
 use std::collections::BTreeMap;
@@ -18,6 +18,8 @@ use std::path::Path;
 
 use homma_api::{AbsPath, Denied, Root};
 use serde::{Deserialize, Serialize};
+
+use super::Facets;
 
 /// Why a record could not be read or written.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -143,6 +145,11 @@ pub struct Record {
     /// The files written, by their name in the agents directory.
     #[serde(default)]
     pub written:   BTreeMap<String, Written>,
+    /// The set of agent files the run was given, the classes the bound seat may dispatch and its
+    /// main thread's facet: a run given another set makes every file again. None for a record
+    /// written before the entry, which is another set than any a run is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given:     Option<Facets>,
 }
 
 impl Record {

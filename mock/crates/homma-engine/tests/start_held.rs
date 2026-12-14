@@ -388,3 +388,62 @@ fn the_start_that_is_given_a_table_with_no_steps_passes() {
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     passes(d.path(), "a seat that gives no step");
 }
+
+/// `held` of the sandbox printed one line holding every word of `words` and exited 2.
+#[cfg(target_os = "linux")]
+fn sandbox_holds(sandbox: &support::removals::Sandbox, what: &str, words: &[&str]) {
+    let out = sandbox.held();
+    assert_eq!(out.status.code(), Some(2), "{what}: {}", said(&out));
+    let said = text(&out);
+    assert_eq!(said.lines().count(), 1, "{what}: one line: {said}");
+    for w in words {
+        assert!(said.contains(w), "{what}: `{w}` in {said}");
+    }
+}
+
+// Mutation: a record whose state does not count a failed removal passes the calls at both starts,
+// and a `wait` that answers over the steps alone exits 0; a start that binds clearing the failure
+// without running the removal again passes the second. The removal is refused by a working tree
+// only the run knows, planted under a root of the sandbox.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_calls_are_held_for_a_failed_removal_at_this_start_and_the_next_that_binds() {
+    use support::removals::{Sandbox, plant, removal};
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let clone = roots.join("clone");
+    plant(&clone.join(".git/HEAD"), "ref: refs/heads/dev\n");
+    let row = removal("clone", &[clone.to_str().unwrap()]);
+    sandbox.given(&[&roots], "", &["clone"], &[row]);
+    for start in ["the first start", "the next start that binds"] {
+        let out = sandbox.bind_and_wait();
+        assert_eq!(out.status.code(), Some(1), "{start}: {}", said(&out));
+        assert!(text(&out).contains("the removal `clone` failed"), "{start}");
+        sandbox_holds(&sandbox, start, &["the removal `clone` failed"]);
+    }
+    assert!(clone.join(".git/HEAD").exists(), "the clone is left");
+}
+
+// Mutation: a line of `held` that does not look for a removal that runs names the steps as running
+// and no removal; one that names no seconds fails the second word. The record is written as a
+// process of the steps leaves it while a removal's child runs, the tree's run lock held by the test.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_calls_are_held_while_a_removal_runs_naming_it_with_its_seconds_so_far() {
+    use support::removals::{Sandbox, removal};
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    std::fs::create_dir_all(&roots).unwrap();
+    let row = removal("tidy", &[roots.join("absent.txt").to_str().unwrap()]);
+    sandbox.given(&[&roots], "", &["tidy"], &[row]);
+    let out = sandbox.bind_and_wait();
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    sandbox.removal_running("tidy");
+    let lock = support::runs::hold(&sandbox.run_lock());
+    sandbox_holds(&sandbox, "a removal that runs", &[
+        "the removal `tidy` runs",
+        " s so far",
+        "homma start wait --dir",
+    ]);
+    drop(lock);
+}

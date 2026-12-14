@@ -30,6 +30,7 @@ pub mod groups;
 #[cfg(unix)]
 mod host;
 pub mod listing;
+mod not_offered;
 #[cfg(not(unix))]
 mod refused;
 pub mod rows;

@@ -42,9 +42,8 @@ pub(crate) fn authored(cfg: &Config) -> Result<Corpus> {
 }
 
 /// The rules and, where their directory is named, the principles: every card a
-/// session loads, each rule's roles checked against the role rows there are.
-/// Gives the corpus and the ids of the role rows.
-fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corpus, Vec<String>)> {
+/// session loads, read and not yet checked against the role rows.
+pub(crate) fn read_cards(cfg: &Config, p: &PrinciplesArgs) -> Result<Corpus> {
     let mut corpus = load(&authored_dir(cfg))?;
     if let (Some(dir), Some(card_prefix), Some(title_prefix)) =
         (&p.principles, &p.principle_prefix, &p.principle_title)
@@ -57,17 +56,29 @@ fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corp
             })
             .with_context(|| format!("reading the principles at {}", dir.display()))?;
     }
+    Ok(corpus)
+}
+
+/// Every card a session loads, each rule's roles checked against the role rows
+/// there are. Gives the corpus and the ids of the role rows.
+fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corpus, Vec<String>)> {
+    let corpus = read_cards(cfg, p)?;
+    let roles = role_rows(cfg, manifest)?;
+    let known: Vec<&str> = roles.iter().map(String::as_str).collect();
+    corpus.check_roles(&known)?;
+    Ok((corpus, roles))
+}
+
+/// The ids of the role rows there are.
+pub(crate) fn role_rows(cfg: &Config, manifest: &Path) -> Result<Vec<String>> {
     let src = seat::source(cfg, manifest)?;
-    let roles: Vec<String> = match homma_org::seats::load(&src.content) {
-        Ok(rows) => rows.roles().keys().cloned().collect(),
+    match homma_org::seats::load(&src.content) {
+        Ok(rows) => Ok(rows.roles().keys().cloned().collect()),
         Err(refused) => {
             let lines: Vec<String> = refused.iter().map(ToString::to_string).collect();
             bail!("the role rows could not be read:\n{}", lines.join("\n"));
         },
-    };
-    let known: Vec<&str> = roles.iter().map(String::as_str).collect();
-    corpus.check_roles(&known)?;
-    Ok((corpus, roles))
+    }
 }
 
 /// The session of this command: `--role`, else the role the binding record
@@ -76,7 +87,11 @@ fn load_cards(cfg: &Config, manifest: &Path, p: &PrinciplesArgs) -> Result<(Corp
 /// A role read from the record is answered from it, and the one line is said
 /// on the error stream, beside the report, where the rows now compose the bound
 /// seat otherwise.
-fn current_session(cfg: &Config, manifest: &Path, args: &SessionArgs) -> Result<Session> {
+pub(crate) fn current_session(
+    cfg: &Config,
+    manifest: &Path,
+    args: &SessionArgs,
+) -> Result<Session> {
     let role = match &args.role {
         Some(r) => Some(r.clone()),
         None => {
@@ -112,7 +127,7 @@ fn role_word(role: Option<&RoleName>) -> &str {
 }
 
 /// Refuse a session bound to a role no row answers, naming the roles there are.
-fn known_role(session: &Session, roles: &[String]) -> Result<()> {
+pub(crate) fn known_role(session: &Session, roles: &[String]) -> Result<()> {
     let Some(r) = &session.role else {
         return Ok(());
     };
@@ -216,149 +231,7 @@ pub mod render {
     }
 }
 
-pub mod load {
-    use homma_org::rules::admits;
-
-    use super::*;
-
-    /// One card and what it costs a session that loads it.
-    #[derive(Debug, Serialize)]
-    pub struct CardSize {
-        pub name:  String,
-        pub bytes: usize,
-    }
-
-    /// What one kind of session loads.
-    #[derive(Debug, Serialize)]
-    pub struct Row {
-        /// The role, `any` for a session with none, which takes every role.
-        pub role:         String,
-        pub place:        Place,
-        /// The cards loaded at the start of a session: those with no `paths:`
-        /// scope.
-        pub cards:        usize,
-        pub bytes:        usize,
-        /// The admitted cards loaded only against matching files.
-        pub scoped_cards: usize,
-        pub scoped_bytes: usize,
-        /// The loaded cards, largest first. Left out of the table over every
-        /// kind of session, where it would be a page of names per row.
-        #[serde(skip_serializing_if = "Vec::is_empty")]
-        pub names:        Vec<CardSize>,
-    }
-
-    /// What the sessions load.
-    #[derive(Debug, Serialize)]
-    pub struct LoadReport {
-        pub rows: Vec<Row>,
-    }
-
-    impl HumanRender for LoadReport {
-        fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
-            for (i, row) in self.rows.iter().enumerate() {
-                if i > 0 {
-                    writeln!(out)?;
-                }
-                write!(
-                    out,
-                    "{} {}: {} cards, {} bytes",
-                    row.role, row.place, row.cards, row.bytes
-                )?;
-                if row.scoped_cards > 0 {
-                    write!(
-                        out,
-                        ", and {} cards, {} bytes against matching files",
-                        row.scoped_cards, row.scoped_bytes
-                    )?;
-                }
-                for c in &row.names {
-                    write!(out, "\n  {:>7}  {}", c.bytes, c.name)?;
-                }
-            }
-            Ok(())
-        }
-    }
-
-    /// The cards one session loads, counted from the card text itself. A card
-    /// with a `paths:` scope is admitted but not loaded at the start of a
-    /// session, so it is counted apart.
-    fn row(corpus: &Corpus, session: &Session, names: bool) -> Result<Row> {
-        let mut loaded = Vec::new();
-        let mut scoped_cards = 0;
-        let mut scoped_bytes = 0;
-        for r in corpus
-            .rules
-            .iter()
-            .chain(&corpus.principles)
-            .filter(|r| admits(session, &r.meta))
-        {
-            let bytes = corpus.card_bytes(r)?;
-            if r.meta.paths.is_empty() {
-                loaded.push(CardSize {
-                    name: r.name.clone(),
-                    bytes,
-                });
-            } else {
-                scoped_cards += 1;
-                scoped_bytes += bytes;
-            }
-        }
-        let bytes = loaded.iter().map(|c| c.bytes).sum();
-        let cards = loaded.len();
-        loaded.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
-        Ok(Row {
-            role: role_word(session.role.as_ref()).to_string(),
-            place: session.place,
-            cards,
-            bytes,
-            scoped_cards,
-            scoped_bytes,
-            names: if names { loaded } else { Vec::new() },
-        })
-    }
-
-    pub fn run(
-        cfg: &Config,
-        manifest: &Path,
-        args: &SessionArgs,
-        principles: &PrinciplesArgs,
-        all: bool,
-        format: OutputFormat,
-    ) -> Result<()> {
-        let (corpus, roles) = load_cards(cfg, manifest, principles)?;
-        let rows = if all {
-            let mut sessions = vec![None];
-            for r in &roles {
-                sessions.push(Some(RoleName::new(r).context("a role row's id")?));
-            }
-            let mut rows = Vec::new();
-            for role in sessions {
-                for place in Place::ALL {
-                    rows.push(row(
-                        &corpus,
-                        &Session {
-                            role: role.clone(),
-                            place,
-                        },
-                        false,
-                    )?);
-                }
-            }
-            rows
-        } else {
-            let session = current_session(cfg, manifest, args)?;
-            known_role(&session, &roles)?;
-            vec![row(&corpus, &session, true)?]
-        };
-        emit(
-            &LoadReport {
-                rows,
-            },
-            format,
-        )?;
-        Ok(())
-    }
-}
+pub mod load;
 
 pub mod about {
     use super::*;

@@ -43,6 +43,29 @@ pub fn show(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
                     record::step_file(&path, &step.id).display()
                 );
             }
+            // What is found under each root that no removal and no keep names, by name, or that
+            // nothing is listed.
+            for root in rec.found.iter().flat_map(|f| f.roots.iter()) {
+                match &root.unread {
+                    Some(why) => {
+                        println!("# under the root `{}` nothing was read: {why}", root.root)
+                    },
+                    None => {
+                        println!(
+                            "# found under the root `{}` and named by no removal and no keep: {}",
+                            root.root,
+                            if root.entries.is_empty() {
+                                "nothing".to_string()
+                            } else {
+                                root.entries.join(", ")
+                            }
+                        );
+                    },
+                }
+            }
+            if let Some(line) = &rec.unlisted {
+                println!("# {line}");
+            }
             // The rehearsal's file of the latest run, where one was made, after the files of the steps.
             if let Some(git_dir) = path.parent().and_then(Path::parent) {
                 if let Ok(lines) = std::fs::read_to_string(record::rehearsal_in(git_dir)) {

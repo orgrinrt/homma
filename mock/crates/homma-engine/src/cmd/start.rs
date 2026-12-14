@@ -25,6 +25,7 @@ mod ask;
 mod ended;
 mod field;
 mod filing;
+mod found;
 mod hand;
 mod held;
 mod inside;
@@ -43,6 +44,8 @@ mod record;
 #[cfg(test)]
 mod record_tests;
 mod rehearse;
+mod removal;
+mod removed;
 mod reported;
 mod repos;
 mod role;
@@ -52,11 +55,14 @@ mod tree;
 mod wait;
 
 pub use field::field;
+pub use found::found;
 pub use held::held;
 pub use plan::plan;
 pub use prompt::prompt;
+pub(crate) use record::recorded_session;
 use record::{Outcome as Became, Record, Refused, Step, Stopped};
 pub use rehearse::rehearse;
+pub use removal::removal;
 pub use run::run;
 pub use show::show;
 pub use wait::wait;
@@ -421,6 +427,33 @@ fn steps(
         rec.reads.clone_from(&seat.reads);
         rec.pushes.clone_from(&seat.pushes);
         let mut pending = false;
+        // A start that binds, or the prompt that binds, runs the seat's removals before its first
+        // step; one that keeps the binding runs none.
+        if owed.binds {
+            rec.kept = seat.removals_kept();
+            for id in seat.removals_run() {
+                if rec.removal_mut(&id).is_none() {
+                    rec.removals.push(removed::Removal::pending(&id));
+                    pending = true;
+                }
+            }
+            // The listing of what is found under the roots runs after the removals, as one more
+            // child under `[start] found_seconds`; with that key unset nothing is listed and the
+            // record says so. With no root no removal runs and nothing is listed.
+            let roots = cfg
+                .start
+                .removal_roots
+                .as_ref()
+                .is_some_and(|r| !r.is_empty());
+            if roots && rec.found.is_none() && rec.unlisted.is_none() {
+                if cfg.start.found_seconds.is_some() {
+                    rec.found = Some(removed::Found::pending());
+                    pending = true;
+                } else {
+                    rec.unlisted = Some(removed::UNLISTED.to_string());
+                }
+            }
+        }
         for step in seat
             .plan
             .iter()

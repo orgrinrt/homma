@@ -66,7 +66,7 @@ pub(crate) fn read(tree: &Judged) -> Result<Read> {
         (Loaded::Record(a), Loaded::Record(b)) if b.unfinished() => {
             if probe.all_free() && a == b {
                 Steps::Ended
-            } else if !probe.start && b.running_step().is_none() {
+            } else if !probe.start && b.running_step().is_none() && b.running_removal().is_none() {
                 behind(tree, &locks).map_or(Steps::Live, Steps::Behind)
             } else {
                 Steps::Live
@@ -263,6 +263,12 @@ pub(crate) fn line(record: Option<&Record>, steps: &Steps, root: &Root) -> Optio
                 &root.repair("fix what it says and run", Act::Start),
             ))
         },
+        State::RemovalFailed(id) => {
+            Some(held_line(
+                &format!("the removal `{id}` failed"),
+                &root.repair("fix what it says and run", Act::Start),
+            ))
+        },
         State::Failed(id, outcome) => {
             let what = if outcome == Step::NotRun { "was not run" } else { "failed" };
             Some(held_line(
@@ -280,12 +286,15 @@ pub(crate) fn line(record: Option<&Record>, steps: &Steps, root: &Root) -> Optio
     }
 }
 
-/// The line of a record that owes steps: the process ended before them, naming the step it was at;
-/// a step that runs, with its seconds so far; steps that wait on another tree's; or steps that run.
+/// The line of a record that owes steps: the process ended before them, naming the removal or the
+/// step it was at; a removal or a step that runs, with its seconds so far; steps that wait on another
+/// tree's; or steps that run.
 fn running_line(record: &Record, steps: &Steps, root: &Root) -> Said {
     let at = record
-        .owed_at()
-        .map_or_else(String::new, |s| format!(" at `{}`", s.id));
+        .owed_removal()
+        .map(|r| r.id.as_str())
+        .or_else(|| record.owed_at().map(|s| s.id.as_str()))
+        .map_or_else(String::new, |id| format!(" at `{id}`"));
     match steps {
         Steps::Ended => {
             held_line(
@@ -300,6 +309,14 @@ fn running_line(record: &Record, steps: &Steps, root: &Root) -> Said {
             )
         },
         Steps::Live => {
+            if let Some(removal) = record.running_removal() {
+                let so_far = seconds_since(removal.began.as_deref())
+                    .map_or_else(String::new, |s| format!(", {s} s so far"));
+                return held_line(
+                    &format!("the removal `{}` runs{so_far}", removal.id),
+                    &root.repair("wait for it with", Act::Wait),
+                );
+            }
             match record.running_step() {
                 Some(step) => {
                     let so_far = seconds_since(step.began.as_deref())

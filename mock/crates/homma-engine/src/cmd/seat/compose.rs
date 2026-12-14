@@ -123,6 +123,30 @@ pub(crate) fn composed(
     Ok(Err(lines))
 }
 
+/// The seat or the role `id` names, composed from the checked-out head with nothing written, and
+/// the rows it was composed from; otherwise every line refusing the rows or the composing.
+pub(crate) fn named(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    id: &str,
+) -> Result<Result<(Rows, ComposedSeat), Vec<String>>> {
+    let (rows, seats) = match composed(cfg, manifest, ws, &[id.to_string()])? {
+        Ok(c) => c,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let seat = match seats.into_iter().find(|s| s.row_id().as_str() == id) {
+        Some(seat) => seat,
+        None => {
+            match of_role(&rows, ws, id) {
+                Ok(seat) => seat,
+                Err(refused) => return Ok(Err(refused)),
+            }
+        },
+    };
+    Ok(Ok((rows, seat)))
+}
+
 /// The lines refusing the tool rows that name no command that runs, the workspace's tools read from
 /// the root of `manifest`; where something was not checked, `said` has the note printed once.
 pub(super) fn tool_rows(manifest: &Path, rows: &Rows, said: bool) -> Vec<String> {

@@ -13,9 +13,12 @@ use serde::Serialize;
 
 use crate::Effort;
 use crate::frontmatter::{self, FrontmatterError};
+use crate::session::{self, Audience, Place, RoleName};
 
-/// Every field a mode declares, all of them required.
-const KNOWN: &[&str] = &["type", "effort", "when", "skills", "tools", "ends_turn"];
+/// Every field a mode declares: the six of its own required, `roles` and
+/// `where` optional.
+const KNOWN: &[&str] =
+    &["type", "effort", "when", "skills", "tools", "ends_turn", "roles", "where"];
 
 /// What a mode declares about itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -33,6 +36,21 @@ pub struct ModeMeta {
     pub tools:     Vec<String>,
     /// Whether the work ends the turn.
     pub ends_turn: bool,
+    /// The roles the mode is for, each the id of a role row, empty for every
+    /// role. Never written into the mode's skill.
+    pub roles:     Vec<RoleName>,
+    /// The one place the mode is for, `None` for both.
+    pub place:     Option<Place>,
+}
+
+impl Audience for ModeMeta {
+    fn roles(&self) -> &[RoleName] {
+        &self.roles
+    }
+
+    fn place(&self) -> Option<Place> {
+        self.place
+    }
 }
 
 /// A mode's meta and the body after it.
@@ -65,6 +83,7 @@ pub fn parse(source: &str) -> Result<ParsedMode, FrontmatterError> {
             });
         },
     };
+    let (roles, place) = session::read_audience(&block)?;
     Ok(ParsedMode {
         meta: ModeMeta {
             kind,
@@ -73,6 +92,8 @@ pub fn parse(source: &str) -> Result<ParsedMode, FrontmatterError> {
             skills,
             tools,
             ends_turn,
+            roles,
+            place,
         },
         body: block.body,
     })

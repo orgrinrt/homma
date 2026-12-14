@@ -97,3 +97,72 @@ fn a_record_is_read_back_as_written_and_a_text_of_another_form_is_not_a_record()
         assert!(Record::parse(text).is_err(), "{what}");
     }
 }
+
+/// `at_work` with the removals `removals` holding the outcomes given.
+fn removing(removals: &[(&str, Outcome)], steps: &[(&str, Outcome)]) -> Record {
+    Record {
+        removals: removals
+            .iter()
+            .map(|(id, o)| {
+                super::removed::Removal {
+                    outcome: *o,
+                    ..super::removed::Removal::pending(id)
+                }
+            })
+            .collect(),
+        ..at_work(steps)
+    }
+}
+
+// Mutation: a state that reads the steps alone answers passed for the first, failed by the step for
+// the second and passed for the third; an `unfinished` that reads the steps alone fails the fourth.
+#[test]
+fn a_removal_counts_in_the_record_s_state_as_a_step_does_and_before_the_steps() {
+    use super::record::State;
+    let failed = removing(&[("r", Outcome::Failed)], &[("a", Outcome::Passed)]);
+    assert_eq!(failed.state(), State::RemovalFailed("r".into()));
+    let both = removing(&[("r", Outcome::Failed)], &[("a", Outcome::Failed)]);
+    assert_eq!(both.state(), State::RemovalFailed("r".into()));
+    let running = removing(&[("r", Outcome::Running)], &[("a", Outcome::Passed)]);
+    assert_eq!(running.state(), State::Running);
+    assert!(running.unfinished());
+    let passed = removing(&[("r", Outcome::Passed)], &[("a", Outcome::Passed)]);
+    assert_eq!(passed.state(), State::Passed);
+}
+
+// Mutation: a run that ended marking no removal left has a later process take it, which fails the
+// first assertion; one that names the step it was at before the removal fails the second.
+#[test]
+fn a_removal_owed_by_a_run_that_ended_is_left_and_named_where_the_run_was() {
+    let mut rec = removing(&[("r", Outcome::Running)], &[("a", Outcome::Pending)]);
+    rec.removals[0].outcome = Outcome::Pending;
+    assert_eq!(rec.left_by_an_ended_run().as_deref(), Some("r"));
+    assert!(rec.next_removal().is_none(), "no later process takes it");
+    assert!(rec.unfinished(), "it stays owed until a start binds");
+}
+
+// Mutation: a run that ended marking no listing left fails the first assertion over a pending
+// listing, which a later process would take, and the second over a running one.
+#[test]
+fn a_removal_listing_owed_by_a_run_that_ended_is_left_as_a_removal_is() {
+    for owed in [Outcome::Pending, Outcome::Running] {
+        let mut rec = removing(&[("r", Outcome::Passed)], &[("a", Outcome::Pending)]);
+        rec.found = Some(super::removed::Found {
+            outcome: owed,
+            ..super::removed::Found::pending()
+        });
+        rec.left_by_an_ended_run();
+        assert!(
+            !rec.listing_pending(),
+            "{owed:?}: no later process takes it"
+        );
+        assert!(
+            rec.found.as_ref().is_some_and(|f| f.left),
+            "{owed:?}: it is marked left"
+        );
+        assert!(
+            rec.unfinished(),
+            "{owed:?}: it stays owed until a start binds"
+        );
+    }
+}

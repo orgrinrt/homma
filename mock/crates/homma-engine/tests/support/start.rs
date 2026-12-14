@@ -20,19 +20,24 @@ pub const TABLE: &str = "[start]\nsource_field = \"source\"\nsources = [\"startu
 /// role `builder` set by the key. The manifest holds `[session] role = "builder"` already.
 pub fn content(table: &str, rows: &str) -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
+    content_in(d.path(), table, rows);
+    d
+}
+
+/// The same fixture written and committed in the directory `dir`, which is there and empty.
+pub fn content_in(dir: &Path, table: &str, rows: &str) {
     for (rel, body) in PRESENT {
         let body = match *rel {
             "homma.toml" => format!("{body}\n{table}"),
             "registry/classes.toml" => format!("{body}\n{rows}"),
             _ => (*body).to_string(),
         };
-        put(d.path(), rel, &body);
+        put(dir, rel, &body);
     }
-    put(d.path(), ".gitignore", super::seats::IGNORED);
-    run_git(d.path(), &["init", "-q"]);
-    run_git(d.path(), &["add", "."]);
-    run_git(d.path(), &["commit", "-q", "-m", "rows"]);
-    d
+    put(dir, ".gitignore", super::seats::IGNORED);
+    run_git(dir, &["init", "-q"]);
+    run_git(dir, &["add", "."]);
+    run_git(dir, &["commit", "-q", "-m", "rows"]);
 }
 
 /// A program file of the content repository that prints `body` as a script, made executable and
@@ -285,8 +290,15 @@ pub fn said(out: &std::process::Output) -> String {
 }
 
 /// The fixture at `root` given two classes with an agent facet and the templates they name, the
-/// template of a third persona that no class names, committed.
+/// template of a third persona that no class names, and a class that dispatches the two, which its
+/// seat holds, so the seat a start binds is given both agent files; committed.
 pub fn with_agent_classes(root: &Path) {
+    super::surface::edit(
+        root,
+        "registry/classes.toml",
+        "\"building\", \"reading\"",
+        "\"building\", \"reading\", \"dispatching\"",
+    );
     for (rel, body) in super::seats::TEMPLATES {
         put(root, rel, body);
     }
@@ -299,7 +311,8 @@ pub fn with_agent_classes(root: &Path) {
     let mut rows = std::fs::read_to_string(&classes).unwrap();
     rows.push_str(
         "\n[[seat_class]]\nid = \"voicing\"\ndescription = \"d\"\nagent = \"coordinating\"\n\n\
-         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n",
+         [[seat_class]]\nid = \"checking\"\ndescription = \"d\"\nagent = \"reviewing\"\n\n\
+         [[seat_class]]\nid = \"dispatching\"\ndescription = \"d\"\ndispatches = [\"voicing\", \"checking\"]\n",
     );
     std::fs::write(&classes, rows).unwrap();
     run_git(root, &["add", ".shared", "registry"]);

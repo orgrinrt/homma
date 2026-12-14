@@ -98,6 +98,10 @@ pub struct ClassRow {
     pub tools:         Vec<String>,
     /// The denials it gives, ids of `denial` rows.
     pub denies:        Vec<String>,
+    /// What a start of a seat holding it takes away, ids of `removal` rows.
+    pub removes:       Vec<String>,
+    /// The removals a seat holding it needs left undone, ids of `removal` rows.
+    pub keeps:         Vec<String>,
     /// What it gives.
     pub description:   String,
     /// The file the row was read from.
@@ -190,6 +194,22 @@ pub struct RepositoryRow {
     /// the one written, or the remote's last segment without `.git`. Whether it
     /// is one plain name is the check's to say.
     pub directory:   String,
+    /// What it is.
+    pub description: String,
+    /// The file the row was read from.
+    pub file:        String,
+}
+
+/// A `removal` row: paths a start takes away, as the row wrote them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemovalRow {
+    /// The row's id.
+    pub id:          String,
+    /// The paths, each beginning `~/` or absolute as the row wrote it: the check refuses one that
+    /// does not, one with a wildcard and one with a `..` among its levels.
+    pub paths:       Vec<String>,
+    /// The seconds it may take, as the row wrote them: the check refuses one that is not above zero.
+    pub limit:       i64,
     /// What it is.
     pub description: String,
     /// The file the row was read from.
@@ -334,6 +354,9 @@ pub struct Rows {
     pub(crate) repositories: BTreeMap<String, RepositoryRow>,
     pub(crate) tools:        BTreeMap<String, ToolRow>,
     pub(crate) denials:      BTreeMap<String, DenialRow>,
+    pub(crate) removals:     BTreeMap<String, RemovalRow>,
+    /// What the check of a removal reads beside the rows.
+    pub(crate) facts:        super::removals::Facts,
     /// The words `[start] sources` lists, or none where the key is unset.
     pub(crate) sources:      Option<Vec<String>>,
     /// The name the host gives its shell tool in a permission line, or none
@@ -390,6 +413,11 @@ impl Rows {
     /// The denial rows, by id.
     pub const fn denials(&self) -> &BTreeMap<String, DenialRow> {
         &self.denials
+    }
+
+    /// The removal rows, by id.
+    pub const fn removals(&self) -> &BTreeMap<String, RemovalRow> {
+        &self.removals
     }
 
     /// The words `[start] sources` lists, or none where the key is unset.

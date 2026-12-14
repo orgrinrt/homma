@@ -323,6 +323,28 @@ fn a_rehearsal_without_the_agents_directory_or_with_rows_that_do_not_read_names_
 }
 
 #[test]
+fn a_rehearsal_of_a_session_with_no_binding_lacks_no_agent_file() {
+    // Mutation: the files of every class compared for a session with no binding names the missing
+    // directory and each file, though no seat is given any.
+    let d = without_the_agents_directory();
+    std::fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
+    let out = rehearse(d.path(), "s-1", &[]);
+    assert!(
+        !text(&out).contains("agents"),
+        "no file is lacked where none is given: {}",
+        said(&out)
+    );
+    // The area passed, so the kind the fixture seeded as handed is taken out of the file of ids.
+    assert!(
+        !filed(d.path())
+            .iter()
+            .any(|id| id == "rehearsal:agents:reviewing.md"),
+        "{:?}",
+        filed(d.path())
+    );
+}
+
+#[test]
 fn a_rehearsal_hands_a_fault_on_once_by_its_kind_and_again_after_the_kind_passed() {
     // Mutation: a kind handed at every rehearsal, a kind handed with no `rehearsal:` lead, or a kind
     // that passed not taken out of the file of ids handed.

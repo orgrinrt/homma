@@ -57,8 +57,9 @@ renki = "=0.0.5-rc.6"
 renki-dirs = "=0.0.3-rc.1"
 notko = { version = "0.0.1", default-features = false }
 # A child the engine may have to end leads a process group, and the group is ended by a signal sent
-# from homma, never by whatever `kill` is on `PATH`.
-rustix = { version = "1.1.6", features = ["process"] }
+# from homma, never by whatever `kill` is on `PATH`. A removal walks its paths by held directory
+# handles, opening each level from the one above it and following no link.
+rustix = { version = "1.1.6", features = ["fs", "process"] }
 
 [dev-dependencies]
 assert_cmd = "2"

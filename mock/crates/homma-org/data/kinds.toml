@@ -1,5 +1,5 @@
 # homma's one declaration layer of kinds, `seat`, `seat_class`, `role`, `surface_key`,
-# `surface_value`, `start_step`, `repository`, `tool` and `denial`, in the form the registry takes a declaration in.
+# `surface_value`, `start_step`, `repository`, `removal`, `tool` and `denial`, in the form the registry takes a declaration in.
 #
 # It lies above the registry's shipped kinds and below the content repository's own declarations,
 # and declares only the kinds and fields homma's code reads.
@@ -57,6 +57,16 @@ description = "The verbs a seat holding this class offers, each a tool row."
 name = "denies"
 type = "denial[]"
 description = "The denials a seat holding this class gives, each a denial row."
+
+[[registry.namespace.field]]
+name = "removes"
+type = "removal[]"
+description = "What a start of a seat holding this class takes away, each a removal row."
+
+[[registry.namespace.field]]
+name = "keeps"
+type = "removal[]"
+description = "The removals a seat holding this class needs left undone."
 
 [[registry.namespace.field]]
 name = "description"
@@ -190,6 +200,27 @@ description = "The address git clones it from."
 name = "directory"
 type = "string"
 description = "The directory under the content repository's root its clone lies in, one plain name."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true
+
+[[registry.namespace]]
+key = "removal"
+description = "Paths a start takes away for a seat whose classes give it."
+
+[[registry.namespace.field]]
+name = "paths"
+type = "string[]"
+required = true
+description = "What is taken away, each a path beginning `~/`, read under the home of the process reading it, or an absolute one, with no wildcard."
+
+[[registry.namespace.field]]
+name = "limit"
+type = "integer"
+required = true
+description = "The seconds the removal may take, a whole number above zero."
 
 [[registry.namespace.field]]
 name = "description"

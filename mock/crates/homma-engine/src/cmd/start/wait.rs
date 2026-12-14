@@ -73,6 +73,13 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
         return Ok(Outcome::Exit(2));
     };
     let state = record.state();
+    // A removal that failed or that the run refused, with what its child said, before the steps.
+    for removal in record.removals.iter().filter(|r| r.outcome == Step::Failed) {
+        println!("the removal `{}` failed", removal.id);
+        for line in &removal.lines {
+            println!("{line}");
+        }
+    }
     for step in &record.steps {
         match step.outcome {
             Step::Failed | Step::Stopped => {
@@ -104,14 +111,15 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
     let Some(said) = held::answer(cfg, &tree)? else {
         return Ok(Outcome::Ok);
     };
-    // A step that failed or was not run has been said by its lines above.
-    let failed = held::line(Some(&record), &Steps::Live, &root)
-        .filter(|own| matches!(state, State::Failed(..)) && own.line == said.line);
+    // A removal or a step that failed or was not run has been said by its lines above.
+    let failed = held::line(Some(&record), &Steps::Live, &root).filter(|own| {
+        matches!(state, State::Failed(..) | State::RemovalFailed(_)) && own.line == said.line
+    });
     if failed.is_none() {
         println!("{}", said.line);
     }
     Ok(match state {
-        State::Failed(..) => Outcome::Exit(1),
+        State::Failed(..) | State::RemovalFailed(_) => Outcome::Exit(1),
         State::Waits => Outcome::Exit(3),
         State::Refused(_) | State::Stopped(_) | State::Running | State::Passed => Outcome::Exit(2),
     })

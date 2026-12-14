@@ -445,6 +445,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 RulesOp::Load {
                     session,
                     principles,
+                    modes,
                     all,
                 } => {
                     let cfg = load_config(&cli)?;
@@ -453,6 +454,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                         &config_path(&cli),
                         session,
                         principles,
+                        modes,
                         *all,
                         cli.output,
                     )?;
@@ -477,11 +479,14 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     };
                     tools::listing::run(&cfg, &config_path(&cli), shown)
                 },
-                Some(ToolsOp::Uncovered {}) => {
+                Some(ToolsOp::Uncovered {
+                    principles,
+                    modes,
+                }) => {
                     let cfg = load_config(&cli)?;
                     let manifest = config_path(&cli);
                     let ws = org::load(&manifest)?;
-                    tools::uncovered::run(&cfg, &manifest, &ws)
+                    tools::uncovered::run(&cfg, &manifest, &ws, principles, modes)
                 },
                 Some(ToolsOp::Run {
                     name,
@@ -597,11 +602,11 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     Ok(Outcome::Ok)
                 },
                 SkillsOp::Render {
+                    session,
                     modes,
-                    no_effort,
                 } => {
                     let cfg = load_config(&cli)?;
-                    skills::render::run(&cfg, modes, !*no_effort, cli.output)?;
+                    skills::render::run(&cfg, &config_path(&cli), session, modes, cli.output)?;
                     Ok(Outcome::Ok)
                 },
             }
@@ -617,9 +622,16 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 },
                 AgentsOp::Render {
                     against,
+                    seat,
                 } => {
                     let cfg = load_config(&cli)?;
-                    agents::render::run(&cfg, &config_path(&cli), against.as_deref(), cli.output)
+                    agents::render::run(
+                        &cfg,
+                        &config_path(&cli),
+                        against.as_deref(),
+                        seat.as_deref(),
+                        cli.output,
+                    )
                 },
             }
         },
@@ -648,6 +660,17 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     seat::may_dispatch(&cfg, &manifest, &ws, class)
                 },
                 SeatOp::Denied {} => seat::denied(&cfg, &mut std::io::stdin().lock()),
+                SeatOp::Identity {
+                    address,
+                } => seat::identity(&cfg, &manifest, cli.dir.as_deref(), *address),
+                SeatOp::Offered {
+                    format,
+                    denied,
+                    id,
+                } => {
+                    let ws = org::load(&manifest)?;
+                    seat::offered(&cfg, &manifest, &ws, id.as_deref(), *denied, *format)
+                },
                 SeatOp::Given {
                     format,
                     id,
@@ -706,6 +729,10 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 Some(StartOp::Run {
                     queue,
                 }) => start::run(&cfg, &manifest, dir, *queue),
+                Some(StartOp::Removal {
+                    id,
+                }) => start::removal(&cfg, id),
+                Some(StartOp::Found) => start::found(&cfg),
             }
         },
         Command::Surface {

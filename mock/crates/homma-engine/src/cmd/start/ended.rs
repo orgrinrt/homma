@@ -42,16 +42,18 @@ impl Record {
             .find(|s| s.outcome == Outcome::Pending && !s.left)
     }
 
-    /// Every step the record owes marked left by a run that ended, and the step that run was at,
-    /// none where nothing is owed.
+    /// Every removal and every step the record owes marked left by a run that ended, and the removal
+    /// or the step that run was at, a removal first since removals run first; none where nothing is
+    /// owed.
     pub(crate) fn left_by_an_ended_run(&mut self) -> Option<String> {
-        let at = self.owed_at()?.id.clone();
+        let removal = self.removals_left_by_an_ended_run();
+        let at = self.owed_at().map(|s| s.id.clone());
         for step in &mut self.steps {
             if matches!(step.outcome, Outcome::Pending | Outcome::Running) {
                 step.left = true;
             }
         }
-        Some(at)
+        removal.or(at)
     }
 }
 

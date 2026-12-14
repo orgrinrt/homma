@@ -10,10 +10,11 @@
 //! A number whose process has ended may be given to any other process of the machine. The guard
 //! signals a number only while it is still the process that was written: it holds the process by a
 //! descriptor of its own, compares its start time with the one written beside the number, and sends
-//! the signal through that descriptor, which reaches that process or none.
+//! the signal through that descriptor, which reaches that process or none. [`held`] is that hold
+//! for any process a test chose by what `/proc` gave of it.
 
-use std::os::fd::{AsFd, BorrowedFd};
-use std::path::Path;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::path::{Path, PathBuf};
 
 use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
 
@@ -40,11 +41,6 @@ fn stat(pid: &str) -> Option<Vec<String>> {
     let text = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let rest = text.rsplit(')').next()?;
     Some(rest.split_whitespace().map(str::to_string).collect())
-}
-
-/// The start time of the process of `pid` now, none where no process has the number.
-fn started(pid: &str) -> Option<String> {
-    stat(pid)?.get(19).cloned()
 }
 
 /// Whether the process written is there and not yet a zombie: a process of its number started at
@@ -81,21 +77,51 @@ pub fn left(root: &Path, file: &str) -> Vec<Left> {
         .collect()
 }
 
+/// What `/proc` gives of a process at one reading: its executable, its group, its session and its
+/// start time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seen {
+    /// The file it runs, none where the link does not read, as for a process that has ended.
+    pub exe:     Option<PathBuf>,
+    /// Its process group.
+    pub group:   i32,
+    /// Its session.
+    pub session: i32,
+    /// Its start time, in clock ticks since boot.
+    pub started: String,
+}
+
+/// What `/proc` gives of the process `pid` now, none where no process has the number.
+pub fn seen(pid: i32) -> Option<Seen> {
+    let fields = stat(&pid.to_string())?;
+    Some(Seen {
+        exe:     std::fs::read_link(format!("/proc/{pid}/exe")).ok(),
+        group:   fields.get(2)?.parse().ok()?,
+        session: fields.get(3)?.parse().ok()?,
+        started: fields.get(19)?.clone(),
+    })
+}
+
+/// The process of `pid` held by a descriptor that names it alone, where what `/proc` gives of the
+/// number, read after the descriptor is taken, answers `still`; none otherwise. The descriptor holds
+/// whatever process has the number as it is opened, and a number given to another process before
+/// then is read after it as that other process, so `still` is asked of the process the descriptor
+/// holds or of one later still, and a signal sent through the descriptor reaches that process or,
+/// once it has ended, nothing.
+pub fn held(pid: i32, still: impl FnOnce(&Seen) -> bool) -> Option<OwnedFd> {
+    let process = pidfd_open(Pid::from_raw(pid)?, PidfdFlags::empty()).ok()?;
+    seen(pid).filter(|now| still(now)).map(|_| process)
+}
+
 /// Each process written into `file` under `root` that is still the process written, given to
 /// `send` with a descriptor that names that process alone. A number no process has, or one a
 /// process started at another time has, is given to nothing.
 pub fn still_written(root: &Path, file: &str, mut send: impl FnMut(BorrowedFd<'_>, &Left)) {
     for left in left(root, file) {
-        let Some(pid) = left.pid.parse().ok().and_then(Pid::from_raw) else {
+        let Ok(pid) = left.pid.parse() else {
             continue;
         };
-        // The descriptor holds whatever process has the number as it is opened. A start time read
-        // after it that is the one written says that process is the one written, and a signal sent
-        // through the descriptor reaches it or, once it has ended, nothing.
-        let Ok(process) = pidfd_open(pid, PidfdFlags::empty()) else {
-            continue;
-        };
-        if started(&left.pid).as_ref() == Some(&left.started) {
+        if let Some(process) = held(pid, |now| now.started == left.started) {
             send(process.as_fd(), &left);
         }
     }

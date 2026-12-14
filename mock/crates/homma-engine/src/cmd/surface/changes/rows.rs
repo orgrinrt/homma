@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 
 use homma_api::surface_keys::{KeyPlace, Miss};
 use homma_org::seats::named::{self, Named};
-use homma_org::seats::{Rows, StepMiss};
+use homma_org::seats::{ClassRow, Rows, StepMiss};
 use homma_org::surface_keys::{KeyLevels, KeyRow, Said, Shown, SurfaceValue, ValueRow};
 
 /// A line each of the `miss` of a `start_step` that differs between `old` and `new`, by the step's
@@ -50,6 +50,98 @@ pub(super) fn steps(old: &Rows, new: &Rows) -> Vec<Shown> {
         }
     }
     out
+}
+
+/// A line each of what a seat may lose that differs between `old` and `new`: a `removal` row added,
+/// taken out, or whose paths or limit changed, by its id with the old and new limit and no path; and
+/// each removal a class gains or loses in `removes` or `keeps`, by the class's id and the removal's.
+pub(super) fn removals(old: &Rows, new: &Rows) -> Vec<Shown> {
+    let mut out = Vec::new();
+    let line = |rows: &Rows, id: &str| named::the(Shown::line(), rows, Named::Removal, id);
+    let ids: BTreeSet<&String> = old.removals().keys().chain(new.removals().keys()).collect();
+    for id in ids {
+        match (old.removals().get(id), new.removals().get(id)) {
+            (Some(w), Some(n)) => {
+                if w.paths != n.paths {
+                    out.push(line(new, id).said(Said::PATHS_CHANGED));
+                }
+                if w.limit != n.limit {
+                    out.push(
+                        line(new, id)
+                            .said(Said::LIMIT)
+                            .number(w.limit)
+                            .said(Said::TO)
+                            .number(n.limit),
+                    );
+                }
+            },
+            (None, Some(_)) => out.push(line(new, id).said(Said::ADDED)),
+            (Some(_), None) => out.push(line(old, id).said(Said::TAKEN_OUT)),
+            (None, None) => {},
+        }
+    }
+    let classes: BTreeSet<&String> = old.classes().keys().chain(new.classes().keys()).collect();
+    for class in classes {
+        for (field, said) in [(Gift::Removes, Said::REMOVES), (Gift::Keeps, Said::KEEPS)] {
+            let given = |rows: &Rows| -> BTreeSet<String> {
+                rows.classes()
+                    .get(class)
+                    .map(|c| field.of(c).iter().cloned().collect())
+                    .unwrap_or_default()
+            };
+            let (was, now) = (given(old), given(new));
+            for (ids, side, change) in [
+                (now.difference(&was), new, Said::ADDED),
+                (was.difference(&now), old, Said::TAKEN_OUT),
+            ] {
+                for id in ids {
+                    let line = named::the(Shown::line(), side, Named::Class, class).said(said);
+                    out.push(named::id(line, side, Named::Removal, id).said(change));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Which of a class's two lists of removals a line is of.
+#[derive(Clone, Copy)]
+enum Gift {
+    Removes,
+    Keeps,
+}
+
+impl Gift {
+    /// The ids the class holds in that list.
+    fn of(self, class: &ClassRow) -> &[String] {
+        match self {
+            Self::Removes => &class.removes,
+            Self::Keeps => &class.keeps,
+        }
+    }
+}
+
+/// A line each of the keys of `[start]` that a seat's losses rest on and that differ between the two
+/// sides: the directories a removal may reach and the programs a removal never takes, neither
+/// shown.
+pub(super) fn start_keys(old: &StartKeys, new: &StartKeys) -> Vec<Shown> {
+    let mut out = Vec::new();
+    if old.removal_roots != new.removal_roots {
+        out.push(Shown::line().said(Said::START_REMOVAL_ROOTS_CHANGED));
+    }
+    if old.floor_programs != new.floor_programs {
+        out.push(Shown::line().said(Said::START_FLOOR_PROGRAMS_CHANGED));
+    }
+    out
+}
+
+/// The keys of `[start]` a commit's manifest sets that a seat's losses rest on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct StartKeys {
+    /// `[start] removal_roots`.
+    pub(super) removal_roots:  Option<Vec<String>>,
+    /// `[start] floor_programs`.
+    pub(super) floor_programs: Option<Vec<String>>,
 }
 
 /// A line each of what changed from the rows `old` to the rows `new`: the key

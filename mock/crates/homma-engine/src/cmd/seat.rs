@@ -26,7 +26,9 @@ mod bound;
 mod compose;
 mod denied;
 mod given;
+mod identity;
 mod lines;
+mod offered;
 mod record;
 mod source;
 
@@ -36,11 +38,14 @@ pub(crate) use bind::bind_written;
 pub use bound::may_dispatch;
 pub(crate) use bound::{OTHERWISE, RecordUnread, bound_record, otherwise, read_record, rows_now};
 pub use compose::check;
-pub(crate) use compose::{Composing, composed, composing, of_role, role_ids};
+pub(crate) use compose::{Composing, composed, composing, named, of_role, role_ids};
 pub use denied::denied;
 pub use given::given;
+pub use identity::identity;
+pub(crate) use offered::of_seat;
+pub use offered::offered;
 pub(crate) use record::{Recorded, RecordedRepository, RecordedStep};
-pub(crate) use source::{content, layer_files, source};
+pub(crate) use source::{content, layer_files, source, with_host};
 
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";

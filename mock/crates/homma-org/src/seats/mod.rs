@@ -26,12 +26,15 @@ mod head;
 pub(crate) mod load;
 mod matching;
 pub mod named;
+mod offered;
+mod protected;
 mod recorded;
 mod refused;
+mod removals;
 mod rows;
 mod steps;
 
-pub use calls::tool_lines;
+pub use calls::{FOUND_VERB, REMOVAL_VERB, tool_lines};
 pub use check::{Refusal, check, unauthored};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
@@ -45,6 +48,7 @@ pub use families::{
     PromptFields,
     Pushes,
     Reads,
+    Removals,
     Steps,
     SurfaceValues,
 };
@@ -54,13 +58,17 @@ pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
 pub use matching::{Call, line_matches};
+pub use offered::Offered;
+pub use protected::{FileId, Guard, Guarded, Holds, Protection, Reached, protection};
 pub use recorded::{RecordUnread, RecordedRows};
 pub use refused::fault_in;
+pub use removals::read_written;
 pub use rows::{
     ClassList,
     ClassRow,
     DenialRow,
     Reach,
+    RemovalRow,
     RepositoryRow,
     RoleRow,
     RoleTarget,
