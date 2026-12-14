@@ -96,24 +96,12 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                 });
             },
             "removal" => {
-                let paths = list(&row, "paths").unwrap_or_default();
-                if paths.is_empty() {
-                    refused.push(Refusal::new(format!(
-                        "the removal `{id}` in {file} has no `paths`, and a removal takes away at \
-                         least one"
-                    )));
-                    continue;
+                match removal_row(&row, id.clone(), file) {
+                    Ok(r) => {
+                        rows.removals.insert(id, r);
+                    },
+                    Err(r) => refused.push(r),
                 }
-                rows.removals.insert(id.clone(), RemovalRow {
-                    id,
-                    paths,
-                    limit: row
-                        .field("limit")
-                        .and_then(Value::<Unresolved>::as_integer)
-                        .unwrap_or(0),
-                    description: text(&row, "description").unwrap_or_default(),
-                    file,
-                });
             },
             "start_step" => {
                 let run = list(&row, "run").unwrap_or_default();
@@ -181,21 +169,12 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                 });
             },
             "tool" => {
-                let Some(reach) = text(&row, "reach").as_deref().and_then(Reach::read) else {
-                    refused.push(Refusal::new(format!(
-                        "the tool `{id}` in {file} has a `reach` that is neither `host` nor \
-                         `workspace`"
-                    )));
-                    continue;
-                };
-                rows.tools.insert(id.clone(), ToolRow {
-                    id,
-                    verb: list(&row, "verb").unwrap_or_default(),
-                    reach,
-                    stands_for: list(&row, "stands_for").unwrap_or_default(),
-                    description: text(&row, "description").unwrap_or_default(),
-                    file,
-                });
+                match tool_row(&row, id.clone(), file) {
+                    Ok(t) => {
+                        rows.tools.insert(id, t);
+                    },
+                    Err(r) => refused.push(r),
+                }
             },
             "denial" => {
                 let line = row.place().line();
@@ -425,6 +404,53 @@ fn default_directory(remote: &str) -> String {
         .next()
         .unwrap_or_default()
         .to_string()
+}
+
+/// The `tool` row `id` of `file` from its fields, as a row of the registry is read and as one in its
+/// row form is read back; refused where its `reach` is neither `host` nor `workspace`.
+pub(crate) fn tool_row<R: Fields + ?Sized>(
+    row: &R,
+    id: String,
+    file: String,
+) -> Result<ToolRow, Refusal> {
+    let Some(reach) = text(row, "reach").as_deref().and_then(Reach::read) else {
+        return Err(Refusal::new(format!(
+            "the tool `{id}` in {file} has a `reach` that is neither `host` nor `workspace`"
+        )));
+    };
+    Ok(ToolRow {
+        id,
+        verb: list(row, "verb").unwrap_or_default(),
+        reach,
+        stands_for: list(row, "stands_for").unwrap_or_default(),
+        description: text(row, "description").unwrap_or_default(),
+        file,
+    })
+}
+
+/// The `removal` row `id` of `file` from its fields, as a row of the registry is read and as one in
+/// its row form is read back; refused where it names no path.
+pub(crate) fn removal_row<R: Fields + ?Sized>(
+    row: &R,
+    id: String,
+    file: String,
+) -> Result<RemovalRow, Refusal> {
+    let paths = list(row, "paths").unwrap_or_default();
+    if paths.is_empty() {
+        return Err(Refusal::new(format!(
+            "the removal `{id}` in {file} has no `paths`, and a removal takes away at least one"
+        )));
+    }
+    Ok(RemovalRow {
+        id,
+        paths,
+        limit: row
+            .field("limit")
+            .and_then(Value::<Unresolved>::as_integer)
+            .unwrap_or(0),
+        description: text(row, "description").unwrap_or_default(),
+        file,
+    })
 }
 
 /// The `denial` row `id` of `file` at `line` from its fields, as a row of the registry is read and

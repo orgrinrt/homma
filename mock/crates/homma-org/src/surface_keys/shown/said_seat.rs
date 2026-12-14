@@ -106,6 +106,9 @@ impl Said {
     /// Where a seat given nothing is asked what it is given.
     pub const NO_SEAT_IS_BOUND_SO_NOTHING_IS_GIVEN: Self =
         Self("no seat is bound, so nothing is given");
+    /// Where a seat offered nothing is asked what it is offered.
+    pub const NO_SEAT_IS_BOUND_SO_NOTHING_IS_OFFERED: Self =
+        Self("no seat is bound, so nothing is offered: a start binds one with `homma seat bind`");
     /// `may-dispatch` for a session no start bound.
     pub const NO_SEAT_IS_BOUND_SO_NO_CLASS_MAY_BE_DISPATCHED: Self = Self(
         "no seat is bound, so no class may be dispatched: a start binds one with `homma seat bind`",

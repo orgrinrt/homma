@@ -27,6 +27,7 @@ mod compose;
 mod denied;
 mod given;
 mod lines;
+mod offered;
 mod record;
 mod source;
 
@@ -39,6 +40,7 @@ pub use compose::check;
 pub(crate) use compose::{Composing, composed, composing, of_role, role_ids};
 pub use denied::denied;
 pub use given::given;
+pub use offered::offered;
 pub(crate) use record::{Recorded, RecordedRepository, RecordedStep};
 pub(crate) use source::{content, layer_files, source, with_host};
 

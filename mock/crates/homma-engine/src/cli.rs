@@ -944,6 +944,23 @@ pub enum SeatOp {
     /// seat is bound, print nothing and exit 0. A line in parentheses is matched against no call.
     Denied {},
 
+    /// Print the verbs a seat is offered: a line a verb, the row's id, its verb and its reach, from
+    /// the tool rows the seat's classes give that no deny line of the seat matches. With no id the
+    /// bound seat, answered from the binding record; with a seat's or a role's id, that seat
+    /// composed from the checked-out head with nothing written. `--denied` prints the verbs its
+    /// classes give that a deny line takes off, each with the id of the denial whose line matched.
+    /// With no seat bound it says so on standard error and prints the listing of nothing.
+    Offered {
+        /// How the verbs are printed: a line each, or one JSON array.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+        /// The verbs taken off, with the denial of each, in place of the verbs offered.
+        #[arg(long)]
+        denied: bool,
+        /// A seat's or a role's id; none means the bound seat.
+        id:     Option<String>,
+    },
+
     /// Print what a seat is given, through the printer: the bound seat from the binding record, or
     /// the seat or role named, composed from the checked-out head with nothing written. `--format
     /// json` prints the same lines as one array. With `--against`, compare instead: print each

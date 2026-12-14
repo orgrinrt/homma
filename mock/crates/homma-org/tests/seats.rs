@@ -25,6 +25,8 @@ mod head;
 mod layer_kinds;
 #[path = "seats/matching.rs"]
 mod matching;
+#[path = "seats/offered.rs"]
+mod offered;
 #[path = "seats/overlay.rs"]
 mod overlay;
 #[path = "seats/recorded_denials.rs"]

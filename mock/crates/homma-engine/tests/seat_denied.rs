@@ -259,6 +259,7 @@ fn runs(family: &str, verb: &str) -> Vec<Vec<&'static str>> {
         ("seat", "check") => vec![vec![], vec!["closed"]],
         ("seat", "may-dispatch") => vec![vec!["reviewer"]],
         ("seat", "given") => vec![vec![], vec!["closed"], vec!["--against", "against.json"]],
+        ("seat", "offered") => vec![vec![], vec!["--denied"], vec!["closed"]],
         ("surface", "guarded" | "by-hand" | "write" | "check") => vec![vec![]],
         ("surface", "show") => vec![vec![], vec!["no_fetch"]],
         ("surface", "put") => vec![vec!["handed"]],

@@ -34,7 +34,7 @@ pub fn tool_lines(shell: &str, t: &ToolRow) -> Vec<String> {
 /// matches the bare command, and each option beside them is three lines, the
 /// option right after the words, later with more after it, and last. Nothing
 /// where the form is a shell rule and `shell` is unset.
-fn denial_lines(shell: Option<&str>, d: &DenialRow) -> Vec<String> {
+pub(crate) fn denial_lines(shell: Option<&str>, d: &DenialRow) -> Vec<String> {
     if let Some(tool) = &d.tool {
         return vec![tool.clone()];
     }

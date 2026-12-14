@@ -94,6 +94,12 @@ pub(crate) struct Recorded {
     /// The denial rows, read as the key rows are and with no default.
     #[serde(rename = "denials")]
     _denials:            serde::de::IgnoredAny,
+    /// The tool rows of the seat's classes, read as the denial rows are and with no default.
+    #[serde(rename = "tools")]
+    _tools:              serde::de::IgnoredAny,
+    /// The removal rows of the seat's classes, read as the denial rows are and with no default.
+    #[serde(rename = "removals")]
+    _removals:           serde::de::IgnoredAny,
 }
 
 /// The composed seat as the record holds it.
@@ -114,6 +120,9 @@ pub(crate) struct RecordedSeat {
     /// The calls the seat is given, the lines of its tool rows allowed and the lines of its denials
     /// denied. Read with no default, as the hook rows are.
     calls: RecordedCalls,
+    /// The removals the seat's classes give, each with the classes that gave it, and the removals
+    /// they keep on the denying side. Read with no default, as the hook rows are.
+    pub(super) removals: RecordedItems,
     /// The steps of the plan, in the plan's order. Read with no default, as the hook rows are.
     pub(crate) plan: Vec<RecordedStep>,
     /// The repositories the seat reads, a pushed one among them.
@@ -333,7 +342,7 @@ struct RecordedGiven {
 #[serde(deny_unknown_fields)]
 pub(super) struct RecordedItems {
     pub(super) allowed: BTreeMap<String, Vec<String>>,
-    denied:             BTreeMap<String, Vec<String>>,
+    pub(super) denied:  BTreeMap<String, Vec<String>>,
 }
 
 impl RecordedSeat {
@@ -362,6 +371,8 @@ impl RecordedSeat {
             && given(&self.agent, &other.agent)
             && self.dispatches.allowed == other.dispatches.allowed
             && self.dispatches.denied == other.dispatches.denied
+            && self.removals.allowed == other.removals.allowed
+            && self.removals.denied == other.removals.denied
             && self.values == other.values
             && self.lists == other.lists
             && self.plan == other.plan

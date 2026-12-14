@@ -45,9 +45,8 @@ pub struct ComposedSeat {
     // Written where empty too, as the start's fields are: a record with no calls is one an earlier
     // build wrote.
     calls:           Items<String>,
-    // The removals its classes give, the kept ones on the denying side. The record does not hold
-    // them yet: the record's form changes once, with the rows of the removals.
-    #[serde(skip)]
+    // The removals its classes give, the kept ones on the denying side; written where empty too, as
+    // the calls are: a record with none is one an earlier build wrote.
     removals:        Items<String>,
     // The fields a start reads back are always written, empty or not: a record that holds none of
     // them is one an earlier build wrote, and the read refuses it.
