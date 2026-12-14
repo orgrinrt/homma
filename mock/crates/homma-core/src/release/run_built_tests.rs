@@ -33,6 +33,8 @@ struct Calls {
     prints:   String,
     /// What the built file is set to print on its standard error.
     errs:     String,
+    /// The host the toolchain says it builds for.
+    host:     String,
     /// The files of the checkout and its root manifest, as the build saw them.
     snapshot: RefCell<Option<(Vec<String>, String)>>,
 }
@@ -45,6 +47,7 @@ impl Calls {
             exit:     0,
             prints:   "eng v0.1.1\n".into(),
             errs:     String::new(),
+            host:     "x86_64-test".into(),
             snapshot: RefCell::new(None),
         }
     }
@@ -105,7 +108,7 @@ impl Builder for Calls {
         };
         self.log.borrow_mut().push(call.clone());
         Ok(match program {
-            "rustc" => out(&call, 0, "rustc 1.0.0\nhost: x86_64-test\n", ""),
+            "rustc" => out(&call, 0, &format!("rustc 1.0.0\nhost: {}\n", self.host), ""),
             "cargo" if self.fails => out(&call, 101, "", "error: the build is broken\n"),
             "cargo" => {
                 let target = call
@@ -158,13 +161,15 @@ fn declaring(manifest: &str) -> Fixture {
 }
 
 struct Run {
-    f:      Fixture,
-    calls:  Calls,
-    runner: Fake,
-    forge:  Recorder,
-    cache:  tempfile::TempDir,
+    f:        Fixture,
+    calls:    Calls,
+    runner:   Fake,
+    forge:    Recorder,
+    cache:    tempfile::TempDir,
     /// Whether the run attaches, as the workspace declaring it and no flag against it make it.
-    attach: bool,
+    attach:   bool,
+    /// The `base_url` of the forge profile the repository is on.
+    base_url: &'static str,
 }
 
 impl Run {
@@ -180,6 +185,7 @@ impl Run {
             forge: Recorder::default(),
             cache: tempfile::tempdir().unwrap(),
             attach: false,
+            base_url: "https://forge.test",
         }
     }
 
@@ -191,6 +197,7 @@ impl Run {
         s.builder = &self.calls;
         s.cache = self.cache.path();
         s.attach = self.attach;
+        s.profile = profile(self.base_url);
         release(
             &s,
             self.f.root(),
@@ -488,3 +495,7 @@ mod attach;
 
 #[path = "run_built_refusal_tests.rs"]
 mod refusal;
+
+#[cfg(unix)]
+#[path = "run_built_rows_tests.rs"]
+mod rows;

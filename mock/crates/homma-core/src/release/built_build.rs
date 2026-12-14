@@ -15,7 +15,7 @@ use super::built::Built;
 use super::landing::Landed;
 use super::plan::Plan;
 use super::run::{ReleaseError, Setup};
-use super::{git, sh};
+use super::{built_rows, git, sh};
 
 /// The variables a build does not inherit: the flags and the target and the
 /// target directory the caller chose, and the ones that choose a toolchain, so
@@ -318,6 +318,9 @@ fn one(
     let mut cleared: Vec<String> = CLEARED.iter().map(|k| k.to_string()).collect();
     cleared.extend(b.revision_var.clone());
     let target = host(builder, &dir, &cleared, &b.bin)?;
+    // a file whose row could not be written is refused before it is built, and before anything
+    // is merged
+    built_rows::refuse_unwritable(&b.bin, &b.pin_key, &target)?;
     let target_dir = checkout.join("target");
     let flags = [
         format!("--remap-path-prefix={}={CHECKOUT_AS}", checkout.display()),

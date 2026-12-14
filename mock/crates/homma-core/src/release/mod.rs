@@ -12,6 +12,7 @@ pub mod badges;
 pub mod built;
 pub mod built_attach;
 pub mod built_build;
+pub mod built_rows;
 pub mod changelog;
 pub mod check;
 pub mod day;

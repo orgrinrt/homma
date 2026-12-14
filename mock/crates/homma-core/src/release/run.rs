@@ -10,6 +10,7 @@ use std::path::Path;
 use homma_api::{Finding, GateRun, Markers, Verdict};
 
 use super::built_build::{self, Builder, BuiltFile, BuiltRun};
+use super::built_rows::{self, Row};
 use super::check::{self, Published};
 use super::gate::Runner;
 use super::landing::{self, Landed, Pending};
@@ -19,6 +20,7 @@ use super::registry::Registry;
 use super::workspace::{self, Layout};
 use super::writes::ReleaseForge;
 use super::{badges, built_attach, changelog, git, version, version_lines};
+use crate::config::ForgeConfig;
 
 /// Everything a release needs to know that is not in the tree.
 pub struct Setup<'a> {
@@ -48,6 +50,11 @@ pub struct Setup<'a> {
     /// Whether step 7 attaches the built files: the workspace declares it and
     /// the run was not told not to.
     pub attach:    bool,
+    /// The forge profile the repository is on, whose web address a built file's address on a
+    /// forge release is composed from.
+    pub profile:   &'a ForgeConfig,
+    /// The owner of the repository on that forge.
+    pub owner:     &'a str,
 }
 
 pub use super::run_error::ReleaseError;
@@ -65,6 +72,9 @@ pub struct Released {
     pub built:      Vec<BuiltFile>,
     /// Whether the files were attached to the forge release.
     pub attached:   bool,
+    /// The rows of the built files, in declaration order, as the repo's tag holds them in its
+    /// message after its name, and as the run prints them last.
+    pub rows:       Vec<Row>,
 }
 
 /// Step 1: the check, refusing on anything blocking.
@@ -220,7 +230,8 @@ fn write_bump(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, Rel
 /// A release merge the forge already holds, `landed`, is taken and tagged
 /// where its tree is the one the gate measured, and refused where it is not.
 /// A merge whose tree is not `built`, the tree the declared files were built
-/// from, is refused the same way, nothing tagged.
+/// from, is refused the same way, nothing tagged. The repo's tag is made with the rows of the
+/// built files in its message after its name, and every other tag with its name alone.
 pub fn step_merge_and_tag(
     setup: &Setup<'_>,
     root: &Path,
@@ -272,15 +283,21 @@ pub fn step_merge_and_tag(
             },
         }
     };
-    // every line the release moves is tagged on the one commit, the repo's first
-    let tagged = built_build::refuse_other_tree(root, &sha, tree).and_then(|_| {
-        plan.tags().iter().try_for_each(|tag| {
-            setup
-                .forge
-                .tag(root, tag, &sha, tag)
-                .and_then(|_| step_hold_tag(setup, root, tag, &sha))
-        })
-    });
+    // every line the release moves is tagged on the one commit, the repo's first, whose tag's
+    // message holds the rows of the built files after its name; the files are named for that tag
+    let files = built.map_or(&[][..], |b| b.files.as_slice());
+    let tagged = built_build::refuse_other_tree(root, &sha, tree)
+        .and_then(|_| built_rows::rows(setup, plan, files, &sha))
+        .and_then(|rows| {
+            plan.tags().iter().try_for_each(|tag| {
+                let message =
+                    if *tag == plan.tag { built_rows::message(tag, &rows) } else { tag.clone() };
+                setup
+                    .forge
+                    .tag(root, tag, &sha, &message)
+                    .and_then(|_| step_hold_tag(setup, root, tag, &sha))
+            })
+        });
     if setup.trunk != setup.release {
         let back = git::switch(root, setup.trunk);
         tagged?;
@@ -452,6 +469,9 @@ pub fn release(
     let tag_sha = step_merge_and_tag(setup, root, &plan, landed, built.as_ref())?;
     step_forge_release(setup, root, &plan)?;
     let files = built.map(|b| b.files).unwrap_or_default();
+    // the rows the tag's message holds, made again from the same files and commit, which they
+    // are a function of
+    let rows = built_rows::rows(setup, &plan, &files, &tag_sha)?;
     // the files go on the release before anything is published, so a publish
     // that fails leaves them there
     let attached = built_attach::step_attach(setup, root, &plan, &files)?;
@@ -464,6 +484,7 @@ pub fn release(
         badges_sha,
         built: files,
         attached,
+        rows,
     }))
 }
 

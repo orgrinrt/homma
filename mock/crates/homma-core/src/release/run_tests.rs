@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use homma_api::{Level, Step, StepOutcome, Version};
 
 use super::*;
+use crate::config::ForgeKind;
 use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, RepoMetadata};
 use crate::release::git::GitError;
 use crate::release::sh;
@@ -241,7 +242,28 @@ fn setup<'a>(
         // a repository declaring nothing builds nothing, so nothing is kept here
         cache: Path::new("/nonexistent-cache"),
         attach: false,
+        profile: profile("https://forge.test"),
+        owner: "o",
     }
+}
+
+/// A forge profile whose web address is `base_url`, kept for the rest of the run of the tests so
+/// a `Setup` can borrow it.
+fn profile(base_url: &str) -> &'static ForgeConfig {
+    static HELD: std::sync::Mutex<Vec<&'static ForgeConfig>> = std::sync::Mutex::new(Vec::new());
+    let mut held = HELD.lock().unwrap();
+    if let Some(known) = held.iter().find(|p| p.base_url == base_url) {
+        return known;
+    }
+    let made: &'static ForgeConfig = Box::leak(Box::new(ForgeConfig {
+        kind:      ForgeKind::Github,
+        base_url:  base_url.to_string(),
+        api_url:   format!("{base_url}/api"),
+        token_env: None,
+        token_cmd: None,
+    }));
+    held.push(made);
+    made
 }
 
 #[test]

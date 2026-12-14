@@ -19,7 +19,7 @@ use homma_core::release::registry::Registry;
 use homma_core::release::run::Setup;
 use homma_core::release::writes::{ByClient, ByRoute, ReleaseForge};
 use homma_core::release::{badges, built, check, plan, publish, run};
-use homma_core::{Config, Forge, ForgeKind, RepoConfig};
+use homma_core::{Config, Forge, ForgeConfig, ForgeKind, RepoConfig};
 use homma_store::Store;
 use serde::Serialize;
 
@@ -99,7 +99,10 @@ fn branches_line(cfg: &Config, root: &Path) -> String {
     }
 }
 
-fn forge_for(cfg: &Config, repo: &RepoConfig) -> Result<(Box<dyn Forge>, String, ForgeKind)> {
+fn forge_for<'c>(
+    cfg: &'c Config,
+    repo: &RepoConfig,
+) -> Result<(Box<dyn Forge>, String, &'c ForgeConfig)> {
     let name = repo
         .forge
         .as_deref()
@@ -110,7 +113,7 @@ fn forge_for(cfg: &Config, repo: &RepoConfig) -> Result<(Box<dyn Forge>, String,
         .ok_or_else(|| anyhow!("the repository's origin names no owner"))?;
     let profile = crate::cmd::forge::resolve_forge(cfg, name)?;
     let forge = crate::cmd::forge::client_from_config(profile);
-    Ok((forge, owner, profile.kind))
+    Ok((forge, owner, profile))
 }
 
 /// The route a repo's release writes go through, where they go through one:
@@ -407,7 +410,8 @@ fn run_cmd(
             break;
         }
         let (trunk, release_line) = branches_checked(cfg, root)?;
-        let (client, owner, kind) = forge_for(cfg, r)?;
+        let (client, owner, profile) = forge_for(cfg, r)?;
+        let kind = profile.kind;
         let published = published_for(cfg, root)?;
         let date = clock::today();
         // where a built file is kept; a repository declaring none needs none
@@ -441,6 +445,8 @@ fn run_cmd(
             builder: &RealBuild,
             cache: &cache,
             attach: attach::attaches(declared, no_attach),
+            profile,
+            owner: &owner,
         };
         match run::release(
             &setup,
