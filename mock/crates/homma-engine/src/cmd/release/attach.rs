@@ -4,6 +4,7 @@ use anyhow::{Context, Result};
 use homma_api::ReleaseConfig;
 use homma_core::release::built_build::BuiltFile;
 use homma_core::release::built_rows::{self, Row};
+use homma_core::release::resume::Finished;
 use homma_core::release::run::Released;
 
 /// Whether the workspace declares that a release attaches, `[release] attach = true`: off
@@ -33,6 +34,47 @@ pub(super) fn lines(done: &Released, declared: bool, no_attach: bool) -> Vec<Str
         no_attach,
         &done.rows,
     )
+}
+
+/// What a run that finished a release its tag began says of it: the forge release, each file it
+/// attached, found on the release already or left off with why, each package it published and the
+/// badges, and last the rows the tag holds, those with no `url` among them.
+pub(super) fn finished_lines(done: &Finished) -> Vec<String> {
+    let tag = &done.tag;
+    let mut out = vec![format!(
+        "finished `{tag}` at {}: {} of {}",
+        &done.tag_sha[.. 7],
+        done.plan.name(),
+        done.plan.tags().join(", ")
+    )];
+    out.push(if done.made_release {
+        format!("made the forge release of `{tag}`")
+    } else {
+        format!("the forge release of `{tag}` was there")
+    });
+    out.extend(
+        done.attached
+            .iter()
+            .map(|n| format!("attached `{n}` to the release of `{tag}`")),
+    );
+    out.extend(
+        done.held
+            .iter()
+            .map(|n| format!("the release of `{tag}` held `{n}` already")),
+    );
+    out.extend(
+        done.left_off
+            .iter()
+            .map(|l| format!("left off `{}`: {}", l.name, l.why)),
+    );
+    out.extend(
+        done.published
+            .iter()
+            .map(|(r, n, v)| format!("published {n} {v} to {r}")),
+    );
+    out.push(format!("wrote the badges at {}", &done.badges_sha[.. 7]));
+    out.extend(built_rows::text(&done.rows).lines().map(str::to_string));
+    out
 }
 
 /// The lines for the built files `built`, kept where the run did not `attach` them to the release

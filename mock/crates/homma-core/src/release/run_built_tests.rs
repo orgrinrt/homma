@@ -37,11 +37,14 @@ struct Calls {
     host:     String,
     /// The files of the checkout and its root manifest, as the build saw them.
     snapshot: RefCell<Option<(Vec<String>, String)>>,
+    /// The bytes the build leaves as its file.
+    bytes:    RefCell<Vec<u8>>,
 }
 
 impl Calls {
     fn new() -> Self {
         Calls {
+            bytes:    RefCell::new(BYTES.to_vec()),
             log:      RefCell::new(Vec::new()),
             fails:    false,
             exit:     0,
@@ -119,7 +122,7 @@ impl Builder for Calls {
                 let release = PathBuf::from(&target.1).join("release");
                 std::fs::create_dir_all(&release).unwrap();
                 let at = call.args.iter().position(|a| a == "--bin").unwrap();
-                std::fs::write(release.join(&call.args[at + 1]), BYTES).unwrap();
+                std::fs::write(release.join(&call.args[at + 1]), &*self.bytes.borrow()).unwrap();
                 let checkout = PathBuf::from(&target.1).parent().unwrap().to_path_buf();
                 let mut files = Vec::new();
                 files_under(&checkout, "", &mut files);
@@ -503,3 +506,7 @@ mod rows;
 #[cfg(unix)]
 #[path = "run_engine_pin_tests.rs"]
 mod engine_pin;
+
+#[cfg(unix)]
+#[path = "run_finish_tests.rs"]
+mod finish;

@@ -120,3 +120,67 @@ fn a_run_prints_the_rows_last_as_the_tag_holds_them() {
         "printed as the tag holds them"
     );
 }
+
+#[test]
+fn a_run_that_finished_a_release_says_each_step_and_the_rows_last() {
+    // fails where a step's line is left out or says another tag, name or reason, or where the
+    // rows come before the badges, or are printed in another form than the tag holds them
+    use homma_api::{RepoKind, Version};
+    use homma_core::release::plan::Plan;
+    use homma_core::release::registry::Registry;
+    use homma_core::release::resume::LeftOff;
+    use homma_core::release::workspace::Layout;
+
+    let v = Version::new(1, 0, 0);
+    let rows = vec![Row::new("tool_built", "x86_64-unknown-linux-gnu", REV, None, SHA).unwrap()];
+    let done = Finished {
+        plan:         Plan {
+            repo_kind:     RepoKind::Crate,
+            layout:        Layout::Single,
+            last_tag:      None,
+            current:       v.clone(),
+            next:          v.clone(),
+            tag:           "v1.0.0".into(),
+            repo_moves:    true,
+            commits:       Vec::new(),
+            changelog:     String::new(),
+            riders:        Vec::new(),
+            lines:         Vec::new(),
+            version_lines: Vec::new(),
+            version_files: Vec::new(),
+            publishes:     Vec::new(),
+            built:         Vec::new(),
+        },
+        tag:          "v1.0.0".into(),
+        tag_sha:      REV.into(),
+        made_release: true,
+        attached:     vec!["tool-v1.0.0-a".into()],
+        held:         vec!["tool-v1.0.0-b".into()],
+        left_off:     vec![LeftOff {
+            name: "tool-v1.0.0-c".into(),
+            why:  "the digest differs".into(),
+        }],
+        published:    vec![(Registry::CratesIo, "tool".into(), v)],
+        badges_sha:   SHA.into(),
+        rows:         rows.clone(),
+    };
+    let got = finished_lines(&done);
+    assert_eq!(got[.. 7], [
+        "finished `v1.0.0` at 0123456: 1.0.0 of v1.0.0",
+        "made the forge release of `v1.0.0`",
+        "attached `tool-v1.0.0-a` to the release of `v1.0.0`",
+        "the release of `v1.0.0` held `tool-v1.0.0-b` already",
+        "left off `tool-v1.0.0-c`: the digest differs",
+        "published tool 1.0.0 to crates-io",
+        "wrote the badges at 89abcde",
+    ]);
+    assert_eq!(got[7 ..].join("\n") + "\n", built_rows::text(&rows));
+    let there = Finished {
+        made_release: false,
+        ..done
+    };
+    assert_eq!(
+        finished_lines(&there)[1],
+        "the forge release of `v1.0.0` was there"
+    );
+}

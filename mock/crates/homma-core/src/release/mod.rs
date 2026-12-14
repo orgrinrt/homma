@@ -31,6 +31,7 @@ pub mod plan;
 mod plan_error;
 pub mod publish;
 pub mod registry;
+pub mod resume;
 pub mod riders;
 pub mod run;
 mod run_error;

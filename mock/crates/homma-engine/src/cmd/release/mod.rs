@@ -18,7 +18,7 @@ use homma_core::release::plan::Aim;
 use homma_core::release::registry::Registry;
 use homma_core::release::run::Setup;
 use homma_core::release::writes::{ByClient, ByRoute, ReleaseForge};
-use homma_core::release::{badges, built, check, plan, publish, run};
+use homma_core::release::{badges, built, check, plan, publish, resume, run};
 use homma_core::{Config, Forge, ForgeConfig, ForgeKind, RepoConfig};
 use homma_store::Store;
 use serde::Serialize;
@@ -448,6 +448,36 @@ fn run_cmd(
             profile,
             owner: &owner,
         };
+        // the one version a run may name that is not above the last tag is that tag's own, and
+        // that run finishes the release the tag began
+        if let Aim::Repo(Target::Version(version)) = &aim {
+            match resume::tag_of(root, "origin", version) {
+                Ok(None) => {},
+                Ok(Some(_)) => {
+                    let gates = run::ByLookup(|sha: &str| {
+                        record::newest_for(&store, name, sha)
+                            .map_err(|e| run::ReleaseError::from(std::io::Error::other(e)))
+                    });
+                    match resume::finish(&setup, root, version, gates, dry_run) {
+                        Ok(Ok(done)) => lines.extend(attach::finished_lines(&done)),
+                        Ok(Err(p)) => {
+                            lines.push(format!("{name}: {}\n{p}", branches_line(cfg, root)))
+                        },
+                        Err(e) => {
+                            ok = false;
+                            lines.push(format!("{name}: {e}"));
+                            break;
+                        },
+                    }
+                    continue;
+                },
+                Err(e) => {
+                    ok = false;
+                    lines.push(format!("{name}: {e}"));
+                    break;
+                },
+            }
+        }
         match run::release(
             &setup,
             root,

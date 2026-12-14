@@ -80,18 +80,56 @@ fn walk(text: &str, key: &str) -> Result<Result<Walked, String>, String> {
 /// whole ones, and the targets of the ones with no `url`. A row malformed in any other way is
 /// refused by the line of the kind that refuses it.
 pub(super) fn of_text(rows: &str, key: &str) -> Result<Held, String> {
+    let (mut whole, no_url) = read(rows, key)?;
+    whole.retain(|r| !no_url.contains(&r.target));
+    Ok(Held {
+        rows: whole,
+        no_url,
+    })
+}
+
+/// One row of a tag as a run that finishes its release reads it: every field, the address where
+/// the row has one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AnyRow {
+    /// The target the row is keyed by.
+    pub target: String,
+    /// The commit the file was built from.
+    pub rev:    String,
+    /// Where the file is, where the row says.
+    pub url:    Option<String>,
+    /// The digest of the file's bytes.
+    pub sha256: String,
+}
+
+/// Every row of `rows`, the text of a tag's message after its name, under the table `key`, in the
+/// order of the message, a row with no `url` among them with its other fields read as the kinds
+/// read them. A row malformed in any other way is refused by the line of the kind that refuses it.
+pub(crate) fn every_row(rows: &str, key: &str) -> Result<Vec<AnyRow>, String> {
+    let (all, no_url) = read(rows, key)?;
+    Ok(all
+        .into_iter()
+        .map(|r| {
+            let url = (!no_url.contains(&r.target)).then_some(r.url);
+            AnyRow {
+                target: r.target,
+                rev: r.rev,
+                url,
+                sha256: r.sha256,
+            }
+        })
+        .collect())
+}
+
+/// Every row of the table `key`, a row with no `url` read on an address the store's own writer gave
+/// it, and the targets of those.
+fn read(rows: &str, key: &str) -> Result<(Vec<TagRow>, Vec<String>), String> {
     let mut text = rows.to_owned();
     let mut no_url: Vec<String> = Vec::new();
     loop {
         let walked = walk(&text, key).map_err(|why| format!("{key}: {why}"))??;
         match walked {
-            Walked::Whole(mut whole) => {
-                whole.retain(|r| !no_url.contains(&r.target));
-                return Ok(Held {
-                    rows: whole,
-                    no_url,
-                });
-            },
+            Walked::Whole(whole) => return Ok((whole, no_url)),
             Walked::NoUrl(target) => {
                 // the store's own writer gives the row an address, so the walk goes on past it
                 text = set(&text, &field_key(key, &target, "url"), STAND_IN)?;

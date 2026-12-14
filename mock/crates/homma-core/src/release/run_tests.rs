@@ -47,6 +47,8 @@ struct Recorder {
     /// Each file attached: the tag, its name and its bytes.
     attached:     RefCell<Vec<(String, String, Vec<u8>)>>,
     attach_fails: std::cell::Cell<bool>,
+    /// The files the release on the tag holds as the forge answers, none where it holds no release.
+    holds:        RefCell<Option<Vec<String>>>,
 }
 
 impl Forge for Recorder {
@@ -110,6 +112,10 @@ impl Forge for Recorder {
             .borrow_mut()
             .push((tag.into(), file.into(), bytes.to_vec()));
         Ok(())
+    }
+
+    fn release_files(&self, _: &str, _: &str, _: &str) -> Result<Option<Vec<String>>, ForgeError> {
+        Ok(self.holds.borrow().clone())
     }
 }
 

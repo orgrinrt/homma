@@ -245,23 +245,29 @@ pub fn step_build(
         return Ok(None);
     }
     let tree = merged_tree(setup, root, landed)?;
-    let held = setup.cache.join("release").join(setup.repo);
-    let work = held.join(format!("{}.build", plan.tag));
-    let kept = held.join(&plan.tag);
-    let built = build_in(
-        setup.builder,
-        root,
-        &plan.tag,
-        &plan.built,
-        &tree,
-        &work,
-        &kept,
-    );
-    let _ = std::fs::remove_dir_all(&work);
+    let files = build_tree(setup, root, &plan.tag, &plan.built, &tree)?;
     Ok(Some(BuiltRun {
         tree,
-        files: built?,
+        files,
     }))
+}
+
+/// `declared` built from `tree` for the release of `tag`, each in a checkout that is gone again
+/// when the call ends, and kept under the cache where the release's own files are kept. A run that
+/// finishes a release builds the tag's tree again by this.
+pub(super) fn build_tree(
+    setup: &Setup<'_>,
+    root: &Path,
+    tag: &str,
+    declared: &[Built],
+    tree: &str,
+) -> Result<Vec<BuiltFile>, ReleaseError> {
+    let held = setup.cache.join("release").join(setup.repo);
+    let work = held.join(format!("{tag}.build"));
+    let kept = held.join(tag);
+    let built = build_in(setup.builder, root, tag, declared, tree, &work, &kept);
+    let _ = std::fs::remove_dir_all(&work);
+    Ok(built?)
 }
 
 /// `declared` built from `tree` of the repository at `root`, in a checkout

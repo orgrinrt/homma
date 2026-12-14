@@ -29,6 +29,7 @@ use std::path::Path;
 use manifest::{Kind, Pin};
 pub use refusal::{Note, Refusal};
 use renki_config::Version;
+pub(crate) use rows::every_row;
 
 use crate::config::pin::KEYS;
 

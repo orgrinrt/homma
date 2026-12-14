@@ -254,9 +254,18 @@ impl Plan {
 
 /// The newest release tag by version, with its version.
 pub fn last_tag(root: &Path) -> Result<Option<(String, Version)>, GitError> {
+    last_tag_below(root, None)
+}
+
+/// The newest release tag by version below `ceiling`, or the newest of all with none.
+fn last_tag_below(
+    root: &Path,
+    ceiling: Option<&Version>,
+) -> Result<Option<(String, Version)>, GitError> {
     let mut versioned: Vec<(String, Version)> = git::tags(root)?
         .into_iter()
         .filter_map(|t| check::tag_version(&t).map(|v| (t, v)))
+        .filter(|(_, v)| ceiling.is_none_or(|c| v < c))
         .collect();
     versioned.sort_by(|a, b| a.1.cmp(&b.1));
     Ok(versioned.pop())
@@ -290,6 +299,40 @@ pub fn plan(
     aim: impl Into<Aim>,
     date: &str,
 ) -> Result<Plan, PlanError> {
+    plan_below(root, repo, markers, head, aim, date, None)
+}
+
+/// The plan of the release a tag already holds, read at the tag's commit `head`: the commits and
+/// the last tag are those below the version the tag names, so naming that version is one step
+/// above the tag before it, as it was when the tag was made.
+pub fn plan_of_tag(
+    root: &Path,
+    repo: &str,
+    markers: &Markers,
+    head: &str,
+    version: &Version,
+    date: &str,
+) -> Result<Plan, PlanError> {
+    plan_below(
+        root,
+        repo,
+        markers,
+        head,
+        Aim::Repo(version.clone().into()),
+        date,
+        Some(version),
+    )
+}
+
+fn plan_below(
+    root: &Path,
+    repo: &str,
+    markers: &Markers,
+    head: &str,
+    aim: impl Into<Aim>,
+    date: &str,
+    ceiling: Option<&Version>,
+) -> Result<Plan, PlanError> {
     let aim = aim.into();
     let repo_kind = kind::detect(root, markers).map_err(PlanError::NoManifest)?;
     let own = if repo_kind.has_crate() { lines::own(root)? } else { Vec::new() };
@@ -299,7 +342,7 @@ pub fn plan(
         return Err(PlanError::OwnPrimary(name));
     }
     let current = working_version(root, repo_kind, &layout)?;
-    let last = last_tag(root)?;
+    let last = last_tag_below(root, ceiling)?;
     // the repo's own line is what lies outside the own lines; with none, every
     // commit, read as it always was
     let from = last.as_ref().map(|(t, _)| t.as_str());

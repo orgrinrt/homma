@@ -80,6 +80,19 @@ pub enum ReleaseError {
         has:   String,
         built: String,
     },
+    /// A run finishing a release was given a version no tag names.
+    NoTag(String),
+    /// The tag a run was to finish is not on the release line.
+    NotOnTheLine {
+        tag:  String,
+        line: String,
+    },
+    /// The rows the tag's message holds could not be read, or name a file the tag's tree does not
+    /// declare.
+    TagRows {
+        tag: String,
+        why: String,
+    },
 }
 
 impl fmt::Display for ReleaseError {
@@ -186,6 +199,25 @@ impl fmt::Display for ReleaseError {
                     "the merge {merge} holds the tree {has}, and the built files were built from {built}, so nothing is tagged"
                 )
             },
+            ReleaseError::NoTag(version) => {
+                write!(
+                    f,
+                    "no tag names the version {version}, so there is no release to finish"
+                )
+            },
+            ReleaseError::NotOnTheLine {
+                tag,
+                line,
+            } => {
+                write!(
+                    f,
+                    "the tag {tag} is not on {line}, and only a release on the release line is finished"
+                )
+            },
+            ReleaseError::TagRows {
+                tag,
+                why,
+            } => write!(f, "the rows of the tag {tag}: {why}"),
         }
     }
 }

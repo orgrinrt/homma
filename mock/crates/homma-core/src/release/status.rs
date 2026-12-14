@@ -224,6 +224,15 @@ mod tests {
         ) -> Result<(), ForgeError> {
             unreachable!()
         }
+
+        fn release_files(
+            &self,
+            _: &str,
+            _: &str,
+            _: &str,
+        ) -> Result<Option<Vec<String>>, ForgeError> {
+            unreachable!()
+        }
     }
 
     #[test]
