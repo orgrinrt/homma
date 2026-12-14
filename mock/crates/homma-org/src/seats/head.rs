@@ -74,7 +74,8 @@ impl Change {
 /// not track, that carries a hook row of the user place, `[surface] lists`, a
 /// `[[registry.namespace]]` table declaring one of homma's kinds, `[start]
 /// removal_roots` or `floor_programs`, a key under `[org]` or `[offices]`, or an
-/// `unset` of a path under either, one line a table. A layer that is not TOML is
+/// `unset` of a path under either, of either key of `[start]` or of `[start]` whole, one line a
+/// table. A layer that is not TOML is
 /// the manifest reader's to refuse.
 pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
     let kinds = own_kinds();
@@ -127,7 +128,7 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
         }
         // The directories a removal may reach and the programs a removal never takes are what a
         // seat may lose, so a layer no commit carries sets neither.
-        for key in ["removal_roots", "floor_programs"] {
+        for key in START_GUARDED {
             if table.get("start").and_then(|s| s.get(key)).is_some() {
                 refused.push(refuse(&format!("`[start] {key}`")));
             }
@@ -155,6 +156,19 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
                 refused.push(refuse(&format!("an `unset` of a path under `[{guarded}]`")));
             }
         }
+        // What may not be set may not be unset: dropping the roots or the floor programs, or the
+        // table that holds them, takes the same protection away.
+        for key in START_GUARDED {
+            if unset.iter().any(|path| {
+                let mut levels = path.split('.');
+                levels.next() == Some("start") && levels.next() == Some(key)
+            }) {
+                refused.push(refuse(&format!("an `unset` of `[start] {key}`")));
+            }
+        }
+        if unset.contains(&"start") {
+            refused.push(refuse("an `unset` of `[start]` whole"));
+        }
     }
     refused
 }
@@ -162,6 +176,9 @@ pub fn overlay_check(content: &Content, untracked: &[String]) -> Vec<Refusal> {
 /// The tables of the configuration an identity is answered from: the catalogue's entries and the
 /// offices.
 const CATALOGUE: [&str; 2] = ["org", "offices"];
+
+/// The keys of `[start]` a layer no commit carries sets and unsets neither.
+const START_GUARDED: [&str; 2] = ["removal_roots", "floor_programs"];
 
 /// Whether `text`, the file at `path`, holds a row of one of homma's kinds, as
 /// the registry's carrier of table files reads it and its kinds fold a kind's
