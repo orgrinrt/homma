@@ -31,7 +31,7 @@ mod facts;
 mod walk;
 
 #[cfg(unix)]
-use walk::Walk;
+use walk::{System, Walk};
 
 /// The words a start runs a removal's child by, after the engine's own executable.
 fn argv(exe: &Path, id: &str) -> Vec<String> {
@@ -211,6 +211,7 @@ fn paths_taken(
     let walk = Walk {
         guarded: &guarded,
         mounts:  &mounts,
+        opens:   System,
     };
     paths
         .iter()

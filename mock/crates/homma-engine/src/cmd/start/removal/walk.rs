@@ -7,28 +7,57 @@
 //! level at a time by held directory handles, a link at any level never followed: a level that is a
 //! link fails the path, and the last level, where it is a link, is unlinked. Each entry is asked of
 //! the one function of what is protected before anything under it is opened for removal. A
-//! directory taken away whole is walked by the same handles: a link in it is unlinked, and an entry
-//! the function protects is left with every directory above it. A path that is absent is nothing to
-//! do.
+//! directory is asked of the function by the handle the walk opened, its device and inode read from
+//! that handle, so a directory put in its place since a name was read meets the protections as it is
+//! opened. A directory taken away whole is walked by the same handles: a link in it is unlinked, and
+//! an entry the function protects is left with every directory above it. A path that is absent is
+//! nothing to do.
 
 use std::ffi::{OsStr, OsString};
-use std::os::fd::{AsFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
 
 use homma_org::seats::{FileId, Guarded, Holds, Reached, protection};
-use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat, openat, statat, unlinkat};
+use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat, fstat, openat, statat, unlinkat};
 use rustix::io::Errno;
 
 use super::super::removed::PathOutcome;
 use super::facts::Mounts;
 
-/// What the walk reads beside the paths: the files it guards and the mount points the table names.
-pub(super) struct Walk<'a> {
+/// How the walk opens the directory named at a level, by the handle of the directory that holds it
+/// and following no link.
+pub(super) trait Opens {
+    /// The directory `name` in `dir`, opened following no link.
+    ///
+    /// # Errors
+    /// The system's error where it is no directory, is a link, is absent or does not open.
+    fn open(&self, dir: BorrowedFd<'_>, name: &OsStr) -> Result<OwnedFd, Errno>;
+}
+
+/// The system's own opening of a directory, by a held handle and following no link.
+pub(super) struct System;
+
+impl Opens for System {
+    fn open(&self, dir: BorrowedFd<'_>, name: &OsStr) -> Result<OwnedFd, Errno> {
+        openat(
+            dir,
+            name,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+    }
+}
+
+/// What the walk reads beside the paths: the files it guards, the mount points the table names,
+/// and how it opens a directory.
+pub(super) struct Walk<'a, O: Opens = System> {
     /// The files guarded by device and inode.
     pub(super) guarded: &'a Guarded,
     /// The mount points the mount table names, by path.
     pub(super) mounts:  &'a Mounts,
+    /// How a directory at a level is opened.
+    pub(super) opens:   O,
 }
 
 /// What became of a path: its outcome, with which protection refused it or which error failed it.
@@ -37,16 +66,6 @@ pub(super) type Became = (PathOutcome, Option<String>);
 /// The kind of the error `e`, as a word.
 fn kind(e: Errno) -> String {
     format!("{:?}", std::io::Error::from(e).kind())
-}
-
-/// A directory opened from `dir` by its `name`, following no link.
-fn open_dir(dir: impl AsFd, name: &OsStr) -> Result<OwnedFd, Errno> {
-    openat(
-        dir,
-        name,
-        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
 }
 
 /// The names the directory `fd` holds, `.` and `..` left out.
@@ -67,7 +86,36 @@ fn id(st: &Stat) -> FileId {
     FileId::new(st.st_dev, st.st_ino)
 }
 
-impl Walk<'_> {
+impl<O: Opens> Walk<'_, O> {
+    /// The directory `name` at a middle level of a path, in `dir`, opened by a held handle following
+    /// no link, with its device and inode read from that handle. Where it does not open, what became
+    /// of the path: a level that is a link fails it, and a level that is absent or no directory
+    /// leaves nothing to do.
+    fn opened(&self, dir: &OwnedFd, name: &OsStr) -> Result<(OwnedFd, Stat), Became> {
+        let fd = match self.opens.open(dir.as_fd(), name) {
+            Ok(fd) => fd,
+            Err(Errno::NOENT) => return Err((PathOutcome::Absent, None)),
+            Err(e @ (Errno::NOTDIR | Errno::LOOP)) => {
+                // Read only to say why it did not open; nothing is asked of it or opened by it.
+                return Err(match statat(dir, name, AtFlags::SYMLINK_NOFOLLOW) {
+                    Ok(st) if FileType::from_raw_mode(st.st_mode) == FileType::Symlink => {
+                        (PathOutcome::Failed, Some("a level is a link".to_string()))
+                    },
+                    Ok(st) if FileType::from_raw_mode(st.st_mode) == FileType::Directory => {
+                        (PathOutcome::Failed, Some(kind(e)))
+                    },
+                    Ok(_) | Err(Errno::NOENT) => (PathOutcome::Absent, None),
+                    Err(e) => (PathOutcome::Failed, Some(kind(e))),
+                });
+            },
+            Err(e) => return Err((PathOutcome::Failed, Some(kind(e)))),
+        };
+        match fstat(&fd) {
+            Ok(st) => Ok((fd, st)),
+            Err(e) => Err((PathOutcome::Failed, Some(kind(e)))),
+        }
+    }
+
     /// The words of the protection of the entry `name` at `path`, described by `st`, lying in a
     /// directory of device `parent`, and holding `holds`; none where a removal may take it.
     fn protected(
@@ -113,27 +161,15 @@ impl Walk<'_> {
             Err(e) => return (PathOutcome::Failed, Some(kind(e))),
         };
         let mut at = root.to_path_buf();
-        let mut device = match rustix::fs::fstat(&dir) {
+        let mut device = match fstat(&dir) {
             Ok(st) => st.st_dev,
             Err(e) => return (PathOutcome::Failed, Some(kind(e))),
         };
         for name in middle {
             at.push(name);
-            let st = match statat(&dir, *name, AtFlags::SYMLINK_NOFOLLOW) {
-                Ok(st) => st,
-                Err(Errno::NOENT) => return (PathOutcome::Absent, None),
-                Err(e) => return (PathOutcome::Failed, Some(kind(e))),
-            };
-            match FileType::from_raw_mode(st.st_mode) {
-                FileType::Directory => {},
-                FileType::Symlink => {
-                    return (PathOutcome::Failed, Some("a level is a link".to_string()));
-                },
-                _ => return (PathOutcome::Absent, None),
-            }
-            let next = match open_dir(&dir, name) {
-                Ok(fd) => fd,
-                Err(e) => return (PathOutcome::Failed, Some(kind(e))),
+            let (next, st) = match self.opened(&dir, name) {
+                Ok(opened) => opened,
+                Err(became) => return became,
             };
             let holds = match names(&next) {
                 Ok(n) => Holds::of(n.iter().map(OsString::as_os_str)),
@@ -165,8 +201,15 @@ impl Walk<'_> {
                 Err(e) => (PathOutcome::Failed, Some(kind(e))),
             };
         }
-        let fd = match open_dir(dir, name) {
+        let fd = match self.opens.open(dir.as_fd(), name) {
             Ok(fd) => fd,
+            Err(Errno::NOENT) => return (PathOutcome::Absent, None),
+            Err(e) => return (PathOutcome::Failed, Some(kind(e))),
+        };
+        // What is asked of the function is what the opened handle reads of itself, not what the
+        // name read above.
+        let st = match fstat(&fd) {
+            Ok(st) => st,
             Err(e) => return (PathOutcome::Failed, Some(kind(e))),
         };
         let held = match names(&fd) {
@@ -222,3 +265,7 @@ impl Walk<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "walk_tests.rs"]
+mod tests;
