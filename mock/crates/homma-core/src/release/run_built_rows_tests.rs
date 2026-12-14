@@ -175,13 +175,29 @@ fn a_target_with_a_dot_is_one_quoted_segment_of_the_header_and_reads_back_as_one
 }
 
 #[test]
-fn a_repository_declaring_no_file_tags_with_the_tag_alone_and_prints_no_row() {
-    // Mutation: rows, or a blank line, written after the tag where nothing was built fails here.
+fn a_repository_declaring_no_file_asks_the_route_for_the_tag_alone_and_has_no_row() {
+    // Mutation: a message that is the tag followed by a blank line and no rows, which git
+    // trims from a tag it makes itself and the route is handed as it is, fails the route's call.
     let r = Run::on(Fixture::new(), Calls::new());
-    let done = r.release().unwrap();
-    assert!(done.rows.is_empty());
-    assert!(done.built.is_empty());
-    assert_eq!(contents(&r.f), "v0.1.1");
+    let tip = r.f.git(&["rev-parse", "dev"]);
+    let route = Routed::new(&r.f);
+    let writes = ByRoute {
+        route:  Path::new(ROUTE),
+        runner: &route,
+    };
+    let p = published();
+    let s = setup(&route, &writes, &p, "dev");
+    let done = release(&s, r.f.root(), Level::Patch, Some(&green_run(&tip)), false)
+        .unwrap()
+        .unwrap();
+    assert!(done.rows.is_empty() && done.built.is_empty());
+    let root = r.f.root().to_string_lossy().into_owned();
+    let tag = format!("{ROUTE} tag {root} v0.1.1 {} v0.1.1", done.tag_sha);
+    assert!(
+        route.calls.borrow().iter().any(|(c, _)| *c == tag),
+        "{:?}",
+        route.calls.borrow()
+    );
 }
 
 #[test]
