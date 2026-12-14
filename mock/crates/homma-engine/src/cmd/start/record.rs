@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use homma_core::Config;
 use homma_core::release::git;
 use homma_org::agents::Digest;
 use serde::{Deserialize, Serialize};
@@ -29,11 +30,25 @@ pub(crate) fn record_in(git_dir: &Path) -> PathBuf {
     git_dir.join(RECORD)
 }
 
+/// Where the rehearsal's file lies under the git directory of its tree, beside the record.
+const REHEARSAL: &str = "homma/start-rehearsal.txt";
+
+/// Where the rehearsal's file of the tree whose git directory is `git_dir` lies.
+pub(crate) fn rehearsal_in(git_dir: &Path) -> PathBuf {
+    git_dir.join(REHEARSAL)
+}
+
 /// Who holds the lock of the record, for the refusal.
 const WRITER: &str = "a verb of `homma start`";
 
-/// Where the ids of the misses handed on lie, beside the record.
+/// Where the ids of the failures handed on lie, beside the record.
 const FILED: &str = "homma/start-filed";
+
+/// Where the failures owed lie, beside the record.
+const OWED: &str = "homma/start-owed.toml";
+
+/// Where the file of the hand-on lock lies, beside the record.
+const HAND_LOCK: &str = "homma/start-hand-on.lock";
 
 /// Where a start was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +74,8 @@ pub(crate) enum Outcome {
     Running,
     /// It exited 0.
     Passed,
+    /// It failed and its row says `report`: it counts as passed, and its failure is said.
+    Reported,
     /// It exited otherwise.
     Failed,
     /// It exited 2 and stopped the start.
@@ -74,7 +91,7 @@ impl Outcome {
     /// a prompt, which comes before a pass.
     const fn rank(self) -> u8 {
         match self {
-            Self::Passed => 0,
+            Self::Passed | Self::Reported => 0,
             Self::Waits => 1,
             Self::Pending | Self::Running => 2,
             Self::Failed | Self::NotRun => 3,
@@ -108,10 +125,17 @@ pub(crate) struct Step {
     /// Its check found what it puts in place there and current, so its run was not made.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) current:       bool,
+    /// Its check was not run: the record of checks passed held its pass, and everything that pass
+    /// rests on was as held, so the step is recorded current and cached.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) cached:        bool,
     /// How long its check ran, both runs of it together, none for a step with no check or one whose
     /// check was not run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) check_seconds: Option<f64>,
+    /// A reported step's line was printed by a prompt or by a start that kept the binding.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) printed:       bool,
 }
 
 impl Step {
@@ -125,7 +149,9 @@ impl Step {
             kept: Vec::new(),
             left: false,
             current: false,
+            cached: false,
             check_seconds: None,
+            printed: false,
         }
     }
 
@@ -177,6 +203,11 @@ pub(crate) struct Record {
     /// Where a refusal was made, none where nothing was refused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) refused:     Option<Refused>,
+    /// The session's id the latest start that carried one handed, the payload's field `[start]
+    /// session_field` names. A start whose payload lacks it leaves it as it was, and a start that
+    /// binds begins the record afresh keeping it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) session:     Option<String>,
     /// The digest of the bytes of the clone's binding record as the start left it, none where the
     /// clone had no binding record. A binding record that now has other bytes was written by a bind
     /// from another tree since, which holds this tree until a start here.
@@ -185,6 +216,11 @@ pub(crate) struct Record {
     /// Every cause of a refusal at the surface, one line each, in the order of part 3.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) causes:      Vec<String>,
+    /// Each drift and each miss part 3 of the latest start named, by its kind. Every start replaces
+    /// it with what its own part 3 named, one that keeps the binding too, so it is what the latest
+    /// start saw and a drift mended and seen again is not hidden by an older entry.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) named:       Vec<String>,
     /// The sources of the start that began the record and of each later start that kept the
     /// binding, in order.
     pub(crate) sources:     Vec<String>,
@@ -275,40 +311,89 @@ pub(crate) enum State {
 
 /// The tree a verb of a start judges, the clone's own or a linked worktree of it, and where its
 /// records lie in its own git directory.
-pub(crate) struct Judged(git::work_tree::WorkTree);
+pub(crate) struct Judged {
+    /// The tree git resolved.
+    tree:      git::work_tree::WorkTree,
+    /// The workspace directory as it lies in the tree: the tree's root joined with the path from the
+    /// clone's own tree root to the directory its manifest lies in, none where that path is not known.
+    workspace: Option<PathBuf>,
+}
 
 impl Judged {
     /// The root of the tree, which a start writes the places and the agent files of.
     pub(crate) fn root(&self) -> &Path {
-        self.0.root()
+        self.tree.root()
+    }
+
+    /// The workspace directory as it lies in this tree, which a repair `held` names is run over.
+    pub(crate) fn workspace(&self) -> Option<&Path> {
+        self.workspace.as_deref()
     }
 
     /// The tree's own git directory, where its records and its locks lie.
     pub(crate) fn git_dir(&self) -> &Path {
-        self.0.git_dir()
+        self.tree.git_dir()
     }
 
     /// The clone's common git directory, where the binding record and the clone's run lock lie.
     pub(crate) fn common_dir(&self) -> &Path {
-        self.0.common_dir()
+        self.tree.common_dir()
     }
 
     /// Where the tree's start record lies.
     pub(crate) fn record(&self) -> PathBuf {
-        record_in(self.0.git_dir())
+        record_in(self.tree.git_dir())
     }
 
-    /// Where the ids of the misses handed on lie for the tree.
+    /// Where the ids of the failures handed on lie for the tree.
     pub(crate) fn filed(&self) -> PathBuf {
-        self.0.git_dir().join(FILED)
+        self.tree.git_dir().join(FILED)
+    }
+
+    /// Where the failures owed lie for the tree.
+    pub(crate) fn owed(&self) -> PathBuf {
+        self.tree.git_dir().join(OWED)
+    }
+
+    /// Where the file of the tree's hand-on lock lies.
+    pub(crate) fn hand_lock(&self) -> PathBuf {
+        self.tree.git_dir().join(HAND_LOCK)
+    }
+
+    /// Where the rehearsal's file lies for the tree.
+    pub(crate) fn rehearsal(&self) -> PathBuf {
+        rehearsal_in(self.tree.git_dir())
     }
 }
 
-/// The tree a verb of a start judges: the innermost one git resolves from the directory
-/// `CLAUDE_PROJECT_DIR` names wherever that variable is set to a directory, else from the working
-/// directory, which is the case of a run by hand. The host's hooks page gives a handler's working
-/// directory as the session's current one, which follows the session into another tree, and the
-/// variable as the project's root where the session started.
+/// The directory the manifest of the clone lies in, as it lies in `tree`: `tree`'s root joined with
+/// the path from the clone's own tree `own` to `clone`, nothing joined where the manifest lies at the
+/// root. None where `clone` does not lie under `own`'s root, which only a link through the clone's
+/// own directory can bring about.
+fn workspace_in(
+    tree: &git::work_tree::WorkTree,
+    own: &git::work_tree::WorkTree,
+    clone: &Path,
+) -> Option<PathBuf> {
+    let resolve = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let rel = resolve(clone)
+        .strip_prefix(resolve(own.root()))
+        .ok()?
+        .to_path_buf();
+    Some(if rel.as_os_str().is_empty() {
+        tree.root().to_path_buf()
+    } else {
+        tree.root().join(rel)
+    })
+}
+
+/// The tree a verb of a start judges: the innermost one git resolves from the directory the variable
+/// `[start] project_variable` names wherever that variable is set to a directory, else from the
+/// directory `--dir` names, which is `dir` where the command line gave the option, else from the
+/// working directory, which is the case of a run by hand. `--dir` keeps naming the workspace for
+/// every command; a verb of a start takes its tree from it only where no variable names one. The
+/// host's hooks page gives a handler's working directory as the session's current one, which follows
+/// the session into another tree, and the variable as the project's root where the session started.
 ///
 /// The tree is the clone's own or a linked worktree of it, which is a tree whose common git
 /// directory is the clone's. The clone is located first, and must be a work tree git reads; a
@@ -321,7 +406,9 @@ impl Judged {
 ///
 /// # Errors
 /// As the paragraph above says, or git cannot be started.
-pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
+pub(crate) fn judged(cfg: &Config, dir: Option<&Path>) -> Result<Option<Judged>> {
+    let clone = cfg.workspace.path.as_path();
+    let variable = cfg.start.project_variable();
     // The clone first: a clone git cannot read is no tree of no repository, whatever the directory
     // judged answers, and its tree is what every answer below is compared with.
     let own = git::work_tree::locate(clone)
@@ -346,7 +433,7 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
             own_git.display()
         );
     }
-    let from = match std::env::var_os("CLAUDE_PROJECT_DIR").filter(|v| !v.is_empty()) {
+    let from = match std::env::var_os(variable).filter(|v| !v.is_empty()) {
         Some(dir) => {
             let dir = PathBuf::from(dir);
             let what = match std::fs::metadata(&dir) {
@@ -357,22 +444,31 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
             };
             if let Some(what) = what {
                 return Err(anyhow::Error::new(NoProjectDirectory(format!(
-                    "`CLAUDE_PROJECT_DIR` names {}, {what}, so the tree to judge is not known",
+                    "`{variable}` names {}, {what}, so the tree to judge is not known",
                     dir.display()
                 ))));
             }
             dir
         },
         None => {
-            std::env::current_dir().context(
-                "the working directory of the verb is not there, so the tree to judge is not known",
-            )?
+            match dir {
+                Some(dir) => dir.to_path_buf(),
+                None => {
+                    std::env::current_dir().context(
+                        "the working directory of the verb is not there, so the tree to judge is \
+                         not known",
+                    )?
+                },
+            }
         },
     };
     let tree = git::work_tree::locate(&from)
         .with_context(|| format!("git cannot say which tree {} lies in", from.display()))?;
     if let Some(tree) = tree.as_ref().filter(|t| t.common_dir() == own.common_dir()) {
-        return Ok(Some(Judged(tree.clone())));
+        return Ok(Some(Judged {
+            workspace: workspace_in(tree, &own, clone),
+            tree:      tree.clone(),
+        }));
     }
     // Not the clone's by what git says from the directory: a tree of another repository or no work
     // tree, unless the directory lies in a worktree the clone keeps and git resolved no tree inside
@@ -405,7 +501,7 @@ pub(crate) fn judged(clone: &Path) -> Result<Option<Judged>> {
     Ok(None)
 }
 
-/// The directory `CLAUDE_PROJECT_DIR` names is no directory there is: gone, a file, or one that cannot
+/// The directory the variable `[start] project_variable` names is no directory there is: gone, a file, or one that cannot
 /// be read. The host sets the variable, so nothing a session does from inside mends it; the prompt
 /// verb tells it from every other failure of the judge.
 #[derive(Debug)]
@@ -452,8 +548,8 @@ pub(crate) fn binding_digest(root: &Path) -> Result<Option<Digest>> {
 ///
 /// # Errors
 /// As [`judged`].
-pub(crate) fn path(clone: &Path) -> Result<Option<PathBuf>> {
-    Ok(judged(clone)?.map(|tree| tree.record()))
+pub(crate) fn path(cfg: &Config, dir: Option<&Path>) -> Result<Option<PathBuf>> {
+    Ok(judged(cfg, dir)?.map(|tree| tree.record()))
 }
 
 /// What the file of the record holds.
@@ -555,6 +651,7 @@ impl Record {
             .map(|w| w.source.clone());
         *self = Self {
             run: self.run + 1,
+            session: self.session.take(),
             sources: source.map(str::to_string).into_iter().chain(kept).collect(),
             ..Self::default()
         };
@@ -719,15 +816,12 @@ pub(crate) fn filed(path: &Path) -> Result<Vec<String>> {
     }
 }
 
-/// `id` added to the ids handed on.
-pub(crate) fn file(path: &Path, id: &str) -> Result<()> {
-    use std::io::Write;
-    let dir = path.parent().context("the file of ids has a directory")?;
+/// `held` run while the lock of the record at `path` is held, for a write of a file beside the
+/// record: taken with the record's wait and let go as `held` returns, so it is held for that write
+/// alone and never while a program runs.
+pub(crate) fn locked<T>(path: &Path, held: impl FnOnce() -> Result<T>) -> Result<T> {
+    let dir = path.parent().context("the record has a directory")?;
     std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .with_context(|| format!("opening {}", path.display()))?;
-    writeln!(f, "{id}").with_context(|| format!("writing {}", path.display()))
+    let _held = Lock::take(path.with_extension("toml.lock"), LOCK_WAIT, WRITER)?;
+    held()
 }

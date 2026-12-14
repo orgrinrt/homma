@@ -6,7 +6,9 @@
 //! `homma seat denied`: the call the host hands a hook before every call, answered from the denials
 //! of the bound seat. It matches the tool's name against the lines with no parentheses the seat's
 //! denials give, through the one matcher, and matches no line in parentheses against any call: no
-//! shell text is read here, and the host's own line refuses what such a line matches.
+//! shell text is read here, and the host's own line refuses what such a line matches. The one place
+//! homma reads a shell command's text is `homma start held`, which compares it whole with the one
+//! repair its line names and splits none.
 
 use std::io::Read;
 

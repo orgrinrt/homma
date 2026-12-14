@@ -68,7 +68,18 @@ impl Stat {
     /// The file `path` as it is now, none where it cannot be read.
     #[must_use]
     pub fn of(path: &Path) -> Option<Self> {
-        let meta = std::fs::metadata(path).ok()?;
+        Self::from_meta(&std::fs::metadata(path).ok()?)
+    }
+
+    /// The entry `path` is as it is now, a link taken as the link and not followed, none where it
+    /// cannot be read.
+    #[must_use]
+    pub fn of_link(path: &Path) -> Option<Self> {
+        Self::from_meta(&std::fs::symlink_metadata(path).ok()?)
+    }
+
+    /// What `meta` says of a file.
+    fn from_meta(meta: &std::fs::Metadata) -> Option<Self> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;

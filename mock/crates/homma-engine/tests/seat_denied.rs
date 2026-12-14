@@ -59,6 +59,7 @@ fn denied(root: &Path, payload: &str) -> std::process::Output {
         .arg(root.join("homma.toml"))
         .args(["seat", "denied"])
         .env_remove(VAR)
+        .env("CLAUDE_CONFIG_DIR", root.join("host-config"))
         .write_stdin(payload)
         .output()
         .unwrap()

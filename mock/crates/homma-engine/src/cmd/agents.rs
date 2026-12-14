@@ -230,61 +230,82 @@ pub mod render {
     /// nothing written.
     fn against_dir(cfg: &Config, manifest: &Path, dir: &Path) -> Result<Outcome> {
         let corpus = load(&authored_dir(cfg))?;
+        match against(cfg, manifest, &corpus, dir)? {
+            Against::Refused(lines) => {
+                for line in lines {
+                    println!("{line}");
+                }
+                Ok(Outcome::Exit(1))
+            },
+            Against::Compared(differences) => {
+                for (file, word) in &differences {
+                    println!("{file} {word}");
+                }
+                Ok(if differences.is_empty() { Outcome::Ok } else { Outcome::Exit(1) })
+            },
+        }
+    }
+
+    /// What the files the classes give came to against a directory.
+    pub(crate) enum Against {
+        /// The rows do not load, or the directory is not one the comparison reads: the lines saying so.
+        Refused(Vec<String>),
+        /// Each file that differs, its name and `differs`, `missing` or `extra`.
+        Compared(Vec<(String, &'static str)>),
+    }
+
+    /// The files the classes give compared with the agent files of `dir`, which lies under the
+    /// workspace root or the host's config directory: each file that differs, its name and
+    /// `differs`, `missing` or `extra`, no text of a file. An identity's definition in `dir` is not
+    /// extra. The corpus, the identities and the rows are read, and nothing is written.
+    pub(crate) fn against(
+        cfg: &Config,
+        manifest: &Path,
+        corpus: &Personas,
+        dir: &Path,
+    ) -> Result<Against> {
         // An identity's definition sits in the same directory and is neither a persona's to
         // overwrite nor stray.
         let identities = crate::cmd::identity::with_layout(cfg, |layout| {
-            crate::cmd::identity::refuse_collisions(layout, &corpus)?;
+            crate::cmd::identity::refuse_collisions(layout, corpus)?;
             Ok(homma_org::character::claimed_names(layout))
         })?;
         let rows = match seats::load(&crate::cmd::seat::content(cfg, manifest)?) {
             Ok(rows) => rows,
             Err(refused) => {
-                for r in &refused {
-                    println!("{r}");
-                }
-                return Ok(Outcome::Exit(1));
+                return Ok(Against::Refused(
+                    refused.iter().map(ToString::to_string).collect(),
+                ));
             },
         };
-        compared(cfg, &corpus, &rows, &identities, dir)
-    }
-
-    /// The files the classes give compared with the agent files of `dir`, which lies under the
-    /// workspace root or the host's config directory: one line a file that differs, its name and
-    /// `differs`, `missing` or `extra`, no text of a file, exit 1 where any is printed. An
-    /// identity's definition in `dir` is not extra.
-    fn compared(
-        cfg: &Config,
-        corpus: &Personas,
-        rows: &seats::Rows,
-        identities: &[String],
-        dir: &Path,
-    ) -> Result<Outcome> {
         let Some(dir) = crate::cmd::seat::contained(cfg, dir)? else {
-            println!(
+            return Ok(Against::Refused(vec![format!(
                 "{} lies under neither the workspace root nor the host's config directory",
                 dir.display()
-            );
-            return Ok(Outcome::Exit(1));
+            )]));
         };
         if !dir.as_path().is_dir() {
-            println!("{dir} is not a directory");
-            return Ok(Outcome::Exit(1));
+            return Ok(Against::Refused(vec![format!("{dir} is not a directory")]));
         }
         let (files, _) = corpus
-            .files(rows)
+            .files(&rows)
             .context("rendering the agent files the classes give")?;
         let differences = compare(&files, dir.as_path(), |stem| {
             identities.iter().any(|n| n == stem)
         })
         .with_context(|| format!("comparing the agent files with {dir}"))?;
-        for d in &differences {
-            let word = match d.how {
-                How::Differs => "differs",
-                How::Missing => "missing",
-                How::Extra => "extra",
-            };
-            println!("{} {word}", d.file);
-        }
-        Ok(if differences.is_empty() { Outcome::Ok } else { Outcome::Exit(1) })
+        Ok(Against::Compared(
+            differences
+                .into_iter()
+                .map(|d| {
+                    let word = match d.how {
+                        How::Differs => "differs",
+                        How::Missing => "missing",
+                        How::Extra => "extra",
+                    };
+                    (d.file, word)
+                })
+                .collect(),
+        ))
     }
 }

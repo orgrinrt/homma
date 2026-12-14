@@ -12,10 +12,11 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
+use support::handing::with_file;
 use support::repos::{cloned, remote, repository};
 use support::seats::{run_git, text};
 use support::start::{PROMPT_TABLE, run, said, without_a_role};
-use support::steps::{step, wait, with_steps};
+use support::steps::{check_row, step, wait, with_steps};
 
 /// What a start must leave alone.
 #[derive(Debug, PartialEq, Eq)]
@@ -137,6 +138,33 @@ fn without_keys(root: &Path) {
     run_git(root, &["commit", "-qam", "a surface with no key"]);
 }
 
+/// The bytes of every file of the clone at `root` and of its git directory, by path, except the
+/// start's own directory under the git directory and the index, which the tree's `index` field holds
+/// entry by entry.
+fn held(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fn walk(base: &Path, dir: &Path, found: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            let rel = path
+                .strip_prefix(base)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            if rel == ".git/homma" || rel == ".git/index" || rel.ends_with(".lock") {
+                continue;
+            }
+            if path.is_dir() && !path.is_symlink() {
+                walk(base, &path, found);
+            } else {
+                found.insert(rel, std::fs::read(&path).unwrap_or_default());
+            }
+        }
+    }
+    let mut found = std::collections::BTreeMap::new();
+    walk(root, root, &mut found);
+    found
+}
+
 /// The records of a start lie under the common git directory.
 fn records_lie_under_the_git_directory(root: &Path) {
     for file in ["homma/start.toml", "homma/seat.toml"] {
@@ -146,12 +174,19 @@ fn records_lie_under_the_git_directory(root: &Path) {
 
 // The surface of the fixture reaches the clone, and an ignore file names every path a start writes
 // there. Mutation: a start that writes a path no ignore file names shows it in the status and fails
-// the equality; one that writes nothing into the clone fails the assertion that it was reached.
+// the equality; one that writes nothing into the clone fails the assertion that it was reached; one
+// that rewrites a file the clone already had, an ignored one or one of the git directory, fails the
+// assertion over every existing file.
 #[test]
 fn a_start_leaves_the_tree_as_it_found_it() {
     let d = keyed();
     let host = host();
     let before = tree(d.path());
+    let files = held(d.path());
+    assert!(
+        files.contains_key(".git/HEAD"),
+        "the files held include the git directory's"
+    );
     let out = started(d.path(), host.path());
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     let waited = wait(d.path());
@@ -162,6 +197,14 @@ fn a_start_leaves_the_tree_as_it_found_it() {
     );
     assert_eq!(tree(d.path()), before);
     assert!(!before.own);
+    let after = held(d.path());
+    for (path, bytes) in &files {
+        assert_eq!(
+            after.get(path),
+            Some(bytes),
+            "{path} is as the start found it"
+        );
+    }
     records_lie_under_the_git_directory(d.path());
 }
 
@@ -249,6 +292,60 @@ fn a_start_makes_in_the_git_directory_the_records_the_locks_and_the_steps_files_
     assert_eq!(made, allowed);
     // Nothing of it is in the tree: the status and the ignore files are what they were.
     assert_eq!(run_git(d.path(), &["status", "--porcelain"]), "");
+}
+
+// The files of the tree's git directory after a start with a program named for its failures, a
+// check row with inputs and a failing step, and a rehearsal after it: the files above and the
+// record of checks passed, the file of failures owed, the file of the hand-on lock and the
+// rehearsal's file, and no other; the program fails, so no id is handed and no file of ids handed is
+// made. Mutation: a file of another name, or one of the four not made, fails the equality.
+#[test]
+fn a_start_and_a_rehearsal_make_in_the_git_directory_the_files_the_design_names_and_no_other() {
+    let keys = "session_field = \"session_id\"\nsession_variable = \"FIXTURE_SESSION\"\n";
+    let d = with_file(
+        &[
+            check_row("a", &["true"], "inputs = [\"in.txt\"]\nlimit = 100"),
+            step("f", &["false"], ""),
+        ],
+        keys,
+        "exit 1",
+    );
+    without_keys(d.path());
+    std::fs::write(d.path().join("in.txt"), "one").unwrap();
+    let before = files_under(&d.path().join(".git"));
+    let payload = "{\"source\":\"startup\",\"session_id\":\"s-1\"}";
+    let out = run(d.path(), &[], payload, &[("FIXTURE_REGION", "north")]);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(wait(d.path()).status.code(), Some(1));
+    let rehearsed = run(d.path(), &["rehearse"], "", &[
+        ("FIXTURE_SESSION", "s-1"),
+        ("FIXTURE_REGION", "north"),
+    ]);
+    assert_eq!(rehearsed.status.code(), Some(1), "{}", said(&rehearsed));
+    let made: Vec<String> = files_under(&d.path().join(".git"))
+        .difference(&before)
+        .cloned()
+        .collect();
+    let mut allowed: Vec<String> = [
+        "homma/checks-passed.toml",
+        "homma/generated.toml",
+        "homma/seat.toml",
+        "homma/start-clone-run.lock",
+        "homma/start-hand-on.lock",
+        "homma/start-owed.toml",
+        "homma/start-queue.lock",
+        "homma/start-rehearsal.txt",
+        "homma/start-run.lock",
+        "homma/start-start.lock",
+        "homma/start-step.a.out",
+        "homma/start-step.f.out",
+        "homma/start.toml",
+        "homma/start.toml.lock",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    allowed.sort();
+    assert_eq!(made, allowed);
 }
 
 #[test]

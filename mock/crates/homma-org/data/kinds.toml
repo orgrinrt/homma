@@ -119,8 +119,7 @@ description = "A program a start runs for a seat whose classes give it."
 [[registry.namespace.field]]
 name = "run"
 type = "string[]"
-required = true
-description = "The program and its arguments, never a line handed to a shell."
+description = "The program and its arguments, never a line handed to a shell; absent in a check row, a step with a check and no run."
 
 [[registry.namespace.field]]
 name = "after"
@@ -156,6 +155,16 @@ description = "The seconds each program of the step, its check and its run, may 
 name = "every_seat"
 type = "boolean"
 description = "Every seat runs this step: the check refuses a seat whose plan lacks it."
+
+[[registry.namespace.field]]
+name = "miss"
+type = "string"
+description = "What a failure of the step does: stop, which holds the session's calls and is the word where absent, or report, which lets it pass and says so."
+
+[[registry.namespace.field]]
+name = "inputs"
+type = "string[]"
+description = "The paths its check reads, each a file or a directory: where they are as at the check's last pass, the check is not run."
 
 [[registry.namespace.field]]
 name = "check"

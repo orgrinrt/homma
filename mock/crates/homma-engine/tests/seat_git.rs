@@ -28,6 +28,7 @@ fn bind_with_another_repository_s_variables_set_binds_the_clone_it_names() {
         .arg(ours.path().join("homma.toml"))
         .args(["seat", "bind"])
         .env_remove(VAR)
+        .env("CLAUDE_CONFIG_DIR", ours.path().join("host-config"))
         .env("GIT_DIR", &other_git)
         .env("GIT_WORK_TREE", other.path())
         .env("GIT_INDEX_FILE", other_git.join("index"))

@@ -69,6 +69,7 @@ fn a_row_narrowed_to_a_repository_outside_the_scope_is_skipped_without_a_problem
     plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &["elsewhere"])]),
         &repos(),
         &Scope::named(["alpha"]),
@@ -84,6 +85,7 @@ fn a_row_naming_one_repository_inside_and_one_outside_the_scope_keeps_the_inside
     plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &[
             "acre",
             "elsewhere",
@@ -112,6 +114,7 @@ fn a_row_whose_every_repository_is_outside_the_scope_is_dropped_and_not_widened(
     plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &[
             "elsewhere",
             "other",
@@ -133,6 +136,7 @@ fn a_row_narrowed_to_an_unknown_name_is_still_a_problem_when_nothing_is_scoped()
     plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &["elsewhere"])]),
         &repos(),
         &Scope::everything(),
@@ -147,6 +151,7 @@ fn a_row_becomes_a_marked_wrapper_registered_under_its_event_and_matcher() {
     plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &[])]),
         &repos(),
         &Scope::everything(),
@@ -172,6 +177,7 @@ fn a_row_naming_no_repositories_sees_every_call() {
     plant_script(ws.path(), "scripts/guard", &marker);
     install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "", "scripts/guard", &[])]),
         &repos(),
         &Scope::everything(),
@@ -193,6 +199,7 @@ fn a_row_narrowed_to_repositories_runs_only_for_calls_landing_in_them() {
     plant_script(ws.path(), "scripts/guard", &marker);
     install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &["krill"])]),
         &repos(),
         &Scope::everything(),
@@ -224,6 +231,7 @@ fn a_row_sees_a_shell_call_at_the_root_that_names_its_repository_by_path() {
     plant_script(ws.path(), "scripts/guard", &marker);
     install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &["krill"])]),
         &repos(),
         &Scope::everything(),
@@ -255,6 +263,7 @@ fn a_row_naming_nothing_it_can_run_is_reported_and_not_registered() {
     plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[
             ("PreToolUse", "Bash", "scripts/absent", &[]),
             ("PreToolUse", "Edit", "scripts/plain", &[]),
@@ -285,6 +294,7 @@ fn two_rows_running_one_script_under_one_event_get_a_wrapper_each() {
     plant_script(ws.path(), "scripts/guard", &ws.path().join("fired"));
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[
             ("PreToolUse", "Bash", "scripts/guard", &[]),
             ("PreToolUse", "Edit", "scripts/guard", &["acre"]),
@@ -317,6 +327,7 @@ fn a_declared_wrapper_no_row_wants_is_removed_and_one_homma_did_not_write_is_not
 
     install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &AgentTable::default(),
         &repos(),
         &Scope::everything(),
@@ -335,6 +346,7 @@ fn a_file_homma_did_not_write_under_a_rows_name_is_refused() {
     fs::write(&theirs, "#!/bin/sh\n# mine\n").unwrap();
     let d = install_declared(
         &test_root(ws.path()),
+        "CLAUDE_PROJECT_DIR",
         &table(&[("PreToolUse", "Bash", "scripts/guard", &[])]),
         &repos(),
         &Scope::everything(),
@@ -355,6 +367,7 @@ fn a_declared_wrapper_runs_its_hook_through_the_dedup_tool_when_the_workspace_ha
         plant_script(ws.path(), "scripts/guard", &marker);
         install_declared(
             &test_root(ws.path()),
+            "CLAUDE_PROJECT_DIR",
             &table(&[("PreToolUse", "", "scripts/guard", repos_for_row)]),
             &repos(),
             &Scope::everything(),

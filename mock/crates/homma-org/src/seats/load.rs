@@ -22,6 +22,7 @@ use super::rows::{
     RoleTarget,
     Rows,
     SeatRow,
+    StepMiss,
     StepRow,
     ToolRow,
 };
@@ -93,7 +94,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
             },
             "start_step" => {
                 let run = list(&row, "run").unwrap_or_default();
-                if run.is_empty() {
+                if row.field("run").is_some() && run.is_empty() {
                     refused.push(Refusal::new(format!(
                         "the start_step `{id}` in {file} has an empty `run`, and a step is a \
                          program"
@@ -108,6 +109,25 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     )));
                     continue;
                 }
+                let inputs = list(&row, "inputs").unwrap_or_default();
+                if row.field("inputs").is_some() && inputs.is_empty() {
+                    refused.push(Refusal::new(format!(
+                        "the start_step `{id}` in {file} has an empty `inputs`, and the paths a \
+                         check reads are at least one"
+                    )));
+                    continue;
+                }
+                let miss = match row.field("miss") {
+                    None => Some(StepMiss::Stop),
+                    Some(_) => text(&row, "miss").as_deref().and_then(StepMiss::read),
+                };
+                let Some(miss) = miss else {
+                    refused.push(Refusal::new(format!(
+                        "the start_step `{id}` in {file} has a `miss` that is neither `stop` nor \
+                         `report`"
+                    )));
+                    continue;
+                };
                 rows.steps.insert(id.clone(), StepRow {
                     id,
                     run,
@@ -119,6 +139,8 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     within: text(&row, "within"),
                     limit: row.field("limit").and_then(Value::<Unresolved>::as_integer),
                     every_seat: flag(&row, "every_seat"),
+                    miss,
+                    inputs,
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });

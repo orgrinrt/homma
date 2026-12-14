@@ -58,7 +58,13 @@ fn a_run_ended_after_each_step_holds_waits_at_once_and_runs_again_at_a_start_tha
         let probe = held(root);
         assert_eq!(probe.status.code(), Some(2), "{}", said(&probe));
         assert!(text(&probe).contains(&ended), "at {k}: {}", said(&probe));
-        assert!(text(&probe).contains("`homma start`"), "{}", said(&probe));
+        assert!(
+            text(&probe)
+                .trim_end()
+                .ends_with(&format!("`homma start --dir {}`", root.display())),
+            "{}",
+            said(&probe)
+        );
         let began = Instant::now();
         let waited = wait(root);
         assert_eq!(waited.status.code(), Some(2), "at {k}: {}", said(&waited));

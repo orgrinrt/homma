@@ -535,7 +535,13 @@ pub mod regen {
                     false,
                 )
             } else {
-                match aggregate::aggregate_repo(&root, name, &local, &mut settings_entries) {
+                match aggregate::aggregate_repo(
+                    &root,
+                    cfg.start.project_variable(),
+                    name,
+                    &local,
+                    &mut settings_entries,
+                ) {
                     Ok(a) => {
                         rewritten.push(name.clone());
                         // Failed, and still not a reason to stop: the hooks
@@ -588,7 +594,11 @@ pub mod regen {
                 .iter()
                 .map(|(name, rc)| (name.clone(), rc.local_path.to_string_lossy().to_string()))
                 .collect();
-            match crate::cmd::gates::install_workspace_gate(&root, &repo_paths) {
+            match crate::cmd::gates::install_workspace_gate(
+                &root,
+                cfg.start.project_variable(),
+                &repo_paths,
+            ) {
                 Ok(e) => {
                     settings_entries.push(e);
                     rewritten.push(side_of(crate::cmd::gates::GATE_SCRIPT_NAME));
@@ -614,6 +624,7 @@ pub mod regen {
             // with nothing to put back.
             let declared_ok = match crate::cmd::declared::install_declared(
                 &root,
+                cfg.start.project_variable(),
                 &cfg.agent,
                 &repo_paths,
                 &cfg.scope,

@@ -12,23 +12,25 @@
 
 use std::collections::BTreeSet;
 use std::fs::File;
+use std::io::Write as _;
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use homma_core::Config;
 
 use super::ended::{self, Marked};
 use super::locks::{Holder, Locks};
-use super::programs;
 use super::record::{self, Outcome as Became, Record, Step, Stopped};
 use super::repos::Needs;
+use super::{filing, passed, programs};
 use crate::cmd::{Outcome, seat};
 
 /// The line naming why the step `id` is not run, where a step it waits on holds no pass in `rec`.
 fn unmet(rec: &Record, id: &str, after: &[String]) -> Option<String> {
     let waits = after
         .iter()
-        .find(|dep| rec.outcome(dep) != Some(Became::Passed))?;
+        .find(|dep| !matches!(rec.outcome(dep), Some(Became::Passed | Became::Reported)))?;
     let why = match rec.outcome(waits) {
         Some(Became::Failed | Became::Stopped) => "which failed",
         Some(Became::NotRun) => "which was not run",
@@ -87,7 +89,12 @@ fn next(rec: &Record, plan: &[seat::RecordedStep]) -> Option<String> {
 ///
 /// # Errors
 /// The record, a lock or a file of the run cannot be read or written.
-pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome> {
+pub fn run(
+    cfg: &Config,
+    manifest: &Path,
+    dir: Option<&Path>,
+    queue: Option<i32>,
+) -> Result<Outcome> {
     // A session of its own, so no program a step runs has a controlling terminal; it fails where
     // this process already leads a group, as one a person started from a shell does.
     #[cfg(unix)]
@@ -96,7 +103,7 @@ pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome>
     let handed = queue.and_then(super::locks::received);
     #[cfg(not(unix))]
     let _ = queue;
-    let Some(tree) = record::judged(&cfg.workspace.path)? else {
+    let Some(tree) = record::judged(cfg, dir)? else {
         return Ok(Outcome::Ok);
     };
     let path = tree.record();
@@ -149,8 +156,22 @@ pub fn run(cfg: &Config, manifest: &Path, queue: Option<i32>) -> Result<Outcome>
         if stopped || (!rec.waits() && (!seat.asks || rec.accepted)) {
             finish(&path, &mut seat.needs, &seat.named, stopped)?;
         }
+        hand_on(cfg, &tree, &path)?;
         return Ok(Outcome::Ok);
     }
+}
+
+/// The steps the record holds failed handed on as the kinds of their failures, once the last step of
+/// the run has ended, and the lines it has to say, which this process has no session to print, added
+/// to the closing lines `wait` prints. A hander that fails to read or write its files says so in the
+/// same place and the run ends as it would.
+fn hand_on(cfg: &Config, tree: &record::Judged, path: &Path) -> Result<()> {
+    let said = filing::of_steps(cfg, tree)
+        .unwrap_or_else(|e| vec![format!("the failures could not be handed on: {e:#}")]);
+    if said.is_empty() {
+        return Ok(());
+    }
+    Record::update(path, |rec| rec.closing.extend(said))
 }
 
 /// The repositories no step names had, unless the start stopped, and the closing lines, written
@@ -263,12 +284,37 @@ fn run_one(
         .as_deref()
         .and_then(|within| needs.directory(within))
         .unwrap_or_else(|| root.clone());
-    let done = programs::make(&from, marked, step, &file)?;
+    // A pass the record of checks passed holds, everything it rests on as held: the check is not
+    // run, and the step is recorded current and cached.
+    let cached = passed::held(marked.tree, step, &from);
+    let done = if cached {
+        let _ = writeln!(
+            &file,
+            "# the check of the step `{id}` was not run: the record of checks passed holds its pass"
+        );
+        programs::Made::cached()
+    } else {
+        let bound = Duration::from_secs(cfg.start.check_seconds());
+        programs::make(&from, marked, step, &file, bound)?
+    };
+    // Only a pass is kept: a step whose check did not pass is taken out of the record.
+    if !cached && !step.inputs.is_empty() && !step.check.is_empty() {
+        if done.outcome == Became::Passed {
+            passed::keep(marked.tree, step, &from)?;
+        } else {
+            passed::forget(marked.tree, id)?;
+        }
+    }
     let kept = match cfg.start.kept_lines {
         Some(n) => done.lines[done.lines.len().saturating_sub(n) ..].to_vec(),
         None => done.lines.clone(),
     };
-    let outcome = done.outcome;
+    // A failure of a step whose row says `report` is recorded reported; an exit 2 of a run stops the
+    // start whatever the row says, since it is no failure.
+    let outcome = match (done.outcome, step.miss) {
+        (Became::Failed, homma_org::seats::StepMiss::Report) => Became::Reported,
+        (outcome, _) => outcome,
+    };
     let stop = (outcome == Became::Stopped).then(|| {
         Stopped {
             line: done
@@ -292,7 +338,9 @@ fn run_one(
             kept,
             left: false,
             current: done.current,
+            cached: done.cached,
             check_seconds: done.check_seconds,
+            printed: false,
         },
         stop,
     )

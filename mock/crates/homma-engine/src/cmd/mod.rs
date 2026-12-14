@@ -312,8 +312,9 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         } => {
             let cfg = load_config(&cli)?;
             let ws = org::load(&config_path(&cli))?;
-            // The harness names the session to every shell it starts.
-            let running = std::env::var("CLAUDE_CODE_SESSION_ID")
+            // The harness names the session to every shell it starts, by the variable the key
+            // `[start] session_variable` names.
+            let running = std::env::var(cfg.start.session_variable())
                 .ok()
                 .filter(|s| !s.is_empty());
             let ask = capture::Ask {
@@ -675,30 +676,36 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         } => {
             let cfg = load_config(&cli)?;
             let manifest = config_path(&cli);
+            // The option the command line gave, which names the tree a verb judges where no
+            // variable of the host does.
+            let dir = cli.dir.as_deref();
             match op {
-                None => start::start(&cfg, &manifest, role.as_deref()),
+                None => start::start(&cfg, &manifest, dir, role.as_deref()),
                 Some(StartOp::Plan {
                     name,
                 }) => {
                     let ws = org::load(&manifest)?;
                     start::plan(&cfg, &manifest, &ws, name.as_deref())
                 },
-                Some(StartOp::Wait {}) => start::wait(&cfg),
-                Some(StartOp::Show {}) => start::show(&cfg),
-                Some(StartOp::Held {}) => start::held(&cfg),
+                Some(StartOp::Wait {}) => start::wait(&cfg, dir),
+                Some(StartOp::Show {}) => start::show(&cfg, dir),
+                Some(StartOp::Held {}) => start::held(&cfg, dir),
+                Some(StartOp::Rehearse {
+                    plant,
+                }) => start::rehearse(&cfg, &manifest, dir, *plant),
                 Some(StartOp::Prompt {
                     text,
                     role: prompt_role,
                 }) => {
                     let ws = org::load(&manifest)?;
-                    start::prompt(&cfg, &manifest, &ws, *text, prompt_role.as_deref())
+                    start::prompt(&cfg, &manifest, dir, &ws, *text, prompt_role.as_deref())
                 },
                 Some(StartOp::Field {
                     name,
-                }) => start::field(&cfg, name),
+                }) => start::field(&cfg, dir, name),
                 Some(StartOp::Run {
                     queue,
-                }) => start::run(&cfg, &manifest, *queue),
+                }) => start::run(&cfg, &manifest, dir, *queue),
             }
         },
         Command::Surface {

@@ -259,6 +259,25 @@ fn with_no_step_marked_every_seat_nothing_is_required() {
 }
 
 #[test]
+fn a_step_with_neither_run_nor_check_is_refused_naming_the_step() {
+    // Mutation: a check that reads `run` alone refuses the check row, one that reads neither
+    // passes the step with nothing to do, and a refusal that names no step fails the words.
+    let rows = |fields: &str| {
+        [
+            format!("[[start_step]]\nid = \"idle\"\ndescription = \"d\"\n{fields}\n"),
+            class("c", "steps = [\"idle\"]"),
+            seat("s", &["c"]),
+        ]
+        .concat()
+    };
+    one_line(&rows(""), None, &["`idle`", "`run`", "`check`"]);
+    // The controls: a step with a run, a check row, and a step with both pass.
+    assert!(checked(&rows("run = [\"true\"]"), None).is_ok());
+    assert!(checked(&rows("check = [\"true\"]"), None).is_ok());
+    assert!(checked(&rows("run = [\"true\"]\ncheck = [\"true\"]"), None).is_ok());
+}
+
+#[test]
 fn a_step_repository_another_class_of_the_seat_reads_passes() {
     let rows = [
         repo("notes", "git@example.invalid:glade/notes.git", ""),

@@ -32,6 +32,48 @@ struct Done {
     cut:     bool,
 }
 
+/// What bounds how long a program of a step may run.
+#[derive(Clone, Copy)]
+enum Bound {
+    /// Nothing: a run of a step with no `limit`.
+    Unbounded,
+    /// The step's `limit`, given whole to each of its programs.
+    Limit(Duration),
+    /// `[start] check_seconds`, the bound of a check of a step with no `limit`.
+    Key(Duration),
+}
+
+impl Bound {
+    /// The time the bound allows, none where it allows no end.
+    const fn duration(self) -> Option<Duration> {
+        match self {
+            Self::Unbounded => None,
+            Self::Limit(d) | Self::Key(d) => Some(d),
+        }
+    }
+
+    /// The line that names the bound a program of `step` ran past, which was `seconds` long.
+    fn ran_past(self, step: &str, seconds: Duration) -> Option<String> {
+        match self {
+            Self::Unbounded => None,
+            Self::Limit(_) => {
+                Some(format!(
+                    "the program of the step `{step}` ran past its `limit` of {} s and was ended \
+                     with its group",
+                    seconds.as_secs()
+                ))
+            },
+            Self::Key(_) => {
+                Some(format!(
+                    "the check of the step `{step}` ran past `[start] check_seconds` of {} s and \
+                     was ended with its group",
+                    seconds.as_secs()
+                ))
+            },
+        }
+    }
+}
+
 /// What came of the programs of a step.
 pub(super) struct Made {
     /// What became of the step.
@@ -45,6 +87,23 @@ pub(super) struct Made {
     pub(super) check_seconds: Option<f64>,
     /// Its check found what it puts in place there and current, so its run was not made.
     pub(super) current:       bool,
+    /// Its check was not run: the record of checks passed held its pass.
+    pub(super) cached:        bool,
+}
+
+impl Made {
+    /// A step whose check was not run, the record of checks passed holding its pass: it passes,
+    /// recorded current and cached, with nothing run.
+    pub(super) const fn cached() -> Self {
+        Self {
+            outcome:       Became::Passed,
+            lines:         Vec::new(),
+            seconds:       0.0,
+            check_seconds: None,
+            current:       true,
+            cached:        true,
+        }
+    }
 }
 
 /// The lines of what a program wrote, any byte that is not UTF-8 replaced.
@@ -61,21 +120,21 @@ fn said_to(file: &File, line: &str) {
     let _ = writeln!(&*file, "{line}");
 }
 
-/// The program `argv` run from `root` by the engine's law for a child it may have to end, with
-/// `limit` where the step has one and none where it has none: in a process group of its own, its
-/// output and its errors written into `file` as they come, and a process it leaves holding them
-/// given the law's second and then ended with the group. Past the limit the group is ended and the
-/// lines are what the program wrote and one line naming the limit. The file of the clone's run lock
-/// names the group, as `marked` keeps it, from when the program begins to when it ends, whole or
-/// failed.
+/// The program `argv` run from `root` by the engine's law for a child it may have to end, under
+/// `bound`: in a process group of its own, its output and its errors written into `file` as they
+/// come, and a process it leaves holding them given the law's second and then ended with the
+/// group. Past the bound the group is ended and the lines are what the program wrote and one line
+/// naming the bound. The file of the clone's run lock names the group, as `marked` keeps it, from
+/// when the program begins to when it ends, whole or failed.
 fn execute(
     root: &Path,
     marked: &Marked<'_>,
     step: &str,
     argv: &[String],
-    limit: Option<Duration>,
+    bound: Bound,
     file: &File,
 ) -> Result<Done> {
+    let limit = bound.duration();
     let tree_dir = marked.tree;
     let said = |line: String, seconds: f64| {
         said_to(file, &line);
@@ -111,14 +170,8 @@ fn execute(
         },
         Ok(Err(cut)) => {
             let mut lines = text_lines(&cut.output);
-            let line = match (cut.why, limit) {
-                (bounded::Stopped::RanPast, Some(seconds)) => {
-                    format!(
-                        "the program of the step `{step}` ran past its `limit` of {} s and was \
-                         ended with its group",
-                        seconds.as_secs()
-                    )
-                },
+            let line = match (cut.why, limit.and_then(|d| bound.ran_past(step, d))) {
+                (bounded::Stopped::RanPast, Some(line)) => line,
                 (why, _) => why.reason(limit.unwrap_or_default()),
             };
             said_to(file, &line);
@@ -145,32 +198,46 @@ fn execute(
 /// is the thing there and current, and the run is not made; anything else, a check that was not
 /// found among it, makes the run, and on the run's exit 0 the check runs again, passing the step
 /// where it passes and failing it where it does not. A run that fails or stops is read as it is
-/// and the check is not run again. A step with no check is its run alone.
+/// and the check is not run again. A step with no check is its run alone. A check row, a step with
+/// a check and no run, runs its check once: exit 0 passes it current, and any other exit, or a
+/// first item not found, fails it with nothing run after.
 ///
-/// The step's `limit` is given whole to each of the programs. A program ended past it fails the
-/// step, naming the limit: a check ended is no exit of its own that makes the run, and a run ended
-/// is read as a run that failed.
-pub(super) fn make(root: &Path, marked: &Marked<'_>, step: &Planned, file: &File) -> Result<Made> {
+/// The step's `limit` is given whole to each of the programs, and where the step has none its
+/// checks are bound by `check_bound`, `[start] check_seconds`, and its run by nothing. A program
+/// ended past its bound fails the step, naming what bound it: a check ended is no exit of its own
+/// that makes the run, and a run ended is read as a run that failed.
+pub(super) fn make(
+    root: &Path,
+    marked: &Marked<'_>,
+    step: &Planned,
+    file: &File,
+    check_bound: Duration,
+) -> Result<Made> {
     let id = &step.id;
     let limit = step.limit.map(Duration::from_secs);
+    let run_bound = limit.map_or(Bound::Unbounded, Bound::Limit);
+    let check_bound = limit.map_or(Bound::Key(check_bound), Bound::Limit);
     let checked = !step.check.is_empty();
     let mut check_seconds = None;
     if checked {
         said_to(file, &format!("# the check of the step `{id}`"));
-        let before = execute(root, marked, id, &step.check, limit, file)?;
+        let before = execute(root, marked, id, &step.check, check_bound, file)?;
         check_seconds = Some(before.seconds);
-        if before.code == Some(0) || before.cut {
+        let row = step.run.is_empty();
+        if before.code == Some(0) || before.cut || row {
+            let passed = before.code == Some(0) && !before.cut;
             return Ok(Made {
-                outcome: if before.cut { Became::Failed } else { Became::Passed },
+                outcome: if passed { Became::Passed } else { Became::Failed },
                 lines: before.lines,
                 seconds: 0.0,
                 check_seconds,
-                current: !before.cut,
+                current: passed,
+                cached: false,
             });
         }
         said_to(file, &format!("# the run of the step `{id}`"));
     }
-    let ran = execute(root, marked, id, &step.run, limit, file)?;
+    let ran = execute(root, marked, id, &step.run, run_bound, file)?;
     let outcome = match ran.code {
         Some(0) => Became::Passed,
         Some(2) => Became::Stopped,
@@ -183,13 +250,14 @@ pub(super) fn make(root: &Path, marked: &Marked<'_>, step: &Planned, file: &File
             seconds: ran.seconds,
             check_seconds,
             current: false,
+            cached: false,
         });
     }
     said_to(
         file,
         &format!("# the check of the step `{id}` after its run"),
     );
-    let after = execute(root, marked, id, &step.check, limit, file)?;
+    let after = execute(root, marked, id, &step.check, check_bound, file)?;
     let check_seconds = Some(check_seconds.unwrap_or(0.0) + after.seconds);
     if after.code == Some(0) {
         return Ok(Made {
@@ -198,6 +266,7 @@ pub(super) fn make(root: &Path, marked: &Marked<'_>, step: &Planned, file: &File
             seconds: ran.seconds,
             check_seconds,
             current: false,
+            cached: false,
         });
     }
     let mut lines = after.lines;
@@ -212,5 +281,6 @@ pub(super) fn make(root: &Path, marked: &Marked<'_>, step: &Planned, file: &File
         seconds: ran.seconds,
         check_seconds,
         current: false,
+        cached: false,
     })
 }

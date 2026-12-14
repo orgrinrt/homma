@@ -87,13 +87,15 @@ pub fn content(local: Option<&str>) -> tempfile::TempDir {
 }
 
 /// `homma seat <args>` over the content repository at `root`, the variable set
-/// to `var` where it is given and removed where not.
+/// to `var` where it is given and removed where not, and the host's config
+/// directory under `root`, so no run reads the machine's own.
 pub fn seat(root: &Path, var: Option<&str>, args: &[&str]) -> std::process::Output {
     let mut cmd = bin();
     cmd.arg("--config")
         .arg(root.join("homma.toml"))
         .arg("seat")
         .args(args)
+        .env("CLAUDE_CONFIG_DIR", super::surface::config(root))
         .env_remove(VAR);
     if let Some(v) = var {
         cmd.env(VAR, v);

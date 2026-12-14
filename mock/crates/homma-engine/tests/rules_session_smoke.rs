@@ -14,6 +14,7 @@ mod support;
 
 use support::bin;
 use support::seats::{CLASSES, MANIFEST, SEATS, VAR, put, run_git, text};
+use support::surface::config;
 
 fn rule(name: &str, roles: &str) -> String {
     format!(
@@ -56,6 +57,7 @@ fn homma(root: &Path, args: &[&str]) -> std::process::Output {
         .arg("--config")
         .arg(root.join("homma.toml"))
         .args(args)
+        .env("CLAUDE_CONFIG_DIR", config(root))
         .env_remove(VAR)
         .output()
         .unwrap()

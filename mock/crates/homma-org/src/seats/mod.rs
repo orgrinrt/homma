@@ -21,6 +21,7 @@ mod content;
 mod denying;
 mod families;
 mod fields;
+mod form;
 mod head;
 pub(crate) mod load;
 mod matching;
@@ -48,6 +49,7 @@ pub use families::{
     SurfaceValues,
 };
 pub use fields::homma_kinds;
+pub use form::StepForm;
 pub use head::{head_check, head_status_args, overlay_check};
 pub use homma_api::composition;
 pub use load::load;
@@ -64,6 +66,7 @@ pub use rows::{
     RoleTarget,
     Rows,
     SeatRow,
+    StepMiss,
     StepRow,
     ToolRow,
 };

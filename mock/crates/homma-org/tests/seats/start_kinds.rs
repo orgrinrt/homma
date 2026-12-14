@@ -24,7 +24,7 @@ fn declared(kind: &str, field: &str) -> (String, bool) {
 #[test]
 fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     let fields = [
-        ("start_step", "run", "string[]", true),
+        ("start_step", "run", "string[]", false),
         ("start_step", "after", "start_step[]", false),
         ("start_step", "when", "string[]", false),
         ("start_step", "repositories", "repository[]", false),
@@ -33,6 +33,8 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
         ("start_step", "within", "repository", false),
         ("start_step", "limit", "integer", false),
         ("start_step", "every_seat", "boolean", false),
+        ("start_step", "miss", "string", false),
+        ("start_step", "inputs", "string[]", false),
         ("start_step", "description", "string", true),
         ("repository", "remote", "string", true),
         ("repository", "directory", "string", false),
@@ -52,7 +54,7 @@ fn the_layer_declares_the_start_kinds_with_the_fields_the_design_gives() {
     // The control: the declaration names no field the design does not give a step.
     let kinds = seats::kinds().unwrap();
     let step = kinds.get("start_step").unwrap();
-    assert_eq!(step.fields.len(), 10, "{:?}", step.fields);
+    assert_eq!(step.fields.len(), 12, "{:?}", step.fields);
     assert_eq!(kinds.get("repository").unwrap().fields.len(), 3);
 }
 
@@ -171,6 +173,22 @@ fn a_step_s_check_is_read_as_a_program_and_an_empty_one_is_refused() {
 }
 
 #[test]
+fn a_check_row_loads_with_a_check_and_no_run() {
+    // Mutation: a `run` the kind declares required refuses the row at the load, and a row read
+    // with a run it does not hold fails the assertion on the empty list.
+    let text = "[[start_step]]\nid = \"seen\"\ndescription = \"d\"\ncheck = [\"tool\", \
+                \"--version\"]\n";
+    let rows = loaded(text).unwrap();
+    assert!(rows.steps()["seen"].run.is_empty());
+    assert_eq!(rows.steps()["seen"].check, ["tool", "--version"]);
+    // The control: the row's neighbour with a run and no check loads and holds a run.
+    let both =
+        format!("{text}\n[[start_step]]\nid = \"made\"\ndescription = \"d\"\nrun = [\"true\"]\n");
+    let rows = loaded(&both).unwrap();
+    assert_eq!(rows.steps()["made"].run, ["true"]);
+}
+
+#[test]
 fn a_step_s_within_is_read_as_the_repository_it_runs_from() {
     // Mutation: a step row read without its `within` holds none, and a `within` naming a row no
     // repository answers is not refused by the registry.
@@ -203,6 +221,62 @@ fn a_step_s_limit_is_read_as_the_seconds_each_of_its_programs_may_run() {
     let rows = loaded(text).unwrap();
     assert_eq!(rows.steps()["slow"].limit, Some(3600));
     assert_eq!(rows.steps()["quick"].limit, None);
+}
+
+#[test]
+fn step_miss_is_read_as_stop_or_report_and_any_other_word_is_refused_naming_the_step() {
+    // Mutation: a `miss` read as none leaves `report` read as `stop`; a word other than the two
+    // read as `stop` loads where it must be refused.
+    use homma_org::seats::StepMiss;
+    let row = |fields: &str| {
+        format!("[[start_step]]\nid = \"s\"\ndescription = \"d\"\nrun = [\"true\"]\n{fields}\n")
+    };
+    assert_eq!(loaded(&row("")).unwrap().steps()["s"].miss, StepMiss::Stop);
+    assert_eq!(
+        loaded(&row("miss = \"stop\"")).unwrap().steps()["s"].miss,
+        StepMiss::Stop
+    );
+    assert_eq!(
+        loaded(&row("miss = \"report\"")).unwrap().steps()["s"].miss,
+        StepMiss::Report
+    );
+    for bad in ["\"warn\"", "\"Report\""] {
+        let refused = loaded(&row(&format!("miss = {bad}"))).unwrap_err();
+        assert_eq!(refused.len(), 1, "{bad}: {refused:?}");
+        assert!(
+            refused[0].contains("`s`") && refused[0].contains("`miss`"),
+            "{bad}: {refused:?}"
+        );
+    }
+    // A word of another type is the registry's refusal of the field, which names the field.
+    for bad in ["1", "[\"stop\"]"] {
+        let refused = loaded(&row(&format!("miss = {bad}"))).unwrap_err();
+        assert_eq!(refused.len(), 1, "{bad}: {refused:?}");
+        assert!(refused[0].contains("`miss`"), "{bad}: {refused:?}");
+    }
+}
+
+#[test]
+fn step_inputs_is_read_as_the_paths_a_check_reads_and_an_empty_list_is_refused_naming_the_step() {
+    // Mutation: a row read without its `inputs` holds none, and an empty list written is read as
+    // none where it must be refused.
+    let row = |fields: &str| {
+        format!("[[start_step]]\nid = \"s\"\ndescription = \"d\"\ncheck = [\"c\"]\n{fields}\n")
+    };
+    assert!(loaded(&row("")).unwrap().steps()["s"].inputs.is_empty());
+    assert_eq!(
+        loaded(&row("inputs = [\"a.lock\", \"src\"]"))
+            .unwrap()
+            .steps()["s"]
+            .inputs,
+        ["a.lock", "src"]
+    );
+    let refused = loaded(&row("inputs = []")).unwrap_err();
+    assert_eq!(refused.len(), 1, "{refused:?}");
+    assert!(
+        refused[0].contains("`s`") && refused[0].contains("`inputs`"),
+        "{refused:?}"
+    );
 }
 
 #[test]

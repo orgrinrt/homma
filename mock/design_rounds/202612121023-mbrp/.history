@@ -1,0 +1,50 @@
+09bad821 chore: lock src changelist 202612121023-mbrp
+fe6d6736 test: record the whole run of the merged tree
+1ae64b5c test: hand the seat and rules runs a config directory of their own
+7d0c207f Merge remote-tracking branch 'origin/dev' into work/the-check-of-a-stood-up-seat
+83adb1fb test: record the whole run of the engine again
+d16994d5 docs: name the two added tests in the part 14 section
+257f0973 test: hold the tree git cannot judge in the one-answer test
+f9ae4f49 test: show the nudges' command name the key's variable
+aa454ae5 test: record the whole runs of the engine and the org crate
+ebc0c275 docs: write part 14 into the source changelist whole
+d51a8a84 test: end the handed program's group check without a vacuous pass
+591da6b0 test: show part 3 run at the compaction
+058e1125 test: hold every existing file in the untouched test
+c99cd150 test: compare the configuration directory and the start's files
+759667b6 test: hold the record and the commits in the planting test
+7a36257e fix: pass no agent file kind where the agents area is not checked
+0fa62262 fix: write the hook commands with the key's project variable
+fa26a4d8 fix: plant a drift only over rows the check names at a place
+3d92996e docs: write part 14 into the source changelist as built so far
+1833efb8 test: end the group of a rehearsal killed in a check at the next holder
+889af656 feat: say each step's outcome and times in a rehearsal's third area
+0eb0b47f fix: leave the check of a step not run alone in a rehearsal
+1bdb8a71 fix: empty the record's list of part 3 at a refused start
+fbed0a10 feat: read the verdict of `wait` and `show` through `held::answer`
+5007f443 chore: lock doc changelist 202612121023-mbrp
+e97668bd docs: say a cached step, the agents kinds and the hand-on lock file
+a8fe812a docs: open the doc changelist that answers the third lock
+14c8ca9a docs: record a cached step, the agents kinds and the hand-on lock file
+93463fc4 chore: unlock design round, deprecate its locked design
+22f67f6a chore: record the test history of parts twelve and thirteen
+331e39c6 docs: write out parts twelve and thirteen of the source changelist
+de1becae test: make the files of a rehearsal part of the untouched set
+74e2a428 feat: plant a fault of each miss rule in a rehearsal
+d420ca4d chore: record the test history of part eleven
+c5950682 docs: write out part eleven of the source changelist
+62482395 feat: add the rehearsal of a start run inside a session
+04d4d357 chore: record the test history of part ten
+832e055f feat: write the session's id into the start record
+7000601c fix: permit the home record under the host config directory
+32cf838c chore: close design round 202612131820
+8573dd5c chore: lock src changelist 202612131820
+0d2f3fbe test: record the engine run over the home record changes
+f3003752 test: assert the refusal lines of the home record's place
+c77c3081 test: record the engine run over the home record
+d86cec73 fix: permit the home record's root by the config directory
+403c4e32 chore: lock doc changelist 202612131820
+9ed7980f docs: open a round for the home record under the config dir
+bc851f87 chore: record the test history of part nine
+75530aff feat: hand a drift on as a kind and list it in the record
+c374001e chore: record the test history of part eight

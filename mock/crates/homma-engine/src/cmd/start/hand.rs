@@ -51,10 +51,10 @@ impl Running {
 ///
 /// # Errors
 /// A lock file cannot be made or locked, or the process cannot be started.
-pub(crate) fn on(manifest: &Path, locks: &Locks) -> Result<()> {
+pub(crate) fn on(manifest: &Path, tree: &Judged, locks: &Locks) -> Result<()> {
     for _ in 0 .. 2 {
         if let Some(queue) = locks.queue(LOCK_WAIT)? {
-            return spawn(manifest, queue);
+            return spawn(manifest, tree.root(), queue);
         }
     }
     Ok(())
@@ -62,14 +62,18 @@ pub(crate) fn on(manifest: &Path, locks: &Locks) -> Result<()> {
 
 /// `homma start run` called in a process of its own, left to run when this one ends, handed the
 /// queue lock `queue`. It is started in this process's group: it starts a session and a group of
-/// its own itself, which a process leading a group cannot.
-fn spawn(manifest: &Path, queue: crate::files::Lock) -> Result<()> {
+/// its own itself, which a process leading a group cannot. It is given the root of the tree the
+/// start judged by `--dir`, which names that tree wherever the variable of the project directory is
+/// not set, so the process of the steps judges the tree it was started for and no other.
+fn spawn(manifest: &Path, root: &Path, queue: crate::files::Lock) -> Result<()> {
     use std::process::{Command, Stdio};
     let exe = std::env::current_exe().context("the engine's own path")?;
     let mut command = Command::new(exe);
     command
         .arg("--config")
         .arg(manifest)
+        .arg("--dir")
+        .arg(root)
         .args(["start", "run"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
