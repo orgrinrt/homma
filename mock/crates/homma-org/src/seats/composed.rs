@@ -45,6 +45,10 @@ pub struct ComposedSeat {
     // Written where empty too, as the start's fields are: a record with no calls is one an earlier
     // build wrote.
     calls:           Items<String>,
+    // The removals its classes give, the kept ones on the denying side. The record does not hold
+    // them yet: the record's form changes once, with the rows of the removals.
+    #[serde(skip)]
+    removals:        Items<String>,
     // The fields a start reads back are always written, empty or not: a record that holds none of
     // them is one an earlier build wrote, and the read refuses it.
     plan:            Vec<PlannedStep>,
@@ -112,6 +116,10 @@ impl ComposedSeat {
             values,
             lists: Vec::new(),
             calls: Items {
+                allowed: BTreeMap::new(),
+                denied:  BTreeMap::new(),
+            },
+            removals: Items {
                 allowed: BTreeMap::new(),
                 denied:  BTreeMap::new(),
             },
@@ -194,6 +202,19 @@ impl ComposedSeat {
     /// and denied is on the denying side alone.
     pub const fn calls(&self) -> &Items<String> {
         &self.calls
+    }
+
+    /// The same seat with the removals its classes give. Not public, as `new`.
+    pub(crate) fn with_removals(mut self, removals: Items<String>) -> Self {
+        self.removals = removals;
+        self
+    }
+
+    /// The removals its classes give: each removal row a start of the seat takes away, with the
+    /// classes that gave it, and each removal a class keeps, on the denying side, with the classes
+    /// that keep it. A removal both given and kept is on the denying side alone.
+    pub const fn removals(&self) -> &Items<String> {
+        &self.removals
     }
 
     /// The lines under `permissions.allow` the seat is given: the allow lines of its guarded lists

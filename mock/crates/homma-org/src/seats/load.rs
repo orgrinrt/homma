@@ -17,6 +17,7 @@ use super::rows::{
     ClassRow,
     DenialRow,
     Reach,
+    RemovalRow,
     RepositoryRow,
     RoleRow,
     RoleTarget,
@@ -88,6 +89,28 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
                     prompt_fields: list(&row, "prompt_fields").unwrap_or_default(),
                     tools: list(&row, "tools").unwrap_or_default(),
                     denies: list(&row, "denies").unwrap_or_default(),
+                    removes: list(&row, "removes").unwrap_or_default(),
+                    keeps: list(&row, "keeps").unwrap_or_default(),
+                    description: text(&row, "description").unwrap_or_default(),
+                    file,
+                });
+            },
+            "removal" => {
+                let paths = list(&row, "paths").unwrap_or_default();
+                if paths.is_empty() {
+                    refused.push(Refusal::new(format!(
+                        "the removal `{id}` in {file} has no `paths`, and a removal takes away at \
+                         least one"
+                    )));
+                    continue;
+                }
+                rows.removals.insert(id.clone(), RemovalRow {
+                    id,
+                    paths,
+                    limit: row
+                        .field("limit")
+                        .and_then(Value::<Unresolved>::as_integer)
+                        .unwrap_or(0),
                     description: text(&row, "description").unwrap_or_default(),
                     file,
                 });
@@ -224,6 +247,7 @@ pub fn load(content: &Content) -> Result<Rows, Vec<Refusal>> {
         Ok(read) => rows.lists = read,
         Err(r) => refused.extend(r),
     }
+    rows.facts = content.removal_facts();
     rows.sources = content.source_words().map(<[String]>::to_vec);
     rows.shell_tool = content.shell_tool_name().map(str::to_string);
     if refused.is_empty() { Ok(rows) } else { Err(refused) }

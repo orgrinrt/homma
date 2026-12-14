@@ -28,6 +28,7 @@ mod matching;
 pub mod named;
 mod recorded;
 mod refused;
+mod removals;
 mod rows;
 mod steps;
 
@@ -45,6 +46,7 @@ pub use families::{
     PromptFields,
     Pushes,
     Reads,
+    Removals,
     Steps,
     SurfaceValues,
 };
@@ -61,6 +63,7 @@ pub use rows::{
     ClassRow,
     DenialRow,
     Reach,
+    RemovalRow,
     RepositoryRow,
     RoleRow,
     RoleTarget,

@@ -91,6 +91,7 @@ pub fn check(
     let mut refused = classes(rows);
     refused.extend(steps::rows_refusals(rows));
     refused.extend(super::calls::rows_refusals(rows));
+    refused.extend(super::removals::rows_refusals(rows));
     for name in only {
         if !rows.seats.contains_key(name) && !rows.roles.contains_key(name) {
             let line = Shown::line().said(Said::NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN);
@@ -380,6 +381,7 @@ fn compose(
     )
     .with_lists(lists(rows, &held))
     .with_calls(calls(rows, &held))
+    .with_removals(super::removals::composed(&held))
     .with_start(
         plan,
         reads.into_keys().collect(),
@@ -405,7 +407,9 @@ fn given_of<F: Union<Item = String>>(
 /// The refusals of a start's rows a seat holding `classes` is given, `who` naming the seat.
 fn start_lines(rows: &Rows, who: &str, classes: &ClassList) -> Vec<Refusal> {
     let held: Vec<&ClassRow> = classes.iter().filter_map(|c| rows.classes.get(c)).collect();
-    steps::seat_refusals(rows, who, &held)
+    let mut refused = steps::seat_refusals(rows, who, &held);
+    refused.extend(super::removals::seat_refusals(rows, who, &held));
+    refused
 }
 
 /// The calls the classes `held` give, composed by the law of a set with a denying side: the lines

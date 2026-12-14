@@ -57,11 +57,27 @@ pub(crate) fn layer_files(cfg: &Config, manifest: &Path) -> Vec<(PathBuf, String
 /// The content repository read from `root` with `layers`, under the config's
 /// name, lists and guard.
 pub(crate) fn content_at(cfg: &Config, root: &Path, layers: Vec<(String, String)>) -> Content {
+    // The home and the host's configuration directory are the process's own, as the surface reads
+    // them, so the check at a start and in a commit hook protect what each of them runs with.
+    let config = crate::cmd::surface::host_config().ok();
+    let places: Vec<PathBuf> = config
+        .iter()
+        .map(|dir| dir.join("settings.json"))
+        .chain(
+            ["settings.json", "settings.local.json"]
+                .iter()
+                .map(|file| root.join(".claude").join(file)),
+        )
+        .collect();
     Content::new(root, layers)
         .named(cfg.workspace.name.as_str())
         .lists(cfg.surface.lists.clone())
         .sources(cfg.start.sources.clone())
         .shell_tool(cfg.start.shell_tool.clone())
+        .removal_roots(cfg.start.removal_roots.clone())
+        .home(std::env::var_os("HOME").map(PathBuf::from))
+        .config_dir(config)
+        .place_files(places)
         .guarded(crate::cmd::surface::guard(cfg))
 }
 

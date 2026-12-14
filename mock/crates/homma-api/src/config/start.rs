@@ -80,6 +80,9 @@ pub struct StartConfig {
     pub session_variable:   Option<String>,
     /// The name of the host's variable that holds the project directory.
     pub project_variable:   Option<String>,
+    /// The directories a removal may reach, each beginning `~/` or absolute; none says no removal
+    /// runs.
+    pub removal_roots:      Option<Vec<String>>,
 }
 
 impl StartConfig {
@@ -141,6 +144,7 @@ struct RawStart {
     file_seconds:       Option<u64>,
     session_variable:   Option<String>,
     project_variable:   Option<String>,
+    removal_roots:      Option<Vec<String>>,
 }
 
 impl TryFrom<RawStart> for StartConfig {
@@ -209,6 +213,7 @@ impl TryFrom<RawStart> for StartConfig {
             file_seconds:       raw.file_seconds,
             session_variable:   raw.session_variable,
             project_variable:   raw.project_variable,
+            removal_roots:      raw.removal_roots,
         })
     }
 }

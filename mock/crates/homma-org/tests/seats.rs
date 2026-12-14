@@ -112,10 +112,12 @@ fn homma_s_layer_declares_the_seat_the_class_and_the_role_with_the_fields_its_co
         "denies",
         "description",
         "dispatches",
+        "keeps",
         "lists",
         "prompt_fields",
         "pushes",
         "reads",
+        "removes",
         "steps",
         "tools",
         "values"
@@ -318,7 +320,7 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_and_the_field_a
         .collect();
     assert_eq!(
         refs.len(),
-        12,
+        14,
         "every reference field of homma's kinds: {refs:?}"
     );
     for (kind, field, ty, _) in refs {
@@ -345,13 +347,15 @@ fn every_reference_field_naming_no_row_is_refused_naming_the_row_and_the_field_a
             "repository" => "stash",
             "tool" => "search",
             "denial" => "no_restore",
+            "removal" => "scratch",
             _ => "reviewer",
         };
         let rows_there = "[[start_step]]\nid = \"warm\"\ndescription = \"d\"\nrun = [\"true\"]\n\n\
                           [[repository]]\nid = \"stash\"\ndescription = \"d\"\nremote = \"x/y\"\n\n\
                           [[tool]]\nid = \"search\"\ndescription = \"d\"\nverb = [\"search\"]\nreach \
                           = \"host\"\n\n[[denial]]\nid = \"no_restore\"\nreason = \"r\"\ninstead = \
-                          \"i\"\ntool = \"Bash\"\n\n";
+                          \"i\"\ntool = \"Bash\"\n\n[[removal]]\nid = \"scratch\"\ndescription = \
+                          \"d\"\npaths = [\"/x/y\"]\nlimit = 5\n\n";
         let kept = refusals_with(&format!(
             "{rows_there}{}",
             probe(&kind, &field, list, target)

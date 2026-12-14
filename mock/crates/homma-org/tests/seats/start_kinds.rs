@@ -298,3 +298,28 @@ fn a_class_naming_a_step_with_an_empty_run_adds_no_refusal_of_its_own() {
     assert_eq!(refused.len(), 1, "one refusal, the empty run: {refused:?}");
     assert!(refused[0].contains("empty"), "{refused:?}");
 }
+
+#[test]
+fn the_layer_declares_the_removal_kind_and_a_class_s_removes_and_keeps() {
+    // Mutation: a field left out of the layer, a type of `string[]` for `paths` or a `limit` that is
+    // not required fails the comparison; a removal row with a field beyond these three fails the count.
+    let fields = [
+        ("removal", "paths", "string[]", true),
+        ("removal", "limit", "integer", true),
+        ("removal", "description", "string", true),
+        ("seat_class", "removes", "removal[]", false),
+        ("seat_class", "keeps", "removal[]", false),
+    ];
+    for (kind, field, ty, required) in fields {
+        assert_eq!(
+            declared(kind, field),
+            (ty.to_string(), required),
+            "{kind}.{field}"
+        );
+    }
+    assert_eq!(
+        seats::kinds().unwrap().get("removal").unwrap().fields.len(),
+        3
+    );
+    assert!(seats::homma_kinds().iter().any(|k| k == "removal"));
+}

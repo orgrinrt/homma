@@ -327,6 +327,7 @@ fn the_law_holds_for_every_family_the_source_declares() {
         PromptFields,
         Pushes,
         Reads,
+        Removals,
         Steps,
         SurfaceValues,
     };
@@ -419,4 +420,20 @@ fn the_source_declares_the_four_families_of_a_start_as_sets_with_no_denying_side
     }
     // The control: the family with a denying side is still one, so the check above can fail.
     assert!(declared.iter().any(|(_, _, denies)| *denies));
+}
+
+#[test]
+fn the_source_declares_the_removals_as_a_set_with_a_denying_side() {
+    // Mutation: leaving the family out of the one list, or declaring it with no denying side, so a
+    // keep could not win over a removal another class gives.
+    let declared = homma_org::seat_families!(declared);
+    let family = declared
+        .iter()
+        .find(|(n, ..)| *n == "removals")
+        .unwrap_or_else(|| panic!("no family `removals`: {declared:?}"));
+    assert!(family.2, "`removals` has a denying side, the keeps");
+    assert!(
+        family.1.is_empty(),
+        "`removals` is a set and not a keyed family"
+    );
 }
