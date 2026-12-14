@@ -38,6 +38,8 @@ impl Said {
     /// After the id of a dispatched class that carries no agent facet.
     pub const A_CLASS_WITH_NO_AGENT_FACET_IS_NOT_DISPATCHED: Self =
         Self("a class with no agent facet, and only a class with one can be dispatched");
+    /// A removal no row answers, in its place.
+    pub const A_REMOVAL_NO_ROW_ANSWERS: Self = Self("a removal no row answers");
     /// After a role's clash: a role answers nothing.
     pub const A_ROLE_HAS_NO_ANSWERS: Self =
         Self("a role has no answers, so a mix that needs one is a seat");
@@ -142,6 +144,8 @@ impl Said {
     pub const THE_CLASS: Self = Self("the class");
     /// Ahead of the ids of several classes.
     pub const THE_CLASSES: Self = Self("the classes");
+    /// Ahead of a removal row's id.
+    pub const THE_REMOVAL: Self = Self("the removal");
     /// Ahead of a role's id.
     pub const THE_ROLE: Self = Self("the role");
     /// Ahead of the roles there are, where the role a start takes answers no

@@ -64,6 +64,59 @@ fn an_untracked_layer_declaring_homma_s_kind_in_a_spelling_the_registry_folds_is
 }
 
 #[test]
+fn an_untracked_layer_carrying_the_roots_the_floor_programs_or_the_catalogue_is_refused_by_name() {
+    // Mutation: a check that reads none of the five leaves each case with no line; one that refuses
+    // an `unset` by its text, and not by the first level of its path, refuses `orgs.x` below.
+    let guarded = [
+        (
+            "`[start] removal_roots`",
+            "[start]\nremoval_roots = [\"~/cache\"]\n",
+        ),
+        (
+            "`[start] floor_programs`",
+            "[start]\nfloor_programs = [\"git\"]\n",
+        ),
+        ("`[org]`", "[org.oz]\nrole = \"king\"\nhandle = \"oz\"\n"),
+        ("`[offices]`", "[offices.watch]\nping = \"a\"\n"),
+        (
+            "an `unset` of a path under `[org]`",
+            "unset = [\"tools.dashboard\", \"org.oz\"]\n",
+        ),
+        ("an `unset` of a path under `[org]`", "unset = [\"org\"]\n"),
+        (
+            "an `unset` of a path under `[offices]`",
+            "unset = [\"offices.watch.ping\"]\n",
+        ),
+    ];
+    for (what, text) in guarded {
+        let lines = overlay(text, false);
+        assert_eq!(lines.len(), 1, "{what}: {lines:?}");
+        assert!(
+            lines[0].contains("`homma.local.toml`") && lines[0].contains(what),
+            "{what}: {lines:?}"
+        );
+        assert_eq!(overlay(text, true), Vec::<String>::new(), "{what} tracked");
+    }
+}
+
+#[test]
+fn an_untracked_layer_may_carry_the_neighbours_of_the_roots_and_of_the_catalogue() {
+    // The catalogue's neighbours name no identity, and a limit is no grant. Mutation: refusing the
+    // whole `[start]` table, or any `unset`, refuses these.
+    for text in [
+        "[start]\nfound_seconds = 4\ncall_seconds = 3\n",
+        "[lease]\nttl_seconds = 30\n",
+        "[paths]\nidentities = \"x\"\n",
+        "[search]\npresets = [\"a\"]\n",
+        "unset = [\"tools.dashboard\"]\n",
+        "unset = [\"orgs.x\", \"office.x\"]\n",
+        "[org]\n",
+    ] {
+        assert_eq!(overlay(text, false), Vec::<String>::new(), "{text}");
+    }
+}
+
+#[test]
 fn an_untracked_layer_may_carry_the_role_a_hook_row_of_the_project_and_its_own_kinds() {
     for text in [
         "[session]\nrole = \"coordinator\"\n",

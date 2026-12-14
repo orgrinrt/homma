@@ -83,6 +83,12 @@ pub struct StartConfig {
     /// The directories a removal may reach, each beginning `~/` or absolute; none says no removal
     /// runs.
     pub removal_roots:      Option<Vec<String>>,
+    /// How long the listing of what lies under the roots may take, in seconds; none says nothing
+    /// is listed, and zero is refused where the table is read.
+    pub found_seconds:      Option<u64>,
+    /// The names of programs a removal never takes, which a start resolves through the search
+    /// path; the program of git is among them whatever the key says.
+    pub floor_programs:     Option<Vec<String>>,
 }
 
 impl StartConfig {
@@ -145,6 +151,8 @@ struct RawStart {
     session_variable:   Option<String>,
     project_variable:   Option<String>,
     removal_roots:      Option<Vec<String>>,
+    found_seconds:      Option<u64>,
+    floor_programs:     Option<Vec<String>>,
 }
 
 impl TryFrom<RawStart> for StartConfig {
@@ -192,6 +200,13 @@ impl TryFrom<RawStart> for StartConfig {
                     .to_string(),
             );
         }
+        if raw.found_seconds == Some(0) {
+            return Err(
+                "`[start] found_seconds` is zero, which would end every listing of what lies under \
+                 the roots before it began; write a whole number of seconds above zero"
+                    .to_string(),
+            );
+        }
         Ok(Self {
             source_field:       raw.source_field,
             session_field:      raw.session_field,
@@ -214,6 +229,8 @@ impl TryFrom<RawStart> for StartConfig {
             session_variable:   raw.session_variable,
             project_variable:   raw.project_variable,
             removal_roots:      raw.removal_roots,
+            found_seconds:      raw.found_seconds,
+            floor_programs:     raw.floor_programs,
         })
     }
 }

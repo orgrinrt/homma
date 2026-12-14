@@ -122,6 +122,10 @@ impl Said {
     pub const ITEMS_CHANGED: Self = Self("items changed");
     /// Ahead of the guarded entry a refused key lies under.
     pub const IT_LIES_UNDER: Self = Self("it lies under");
+    /// After a class's id, ahead of a removal it needs left undone.
+    pub const KEEPS: Self = Self("keeps");
+    /// Ahead of a removal row's old and new limit.
+    pub const LIMIT: Self = Self("limit");
     /// After the count of the guarded list keys read back from the binding
     /// record that lie under no setting entry: none of them is named, since
     /// that read builds no key's levels.
@@ -174,6 +178,8 @@ impl Said {
     /// `put` handed a value of no type the row's form takes.
     pub const NO_VALUE_OF_ITS_TYPE: Self =
         Self("is given no value of a type its form takes, so nothing is written");
+    /// A removal row whose paths changed, none of them shown.
+    pub const PATHS_CHANGED: Self = Self("paths changed");
     /// Ahead of a row's old and new places.
     pub const PLACES: Self = Self("places");
     /// A range of `changes` that is not two commits that resolve.
@@ -183,6 +189,8 @@ impl Said {
     );
     /// A line about a key the guard refuses, ahead of the key.
     pub const REFUSED: Self = Self("refused");
+    /// After a class's id, ahead of a removal a start of its seat takes away.
+    pub const REMOVES: Self = Self("removes");
     /// The rows now compose the bound seat otherwise than its record holds.
     pub const ROWS_COMPOSE_OTHERWISE: Self =
         Self("the rows now compose this seat otherwise, and a new start takes it");
@@ -190,6 +198,10 @@ impl Said {
     pub const SEEN_READ: Self = Self("seen read");
     /// Ahead of a key a stop names.
     pub const SET: Self = Self("set");
+    /// The programs a removal never takes changed, none of them shown.
+    pub const START_FLOOR_PROGRAMS_CHANGED: Self = Self("`[start] floor_programs` changed");
+    /// The directories a removal may reach changed, none of them shown.
+    pub const START_REMOVAL_ROOTS_CHANGED: Self = Self("`[start] removal_roots` changed");
     /// Ahead of the host version homma's guarded list was taken at.
     pub const TAKEN_AT_HOST_VERSION: Self =
         Self("taken from the vendor's published list at host version");

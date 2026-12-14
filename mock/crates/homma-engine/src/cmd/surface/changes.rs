@@ -55,6 +55,8 @@ enum At<'a> {
 struct Side {
     /// The rows of homma's kinds.
     rows:     Rows,
+    /// The keys of `[start]` a seat's losses rest on, as its manifest sets them.
+    start:    rows::StartKeys,
     /// The lines of every guarded list the commit names.
     lines:    Vec<ListLine>,
     /// The registrations its hook rows of the user place give.
@@ -107,6 +109,8 @@ pub fn changes(
     };
     let mut listed = rows::listed(&old.rows, &new.rows);
     listed.extend(rows::steps(&old.rows, &new.rows));
+    listed.extend(rows::removals(&old.rows, &new.rows));
+    listed.extend(rows::start_keys(&old.start, &new.start));
     listed.extend(seat_lines(&was, &old.lines, &now, &new.lines));
     listed.extend(role_lines(&old.rows, &new.rows));
     listed.extend(registrations(&old.hooks, &new.hooks));
@@ -250,11 +254,16 @@ fn side_at(
     let mut paths = Vec::new();
     let mut sources = None;
     let mut shell_tool = None;
+    let mut start = rows::StartKeys::default();
     if let Some(text) = show(manifest)? {
         let beside = Path::new(manifest).parent().unwrap_or(Path::new(""));
         let parsed = Config::parse(&text).ok();
         sources = parsed.as_ref().and_then(|c| c.start.sources.clone());
         shell_tool = parsed.as_ref().and_then(|c| c.start.shell_tool.clone());
+        start = rows::StartKeys {
+            removal_roots:  parsed.as_ref().and_then(|c| c.start.removal_roots.clone()),
+            floor_programs: parsed.as_ref().and_then(|c| c.start.floor_programs.clone()),
+        };
         let named = parsed
             .map(|c| c.layers.names().to_vec())
             .unwrap_or_default();
@@ -285,12 +294,16 @@ fn side_at(
             put(path, &text)?;
         }
     }
-    let content = Content::new(base.as_path(), layers)
-        .named(cfg.workspace.name.as_str())
-        .lists(lists.clone())
-        .sources(sources)
-        .shell_tool(shell_tool)
-        .guarded(guarded.clone());
+    let content = crate::cmd::seat::with_host(
+        Content::new(base.as_path(), layers)
+            .named(cfg.workspace.name.as_str())
+            .lists(lists.clone())
+            .sources(sources)
+            .shell_tool(shell_tool)
+            .removal_roots(start.removal_roots.clone())
+            .guarded(guarded.clone()),
+        root,
+    );
     let rows = match seats::load(&content) {
         Ok(rows) => rows,
         Err(refused) => {
@@ -309,6 +322,7 @@ fn side_at(
     }
     Ok(Some(Side {
         rows,
+        start,
         lines,
         hooks: UserRegistration::read(ws, &paths).map_err(anyhow::Error::msg)?,
         blessing: Blessing::read(&paths).map_err(anyhow::Error::msg)?,

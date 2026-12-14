@@ -57,8 +57,23 @@ pub(crate) fn layer_files(cfg: &Config, manifest: &Path) -> Vec<(PathBuf, String
 /// The content repository read from `root` with `layers`, under the config's
 /// name, lists and guard.
 pub(crate) fn content_at(cfg: &Config, root: &Path, layers: Vec<(String, String)>) -> Content {
-    // The home and the host's configuration directory are the process's own, as the surface reads
-    // them, so the check at a start and in a commit hook protect what each of them runs with.
+    with_host(
+        Content::new(root, layers)
+            .named(cfg.workspace.name.as_str())
+            .lists(cfg.surface.lists.clone())
+            .sources(cfg.start.sources.clone())
+            .shell_tool(cfg.start.shell_tool.clone())
+            .removal_roots(cfg.start.removal_roots.clone())
+            .guarded(crate::cmd::surface::guard(cfg)),
+        root,
+    )
+}
+
+/// `content` with the facts of the process the check of a removal reads: the home, the host's
+/// configuration directory and the files of the places the surface writes, the settings files of the
+/// tree at `tree` among them, so the check at a start and in a commit hook protect what each of them
+/// runs with.
+pub(crate) fn with_host(content: Content, tree: &Path) -> Content {
     let config = crate::cmd::surface::host_config().ok();
     let places: Vec<PathBuf> = config
         .iter()
@@ -66,19 +81,14 @@ pub(crate) fn content_at(cfg: &Config, root: &Path, layers: Vec<(String, String)
         .chain(
             ["settings.json", "settings.local.json"]
                 .iter()
-                .map(|file| root.join(".claude").join(file)),
+                .map(|file| tree.join(".claude").join(file)),
         )
         .collect();
-    Content::new(root, layers)
-        .named(cfg.workspace.name.as_str())
-        .lists(cfg.surface.lists.clone())
-        .sources(cfg.start.sources.clone())
-        .shell_tool(cfg.start.shell_tool.clone())
-        .removal_roots(cfg.start.removal_roots.clone())
+    content
+        .repository_root(tree)
         .home(std::env::var_os("HOME").map(PathBuf::from))
         .config_dir(config)
         .place_files(places)
-        .guarded(crate::cmd::surface::guard(cfg))
 }
 
 /// The manifest at `manifest` and every layer of it that is there, lowest

@@ -40,7 +40,7 @@ pub(crate) use compose::{Composing, composed, composing, of_role, role_ids};
 pub use denied::denied;
 pub use given::given;
 pub(crate) use record::{Recorded, RecordedRepository, RecordedStep};
-pub(crate) use source::{content, layer_files, source};
+pub(crate) use source::{content, layer_files, source, with_host};
 
 /// Where the binding record lies under the common git directory.
 const RECORD: &str = "homma/seat.toml";

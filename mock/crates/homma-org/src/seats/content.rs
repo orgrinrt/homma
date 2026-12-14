@@ -176,10 +176,21 @@ impl Content {
         self
     }
 
-    /// What the check of a removal reads beside the rows, with the repository's root.
+    /// The same, with the content repository's root the check of a removal protects, where the
+    /// rows are read under another directory than the repository's own, as a commit's files are.
+    #[must_use]
+    pub fn repository_root(mut self, root: &Path) -> Self {
+        self.facts.root = root.to_path_buf();
+        self
+    }
+
+    /// What the check of a removal reads beside the rows: the repository's root is the one handed in
+    /// or, with none, the one the rows are read under.
     pub(crate) fn removal_facts(&self) -> super::removals::Facts {
         let mut facts = self.facts.clone();
-        facts.root = self.root.clone();
+        if facts.root.as_os_str().is_empty() {
+            facts.root = self.root.clone();
+        }
         facts
     }
 
