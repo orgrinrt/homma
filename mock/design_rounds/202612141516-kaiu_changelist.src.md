@@ -32,6 +32,10 @@ The source of the round whose doc changelist brings the pages a reader meets to 
 - `the_opt_out_the_readme_names_is_the_one_the_launcher_reads`: fails when the launcher's readme stops naming the variable, and when the derived name is not `HOMMA_NO_SELF_UPDATE`.
 - `the_readme_names_the_launchers_commands` and `the_readme_examples_are_real`: read the root readme, whose `homma workspace` row is rewritten in the doc changelist. The first parses every form the row writes against the launcher's own parser and runs the `config` verbs, so the added `--branch <name>` and `--force` are parsed as forms; the second runs each command span of the readme against the engine's help.
 
+## A correction to the doc changelist
+
+- The doc changelist, locked, says the launcher readme gives `--engine`'s directory as `mock/crates/homma-engine`. The readme gives it as the directory of the `homma-engine` package, which the launcher names when it is given the top of the repository, since a path with `mock/` in it is no sentence for a stranger on the registry.
+
 ## Left, and why
 
 - The crate-level documentation of `homma-store` and a few comments of `homma-store` and `homma-org` speak of a design round and of reviews. The crates are published nowhere and the text is not rustdoc of a published package. It is left, and the crate summaries and designs beside it say what is so.
