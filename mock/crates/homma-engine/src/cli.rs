@@ -739,16 +739,22 @@ pub enum RulesOp {
         principles: PrinciplesArgs,
     },
 
-    /// The cards a session loads, with their sizes.
+    /// What a session loads, of every corpus, with sizes.
     ///
-    /// With `--all`, the count and bytes for each role row and a session of no
-    /// role, at each place, instead.
+    /// One row a kind, the cards, the principles, the skills and the modes,
+    /// each item with its bytes. With `--all`, the count and bytes of each kind
+    /// for each role row and a session of no role, at each place, instead. The
+    /// skills are read where `skills render` reads them, and the modes by the
+    /// options it takes.
     Load {
         #[command(flatten)]
         session: SessionArgs,
 
         #[command(flatten)]
         principles: PrinciplesArgs,
+
+        #[command(flatten)]
+        modes: ModesArgs,
 
         /// Every role row and a session of no role, at each place, one line
         /// each.
@@ -801,6 +807,10 @@ pub struct ModesArgs {
     /// The most characters a mode's body may hold.
     #[arg(long, requires = "modes")]
     pub mode_body_max: Option<usize>,
+
+    /// Take every `effort` key out and leave no mode skill.
+    #[arg(long)]
+    pub no_effort: bool,
 }
 
 /// `skills` subcommands.
@@ -820,13 +830,17 @@ pub enum SkillsOp {
     /// its `effort` key as written, unless `--no-effort` says a change of
     /// effort would not keep the cache: then every effort key is taken out and
     /// no mode skill is left.
+    ///
+    /// Only the skills and modes the session loads are written, by the role the
+    /// binding record names or `--role` and by the place the cloud variable
+    /// says or `--place`; one an earlier run wrote that the session now
+    /// excludes is taken away.
     Render {
         #[command(flatten)]
-        modes: ModesArgs,
+        session: SessionArgs,
 
-        /// Take every `effort` key out and leave no mode skill.
-        #[arg(long)]
-        no_effort: bool,
+        #[command(flatten)]
+        modes: ModesArgs,
     },
 }
 

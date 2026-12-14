@@ -445,6 +445,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 RulesOp::Load {
                     session,
                     principles,
+                    modes,
                     all,
                 } => {
                     let cfg = load_config(&cli)?;
@@ -453,6 +454,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                         &config_path(&cli),
                         session,
                         principles,
+                        modes,
                         *all,
                         cli.output,
                     )?;
@@ -597,11 +599,11 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                     Ok(Outcome::Ok)
                 },
                 SkillsOp::Render {
+                    session,
                     modes,
-                    no_effort,
                 } => {
                     let cfg = load_config(&cli)?;
-                    skills::render::run(&cfg, modes, !*no_effort, cli.output)?;
+                    skills::render::run(&cfg, &config_path(&cli), session, modes, cli.output)?;
                     Ok(Outcome::Ok)
                 },
             }

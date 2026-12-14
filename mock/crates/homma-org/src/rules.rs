@@ -23,6 +23,7 @@ use homma_api::rule::{self, MetaError, RuleMeta};
 use homma_api::session::Session;
 use serde::Serialize;
 
+use crate::admit::{self, admits};
 use crate::surface::{self, Kind, Shape, TMPL_SUFFIX as RULE_SUFFIX};
 
 /// One rule, as authored.
@@ -117,30 +118,9 @@ impl std::fmt::Display for CorpusError {
                 path,
                 role,
                 known,
-            } => {
-                let known: Vec<String> = known.iter().map(|k| format!("`{k}`")).collect();
-                write!(
-                    f,
-                    "{}: `roles` names `{role}`, and no role row is `{role}`; the roles there are: \
-                     {}",
-                    path.display(),
-                    if known.is_empty() { "none".to_string() } else { known.join(", ") }
-                )
-            },
+            } => f.write_str(&admit::unknown_role_text(path, role, known)),
         }
     }
-}
-
-/// Whether `session` loads a card of a rule declaring `meta`.
-///
-/// A session no start bound takes every role; a rule naming no role binds
-/// every role; a rule naming no place binds both.
-pub fn admits(session: &Session, meta: &RuleMeta) -> bool {
-    let role = match &session.role {
-        None => true,
-        Some(r) => meta.roles.is_empty() || meta.roles.contains(r),
-    };
-    role && meta.place.is_none_or(|p| p == session.place)
 }
 
 impl std::error::Error for CorpusError {}
@@ -252,12 +232,7 @@ impl Corpus {
     /// among `known`, the ids of the role rows there are.
     pub fn check_roles(&self, known: &[&str]) -> Result<(), CorpusError> {
         for r in self.cards() {
-            if let Some(role) = r
-                .meta
-                .roles
-                .iter()
-                .find(|role| !known.contains(&role.as_str()))
-            {
+            if let Some(role) = admit::unknown_role(&r.meta, known) {
                 return Err(CorpusError::UnknownRole {
                     path:  r.source.clone(),
                     role:  role.to_string(),

@@ -20,6 +20,8 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
+use crate::frontmatter::{Block, FrontmatterError};
+
 /// The id of a role row: a name of the reference standard, a lowercase letter
 /// and then lowercase letters, digits and `_`.
 ///
@@ -117,6 +119,53 @@ pub struct Session {
     pub role:  Option<RoleName>,
     /// Where it runs.
     pub place: Place,
+}
+
+/// What an item of any corpus declares of whom it is for: the roles it binds
+/// and the one place it binds.
+///
+/// A rule's meta, a skill's and a mode's each carry the two keys `roles` and
+/// `where`, read by [`read_audience`], and the one function that admits an item
+/// for a session asks this and nothing else of the item.
+pub trait Audience {
+    /// The roles the item is for, empty for an item that is for every role.
+    fn roles(&self) -> &[RoleName];
+
+    /// The one place the item is for, `None` for an item that is for both.
+    fn place(&self) -> Option<Place>;
+}
+
+/// The audience a frontmatter block declares: its `roles` and its `where`.
+///
+/// One reader for every corpus, so a role word or a place word is refused the
+/// same way wherever it is written.
+pub(crate) fn read_audience(
+    block: &Block,
+) -> Result<(Vec<RoleName>, Option<Place>), FrontmatterError> {
+    let roles = block
+        .list("roles")?
+        .iter()
+        .map(|word| {
+            RoleName::new(word).map_err(|e| {
+                FrontmatterError::BadValue {
+                    key:    "roles".into(),
+                    reason: e.to_string(),
+                }
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let place = block
+        .optional("where")
+        .map(|word| {
+            word.parse::<Place>().map_err(|e| {
+                FrontmatterError::BadValue {
+                    key:    "where".into(),
+                    reason: e.to_string(),
+                }
+            })
+        })
+        .transpose()?;
+    Ok((roles, place))
 }
 
 impl Session {

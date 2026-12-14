@@ -170,6 +170,14 @@ fn load_all(root: &Path) -> Vec<serde_json::Value> {
     doc["rows"].as_array().unwrap().clone()
 }
 
+/// The card rows of `rules load --all`: each row names its kind, and the scoped count is a card's.
+fn card_rows(root: &Path) -> Vec<serde_json::Value> {
+    let mut rows = load_all(root);
+    assert!(rows.iter().all(|r| r["kind"].is_string()), "{rows:?}");
+    rows.retain(|r| r["kind"] == "card");
+    rows
+}
+
 #[test]
 fn a_gated_card_is_counted_apart_from_the_loaded_ones() {
     let d = content("review");
@@ -179,7 +187,7 @@ fn a_gated_card_is_counted_apart_from_the_loaded_ones() {
         "---\ntopics: [gated]\nfires: \"in rust\"\nkind: reflex\npaths: [\"**/*.rs\"]\n---\n\n# \
          gated\n\nThe card.\n",
     );
-    let rows = load_all(d.path());
+    let rows = card_rows(d.path());
     assert!(!rows.is_empty());
     for r in &rows {
         assert_eq!(r["scoped_cards"], 1, "{r}");
@@ -187,7 +195,7 @@ fn a_gated_card_is_counted_apart_from_the_loaded_ones() {
     }
     // The control: without the gated rule nothing is reported scoped.
     fs::remove_file(d.path().join(".shared/rules/gated.md.tmpl")).unwrap();
-    let rows = load_all(d.path());
+    let rows = card_rows(d.path());
     assert!(!rows.is_empty());
     assert!(rows.iter().all(|r| r["scoped_cards"] == 0), "{rows:?}");
 }

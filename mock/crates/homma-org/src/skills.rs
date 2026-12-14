@@ -25,9 +25,12 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use homma_api::frontmatter;
+use homma_api::session::Session;
 use homma_api::skill::{self, SkillError, SkillMeta};
 use serde::Serialize;
 
+use crate::admit::{self, admits};
+use crate::skill_files::{copy_link, copy_mode};
 use crate::surface::{self, Kind, Shape};
 
 /// Suffix of an authored template, anywhere inside a skill.
@@ -89,11 +92,22 @@ pub enum SkillsError {
         path:  PathBuf,
         cause: io::Error,
     },
+    /// A skill's `roles` names a role no role row answers.
+    UnknownRole {
+        path:  PathBuf,
+        role:  String,
+        known: Vec<String>,
+    },
 }
 
 impl std::fmt::Display for SkillsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::UnknownRole {
+                path,
+                role,
+                known,
+            } => f.write_str(&admit::unknown_role_text(path, role, known)),
             Self::Unreadable {
                 path,
                 cause,
@@ -197,10 +211,36 @@ impl Skills {
         })
     }
 
-    /// Render every skill into `dst`, returning the files written.
+    /// Refuses a skill whose `roles` names a role that is not among `known`,
+    /// the ids of the role rows there are.
+    pub fn check_roles(&self, known: &[&str]) -> Result<(), SkillsError> {
+        for s in &self.skills {
+            if let Some(role) = admit::unknown_role(&s.meta, known) {
+                return Err(SkillsError::UnknownRole {
+                    path:  s.dir.join(MANIFEST),
+                    role:  role.to_string(),
+                    known: known.iter().map(|k| (*k).to_string()).collect(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// The skills `session` does not load.
+    pub fn withheld<'a>(&'a self, session: &'a Session) -> impl Iterator<Item = &'a Skill> {
+        self.skills
+            .iter()
+            .filter(move |s| !admits(session, &s.meta))
+    }
+
+    /// Render every skill `session` loads into `dst`, returning the files
+    /// written.
     ///
     /// Each skill's generated directory is removed first, so a file dropped
-    /// from the authored side does not survive in the generated one. A
+    /// from the authored side does not survive in the generated one. The
+    /// directory of a skill the session does not load is removed and nothing is
+    /// written in its place: the skill claims it, so an earlier render wrote it,
+    /// and the stale copy would be listed to a session the skill is not for. A
     /// directory in `dst` that no authored skill claims is left alone and
     /// reported by [`Self::unclaimed`], since deleting what this pass did not
     /// write is a decision for whoever put it there.
@@ -208,7 +248,12 @@ impl Skills {
     /// Where `keep_effort` is false, the `effort` key is taken out of each
     /// rendered manifest's frontmatter: the effort gate decided a change of
     /// effort would empty the host's prompt cache.
-    pub fn render(&self, dst: &Path, keep_effort: bool) -> Result<Vec<PathBuf>, SkillsError> {
+    pub fn render(
+        &self,
+        dst: &Path,
+        keep_effort: bool,
+        session: &Session,
+    ) -> Result<Vec<PathBuf>, SkillsError> {
         fs::create_dir_all(dst).map_err(|cause| {
             SkillsError::Write {
                 path: dst.to_path_buf(),
@@ -219,6 +264,17 @@ impl Skills {
         let mut written = Vec::new();
         for s in &self.skills {
             let out = dst.join(&s.name);
+            if !admits(session, &s.meta) {
+                if out.exists() {
+                    fs::remove_dir_all(&out).map_err(|cause| {
+                        SkillsError::Write {
+                            path: out.clone(),
+                            cause,
+                        }
+                    })?;
+                }
+                continue;
+            }
             if out.exists() {
                 fs::remove_dir_all(&out).map_err(|cause| {
                     SkillsError::Write {
@@ -304,8 +360,14 @@ impl Skills {
                         }
                     })?;
                     let mut out = self.render_one(s, &source, &path)?;
-                    if !keep_effort && file == MANIFEST {
-                        out = frontmatter::without_key(&out, "effort");
+                    if file == MANIFEST {
+                        // The audience is the corpus's own: the host reads neither
+                        // key, and a session is shown a skill it already is for.
+                        out = frontmatter::without_key(&out, "roles");
+                        out = frontmatter::without_key(&out, "where");
+                        if !keep_effort {
+                            out = frontmatter::without_key(&out, "effort");
+                        }
                     }
                     let target = dst.join(rendered_name);
                     surface::write(&target, &out).map_err(|cause| {
@@ -408,66 +470,4 @@ fn cites(dir: &Path, filename: &str, link: &str) -> Result<bool, SkillsError> {
         }
     }
     Ok(false)
-}
-
-/// Recreate a symlink rather than following it.
-///
-/// The link's own text is copied, so a relative one keeps pointing at the same
-/// place: the authored and generated trees sit at the same depth under the
-/// workspace root, which is what makes that true and is worth knowing before
-/// either moves.
-#[cfg(unix)]
-fn copy_link(src: &Path, dst: &Path) -> Result<(), SkillsError> {
-    let target = fs::read_link(src).map_err(|cause| {
-        SkillsError::Unreadable {
-            path: src.to_path_buf(),
-            cause,
-        }
-    })?;
-    std::os::unix::fs::symlink(&target, dst).map_err(|cause| {
-        SkillsError::Write {
-            path: dst.to_path_buf(),
-            cause,
-        }
-    })
-}
-
-/// Where symlinks are not available, the link is skipped and said so.
-#[cfg(not(unix))]
-fn copy_link(src: &Path, _dst: &Path) -> Result<(), SkillsError> {
-    Err(SkillsError::Write {
-        path:  src.to_path_buf(),
-        cause: io::Error::new(
-            io::ErrorKind::Unsupported,
-            "a skill carries a symlink and this platform cannot recreate one",
-        ),
-    })
-}
-
-/// Carry a file's permissions across a copy.
-#[cfg(unix)]
-fn copy_mode(src: &Path, dst: &Path) -> Result<(), SkillsError> {
-    use std::os::unix::fs::PermissionsExt;
-
-    let mode = fs::metadata(src)
-        .map_err(|cause| {
-            SkillsError::Unreadable {
-                path: src.to_path_buf(),
-                cause,
-            }
-        })?
-        .permissions()
-        .mode();
-    fs::set_permissions(dst, fs::Permissions::from_mode(mode)).map_err(|cause| {
-        SkillsError::Write {
-            path: dst.to_path_buf(),
-            cause,
-        }
-    })
-}
-
-/// Nothing to carry where the platform has no mode bits.
-#[cfg(not(unix))]
-fn copy_mode(_src: &Path, _dst: &Path) -> Result<(), SkillsError> {
-    Ok(())
 }

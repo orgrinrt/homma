@@ -13,8 +13,10 @@ use std::{fs, io};
 
 use homma_api::FrontmatterError;
 use homma_api::mode::{self, ModeMeta};
+use homma_api::session::Session;
 use serde::Serialize;
 
+use crate::admit::{self, admits};
 use crate::surface::{self, Kind, Shape};
 use crate::yaml;
 
@@ -67,11 +69,22 @@ pub enum ModesError {
         path:  PathBuf,
         cause: io::Error,
     },
+    /// A mode's `roles` names a role no role row answers.
+    UnknownRole {
+        path:  PathBuf,
+        role:  String,
+        known: Vec<String>,
+    },
 }
 
 impl std::fmt::Display for ModesError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::UnknownRole {
+                path,
+                role,
+                known,
+            } => f.write_str(&admit::unknown_role_text(path, role, known)),
             Self::Unreadable {
                 path,
                 cause,
@@ -196,6 +209,12 @@ impl Modes {
         self.modes.iter().any(|m| self.skill_name(m) == name)
     }
 
+    /// The description a mode's skill carries, which is what every session that
+    /// loads the mode is charged for.
+    pub fn description(m: &Mode) -> String {
+        format!("mode: {}. Use when {}.", m.name, m.meta.when)
+    }
+
     /// The generated `SKILL.md` of a mode: its frontmatter built from the meta,
     /// then the rendered body.
     pub fn skill_text(&self, m: &Mode) -> Result<String, ModesError> {
@@ -209,7 +228,7 @@ impl Modes {
                 reason,
             }
         })?;
-        let description = format!("mode: {}. Use when {}.", m.name, m.meta.when);
+        let description = Self::description(m);
         Ok(format!(
             "---\nname: {}\ndescription: {}\neffort: {}\n---\n\n{}",
             yaml::scalar(&self.skill_name(m)),
@@ -219,13 +238,39 @@ impl Modes {
         ))
     }
 
-    /// Write each mode's skill into `dst`, replacing what an earlier render
-    /// wrote there, and return the files written.
-    pub fn render(&self, dst: &Path) -> Result<Vec<PathBuf>, ModesError> {
+    /// Refuses a mode whose `roles` names a role that is not among `known`, the
+    /// ids of the role rows there are.
+    pub fn check_roles(&self, known: &[&str]) -> Result<(), ModesError> {
+        for m in &self.modes {
+            if let Some(role) = admit::unknown_role(&m.meta, known) {
+                return Err(ModesError::UnknownRole {
+                    path:  m.path.clone(),
+                    role:  role.to_string(),
+                    known: known.iter().map(|k| (*k).to_string()).collect(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// The modes `session` loads.
+    pub fn admitted<'a>(&'a self, session: &'a Session) -> impl Iterator<Item = &'a Mode> {
+        self.modes.iter().filter(move |m| admits(session, &m.meta))
+    }
+
+    /// Write the skill of each mode `session` loads into `dst`, replacing what
+    /// an earlier render wrote there, and return the files written.
+    ///
+    /// The skill of a mode the session does not load is removed and nothing is
+    /// written in its place: the mode claims it, so an earlier render wrote it.
+    pub fn render(&self, dst: &Path, session: &Session) -> Result<Vec<PathBuf>, ModesError> {
         let mut written = Vec::with_capacity(self.modes.len());
         for m in &self.modes {
             let dir = dst.join(self.skill_name(m));
             self.remove_one(&dir)?;
+            if !admits(session, &m.meta) {
+                continue;
+            }
             fs::create_dir_all(&dir).map_err(|cause| {
                 ModesError::Write {
                     path: dir.clone(),
