@@ -586,8 +586,8 @@ pub(crate) enum Loaded {
     Missing,
     /// There is a file that is not a record of the form the engine writes, and why.
     Unreadable(String),
-    /// The record.
-    Record(Record),
+    /// The record, boxed so that the value is no larger than the other variants need.
+    Record(Box<Record>),
 }
 
 impl Record {
@@ -611,7 +611,7 @@ impl Record {
         match std::fs::read_to_string(path) {
             Ok(text) => {
                 Ok(match Self::parse(&text) {
-                    Ok(record) => Loaded::Record(record),
+                    Ok(record) => Loaded::Record(Box::new(record)),
                     Err(why) => Loaded::Unreadable(why),
                 })
             },
@@ -625,7 +625,7 @@ impl Record {
     pub(crate) fn read(path: &Path) -> Result<Option<Self>> {
         match Self::load(path)? {
             Loaded::Missing => Ok(None),
-            Loaded::Record(record) => Ok(Some(record)),
+            Loaded::Record(record) => Ok(Some(*record)),
             Loaded::Unreadable(why) => anyhow::bail!("{}", Self::refusal(path, &why)),
         }
     }
@@ -720,7 +720,7 @@ impl Record {
         let mut replaced = None;
         let mut rec = match Self::load(path)? {
             Loaded::Missing => Self::default(),
-            Loaded::Record(record) => record,
+            Loaded::Record(record) => *record,
             Loaded::Unreadable(why) if replace => {
                 replaced = Some(why);
                 Self::default()

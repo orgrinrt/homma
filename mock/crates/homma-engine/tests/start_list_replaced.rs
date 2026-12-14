@@ -49,6 +49,9 @@ fn drifted() -> tempfile::TempDir {
 // Mutation: a refusal that writes its place and leaves the list as it stood, which keeps the earlier
 // start's drift at the config and at the payload; at the bind, which comes after a start that binds
 // has begun the record afresh, that and an afresh that keeps the list together keep it.
+/// A start refused: where it is refused, and the run that meets it.
+type RefusedRun<'a> = (&'a str, &'a dyn Fn(&Path) -> std::process::Output);
+
 #[test]
 fn list_replaced_by_a_start_refused_at_the_config_the_payload_or_the_bind() {
     let config = |root: &Path| {
@@ -63,8 +66,7 @@ fn list_replaced_by_a_start_refused_at_the_config_the_payload_or_the_bind() {
         std::fs::write(file, rows).unwrap();
         run(root, &[], "{\"source\":\"startup\"}", &[REGION])
     };
-    let cases: [(&str, &dyn Fn(&Path) -> std::process::Output); 3] =
-        [("config", &config), ("payload", &payload), ("bind", &bind)];
+    let cases: [RefusedRun<'_>; 3] = [("config", &config), ("payload", &payload), ("bind", &bind)];
     for (place, refuse) in cases {
         let d = drifted();
         let out = refuse(d.path());

@@ -256,18 +256,25 @@ impl ComposedSeat {
     /// guarded key, how its items are spelled, and the items given and
     /// denied, whichever classes gave them.
     pub fn allows_as(&self, other: &Self) -> bool {
-        fn spelled(
-            seat: &ComposedSeat,
-        ) -> Vec<(&[String], &ListShape, Vec<&String>, Vec<&String>)> {
+        /// One guarded list as it is compared: its key, how its items are spelled, and the
+        /// items given and denied.
+        #[derive(PartialEq)]
+        struct Spelled<'a> {
+            key:     &'a [String],
+            shape:   &'a ListShape,
+            allowed: Vec<&'a String>,
+            denied:  Vec<&'a String>,
+        }
+        fn spelled(seat: &ComposedSeat) -> Vec<Spelled<'_>> {
             seat.lists
                 .iter()
                 .map(|l| {
-                    (
-                        l.key.as_slice(),
-                        &l.shape,
-                        l.allowed.keys().collect(),
-                        l.denied.keys().collect(),
-                    )
+                    Spelled {
+                        key:     l.key.as_slice(),
+                        shape:   &l.shape,
+                        allowed: l.allowed.keys().collect(),
+                        denied:  l.denied.keys().collect(),
+                    }
                 })
                 .collect()
         }

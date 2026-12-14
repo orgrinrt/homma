@@ -31,13 +31,16 @@ use support::start::{
 };
 use support::surface::user;
 
-/// A refused payload, a layer that does not read, and a bind refused: each over a fixture that
-/// would otherwise bind.
-fn refusals() -> [(
+/// A refusal: the record's word for it, what it is, and the run that meets it over a fixture.
+type Refusal = (
     &'static str,
     &'static str,
     fn(&Path) -> std::process::Output,
-); 3] {
+);
+
+/// A refused payload, a layer that does not read, and a bind refused: each over a fixture that
+/// would otherwise bind.
+fn refusals() -> [Refusal; 3] {
     [
         ("config", "a layer that does not read", |root| {
             put(root, "homma.local.toml", "[session\n");

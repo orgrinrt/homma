@@ -50,24 +50,6 @@ fn say_nothing_is_written(failure: &anyhow::Error) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use super::{NoDirectoryLock, no_lock};
-
-    // Mutation: a start that takes a platform with no lock for any other refusal of a write refuses
-    // where the design has it go on, and one that takes every refusal for it goes on over a write
-    // that failed; the platform itself is not one a test can stand in for without a seam.
-    #[test]
-    fn only_a_platform_with_no_lock_is_a_refusal_a_start_goes_on_over() {
-        let none = anyhow::Error::from(NoDirectoryLock::of(Path::new("/a/place"), "place writer"))
-            .context("writing the place");
-        assert!(no_lock(&none));
-        assert!(!no_lock(&anyhow::anyhow!("a write that failed")));
-    }
-}
-
 /// The start refused at the surface for `causes`: written into the record, printed, exit 1.
 fn refuse(path: &Path, causes: Vec<String>) -> Result<Result<(), Outcome>> {
     for line in &causes {
@@ -189,4 +171,22 @@ pub(super) fn lay(
         rec.causes.clear();
     })?;
     Ok(Ok(()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{NoDirectoryLock, no_lock};
+
+    // Mutation: a start that takes a platform with no lock for any other refusal of a write refuses
+    // where the design has it go on, and one that takes every refusal for it goes on over a write
+    // that failed; the platform itself is not one a test can stand in for without a seam.
+    #[test]
+    fn only_a_platform_with_no_lock_is_a_refusal_a_start_goes_on_over() {
+        let none = anyhow::Error::from(NoDirectoryLock::of(Path::new("/a/place"), "place writer"))
+            .context("writing the place");
+        assert!(no_lock(&none));
+        assert!(!no_lock(&anyhow::anyhow!("a write that failed")));
+    }
 }

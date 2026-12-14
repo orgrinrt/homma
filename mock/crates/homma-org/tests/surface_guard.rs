@@ -190,7 +190,7 @@ fn a_setting_under_env_naming_a_guarded_variable_is_refused() {
     let (_, _, variables) = data();
     let env = vec!["env".to_string()];
     for v in &variables {
-        let at = in_env(&[v.clone()]);
+        let at = in_env(std::slice::from_ref(v));
         refused_under(guarded, "setting", &at, &env);
         let mut deeper = at.clone();
         deeper.push("deeper".into());

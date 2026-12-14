@@ -36,7 +36,17 @@ mod steps;
 
 pub use calls::{FOUND_VERB, REMOVAL_VERB, tool_lines};
 pub use check::{Refusal, check, unauthored};
-pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
+pub use compose::{
+    Given,
+    Items,
+    KeyedComposed,
+    KeyedGifts,
+    KeyedRefusal,
+    KeyedRefusals,
+    UnionGifts,
+    compose_keyed,
+    compose_union,
+};
 pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
 pub use content::{Content, KINDS, KINDS_LABEL, REGISTRY_DIR, kinds};
 pub use families::{

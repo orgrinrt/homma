@@ -15,8 +15,11 @@ const SKILL: &str = "---\nname: s\ndescription: \"when\"\neffort: high\n{AUDIENC
 const MODE: &str = "---\ntype: m\neffort: high\nwhen: \"when\"\nskills: []\ntools: []\nends_turn: \
                     false\n{AUDIENCE}---\n\nBody.\n";
 
+/// What one kind's parse gives of its audience: the roles and the place, or why it did not parse.
+type AudienceRead = Result<(Vec<RoleName>, Option<Place>), FrontmatterError>;
+
 /// The audience of each kind's text with `lines` written into its frontmatter.
-fn audiences(lines: &str) -> [Result<(Vec<RoleName>, Option<Place>), FrontmatterError>; 3] {
+fn audiences(lines: &str) -> [AudienceRead; 3] {
     let put = |t: &str| t.replace("{AUDIENCE}", lines);
     [
         rule::parse(&put(RULE)).map(|p| (p.meta.roles().to_vec(), p.meta.place())),

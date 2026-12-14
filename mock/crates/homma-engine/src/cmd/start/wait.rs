@@ -60,7 +60,7 @@ pub fn wait(cfg: &Config, dir: Option<&Path>) -> Result<Outcome> {
             // Steps owed have a process, or a process of the steps still has the repositories no
             // step names to clone and the closing lines to write.
             Loaded::Record(r) if r.unfinished() || read.busy => std::thread::sleep(POLL),
-            Loaded::Record(r) => break Some(r),
+            Loaded::Record(r) => break Some(*r),
             Loaded::Missing => break None,
             Loaded::Unreadable(why) => {
                 println!("{}", held::unreadable(&why, &root).line);

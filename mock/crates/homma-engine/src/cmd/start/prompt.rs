@@ -192,15 +192,27 @@ fn in_tree(
                 manifest,
                 tree,
                 &text,
-                bound.role.as_str(),
-                &wanted,
-                owes_clone,
-                again,
+                BoundSeat {
+                    role: bound.role.as_str(),
+                    wanted: &wanted,
+                    owes_clone,
+                    again,
+                },
                 &mut held,
             )
         },
         None => unbound_session(cfg, manifest, ws, tree, &text, option, &mut held),
     }
+}
+
+/// What a prompt of a bound session is checked against: the role it is bound as, the fields its
+/// seat wants, whether its seat owes a clone, and, where the start was refused at the surface, the
+/// source of the start whose part 3 runs again.
+struct BoundSeat<'a> {
+    role:       &'a str,
+    wanted:     &'a [String],
+    owes_clone: bool,
+    again:      Option<Option<String>>,
 }
 
 /// A prompt for a session that is bound: its fields checked, and where it carries them accepted,
@@ -210,12 +222,15 @@ fn bound_session(
     manifest: &Path,
     tree: &record::Judged,
     text: &str,
-    bound: &str,
-    wanted: &[String],
-    owes_clone: bool,
-    again: Option<Option<String>>,
+    seat: BoundSeat<'_>,
     held: &mut Option<crate::files::Lock>,
 ) -> Result<Outcome> {
+    let BoundSeat {
+        role: bound,
+        wanted,
+        owes_clone,
+        again,
+    } = seat;
     let path = &tree.record();
     let found = match read(text, &names(cfg, wanted)) {
         Ok(found) => found,

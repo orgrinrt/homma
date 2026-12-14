@@ -26,6 +26,10 @@ pub(crate) enum Composing {
     Refused(Vec<String>),
 }
 
+/// The rows read and the seats composed from them, or the lines refusing the rows, the tool rows
+/// or the composing.
+pub(crate) type Composition = Result<(Rows, Vec<ComposedSeat>), Vec<String>>;
+
 /// The seat the role `role` gives, composed as a bind composes it and nothing written: the
 /// layers, the rows at the head and the check.
 ///
@@ -95,7 +99,7 @@ pub(crate) fn composed(
     manifest: &Path,
     ws: &Workspace,
     names: &[String],
-) -> Result<Result<(Rows, Vec<ComposedSeat>), Vec<String>>> {
+) -> Result<Composition> {
     let src = source(cfg, manifest)?;
     let rows = match seats::load(&src.content) {
         Ok(rows) => rows,
