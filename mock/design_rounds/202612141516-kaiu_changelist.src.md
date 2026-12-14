@@ -1,6 +1,6 @@
 # src changelist
 
-The source of the round whose doc changelist brings the pages a reader meets to what the trunk does. The comments the launcher's package ships, and one test, are made to say what is so. No behaviour changes, no public signature changes, no version moves, and no `allow`, `expect` or `ignore` is added.
+The source of the round whose doc changelist brings the pages a reader meets to what the trunk does. The comments the launcher's package ships, and one test, are made to say what is so. No behaviour changes beyond the wording of one refusal, no public signature changes, no version moves, and no `allow`, `expect` or `ignore` is added.
 
 ## Changes
 
@@ -21,7 +21,7 @@ The source of the round whose doc changelist brings the pages a reader meets to 
 
 `launcher/src/workspace/reap.rs`:
 
-- A worktree is "somebody's checkout", and the worktrees a workspace keeps under `.worktrees/` are "the worktrees it makes". Both named a seat and the workspace's rules.
+- A worktree is "somebody's checkout", and the worktrees a workspace keeps under `.worktrees/` are "the worktrees it makes". Both named a seat and the workspace's rules. The refusal of `reap` over worktrees says "somebody's checkouts" where it said "somebody's seats", the one wording of a message that changes, and no test names it.
 
 `launcher/tests/descriptor_names_the_tree.rs`:
 
