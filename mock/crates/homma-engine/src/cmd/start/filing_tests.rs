@@ -126,6 +126,14 @@ fn filing_a_miss_is_the_kind_with_no_word_leading_its_id() {
     assert!(!is_miss("rehearsal:session"));
 }
 
+#[test]
+fn filing_a_removal_is_the_kind_led_by_removal_and_its_row_s_id_and_no_miss() {
+    // Mutation: the removal's word left out of the leading words reads a removal's pass as a miss's;
+    // a kind made of the id alone fails the first assertion.
+    assert_eq!(super::removal_kind("tidy"), "removal:tidy");
+    assert!(!is_miss(&super::removal_kind("tidy")));
+}
+
 // Mutation: a kind that leaves out its place, or a test of a drift that reads any id as one, fails
 // the first assertion or the second.
 #[test]

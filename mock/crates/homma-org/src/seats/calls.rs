@@ -166,17 +166,26 @@ fn verb(t: &ToolRow) -> Option<Refusal> {
 /// is offered it.
 pub const REMOVAL_VERB: [&str; 2] = ["start", "removal"];
 
-/// A tool row whose verb is, or begins with, the verb a start runs a removal by.
+/// The words after `homma` of the verb a start lists what is found under the roots by, as a child of
+/// its own: no session is offered it.
+pub const FOUND_VERB: [&str; 2] = ["start", "found"];
+
+/// A tool row whose verb is, or begins with, a verb a start runs a child of its own by: the
+/// removal's or the listing's.
 fn child_verb(t: &ToolRow) -> Option<Refusal> {
-    let named =
-        t.verb.len() >= REMOVAL_VERB.len() && t.verb.iter().zip(REMOVAL_VERB).all(|(w, r)| w == r);
-    named.then(|| {
+    [
+        (REMOVAL_VERB, "a removal"),
+        (FOUND_VERB, "the listing of what is found under the roots"),
+    ]
+    .into_iter()
+    .find(|(verb, _)| t.verb.len() >= verb.len() && t.verb.iter().zip(verb).all(|(w, r)| w == r))
+    .map(|(verb, what)| {
         Refusal::new(format!(
-            "the tool `{}` in {} names `homma {}`, the verb a start runs a removal by, which no \
+            "the tool `{}` in {} names `homma {}`, the verb a start runs {what} by, which no \
              session is offered",
             t.id,
             t.file,
-            REMOVAL_VERB.join(" ")
+            verb.join(" ")
         ))
     })
 }

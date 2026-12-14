@@ -25,6 +25,7 @@ mod ask;
 mod ended;
 mod field;
 mod filing;
+mod found;
 mod hand;
 mod held;
 mod inside;
@@ -54,6 +55,7 @@ mod tree;
 mod wait;
 
 pub use field::field;
+pub use found::found;
 pub use held::held;
 pub use plan::plan;
 pub use prompt::prompt;
@@ -433,6 +435,22 @@ fn steps(
                 if rec.removal_mut(&id).is_none() {
                     rec.removals.push(removed::Removal::pending(&id));
                     pending = true;
+                }
+            }
+            // The listing of what is found under the roots runs after the removals, as one more
+            // child under `[start] found_seconds`; with that key unset nothing is listed and the
+            // record says so. With no root no removal runs and nothing is listed.
+            let roots = cfg
+                .start
+                .removal_roots
+                .as_ref()
+                .is_some_and(|r| !r.is_empty());
+            if roots && rec.found.is_none() && rec.unlisted.is_none() {
+                if cfg.start.found_seconds.is_some() {
+                    rec.found = Some(removed::Found::pending());
+                    pending = true;
+                } else {
+                    rec.unlisted = Some(removed::UNLISTED.to_string());
                 }
             }
         }

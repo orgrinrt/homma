@@ -732,6 +732,7 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 Some(StartOp::Removal {
                     id,
                 }) => start::removal(&cfg, id),
+                Some(StartOp::Found) => start::found(&cfg),
             }
         },
         Command::Surface {

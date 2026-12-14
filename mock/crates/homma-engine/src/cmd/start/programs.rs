@@ -43,6 +43,8 @@ enum Bound {
     Key(Duration),
     /// A removal's `limit`, given whole to its child.
     Removal(Duration),
+    /// `[start] found_seconds`, given whole to the child that lists what is found under the roots.
+    Found(Duration),
 }
 
 impl Bound {
@@ -50,7 +52,7 @@ impl Bound {
     const fn duration(self) -> Option<Duration> {
         match self {
             Self::Unbounded => None,
-            Self::Limit(d) | Self::Key(d) | Self::Removal(d) => Some(d),
+            Self::Limit(d) | Self::Key(d) | Self::Removal(d) | Self::Found(d) => Some(d),
         }
     }
 
@@ -75,6 +77,13 @@ impl Bound {
             Self::Removal(_) => {
                 Some(format!(
                     "the removal `{step}` ran past its `limit` of {} s and was ended with its group",
+                    seconds.as_secs()
+                ))
+            },
+            Self::Found(_) => {
+                Some(format!(
+                    "the listing of what is found under the roots ran past `[start] found_seconds` \
+                     of {} s and was ended with its group",
                     seconds.as_secs()
                 ))
             },
@@ -106,7 +115,32 @@ pub(super) fn take(
     limit: Duration,
     file: &File,
 ) -> Result<Taken> {
-    let done = execute(root, marked, id, argv, Bound::Removal(limit), file)?;
+    ran(root, marked, id, argv, Bound::Removal(limit), file)
+}
+
+/// The child that lists what is found under the roots run as a removal's child is, under `[start]
+/// found_seconds` as its `limit`: `argv`, the engine's own executable as the listing's verb.
+pub(super) fn list(
+    root: &Path,
+    marked: &Marked<'_>,
+    argv: &[String],
+    limit: Duration,
+    file: &File,
+) -> Result<Taken> {
+    ran(root, marked, "found", argv, Bound::Found(limit), file)
+}
+
+/// A child of the start run by the runner of a step's programs under `bound`: exit 0 passes it, and
+/// any other end fails it, past its bound among them.
+fn ran(
+    root: &Path,
+    marked: &Marked<'_>,
+    id: &str,
+    argv: &[String],
+    bound: Bound,
+    file: &File,
+) -> Result<Taken> {
+    let done = execute(root, marked, id, argv, bound, file)?;
     let outcome = if done.code == Some(0) && !done.cut { Became::Passed } else { Became::Failed };
     Ok(Taken {
         outcome,

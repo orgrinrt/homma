@@ -257,3 +257,36 @@ fn no_repair_passes_where_it_would_loop_wait_on_a_person_or_have_no_tree_to_name
     assert!(line.ends_with("no repair passes"), "{line}");
     assert!(!line.contains("homma start"), "{line}");
 }
+
+// Mutation: a line of a removal that runs ending on a start, or one of a removal that failed ending
+// on a wait, fails the match of the command, which is the repair of a step in the same state; a
+// line that names no repair fails the ending. Each runs in a sandbox whose roots lie under it.
+#[cfg(target_os = "linux")]
+#[test]
+fn each_removal_state_held_holds_in_ends_its_line_on_the_repair_of_a_step_in_that_state() {
+    use support::removals::{Sandbox, plant, removal};
+    // A removal that failed: the repair is a start.
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let clone = roots.join("clone");
+    plant(&clone.join(".git/HEAD"), "ref: refs/heads/dev\n");
+    let row = removal("clone", &[clone.to_str().unwrap()]);
+    sandbox.given(&[&roots], "", &["clone"], &[row]);
+    assert_eq!(sandbox.bind_and_wait().status.code(), Some(1));
+    let line = said_line(&sandbox.held());
+    assert!(line.contains("the removal `clone` failed"), "{line}");
+    ends_on(&line, Act::Start, &sandbox.repo);
+    // A removal that runs: the repair is a wait.
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    std::fs::create_dir_all(&roots).unwrap();
+    let row = removal("tidy", &[roots.join("absent.txt").to_str().unwrap()]);
+    sandbox.given(&[&roots], "", &["tidy"], &[row]);
+    assert_eq!(sandbox.bind_and_wait().status.code(), Some(0));
+    sandbox.removal_running("tidy");
+    let lock = hold(&sandbox.run_lock());
+    let line = said_line(&sandbox.held());
+    assert!(line.contains("the removal `tidy` runs"), "{line}");
+    ends_on(&line, Act::Wait, &sandbox.repo);
+    drop(lock);
+}

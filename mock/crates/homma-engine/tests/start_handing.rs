@@ -151,3 +151,44 @@ fn handing_with_the_key_unset_keeps_nothing_for_a_failed_step() {
     assert!(!root.join(".git/homma/start-owed.toml").exists());
     assert!(owed(root).is_empty());
 }
+
+// Mutation: a process of the steps that hands no removal hands nothing here; one that hands it as a
+// step's kind fails the words; one that does not take its id out once it passes never hands it again,
+// which fails the last assertion. The removal is refused by a working tree planted under a root of
+// the sandbox, which is taken away once its `.git` is gone, and planted again.
+#[cfg(target_os = "linux")]
+#[test]
+fn handing_a_removal_failing_at_two_starts_passing_and_failing_again_is_handed_twice() {
+    use support::removals::{Sandbox, plant, removal};
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let clone = roots.join("clone");
+    let planted = || plant(&clone.join(".git/HEAD"), "ref: refs/heads/dev\n");
+    planted();
+    let row = removal("clone", &[clone.to_str().unwrap()]);
+    sandbox.given(&[&roots], "file = [\"scripts/file-it\"]\n", &["clone"], &[
+        row,
+    ]);
+    support::start::program(&sandbox.repo, "scripts/file-it", TAKES);
+    let removals = |ids: Vec<String>| -> Vec<String> {
+        ids.into_iter()
+            .filter(|i| i.starts_with("removal:"))
+            .collect()
+    };
+    let repo = &sandbox.repo;
+    sandbox.bind_and_wait();
+    assert_eq!(removals(took_ids(repo)), ["removal:clone"]);
+    sandbox.bind_and_wait();
+    assert_eq!(removals(took_ids(repo)), ["removal:clone"], "once");
+    assert_eq!(removals(filed(repo)), ["removal:clone"]);
+    std::fs::remove_dir_all(clone.join(".git")).unwrap();
+    sandbox.bind_and_wait();
+    assert!(!clone.exists(), "the removal passed");
+    assert!(
+        removals(filed(repo)).is_empty(),
+        "a removal that passed leaves the file"
+    );
+    planted();
+    sandbox.bind_and_wait();
+    assert_eq!(removals(took_ids(repo)), ["removal:clone", "removal:clone"]);
+}

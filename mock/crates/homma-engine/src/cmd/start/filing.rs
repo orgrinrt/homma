@@ -37,9 +37,17 @@ const DRIFT: &str = "drift:";
 /// What leads the id of the kind of a fault a rehearsal names.
 const REHEARSAL: &str = "rehearsal:";
 
+/// What leads the id of the kind of a removal that failed or that the run refused.
+const REMOVAL: &str = "removal:";
+
 /// The id of the kind of a failure of the step `id`.
 pub(crate) fn step_kind(id: &str) -> String {
     format!("{STEP}{id}")
+}
+
+/// The id of the kind of a failure of the removal row `id`.
+pub(crate) fn removal_kind(id: &str) -> String {
+    format!("{REMOVAL}{id}")
 }
 
 /// The id of the kind of the drift of the row `row` at the place `place`, by the word of each.
@@ -53,9 +61,9 @@ pub(crate) fn is_drift(id: &str) -> bool {
 }
 
 /// Whether `id` is the kind of a reported miss of the surface check, which has no word leading it, as
-/// the kinds of the steps, the drifts and the rehearsal's faults have.
+/// the kinds of the steps, the removals, the drifts and the rehearsal's faults have.
 pub(crate) fn is_miss(id: &str) -> bool {
-    ![STEP, DRIFT, REHEARSAL]
+    ![STEP, REMOVAL, DRIFT, REHEARSAL]
         .iter()
         .any(|lead| id.starts_with(lead))
 }
@@ -467,10 +475,30 @@ fn step_line(step: &Step) -> String {
     }
 }
 
-/// What the record holds of its steps: each step failed, reported or stopped a failure of its kind,
-/// and each step passed a pass of it.
+/// What the record holds of its removals and its steps: each removal failed, which takes no `miss`
+/// and fails as a step of `stop` does, and each step failed, reported or stopped a failure of its
+/// kind, and each removal or step passed a pass of it.
 fn steps(rec: &Record) -> Seen {
     let mut seen = Seen::default();
+    for removal in &rec.removals {
+        let kind = removal_kind(&removal.id);
+        match removal.outcome {
+            Outcome::Failed => {
+                let last = removal.lines.iter().rev().find(|l| !l.trim().is_empty());
+                seen.failed.push(Failure {
+                    id:   kind,
+                    line: match last {
+                        Some(last) => {
+                            format!("the removal `{}` failed: {}", removal.id, last.trim())
+                        },
+                        None => format!("the removal `{}` failed", removal.id),
+                    },
+                });
+            },
+            Outcome::Passed => seen.passed.push(kind),
+            _ => {},
+        }
+    }
     for step in &rec.steps {
         match step.outcome {
             Outcome::Failed | Outcome::Reported | Outcome::Stopped => {

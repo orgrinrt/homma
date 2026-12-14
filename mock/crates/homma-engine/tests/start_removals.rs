@@ -14,47 +14,15 @@ mod support;
 
 use std::path::Path;
 
-use support::removals::{Sandbox, removal, taking, text};
-
-/// Writes `body` at `path`, its directories made.
-fn plant(path: &Path, body: &str) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, body).unwrap();
-}
+use support::removals::{Sandbox, plant, removal, text};
 
 /// The sandbox's content repository with `roots` as `[start] removal_roots` and floor programs
 /// `floor`, the class `taking` removing `ids`, and the removal rows `rows`, each root and each path
 /// asserted to lie under the sandbox.
 fn given(sandbox: &Sandbox, roots: &[&Path], floor: &[&str], ids: &[&str], rows: &[String]) {
-    for root in roots {
-        assert!(
-            sandbox.holds(root),
-            "{} lies outside the sandbox",
-            root.display()
-        );
-    }
-    let quoted = |v: Vec<String>| v.join(", ");
-    let start = format!(
-        "removal_roots = [{}]\nfloor_programs = [{}]\n",
-        quoted(
-            roots
-                .iter()
-                .map(|r| format!("{:?}", r.display().to_string()))
-                .collect()
-        ),
-        quoted(floor.iter().map(|f| format!("{f:?}")).collect())
-    );
-    for row in rows {
-        for line in row.lines().filter(|l| l.starts_with("paths")) {
-            for path in line.split('"').skip(1).step_by(2) {
-                assert!(
-                    sandbox.holds(Path::new(path)),
-                    "{path} lies outside the sandbox"
-                );
-            }
-        }
-    }
-    sandbox.content(&start, &format!("{}\n{}", rows.join("\n"), taking(ids)));
+    let floor: Vec<String> = floor.iter().map(|f| format!("{f:?}")).collect();
+    let start = format!("floor_programs = [{}]\n", floor.join(", "));
+    sandbox.given(roots, &start, ids, rows);
 }
 
 // Fails where the walk does not take a planted file and a planted directory a removal names, where
@@ -235,6 +203,94 @@ fn removal_s_child_verb_is_in_no_help() {
         assert!(
             !text.contains("removal"),
             "{args:?} names the child's verb: {text}"
+        );
+    }
+}
+
+// Fails where the listing names an entry a removal row names, here the clone a removal is refused
+// and leaves, where it leaves out an entry no row names, a file or a directory, where it reads a
+// root it was not given, or where `show` does not list what was found by name.
+#[test]
+fn removal_s_listing_names_what_is_found_in_each_root_that_no_row_names() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let empty = sandbox.base.join("empty");
+    let beside_roots = sandbox.base.join("beside-roots.txt");
+    std::fs::create_dir_all(&empty).unwrap();
+    plant(&roots.join("a.txt"), "a");
+    plant(&roots.join("clone/.git/HEAD"), "ref: refs/heads/dev\n");
+    plant(&roots.join("beside.txt"), "b");
+    plant(&roots.join("sub/x"), "x");
+    plant(&beside_roots, "o");
+    let tidy = removal("tidy", &[roots.join("a.txt").to_str().unwrap()]);
+    let clone = removal("clone", &[roots.join("clone").to_str().unwrap()]);
+    sandbox.given(
+        &[&roots, &empty],
+        "found_seconds = 30\n",
+        &["clone", "tidy"],
+        &[clone, tidy],
+    );
+    sandbox.bind_and_wait();
+    assert!(
+        !roots.join("a.txt").exists(),
+        "the removal ran before the listing"
+    );
+    let root = |p: &std::path::Path| p.display().to_string();
+    assert_eq!(sandbox.found(), [
+        (root(&roots), vec![
+            "beside.txt".to_string(),
+            "sub".to_string()
+        ]),
+        (root(&empty), vec![]),
+    ]);
+    assert_eq!(
+        sandbox.record()["found"]["outcome"].as_str(),
+        Some("passed")
+    );
+    let shown = text(&sandbox.start(&["show"], ""));
+    let line = format!(
+        "# found under the root `{}` and named by no removal and no keep: beside.txt, sub",
+        root(&roots)
+    );
+    assert!(shown.contains(&line), "{shown}");
+}
+
+// Fails where a start that binds with roots and no `[start] found_seconds` lists anything, or where
+// its record does not say that nothing is listed.
+#[test]
+fn removal_s_listing_with_found_seconds_unset_lists_nothing_and_the_record_says_so() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    plant(&roots.join("beside.txt"), "b");
+    let tidy = removal("tidy", &[roots.join("a.txt").to_str().unwrap()]);
+    sandbox.given(&[&roots], "", &["tidy"], &[tidy]);
+    let out = sandbox.bind_and_wait();
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    let rec = sandbox.record();
+    assert!(rec.get("found").is_none(), "{rec:?}");
+    assert_eq!(
+        rec.get("unlisted").and_then(|u| u.as_str()),
+        Some("nothing under the roots is listed: `[start] found_seconds` is unset")
+    );
+}
+
+// Fails where the listing's child verb is listed by the help of homma or of `homma start`.
+#[test]
+fn removal_s_listing_verb_is_in_no_help() {
+    let sandbox = Sandbox::new();
+    for args in [&["--help"][..], &["start", "--help"]] {
+        let out = sandbox.run(&sandbox.home, args, &[]);
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {text}");
+        assert!(
+            text.contains("wait") || text.contains("start"),
+            "{args:?}: {text}"
+        );
+        assert!(
+            !text
+                .lines()
+                .any(|l| l.split_whitespace().next() == Some("found")),
+            "{args:?} names the listing's verb: {text}"
         );
     }
 }

@@ -276,3 +276,21 @@ fn a_tool_row_naming_the_removal_s_child_verb_is_refused_and_another_start_verb_
     let wait = ROWS.replace(r#"verb = ["tools", "run"]"#, r#"verb = ["start", "wait"]"#);
     checked(&wait).unwrap();
 }
+
+// Mutation: the listing's verb left out of the verbs the check refuses passes both rows; a refusal
+// that names the removal's verb for it fails the words. The control, `["start", "show"]`, passes.
+#[test]
+fn a_tool_row_naming_the_found_listing_s_child_verb_is_refused_and_another_start_verb_is_not() {
+    for verb in [r#"["start", "found"]"#, r#"["start", "found", "x"]"#] {
+        let rows = ROWS.replace(r#"verb = ["tools", "run"]"#, &format!("verb = {verb}"));
+        assert_ne!(rows, ROWS);
+        let refused = checked(&rows).expect_err("refused");
+        assert_eq!(refused.len(), 1, "{refused:?}");
+        assert!(
+            refused[0].contains("the tool `runs`") && refused[0].contains("`homma start found`"),
+            "{refused:?}"
+        );
+    }
+    let show = ROWS.replace(r#"verb = ["tools", "run"]"#, r#"verb = ["start", "show"]"#);
+    checked(&show).unwrap();
+}

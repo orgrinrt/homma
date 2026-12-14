@@ -143,6 +143,11 @@ pub fn run(
             super::removal::run_one(cfg, &path, &marked, &id, rec.run)?;
             continue;
         }
+        // Then the listing of what is found under the roots, one more child.
+        if rec.listing_pending() {
+            super::found::run_listing(cfg, &path, &marked, rec.run)?;
+            continue;
+        }
         if let Some(id) = next(&rec, &seat.plan) {
             run_one(cfg, &path, &marked, &mut seat, &id, rec.run)?;
             continue;

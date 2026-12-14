@@ -159,16 +159,110 @@ impl Sandbox {
         self.start(&["wait"], "")
     }
 
-    /// The record of the start, as a table.
-    pub fn record(&self) -> toml::Value {
+    /// The content repository with `roots` as `[start] removal_roots`, `start` added to the start
+    /// table, the class `taking` removing `ids`, and the removal rows `rows`, each root and each path
+    /// a row names asserted to lie under the sandbox before anything is written.
+    pub fn given(&self, roots: &[&Path], start: &str, ids: &[&str], rows: &[String]) {
+        for root in roots {
+            assert!(
+                self.holds(root),
+                "{} lies outside the sandbox",
+                root.display()
+            );
+        }
+        for row in rows {
+            for line in row.lines().filter(|l| l.starts_with("paths")) {
+                for path in line.split('"').skip(1).step_by(2) {
+                    assert!(
+                        self.holds(Path::new(path)),
+                        "{path} lies outside the sandbox"
+                    );
+                }
+            }
+        }
+        let quoted: Vec<String> = roots
+            .iter()
+            .map(|r| format!("{:?}", r.display().to_string()))
+            .collect();
+        let start = format!("removal_roots = [{}]\n{start}", quoted.join(", "));
+        self.content(&start, &format!("{}\n{}", rows.join("\n"), taking(ids)));
+    }
+
+    /// The git directory of the content repository.
+    pub fn git_dir(&self) -> PathBuf {
         let out = Command::new("git")
             .args(["rev-parse", "--absolute-git-dir"])
             .current_dir(&self.repo)
             .output()
             .unwrap();
-        let git = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
-        let text = std::fs::read_to_string(git.join("homma/start.toml")).unwrap();
+        PathBuf::from(String::from_utf8_lossy(&out.stdout).trim())
+    }
+
+    /// The record of the start, as a table.
+    pub fn record(&self) -> toml::Value {
+        let text = std::fs::read_to_string(self.git_dir().join("homma/start.toml")).unwrap();
         toml::from_str(&text).unwrap()
+    }
+
+    /// The record of the start written back as `change` leaves the table.
+    pub fn record_changed(&self, change: impl FnOnce(&mut toml::Value)) {
+        let mut rec = self.record();
+        change(&mut rec);
+        let text = toml::to_string(&rec).unwrap();
+        std::fs::write(self.git_dir().join("homma/start.toml"), text).unwrap();
+    }
+
+    /// The record written back with the removal `id` marked running since a moment of 2026, as a
+    /// process of the steps leaves it while the removal's child runs.
+    pub fn removal_running(&self, id: &str) {
+        self.record_changed(|rec| {
+            let removals = rec["removals"].as_array_mut().unwrap();
+            let removal = removals
+                .iter_mut()
+                .find(|r| r["id"].as_str() == Some(id))
+                .unwrap();
+            removal["outcome"] = toml::Value::String("running".into());
+            removal.as_table_mut().unwrap().insert(
+                "began".into(),
+                toml::Value::String("2026-01-01T00:00:00Z".into()),
+            );
+        });
+    }
+
+    /// The file of the tree's run lock, which a process of the steps holds while it runs.
+    pub fn run_lock(&self) -> PathBuf {
+        self.git_dir().join("homma/start-run.lock")
+    }
+
+    /// `homma start held` over the content repository, with no call on its input.
+    pub fn held(&self) -> Output {
+        self.start(&["held"], "")
+    }
+
+    /// Per root of the listing of what is found, the root as written and the entries found there.
+    pub fn found(&self) -> Vec<(String, Vec<String>)> {
+        let rec = self.record();
+        let roots = rec
+            .get("found")
+            .and_then(|f| f.get("roots"))
+            .and_then(|r| r.as_array())
+            .cloned()
+            .unwrap_or_default();
+        roots
+            .iter()
+            .map(|r| {
+                let entries = r
+                    .get("entries")
+                    .and_then(|e| e.as_array())
+                    .map(|e| {
+                        e.iter()
+                            .filter_map(|x| x.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                (r["root"].as_str().unwrap().to_string(), entries)
+            })
+            .collect()
     }
 
     /// Each path of the removal `id` with its outcome and why, as the record holds them.
@@ -220,6 +314,12 @@ fn busy_retried<T>(mut spawn: impl FnMut() -> std::io::Result<T>) -> T {
         }
     }
     spawn().unwrap()
+}
+
+/// Writes `body` at `path`, its directories made.
+pub fn plant(path: &Path, body: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, body).unwrap();
 }
 
 /// A removal row of `id` over `paths`, with a limit of 60 seconds.

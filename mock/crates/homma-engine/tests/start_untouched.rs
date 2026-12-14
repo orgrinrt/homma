@@ -294,6 +294,41 @@ fn a_start_makes_in_the_git_directory_the_records_the_locks_and_the_steps_files_
     assert_eq!(run_git(d.path(), &["status", "--porcelain"]), "");
 }
 
+// Mutation: a removal or the listing writing a file of its own into the git directory fails the
+// equality with a start of no removal and no root, which runs no process of the steps, and that
+// process's locks; one writing into the tree fails the status. Each runs in a sandbox.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_start_with_a_removal_and_its_listing_makes_no_file_a_start_without_them_does_not() {
+    use support::removals::{Sandbox, plant, removal};
+    let made = |taking: bool| {
+        let sandbox = Sandbox::new();
+        let roots = sandbox.base.join("roots");
+        plant(&roots.join("a.txt"), "a");
+        if taking {
+            let row = removal("tidy", &[roots.join("a.txt").to_str().unwrap()]);
+            sandbox.given(&[&roots], "found_seconds = 30\n", &["tidy"], &[row]);
+        } else {
+            sandbox.given(&[], "", &[], &[]);
+        }
+        let before = files_under(&sandbox.git_dir());
+        assert_eq!(sandbox.bind_and_wait().status.code(), Some(0));
+        assert_eq!(roots.join("a.txt").exists(), !taking);
+        let made: Vec<String> = files_under(&sandbox.git_dir())
+            .difference(&before)
+            .cloned()
+            .collect();
+        (made, run_git(&sandbox.repo, &["status", "--porcelain"]))
+    };
+    let (mut without, status) = made(false);
+    without.extend(
+        ["homma/start-clone-run.lock", "homma/start-queue.lock", "homma/start-run.lock"]
+            .map(str::to_string),
+    );
+    without.sort();
+    assert_eq!(made(true), (without, status));
+}
+
 // The files of the tree's git directory after a start with a program named for its failures, a
 // check row with inputs and a failing step, and a rehearsal after it: the files above and the
 // record of checks passed, the file of failures owed, the file of the hand-on lock and the

@@ -936,6 +936,13 @@ pub enum StartOp {
         /// The removal row's id.
         id: String,
     },
+
+    /// List the entries found directly in each root a removal may reach that no removal and no
+    /// keep of the bound seat names, into the record of the tree the process of the steps hands
+    /// every child. Run by the process of the steps as a child of its own, under `[start]
+    /// found_seconds`.
+    #[command(hide = true)]
+    Found,
 }
 
 /// `seat` subcommands.
