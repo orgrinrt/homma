@@ -22,7 +22,8 @@ use homma_core::Config;
 use homma_org::seats::{Call, ComposedSeat, Rows, line_matches};
 use pulldown_cmark::{Event, Parser};
 
-use crate::cmd::{Outcome, rules, seat};
+use super::not_offered::{self, Item};
+use crate::cmd::{Outcome, rules, seat, skills};
 
 /// The code spans of `text`, as a CommonMark reader gives them: the text a run of backticks
 /// encloses, whatever the run's length, across a line break within a paragraph. What a fence or an
@@ -87,7 +88,9 @@ fn matched_by_a_seat(seats: &[ComposedSeat], shell: &str, command: &str) -> bool
 }
 
 /// `homma tools uncovered`: one line a command not covered, the rule's name and the command apart
-/// by a tab, and exit 1 on any; nothing and exit 0 where every one is covered. Where the seats or
+/// by a tab, then one line a `homma` command of a rule or a skill that a seat loading it is not
+/// offered ([`not_offered`]), and exit 1 on any; nothing and exit 0 where every one is covered
+/// and offered. Where the seats or
 /// the rows do not compose, the lines `seat check` says, and exit 1; where a command needs a match
 /// and `[start] shell_tool` is unset, the one line naming the key, and exit 1.
 ///
@@ -127,6 +130,37 @@ pub fn run(cfg: &Config, manifest: &Path, ws: &Workspace) -> Result<Outcome> {
         .into_iter()
         .map(|(rule, command)| format!("{rule}\t{command}"))
         .collect();
+    let skills = skills::authored(cfg)?;
+    let mut items: Vec<Item<'_>> = corpus
+        .rules
+        .iter()
+        .map(|rule| {
+            Item {
+                kind:     "rule",
+                name:     &rule.name,
+                audience: &rule.meta,
+                spans:    spans(&rule.card)
+                    .into_iter()
+                    .chain(spans(&rule.elaboration))
+                    .collect(),
+            }
+        })
+        .collect();
+    for skill in &skills.skills {
+        items.push(Item {
+            kind:     "skill",
+            name:     &skill.name,
+            audience: &skill.meta,
+            spans:    spans(&skill.template()?),
+        });
+    }
+    // With the shell tool unset no tool row composes, so no verb is offered and no line needs it.
+    lines.extend(not_offered::named(
+        &rows,
+        &seats,
+        rows.shell_tool().unwrap_or_default(),
+        &items,
+    ));
     if unset {
         lines.push(
             "`[start] shell_tool` is unset, so no command a tool row does not cover is matched"

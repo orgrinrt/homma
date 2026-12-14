@@ -203,6 +203,14 @@ impl Kind for SkillDirs {
     }
 }
 
+impl Skill {
+    /// The skill's manifest as authored, its template unrendered, which is the text a reader of
+    /// what the skill names reads.
+    pub fn template(&self) -> Result<String, SkillsError> {
+        surface::read_text::<SkillDirs>(&self.dir.join(MANIFEST))
+    }
+}
+
 impl Skills {
     /// Read every skill under `dir`, in name order.
     pub fn load(dir: &Path) -> Result<Self, SkillsError> {

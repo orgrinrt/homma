@@ -42,6 +42,7 @@ pub(crate) use compose::{Composing, composed, composing, named, of_role, role_id
 pub use denied::denied;
 pub use given::given;
 pub use identity::identity;
+pub(crate) use offered::of_seat;
 pub use offered::offered;
 pub(crate) use record::{Recorded, RecordedRepository, RecordedStep};
 pub(crate) use source::{content, layer_files, source, with_host};

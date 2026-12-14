@@ -218,16 +218,6 @@ impl Corpora {
     }
 }
 
-/// The skills authored where `skills render` reads them, none where there is no
-/// such directory: a content repository may have rules and no skills.
-fn skills_of(cfg: &Config) -> Result<Skills> {
-    let dir = skills::authored_dir(cfg);
-    if !dir.is_dir() {
-        return Ok(Skills::default());
-    }
-    skills::load(&dir)
-}
-
 pub fn run(
     cfg: &Config,
     manifest: &Path,
@@ -238,7 +228,7 @@ pub fn run(
     format: OutputFormat,
 ) -> Result<()> {
     let (cards, roles) = load_cards(cfg, manifest, principles)?;
-    let skills = skills_of(cfg)?;
+    let skills = skills::authored(cfg)?;
     let modes_read = skills::modes(cfg, modes)?;
     let known: Vec<&str> = roles.iter().map(String::as_str).collect();
     skills.check_roles(&known)?;

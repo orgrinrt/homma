@@ -16,7 +16,7 @@ use std::path::Path;
 use anyhow::Result;
 use homma_api::Workspace;
 use homma_core::Config;
-use homma_org::seats::{Offered, Rows};
+use homma_org::seats::{ComposedSeat, Offered, Rows};
 use serde::Serialize;
 
 use super::compose::named;
@@ -141,19 +141,26 @@ pub fn offered(
             return Ok(Outcome::Exit(1));
         },
     };
-    let held = |pick: fn(&homma_org::seats::ClassRow) -> &Vec<String>, rows: &Rows| {
+    print(&listing(&of_seat(&rows, &seat, shell), denied), format)?;
+    Ok(Outcome::Ok)
+}
+
+/// The verbs `seat` composed from `rows` is offered, and the ones a deny line takes off: the tool
+/// rows its classes give, under the denials its classes give, a line matched where the seat's calls
+/// deny it. The one meaning of offered for a seat composed at the head, which `seat offered` and
+/// the question `not offered` of `tools uncovered` each ask.
+pub(crate) fn of_seat<'r>(rows: &'r Rows, seat: &ComposedSeat, shell: &str) -> Offered<'r> {
+    let held = |pick: fn(&homma_org::seats::ClassRow) -> &Vec<String>| {
         seat.classes()
             .iter()
             .filter_map(|c| rows.classes().get(c.as_str()))
             .flat_map(|c| pick(c).iter().cloned())
             .collect::<BTreeSet<String>>()
     };
-    let (tools, denials) = (held(|c| &c.tools, &rows), held(|c| &c.denies, &rows));
+    let (tools, denials) = (held(|c| &c.tools), held(|c| &c.denies));
     let tools: BTreeSet<&str> = tools.iter().map(String::as_str).collect();
     let denials: BTreeSet<&str> = denials.iter().map(String::as_str).collect();
-    let got = rows.offered(&tools, &denials, shell, |line| {
+    rows.offered(&tools, &denials, shell, |line| {
         seat.calls().denied.contains_key(line)
-    });
-    print(&listing(&got, denied), format)?;
-    Ok(Outcome::Ok)
+    })
 }

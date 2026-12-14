@@ -34,6 +34,16 @@ pub fn load(dir: &Path) -> Result<Skills> {
     Skills::load(dir).with_context(|| format!("reading the skill corpus at {}", dir.display()))
 }
 
+/// The skills authored where `skills render` reads them, none where there is no such directory: a
+/// content repository may have rules and no skills.
+pub(crate) fn authored(cfg: &Config) -> Result<Skills> {
+    let dir = authored_dir(cfg);
+    if !dir.is_dir() {
+        return Ok(Skills::default());
+    }
+    load(&dir)
+}
+
 pub mod list {
     use super::*;
 
