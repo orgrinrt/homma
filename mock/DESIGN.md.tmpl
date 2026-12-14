@@ -5874,9 +5874,9 @@ in each case, how it refuses, and the tests of that behaviour are renki's.
 ### What a consumer owes
 
 A repository that pins the engine writes its own rows: the pin, and for each
-target it wants served a row of the release, copied from the release's tag,
-and it moves its rows with its lock: a lock moved to another release takes no
-row until that release's rows are written beside it. Which pin form it keeps
+target it wants served a row of the release, taken from the release's tag by
+`homma built take`, below, and it moves its rows with its lock: a lock moved to
+another release takes no row until that release's rows are written beside it. Which pin form it keeps
 is its own: each takes a built file as the section above says. The launcher
 reads an https row with `curl`, so a machine that is to be served the file has
 it on its path, and one without builds from source. What runs on a fresh machine before
@@ -5886,6 +5886,64 @@ holder's and the consumer's: a release attaches it to the forge release where
 the workspace that releases declares it may, and otherwise builds it, keeps it
 and names it in the tag, as `CORE_RELEASE.md` says under a built file.
 
+### Taking a release's rows
+
+`homma built take` writes the rows of the release a manifest's lock has moved
+to into that manifest. One call of a repository's own step is `homma pin
+update`, then `homma built take`, then a commit of `homma.lock` and
+`homma.toml`, and nothing in it asks anything. The verb moves no lock, builds
+and runs no engine, and commits nothing. It sits under `built`, named for the
+table it writes, since the launcher answers every call under `pin` itself
+before an engine runs.
+
+It reads `homma.lock` through the launcher library's reader of it: the pin's
+url, its commit and its tag. `homma built take <tag>` names the tag where the
+lock holds none, as for a revision or a branch pin. It fetches that tag alone
+from the url into a scratch repository removed after, and reads the tag's
+message after the tag's name, as a release writes it, each row through the
+kinds of the launcher library's crate of contracts.
+
+It writes the `homma_built` table of the committed manifest and nothing else of
+it: the table becomes exactly the tag's whole rows, a row of another commit or
+of a target the tag does not name taken out, and the manifest's comments, its
+order and every other table are kept as they are. It writes no layer, so a
+`file:` row of `homma.local.toml` keeps taking the place of the manifest's row
+of its target. Where it writes the table into a manifest that had none, the
+section on an entry an engine does not know holds for the clones that read it.
+Where the table already holds the tag's rows it writes nothing and says
+nothing; otherwise it says one line naming the tag and the targets written.
+
+It refuses by one line, the manifest left as it is, where there is no lock or
+the lock does not read; the pin is of a layer git does not track, which has no
+lock; the lock names no tag and none is given; the url cannot be asked or does
+not hold the tag; the tag is not annotated, so it holds no rows; the tag names
+another commit than the lock's; the message holds no row; a row is malformed,
+refused by the line of the crate of contracts; or a row names a `file:`
+address, which the committed manifest does not take. A row without `url` is
+not written and is named, and where no row of the tag is whole the call
+refuses.
+
+```
+homma built take: there is no <lock>; a run or `homma pin update` writes it
+homma built take: <lock> does not read: <the lock's refusal>
+homma built take: the pin is from <file>, which git does not track, so there is no lock to take rows for
+homma built take: <lock> holds <form> <value>, which names no tag; name the release's tag
+homma built take: <url> could not be asked for the tag <tag> (<why>)
+homma built take: the tag <tag> on <url> is not annotated, so it holds no rows
+homma built take: the tag <tag> on <url> names <commit>, and <lock> holds <commit>
+homma built take: the tag <tag> holds no row of homma_built
+homma built take: <tag>: homma_built.<the row's refusal>
+homma built take: the row for <target> in <tag> names a file: address, which the committed manifest does not take
+homma built take: the row for <target> in <tag> has no url, so it is not written
+homma built take: no row of <tag> has a url, so nothing is written
+homma built take: took the rows of <tag> for <targets> into <manifest>
+```
+
+Rows taken so trust what a copied row trusts: whoever may write the tags of
+the pin's url. The tag is checked against the lock's commit, so a tag moved
+after the lock was written is refused, and the repository's commit of the rows
+is the act of taking them.
+
 ### Open
 
 - A built file for a target other than the host of the machine that releases.
@@ -5893,8 +5951,8 @@ and names it in the tag, as `CORE_RELEASE.md` says under a built file.
   build and a consumer would fetch before any launcher exists.
 - A built file needs a whole release, its registry publish included. A release
   candidate without a publish is not designed here.
-- How a consumer's rows come to be the rows of the release its lock moved to.
-  They are in the release's tag, and nothing here writes them into a manifest.
+- The launcher reading a release's rows from its tag itself when it resolves
+  the pin, so no manifest holds them. That is the launcher library's to design.
 
 ### The tests that hold it
 
@@ -5911,6 +5969,25 @@ The engine's manifest, in `homma-core`:
 - a misspelt `homma_bulit` is refused;
 - the words of an unread entry name `homma pin update` under a branch and a
   range pin, and not under a revision.
+
+The verb that takes a release's rows, in `homma-core` and `homma-engine`, over
+a fixture remote holding annotated and lightweight tags:
+
+- a version pin's lock taken with no argument, a revision pin's refused with
+  none and taken with its release's tag;
+- the rows read equal to the rows the release's writer wrote, and the scratch
+  repository gone after every call;
+- a manifest with comments and other tables around `homma_built` equal byte
+  for byte outside the table; a row of the old commit and a target the tag
+  lacks taken out; `homma.local.toml` unchanged; a manifest with no table
+  gaining one;
+- a second call writing and printing nothing, and the first call's line;
+- each refusal above leaving the manifest's bytes as they were, a moved tag
+  among them;
+- a row without `url` beside a whole one, the whole one written and the other
+  named, and every row without `url` refused;
+- the lock's bytes unchanged, nothing committed, and no build or engine run
+  recorded.
 
 The launcher, in `launcher/tests/`: its descriptor's built pin key is
 `homma_built`, and it equals the `pin_key` this repository's root manifest
