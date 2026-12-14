@@ -12,7 +12,7 @@ use std::path::Path;
 
 use anyhow::Result;
 use homma_core::Config;
-use homma_org::catalogue::tagged;
+use homma_org::catalogue::{handle_fault, tagged};
 use homma_org::surface_keys::Said;
 
 use super::{OTHERWISE, bound_record, lines, otherwise, rows_now};
@@ -28,8 +28,8 @@ fn refused(line: &str) -> Outcome {
 ///
 /// The handle of the identity of the bound seat on standard output, exit 0; with `address` the
 /// entry's agent address, marked with the session's id the tree's start record holds where it holds
-/// one, and where it holds none the address with no mark and one line on standard error saying so,
-/// exit 0. One line on standard error and exit 1 where no seat is bound, where the bound seat
+/// one the catalogue reads as a handle, and where it holds none, or one it does not read so, the
+/// address with no mark and one line on standard error saying so, exit 0. One line on standard error and exit 1 where no seat is bound, where the bound seat
 /// names no identity, a seat formed of a role's classes among them, where `address` is asked of an
 /// entry that holds none, and where the binding record does not read. The line that the rows now
 /// compose the seat otherwise is one on standard error beside an answer.
@@ -62,7 +62,9 @@ pub fn identity(
         let Some(base) = &held.address else {
             return Ok(refused(&lines::no_address(&rows, &record).to_string()));
         };
-        match crate::cmd::start::recorded_session(cfg, dir) {
+        // An id the catalogue would not take as a handle makes no address: it is read as no id.
+        match crate::cmd::start::recorded_session(cfg, dir).filter(|id| handle_fault(id).is_none())
+        {
             Some(mark) => tagged(base, &mark),
             None => {
                 eprintln!(

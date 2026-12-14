@@ -219,6 +219,32 @@ fn seat_identity_address_with_a_session_id_recorded_marks_the_address_with_it_af
 }
 
 #[test]
+fn seat_identity_address_marks_only_with_an_id_the_catalogue_reads_as_a_handle() {
+    // Mutation: the id put after the plus with no check of its characters, so an id holding a
+    // newline, a space, an at sign or an angle bracket makes an output that is no address or is two
+    // lines; or the check kept but the unmarked address printed without the one line.
+    let d = bound_with(ADDRESS);
+    // Each id is the text of a basic string of the record, so the first holds a real newline.
+    for (written, what) in [
+        ("s\\n1", "a newline"),
+        ("s 1", "a space"),
+        ("s@1", "an at sign"),
+        ("s>1", "an angle bracket"),
+    ] {
+        recording(&d.path().join(".git"), written);
+        let (code, said, err) = identity(d.path(), d.path(), &["--address"]);
+        assert_eq!(code, Some(0), "{what}: {err}");
+        assert_eq!(said, "pike@example.invalid\n", "{what}");
+        assert_eq!(err.lines().count(), 1, "{what}: {err}");
+        assert!(err.contains("no session's id is recorded"), "{what}: {err}");
+    }
+    // An id the check passes still marks the address.
+    recording(&d.path().join(".git"), "s.1_a-B");
+    let (_, said, err) = identity(d.path(), d.path(), &["--address"]);
+    assert_eq!(said, "pike+s.1_a-B@example.invalid\n", "{err}");
+}
+
+#[test]
 fn seat_identity_address_of_an_entry_with_no_address_is_one_line_and_exit_1() {
     // Mutation: an address made of the handle, or of the mark alone, is printed.
     let d = bound_with("");
