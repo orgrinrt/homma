@@ -104,7 +104,8 @@ fn json_carries_the_same_lines_as_an_array_of_objects() {
 #[test]
 fn a_seat_or_a_role_named_is_composed_from_the_head_and_answers_as_the_bound_seat_does() {
     // Mutation: an answer that reads the record whatever the id is says nothing of a seat that is
-    // not bound; here the record is bound to another role, so the answer must come from the head.
+    // not bound; here the record is bound to the seat `offering_seat`, and `coord` is another seat,
+    // so the answer must come from the head.
     let d = bound();
     let bound_said = offered(d.path(), &[]).1;
     assert_eq!(offered(d.path(), &["offering_seat"]).1, bound_said);
@@ -166,6 +167,32 @@ fn a_record_of_an_earlier_build_without_the_tool_rows_does_not_read() {
     assert_eq!(code, Some(1), "{err}");
     assert_eq!(said, "");
     assert!(err.contains("does not read"), "{err}");
+}
+
+#[test]
+fn a_record_without_the_tool_rows_or_the_removal_rows_is_refused_by_the_read_of_the_record_itself()
+{
+    // Mutation: the record's own read taking either field with `#[serde(default)]` hands the record
+    // on to the read of its rows, which also refuses it, with a line that does not say a start that
+    // binds writes it again; the test of the read of the rows is `homma-org`'s and is the other
+    // guard.
+    for field in ["tools", "removals"] {
+        let d = bound();
+        let path = record_path(d.path());
+        let mut table: toml::Table = std::fs::read_to_string(&path).unwrap().parse().unwrap();
+        assert!(
+            table.remove(field).is_some(),
+            "the record holds its {field} rows"
+        );
+        std::fs::write(&path, toml::to_string(&table).unwrap()).unwrap();
+        let (code, said, err) = offered(d.path(), &[]);
+        assert_eq!(code, Some(1), "{field}: {err}");
+        assert_eq!(said, "");
+        assert!(
+            err.contains("a start that binds writes it again"),
+            "{field}: {err}"
+        );
+    }
 }
 
 #[test]

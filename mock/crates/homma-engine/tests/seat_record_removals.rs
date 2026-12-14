@@ -57,3 +57,41 @@ fn the_record_holds_the_removals_by_the_law_and_the_rows_of_the_seat_s_classes_a
     assert_eq!(b["paths"].as_array().unwrap().len(), 2);
     assert!(held["tools"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn a_removal_only_a_class_of_the_seat_keeps_has_its_row_in_the_record_on_the_denying_side() {
+    // Mutation: a record that writes the row of a removal only where a class of the seat removes
+    // it (the `keeps` clause of the filter in `RecordedRows::write` taken out) holds no row of
+    // `solo`, which no class of the seat removes and one keeps.
+    let rows = "[[removal]]\nid = \"solo\"\ndescription = \"d\"\npaths = [\"/var/fixture/s\"]\nlimit \
+                = 3\n\n[[seat_class]]\nid = \"holder\"\ndescription = \"d\"\nkeeps = [\"solo\"]\n\n\
+                [[seat]]\nid = \"holding\"\ndescription = \"d\"\nclasses = [\"holder\"]\n\n[[role]]\n\
+                id = \"holding\"\ndescription = \"d\"\nseat = \"holding\"\n";
+    let d = content(None);
+    let manifest = std::fs::read_to_string(d.path().join("homma.toml")).unwrap();
+    put(
+        d.path(),
+        "homma.toml",
+        &format!("{manifest}\n[start]\nremoval_roots = [\"/var/fixture\"]\n"),
+    );
+    put(d.path(), "registry/kept_only.toml", rows);
+    run_git(d.path(), &["add", "homma.toml", "registry/kept_only.toml"]);
+    run_git(d.path(), &["commit", "-qm", "a removal only kept"]);
+    let out = seat(d.path(), None, &["bind", "--role", "holding"]);
+    assert!(out.status.success(), "{:?}", out);
+    let held: toml::Table = record(d.path()).unwrap().parse().unwrap();
+    let removals = &held["composed"]["removals"];
+    assert!(removals["allowed"].as_table().unwrap().is_empty());
+    assert_eq!(
+        removals["denied"]
+            .as_table()
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        ["solo"]
+    );
+    let rows = held["removals"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["id"].as_str(), Some("solo"));
+    assert_eq!(rows[0]["fields"]["limit"].as_integer(), Some(3));
+}

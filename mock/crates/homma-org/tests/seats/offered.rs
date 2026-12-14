@@ -172,6 +172,41 @@ fn a_denial_the_seat_s_calls_do_not_deny_or_its_classes_do_not_give_takes_nothin
 }
 
 #[test]
+fn the_read_of_the_rows_refuses_a_record_without_the_tool_rows_or_the_removal_rows() {
+    // Mutation: `#[serde(default)]` on `HeldTools::tools` lets a record without tool rows read as a
+    // seat given none, and the same on `HeldRemovals::removals` for the removal rows. This is the
+    // read of the rows alone; the engine's own read of the record has its test in `seat_offered.rs`.
+    let (rows, seat) = seat_of(TOOLS, &["search"], &[]);
+    for field in ["tools", "removals"] {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().canonicalize().unwrap();
+        let file = dir.join("seat.toml");
+        let mut record = toml::Table::new();
+        record.insert("keys".into(), toml::Value::Array(Vec::new()));
+        homma_org::seats::RecordedRows::write(&file, &record, &rows, &seat).unwrap();
+        let mut held: toml::Table = std::fs::read_to_string(&file).unwrap().parse().unwrap();
+        assert!(held.remove(field).is_some(), "the record holds its {field}");
+        std::fs::write(&file, toml::to_string(&held).unwrap()).unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let home = homma_api::AbsPath::new(home.path().canonicalize().unwrap()).unwrap();
+        let root = homma_api::Root::new(
+            &homma_api::AbsPath::new(dir).unwrap(),
+            homma_api::Denied::under_home(&home),
+        )
+        .unwrap();
+        let file = root
+            .contain(&homma_api::AbsPath::new(file).unwrap())
+            .unwrap();
+        match homma_org::seats::RecordedRows::recorded_in(&file) {
+            Err(homma_org::seats::RecordUnread::File(line)) => {
+                assert!(line.contains("does not read"), "{field}: {line}");
+            },
+            other => panic!("{field}: a record without it reads: {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn the_binding_record_holds_the_tool_rows_and_the_removal_rows_of_the_seat_s_classes_and_no_other()
 {
     // Mutation: a record that writes every row of the rows, and not the classes' own, holds `other`
