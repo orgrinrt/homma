@@ -205,7 +205,9 @@ pub struct Config {
     /// Nothing here reads them, and the table is held as the value it was
     /// written as. They are the launcher's answer to a question that was
     /// already settled by the time a command body runs; what is said of the
-    /// pin is read through the launcher library's own reader of the manifest.
+    /// pin is read through the launcher library's own reader of the manifest,
+    /// and the table is only refused where [`Config::from_path`] loads it and
+    /// the launcher library's readers refuse a row of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homma_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -287,6 +289,12 @@ impl Config {
         let here = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let absolute = if path.is_absolute() { path.to_path_buf() } else { here.join(path) };
         let beside = absolute.parent().unwrap_or(Path::new("."));
+        // The table of built files is read as the launcher reads it, every layer beside the
+        // manifest included, so a row the launcher refuses stops the load of whoever loads it.
+        // Nothing of a row is kept: the type holds the table as the value it was written as.
+        if let Some(line) = built::refusal(&absolute) {
+            return Err(ConfigError::Built(line));
+        }
         if cfg.workspace.path.is_relative() {
             cfg.workspace.path = normalise(&beside.join(&cfg.workspace.path));
         }
@@ -727,6 +735,9 @@ pub enum ConfigError {
         path:   PathBuf,
         source: std::io::Error,
     },
+    /// The table of built files, read as the launcher reads it, holds a row the launcher refuses:
+    /// the line names the file and the key.
+    Built(String),
 }
 
 impl std::fmt::Display for ConfigError {
@@ -747,6 +758,7 @@ impl std::fmt::Display for ConfigError {
             } => {
                 write!(f, "failed to read {}", path.display())
             },
+            Self::Built(line) => f.write_str(line),
         }
     }
 }
@@ -759,10 +771,13 @@ impl std::error::Error for ConfigError {
                 source,
                 ..
             } => Some(source),
+            Self::Built(_) => None,
         }
     }
 }
 
+#[cfg(test)]
+mod built_tests;
 #[cfg(test)]
 mod keys_tests;
 #[cfg(test)]
@@ -772,6 +787,7 @@ mod tests;
 #[cfg(test)]
 mod unread_tests;
 
+mod built;
 mod keys;
 mod pin;
 mod unread;

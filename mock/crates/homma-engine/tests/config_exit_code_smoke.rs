@@ -141,6 +141,70 @@ fn a_manifest_that_does_not_parse_exits_two_rather_than_one() {
     );
 }
 
+/// The manifest of [`workspace`] with `rows` after its tables, and `local` beside it where given.
+#[cfg(unix)]
+fn with_built_rows(ws: &Path, rows: &str, local: Option<&str>) {
+    let base = std::fs::read_to_string(ws.join("homma.toml")).unwrap();
+    std::fs::write(ws.join("homma.toml"), format!("{base}{rows}")).unwrap();
+    if let Some(local) = local {
+        std::fs::write(ws.join("homma.local.toml"), local).unwrap();
+    }
+}
+
+#[cfg(unix)]
+const BUILT_ROW: &str = "[homma_built.x86_64-unknown-linux-gnu]\nrev = \
+                         \"0123456789abcdef0123456789abcdef01234567\"\nurl = \
+                         \"https://example.invalid/homma\"\nsha256 = \
+                         \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\n";
+
+#[cfg(unix)]
+#[test]
+fn a_manifest_with_a_row_the_launcher_refuses_exits_two_and_names_the_key() {
+    // The gate loads the manifest as every verb does, so a row the launcher would refuse is a
+    // manifest the check cannot run on, which is not a repo owing a config.
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::write(ws.join("acre").join("deny.toml"), DENY).unwrap();
+    let short = BUILT_ROW.replace("0123456789abcdef0123456789abcdef01234567", "abc1234");
+    with_built_rows(&ws, &short, None);
+    let out = bin()
+        .args(["--dir", ws.to_str().unwrap(), "repo", "config", "check", "--repo", "acre"])
+        .output()
+        .expect("the binary runs");
+    assert_eq!(out.status.code(), Some(2), "{out:?}");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        said.contains("homma_built.x86_64-unknown-linux-gnu.rev"),
+        "{said}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_row_exits_two_in_the_manifest_and_zero_in_the_local_file() {
+    let file_row = BUILT_ROW.replace("https://example.invalid/homma", "file:///opt/homma/engine");
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::write(ws.join("acre").join("deny.toml"), DENY).unwrap();
+    with_built_rows(&ws, &file_row, None);
+    let (code, text) = run(&ws, "check");
+    assert_eq!(
+        code,
+        Some(2),
+        "a file: row of the committed manifest was let through: {text}"
+    );
+
+    // the same row in the local file, which the untracked words name, and the manifest's own https
+    // row of the target: nothing the launcher refuses
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::write(ws.join("acre").join("deny.toml"), DENY).unwrap();
+    with_built_rows(&ws, BUILT_ROW, Some(&file_row));
+    let (code, text) = run(&ws, "check");
+    assert_eq!(
+        code,
+        Some(0),
+        "rows the launcher accepts stopped the check: {text}"
+    );
+}
+
 #[test]
 fn init_places_it_and_the_check_then_passes() {
     let (_dir, ws) = workspace("rust_required");

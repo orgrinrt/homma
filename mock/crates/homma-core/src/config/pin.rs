@@ -21,6 +21,11 @@ use std::path::Path;
 /// not build for.
 const NO_FORM: &str = "Move the manifest's engine pin to an engine that lists them.";
 
+/// The names of the pin keys and of the table of built files under this tool's prefix, which the
+/// launcher library gives and nothing here spells.
+#[cfg(unix)]
+pub(super) const KEYS: renki::PinKeys = renki::pin_keys!("homma");
+
 /// What to do, by the pin of the manifest whose base is `manifest`.
 #[cfg(unix)]
 pub(super) fn words(manifest: &Path) -> String {
@@ -42,7 +47,6 @@ pub(super) fn words(_manifest: &std::path::Path) -> String {
 fn of_stack(stack: &renki_config::Stack<'_, renki_manifest::Toml>) -> String {
     use renki::Reference;
 
-    const KEYS: renki::PinKeys = renki::pin_keys!("homma");
     let exact = |key: &str, value: &str| format!("`{key} = \"{value}\"`");
     match renki::Header::of_keys(&KEYS, stack).pin {
         None => {
