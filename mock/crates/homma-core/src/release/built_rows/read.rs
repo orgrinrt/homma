@@ -66,23 +66,64 @@ fn walk(text: &str, key: &str) -> Result<Result<Walked, String>, String> {
 /// # Errors
 /// The line of the first refusal.
 pub(crate) fn of_message(message: &str, key: &str) -> Result<Vec<Row>, String> {
-    let mut text = after_name(message).to_owned();
+    let rows = read_with(
+        after_name(message).to_owned(),
+        key,
+        |text| {
+            walk(text, key)
+                .map_err(|why| format!("{key}: {why}"))
+                .and_then(|walked| walked)
+        },
+        |text, target| set(text, &field_key(key, target, "url"), STAND_IN),
+    )?;
+    rows.into_iter()
+        .map(|(r, has_url)| {
+            Row::new(
+                key,
+                &r.target,
+                &r.rev,
+                has_url.then_some(r.url.as_str()),
+                &r.sha256,
+            )
+        })
+        .collect()
+}
+
+/// The rows `walk` reads of `text`, each with whether it has a `url`. A row with no `url` is given
+/// one by `give`, a text and a target in, the text out, so the rows after it are read, since a walk
+/// ends at the first row it refuses. Each target is given one once: a target that comes back with
+/// none after that was not mended by it, and the text is refused, so a message that comes from a
+/// remote cannot make the walk go on for ever.
+fn read_with(
+    mut text: String,
+    key: &str,
+    walk: impl Fn(&str) -> Result<Walked, String>,
+    give: impl Fn(&str, &str) -> Result<String, String>,
+) -> Result<Vec<(Fields, bool)>, String> {
     let mut no_url: Vec<String> = Vec::new();
     let whole = loop {
-        match walk(&text, key).map_err(|why| format!("{key}: {why}"))?? {
+        match walk(&text)? {
             Walked::Whole(whole) => break whole,
             Walked::NoUrl(target) => {
-                // the store's own writer gives the row an address, so the walk goes on past it
-                text = set(&text, &field_key(key, &target, "url"), STAND_IN)?;
+                if no_url.contains(&target) {
+                    return Err(format!(
+                        "{key}.{target} has no url, and the address given it did not mend that"
+                    ));
+                }
+                text = give(&text, &target)?;
                 no_url.push(target);
             },
         }
     };
-    whole
+    Ok(whole
         .into_iter()
         .map(|r| {
-            let url = (!no_url.contains(&r.target)).then_some(r.url);
-            Row::new(key, &r.target, &r.rev, url.as_deref(), &r.sha256)
+            let has_url = !no_url.contains(&r.target);
+            (r, has_url)
         })
-        .collect()
+        .collect())
 }
+
+#[cfg(test)]
+#[path = "read_tests.rs"]
+mod tests;
