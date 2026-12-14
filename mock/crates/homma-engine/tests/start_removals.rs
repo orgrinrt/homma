@@ -106,6 +106,33 @@ fn removal_of_a_directory_whole_leaves_each_git_kind_with_every_directory_above_
     assert_eq!(sandbox.outcome("boxed"), "failed");
 }
 
+// Fails where the walk asks no protection of what it reaches: a file git tracks in a clone under a
+// root, and the clone's `.git` directory named by a removal directly, are then taken.
+#[test]
+fn removal_leaves_a_tracked_file_and_a_git_directory_named_directly() {
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let clone = roots.join("clone");
+    let tracked = clone.join("tracked.txt");
+    plant(&tracked, "t");
+    support::seats::run_git(&clone, &["init", "-q"]);
+    support::seats::run_git(&clone, &["add", "tracked.txt"]);
+    support::seats::run_git(&clone, &["commit", "-qm", "tracked"]);
+    let dot_git = clone.join(".git");
+    let file = removal("tracked", &[tracked.to_str().unwrap()]);
+    let git_dir = removal("dotgit", &[dot_git.to_str().unwrap()]);
+    given(&sandbox, &[&roots], &[], &["dotgit", "tracked"], &[
+        git_dir, file,
+    ]);
+    let out = sandbox.bind_and_wait();
+    assert!(tracked.exists(), "the tracked file stays: {}", text(&out));
+    assert!(dot_git.join("HEAD").exists(), "the git directory stays");
+    for id in ["tracked", "dotgit"] {
+        assert_eq!(sandbox.paths(id)[0].1, "refused", "{id}");
+        assert_eq!(sandbox.outcome(id), "failed", "{id}");
+    }
+}
+
 // Fails where a link a removal names is followed rather than unlinked, or where a link at a middle
 // level of a path is followed: the file the links reach lies outside the root, inside the sandbox,
 // and is there afterwards.

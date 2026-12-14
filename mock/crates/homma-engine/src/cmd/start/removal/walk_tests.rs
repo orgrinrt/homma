@@ -136,3 +136,63 @@ fn removal_walk_asks_the_protection_of_the_level_it_opened() {
         "the file in the guarded directory put in the place is left"
     );
 }
+
+/// The walk the system opens for, over nothing guarded and the mount points `mounts`, each asserted
+/// to lie under `base`.
+fn walk_over<'a>(base: &Path, guarded: &'a Guarded, mounts: &'a BTreeSet<PathBuf>) -> Walk<'a> {
+    for point in mounts {
+        assert!(
+            point.starts_with(base),
+            "{} lies outside the temporary directory",
+            point.display()
+        );
+    }
+    Walk {
+        guarded,
+        mounts,
+        opens: System,
+    }
+}
+
+// Fails where the walk does not read the mount table's mark of an entry inside a directory taken
+// away whole: the planted directory the set of mounts names is then emptied and taken.
+#[test]
+fn removal_walk_leaves_a_mount_inside_a_directory_taken_whole_and_fails() {
+    let (_tmp, base) = temporary();
+    let root = base.join("root");
+    let boxed = root.join("box");
+    let mounted = boxed.join("mounted");
+    plant(&mounted.join("f.txt"));
+    plant(&boxed.join("loose.txt"));
+    let guarded = Guarded::new();
+    let mounts = BTreeSet::from([mounted.clone()]);
+    let became = walk_over(&base, &guarded, &mounts).take(&root, Path::new("box"));
+    assert_eq!(
+        became,
+        (PathOutcome::Refused, Some("a mount point".to_string()))
+    );
+    assert!(
+        mounted.join("f.txt").exists(),
+        "the mount point is left whole"
+    );
+    assert!(boxed.is_dir(), "the directory above it is left");
+}
+
+// Fails where the walk does not read the mount table's mark of a level of a removal's own path:
+// the file under the planted directory the set of mounts names is then taken.
+#[test]
+fn removal_walk_fails_a_path_whose_level_is_a_mount() {
+    let (_tmp, base) = temporary();
+    let root = base.join("root");
+    let mounted = root.join("mounted");
+    let file = mounted.join("f.txt");
+    plant(&file);
+    let guarded = Guarded::new();
+    let mounts = BTreeSet::from([mounted.clone()]);
+    let became = walk_over(&base, &guarded, &mounts).take(&root, Path::new("mounted/f.txt"));
+    assert_eq!(
+        became,
+        (PathOutcome::Refused, Some("a mount point".to_string()))
+    );
+    assert!(file.exists(), "the file under the mount point is left");
+}

@@ -78,6 +78,12 @@ impl Sandbox {
         path.starts_with(&self.base) && !path.components().any(|c| c.as_os_str() == "..")
     }
 
+    /// The path a row or a root writes as `path`, one beginning `~/` read under the sandbox's home.
+    pub fn written(&self, path: &Path) -> PathBuf {
+        path.strip_prefix("~")
+            .map_or_else(|_| path.to_path_buf(), |rest| self.home.join(rest))
+    }
+
     /// The content repository written with `start`, lines added to the start table, and `rows`
     /// appended to its classes, the class `taking` among them given to the seat the role binds.
     pub fn content(&self, start: &str, rows: &str) {
@@ -165,7 +171,7 @@ impl Sandbox {
     pub fn given(&self, roots: &[&Path], start: &str, ids: &[&str], rows: &[String]) {
         for root in roots {
             assert!(
-                self.holds(root),
+                self.holds(&self.written(root)),
                 "{} lies outside the sandbox",
                 root.display()
             );
@@ -174,7 +180,7 @@ impl Sandbox {
             for line in row.lines().filter(|l| l.starts_with("paths")) {
                 for path in line.split('"').skip(1).step_by(2) {
                     assert!(
-                        self.holds(Path::new(path)),
+                        self.holds(&self.written(Path::new(path))),
                         "{path} lies outside the sandbox"
                     );
                 }

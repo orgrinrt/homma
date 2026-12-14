@@ -83,3 +83,32 @@ fn removal_root_inside_a_git_working_tree_refuses_every_path_under_it() {
     );
     assert_eq!(sandbox.outcome("tidy"), "failed");
 }
+
+// Fails where a root that is a link is followed to a target under no root: the files there, inside
+// the sandbox, are then taken by the removals under the link.
+#[test]
+fn removal_root_that_is_a_link_to_a_target_under_no_root_fails_each_removal_under_it() {
+    let sandbox = Sandbox::new();
+    let elsewhere = sandbox.base.join("elsewhere");
+    let root = sandbox.base.join("linked");
+    plant(&elsewhere.join("a.txt"), "a");
+    plant(&elsewhere.join("b.txt"), "b");
+    std::os::unix::fs::symlink(&elsewhere, &root).unwrap();
+    let one = removal("one", &[root.join("a.txt").to_str().unwrap()]);
+    let two = removal("two", &[root.join("b.txt").to_str().unwrap()]);
+    sandbox.given(&[&root], "", &["one", "two"], &[one, two]);
+    let out = sandbox.bind_and_wait();
+    for (id, name) in [("one", "a.txt"), ("two", "b.txt")] {
+        assert!(
+            elsewhere.join(name).exists(),
+            "the target's {name} stays: {}",
+            text(&out)
+        );
+        assert_eq!(sandbox.paths(id)[0].1, "failed");
+        assert_eq!(
+            sandbox.paths(id)[0].2,
+            "its root is a link to a target under no root"
+        );
+        assert_eq!(sandbox.outcome(id), "failed");
+    }
+}
