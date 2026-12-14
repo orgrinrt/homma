@@ -196,3 +196,13 @@ fn removal_walk_fails_a_path_whose_level_is_a_mount() {
     );
     assert!(file.exists(), "the file under the mount point is left");
 }
+
+/// A device the system keeps as a signed 32 bit integer widens as the standard library widens the
+/// same field, whether its high bit is clear or set.
+#[test]
+fn a_signed_device_widens_as_the_standard_library_reads_it() {
+    for raw in [0_i32, 1, 0x0100_0004, i32::MAX, -1, -5, i32::MIN, i32::MIN + 0x0100_0004] {
+        assert_eq!(super::widened(raw), i64::from(raw) as u64, "{raw}");
+    }
+    assert_ne!(super::widened(-5), u64::from(5_u32.wrapping_neg()));
+}

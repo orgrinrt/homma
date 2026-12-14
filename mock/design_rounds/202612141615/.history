@@ -1,0 +1,50 @@
+a87cdddc chore: lock src changelist 202612141615
+9f4a5d96 fix: read the apple device sign-extended as std does
+cfc409c1 chore: lock doc changelist
+b60cc04a chore: open a round for the device read
+409c5fb3 chore: close design round 202612141605
+62c4a539 chore: lock src changelist 202612141605
+a949a743 fix: read the device of a file as unsigned on apple targets
+3674c066 chore: lock doc changelist 202612141605
+4bf6fdbb chore: open a round for the apple device identity
+e2aedcaa refactor: pass the lint step over the engine with warnings denied
+9945f8bb chore: close design round 202612141404-meg6
+17414874 chore: lock src changelist 202612141404-meg6
+ca501430 chore: record the whole test run of the lint step round
+8baca27e refactor: make the engine pass the lint step unchanged in behaviour
+4edf7e35 refactor: name the types the lint step refuses in the org crate
+e3902d5f docs: write the source changelist of the lint step round
+34e10b27 chore: lock doc changelist 202612141404-meg6
+82a5d5c7 docs: open the round on the engine under the lint step
+c8f6968c feat: read the bound seat once and take away what its rows name
+52594441 chore: close design round 202612131159-m1vd
+41489040 chore: lock src changelist 202612131159-m1vd
+05413075 test: record the engine suite
+bd3fea69 docs: list what was built after part 10 in the source changelist
+14f3d99f docs: put the counts of the mount sketch's run back in its findings
+01ba474f docs: bring the texts of part 10 to what the source and its tests do
+1454cccf test: hold a row file added alone at a start that keeps the binding
+a9782dc6 test: end a sandbox process only through a handle read again
+7b3f36bb fix: ask a removal root and those above it of the guarded files
+b9f51c0d test: record the engine suite
+5b143568 docs: list the second half of part 10 in the source changelist
+74149d81 test: end what a sandbox start runs where a test fails before its wait
+fd17610a fix: hold the children to their run count and leave an ended listing
+c74fc7bf test: hold the removal bullets of a start that no test held
+7bd0307b fix: refuse every removal under a root that is or lies in a git tree
+3f734377 fix: ask the protection of the directory handle the walk opened
+24a53ffd test: record the suites of the engine and the org crate
+d062ae3f docs: bring the source changelist to the tree and list part 10
+37dc0f66 test: name two tests for what they hold
+1cbfdbae docs: state the mount sketch's observation in general terms
+10b70ae7 fix: refuse an unset of the guarded keys of start in an untracked layer
+2a9c7ab4 fix: read a session id that is no handle as no id
+de94dbdf chore: lock doc changelist 202612131159-m1vd
+d1556142 docs: carry the verb options and the scoped principle row in the design
+ed4c92d3 docs: write the doc changelist with the verb options and part 10
+cceabe17 docs: name the options of three verbs and the scoped principle row
+d1fa44f0 chore: unlock design round, deprecate its locked design
+a6a012ea chore: record the suites with the listing and the removals counted
+7cfb89cd docs: write out part 8 of the source changelist as built
+cb53680b feat: count removals in the record and list what lies under the roots
+405b0326 chore: record the suites with the removals of a start

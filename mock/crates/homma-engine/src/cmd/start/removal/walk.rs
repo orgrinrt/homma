@@ -83,9 +83,30 @@ fn names(fd: &OwnedFd) -> Result<Vec<OsString>, Errno> {
     Ok(out)
 }
 
+/// A device the system keeps as a signed 32 bit integer, as the 64 bit identity the guarded files
+/// carry: sign-extended, as the standard library reads the same field, so the walk and the files
+/// guarded from metadata agree for every device, one with its high bit set included.
+#[cfg(any(test, target_vendor = "apple"))]
+fn widened(raw: i32) -> u64 {
+    i64::from(raw).cast_unsigned()
+}
+
+/// The device of the file `st` describes, as the identity the protection answers over, read as
+/// the standard library reads it.
+#[cfg(target_vendor = "apple")]
+fn device_of(st: &Stat) -> u64 {
+    widened(st.st_dev)
+}
+
+/// The device of the file `st` describes, as the identity the protection answers over.
+#[cfg(not(target_vendor = "apple"))]
+fn device_of(st: &Stat) -> u64 {
+    st.st_dev
+}
+
 /// The file `st` describes.
 fn id(st: &Stat) -> FileId {
-    FileId::new(st.st_dev, st.st_ino)
+    FileId::new(device_of(st), st.st_ino)
 }
 
 /// What the one function of what is protected answers of the directory at `path`, opened as `fd`,
@@ -98,7 +119,7 @@ fn root_kind(path: &Path, fd: &OwnedFd, guarded: &Guarded) -> Result<Option<Stri
     let reached = Reached {
         name:          path.file_name().unwrap_or(OsStr::new("/")),
         file:          id(&st),
-        parent_device: st.st_dev,
+        parent_device: device_of(&st),
         marked:        false,
         holds:         Holds::of(held.iter().map(OsString::as_os_str)),
     };
@@ -201,7 +222,7 @@ impl<O: Opens> Walk<'_, O> {
         };
         let mut at = root.to_path_buf();
         let mut device = match fstat(&dir) {
-            Ok(st) => st.st_dev,
+            Ok(st) => device_of(&st),
             Err(e) => return (PathOutcome::Failed, Some(kind(e))),
         };
         // The root's own entries and its own file, and those of each directory above it, are asked
@@ -224,7 +245,7 @@ impl<O: Opens> Walk<'_, O> {
             if let Some(why) = self.protected(&at, name, &st, device, holds) {
                 return (PathOutcome::Refused, Some(why));
             }
-            device = st.st_dev;
+            device = device_of(&st);
             dir = next;
         }
         at.push(last);
@@ -266,7 +287,7 @@ impl<O: Opens> Walk<'_, O> {
         if let Some(why) = self.protected(path, name, &st, device, holds) {
             return (PathOutcome::Refused, Some(why));
         }
-        match self.whole(&fd, path, st.st_dev, &held) {
+        match self.whole(&fd, path, device_of(&st), &held) {
             Some(left) => left,
             None => {
                 match unlinkat(dir, name, AtFlags::REMOVEDIR) {
