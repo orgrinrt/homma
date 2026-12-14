@@ -176,7 +176,14 @@ fn the_pin_verb_is_found_under_the_engine_group() {
     let f = Fixture::new();
     let ran = run(f.command(&["engine", "--help"]));
     assert_eq!(ran.code, Some(0), "{}", ran.stderr);
-    assert!(ran.stdout.contains("pin"), "{}", ran.stdout);
+    // the verb is a line of the group's list of commands, not a word of its description
+    assert!(
+        ran.stdout
+            .lines()
+            .any(|l| l.trim_start().starts_with("pin ")),
+        "{}",
+        ran.stdout
+    );
     let ran = run(f.command(&["engine", "pin", "--help"]));
     assert_eq!(ran.code, Some(0), "{}", ran.stderr);
     assert!(

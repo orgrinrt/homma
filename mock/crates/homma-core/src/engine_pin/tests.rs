@@ -336,7 +336,10 @@ fn a_second_call_writes_and_says_nothing() {
     rig.annotated("0.4.0", &row(LINUX, &rig.head, Some(&https("a"))));
     rig.write("homma.toml", "homma_tag = '0.3.0'\n");
     assert!(rig.pin("0.4.0").unwrap().said.is_some());
-    let once = rig.text("homma.toml");
+    // the repository's own quoting of what already is the release's is not rewritten
+    let once = rig.text("homma.toml").replace("\"0.4.0\"", "'0.4.0'");
+    assert!(once.contains("homma_tag = '0.4.0'"), "{once}");
+    rig.write("homma.toml", &once);
     let stamp = std::fs::metadata(rig.manifest())
         .unwrap()
         .modified()
