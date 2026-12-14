@@ -85,7 +85,8 @@ fn protected_each_guarded_file_is_found_by_device_and_inode_whatever_its_name() 
 }
 
 // Fails where a file is taken for a guarded one by its inode alone: the same inode on another
-// device is another file, and it is a mount point here only because its device is not its parent's.
+// device is another file. The fixture sets the entry's device equal to its parent's, so the entry
+// is no mount point by its device, and the test asserts no protection.
 #[test]
 fn protected_the_same_inode_on_another_device_is_not_the_guarded_file() {
     let g = guarded();
