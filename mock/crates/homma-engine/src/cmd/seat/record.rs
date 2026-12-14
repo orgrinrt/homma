@@ -370,6 +370,16 @@ pub(super) struct RecordedItems {
 }
 
 impl RecordedSeat {
+    /// The removals the seat runs, given by a class and kept by none, in the order of their ids.
+    pub(crate) fn removals_run(&self) -> Vec<String> {
+        self.removals.allowed.keys().cloned().collect()
+    }
+
+    /// The removals a class of the seat keeps, each with the classes that keep it; none of them runs.
+    pub(crate) fn removals_kept(&self) -> BTreeMap<String, Vec<String>> {
+        self.removals.denied.clone()
+    }
+
     /// The composed seat `seat` in the record's form.
     pub(super) fn of_seat(seat: &ComposedSeat) -> Result<Self> {
         toml::Value::try_from(seat)

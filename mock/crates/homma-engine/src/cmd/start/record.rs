@@ -251,9 +251,16 @@ pub(crate) struct Record {
     /// The fields of the accepted prompt, by name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) fields:      BTreeMap<String, String>,
+    /// The removals a class of the seat keeps that another gives, none of which runs, each with the
+    /// classes that keep it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) kept:        BTreeMap<String, Vec<String>>,
     /// The steps the start names, in the plan's order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) steps:       Vec<Step>,
+    /// The removals a start that binds runs, in the order of their ids.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) removals:    Vec<super::removed::Removal>,
     /// The repositories the start could not clone, each with the one line it printed for it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) uncloned:    Vec<Uncloned>,

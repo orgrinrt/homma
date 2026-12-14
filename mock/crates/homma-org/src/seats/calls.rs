@@ -18,6 +18,7 @@ use super::rows::{ClassRow, DenialRow, Rows, ToolRow};
 pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
     let mut refused: Vec<Refusal> = rows.denials.values().flat_map(shape).collect();
     refused.extend(rows.tools.values().filter_map(verb));
+    refused.extend(rows.tools.values().filter_map(child_verb));
     refused.extend(pairs(rows));
     refused.extend(unset_shell_tool(rows));
     refused
@@ -157,6 +158,25 @@ fn verb(t: &ToolRow) -> Option<Refusal> {
         Refusal::new(format!(
             "the tool `{}` in {} has an empty `verb`, and a verb is the words that run it",
             t.id, t.file
+        ))
+    })
+}
+
+/// The words after `homma` of the verb a start runs each removal by, as a child of its own: no session
+/// is offered it.
+pub const REMOVAL_VERB: [&str; 2] = ["start", "removal"];
+
+/// A tool row whose verb is, or begins with, the verb a start runs a removal by.
+fn child_verb(t: &ToolRow) -> Option<Refusal> {
+    let named =
+        t.verb.len() >= REMOVAL_VERB.len() && t.verb.iter().zip(REMOVAL_VERB).all(|(w, r)| w == r);
+    named.then(|| {
+        Refusal::new(format!(
+            "the tool `{}` in {} names `homma {}`, the verb a start runs a removal by, which no \
+             session is offered",
+            t.id,
+            t.file,
+            REMOVAL_VERB.join(" ")
         ))
     })
 }

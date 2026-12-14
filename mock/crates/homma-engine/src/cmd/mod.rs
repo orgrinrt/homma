@@ -729,6 +729,9 @@ pub fn run(cli: Cli) -> Result<Outcome> {
                 Some(StartOp::Run {
                     queue,
                 }) => start::run(&cfg, &manifest, dir, *queue),
+                Some(StartOp::Removal {
+                    id,
+                }) => start::removal(&cfg, id),
             }
         },
         Command::Surface {

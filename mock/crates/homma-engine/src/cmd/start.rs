@@ -43,6 +43,8 @@ mod record;
 #[cfg(test)]
 mod record_tests;
 mod rehearse;
+mod removal;
+mod removed;
 mod reported;
 mod repos;
 mod role;
@@ -58,6 +60,7 @@ pub use prompt::prompt;
 pub(crate) use record::recorded_session;
 use record::{Outcome as Became, Record, Refused, Step, Stopped};
 pub use rehearse::rehearse;
+pub use removal::removal;
 pub use run::run;
 pub use show::show;
 pub use wait::wait;
@@ -422,6 +425,17 @@ fn steps(
         rec.reads.clone_from(&seat.reads);
         rec.pushes.clone_from(&seat.pushes);
         let mut pending = false;
+        // A start that binds, or the prompt that binds, runs the seat's removals before its first
+        // step; one that keeps the binding runs none.
+        if owed.binds {
+            rec.kept = seat.removals_kept();
+            for id in seat.removals_run() {
+                if rec.removal_mut(&id).is_none() {
+                    rec.removals.push(removed::Removal::pending(&id));
+                    pending = true;
+                }
+            }
+        }
         for step in seat
             .plan
             .iter()

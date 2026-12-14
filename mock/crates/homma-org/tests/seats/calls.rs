@@ -258,3 +258,21 @@ fn a_row_no_class_gives_needs_no_shell_tool() {
     assert_ne!(unused, ROWS);
     checked_with(&unused, None, &[]).unwrap();
 }
+
+// Fails where a tool row naming the verb a start runs a removal by is not refused, or where one
+// naming another verb of `start` is.
+#[test]
+fn a_tool_row_naming_the_removal_s_child_verb_is_refused_and_another_start_verb_is_not() {
+    for verb in [r#"["start", "removal"]"#, r#"["start", "removal", "x"]"#] {
+        let rows = ROWS.replace(r#"verb = ["tools", "run"]"#, &format!("verb = {verb}"));
+        assert_ne!(rows, ROWS);
+        let refused = checked(&rows).expect_err("refused");
+        assert_eq!(refused.len(), 1, "{refused:?}");
+        assert!(
+            refused[0].contains("the tool `runs`") && refused[0].contains("`homma start removal`"),
+            "{refused:?}"
+        );
+    }
+    let wait = ROWS.replace(r#"verb = ["tools", "run"]"#, r#"verb = ["start", "wait"]"#);
+    checked(&wait).unwrap();
+}

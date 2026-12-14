@@ -927,6 +927,15 @@ pub enum StartOp {
         #[arg(long)]
         queue: Option<i32>,
     },
+
+    /// Take away the paths of one removal of the bound seat, reading its row from the binding
+    /// record and the tree from the variable the process of the steps hands every child. Run by
+    /// the process of the steps as a child of its own, under the removal's limit.
+    #[command(hide = true)]
+    Removal {
+        /// The removal row's id.
+        id: String,
+    },
 }
 
 /// `seat` subcommands.

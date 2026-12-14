@@ -41,6 +41,8 @@ enum Bound {
     Limit(Duration),
     /// `[start] check_seconds`, the bound of a check of a step with no `limit`.
     Key(Duration),
+    /// A removal's `limit`, given whole to its child.
+    Removal(Duration),
 }
 
 impl Bound {
@@ -48,7 +50,7 @@ impl Bound {
     const fn duration(self) -> Option<Duration> {
         match self {
             Self::Unbounded => None,
-            Self::Limit(d) | Self::Key(d) => Some(d),
+            Self::Limit(d) | Self::Key(d) | Self::Removal(d) => Some(d),
         }
     }
 
@@ -70,8 +72,47 @@ impl Bound {
                     seconds.as_secs()
                 ))
             },
+            Self::Removal(_) => {
+                Some(format!(
+                    "the removal `{step}` ran past its `limit` of {} s and was ended with its group",
+                    seconds.as_secs()
+                ))
+            },
         }
     }
+}
+
+/// What came of a removal's child: what became of the removal, the lines its child wrote, and how
+/// long it ran.
+pub(super) struct Taken {
+    /// What became of the removal: passed on exit 0, failed on anything else.
+    pub(super) outcome: Became,
+    /// The lines the child wrote, with the line naming its limit where it ran past it.
+    pub(super) lines:   Vec<String>,
+    /// How long it ran.
+    pub(super) seconds: f64,
+}
+
+/// The child of the removal `id` run from `root` by the runner every program of a step is run by:
+/// `argv`, the engine's own executable as `homma start removal <id>` at a run, in a group of its
+/// own, its output into `file`, ended with its group past `limit`. Exit 0 passes the removal, and
+/// any other end fails it as a step whose failure nothing qualifies fails, past its limit among
+/// them.
+pub(super) fn take(
+    root: &Path,
+    marked: &Marked<'_>,
+    id: &str,
+    argv: &[String],
+    limit: Duration,
+    file: &File,
+) -> Result<Taken> {
+    let done = execute(root, marked, id, argv, Bound::Removal(limit), file)?;
+    let outcome = if done.code == Some(0) && !done.cut { Became::Passed } else { Became::Failed };
+    Ok(Taken {
+        outcome,
+        lines: done.lines,
+        seconds: done.seconds,
+    })
 }
 
 /// What came of the programs of a step.

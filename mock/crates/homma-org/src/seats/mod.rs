@@ -34,7 +34,7 @@ mod removals;
 mod rows;
 mod steps;
 
-pub use calls::tool_lines;
+pub use calls::{REMOVAL_VERB, tool_lines};
 pub use check::{Refusal, check, unauthored};
 pub use compose::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
 pub use composed::{ComposedList, ComposedRepository, ComposedSeat, SeatOf};
