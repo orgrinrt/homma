@@ -69,6 +69,7 @@ Where a credential lives somewhere other than an environment variable, a forge c
 | `homma what` | which tool does a thing, asked in your own words |
 | `homma release <op>` | the release gate and the release that merges the trunk onto main, plus the publish credentials, the version timeline and the estate of every package |
 | `homma milestone <op>` | where the current milestone began and what the range since holds |
+| `homma engine <op>` | the engine a manifest pins, where `pin <release>` moves an exact `homma_tag` or `homma_version` pin to a release and copies that release's rows from its tag into the manifest, committing nothing |
 | `homma hook <op>` | the git hooks, running what `homma.toml` names for each event |
 | `homma workspace [op]` | the launcher's own: bare it lists the repos of the workspace the directory is in with what removing it would lose, and makes a workspace of an empty directory outside one, `spawn <slug> [owner/name ...] [--branch <name>]` makes one under your workspaces root, `reap [<slug>] [--force]` removes one and `list` says what's there |
 | `homma config <op>` | your own settings file, with `path`, `schema`, `get`, `set` and `edit` |
