@@ -12,7 +12,19 @@
 
 mod support;
 
-use support::removals::{Sandbox, naming, plant, removal, running, text};
+use support::left::{Seen, seen};
+use support::removals::{
+    Sandbox,
+    busy_retried,
+    end_held,
+    end_started,
+    naming,
+    own,
+    plant,
+    removal,
+    running,
+    text,
+};
 use support::seats::run_git;
 
 /// The sandbox with the class `taking` removing `tidy`, whose one path is the file `a.txt` under
@@ -184,8 +196,9 @@ fn step_running(sandbox: &Sandbox, id: &str) -> bool {
 
 // Fails where the sandbox leaves behind what its start runs once a test fails before its wait: the
 // process of the steps and the program of its step, which stops itself and so never ends, are then
-// still there after the sandbox is dropped. Whatever is found there is ended by the test before it
-// asserts, so no process outlives it either way.
+// still there after the sandbox is dropped. Whatever is found there outside the test's own session
+// is ended by the test before it asserts, each through a descriptor on it read again after it is
+// taken, so no process outlives it either way.
 #[test]
 fn removal_sandbox_ends_what_its_start_runs_where_a_test_fails_before_the_wait() {
     let sandbox = Sandbox::new();
@@ -216,13 +229,111 @@ fn removal_sandbox_ends_what_its_start_runs_where_a_test_fails_before_the_wait()
     }));
     assert!(failed.is_err());
     let marker = marker.display().to_string();
+    let (_, own_session) =
+        own().expect("the test's own session cannot be read, so nothing is ended");
     let mut left = running(&engine);
     left.extend(naming(&marker));
-    for pid in left
-        .iter()
-        .filter_map(|p| rustix::process::Pid::from_raw(*p))
-    {
-        let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    for pid in &left {
+        if let Some(was) = seen(*pid).filter(|s| s.session != own_session) {
+            end_held(*pid, &was);
+        }
     }
     assert!(left.is_empty(), "left running after the sandbox: {left:?}");
+}
+
+/// A process the test started, ended through the handle the test holds on it and waited on when
+/// dropped.
+struct Started(std::process::Child);
+
+impl Drop for Started {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// `program` made to sleep, run with `dir` as its home, its configuration directory and its working
+/// directory and nothing else of the test's environment, each asserted to lie under `dir`.
+fn sleeping(program: &std::path::Path, dir: &std::path::Path) -> std::process::Command {
+    let (home, config) = (dir.join("home"), dir.join("config"));
+    for place in [&home, &config] {
+        std::fs::create_dir_all(place).unwrap();
+        assert!(place.starts_with(dir), "{} lies outside", place.display());
+    }
+    let mut cmd = std::process::Command::new(program);
+    cmd.arg("300")
+        .env_clear()
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", &config)
+        .current_dir(dir);
+    cmd
+}
+
+// Fails where the sandbox signals a number by what an earlier reading gave of it, with no reading
+// after its descriptor is taken: the process the test started, whose number that reading gave as
+// another executable, another session or another start time, is then ended. The same reading as it
+// is now ends it.
+#[test]
+fn removal_sandbox_signals_no_number_read_again_as_another_process() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().canonicalize().unwrap();
+    let mut child = Started(
+        sleeping(std::path::Path::new("/bin/sleep"), &base)
+            .spawn()
+            .unwrap(),
+    );
+    let pid = i32::try_from(child.0.id()).unwrap();
+    let now = seen(pid).expect("the started process reads");
+    let others = [
+        Seen {
+            exe: Some(std::path::PathBuf::from("/nowhere/homma-engine")),
+            ..now.clone()
+        },
+        Seen {
+            session: now.session + 1,
+            ..now.clone()
+        },
+        Seen {
+            started: format!("{}0", now.started),
+            ..now.clone()
+        },
+    ];
+    for was in &others {
+        assert!(!end_held(pid, was), "no signal is sent for {was:?}");
+        assert!(
+            child.0.try_wait().unwrap().is_none(),
+            "the process stays for {was:?}"
+        );
+    }
+    assert!(end_held(pid, &now), "the process as it reads now is ended");
+    assert!(
+        child.0.wait().unwrap().code().is_none(),
+        "it ended by a signal"
+    );
+}
+
+// Fails where the sandbox ends what its engine runs with the test's own group and session unread:
+// the process of a copied program, in a group of its own under the test's temporary directory, is
+// then ended, and no error says why.
+#[test]
+fn removal_sandbox_ends_nothing_where_the_tests_own_group_and_session_are_unread() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().canonicalize().unwrap();
+    let copy = base.join("copied-sleep");
+    std::fs::copy("/bin/sleep", &copy).unwrap();
+    let mut cmd = sleeping(&copy, &base);
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    let mut child = Started(busy_retried(|| cmd.spawn()));
+    let pid = i32::try_from(child.0.id()).unwrap();
+    assert_eq!(
+        running(&copy),
+        [pid],
+        "the copy runs once, as the test's child"
+    );
+    let why = end_started(&copy, None).expect_err("nothing is ended with no reading of its own");
+    assert!(why.contains("cannot be read"), "{why}");
+    assert!(
+        child.0.try_wait().unwrap().is_none(),
+        "the copy's process stays"
+    );
 }

@@ -14,6 +14,9 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use rustix::process::{Signal, pidfd_send_signal};
+
+use super::left::{Seen, held, seen};
 use super::seats::run_git;
 use super::start::{TABLE, content_in};
 
@@ -311,22 +314,34 @@ impl Drop for Sandbox {
     /// Every process the sandbox's copy of the engine runs ended with its group, and where one leads
     /// a session of its own, as the process of the steps does, every process of that session, a
     /// step's program among them: a test whose assertion fails before its wait leaves none behind.
+    /// Where the test's own group and session cannot be read nothing is ended, and the test fails
+    /// saying so, or says so on its errors where it is failing already.
     fn drop(&mut self) {
-        end_started(&self.engine);
+        if let Err(why) = end_started(&self.engine, own()) {
+            if std::thread::panicking() {
+                eprintln!("{why}");
+            } else {
+                panic!("{why}");
+            }
+        }
     }
 }
 
 /// The processes of this machine whose executable is `engine`, or was before it was taken away,
 /// by their ids.
 pub fn running(engine: &Path) -> Vec<i32> {
-    let gone = PathBuf::from(format!("{} (deleted)", engine.display()));
     pids()
         .into_iter()
         .filter(|pid| {
-            std::fs::read_link(format!("/proc/{pid}/exe"))
-                .is_ok_and(|exe| exe == engine || exe == gone)
+            std::fs::read_link(format!("/proc/{pid}/exe")).is_ok_and(|exe| is_engine(&exe, engine))
         })
         .collect()
+}
+
+/// Whether `exe`, as `/proc` gives a process's executable, is `engine` or was before it was taken
+/// away.
+fn is_engine(exe: &Path, engine: &Path) -> bool {
+    exe == engine || exe == PathBuf::from(format!("{} (deleted)", engine.display()))
 }
 
 /// The processes of this machine whose words hold `word`, by their ids.
@@ -351,65 +366,73 @@ fn pids() -> Vec<i32> {
         .unwrap_or_default()
 }
 
-/// The group and the session of the process `pid`, as `/proc` gives them; none where it is gone.
-fn group_and_session(pid: i32) -> Option<(i32, i32)> {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let after = stat.get(stat.rfind(')')? + 1 ..)?;
-    // After the name: the state, the parent, the group and the session.
-    let mut fields = after.split_whitespace().skip(2);
-    let group = fields.next()?.parse().ok()?;
-    let session = fields.next()?.parse().ok()?;
-    Some((group, session))
+/// The group and the session of the test's own process, none where `/proc` does not give them.
+pub fn own() -> Option<(i32, i32)> {
+    let me = i32::try_from(std::process::id()).ok()?;
+    seen(me).map(|s| (s.group, s.session))
 }
 
-/// The process `pid` sent the signal that ends it, or its group where `group` is set.
-fn end(pid: i32, group: bool) {
-    use rustix::process::{Pid, Signal, kill_process, kill_process_group};
-    let Some(pid) = Pid::from_raw(pid.max(0)) else {
-        return;
-    };
-    let _ = if group {
-        kill_process_group(pid, Signal::KILL)
-    } else {
-        kill_process(pid, Signal::KILL)
-    };
+/// The process `pid`, chosen where `/proc` gave `was` of it, sent the signal that ends it through a
+/// descriptor taken on it, where what `/proc` gives of the number after the descriptor is taken is
+/// still `was`, its executable, group, session and start time alike. A number given to another
+/// process after `was` was read is never signalled. Whether a signal was sent.
+pub fn end_held(pid: i32, was: &Seen) -> bool {
+    held(pid, |now| now == was)
+        .is_some_and(|process| pidfd_send_signal(&process, Signal::KILL).is_ok())
 }
 
-/// The processes `engine` runs ended, each with its group, and every process of a session one of
-/// them leads, until none runs; never the group or the session of the test itself.
-fn end_started(engine: &Path) {
-    let own = i32::try_from(std::process::id())
-        .ok()
-        .and_then(group_and_session);
+/// Each process of this machine whose reading answers `chosen`, ended through a descriptor on it.
+fn end_each(chosen: impl Fn(&Seen) -> bool) {
+    for pid in pids() {
+        if let Some(was) = seen(pid).filter(|s| chosen(s)) {
+            end_held(pid, &was);
+        }
+    }
+}
+
+/// The processes `engine` runs ended, each with every process of its group, and every process of a
+/// session one of them leads, until none runs; never a process of the group or the session `own`
+/// gives, the test's own. Each process is signalled through a descriptor on it, read again after
+/// the descriptor is taken. Where `own` is none nothing is signalled, and the error says so.
+///
+/// # Errors
+/// The test's own group and session were not read.
+pub fn end_started(engine: &Path, own: Option<(i32, i32)>) -> Result<(), String> {
+    let Some((own_group, own_session)) = own else {
+        return Err(format!(
+            "the test's own group and session cannot be read, so nothing `{}` runs is ended",
+            engine.display()
+        ));
+    };
+    let foreign = |s: &Seen| s.group != own_group && s.session != own_session;
     for _ in 0 .. 200 {
         let started = running(engine);
         if started.is_empty() {
-            return;
+            return Ok(());
         }
         for pid in started {
-            let Some((group, session)) = group_and_session(pid) else {
+            let Some(was) = seen(pid) else {
                 continue;
             };
-            if session == pid && own.is_none_or(|(_, s)| s != session) {
-                for member in pids() {
-                    if group_and_session(member).is_some_and(|(_, s)| s == session) {
-                        end(member, false);
-                    }
-                }
+            if was.session == pid && was.session != own_session {
+                end_each(|s| s.session == was.session && foreign(s));
             }
-            if own.is_none_or(|(g, _)| g != group) {
-                end(group, true);
+            if was.group != own_group {
+                end_each(|s| s.group == was.group && foreign(s));
             }
-            end(pid, false);
+            if was.exe.as_deref().is_some_and(|exe| is_engine(exe, engine)) {
+                end_held(pid, &was);
+            }
         }
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
+    Ok(())
 }
 
 /// What `spawn` gives, made again while the system says the copy of the engine is busy: a test
 /// beside this one that forks while the copy's file is open for writing holds it open in its child
 /// until that child runs its own program, a moment at most.
-fn busy_retried<T>(mut spawn: impl FnMut() -> std::io::Result<T>) -> T {
+pub fn busy_retried<T>(mut spawn: impl FnMut() -> std::io::Result<T>) -> T {
     for _ in 0 .. 200 {
         match spawn() {
             Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
