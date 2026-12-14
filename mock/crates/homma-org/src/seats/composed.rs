@@ -37,7 +37,6 @@ pub enum SeatOf {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ResolvedIdentity {
     handle:  String,
-    #[serde(skip_serializing_if = "Option::is_none")]
     address: Option<String>,
 }
 

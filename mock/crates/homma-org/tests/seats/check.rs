@@ -358,8 +358,9 @@ fn a_resolved_identity_of_an_entry_with_no_address_holds_the_handle_and_no_addre
 
 #[test]
 fn a_resolved_identity_is_one_table_of_the_record_whose_address_is_left_out_where_there_is_none() {
-    // Mutation: the identity written as the bare handle, as the record held it before, or the
-    // address written as an empty text where there is none.
+    // Mutation: the handle written under another name in the table, or the address an empty text
+    // where there is none; the identity as the bare handle, as the record held it before, is not
+    // a table and fails the indexing.
     let written = |seat: &ComposedSeat| toml::Value::try_from(seat).unwrap()["identity"].clone();
     let with = &resolved_against(WITH_ADDRESSES)[0];
     let table = written(with);
