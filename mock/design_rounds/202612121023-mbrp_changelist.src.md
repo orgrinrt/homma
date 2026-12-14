@@ -767,7 +767,9 @@ and `mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/
   before them the line is the one function's too, and a tree git cannot say gives `held::unjudged`'s
   line and exit 2, as `held` does. `show` prints, last, `#` and the line of `held` where the calls
   are held, and `# the calls pass` where they pass. Test, in `start_one_answer.rs`,
-  `one_answer_after_a_bind_from_another_tree_held_wait_and_show_agree`.
+  `one_answer_after_a_bind_from_another_tree_held_wait_and_show_agree`, and
+  `one_answer_for_a_tree_git_cannot_judge_held_and_wait_agree_on_exit_2_and_the_line` for a tree git
+  cannot judge, whose line `held::unjudged` gives and both verbs exit 2 on.
 - The record's list of part 3 replaced at every start, a refused one among them: the sentence of
   `### Running, and the record` that every start replaces the list with what its own part 3 named. A
   refusal at the config, the payload or the bind empties the list as it writes its place, since such
@@ -820,7 +822,9 @@ and `mock/crates/homma-engine/src/cmd/start/wait.rs`, `mock/crates/homma-engine/
   runs them, as is the reader of the wrappers a clone holds. Test, in
   `mock/crates/homma-engine/src/cmd/aggregate_tests.rs`,
   `project_variable_key_names_the_variable_every_hook_command_is_written_with`, over the key set to
-  another name and the commands of a wrapper, the gate and a declared hook.
+  another name and the commands of a wrapper, the gate and a declared hook, and, in
+  `mock/crates/homma-engine/src/cmd/nudge/tests/wrappers.rs`,
+  `the_nudges_wrapper_command_names_the_variable_the_key_names` for the nudges' wrapper.
 - A missing agents directory, or class rows that do not read, passing no kind of a file: the fifth
   area of `### A rehearsal`. The area is counted as checked only where the agents directory is there
   and compared, or is missing where no class gives a file; a missing directory where classes give
