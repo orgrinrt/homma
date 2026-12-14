@@ -232,6 +232,10 @@ fn a_path_that_is_the_home_or_a_root_or_holds_one_is_refused() {
     );
 }
 
+/// A case of the protected places: which place it is, the path the removal names given the
+/// content repository's root, and the words the refusal holds.
+type ProtectedCase<'a> = (&'a str, Box<dyn Fn(&Path) -> String + 'a>, &'a str);
+
 #[test]
 fn a_path_that_is_inside_or_holds_what_the_check_protects_is_refused_for_each_of_them() {
     // The protected places are the content repository's root, a repository row's directory, the
@@ -259,7 +263,7 @@ fn a_path_that_is_inside_or_holds_what_the_check_protects_is_refused_for_each_of
         }
     };
     let content = |p: &Path| p.display().to_string();
-    let cases: Vec<(&str, Box<dyn Fn(&Path) -> String>, &str)> = vec![
+    let cases: Vec<ProtectedCase> = vec![
         (
             "the content repository's root",
             Box::new(|p| content(p)),

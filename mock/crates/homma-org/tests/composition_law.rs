@@ -16,7 +16,15 @@
 use std::collections::BTreeMap;
 
 use homma_org::seats::composition::{Answer, Keyed, Union};
-use homma_org::seats::{Given, Items, KeyedRefusal, compose_keyed, compose_union};
+use homma_org::seats::{
+    Given,
+    Items,
+    KeyedComposed,
+    KeyedRefusal,
+    KeyedRefusals,
+    compose_keyed,
+    compose_union,
+};
 
 /// Every order of `n` classes, `c1` to `cn`.
 fn orders(n: usize) -> Vec<Vec<String>> {
@@ -46,6 +54,18 @@ fn names(n: &[&str]) -> Vec<String> {
     n.iter().map(|s| (*s).to_string()).collect()
 }
 
+/// A class of a keyed family and the values it gives by key.
+type ClassValues<F> = (String, Vec<(<F as Keyed>::Key, <F as Keyed>::Value)>);
+
+/// A class of a keyed family and the values it gives by key, borrowed.
+type ClassValuesRef<'a, F> = (&'a str, &'a [(<F as Keyed>::Key, <F as Keyed>::Value)]);
+
+/// A set family's items by class, each with what the class allows and what it denies.
+type ClassItems<F> = (Vec<<F as Union>::Item>, Vec<<F as Union>::Item>);
+
+/// A class of a set family with the items it allows and the items it denies, borrowed.
+type ClassItemsRef<'a, F> = (&'a str, &'a [<F as Union>::Item], &'a [<F as Union>::Item]);
+
 /// A keyed family's composition of `gives`, a class and its one value at
 /// `key` or none, in the order `order` lists the classes.
 fn keyed<F: Keyed>(
@@ -53,15 +73,15 @@ fn keyed<F: Keyed>(
     gives: &BTreeMap<&str, Option<F::Value>>,
     key: &F::Key,
     answers: &[Answer<F>],
-) -> Result<BTreeMap<F::Key, Given<F::Value>>, Vec<KeyedRefusal<F::Key, F::Value>>> {
-    let gifts: Vec<(String, Vec<(F::Key, F::Value)>)> = order
+) -> Result<KeyedComposed<F>, KeyedRefusals<F>> {
+    let gifts: Vec<ClassValues<F>> = order
         .iter()
         .map(|c| {
             let v = gives[c.as_str()].clone();
             (c.clone(), v.into_iter().map(|v| (key.clone(), v)).collect())
         })
         .collect();
-    let borrowed: Vec<(&str, &[(F::Key, F::Value)])> = gifts
+    let borrowed: Vec<ClassValuesRef<'_, F>> = gifts
         .iter()
         .map(|(c, g)| (c.as_str(), g.as_slice()))
         .collect();
@@ -178,11 +198,8 @@ fn keyed_matrix<F: Keyed>(key: F::Key, a: F::Value, b: F::Value, c: F::Value) {
 
 /// A set family's composition of `gives`, a class with what it allows and what
 /// it denies, in the order `order` lists the classes.
-fn set<F: Union>(
-    order: &[String],
-    gives: &BTreeMap<&str, (Vec<F::Item>, Vec<F::Item>)>,
-) -> Items<F::Item> {
-    let borrowed: Vec<(&str, &[F::Item], &[F::Item])> = order
+fn set<F: Union>(order: &[String], gives: &BTreeMap<&str, ClassItems<F>>) -> Items<F::Item> {
+    let borrowed: Vec<ClassItemsRef<'_, F>> = order
         .iter()
         .map(|c| {
             let (allow, deny) = &gives[c.as_str()];
@@ -368,12 +385,11 @@ macro_rules! declared_one {
         value: $v:ty,
         samples: [$( ($key:expr, $a:expr, $b:expr, $c:expr $(,)?) ),* $(,)?] $(,)?
     }) => {{
-        let mut words: Vec<&'static str> = Vec::new();
-        $(
-            words.push(TypeWord::type_word(&$a));
-            words.push(TypeWord::type_word(&$b));
-            words.push(TypeWord::type_word(&$c));
-        )*
+        let mut words: Vec<&'static str> = vec![$(
+            TypeWord::type_word(&$a),
+            TypeWord::type_word(&$b),
+            TypeWord::type_word(&$c),
+        )*];
         words.sort();
         words.dedup();
         ($n, words, false)

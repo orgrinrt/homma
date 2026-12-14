@@ -127,7 +127,7 @@ fn a_variable_set_in_its_own_process_stays_out_of_the_test_process() {
 
 #[test]
 fn a_second_own_process_in_the_child_is_refused() {
-    let Some(own) = own_process() else {
+    let Some(_first) = own_process() else {
         return;
     };
     // On the test's own thread again.
@@ -146,8 +146,7 @@ fn a_second_own_process_in_the_child_is_refused() {
         asked.is_err(),
         "a second witness was given on a thread named for the test"
     );
-    // The first witness is held to the end of the test.
-    drop(own);
+    // The first witness is held to the end of the test, by its binding.
 }
 
 #[test]

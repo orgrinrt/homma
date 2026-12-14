@@ -68,12 +68,25 @@ pub struct Items<I: Ord> {
     pub denied:  BTreeMap<I, Vec<String>>,
 }
 
+/// What each class of a keyed family `F` gives: the class and its values by key.
+pub type KeyedGifts<'a, F> = [(&'a str, &'a [(<F as Keyed>::Key, <F as Keyed>::Value)])];
+
+/// A keyed family `F` composed: each key with its value and the classes that gave it.
+pub type KeyedComposed<F> = BTreeMap<<F as Keyed>::Key, Given<<F as Keyed>::Value>>;
+
+/// Why a keyed family `F` does not compose, each refusal with its key.
+pub type KeyedRefusals<F> = Vec<KeyedRefusal<<F as Keyed>::Key, <F as Keyed>::Value>>;
+
+/// What each class of a set family `F` gives: the class, the items it allows and the items it
+/// denies.
+pub type UnionGifts<'a, F> = [(&'a str, &'a [<F as Union>::Item], &'a [<F as Union>::Item])];
+
 /// Compose a keyed family `F` from what each class gives, a class and its
 /// values by key, under the seat's answers.
 pub fn compose_keyed<F: Keyed>(
-    gifts: &[(&str, &[(F::Key, F::Value)])],
+    gifts: &KeyedGifts<'_, F>,
     answers: &[Answer<F>],
-) -> Result<BTreeMap<F::Key, Given<F::Value>>, Vec<KeyedRefusal<F::Key, F::Value>>> {
+) -> Result<KeyedComposed<F>, KeyedRefusals<F>> {
     let mut by_key: BTreeMap<F::Key, BTreeMap<String, F::Value>> = BTreeMap::new();
     for (class, given) in gifts {
         for (k, v) in *given {
@@ -154,7 +167,7 @@ pub fn compose_keyed<F: Keyed>(
 ///
 /// A family with no denying side has no row that denies, so a denied item
 /// handed for one is not read.
-pub fn compose_union<F: Union>(gifts: &[(&str, &[F::Item], &[F::Item])]) -> Items<F::Item> {
+pub fn compose_union<F: Union>(gifts: &UnionGifts<'_, F>) -> Items<F::Item> {
     let mut allowed: BTreeMap<F::Item, BTreeSet<String>> = BTreeMap::new();
     let mut denied: BTreeMap<F::Item, BTreeSet<String>> = BTreeMap::new();
     for (class, allow, deny) in gifts {
