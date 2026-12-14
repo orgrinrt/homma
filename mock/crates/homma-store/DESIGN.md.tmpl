@@ -12,8 +12,8 @@ channel is a namespace over records.
 settled.** One reading says append-only is a flag a kind declares and one write
 path serves both. Another says append-only is not a spare bit but the reason the
 sole-writer machinery exists at all, that a mutable task has none of that problem,
-and that a flag forking the whole write path is two engines sharing a door. Both
-readings are recorded in the round; the question belongs to the workspace's owner.
+and that a flag forking the whole write path is two engines sharing a door. The
+question is open, and the crate takes neither reading as settled.
 
 What is not in question, and what this crate is built around, is that the
 **vocabulary** is one. Provenance resolution, reference extraction and date typing
@@ -31,10 +31,12 @@ record that supersedes it rather than an edit that erases it.
 
 ## The sole writer
 
-Every write goes through one process. This is not a convention: a command-line
-tool invoked by several agents is several processes appending to one file, and
-that is the multi-writer problem regardless of the binary they share. The daemon
-owning the store is what makes serialised appends true.
+The design is that every write goes through one process. That is not a
+convention: a command-line tool invoked by several callers is several processes
+appending to one file, and that is the multi-writer problem regardless of the
+binary they share. The daemon owning the store is what is meant to make appends
+serial, and it is not built, so `Store` takes no lock and two processes that open
+one directory append to its files with nothing ordering them.
 
 Readers are unrestricted. A record on disk is readable by anything, and nothing
 about the format requires the daemon to interpret it.
@@ -55,7 +57,8 @@ in the order they were written.
 
 **`Error`** says why something did not happen, and the variants are the reasons
 worth distinguishing: a kind that is append-only being asked to rewrite, an id
-that is not there, a record that does not satisfy its kind, and the ordinary
+that is not there, an id a kind already carries, a kind name that would address a
+file outside the store, a record that does not satisfy its kind, and the ordinary
 failures of disk and encoding. The immutability refusal names the record and
 suggests superseding it, because that is the correct move and a bare refusal
 would leave the caller to guess it.
