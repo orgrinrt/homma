@@ -5,13 +5,15 @@
 
 //! How a removal's path is walked, in one place. Each path is opened from its resolved root one
 //! level at a time by held directory handles, a link at any level never followed: a level that is a
-//! link fails the path, and the last level, where it is a link, is unlinked. Each entry is asked of
-//! the one function of what is protected before anything under it is opened for removal. A
-//! directory is asked of the function by the handle the walk opened, its device and inode read from
-//! that handle, so a directory put in its place since a name was read meets the protections as it is
-//! opened. A directory taken away whole is walked by the same handles: a link in it is unlinked, and
-//! an entry the function protects is left with every directory above it. A path that is absent is
-//! nothing to do.
+//! link fails the path, and the last level, where it is a link, is unlinked. The root and each
+//! directory above it are asked first, of the git kinds and of the files the run guards, and where
+//! one is either, every path under the root is refused; no mount point is asked there. Each entry
+//! is asked of the one function of what is protected before anything under it is opened for
+//! removal. A directory is asked of the function by the handle the walk opened, its device and inode
+//! read from that handle, so a directory put in its place since a name was read meets the
+//! protections as it is opened. A directory taken away whole is walked by the same handles: a link
+//! in it is unlinked, and an entry the function protects is left with every directory above it. A
+//! path that is absent is nothing to do.
 
 use std::ffi::{OsStr, OsString};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -87,9 +89,10 @@ fn id(st: &Stat) -> FileId {
 }
 
 /// What the one function of what is protected answers of the directory at `path`, opened as `fd`,
-/// by its name and the names it holds alone: a git directory or a git working tree, none where it
-/// is neither. Nothing guarded and no mount point is asked here.
-fn git_kind(path: &Path, fd: &OwnedFd) -> Result<Option<String>, Errno> {
+/// by its name, the names it holds and its device and inode read from that handle: a git directory,
+/// a git working tree or a directory among `guarded`, none where it is none of them. No mount point
+/// is asked here: the directory is given its own device as its parent's and no mark of the table.
+fn root_kind(path: &Path, fd: &OwnedFd, guarded: &Guarded) -> Result<Option<String>, Errno> {
     let st = fstat(fd)?;
     let held = names(fd)?;
     let reached = Reached {
@@ -99,13 +102,14 @@ fn git_kind(path: &Path, fd: &OwnedFd) -> Result<Option<String>, Errno> {
         marked:        false,
         holds:         Holds::of(held.iter().map(OsString::as_os_str)),
     };
-    Ok(protection(&reached, &Guarded::new()).map(|p| p.said().to_string()))
+    Ok(protection(&reached, guarded).map(|p| p.said().to_string()))
 }
 
 /// Why every path under the resolved root `root`, opened as `fd`, is refused: the root is a git
-/// directory or a git working tree, or a directory above it is one; none where none is.
-fn root_refused(root: &Path, fd: &OwnedFd) -> Result<Option<String>, Errno> {
-    if let Some(kind) = git_kind(root, fd)? {
+/// directory, a git working tree or a directory the run guards, or a directory above it is one;
+/// none where none is.
+fn root_refused(root: &Path, fd: &OwnedFd, guarded: &Guarded) -> Result<Option<String>, Errno> {
+    if let Some(kind) = root_kind(root, fd, guarded)? {
         return Ok(Some(format!("its root is {kind}")));
     }
     for above in root.ancestors().skip(1) {
@@ -114,7 +118,7 @@ fn root_refused(root: &Path, fd: &OwnedFd) -> Result<Option<String>, Errno> {
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
             Mode::empty(),
         )?;
-        if let Some(kind) = git_kind(above, &fd)? {
+        if let Some(kind) = root_kind(above, &fd, guarded)? {
             return Ok(Some(format!("its root lies in {kind}")));
         }
     }
@@ -200,9 +204,9 @@ impl<O: Opens> Walk<'_, O> {
             Ok(st) => st.st_dev,
             Err(e) => return (PathOutcome::Failed, Some(kind(e))),
         };
-        // The root's own entries, and those of each directory above it, are asked before anything
-        // under the root is opened.
-        match root_refused(root, &dir) {
+        // The root's own entries and its own file, and those of each directory above it, are asked
+        // before anything under the root is opened.
+        match root_refused(root, &dir, self.guarded) {
             Ok(None) => {},
             Ok(Some(why)) => return (PathOutcome::Refused, Some(why)),
             Err(e) => return (PathOutcome::Failed, Some(kind(e))),
