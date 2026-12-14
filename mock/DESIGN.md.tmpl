@@ -4972,8 +4972,8 @@ variables, that script is floor and carries nothing of a seat.
   directory, the clone's own file was not made, and no commit exists.
 - `homma local set session.role` writes the key, and any other key under
   `[session]` is refused.
-- Part 3 in its order: the agent file of every class with a facet written by a
-  start that binds, one that keeps the binding and one with no binding, before
+- Part 3 in its order: the bound seat's agent files written by a start that
+  binds and one that keeps the binding, and none by one with no binding, before
   any step runs; a start's agent files equal `homma agents render`'s byte for
   byte; a refusal at the ask leaving every file as it was; a write exiting 1
   leaving no agent file written and no directory made; a stopping miss, and a
@@ -5054,8 +5054,8 @@ variables, that script is floor and carries nothing of a seat.
   `0755` when it first appears; the shared file left as it is and each
   registration of homma's in it named without `--sweep-shared`, and swept with
   it.
-- `homma agents render --against`: a directory equal to the classes' files
-  prints nothing and exits 0; a file changed, taken out or added alone is named
+- `homma agents render --against`: a directory equal to the compared seat's
+  files prints nothing and exits 0; a file changed, taken out or added alone is named
   with its word and no text, exit 1; an identity's definition is not extra; a
   directory under the host's config directory is read, and one outside both
   roots refused. `homma seat given --against` with no id and no seat bound
