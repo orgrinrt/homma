@@ -5,9 +5,10 @@
 
 //! The rows a tag's message holds, read back as [`message`](super::message) wrote them: the
 //! message after its first line read by the manifest store, each row by the walk of one table and
-//! the kinds of the launcher library's crate of contracts. This is the one place the rule that the
-//! rows are everything after the message's first line is held, for the verb that copies a tag's
-//! rows into a manifest and for the run that finishes a release its tag began.
+//! the kinds of the launcher library's crate of contracts. The verb that copies a tag's rows into
+//! a manifest and the run that finishes a release its tag began both read them here, and the rule
+//! that the rows are everything after the message's first line is [`after_name`], which this
+//! reader takes.
 
 use renki_config::{BadBuilt, Built, BuiltTable, Target};
 use renki_manifest::Toml;

@@ -11,10 +11,10 @@
 //! `with_manifest`, the rows walked by its `StackedBuilt`, and this crate holds no reading of a
 //! row, of a layer or of the untracked words.
 //!
-//! This module is the one place a walk of rows is looped and a row's refusal is worded, for every
-//! reader of a table in this crate: the load of a manifest, the verb that moves a pin and the
-//! reading of a tag's message each take their rows through [`first_refused`], and each words a
-//! refusal by [`worded`]. A walk of a stack names the file of the layer that holds the row it
+//! This module holds the loop over a walk of rows and the wording of a row's refusal that every
+//! reader of a table in this crate takes: the load of a manifest, the verb that moves a pin and
+//! the reading of a tag's message each take their rows through [`first_refused`], and each words
+//! a refusal by [`worded`]. A walk of a stack names the file of the layer that holds the row it
 //! refuses.
 //!
 //! The manifest type of this crate accepts the table and reads none of it. A manifest the
