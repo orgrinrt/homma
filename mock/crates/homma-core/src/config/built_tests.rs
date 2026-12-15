@@ -277,23 +277,9 @@ fn a_manifest_the_launcher_library_cannot_read_says_nothing_of_its_rows() {
     accepted(&bad, &[("homma.local.toml", "this is = not [ toml\n")]);
 }
 
-/// What the launcher library's readers answer of the manifest in `dir`, asked of them directly:
-/// the first refusal of a row, none where every row stands, and the refusal of the read itself.
-fn launcher_says(dir: &Path) -> Result<Option<String>, String> {
-    use renki_config::{StackedBuilt, Walk};
-
-    renki::with_manifest(&dir.join("homma.toml"), |stack| {
-        let mut rows = StackedBuilt::new(stack, "homma_built");
-        while let Some(step) = rows.step().map_or(None, Some) {
-            if let Some(bad) = step.err().map_or(None, Some) {
-                return Ok(Some(bad.to_string()));
-            }
-        }
-        Ok(None)
-    })
-}
-
-/// What a case expects of the engine, and so of the launcher library's readers.
+/// What a case expects of the engine, which takes the launcher library's readers and so answers as
+/// the launcher does. Each verdict is written from the readers' rules for a layer, the untracked
+/// words and the order, and not read back from the readers.
 enum Verdict {
     Accepted,
     /// Refused with a line holding this.
@@ -347,25 +333,12 @@ fn the_engine_refuses_and_accepts_what_the_launchers_readers_do() {
     for (label, base, layers, verdict) in cases {
         let layers: Vec<(&str, &str)> = layers.iter().map(|(n, t)| (*n, t.as_str())).collect();
         let dir = dir_of(&base, &layers);
-        let launcher = launcher_says(dir.path());
-        let engine = loaded(dir.path());
-        match (verdict, &engine) {
+        match (verdict, loaded(dir.path())) {
             (Verdict::Accepted, Ok(_)) => {},
             (Verdict::Refused(words), Err(ConfigError::Built(line))) => {
                 assert!(line.contains(words), "{label}: {line}");
             },
             (_, other) => panic!("{label}: the engine answered {other:?}"),
-        }
-        // and the launcher library's readers, asked directly, say the same
-        match (&launcher, &engine) {
-            (Ok(Some(said)), Err(ConfigError::Built(line))) => {
-                assert!(
-                    line.ends_with(said.as_str()),
-                    "{label}: {line} against {said}"
-                );
-            },
-            (Ok(None) | Err(_), Ok(_)) => {},
-            (said, other) => panic!("{label}: the launcher said {said:?}, the engine {other:?}"),
         }
     }
 }

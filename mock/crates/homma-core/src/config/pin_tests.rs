@@ -27,6 +27,8 @@ fn loaded(dir: &Path, pins: &str, local: Option<&str>) -> Config {
     Config::from_path(&dir.join("homma.toml")).expect("the manifest loads")
 }
 
+/// The words said of an unread entry, which only a target with the launcher library says.
+#[cfg(unix)]
 fn said(pins: &str, local: Option<&str>) -> String {
     let dir = tempfile::tempdir().unwrap();
     loaded(dir.path(), pins, local)

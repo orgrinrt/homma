@@ -13,8 +13,10 @@
 
 #![cfg(unix)]
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const DIGEST: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -138,35 +140,93 @@ impl Fixture {
 }
 
 /// What a run of the binary came to, with standard input left open and never written.
+#[derive(Debug)]
 struct Ran {
     code:   Option<i32>,
     stdout: String,
     stderr: String,
 }
 
-/// Run `cmd`, standard input open and unwritten, and fail the test where it does not end within
-/// the minute: a verb that reads standard input waits on it.
-fn run(mut cmd: Command) -> Ran {
+/// Everything `pipe` holds until it closes, read on a thread of its own so the child never waits on
+/// a full pipe.
+fn drained(mut pipe: impl Read + Send + 'static) -> JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = pipe.read_to_end(&mut bytes);
+        String::from_utf8_lossy(&bytes).into_owned()
+    })
+}
+
+/// Run `cmd`, standard input open and unwritten, its output read as it is written, and give the
+/// child's id where it does not end within `limit`, after it was ended and waited on: a verb that
+/// reads standard input waits on it.
+fn run_within(mut cmd: Command, limit: Duration) -> Result<Ran, u32> {
     let mut child = cmd.spawn().expect("the binary would not start");
     let held = child.stdin.take();
+    let stdout = drained(child.stdout.take().expect("standard output is piped"));
+    let stderr = drained(child.stderr.take().expect("standard error is piped"));
     let started = Instant::now();
-    loop {
-        if child.try_wait().unwrap().is_some() {
-            break;
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
         }
-        if started.elapsed() > Duration::from_secs(60) {
+        if started.elapsed() > limit {
+            let id = child.id();
             child.kill().unwrap();
-            panic!("the verb did not end: it waits on its standard input");
+            child.wait().unwrap();
+            return Err(id);
         }
         std::thread::sleep(Duration::from_millis(20));
-    }
+    };
     drop(held);
-    let out = child.wait_with_output().unwrap();
-    Ran {
-        code:   out.status.code(),
-        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-    }
+    Ok(Ran {
+        code:   status.code(),
+        stdout: stdout.join().unwrap(),
+        stderr: stderr.join().unwrap(),
+    })
+}
+
+/// Run `cmd` as `run_within` does, and fail the test where it does not end within the minute.
+fn run(cmd: Command) -> Ran {
+    run_within(cmd, Duration::from_secs(60))
+        .unwrap_or_else(|_| panic!("the verb did not end: it waits on its standard input"))
+}
+
+/// A shell running `script`, its three streams piped as the binary's are.
+fn shell(script: &str) -> Command {
+    let mut cmd = Command::new("sh");
+    cmd.args(["-c", script])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    cmd
+}
+
+#[test]
+fn a_run_that_fills_both_its_pipes_before_it_ends_is_read_while_it_runs() {
+    // Mutation: the pipes read only once the child has ended, which leaves a child with more
+    // output than a pipe holds waiting on its reader until the limit, fails here.
+    let ran = run_within(
+        shell("head -c 400000 /dev/zero | tr '\\0' o; head -c 400000 /dev/zero | tr '\\0' e >&2"),
+        Duration::from_secs(30),
+    )
+    .expect("a child that writes and ends came to its end");
+    assert_eq!(ran.code, Some(0));
+    assert_eq!((ran.stdout.len(), ran.stderr.len()), (400_000, 400_000));
+    assert!(ran.stdout.bytes().all(|b| b == b'o') && ran.stderr.bytes().all(|b| b == b'e'));
+}
+
+#[test]
+fn a_run_that_does_not_end_is_ended_and_waited_on_so_none_is_left() {
+    // Mutation: a child ended and never waited on stays a process of the test's own, which
+    // `kill -0` still finds, fails here.
+    let id = run_within(shell("exec sleep 60"), Duration::from_millis(300))
+        .expect_err("a child that sleeps a minute ended within the limit");
+    let found = Command::new("kill")
+        .args(["-0", &id.to_string()])
+        .output()
+        .unwrap();
+    assert!(!found.status.success(), "the child {id} is still there");
 }
 
 #[test]

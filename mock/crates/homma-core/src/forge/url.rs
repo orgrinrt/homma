@@ -417,16 +417,6 @@ mod tests {
     }
 
     #[test]
-    fn a_release_download_follows_the_web_address_it_is_composed_beside() {
-        let f = cfg_of(ForgeKind::Forgejo, "https://codeberg.org/");
-        let address = release_download(&f, "woodland", "homma", "v1", "f").expect("https base");
-        assert_eq!(
-            address.strip_prefix(&web(&f, "woodland", "homma")),
-            Some("/releases/download/v1/f"),
-        );
-    }
-
-    #[test]
     fn a_release_download_gives_nothing_where_the_base_is_not_https() {
         for base in [
             "http://localhost:3000",

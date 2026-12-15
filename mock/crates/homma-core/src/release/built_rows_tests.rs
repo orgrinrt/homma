@@ -12,7 +12,6 @@ fn row(url: Option<&str>) -> Row {
     Row::new("tool_built", LINUX, REV, url, SHA).unwrap()
 }
 
-#[cfg(unix)]
 #[test]
 fn a_row_holds_only_fields_its_kinds_read() {
     // Mutation: any field taken as written, with no kind to read it, passes one of these.
@@ -32,7 +31,6 @@ fn a_row_holds_only_fields_its_kinds_read() {
     assert_eq!(row(Some(URL)).url(), Some(URL));
 }
 
-#[cfg(unix)]
 #[test]
 fn a_row_is_a_table_of_its_fields_and_a_row_with_no_url_has_no_such_line() {
     // Mutation: a `url` line written with nothing in it, a field out of order or a header with
@@ -50,7 +48,6 @@ fn a_row_is_a_table_of_its_fields_and_a_row_with_no_url_has_no_such_line() {
     ]);
 }
 
-#[cfg(unix)]
 #[test]
 fn the_rows_text_is_each_rows_lines_in_order_and_the_message_is_the_name_then_the_rows() {
     // Mutation: rows reordered, a message that drops the name or the blank line after it, or one
@@ -69,7 +66,6 @@ fn the_rows_text_is_each_rows_lines_in_order_and_the_message_is_the_name_then_th
     assert_eq!(super::text(&[]), "");
 }
 
-#[cfg(unix)]
 #[test]
 fn a_header_is_the_key_the_manifest_store_writes_for_the_row_and_a_key_it_would_quote_is_refused() {
     // Mutation: a header spelt by hand with a dotted target bare, or with every target quoted,
@@ -99,7 +95,6 @@ fn a_header_is_the_key_the_manifest_store_writes_for_the_row_and_a_key_it_would_
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn what_a_message_holds_is_read_back_as_the_rows_it_was_made_of() {
     // Mutation: the name line read as part of a row, rows read in another order, a row with no

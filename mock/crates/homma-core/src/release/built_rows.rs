@@ -259,6 +259,7 @@ pub(crate) fn after_name(message: &str) -> &str {
     message.split_once('\n').map_or("", |(_, rest)| rest)
 }
 
-#[cfg(test)]
+/// Off unix no row can be made, so there is nothing for these tests to hold.
+#[cfg(all(test, unix))]
 #[path = "built_rows_tests.rs"]
 mod tests;
