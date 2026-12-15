@@ -59,7 +59,7 @@ fn released_with_a_late_member() -> Repo {
         ),
     );
     r.write("m-macros/Cargo.toml", &package("m-macros", "0.1.1"));
-    r.commit_all("feat: add the macros");
+    r.commit_all("chore: release 0.1.1");
     r.release("v0.1.1");
     r.dev();
     r.write(
@@ -236,6 +236,8 @@ fn a_jsr_and_npm_package_the_registry_never_answered_for_is_read() {
         "{ \"name\": \"d\", \"version\": \"0.1.0\" }\n",
     );
     r.commit_all("feat: first");
+    r.write("CHANGELOG.md", "0.1.0\n");
+    r.commit_all("chore: release 0.1.0");
     r.release("v0.1.0");
     r.dev();
     r.push_dev();
