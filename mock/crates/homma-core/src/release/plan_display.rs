@@ -6,10 +6,8 @@
 //! release moves, the changelog blocks, and what publishes and builds.
 
 use std::fmt;
-use std::num::NonZeroU64;
 
-use super::changelog;
-use super::plan::{Plan, PlanError};
+use super::plan::Plan;
 use super::workspace::Layout;
 
 impl fmt::Display for Plan {
@@ -82,39 +80,6 @@ impl fmt::Display for Plan {
 }
 
 impl Plan {
-    /// This plan with its release bodies bounded at `body_max` bytes, refused where that cannot
-    /// hold the heading of a block and the line that closes a cut body.
-    pub(super) fn bounded(self, body_max: NonZeroU64) -> Result<Plan, PlanError> {
-        let plan = Plan {
-            body_max,
-            ..self
-        };
-        plan.bodies().map_err(PlanError::Body)?;
-        Ok(plan)
-    }
-
-    /// The body each tag of the plan makes of the plan's own block under its bound, the repo's
-    /// first, each with the changelog file it says holds the whole block.
-    ///
-    /// # Errors
-    /// The bound cannot hold a block's heading and the line that closes a cut body.
-    pub fn bodies(&self) -> Result<Vec<(String, changelog::Body)>, changelog::BoundTooSmall> {
-        let mut out = Vec::new();
-        if self.repo_moves {
-            let file = changelog::file_in(".");
-            let body = changelog::body(&self.changelog, &file, &self.tag, self.body_max)?;
-            out.push((self.tag.clone(), body));
-        }
-        for l in &self.lines {
-            let file = changelog::file_in(l.dir());
-            out.push((
-                l.tag.clone(),
-                changelog::body(&l.changelog, &file, &l.tag, self.body_max)?,
-            ));
-        }
-        Ok(out)
-    }
-
     fn fmt_repo(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.last_tag {
             Some(t) => writeln!(f, "{} commit(s) since `{t}`:", self.commits.len())?,
