@@ -1,7 +1,7 @@
 //! What the verb refuses, one test each: the line it says, the manifest's bytes as they were, and
 //! no scratch repository left behind.
 
-use super::tests::{BUILT, DIGEST, OLD, Rig, https, row};
+use super::tests::{BUILT, DIGEST, OLD, Rig, git, https, row};
 use super::*;
 
 const LINUX: &str = "x86_64-unknown-linux-gnu";
@@ -48,17 +48,39 @@ fn a_manifest_that_pins_no_engine_is_refused() {
     // Mutation: a manifest with no pin that gets a pin written, or a missing manifest that is
     // made, fails here.
     let rig = rig_with("[other]\nkey = 1\n");
-    let none = Refusal::NoPin {
-        unread: None,
-    };
-    assert_eq!(refused_of_remote(&rig), none);
+    assert_eq!(refused_of_remote(&rig), Refusal::NoPin);
     std::fs::remove_file(rig.manifest()).unwrap();
-    assert_eq!(refused_of_remote(&rig), none);
+    assert_eq!(refused_of_remote(&rig), Refusal::NoPin);
     assert!(!rig.manifest().exists());
-    assert!(
-        none.to_string()
-            .contains("set `homma_tag` or `homma_version`")
+    assert_eq!(
+        Refusal::NoPin.to_string(),
+        "homma engine pin: the manifest pins no engine; set `homma_tag` or `homma_version` to a \
+         release"
     );
+}
+
+#[test]
+fn a_manifest_that_cannot_be_read_is_refused_as_unread_and_not_as_pinning_none() {
+    // Mutation: a manifest the launcher library cannot read taken for one with no pin fails here;
+    // the control: the manifest's own text, mended, is moved.
+    let rig = rig_with("homma_tag = [\n");
+    match refused_of_remote(&rig) {
+        Refusal::Unread {
+            why,
+        } => assert!(!why.is_empty() && !why.contains('\n'), "{why}"),
+        other => panic!("{other}"),
+    }
+    assert_eq!(rig.text("homma.toml"), "homma_tag = [\n");
+    let said = Refusal::Unread {
+        why: "no way".into(),
+    }
+    .to_string();
+    assert_eq!(
+        said,
+        "homma engine pin: the manifest could not be read: no way"
+    );
+    rig.write("homma.toml", TAG_PIN);
+    assert!(rig.pin("0.4.0").is_ok());
 }
 
 #[test]
@@ -76,7 +98,7 @@ fn a_range_a_branch_and_a_revision_pin_are_refused_in_every_form() {
         (
             "homma_rev = \"0123456789abcdef0123456789abcdef01234567\"\n",
             "a revision",
-            "",
+            "0123456789abcdef0123456789abcdef01234567",
         ),
         ("homma_rev = \"0123abc\"\n", "a revision", "0123abc"),
     ];
@@ -88,7 +110,7 @@ fn a_range_a_branch_and_a_revision_pin_are_refused_in_every_form() {
                 value: v,
             } => {
                 assert_eq!(got, form, "{text}");
-                assert!(v.contains(value), "{text}: {v}");
+                assert_eq!(v, value, "{text}");
             },
             other => panic!("{text}: {other}"),
         }
@@ -109,47 +131,128 @@ fn a_pin_of_the_local_file_is_refused_naming_it() {
     assert_eq!(rig.text("homma.local.toml"), "homma_tag = \"0.9.0\"\n");
 }
 
-#[test]
-fn a_pin_of_a_tracked_overlay_is_refused_naming_its_file() {
-    // Mutation: the base's pin moved while a tracked layer above it runs, or the refusal
-    // naming the base, fails here; the control: the same layer holding no pin refuses nothing.
-    let rig = rig_with(TAG_PIN);
-    rig.write("homma.team.toml", "homma_tag = \"0.9.0\"\n");
-    match refused_of_remote(&rig) {
-        Refusal::PinAbove {
-            file,
-        } => assert!(file.ends_with("homma.team.toml"), "{file}"),
-        other => panic!("{other}"),
-    }
-    rig.write("homma.team.toml", "[other]\nkey = 2\n");
-    assert!(rig.pin("0.4.0").is_ok());
+/// The line the verb says of a pin held by the layer `file` above the manifest, whole.
+fn pin_above_line(file: &str) -> String {
+    format!(
+        "homma engine pin: the pin is held by {file}, a layer above the manifest that the \
+         untracked words do not name, which the launcher reads over the manifest's; move the pin \
+         into the manifest or out of that layer"
+    )
 }
 
-#[test]
-fn a_row_of_a_tracked_overlay_is_refused_naming_its_file() {
-    // Mutation: the base's row written while a tracked layer above it holds the target's row
-    // fails here; the control: a row of a target the release names no row for sits in the same
-    // layer and refuses nothing.
-    let rig = rig_with(TAG_PIN);
-    rig.write(
-        "homma.team.toml",
-        &row(LINUX, OLD, Some("https://team.test/f")),
-    );
-    match refused_of_remote(&rig) {
+/// The line the verb says of the row of `target` held by the layer `file` above the manifest,
+/// whole.
+fn row_above_line(target: &str, file: &str) -> String {
+    format!(
+        "homma engine pin: the row for {target} is held by {file}, a layer above the manifest \
+         that the untracked words do not name, which the launcher reads over the manifest's; \
+         move the row into the manifest or out of that layer"
+    )
+}
+
+/// The layer above the manifest the pin is refused for, with the line the verb prints.
+fn pin_above(rig: &Rig) -> (String, String) {
+    let refusal = refused_of_remote(rig);
+    match &refusal {
+        Refusal::PinAbove {
+            file,
+        } => {
+            assert!(file.ends_with("homma.team.toml"), "{file}");
+            (file.clone(), refusal.to_string())
+        },
+        other => panic!("{other}"),
+    }
+}
+
+/// The layer above the manifest the row of the linux target is refused for, with the line the
+/// verb prints.
+fn row_above(rig: &Rig) -> (String, String) {
+    let refusal = refused_of_remote(rig);
+    match &refusal {
         Refusal::RowAbove {
             target,
             file,
         } => {
             assert_eq!(target, LINUX);
             assert!(file.ends_with("homma.team.toml"), "{file}");
+            (file.clone(), refusal.to_string())
         },
         other => panic!("{other}"),
     }
+}
+
+/// `homma.team.toml` made a file of a git repository that git ignores.
+fn ignored_by_git(rig: &Rig) {
+    git(rig.repo.path(), &["init", "--quiet"]);
+    rig.write(".gitignore", "homma.team.toml\n");
+    git(rig.repo.path(), &[
+        "check-ignore",
+        "--quiet",
+        "homma.team.toml",
+    ]);
+}
+
+#[test]
+fn a_pin_of_a_tracked_overlay_is_refused_naming_its_file() {
+    // Mutation: the base's pin moved while a layer above it runs, the refusal naming the base, or
+    // the old words, or a line naming git, fails the line here; the control: the same layer
+    // holding no pin refuses nothing.
+    let rig = rig_with(TAG_PIN);
+    rig.write("homma.team.toml", "homma_tag = \"0.9.0\"\n");
+    git(rig.repo.path(), &["init", "--quiet"]);
+    git(rig.repo.path(), &["add", "homma.team.toml"]);
+    let (file, said) = pin_above(&rig);
+    assert_eq!(said, pin_above_line(&file));
+    assert!(!said.replace(&file, "").contains("git"), "{said}");
+    rig.write("homma.team.toml", "[other]\nkey = 2\n");
+    assert!(rig.pin("0.4.0").is_ok());
+}
+
+#[test]
+fn a_pin_of_a_layer_git_ignores_and_the_words_do_not_name_is_refused_with_the_same_line() {
+    // Mutation: a judgement that asks git, and lets a layer git ignores through, fails here; the
+    // control: the layer is ignored by git, and the line is the one a layer git tracks gets.
+    let rig = rig_with(TAG_PIN);
+    rig.write("homma.team.toml", "homma_tag = \"0.9.0\"\n");
+    ignored_by_git(&rig);
+    let (file, said) = pin_above(&rig);
+    assert_eq!(said, pin_above_line(&file));
+    assert_eq!(rig.text("homma.toml"), TAG_PIN);
+}
+
+#[test]
+fn a_row_of_a_tracked_overlay_is_refused_naming_its_file() {
+    // Mutation: the base's row written while a layer above it holds the target's row, the old
+    // words, or a line naming git, fails the line here; the control: a row of a target the release
+    // names no row for sits in the same layer and refuses nothing.
+    let rig = rig_with(TAG_PIN);
+    let layer = row(LINUX, OLD, Some("https://team.test/f"));
+    rig.write("homma.team.toml", &layer);
+    git(rig.repo.path(), &["init", "--quiet"]);
+    git(rig.repo.path(), &["add", "homma.team.toml"]);
+    let (file, said) = row_above(&rig);
+    assert_eq!(said, row_above_line(LINUX, &file));
+    assert!(!said.replace(&file, "").contains("git"), "{said}");
     rig.write(
         "homma.team.toml",
         &row("aarch64-apple-darwin", OLD, Some("https://team.test/f")),
     );
     assert!(rig.pin("0.4.0").is_ok());
+}
+
+#[test]
+fn a_row_of_a_layer_git_ignores_and_the_words_do_not_name_is_refused_with_the_same_line() {
+    // Mutation: a judgement that asks git, and lets a layer git ignores through, fails here; the
+    // control: the layer is ignored by git, and the line is the one a layer git tracks gets.
+    let rig = rig_with(TAG_PIN);
+    rig.write(
+        "homma.team.toml",
+        &row(LINUX, OLD, Some("https://team.test/f")),
+    );
+    ignored_by_git(&rig);
+    let (file, said) = row_above(&rig);
+    assert_eq!(said, row_above_line(LINUX, &file));
+    assert_eq!(rig.text("homma.toml"), TAG_PIN);
 }
 
 #[test]

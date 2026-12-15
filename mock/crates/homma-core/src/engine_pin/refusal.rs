@@ -8,6 +8,8 @@
 
 use std::fmt;
 
+use crate::config::pin::KEYS;
+
 /// What the verb says begins with its own name.
 const NAME: &str = "homma engine pin";
 
@@ -17,9 +19,12 @@ pub enum Refusal {
     /// No release was given.
     NoRelease,
     /// No engine pin is in the manifest.
-    NoPin {
-        /// The manifest as it was read, for the line of a manifest that could not be.
-        unread: Option<String>,
+    NoPin,
+    /// The manifest could not be read as the launcher reads it, so it is not known whether it
+    /// holds a pin.
+    Unread {
+        /// What the launcher library's reader said.
+        why: String,
     },
     /// The pin is a form the verb does not move.
     Form {
@@ -33,12 +38,13 @@ pub enum Refusal {
         /// That layer's file.
         file: String,
     },
-    /// The pin is held by a layer above the manifest that git tracks.
+    /// The pin is held by a layer above the manifest that the untracked words do not name.
     PinAbove {
         /// That layer's file.
         file: String,
     },
-    /// A row of a target the release names is held by a layer above the manifest that git tracks.
+    /// A row of a target the release names is held by a layer above the manifest that the
+    /// untracked words do not name.
     RowAbove {
         /// The target.
         target: String,
@@ -97,15 +103,15 @@ impl fmt::Display for Refusal {
         write!(f, "{NAME}: ")?;
         match self {
             Refusal::NoRelease => f.write_str("name the release to move the pin to"),
-            Refusal::NoPin {
-                unread: None,
-            } => {
-                f.write_str(
-                    "the manifest pins no engine; set `homma_tag` or `homma_version` to a release",
+            Refusal::NoPin => {
+                write!(
+                    f,
+                    "the manifest pins no engine; set `{}` or `{}` to a release",
+                    KEYS.tag, KEYS.version
                 )
             },
-            Refusal::NoPin {
-                unread: Some(why),
+            Refusal::Unread {
+                why,
             } => write!(f, "the manifest could not be read: {why}"),
             Refusal::Form {
                 form,
@@ -130,9 +136,9 @@ impl fmt::Display for Refusal {
             } => {
                 write!(
                     f,
-                    "the pin is held by {file}, a layer above the manifest that git tracks, which \
-                     the launcher reads over the manifest's; move the pin into the manifest or \
-                     out of that layer"
+                    "the pin is held by {file}, a layer above the manifest that the untracked \
+                     words do not name, which the launcher reads over the manifest's; move the \
+                     pin into the manifest or out of that layer"
                 )
             },
             Refusal::RowAbove {
@@ -141,9 +147,9 @@ impl fmt::Display for Refusal {
             } => {
                 write!(
                     f,
-                    "the row for {target} is held by {file}, a layer above the manifest that git \
-                     tracks, which the launcher reads over the manifest's; move the row into the \
-                     manifest or out of that layer"
+                    "the row for {target} is held by {file}, a layer above the manifest that the \
+                     untracked words do not name, which the launcher reads over the manifest's; \
+                     move the row into the manifest or out of that layer"
                 )
             },
             Refusal::NoVersion {

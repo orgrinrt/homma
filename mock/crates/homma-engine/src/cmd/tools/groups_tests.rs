@@ -36,32 +36,31 @@ fn the_root_is_the_manifests_directory_made_absolute() {
     assert!(root(Path::new("homma.toml")).is_absolute());
 }
 
-/// The groups the design names. A command that gains verbs is a group the moment it does, and this list
-/// is what says so out loud: the design's paragraph on the built-ins and this must agree.
-const THE_DESIGNS_GROUPS: [&str; 18] = [
-    "org",
-    "repo",
-    "forge",
-    "agent",
-    "docs",
-    "local",
-    "rules",
-    "skills",
-    "agents",
-    "seat",
-    "start",
-    "surface",
-    "release",
-    "milestone",
-    "engine",
-    "hook",
-    "answers",
-    "identity",
-];
+/// The design's own text, the template the document is generated from.
+const THE_DESIGN: &str = include_str!("../../../../../DESIGN.md.tmpl");
+
+/// The groups the design's paragraph on a built-in command and a tool of the same name names, read
+/// out of that paragraph in the order it gives them: the words between "every built-in command that
+/// takes verbs," and ", and none is singled out", each in backticks, the last after "and".
+fn the_designs_groups() -> Vec<String> {
+    let text = THE_DESIGN.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (_, after) = text
+        .split_once("A group is every built-in command that takes verbs, ")
+        .expect("the design's paragraph on the groups");
+    let (list, _) = after
+        .split_once(", and none is singled out")
+        .expect("the end of the paragraph's list");
+    list.replace(" and ", ", ")
+        .split(", ")
+        .map(|name| name.trim_matches('`').to_owned())
+        .collect()
+}
 
 #[test]
 fn the_groups_are_the_commands_that_take_verbs_and_tools_is_not_one() {
-    assert_eq!(groups(), THE_DESIGNS_GROUPS);
+    // A command that gains verbs is a group the moment it does, and the design's paragraph on the
+    // built-ins names each one: this fails where the paragraph and the command line disagree.
+    assert_eq!(groups(), the_designs_groups());
     assert!(
         Cli::command()
             .find_subcommand("tools")

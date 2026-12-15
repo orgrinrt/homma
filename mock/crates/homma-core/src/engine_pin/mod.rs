@@ -75,15 +75,11 @@ pub fn run(asked: &Asked<'_>) -> Result<Moved, Refusal> {
         .filter(|r| !r.is_empty())
         .ok_or(Refusal::NoRelease)?;
     let (kind, at) = match manifest::pin(asked.manifest).map_err(|why| {
-        Refusal::NoPin {
-            unread: Some(why),
+        Refusal::Unread {
+            why,
         }
     })? {
-        Pin::None => {
-            return Err(Refusal::NoPin {
-                unread: None,
-            });
-        },
+        Pin::None => return Err(Refusal::NoPin),
         Pin::Other {
             form,
             value,
