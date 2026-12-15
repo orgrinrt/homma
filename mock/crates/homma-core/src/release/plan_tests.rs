@@ -393,3 +393,46 @@ fn a_bound_that_cannot_hold_the_heading_and_the_closing_line_refuses_the_plan() 
         "the bound that holds the two is no refusal"
     );
 }
+
+#[test]
+fn each_tags_cut_body_in_a_plan_names_the_changelog_file_of_its_own_line() {
+    // fails where the plan makes a body of a member on a line of its own, or of the repo's, with
+    // the other's file named in the line that closes it
+    let r = crate::release::lines::tests::Repo::new();
+    for i in 0 .. 6 {
+        r.write("lib.rs", &format!("// t, changed {i}\n"));
+        r.commit(&format!("fix: root change number {i}"));
+        r.write("t-p/lib.rs", &format!("// p, changed {i}\n"));
+        r.commit(&format!("feat: member change number {i}"));
+    }
+    let max = NonZeroU64::new(200).unwrap();
+    let plan = plan_within(
+        r.root(),
+        "t",
+        Markers::defaults(),
+        "dev",
+        Level::Patch,
+        "2026-11-28",
+        max,
+    )
+    .unwrap();
+    let bodies = plan.bodies().unwrap();
+    let tags: Vec<&str> = bodies.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(tags, ["v0.1.1", "t-p-v0.0.1-rc.1"]);
+    for (tag, file) in [("v0.1.1", "CHANGELOG.md"), ("t-p-v0.0.1-rc.1", "t-p/CHANGELOG.md")] {
+        let (_, body) = bodies.iter().find(|(t, _)| t == tag).unwrap();
+        assert!(body.cut && body.text.len() <= 200, "{}", body.text);
+        assert!(
+            body.text
+                .ends_with(&format!("The whole block is in `{file}` at `{tag}`.")),
+            "{}",
+            body.text
+        );
+        let said = format!(
+            "the forge release body of `{tag}` is cut at {} of 200 bytes",
+            body.text.len()
+        );
+        let shown = plan.to_string();
+        assert!(shown.contains(&said), "{shown}");
+    }
+}
