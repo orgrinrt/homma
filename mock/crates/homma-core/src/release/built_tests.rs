@@ -274,6 +274,23 @@ fn a_built_that_is_no_array_of_tables_is_refused() {
 }
 
 #[test]
+fn this_repositorys_own_declaration_is_read_as_the_one_file_its_release_builds() {
+    // fails where the release's reader refuses the declaration of the root manifest above this
+    // crate, or reads another set of files, another key or another way to run the built file than
+    // the engine's own
+    let read = declared(Path::new("../../..")).unwrap();
+    assert_eq!(read, vec![Built {
+        dir:          "mock".into(),
+        package:      "homma-engine".into(),
+        bin:          "homma-engine".into(),
+        pin_key:      "homma_built".into(),
+        revision_var: Some("RENKI_REVISION".into()),
+        rustflags:    Vec::new(),
+        answers:      Some(vec!["--version".into()]),
+    }]);
+}
+
+#[test]
 fn a_refusal_names_the_declaration_by_its_place() {
     // fails where the place of the declaration is left out of the words
     let tool = "dir = \"mock\"\npackage = \"lib\"\nbin = \"tool\"\npin_key = \"eng_built\"\n";
