@@ -424,7 +424,3 @@ fn drop_landed_branch(setup: &Setup<'_>, root: &Path, merge: &str, name: &str) {
         let _ = setup.forge.drop_branch(root, &branch, &bump);
     }
 }
-
-#[cfg(test)]
-#[path = "landing_tests.rs"]
-mod tests;

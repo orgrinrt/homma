@@ -12,10 +12,10 @@ use std::path::Path;
 
 use homma_api::{CheckSeverity, Finding, Markers};
 
-use super::super::check::{Inputs, blocked, check};
-use super::super::packages::Published;
-use super::super::registry::Registry;
-use super::super::sh;
+use crate::release::check::{Inputs, blocked, check};
+use crate::release::packages::Published;
+use crate::release::registry::Registry;
+use crate::release::sh;
 
 struct Repo {
     work:  tempfile::TempDir,

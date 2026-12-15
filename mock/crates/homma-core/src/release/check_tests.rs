@@ -528,3 +528,6 @@ fn a_nut_toml_bump_on_main_carries_a_tag() {
     f.tag("v0.2.0");
     assert!(!ids(&findings(&p)).contains(&"tag.bump.tagged"));
 }
+
+#[path = "check_newest_tests.rs"]
+mod newest;
