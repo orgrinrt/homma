@@ -339,3 +339,57 @@ fn a_repository_declaring_none_plans_with_no_built_file_and_says_nothing_of_one(
     assert!(p.built.is_empty());
     assert!(!p.to_string().contains("builds and checks"));
 }
+
+/// The plan of a patch release of a repository with a dozen commits since nothing, under `max`.
+fn within(max: u64) -> Result<Plan, PlanError> {
+    let d = repo("0.1.0");
+    for i in 0 .. 12 {
+        commit(d.path(), &format!("fix: change number {i}"));
+    }
+    let max = NonZeroU64::new(max).unwrap();
+    plan_within(
+        d.path(),
+        "x",
+        &Markers::default(),
+        "HEAD",
+        Level::Patch,
+        "2026-09-02",
+        max,
+    )
+}
+
+#[test]
+fn a_plan_over_the_bound_says_the_body_is_cut() {
+    // fails where the plan prints nothing of a cut, or says it of a block that fits
+    let fits = within(100_000).unwrap().to_string();
+    assert!(!fits.contains("is cut"), "{fits}");
+    let plan = within(300).unwrap();
+    let (tag, body) = plan.bodies().unwrap().remove(0);
+    assert!(body.cut && body.text.len() <= 300);
+    let said = format!(
+        "the forge release body of `{tag}` is cut at {} of 300 bytes",
+        body.text.len()
+    );
+    let shown = plan.to_string();
+    assert!(shown.contains(&said), "{shown}");
+}
+
+#[test]
+fn a_bound_that_cannot_hold_the_heading_and_the_closing_line_refuses_the_plan() {
+    // fails where the plan is made and the bound is met only when the release body is
+    let heading = "## 0.1.1 (2026-09-02)".len();
+    let needs = heading + 2 + "The whole block is in `CHANGELOG.md` at `v0.1.1`.".len();
+    let err = within(needs as u64 - 1).unwrap_err();
+    assert!(
+        matches!(&err, PlanError::Body(e) if e.needs == needs as u64),
+        "{err}"
+    );
+    assert!(
+        err.to_string().contains("body_max_bytes"),
+        "the refusal names the key: {err}"
+    );
+    assert!(
+        within(needs as u64).is_ok(),
+        "the bound that holds the two is no refusal"
+    );
+}

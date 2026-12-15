@@ -305,6 +305,9 @@ fn the_route_is_asked_to_attach_with_the_root_the_tag_and_the_file() {
     );
 }
 
+#[path = "run_body_tests.rs"]
+mod body;
+
 #[test]
 fn the_client_attaches_the_files_bytes_under_the_files_own_name() {
     // Mutation: another name, other bytes, or an attach that sends nothing fails here; a file

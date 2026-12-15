@@ -54,6 +54,9 @@ pub enum PlanError {
     /// A declaration of a built file that does not read, or that the tree
     /// does not bear out.
     Built(super::built::BuiltError),
+    /// The bound of a forge release body cannot hold the heading of a block and the line that
+    /// closes a cut body.
+    Body(super::changelog::BoundTooSmall),
     /// Nothing on the repo's line and no own line moving.
     Nothing,
 }
@@ -71,6 +74,7 @@ impl fmt::Display for PlanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PlanError::Git(e) => write!(f, "{e}"),
+            PlanError::Body(e) => write!(f, "{e}"),
             PlanError::NoManifest(e) => write!(f, "{e}"),
             PlanError::Version(e) => write!(f, "{e}"),
             PlanError::Cycle(c) => write!(f, "dependency cycle among the crates: {c}"),

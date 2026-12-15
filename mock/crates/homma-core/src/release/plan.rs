@@ -8,9 +8,10 @@
 //! plans its primary's version and names each rider as staying or moving, and
 //! a member on a line of its own is planned against its own tags.
 
+use std::num::NonZeroU64;
 use std::path::Path;
 
-use homma_api::{Level, Markers, RepoKind, Target, Version};
+use homma_api::{Level, Markers, ReleaseConfig, RepoKind, Target, Version};
 
 use super::built::{self, Built};
 use super::check::{self, Packages};
@@ -104,6 +105,8 @@ pub struct Plan {
     /// after the bump and before the merge. None where the repo's own line
     /// stays, though the declarations are read and refused there too.
     pub built:         Vec<Built>,
+    /// The most bytes of a forge release's body, which a block over it is cut to.
+    pub body_max:      NonZeroU64,
 }
 
 impl Plan {
@@ -170,7 +173,8 @@ pub fn working_version(
     }
 }
 
-/// The plan for releasing `head` as `aim` asks, dated `date`.
+/// The plan for releasing `head` as `aim` asks, dated `date`, with a release body bounded at the
+/// workspace table's default.
 pub fn plan(
     root: &Path,
     repo: &str,
@@ -179,7 +183,25 @@ pub fn plan(
     aim: impl Into<Aim>,
     date: &str,
 ) -> Result<Plan, PlanError> {
-    plan_below(root, repo, markers, head, aim, date, None)
+    plan_within(root, repo, markers, head, aim, date, default_body_max())
+}
+
+/// The same plan with a release body bounded at `body_max` bytes, refused where that cannot hold
+/// the heading of a block and the line that closes a cut body.
+pub fn plan_within(
+    root: &Path,
+    repo: &str,
+    markers: &Markers,
+    head: &str,
+    aim: impl Into<Aim>,
+    date: &str,
+    body_max: NonZeroU64,
+) -> Result<Plan, PlanError> {
+    plan_below(root, repo, markers, head, aim, date, None)?.bounded(body_max)
+}
+
+fn default_body_max() -> NonZeroU64 {
+    ReleaseConfig::default().body_max_bytes
 }
 
 /// The plan for releasing `head` as `aim` asks, dated `date`, with the last tag and the commits
@@ -244,6 +266,7 @@ pub(super) fn plan_below(
             lines,
             publishes,
             built: Vec::new(),
+            body_max: default_body_max(),
         });
     };
     let next = next_version(&current, last.as_ref().map(|(_, v)| v), &target)?;
@@ -291,6 +314,7 @@ pub(super) fn plan_below(
         lines,
         publishes,
         built,
+        body_max: default_body_max(),
     })
 }
 

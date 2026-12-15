@@ -7,6 +7,7 @@
 //! commit's own words. The GitHub release body is that text where it fits the
 //! bound, and its head and a closing line where it does not.
 
+use std::fmt;
 use std::num::NonZeroU64;
 use std::path::Path;
 
@@ -179,6 +180,20 @@ pub struct BoundTooSmall {
     /// The bytes the heading, a blank line and the closing line take.
     pub needs: u64,
 }
+
+impl fmt::Display for BoundTooSmall {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "`[release] body_max_bytes` is {} bytes, and a release body cut at a line takes at \
+             least {}: the block's heading, a blank line and the line that says where the whole \
+             block is",
+            self.bound, self.needs
+        )
+    }
+}
+
+impl std::error::Error for BoundTooSmall {}
 
 /// The changelog file in `dir`, a directory relative to the repository's root where `.` is the
 /// root, as the closing line of a cut body names it from the root.
