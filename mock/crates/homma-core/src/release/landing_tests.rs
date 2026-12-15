@@ -189,6 +189,23 @@ fn a_bump_of_another_version_or_a_merge_of_that_subject_begins_no_tag() {
     only_unpublished(&got, CheckSeverity::Warn);
 }
 
+// Mutation: the log walked along first parents alone, so a bump a pull request
+// landed, reachable only through the second parent of the merge under the tag,
+// reads as none and the newest tag warns.
+#[test]
+fn a_landed_bump_reached_only_through_a_merges_second_parent_begins_the_tag() {
+    let r = Repo::new("0.1.0");
+    r.git(&["switch", "--quiet", "-c", "bump"]);
+    r.commit("chore: release 0.1.0");
+    r.git(&["switch", "--quiet", "main"]);
+    r.commit("feat: after the fork");
+    r.git(&["merge", "--quiet", "--no-ff", "-m", "Merge the release branch", "bump"]);
+    r.push();
+    r.tag("v0.1.0");
+    let got = findings(r.root(), &published(&[], &[]));
+    only_unpublished(&got, CheckSeverity::Error);
+}
+
 // Mutation: no shallow answer asked, so the bump a clone cut above the tag
 // does not hold reads as none, and the newest tag warns.
 #[test]
