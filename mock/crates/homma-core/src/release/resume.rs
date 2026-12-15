@@ -295,7 +295,7 @@ fn plan_of_tag(
     date: &str,
     body_max: NonZeroU64,
 ) -> Result<Plan, PlanError> {
-    plan_below(
+    let plan = plan_below(
         root,
         repo,
         markers,
@@ -303,8 +303,11 @@ fn plan_of_tag(
         Aim::Repo(version.clone().into()),
         date,
         Some(version),
-    )?
-    .bounded(body_max)
+    )?;
+    Ok(Plan {
+        body_max,
+        ..plan
+    })
 }
 
 /// What a run naming the version of a tag already made came to.
@@ -355,6 +358,11 @@ pub fn finish(
         setup.date,
         setup.body_max,
     )?;
+    // the body is made from the block the tag's own file holds, the plan's where it holds none,
+    // and a bound too small for that block is refused before the tag is held
+    let held = changelog::block_of(&checkout.path, &plan.next)?;
+    let block = held.as_deref().unwrap_or(&plan.changelog);
+    let body = changelog::body(block, &changelog::file_in("."), &tag, setup.body_max)?;
     if dry_run {
         return Ok(Finish::Planned(Box::new(plan)));
     }
@@ -363,10 +371,6 @@ pub fn finish(
     let on = setup.forge.on_forge(root, &tag)?;
     let made_release = !matches!(on, OnForge::Files(_));
     if made_release {
-        let held = changelog::block_of(&checkout.path, &plan.next)?;
-        let block = held.as_deref().unwrap_or(&plan.changelog);
-        let file = changelog::file_in(".");
-        let body = changelog::body(block, &file, &tag, setup.body_max)?;
         setup.forge.release(root, &tag, &body.text)?;
     }
     let gathered = if setup.attach && !rows.is_empty() {

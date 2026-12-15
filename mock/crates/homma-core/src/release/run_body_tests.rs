@@ -110,12 +110,18 @@ fn a_bound_too_small_for_the_heading_and_the_closing_line_refuses_the_plan() {
 
 /// A finishing run of `v0.1.1` over `r`, with the body of a release bounded at `max`.
 fn finish_at(r: &Run, gate: &GateRun, max: u64) -> Result<Finish, ReleaseError> {
+    finish_dated(r, gate, max, "2026-09-02")
+}
+
+/// The same, the plan's own block headed with `date` where the run was made on another day.
+fn finish_dated(r: &Run, gate: &GateRun, max: u64, date: &str) -> Result<Finish, ReleaseError> {
     let p = published();
     let w = client(&r.forge);
     let mut s = setup(&r.runner, &w, &p, "dev");
     s.builder = &r.calls;
     s.cache = r.cache.path();
     s.profile = profile(r.base_url);
+    s.date = date;
     s.body_max = bound(max);
     resume::finish(&s, r.f.root(), &Version::new(0, 1, 1), Some(gate), false)
 }
@@ -164,14 +170,46 @@ fn a_finishing_run_over_a_block_within_the_bound_releases_it_whole() {
 
 #[test]
 fn a_finishing_run_over_a_bound_too_small_refuses_before_it_releases_or_publishes() {
-    // Mutation: the bound read at the release alone, after the plan is made and the tag held.
+    // Mutation: the bound read at the release alone, after the tag is held.
     let (r, gate, _) = released_with(3);
+    r.f.git(&["tag", "-d", "v0.1.1"]);
     r.runner.0.borrow_mut().clear();
     let err = finish_at(&r, &gate, 20).unwrap_err();
-    assert!(
-        matches!(err, ReleaseError::Plan(PlanError::Body(_))),
-        "{err}"
-    );
+    assert!(matches!(err, ReleaseError::Body(_)), "{err}");
+    assert!(r.f.git(&["tag", "--list", "v0.1.1"]).is_empty(), "no hold");
     assert!(r.forge.releases.borrow().is_empty(), "no release");
     assert!(r.runner.0.borrow().is_empty(), "nothing published");
+}
+
+#[test]
+fn a_finishing_run_refuses_on_the_block_its_tags_file_holds_and_before_it_holds_the_tag() {
+    // Mutation: the refusal decided on the plan's block, whose heading is shorter than the file's
+    // here, so the run passes it, holds the tag and makes the body after.
+    let (r, gate, block) = released_with(3);
+    let heading = block.lines().next().unwrap().len() as u64;
+    let closing = CLOSING.len() as u64;
+    // the plan's heading is `## 0.1.1 (d)`, nine bytes shorter than the file's
+    let max = heading + 2 + closing - 1;
+    r.f.git(&["tag", "-d", "v0.1.1"]);
+    r.runner.0.borrow_mut().clear();
+    let err = finish_dated(&r, &gate, max, "d").unwrap_err();
+    match &err {
+        ReleaseError::Body(e) => assert_eq!((e.bound, e.needs), (max, max + 1)),
+        other => panic!("not the bound's refusal on the file's block: {other}"),
+    }
+    assert!(r.f.git(&["tag", "--list", "v0.1.1"]).is_empty(), "no hold");
+    assert!(r.forge.releases.borrow().is_empty(), "no release");
+    assert!(r.runner.0.borrow().is_empty(), "nothing published");
+}
+
+#[test]
+fn a_finishing_run_is_not_refused_for_a_plan_block_the_bound_cannot_hold_where_the_file_fits() {
+    // Mutation: the refusal decided on the plan's block, whose heading is long here, where the
+    // block the file holds fits the bound whole.
+    let (r, gate, block) = released_with(3);
+    let long = "2026-09-02 ".repeat(80);
+    finish_dated(&r, &gate, block.len() as u64, &long).unwrap();
+    let releases = r.forge.releases.borrow();
+    assert_eq!(releases.len(), 1);
+    assert_eq!(releases[0].1, block);
 }
