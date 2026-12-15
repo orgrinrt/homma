@@ -1,12 +1,14 @@
 [package]
 name = "homma-core"
 version = "0.0.0"
-description = "Core library for homma: workspace management for multi-repo Rust workspaces."
+description = "The mechanism layer of homma: git, the forges, the filesystem, the release and the milestone"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-rust-version.workspace = true
+# On unix the pin is read by `renki`'s readers, and `renki` declares 1.89, above the workspace's
+# floor, so the floor is stated here and a toolchain older than that fails at this manifest.
+rust-version = "1.89"
 publish = false
 
 [dependencies]
@@ -16,7 +18,18 @@ mockspace-config = { git = "https://github.com/hiisi-digital/mockspace.git", bra
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.8"
+toml_edit = "0.22"
+# Every new read of TOML goes through `tomlfuse-parse`; `toml` and `toml_edit` serve the
+# reads and writes that stood before it.
+tomlfuse-parse = "0.0.1-rc.1"
 ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+# The sha256 of a built file's bytes, from the crate the TLS stack already holds in the lock;
+# the digest needs none of its default features.
+ring = { version = "0.17.14", default-features = false }
+# The system's roots, read here and not through ureq's own `native-certs`
+# feature, which is pinned to 0.7 and pulls `rustls-pemfile`, unmaintained
+# (RUSTSEC-2025-0134). 0.8 parses with `rustls-pki-types`.
+rustls-native-certs = "0.8"
 gix = { version = "0.87", default-features = false, features = [
     # The object hash, explicit since gix made it a feature rather than a
     # default. `sha1` is what git itself uses, so this is the pick that leaves
@@ -29,5 +42,16 @@ gix = { version = "0.87", default-features = false, features = [
     "revision",
 ] }
 
+# The engine's pin is read the way the launcher reads it, by renki's own readers, for the words an
+# unread manifest entry is answered with. renki builds on unix only, so this crate reaches it
+# there only; elsewhere it reads neither the table nor the pin, and the words name no pin form.
+[target.'cfg(unix)'.dependencies]
+# At the exact versions the launcher takes, so the launcher and the engine build one renki;
+# `tests/one_renki.rs` of the engine fails while they differ.
+renki = "=0.0.5-rc.7"
+renki-config = "=0.0.3-rc.2"
+renki-manifest = "=0.0.1-rc.2"
+
 [dev-dependencies]
 tempfile = "3"
+homma-fixture = { path = "../homma-fixture" }

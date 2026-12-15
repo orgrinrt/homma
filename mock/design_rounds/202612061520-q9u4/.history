@@ -1,0 +1,50 @@
+9f362dc chore: lock src changelist 202612061520-q9u4
+068385b chore: record the test history of the last seat fixes
+e6a4bdd doc: bring the source changelist up to the last fixes
+db6acf6 test: run the order of a class's items over every set family
+c447cb5 fix: report every generated persona that no class names
+2ae9f6f fix: refuse a bind while a layer of the config does not read
+6ee7f5e fix: list each file of an ignored registry directory in the head check
+03759ef fix: read the kinds of a registry file as the registry folds them
+ea16f39 doc: name the split layer tests in the source changelist
+1d760f4 test: give the layers read through a config a file of their own
+009a901 chore: record the test history of the fixed seat source
+1a6abe8 doc: bring the source changelist up to the fixed seat source
+d8519e5 test: assert exact lines and cover the cases the seat tests left out
+82846ee build: take the registry crate by branch as its siblings are
+ba7aefa fix: refuse a bad variable, say the option, keep fold refusals
+d28d75a test: refuse a non-unicode variable, a layer not folding, and more
+ebdbedb feat: read the binding record in a typed form and the role as a name
+272b769 test: read the binding record by its shape and the role flag as a name
+d718333 feat: refuse a seat check of a name no seat or role row answers
+4612909 test: refuse a seat check of a name no row answers
+810671d feat: keep a seat's classes sorted and without repeats
+58eec5e test: compose and record one seat for every order of its classes
+77f9d16 test: share the seat fixture and give the seat check its own binary
+fb7dc8a refactor: read git for the seat through the one reader `homma-core` has
+d5afc0c test: read renames, the common directory and the index through git
+f69dfa7 feat: judge a registry file by the rows its head and tree copies hold
+89cff6d test: refuse a registry file by what its head and tree copies hold
+410a1e1 feat: read `[session] role` through the layers and bind from the config
+bf63364 test: read the session role through the layers of the manifest
+ab38c85 feat: refuse at the load a role or seat no `RoleTarget` or list holds
+c7ca7d6 test: hold a role as a `RoleTarget` and classes as a non-empty list
+3b44d5d test: restore the card and persona tests of behaviour that stands
+4b14dff feat: bring back `homma agents render`, generating by class
+3ec72c9 test: generate the agent files by class through `homma agents render`
+b471e9b chore: record the test history of the seat check, binding and rules
+ac71557 feat: render and load the rule cards for the bound role
+6674a90 test: render and count the cards of the bound role
+5caeb5a test: answer may-dispatch for listed, unlisted, unbound and formed
+c3bf538 feat: add `homma seat check` over every seat and role or those named
+1c4cf4e test: print one line a refusal of `homma seat check` and exit 1
+a2510d5 test: bind every combination of key, variable and option twice equal
+bd3f684 feat: answer `homma seat may-dispatch` from the binding record
+479d607 test: answer dispatch from the record after the rows change
+bfa7088 feat: add `homma seat bind` writing the binding record
+2700a7d test: bind a seat and keep its record under the common git directory
+a7d58db feat: refuse a guarded table carried by an untracked layer
+314acbd test: refuse a guarded table in a layer git does not track
+3efd4f9 feat: refuse a binding while its rows differ from the checked-out head
+c248a4b test: refuse rows and tracked layers that differ from the head
+c4b9087 test: hold that the seat kinds are declared by homma's layer alone

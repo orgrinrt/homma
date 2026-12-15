@@ -1,0 +1,24 @@
+[package]
+name = "sketch-a-row-read-over-borrowed-text-through-the-manifests-toml-reader"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it.
+[workspace]
+
+# The versions the mock workspace's lock holds, so the probe reads what the
+# engine's manifest is read with.
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+toml = "=0.8.23"
+
+[[bin]]
+name = "probe"
+path = "src/main.rs"
+
+# Built alone: it is expected not to compile.
+[[bin]]
+name = "owned_bound"
+path = "src/owned_bound.rs"

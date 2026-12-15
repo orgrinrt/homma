@@ -1,0 +1,195 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The tables of the reading passes: `[search]`, `[summary]` and `[ask]`.
+
+use std::collections::BTreeMap;
+use std::num::{NonZeroU64, NonZeroUsize};
+
+use serde::{Deserialize, Serialize};
+
+use super::presets::Preset;
+use crate::path::RelPath;
+
+/// Where `homma search` finds the indexes it asks, the `[search]` table.
+///
+/// The content repository's corpora are the `corpus_config` files it tracks, each with its index at
+/// the path its own file sets or `corpus_index` beside it. A member's index is `member_index` under
+/// its own git directory, and is asked only where `members` says so. A preset is a named composition
+/// of the index crate's filters, `presets` as the manifest declares them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SearchConfig {
+    /// Whether the members' own indexes are asked beside the content repository's corpora.
+    pub members:       bool,
+    /// The file that makes a directory of the content repository a corpus.
+    pub corpus_config: RelPath,
+    /// A corpus's index, relative to its config file's directory, where that file names none.
+    pub corpus_index:  RelPath,
+    /// A member's index, relative to the member's git directory.
+    pub member_index:  RelPath,
+    /// The command that builds a corpus's index, run in the corpus's directory; an index not
+    /// built is named with it.
+    pub corpus_build:  String,
+    /// The command that builds a member's index, run in the member's clone; an index not built is
+    /// named with it.
+    pub member_build:  String,
+    /// The manifest's presets, by name, each taken before a shipped one of the same name.
+    pub presets:       BTreeMap<String, Preset>,
+    /// The most hits a listing gives where no limit is asked.
+    pub listing_limit: NonZeroUsize,
+}
+
+/// The most hits a listing gives where `[search]` sets no `listing_limit`.
+pub const LISTING_LIMIT: NonZeroUsize = NonZeroUsize::new(1000).unwrap();
+
+impl Default for SearchConfig {
+    fn default() -> Self {
+        let rel = |s: &str| RelPath::new(s).expect("a default path is relative and contained");
+        Self {
+            members:       false,
+            corpus_config: rel("muisti.toml"),
+            corpus_index:  rel(".muisti/index.sqlite"),
+            member_index:  rel("mockspace/search.sqlite"),
+            corpus_build:  "muisti index".to_string(),
+            member_build:  "cargo mock search --refresh".to_string(),
+            presets:       BTreeMap::new(),
+            listing_limit: LISTING_LIMIT,
+        }
+    }
+}
+
+/// The summarising pass, the `[summary]` table: whether it runs, and what makes its call.
+///
+/// Off unless `enabled` is set, since every summary is a call of a model the workspace pays for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SummaryConfig {
+    /// Whether the verbs that offer a summary make one.
+    pub enabled: bool,
+    /// The command run in print mode for each call.
+    pub command: String,
+    /// The model the command is asked to use.
+    pub model:   String,
+}
+
+impl Default for SummaryConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            command: "claude".to_string(),
+            model:   "haiku".to_string(),
+        }
+    }
+}
+
+/// What `homma ask` keeps, the `[ask]` table: how long an entry lives after its
+/// last read, and the size the cache is cut back under.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AskConfig {
+    /// Hours after its last read an entry expires.
+    pub cache_expire_hours: u64,
+    /// Bytes the cache is cut back under, least recently read first.
+    pub cache_max_bytes:    u64,
+}
+
+impl Default for AskConfig {
+    fn default() -> Self {
+        Self {
+            cache_expire_hours: 14 * 24,
+            cache_max_bytes:    64 * 1024 * 1024,
+        }
+    }
+}
+
+/// A workspace's own words for `homma what`, the `[what]` table: groups of
+/// words that mean the same in that workspace, joined to the compiled table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WhatConfig {
+    /// Each group a list of words; empty unless set.
+    pub synonyms: Vec<Vec<String>>,
+}
+
+/// What a release may do on the workspace's behalf, the `[release]` table.
+///
+/// A new top-level table: a manifest takes it once no engine in use refuses it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReleaseConfig {
+    /// Whether a release attaches the files it builds to the forge release.
+    /// Uploading is a write a workspace may not allow, so it is off unless declared.
+    pub attach:         bool,
+    /// The most bytes of a forge release's body, as UTF-8; a changelog block over it is cut at a
+    /// line. A whole number above zero, so a bound of nothing does not read.
+    pub body_max_bytes: NonZeroU64,
+}
+
+/// The default bound of a release body, in bytes: under the 125000 characters a GitHub release
+/// body takes and under the 131072 bytes Linux takes for one environment string.
+const BODY_MAX_BYTES: NonZeroU64 = NonZeroU64::new(120_000).unwrap();
+impl Default for ReleaseConfig {
+    fn default() -> Self {
+        Self {
+            attach:         false,
+            body_max_bytes: BODY_MAX_BYTES,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Failing control: without `deny_unknown_fields` the misspelt key reads.
+    #[test]
+    fn the_ask_table_refuses_an_unknown_key_and_defaults_what_is_absent() {
+        let a: AskConfig = toml::from_str("cache_expire_hours = 1\n").unwrap();
+        assert_eq!(a.cache_expire_hours, 1);
+        assert_eq!(a.cache_max_bytes, AskConfig::default().cache_max_bytes);
+        assert!(toml::from_str::<AskConfig>("cache_expiry_hours = 1\n").is_err());
+    }
+
+    /// Failing control: without `deny_unknown_fields` the misspelt key reads.
+    #[test]
+    fn the_what_table_reads_groups_of_words_and_refuses_an_unknown_key() {
+        let w: WhatConfig = toml::from_str("synonyms = [[\"a\", \"b\"], [\"c\"]]\n").unwrap();
+        assert_eq!(w.synonyms, [vec!["a", "b"], vec!["c"]]);
+        assert!(WhatConfig::default().synonyms.is_empty());
+        assert!(toml::from_str::<WhatConfig>("synonym = [[\"a\"]]\n").is_err());
+    }
+
+    /// Failing control: a default of `true`, or a table that reads an unknown key, fails here.
+    #[test]
+    fn the_release_table_attaches_nothing_unless_declared_and_refuses_an_unknown_key() {
+        assert!(!ReleaseConfig::default().attach);
+        assert!(!toml::from_str::<ReleaseConfig>("").unwrap().attach);
+        assert!(
+            toml::from_str::<ReleaseConfig>("attach = true\n")
+                .unwrap()
+                .attach
+        );
+        assert!(toml::from_str::<ReleaseConfig>("attach = \"yes\"\n").is_err());
+        assert!(toml::from_str::<ReleaseConfig>("attaches = true\n").is_err());
+    }
+
+    /// Failing control: a `u64` field takes `0`, and a default over 125000 breaks the first line.
+    #[test]
+    fn the_release_table_bounds_a_body_at_120000_bytes_and_refuses_a_bound_of_nothing() {
+        let read = |s: &str| toml::from_str::<ReleaseConfig>(s);
+        let bound = |s: &str| read(s).unwrap().body_max_bytes.get();
+        assert_eq!(ReleaseConfig::default().body_max_bytes.get(), 120_000);
+        assert_eq!(bound(""), 120_000);
+        assert_eq!(bound("body_max_bytes = 300\n"), 300);
+        assert_eq!(bound("body_max_bytes = 1\n"), 1);
+        for refused in ["0", "-1", "1.5", "\"big\""] {
+            let table = format!("body_max_bytes = {refused}\n");
+            assert!(read(&table).is_err(), "{refused}");
+        }
+        assert!(read("body_max_byte = 1\n").is_err());
+        assert!(read("attach = true\nbody_max_bytes = 5\n").unwrap().attach);
+    }
+}

@@ -6,10 +6,11 @@
 //! `homma agent ...`: workspace-level mockspace agent-template orchestration.
 //!
 //! Each member repo renders its own `.claude/` + `.github/instructions/` +
-//! `.github/skills/` from `mock/agent/` templates via `cargo mock` (the
-//! mockspace bootstrap-installed alias). `homma agent` is the workspace-
-//! level orchestrator: it discovers per-repo state (`status`) or drives
-//! the per-repo regen end-to-end (`regen`).
+//! `.github/skills/` with `cargo mock`, from the builtin rules mockspace
+//! ships and whatever `agent/` templates it adds under its mock directory. A repo without a
+//! `mockspace.toml` has not adopted mockspace and is not asked for any of it.
+//! `homma agent` is the workspace-level orchestrator: it discovers per-repo
+//! state (`status`) or drives the per-repo regen end-to-end (`regen`).
 //!
 //! The mockspace generator itself stays the source of truth for what each
 //! repo's agent surface looks like; homma only sequences the invocation.
@@ -48,12 +49,14 @@ pub mod status {
     #[derive(Debug, Clone, Copy, Serialize)]
     #[serde(rename_all = "snake_case")]
     pub enum AgentState {
-        /// `mock/agent/` templates present and rendered into both `.claude/`
-        /// and `.github/`, plus the `cargo mock` alias is configured.
+        /// The mock directory is there and rendered into both `.claude/` and
+        /// `.github/instructions/`, and the git hooks are wired.
         Configured,
-        /// Some surfaces exist but not all. Worth running `homma agent regen`.
+        /// Adopted, but some surfaces are missing. Worth running `homma agent
+        /// regen`.
         Partial,
-        /// No `mock/` directory at all. The repo has not adopted mockspace yet.
+        /// No `mockspace.toml`. The repo has not adopted mockspace, whether or
+        /// not it has a mock directory.
         NotConfigured,
         /// `local_path` does not exist on the filesystem.
         Missing,
@@ -62,11 +65,28 @@ pub mod status {
     /// Individual surface probes.
     #[derive(Debug, Serialize)]
     pub struct Surfaces {
+        /// Whether the repo carries a `mockspace.toml`, which is what adopting
+        /// mockspace means. A repo without one has not adopted it, and nothing
+        /// else here is asked of it.
+        pub mockspace_toml:      bool,
+        /// The directory `mockspace.toml` declares as `mock_dir`, `mock` when
+        /// it declares none.
+        pub mock_dir_name:       String,
+        /// Whether the directory named by `mock_dir_name` exists.
         pub mock_dir:            bool,
-        pub mock_agent_dir:      bool,
+        /// Whether the toml carries a launcher pin at its top level. The commit
+        /// gate counts it; the summary and the roll-up do not ask for it.
+        pub launcher_pin:        bool,
         pub claude_dir:          bool,
         pub github_instructions: bool,
-        pub cargo_mock_alias:    bool,
+        /// Whether `core.hooksPath` is set, which is whether any per-repo git
+        /// hook fires at all.
+        ///
+        /// A repo with every other surface present and this one absent has the
+        /// hooks on disk and git never invokes them. Nothing about the tree
+        /// looks different, so without this probe that repo reported as
+        /// configured while every gate it carries was inert.
+        pub git_hooks_path:      bool,
     }
 
     pub fn run(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<()> {
@@ -77,7 +97,11 @@ pub mod status {
         Ok(())
     }
 
-    fn collect(cfg: &Config, repo: Option<&str>) -> Result<Vec<RepoAgentState>> {
+    /// The agent surfaces of every member, or one.
+    ///
+    /// Public because `homma status` covers this population too, and reading it
+    /// twice from two probes is how the two answers start disagreeing.
+    pub fn collect(cfg: &Config, repo: Option<&str>) -> Result<Vec<RepoAgentState>> {
         let mut out = Vec::new();
         for (name, repo_cfg) in &cfg.repos {
             if let Some(filter) = repo {
@@ -96,13 +120,16 @@ pub mod status {
         Ok(out)
     }
 
-    fn probe(name: &str, local: &Path) -> RepoAgentState {
+    pub(crate) fn probe(name: &str, local: &Path) -> RepoAgentState {
+        let mock_dir_name = declared_mock_dir(local);
         let surfaces = Surfaces {
-            mock_dir:            local.join("mock").is_dir(),
-            mock_agent_dir:      local.join("mock/agent").is_dir(),
-            claude_dir:          local.join(".claude").is_dir(),
+            mockspace_toml: mockspace_toml_path(local).is_some(),
+            mock_dir: local.join(&mock_dir_name).is_dir(),
+            mock_dir_name,
+            launcher_pin: has_launcher_pin(local),
+            claude_dir: local.join(".claude").is_dir(),
             github_instructions: local.join(".github/instructions").is_dir(),
-            cargo_mock_alias:    has_cargo_mock_alias(local),
+            git_hooks_path: homma_core::repo::hooks_are_wired(local),
         };
         let state = roll_up(local, &surfaces);
         RepoAgentState {
@@ -113,26 +140,65 @@ pub mod status {
         }
     }
 
+    /// Where a repo's `mockspace.toml` is: at the root, or under `mock/`,
+    /// which is where inlets keeps it and where the commit gate
+    /// looks as well. Only those two places are looked in: a toml under any
+    /// other directory is missed, and the root one wins where both exist.
+    pub(super) fn mockspace_toml_path(local: &Path) -> Option<std::path::PathBuf> {
+        ["mockspace.toml", "mock/mockspace.toml"]
+            .iter()
+            .map(|p| local.join(p))
+            .find(|p| p.is_file())
+    }
+
+    /// The directory a repo's `mockspace.toml` names as `mock_dir`, `mock`
+    /// when the file or the key is absent. Only the default is a name worth
+    /// hard-coding: shingle declares `linux`.
+    fn declared_mock_dir(local: &Path) -> String {
+        read_mockspace_toml(local)
+            .and_then(|t| {
+                t.get("mock_dir")
+                    .and_then(|v| v.as_str().map(str::to_string))
+            })
+            .unwrap_or_else(|| "mock".to_string())
+    }
+
+    /// Whether the toml carries a launcher pin, a top-level `mockspace_version`,
+    /// `mockspace_branch`, `mockspace_rev` or `mockspace_tag` with a string value,
+    /// the only value the launcher reads. A toml that does
+    /// not parse carries none, and a key under a table is not a pin.
+    fn has_launcher_pin(local: &Path) -> bool {
+        read_mockspace_toml(local).is_some_and(|t| {
+            ["mockspace_version", "mockspace_branch", "mockspace_rev", "mockspace_tag"]
+                .iter()
+                .any(|k| t.get(*k).is_some_and(toml::Value::is_str))
+        })
+    }
+
+    /// The repo's `mockspace.toml` parsed as a toml, `None` where there is no
+    /// file or it does not parse.
+    fn read_mockspace_toml(local: &Path) -> Option<toml::Table> {
+        let text = std::fs::read_to_string(mockspace_toml_path(local)?).ok()?;
+        text.parse::<toml::Table>().ok()
+    }
+
+    /// A repo without a `mockspace.toml` has not adopted mockspace, which
+    /// several repos here decided on purpose, and mockspace's own tree has a
+    /// mock directory and no toml, so it is not configured rather than partly
+    /// so. The rendered surfaces, and the wiring that makes the hooks fire,
+    /// are asked of an adopted repo only. `mock/agent/` is not one of them:
+    /// the builtin rules ship inside mockspace, and that directory holds only
+    /// what a repo adds itself. The `cargo mock` alias is not either, since
+    /// the launcher answers `cargo mock` from where it is installed.
     fn roll_up(local: &Path, s: &Surfaces) -> AgentState {
         if !local.exists() {
             return AgentState::Missing;
         }
-        if !s.mock_dir {
+        if !s.mockspace_toml {
             return AgentState::NotConfigured;
         }
-        let core = s.mock_agent_dir && s.claude_dir && s.github_instructions && s.cargo_mock_alias;
+        let core = s.mock_dir && s.claude_dir && s.github_instructions && s.git_hooks_path;
         if core { AgentState::Configured } else { AgentState::Partial }
-    }
-
-    /// Lightweight check: does `.cargo/config.toml` contain a `mock` alias?
-    /// A real `[alias]` parse would be cleaner but adds a toml dep at this
-    /// layer; substring is enough for discovery purposes.
-    fn has_cargo_mock_alias(local: &Path) -> bool {
-        let path = local.join(".cargo/config.toml");
-        match std::fs::read_to_string(&path) {
-            Ok(s) => s.contains("mock = ") || s.contains("mock=\""),
-            Err(_) => false,
-        }
     }
 
     impl HumanRender for AgentStatusReport {
@@ -143,12 +209,12 @@ pub mod status {
                 writeln!(out, "  path: {}", r.local_path)?;
                 writeln!(
                     out,
-                    "  mock={} mock/agent={} .claude={} .github/instructions={} cargo-mock-alias={}",
+                    "  {}/={} .claude={} .github/instructions={} git-hooks={}",
+                    r.surfaces.mock_dir_name,
                     yn(r.surfaces.mock_dir),
-                    yn(r.surfaces.mock_agent_dir),
                     yn(r.surfaces.claude_dir),
                     yn(r.surfaces.github_instructions),
-                    yn(r.surfaces.cargo_mock_alias),
+                    yn(r.surfaces.git_hooks_path),
                 )?;
             }
             Ok(())
@@ -159,7 +225,7 @@ pub mod status {
         match s {
             AgentState::Configured => "configured",
             AgentState::Partial => "partial",
-            AgentState::NotConfigured => "not configured",
+            AgentState::NotConfigured => "no mockspace",
             AgentState::Missing => "missing",
         }
     }
@@ -169,75 +235,7 @@ pub mod status {
     }
 
     #[cfg(test)]
-    mod tests {
-        use std::fs;
-
-        use super::*;
-
-        #[test]
-        fn configured_when_all_surfaces_present() {
-            let dir = tempfile::tempdir().unwrap();
-            let repo = dir.path().join("r");
-            fs::create_dir_all(repo.join("mock/agent")).unwrap();
-            fs::create_dir_all(repo.join(".claude")).unwrap();
-            fs::create_dir_all(repo.join(".github/instructions")).unwrap();
-            fs::create_dir_all(repo.join(".cargo")).unwrap();
-            fs::write(
-                repo.join(".cargo/config.toml"),
-                b"[alias]\nmock = \"run\"\n",
-            )
-            .unwrap();
-            let state = probe("r", &repo);
-            assert!(matches!(state.state, AgentState::Configured));
-        }
-
-        #[test]
-        fn partial_when_mock_present_but_render_missing() {
-            let dir = tempfile::tempdir().unwrap();
-            let repo = dir.path().join("r");
-            fs::create_dir_all(repo.join("mock/agent")).unwrap();
-            let state = probe("r", &repo);
-            assert!(matches!(state.state, AgentState::Partial));
-        }
-
-        #[test]
-        fn not_configured_when_mock_absent() {
-            let dir = tempfile::tempdir().unwrap();
-            let repo = dir.path().join("r");
-            fs::create_dir_all(&repo).unwrap();
-            let state = probe("r", &repo);
-            assert!(matches!(state.state, AgentState::NotConfigured));
-        }
-
-        #[test]
-        fn missing_when_local_path_absent() {
-            let dir = tempfile::tempdir().unwrap();
-            let repo = dir.path().join("does-not-exist");
-            let state = probe("r", &repo);
-            assert!(matches!(state.state, AgentState::Missing));
-        }
-
-        #[test]
-        fn cargo_alias_detected_via_substring() {
-            let dir = tempfile::tempdir().unwrap();
-            let repo = dir.path().join("r");
-            fs::create_dir_all(repo.join(".cargo")).unwrap();
-            fs::write(
-                repo.join(".cargo/config.toml"),
-                b"[alias]\nmock = \"run --manifest-path ...\"\n",
-            )
-            .unwrap();
-            assert!(has_cargo_mock_alias(&repo));
-        }
-
-        #[test]
-        fn cargo_alias_absent_when_no_config() {
-            let dir = tempfile::tempdir().unwrap();
-            let repo = dir.path().join("r");
-            fs::create_dir_all(&repo).unwrap();
-            assert!(!has_cargo_mock_alias(&repo));
-        }
-    }
+    mod tests;
 }
 
 pub mod regen {
@@ -247,16 +245,30 @@ pub mod regen {
     /// Roll-up regen report across all repos.
     #[derive(Debug, Serialize)]
     pub struct RegenReport {
-        pub results:       Vec<RegenResult>,
-        pub ok:            bool,
+        pub results:              Vec<RegenResult>,
+        pub ok:                   bool,
         /// Configs that differ from the shared copy, across the whole run.
         /// **A warning, never a failure**: a difference may be deliberate.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        pub diverged:      Vec<String>,
+        pub diverged:             Vec<String>,
         /// Configs nothing could place, and why the stage could not run at all.
         /// These want somebody to act.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        pub needs_a_human: Vec<String>,
+        pub needs_a_human:        Vec<String>,
+        /// Agent hooks no session opened at the root will run: a repository
+        /// hook nothing registers or the host could not run, a declared row
+        /// naming nothing it can run, and a hook whose wrapper would land on a
+        /// file homma did not write. **Each fails the run.**
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub hooks_not_carried:    Vec<String>,
+        /// Each registration of the regen's own found in the tracked shared settings
+        /// file by a run without `--sweep-shared`, which wrote nothing there: one line
+        /// each, saying what takes it out. A warning, never a failure.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub shared_registrations: Vec<String>,
+        /// The workspace's own rules, skills and personas, rendered by the
+        /// command `agent_surfaces` under `[paths]` names.
+        pub surfaces:             StageStatus,
     }
 
     /// Per-repo regen outcome covering both pipeline stages.
@@ -292,12 +304,16 @@ pub mod regen {
         pub skip_cargo_mock:   bool,
         pub skip_configs:      bool,
         pub skip_aggregate:    bool,
+        pub skip_surfaces:     bool,
+        /// Sweep homma's registrations out of the tracked shared settings file.
+        pub sweep_shared:      bool,
     }
 
     /// Full pipeline runner. Stage 1 runs `cargo mock` in each member
-    /// repo; stage 2 aggregates per-repo rules and hooks into the
-    /// workspace `.claude/`; stage 3 merges hook entries into
-    /// workspace `settings.json`.
+    /// repo; stage 2 compares and places the shared tool configs; stage 3
+    /// aggregates per-repo rules and hooks into the workspace `.claude/`.
+    /// After the per-repo loop it writes the workspace gate and the manifest's
+    /// own rows.
     pub fn run_with(
         cfg: &Config,
         repo: Option<&str>,
@@ -315,6 +331,11 @@ pub mod regen {
     /// Split out from [`run_with`] so a test can assert on the per-repo results
     /// instead of parsing them back out of stdout.
     pub fn regen(cfg: &Config, repo: Option<&str>, opts: Opts) -> Result<RegenReport> {
+        // The registrations are written from the whole of `[agent]`; written without an
+        // entry this engine does not know, they would drop what a newer engine registered.
+        if let Some(why) = cfg.unread_refusal("agent") {
+            anyhow::bail!("{why}");
+        }
         if let Some(name) = repo {
             if cfg.repo(name).is_none() {
                 return Err(util::no_such_member(cfg, name));
@@ -324,10 +345,20 @@ pub mod regen {
         // were two, and adding a third made it refuse a run that does real
         // work: comparing the shared configs is useful on its own, and is the
         // fast way to sweep a workspace without rebuilding anything.
-        if opts.skip_cargo_mock && opts.skip_configs && opts.skip_aggregate {
+        if opts.skip_cargo_mock && opts.skip_configs && opts.skip_aggregate && opts.skip_surfaces {
             return Err(anyhow!(
-                "`--skip-cargo-mock`, `--skip-configs` and `--skip-aggregate` together \
-                 would do nothing"
+                "`--skip-cargo-mock`, `--skip-configs`, `--skip-aggregate` and \
+                 `--skip-surfaces` together would do nothing"
+            ));
+        }
+        // The aggregate writes back only the rows it is handed, so a layer that
+        // could not be read would take its guards out of the clone and say
+        // nothing. The hook verbs refuse the same way; `homma local` and
+        // `hook doctor` still run, which is how the file is found and repaired.
+        if !opts.skip_aggregate && !cfg.layer_errors.is_empty() {
+            return Err(anyhow!(
+                "{}\nthe agent hooks are incomplete without it, so nothing is regenerated",
+                cfg.layer_errors.join("\n")
             ));
         }
 
@@ -372,6 +403,18 @@ pub mod regen {
         let root = homma_api::Root::new(&ws_abs, denied)
             .with_context(|| format!("aggregating into {}", ws_abs))?;
 
+        // **Git is asked of the local file before the regen writes anything**, and of each
+        // wrapper before it is written: a path git does not ignore is refused, with the same line
+        // every writer of these paths gives.
+        if !opts.skip_aggregate {
+            crate::cmd::ignored::require(ws_abs.as_path(), &[".claude/settings.local.json"])?;
+        }
+        // **The wrappers are written and the stale ones taken away after the last of them is
+        // asked of git.** Each writer below keeps its steps in this hold, and the release asks of
+        // every wrapper in one run before it does the first, so a refusal of a later wrapper
+        // leaves the earlier ones unwritten and no stale one taken away.
+        let hold = (!opts.skip_aggregate).then(crate::cmd::hold::Hold::enter);
+
         // **Read once, before the loop.** The canonical configs are one
         // directory and every repo is compared against the same bytes; reading
         // them per repo would let a mid-run edit give two repos different
@@ -391,14 +434,17 @@ pub mod regen {
         };
 
         let mut settings_entries: Vec<aggregate::HookEntry> = Vec::new();
-        // The repos whose hooks this run actually aggregated. A repo the
-        // manifest declares but this workspace has not cloned is absent, and
-        // its existing registrations are left alone rather than swept.
-        let mut visited: Vec<String> = Vec::new();
+        // The `<repo>` side of every wrapper name this run writes again. A
+        // registration of a wrapper under any other name, a repository this
+        // run did not visit or failed on, keeps running while its file is
+        // there.
+        let mut rewritten: Vec<String> = Vec::new();
         let mut results = Vec::new();
         let mut had_failure = false;
         let mut needs_a_human: Vec<String> = Vec::new();
         let mut diverged: Vec<String> = Vec::new();
+        let mut hooks_not_carried: Vec<String> = Vec::new();
+        let mut shared_registrations: Vec<String> = Vec::new();
 
         for (name, repo_cfg) in &cfg.repos {
             if let Some(filter) = repo {
@@ -422,8 +468,11 @@ pub mod regen {
             // Stage 1: cargo mock.
             let cargo_mock = if opts.skip_cargo_mock {
                 StageStatus::Skipped("--skip-cargo-mock".into())
-            } else if !local.join("mock").is_dir() {
-                StageStatus::Skipped("no mock/ directory".into())
+            } else if status::mockspace_toml_path(&local).is_none() {
+                // Adoption is the toml: mockspace's own tree has a mock
+                // directory and no toml, and `cargo mock` answers "no
+                // mockspace.toml found" there.
+                StageStatus::Skipped("no mockspace.toml".into())
             } else {
                 match invoke_cargo_mock(&local) {
                     Ok(()) => StageStatus::Success,
@@ -461,7 +510,7 @@ pub mod regen {
                         for f in homma_org::configs::ensure(&root, &contained, &templates) {
                             if f.needs_a_human() {
                                 needs_a_human.push(format!("{name}: {f}"));
-                            } else if matches!(f, homma_org::configs::Finding::Differs(_)) {
+                            } else if matches!(f, homma_org::configs::ConfigFinding::Differs(_)) {
                                 diverged.push(format!("{name}: {f}"));
                             }
                             config_findings.push(f.to_string());
@@ -477,24 +526,50 @@ pub mod regen {
             // Stage 3: aggregate. Only attempt if the repo has a
             // rendered .claude/ to read from.
             let claude_present = local.join(".claude").is_dir();
-            let (aggregated_hooks, aggregate_stage) = if opts.skip_aggregate {
-                (0, StageStatus::Skipped("--skip-aggregate".into()))
+            let (aggregated_hooks, aggregate_stage, stage_failed) = if opts.skip_aggregate {
+                (0, StageStatus::Skipped("--skip-aggregate".into()), false)
             } else if !claude_present {
-                (0, StageStatus::Skipped("no .claude/ to aggregate".into()))
+                (
+                    0,
+                    StageStatus::Skipped("no .claude/ to aggregate".into()),
+                    false,
+                )
             } else {
-                match aggregate::aggregate_repo(&root, name, &local, &mut settings_entries) {
-                    Ok(h) => {
-                        visited.push(name.clone());
-                        (h, StageStatus::Success)
+                match aggregate::aggregate_repo(
+                    &root,
+                    cfg.start.project_variable(),
+                    name,
+                    &local,
+                    &mut settings_entries,
+                ) {
+                    Ok(a) => {
+                        rewritten.push(name.clone());
+                        // Failed, and still not a reason to stop: the hooks
+                        // that could be carried were, and stopping would leave
+                        // the next repository's uncarried as well.
+                        let stage = if a.problems.is_empty() {
+                            StageStatus::Success
+                        } else {
+                            had_failure = true;
+                            StageStatus::Failed(format!(
+                                "{} hook(s) not carried, listed below",
+                                a.problems.len()
+                            ))
+                        };
+                        hooks_not_carried.extend(a.problems);
+                        (a.hooks, stage, false)
                     },
                     Err(e) => {
                         had_failure = true;
-                        (0, StageStatus::Failed(truncate(format!("{e:#}"), 256)))
+                        (
+                            0,
+                            StageStatus::Failed(truncate(format!("{e:#}"), 256)),
+                            true,
+                        )
                     },
                 }
             };
 
-            let stage_failed = aggregate_stage.is_failure();
             results.push(RegenResult {
                 repo: name.clone(),
                 cargo_mock,
@@ -507,23 +582,27 @@ pub mod regen {
             }
         }
 
-        // Stage 3: write the workspace-level mockspace gate hook and
-        // merge all entries (per-repo aggregated + workspace gate) into
-        // settings.json.
+        // After the loop: write the workspace-level mockspace gate hook and the
+        // manifest's own rows.
         if !opts.skip_aggregate {
-            let known_repos: Vec<&str> = cfg.repos.keys().map(String::as_str).collect();
-            let visited_repos: Vec<&str> = visited.iter().map(String::as_str).collect();
             // The manifest's own `local_path`, workspace-relative, rather than
-            // the absolute form this run resolved. The gate script is tracked,
-            // so an absolute path in it names the workspace that generated it
-            // and matches nothing anywhere else.
+            // the absolute form this run resolved. An absolute path in the
+            // gate script names where the clone sat when it generated, and
+            // stops matching the moment the clone is moved or renamed.
             let repo_paths: Vec<(String, String)> = cfg
                 .repos
                 .iter()
                 .map(|(name, rc)| (name.clone(), rc.local_path.to_string_lossy().to_string()))
                 .collect();
-            let gate_entry = match crate::cmd::gates::install_workspace_gate(&root, &repo_paths) {
-                Ok(e) => Some(e),
+            match crate::cmd::gates::install_workspace_gate(
+                &root,
+                cfg.start.project_variable(),
+                &repo_paths,
+            ) {
+                Ok(e) => {
+                    settings_entries.push(e);
+                    rewritten.push(side_of(crate::cmd::gates::GATE_SCRIPT_NAME));
+                },
                 Err(e) => {
                     had_failure = true;
                     results.push(RegenResult {
@@ -533,30 +612,88 @@ pub mod regen {
                         aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
                         aggregated_hooks: 0,
                     });
-                    None
+                },
+            }
+
+            // The manifest's own rows, under the same mark as everything above,
+            // so they are kept and removed by the same rule. Installed on every
+            // run, a one-repository run included.
+            //
+            // A failure here leaves the settings as they were: the rows were not
+            // read whole, so writing the registrations would take theirs away
+            // with nothing to put back.
+            let declared_ok = match crate::cmd::declared::install_declared(
+                &root,
+                cfg.start.project_variable(),
+                &cfg.agent,
+                &repo_paths,
+                &cfg.scope,
+            ) {
+                Ok(d) => {
+                    if !d.problems.is_empty() {
+                        had_failure = true;
+                    }
+                    hooks_not_carried.extend(d.problems);
+                    settings_entries.extend(d.entries);
+                    rewritten.push(side_of(crate::cmd::declared::DECLARED_PREFIX));
+                    rewritten.push(side_of(crate::cmd::nudge::NUDGES_PREFIX));
+                    true
+                },
+                Err(e) => {
+                    had_failure = true;
+                    results.push(RegenResult {
+                        repo:             "(declared hooks)".into(),
+                        cargo_mock:       StageStatus::Skipped("not a repo".into()),
+                        configs:          Vec::new(),
+                        aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
+                        aggregated_hooks: 0,
+                    });
+                    false
                 },
             };
 
-            if let Err(e) = aggregate::merge_settings(
-                &root,
-                &known_repos,
-                &visited_repos,
-                &settings_entries,
-                gate_entry.as_ref(),
-            ) {
-                had_failure = true;
-                results.push(RegenResult {
-                    repo:             "(settings.json)".into(),
-                    cargo_mock:       StageStatus::Skipped("not a repo".into()),
-                    configs:          Vec::new(),
-                    aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
-                    aggregated_hooks: 0,
-                });
+            if let Some(hold) = hold {
+                hold.release(&root)?;
+            }
+
+            // The registrations go to the clone's local settings through the
+            // place writer, its one writer, which leaves the surface keys
+            // `homma surface` wrote there and the record of the file as they
+            // are, and homma's are swept out of the shared file by a run of the
+            // same writer. Written whether or not a seat is bound. What is
+            // registered is read from the wrappers this run wrote, each
+            // carrying the ways it is registered, and from nothing handed in.
+            let registered = if declared_ok {
+                crate::cmd::surface::register(cfg, rewritten, opts.sweep_shared)
+            } else {
+                Ok(Vec::new())
+            };
+            match registered {
+                Ok(named) => shared_registrations = named,
+                Err(e) => {
+                    had_failure = true;
+                    results.push(RegenResult {
+                        repo:             "(registrations)".into(),
+                        cargo_mock:       StageStatus::Skipped("not a repo".into()),
+                        configs:          Vec::new(),
+                        aggregate:        StageStatus::Failed(truncate(format!("{e:#}"), 256)),
+                        aggregated_hooks: 0,
+                    });
+                },
             }
         }
 
         if let Some(e) = templates_err {
             needs_a_human.push(format!("(configs): {e}"));
+        }
+
+        // Last, after the aggregate: the workspace's own rules, skills and
+        // personas, through the command the workspace stages them with. A
+        // render the members' failures did not touch still runs, since the
+        // surfaces are the workspace's and not any member's.
+        let surfaces = surfaces_stage(cfg, opts)?;
+        if surfaces.is_failure() {
+            had_failure = true;
         }
 
         // **A divergence does not fail the run and a missing config does not
@@ -570,21 +707,84 @@ pub mod regen {
             ok,
             diverged,
             needs_a_human,
+            hooks_not_carried,
+            shared_registrations,
+            surfaces,
+        })
+    }
+
+    /// The `<repo>` side of a wrapper name or of a prefix of one, the part
+    /// before its first `--`.
+    fn side_of(name: &str) -> String {
+        name.split_once("--")
+            .map_or(name, |(side, _)| side)
+            .to_string()
+    }
+
+    /// The surfaces stage: skipped under `--skip-surfaces` or where
+    /// `agent_surfaces` is unset, otherwise `<command> regen` from the
+    /// workspace root. A key naming nothing on disk is a failure rather than a
+    /// skip, since the workspace said where its renderer is and it is not there.
+    fn surfaces_stage(cfg: &Config, opts: Opts) -> Result<StageStatus> {
+        if opts.skip_surfaces {
+            return Ok(StageStatus::Skipped("--skip-surfaces".into()));
+        }
+        let Some(rel) = crate::cmd::identity::paths_of(cfg)?.agent_surfaces else {
+            return Ok(StageStatus::Skipped(
+                "no `agent_surfaces` under `[paths]`".into(),
+            ));
+        };
+        // Absolute, since a relative program path beside `current_dir` is
+        // resolved differently by different platforms.
+        let workspace =
+            std::path::absolute(&cfg.workspace.path).unwrap_or_else(|_| cfg.workspace.path.clone());
+        let at = workspace.join(rel.as_path());
+        if !at.is_file() {
+            return Ok(StageStatus::Failed(format!(
+                "`agent_surfaces` names {}, which is not there",
+                at.display()
+            )));
+        }
+        let mut cmd = Command::new(&at);
+        cmd.arg("regen").current_dir(&workspace);
+        Ok(match run_quiet(cmd, "`agent_surfaces regen`") {
+            Ok(()) => StageStatus::Success,
+            Err(e) => StageStatus::Failed(truncate(format!("{e:#}"), 256)),
         })
     }
 
     /// Run `cargo mock` from the repo root. Errors carry the exit status +
     /// scrubbed stderr summary.
     fn invoke_cargo_mock(dir: &Path) -> Result<()> {
-        let output = Command::new("cargo")
-            .arg("mock")
-            .current_dir(dir)
+        invoke_cargo_mock_with("cargo", dir)
+    }
+
+    /// The command line regen runs: `--generate-only` renders the agent
+    /// files and skips the whole-workspace `cargo check` and the lints.
+    fn cargo_mock_command(program: &str, dir: &Path) -> Command {
+        let mut cmd = Command::new(program);
+        cmd.arg("mock").arg("--generate-only").current_dir(dir);
+        cmd
+    }
+
+    fn invoke_cargo_mock_with(program: &str, dir: &Path) -> Result<()> {
+        run_quiet(cargo_mock_command(program, dir), "`cargo mock`")
+    }
+
+    /// Run a stage's command with its output captured: nothing on success, and
+    /// the exit status with the last line of stderr on failure.
+    fn run_quiet(mut cmd: Command, what: &str) -> Result<()> {
+        let dir = cmd
+            .get_current_dir()
+            .map(|d| d.display().to_string())
+            .unwrap_or_else(|| ".".into());
+        let output = cmd
             .output()
-            .with_context(|| format!("invoking `cargo mock` in {}", dir.display()))?;
+            .with_context(|| format!("invoking {what} in {dir}"))?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
             return Err(anyhow!(
-                "`cargo mock` exited {}: {}",
+                "{what} exited {}: {}",
                 output.status,
                 last_meaningful_line(&stderr).unwrap_or("(no stderr)"),
             ));
@@ -633,6 +833,13 @@ pub mod regen {
                     writeln!(out, "    configs: {c}")?;
                 }
             }
+            match &self.surfaces {
+                StageStatus::Success => writeln!(out, "  (workspace surfaces): ok")?,
+                StageStatus::Skipped(why) => writeln!(out, "  (workspace surfaces): skip ({why})")?,
+                StageStatus::Failed(m) => {
+                    writeln!(out, "  (workspace surfaces): fail\n    surfaces: {m}")?
+                },
+            }
             // Repeated below the table, because a per-repo line scrolls past
             // and the whole point of the stage is the handful of lines an
             // operator has to do something about.
@@ -651,6 +858,18 @@ pub mod regen {
                     writeln!(out, "  {d}")?;
                 }
             }
+            if !self.hooks_not_carried.is_empty() {
+                writeln!(out, "\nagent hooks not carried:")?;
+                for d in &self.hooks_not_carried {
+                    writeln!(out, "  {d}")?;
+                }
+            }
+            if !self.shared_registrations.is_empty() {
+                writeln!(out)?;
+                for d in &self.shared_registrations {
+                    writeln!(out, "{d}")?;
+                }
+            }
             Ok(())
         }
     }
@@ -664,46 +883,8 @@ pub mod regen {
     }
 
     #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn last_meaningful_line_picks_last_nonempty() {
-            let s = "first\nsecond\n\n   \nthird\n";
-            assert_eq!(last_meaningful_line(s), Some("third"));
-        }
-
-        #[test]
-        fn last_meaningful_line_empty_input_is_none() {
-            assert_eq!(last_meaningful_line(""), None);
-            assert_eq!(last_meaningful_line("\n\n   \n"), None);
-        }
-
-        #[test]
-        fn truncate_short_is_unchanged() {
-            assert_eq!(truncate("hello".into(), 16), "hello");
-        }
-
-        #[test]
-        fn truncate_long_clipped_with_ellipsis() {
-            let s = "abcdefghij".to_string();
-            let out = truncate(s, 5);
-            assert_eq!(out, "abcde...");
-        }
-
-        #[test]
-        fn truncate_walks_back_to_char_boundary() {
-            // Two-byte chars; cutting at 3 lands mid-char.
-            let s = "ééé".to_string(); // 6 bytes
-            let out = truncate(s, 3);
-            // Walks back to byte 2 (between first and second char).
-            assert!(out.ends_with("..."));
-            assert!(out.is_char_boundary(out.len() - 3));
-        }
-    }
+    mod tests;
 }
-
-// Tests for `status::probe` live inside the `status` module (see above).
 
 /// The places this pass may not aggregate into.
 ///
@@ -716,7 +897,7 @@ pub mod regen {
 /// The registry is optional in this configuration, and its absence means the
 /// list is the home-derived pair alone. That is a real state rather than a gap:
 /// a workspace with no participants has no participant workspaces to protect.
-fn denied_for_aggregating(
+pub(crate) fn denied_for_aggregating(
     cfg: &Config,
     workspace: &homma_api::AbsPath,
 ) -> Result<homma_api::Denied> {

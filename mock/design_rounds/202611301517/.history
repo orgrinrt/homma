@@ -1,0 +1,50 @@
+489de25 chore: lock src changelist 202611301517
+1630c32 fix: read and run the swap's guards as the host does
+c0cbc6b Merge remote-tracking branch 'origin/dev' into work/homma-nudge-replays-a-stopped-call
+17dce4e chore: lock doc changelist 202611301517
+8933e17 docs: file the guards topic
+c64a292 chore: close design round 202611301428
+34299d5 chore: lock src changelist 202611301430
+ef4be17 feat: run a stopped call again from a short marker call
+b670c77 feat: move the version lines a readme names with the release bump
+49fe7d2 chore: lock doc changelist 202611301428
+1bc79a2 docs: file the short marker topic
+5f163a6 chore: close design round 202611301357
+838cc8d chore: lock src changelist 202611301358
+e9d0533 refactor: read member inheritance through `tomlfuse-parse`
+df9ce18 chore: lock doc changelist 202611301358
+2eaa644 docs: read member inheritance through `tomlfuse-parse`
+6cb5893 docs: open topic for member inheritance through `tomlfuse-parse`
+ceba7b7 chore: close design round 202611301345
+b1c1a48 chore: lock src changelist 202611301346
+b5058b7 refactor: read the release toml through `tomlfuse-parse`
+6eb47e5 chore: lock doc changelist 202611301345
+d769317 docs: name `tomlfuse-parse` as the reader of the release toml
+a2ccebc docs: open topic for reading release toml through `tomlfuse-parse`
+fecf903 chore: close design round 202611301323
+0ddf3e7 chore: lock src changelist 202611301324
+0a54249 docs: regenerate the release docs and record the area green
+0c9dc69 fix: name an unread `release.toml` in a blocking check finding
+d668765 fix: commit every version line file the bump wrote, odd names too
+1395c41 fix: read a `shared-version` group name as shared
+b3e69c5 chore: lock doc changelist 202611301323
+b3ed574 docs: say what the release check and bump do with an odd `release.toml`
+52e89b8 chore: open design round for the release version lines review
+d7e329d chore: close design round 202611301247
+6434e02 chore: lock src changelist 202611301248
+c79c5e8 test: record the release area green
+1bb4825 fix: move only the lines of versions the release bump writes
+8d79c70 chore: lock doc changelist 202611301247
+879603b docs: read the moving packages off what the bump writes
+82a71b7 docs: file the review of the release moving its version lines
+390a702 chore: close design round 202611301217
+7c1738d chore: lock src changelist 202611301218
+22af491 test: record the release area green
+da5a7b7 feat: move the lines naming the version in the release bump
+d97c34f fix: raise the engine's floor to 1.89 for its file locks
+1587093 chore: lock doc changelist 202611301217
+6e0808f docs: design the release moving the lines that name its version
+735dfeb docs: open a round on a release moving the versions readmes name
+3b68a0d feat: read a capture transcript through its own copy
+ae62f45 chore: close design round 202611301054
+e74ae67 chore: lock src changelist 202611301055

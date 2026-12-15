@@ -5,11 +5,10 @@
 
 //! An unknown home stops homma rather than silently shortening the deny list.
 //!
-//! **Its own test binary, and that is the whole reason it exists as a file.**
-//! `HOME` is process-global, so mutating it inside the unit-test binary races
-//! every sibling that reads it, and this crate has one that does. An integration
-//! test is its own process, which makes the race unexpressible rather than
-//! merely avoided.
+//! `HOME` is process-global, so changing it races every test that reads it in
+//! the same process, and this crate has one that does. So the test changes it
+//! in a process of its own, through the `OwnProcess` that
+//! `homma_fixture::own_process` gives it there.
 //!
 //! What it pins: `Denied::from_env` returned an **empty list** when `HOME` was
 //! absent or relative, which removed two of the three deny items outright, under
@@ -19,26 +18,22 @@
 
 use homma_api::{Denied, NoHome};
 
-/// Both cases in one test, because each needs the variable to itself and two
-/// tests in one binary run in parallel by default.
+/// Both cases in one test, each in turn on the one variable.
 #[test]
 fn a_home_that_cannot_be_determined_is_refused() {
-    // SAFETY: this binary contains exactly this one test, so nothing else in the
-    // process reads or writes `HOME` while it runs. The claim is checkable: if a
-    // second test is ever added to this file, it is wrong, which is why the file
-    // says so at the top rather than only here.
-    unsafe {
-        std::env::remove_var("HOME");
-    }
+    let Some(own) = homma_fixture::own_process() else {
+        return;
+    };
+    // SAFETY, here and below: this test's own process, and the test has
+    // started no thread.
+    unsafe { own.remove_var("HOME") };
     assert_eq!(
         Denied::from_env().unwrap_err(),
         NoHome::Unset,
         "an absent HOME must stop homma, not shorten the list"
     );
 
-    unsafe {
-        std::env::set_var("HOME", "relative-home");
-    }
+    unsafe { own.set_var("HOME", "relative-home") };
     match Denied::from_env() {
         Err(NoHome::Relative(v)) => assert_eq!(v, "relative-home"),
         other => panic!("a relative HOME must be refused and named, got {other:?}"),
@@ -53,9 +48,7 @@ fn a_home_that_cannot_be_determined_is_refused() {
         "the message has to say what running without it would allow: {msg}"
     );
 
-    unsafe {
-        std::env::set_var("HOME", "/tmp");
-    }
+    unsafe { own.set_var("HOME", "/tmp") };
     assert!(
         Denied::from_env().is_ok(),
         "an absolute HOME is the ordinary case"

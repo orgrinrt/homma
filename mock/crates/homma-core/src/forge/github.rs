@@ -44,8 +44,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::trait_def::{ReleaseHeld, query_encode};
 use super::url::api_root;
-use super::{CreateRepoSpec, Forge, ForgeError, OwnerKind, RepoMetadata, Visibility};
+use super::{CommitStatus, CreateRepoSpec, Forge, ForgeError, OwnerKind, RepoMetadata, Visibility};
 use crate::config::ForgeConfig;
 
 const ACCEPT: &str = "application/vnd.github+json";
@@ -55,7 +56,7 @@ const API_VERSION: &str = "2022-11-28";
 pub struct GitHubClient {
     api_url: String,
     token:   Option<String>,
-    agent:   ureq::Agent,
+    agent:   crate::tls::Agent,
 }
 
 impl GitHubClient {
@@ -86,7 +87,7 @@ impl GitHubClient {
         Self {
             api_url,
             token,
-            agent: ureq::AgentBuilder::new()
+            agent: crate::tls::agent_builder()
                 .user_agent(concat!("homma/", env!("CARGO_PKG_VERSION")))
                 // GitHub answers `301` for a repo that has been renamed, to
                 // `/repositories/{id}` on the same host. ureq's default is to
@@ -137,24 +138,32 @@ impl GitHubClient {
         req
     }
 
-    fn get(&self, url: &str) -> Result<ureq::Response, ureq::Error> {
+    fn get(&self, url: &str) -> Result<ureq::Response, Box<ureq::Error>> {
         let req = self.apply_common_headers(self.agent.get(url));
-        req.call()
+        req.call().map_err(Box::new)
     }
 
-    fn post_json<T: Serialize>(&self, url: &str, body: &T) -> Result<ureq::Response, ureq::Error> {
+    fn post_json<T: Serialize>(
+        &self,
+        url: &str,
+        body: &T,
+    ) -> Result<ureq::Response, Box<ureq::Error>> {
         let req = self.apply_common_headers(self.agent.post(url));
-        req.send_json(body)
+        req.send_json(body).map_err(Box::new)
     }
 
-    fn patch_json<T: Serialize>(&self, url: &str, body: &T) -> Result<ureq::Response, ureq::Error> {
+    fn patch_json<T: Serialize>(
+        &self,
+        url: &str,
+        body: &T,
+    ) -> Result<ureq::Response, Box<ureq::Error>> {
         let req = self.apply_common_headers(self.agent.request("PATCH", url));
-        req.send_json(body)
+        req.send_json(body).map_err(Box::new)
     }
 
-    fn delete(&self, url: &str) -> Result<ureq::Response, ureq::Error> {
+    fn delete(&self, url: &str) -> Result<ureq::Response, Box<ureq::Error>> {
         let req = self.apply_common_headers(self.agent.delete(url));
-        req.call()
+        req.call().map_err(Box::new)
     }
 }
 
@@ -166,7 +175,7 @@ impl Forge for GitHubClient {
                 let wire: GitHubRepo = resp.into_json().map_err(box_backend)?;
                 Ok(wire.into_metadata())
             },
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
     }
 
@@ -174,8 +183,12 @@ impl Forge for GitHubClient {
         let url = self.repo_path(owner, name);
         match self.get(&url) {
             Ok(_) => Ok(true),
-            Err(ureq::Error::Status(404, _)) => Ok(false),
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(404, _) => Ok(false),
+                    e => Err(map_ureq_error(e, owner, name)),
+                }
+            },
         }
     }
 
@@ -201,23 +214,27 @@ impl Forge for GitHubClient {
             },
             // GitHub uses 422 Unprocessable Entity for "name already exists";
             // Forgejo uses 409. Both map to RepoAlreadyExists here.
-            Err(ureq::Error::Status(422, resp)) => {
-                let body = resp.into_string().unwrap_or_default();
-                if body.contains("name already exists")
-                    || body.to_ascii_lowercase().contains("already exists")
-                {
-                    Err(ForgeError::RepoAlreadyExists {
-                        owner: owner.into(),
-                        name:  spec.name.clone(),
-                    })
-                } else {
-                    Err(ForgeError::UnexpectedStatus {
-                        status: 422,
-                        body:   truncate(body, 512),
-                    })
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(422, resp) => {
+                        let body = resp.into_string().unwrap_or_default();
+                        if body.contains("name already exists")
+                            || body.to_ascii_lowercase().contains("already exists")
+                        {
+                            Err(ForgeError::RepoAlreadyExists {
+                                owner: owner.into(),
+                                name:  spec.name.clone(),
+                            })
+                        } else {
+                            Err(ForgeError::UnexpectedStatus {
+                                status: 422,
+                                body:   truncate(body, 512),
+                            })
+                        }
+                    },
+                    e => Err(map_ureq_error(e, owner, &spec.name)),
                 }
             },
-            Err(e) => Err(map_ureq_error(e, owner, &spec.name)),
         }
     }
 
@@ -229,7 +246,7 @@ impl Forge for GitHubClient {
         };
         match self.patch_json(&url, &body) {
             Ok(_) => Ok(()),
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
     }
 
@@ -237,7 +254,7 @@ impl Forge for GitHubClient {
         let url = self.repo_path(owner, name);
         match self.delete(&url) {
             Ok(_) => Ok(()),
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
     }
 
@@ -249,9 +266,119 @@ impl Forge for GitHubClient {
         let url = format!("{}/user", self.api_url);
         match self.get(&url) {
             Ok(_) => Ok(true),
-            Err(ureq::Error::Status(401, _)) => Ok(false),
-            Err(ureq::Error::Status(403, _)) => Ok(true),
-            Err(e) => Err(map_ureq_error(e, "", "user")),
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(401, _) => Ok(false),
+                    ureq::Error::Status(403, _) => Ok(true),
+                    e => Err(map_ureq_error(e, "", "user")),
+                }
+            },
+        }
+    }
+
+    /// `POST {api}/repos/{owner}/{name}/statuses/{sha}`. GitHub creates a new
+    /// status per call and shows the newest one per context, so posting
+    /// `pending` and then `success` on the same context is the normal shape.
+    fn set_commit_status(
+        &self,
+        owner: &str,
+        name: &str,
+        sha: &str,
+        status: &CommitStatus,
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/statuses/{sha}", self.repo_path(owner, name));
+        match self.post_json(&url, status) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
+        }
+    }
+
+    /// `GET {api}/repos/{owner}/{name}/commits/{sha}`. GitHub answers a sha it
+    /// has not received with 422; its 404 is the repository, absent or
+    /// invisible to the token, which `map_ureq_error` reports as such rather
+    /// than as a commit still on its way.
+    fn commit_known(&self, owner: &str, name: &str, sha: &str) -> Result<bool, ForgeError> {
+        let url = format!("{}/commits/{sha}", self.repo_path(owner, name));
+        match self.get(&url) {
+            Ok(_) => Ok(true),
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(422, _) => Ok(false),
+                    e => Err(map_ureq_error(e, owner, name)),
+                }
+            },
+        }
+    }
+
+    /// `POST {api}/repos/{owner}/{name}/releases`, named after the tag.
+    fn create_release(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        body: &str,
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/releases", self.repo_path(owner, name));
+        let payload = super::trait_def::ReleaseBody {
+            tag_name: tag.into(),
+            name:     tag.into(),
+            body:     body.into(),
+        };
+        match self.post_json(&url, &payload) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
+        }
+    }
+
+    /// The release of `tag` is read for its id, its upload address and the
+    /// files it holds, and the bytes are posted to that address, which is the
+    /// uploads host of the forge and not the API root.
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/releases/tags/{tag}", self.repo_path(owner, name));
+        let held: ReleaseHeld = self
+            .get(&url)
+            .map_err(|e| map_ureq_error(*e, owner, name))?
+            .into_json()
+            .map_err(box_backend)?;
+        if held.holds(file) {
+            return Ok(());
+        }
+        let address = held.upload_url.as_deref().unwrap_or_default();
+        let base = address.split('{').next().unwrap_or_default();
+        let url = format!("{base}?name={}", query_encode(file));
+        let req = self
+            .apply_common_headers(self.agent.post(&url))
+            .set("Content-Type", "application/octet-stream");
+        req.send_bytes(bytes)
+            .map(|_| ())
+            .map_err(|e| map_ureq_error(e, owner, name))
+    }
+
+    fn release_files(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+    ) -> Result<Option<Vec<String>>, ForgeError> {
+        let url = format!("{}/releases/tags/{tag}", self.repo_path(owner, name));
+        match self.get(&url) {
+            Ok(response) => {
+                let held: ReleaseHeld = response.into_json().map_err(box_backend)?;
+                Ok(Some(held.names()))
+            },
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(404, _) => Ok(None),
+                    e => Err(map_ureq_error(e, owner, name)),
+                }
+            },
         }
     }
 }
@@ -428,3 +555,7 @@ fn truncate(mut s: String, max: usize) -> String {
 #[cfg(test)]
 #[path = "github_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "github_wire_tests.rs"]
+mod wire_tests;

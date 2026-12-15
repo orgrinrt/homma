@@ -1,0 +1,50 @@
+1883bcdf chore: lock src changelist 202612112151-dkxs
+81d61738 docs: bring source changelist counts and table line to the tree
+6ade4501 test: record the whole run of the suites
+17b9cb99 fix: box the plan of a dry run in what a finishing run came to
+29ea65f0 docs: bring the source changelist to the changed source
+38f495e8 test: hold each sentence of a test and wait on what it starts
+f3d5abf3 test: read this repository's own declaration of its built file
+4bc5c63f fix: name what a finishing run came to and pin its order
+159cc33b docs: say the pin verb writes rows, not built files
+036aa22c refactor: move a plan's printing and finishing off the plan file
+a22d84f1 fix: state the floor of the crates that reach renki as 1.89
+111b67f4 fix: word a refused layer above the base by the untracked words
+ffd24efb docs: bring the source changelist to the tree after the reading
+4eea7df9 refactor: spell a row's header and key check by the manifest store
+90d05b89 fix: refuse a target that comes back with no url once given one
+71f65f9a refactor: read a tag's rows beside the writer of its message
+9f851e56 fix: walk and word built rows once, naming the file of the layer
+50847727 fix: read a signed tag's message without its signature
+f77898f0 chore: lock doc changelist 202612112151-dkxs
+db2355a5 docs: bring the engine at a pin and the groups to the built source
+336e200f docs: write the doc changelist of the fourth reopening
+3454dfca docs: file what the built source makes untrue of the engine at a pin
+ac7b5a9b chore: unlock design round, deprecate its locked design
+48ede092 feat: declare the engine as a built file of the release
+4df26980 feat: finish a release its tag began from the rows of its tag
+d3dc83a8 refactor: move the bounded git asks of a remote into their own file
+262f4c4a test: name the engine group in the list of built-in groups
+16dea19e docs: record part five of the source in the open changelist
+11786fd5 docs: name the engine group in the readme's command table
+ff3570f2 test: tighten the quoting and listing checks of the pin verb
+db0f4830 test: hold the engine pin verb to the rows a release wrote
+c89721f0 feat: add the engine pin verb to the command line
+508e71d4 feat: move an engine pin to a release with its rows
+e9292ed8 docs: record part four of the source in the open changelist
+b87aecc6 test: hold a repository declaring no file to the tag alone
+cb1a87e7 feat: write the rows of built files into the release tag
+6f6e6437 docs: record part three of the source in the open changelist
+0c4f51ac feat: read the built-file table through the launcher library readers
+111d6c0d test: read the regen refusal's pin words from a manifest file
+f2d8dd2d fix: keep the pin keys plain strings and list the built table
+ea7b363e feat: move the launcher and engine to renki 0.0.5-rc.7
+fe57de3b docs: say part 2 waits on the mockspace trunk's renki pin
+20bb223a docs: bring the source changelist to the locked design
+4afc3eb2 Merge remote-tracking branch 'origin/dev' into work/what-the-pinned-engine-leaves
+c7d44135 docs: bring the published prose to what the trunk does
+858acd0b chore: close design round 202612141516-kaiu
+30f0c4f4 chore: lock src changelist 202612141516-kaiu
+fb46512e test: record the full run of the suites
+f3655c10 doc: name the engine package in the launcher readme without a path
+bb2b7fae src: say what is so in the comments the launcher ships

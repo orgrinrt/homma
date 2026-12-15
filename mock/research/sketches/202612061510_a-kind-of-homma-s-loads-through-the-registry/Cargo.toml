@@ -1,0 +1,11 @@
+[package]
+name = "sketch-a-kind-of-homma-s-loads-through-the-registry"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it.
+[workspace]
+
+[dependencies]
+mockspace-registry = { git = "https://github.com/hiisi-digital/mockspace.git", rev = "667a19686470ac6ba7a2af981f3a6b1404b392ca" }

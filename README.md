@@ -1,74 +1,28 @@
 # `homma`
 
-<div align="center" style="text-align: center;">
-
-[![GitHub Stars](https://img.shields.io/github/stars/orgrinrt/homma.svg)](https://github.com/orgrinrt/homma/stargazers)
-[![Crates.io](https://img.shields.io/crates/v/homma)](https://crates.io/crates/homma)
-[![docs.rs](https://img.shields.io/docsrs/homma)](https://docs.rs/homma)
-[![GitHub Issues](https://img.shields.io/github/issues/orgrinrt/homma.svg)](https://github.com/orgrinrt/homma/issues)
-![License](https://img.shields.io/github/license/orgrinrt/homma?color=%23009689)
+[![Crates.io](https://img.shields.io/crates/v/homma)](https://crates.io/crates/homma) [![docs.rs](https://img.shields.io/docsrs/homma)](https://docs.rs/homma)
 
 > One command for a directory of repositories that belong together. Speaks git and the forge apis itself, no shelling out to a provider cli.
 
-</div>
+`homma` is for the case where a project is a handful of repositories sitting side by side in one directory, versioned apart but refactored together. It reads a manifest at the root, walks the set, reports the state of the whole of it, drives each member's own tooling, gates a release and carries it from `dev` onto `main`, asks the indexes of the set as one, and moves a repository from one forge to another. Beside that it generates what a session working in the set loads, the rules, skills and agent definitions, and binds the session to its seat when it starts, which a workspace with no agents in it can leave alone.
 
-Some projects end up as a handful of repositories sitting side by side in one
-directory, versioned apart but refactored together. The shell scripts that keep
-that arrangement moving tend to grow one flag at a time until nobody remembers
-which of them is current, and the provider clis only know about one forge each.
-`homma` is the attempt at replacing that pile with a single binary that reads a
-manifest at the root and walks the set.
+The repositories are not named anywhere. A directory under the root that is its own clone is a member, and where it lives comes off its `origin` remote, so cloning one makes it a member and dropping it removes it. The manifest carries the rest: the forges it may talk to, who works in the workspace and the places it may not write.
 
-The repositories are not named anywhere. A directory under the root that is its
-own clone is a member, and where it lives comes off its `origin` remote. What
-the manifest carries is the rest: the forges it may talk to, who works in the
-workspace, and the places it may not write. From there it reports the state of
-the whole set, drives each member's own tooling, moves a repository from one
-forge to another and archives the source behind it, and stands up the people and
-the directories the workspace is organised around.
-
-## Status
-
-Working, but narrow, and the api is nowhere near settled so breaking changes
-should be expected. What's here is the manifest, the per-repo reporting, the
-registry, the forge reads and the migration path. I'd caution against wiring it
-into anything that has to keep running unattended just yet.
-
-## What it does
-
-| Command | What it's for |
-|---|---|
-| `homma status` | The whole workspace at a glance: every repo it found, and the forge and owner off its remote |
-| `homma verify` | Checks the manifest parses, its forges are declared, and their tokens resolve. `--forge` also asks each forge whether the repo is really there |
-| `homma repo <op>` | Per-repo work against the local tree, without the `cd` |
-| `homma forge show` | Reads a repo's metadata off whichever forge the manifest maps it to |
-| `homma migrate` | Mirror-clones a repo to another forge and pushes it, replicating description, visibility and default branch |
-| `homma archive` | Marks the source archived, deliberately as a second step rather than folded into the migration |
-| `homma org <op>` | The registry of who works here, and standing an entry up with its directories and its own clone |
-| `homma agent <op>` | Reports which member repos carry their own template scaffolding, and drives each one's regeneration |
-| `homma docs status` | Reports which documentation surfaces each member repo currently has |
-
-`--output json` sits on the root and applies to all of them, one document per
-command, which is there mostly so you can pipe it into `jq` and stop parsing our
-terminal formatting. `--config` and `--dir` are global the same way, and say
-which manifest to read and which directory to treat as the root.
+It works, though the api is nowhere near settled, so I'd not wire it into anything that has to run unattended yet.
 
 ## Usage
 
+Run these from the workspace root, where `homma.toml` lives:
+
 ```bash
-# from the workspace root, where homma.toml lives
 homma status
 homma verify --forge
-
-# read one repo's metadata off its forge
-homma forge show github orgrinrt/notko
-
-# move a repo across, then archive what it came from
-homma migrate notko --to codeberg
-homma archive notko --from github
+homma forge show github someone/some-repo
+homma migrate some-repo --to codeberg
+homma archive some-repo --from github
 ```
 
-The manifest is a `homma.toml` at the root of the directory holding the clones:
+The manifest is a `homma.toml` at the root of the directory holding the clones, and tokens are read from the environment by the name the forge gives, so nothing secret goes in it:
 
 ```toml
 [workspace]
@@ -81,122 +35,63 @@ api_url = "https://api.github.com"
 token_env = "MY_GITHUB_TOKEN"
 ```
 
-The repos are not in there, and there is nothing to add when one arrives. A
-directory one level under the workspace root that is its own repository is a
-member, and where it lives and who owns it come from its `origin` remote, which
-is the thing that decides where a push lands anyway. Clone one and it is a
-member; rename it and the name follows; drop it and it is gone. Nothing is left
-behind saying otherwise, which is what a list is for and what a list keeps being
-wrong about.
+Where a credential lives somewhere other than an environment variable, a forge can name `token_cmd` instead, an argument list homma runs and reads the token off stdout. That is a program the manifest picks, so read that key before trusting a manifest you didn't write.
 
-The root is `workspace.path`, so a manifest that sits somewhere else still
-looks in the right place. A worktree is not a second member either: it carries a
-`.git` file rather than a directory, and only the directory counts.
+`--output json` applies to every command and gives one document each, which is handy for piping into `jq`. `--config` and `--dir` are global too, and say which manifest to read and which directory is the root.
 
-A clone whose remote is a local path, or is on a host you have no `[forges]`
-profile for, is still a member. It has no forge and no owner, homma says so,
-and the commands that need one take it as a flag rather than guessing.
+## Commands
 
-There is also `deny`, which is the places homma may not write. Two are denied
-without being named, because they are the same wherever it runs: your own
-`~/.claude`, where an assistant keeps its settings and its credentials, and
-every other participant's workspace as the registry gives them. Anything else
-is your own arrangement rather than homma's guess, so it goes in the manifest:
-
-```toml
-deny = [
-    "~/work/not-mine",
-    { path = "scratch", why = "regenerated, and not worth a merge conflict" },
-]
-```
-
-A bare path is enough. The table form adds the reason you'll see in the
-refusal, which is worth the extra words on anything you might forget you wrote
-down. It goes above the first `[table]`, since it belongs to the manifest and
-not to any section of it. The `~/` works here and only here: `workspace.path`
-takes it literally, and you get a directory named `~`.
-
-One thing the list does not cover, and it is deliberate. `homma agent regen`
-writes into the workspace root even when an entry names it, because the
-alternative is a command that quietly does nothing after you asked for it. Deny
-the root and you have denied homma the place it works in, so the aggregation
-permits it back. Everywhere else the entry holds.
-
-Tokens are read out of the environment by the name the forge names, so nothing
-secret is ever written into the manifest. `homma verify` tells you which of them
-did not resolve before any command goes and finds out the hard way.
-
-Where a credential lives in something other than an environment variable, a
-forge may instead name `token_cmd`, an argument list homma runs and reads the
-token off stdout. That is a program the manifest chooses, so a manifest you got
-from somewhere else runs whatever it names when a forge is asked for anything.
-Read that key before you trust a manifest you did not write.
+| Command | What it's for |
+|---|---|
+| `homma status` | the state of the workspace, every repo with its forge and owner |
+| `homma local <op>` | this clone's own `homma.local.toml`, which is never committed |
+| `homma verify` | checks the manifest parses and the forge tokens resolve |
+| `homma repo <op>` | per-repo work against the local tree |
+| `homma forge show` | reads a repo's metadata off its forge |
+| `homma migrate` | mirror-clones a repo to another forge and pushes it |
+| `homma archive` | archives the source, as a step of its own after a migration |
+| `homma search` | brings each index of this repository and, when asked, of its members current, and asks them as one list, narrowed by the index filters given as flags or as a named preset of the manifest; with no words, lists what the filters keep, newest first, `--preset fresh` being the shipped one of what changed in the last days |
+| `homma summarise` | has a small model read a long text and hands back a summary that points at its places, when `[summary]` turns it on |
+| `homma ask` | answers a question over a command's output piped to it, through that same small model, so you never read the output itself |
+| `homma capture` | copies what a person said to an agent session into the capture store |
+| `homma answers <op>` | takes answers and notes left on a page or channel into the capture store |
+| `homma org <op>` | the registry of who works here |
+| `homma agent <op>` | which member repos render their own agent files, and rendering them again |
+| `homma agents <op>` | lists the agent personas and generates them |
+| `homma seat <op>` | binds a session to its seat, checks that every seat's classes add up with no clash left open, and says which classes the bound seat may dispatch |
+| `homma start` | what runs when a session begins: binds it to its seat, writes and checks the seat's surface, and runs the steps the seat's classes give, with `plan`, `wait`, `show` and `held` to answer from its record, and `prompt` and `field` to take the session's first prompt and read back what it carried |
+| `homma surface <op>` | the host's settings and variables a seat is given, one row a key, and the guarded keys no row may write, which `guarded` prints whole |
+| `homma identity <op>` | generates an identity's agent definition and starts a session as it |
+| `homma docs status` | which documentation surfaces each repo has |
+| `homma rules <op>` | which rules govern a subject, and generating the always-loaded cards |
+| `homma skills <op>` | lists the skills and generates the tree |
+| `homma tools` | lists and runs the content repository's own tools |
+| `homma what` | which tool does a thing, asked in your own words |
+| `homma release <op>` | the release gate and the release that merges the trunk onto main, plus the publish credentials, the version timeline and the estate of every package |
+| `homma milestone <op>` | where the current milestone began and what the range since holds |
+| `homma engine <op>` | the engine a manifest pins, where `pin <release>` moves an exact `homma_tag` or `homma_version` pin to a release and copies that release's rows from its tag into the manifest, committing nothing |
+| `homma hook <op>` | the git hooks, running what `homma.toml` names for each event |
+| `homma workspace [op]` | the launcher's own: bare it lists the repos of the workspace the directory is in with what removing it would lose, and makes a workspace of an empty directory outside one, `spawn <slug> [owner/name ...] [--branch <name>]` makes one under your workspaces root, `reap [<slug>] [--force]` removes one and `list` says what's there |
+| `homma config <op>` | your own settings file, with `path`, `schema`, `get`, `set` and `edit` |
 
 ## Installation
 
-What goes on `PATH` is a small launcher. It finds the workspace, reads the
-engine version the workspace pins, builds that once into a shared cache, and
-hands over. So the workspace decides which homma runs in it, and a checkout
-installed months ago does not.
+What goes on `PATH` is a small launcher. It finds the workspace, reads the engine version the workspace pins, builds that once into a shared cache and hands over, so the workspace decides which homma runs in it.
 
 ```bash
 cargo install homma
 ```
 
-```bash
-cargo install --path launcher
-```
-
-The second one works from a checkout and is what to use while changing the
-launcher itself. Do note that it installs from a path rather than a remote, so
-there is nothing for the update check to compare against and it stays exactly as
-current as the checkout it came from. `HOMMA_NO_SELF_UPDATE` turns the check off
-where it isn't wanted, on a build machine say.
-
-The engine is a separate package and isn't installed by hand. The launcher
-builds the pinned one on first use, and `--engine <path>` points it at a
-checkout while you're working on the engine instead.
-
-The pin is one key at the top of the manifest, and which key decides where the
-engine is fetched from:
+The engine is a separate package and isn't installed by hand. The pin is one key at the top of the manifest, and which key you use decides where the engine is fetched from:
 
 ```toml
 homma_version = "0.0.1"   # a release
 homma_tag     = "0.0.1"   # a tag in the repository
 homma_rev     = "f2b0c4e" # one commit, which is what a workspace wants
-homma_branch  = "dev"     # a moving target, so the engine moves under you
+homma_branch  = "dev"     # a moving target, so the engine moves with it
 ```
 
-`homma_git` names a different repository to take the engine from, for a fork.
-With no key at all the launcher says so rather than guessing, because a
-workspace that has not decided which engine it runs has not decided.
-
-## Responsible tooling
-
-`homma agent regen` walks the workspace and drives each member repo's own template
-regeneration, which in practice means assistant configuration files end up
-written into the workspace. It's a convenience for a workflow that already has
-those files, not a reason to adopt the tool, and everything else here works with
-it untouched.
-
-We do not recommend using coding agents with this codebase.
-
-If you still choose to use one:
-
-- Be aware of the environmental and social impact of large-scale model
-  inference. Minimise agent use where it is not needed. Be responsible.
-- Only use an agent if you yourself understand the architecture. Do not use an
-  agent because you do not understand; you will waste time and energy, both
-  yours and the planet's.
-
-The recommendation stands: do this work yourself unless you know what you are
-doing and why.
-
-## Support
-
-Whether you use this project, have learned something from it, or just like it, please consider supporting it by buying me a coffee, so I can dedicate more time on open-source projects like this :)
-
-<a href="https://buymeacoffee.com/orgrinrt" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: auto !important;width: auto !important;" ></a>
+`homma_git` names a different repository to take it from, for a fork. With no key at all the launcher says so rather than guessing.
 
 ## License
 

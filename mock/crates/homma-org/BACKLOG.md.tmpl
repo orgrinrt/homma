@@ -1,0 +1,11 @@
+# BACKLOG: homma-org
+
+What the crate leaves for later.
+
+## The commands of a shell call
+
+- A shell call's text read into its commands, by a reader made for reading shell and never by a parser written by hand; which reader, and in which crate it lives, is not settled here.
+- What the reader hands, for a text that reads whole: every simple command at any depth, each command of a list or a pipeline whatever separates them, and each command nested in a subshell, a group, a command substitution wherever it stands, in a word, in quotes, in an assignment's value or in the body of a here-document whose delimiter is not quoted, and in a loop's or a branch's condition and body; each command with its leading assignments apart from its words, its words as written, and its place: which of those it stands in, at every depth, so a command in a condition or in a here-document's body is told from one in a body. For a text that does not read whole, a trailing and-list or or-list operator with nothing after it and an unterminated quote among them, a refusal.
+- A walk of this crate's over those commands, beside the one matcher, handing the matcher each command with its place; the matcher then takes the command's words and no text, its leading assignments taken off, since the host matches a deny line past any, and each wrapper the configuration lists taken off its front, a wrapper being a word and the number of words it takes after it.
+- A wrapper whose words vary with its options, as nice with a niceness, timeout with a signal or stdbuf with a mode: the documentation names the wrappers and not the words each takes, so the matcher takes off only the words an entry names, and a command behind such a wrapper given an option is matched with the wrapper still on.
+- Tests of the walk and the matcher, each alone: the commands and places of each case the reader hands, a list, a pipeline, a subshell, a substitution in a word, in quotes, in an assignment's value and in an unquoted here-document's body, a loop's and a branch's condition and body; the leading words matched behind each wrapper and behind a leading assignment; a wrapper given an option left on; a refused text refused by the walk.

@@ -1,0 +1,50 @@
+642e8b5 fix: keep the nudge record as state and screen escaped payloads
+f0d22bb docs: keep the nudges' record as state and screen escapes too
+4ced572 Merge remote-tracking branch 'origin/dev' into work/homma-nudge-upkeep
+4f7e14d docs: keep the review's finding on outside names free of them
+5f08372 docs: cite only what the repository holds and name no one
+9f33964 fix: read a member only at the release tags whose tree holds it
+9529224 fix: read a member only at the release tags whose tree holds it
+8902cc7 docs: record the second review of the member check
+bb0d1a2 chore: close design round 202611291751
+62333d9 chore: lock src changelist 202611291752
+bcfcd36 fix: hold a package at a tag by its name, read from the tag's tree
+23cde7a chore: lock doc changelist 202611291751
+bbf6917 docs: hold a package at a tag by its name, not its path
+28f3665 docs: record the first review of the member check
+6248165 chore: close design round 202611291722
+fcc21f4 chore: lock src changelist 202611291724
+c8da9d3 fix: read a member only at the tags whose tree holds it
+ff93631 chore: lock doc changelist 202611291722
+2c384b7 docs: read a member only at the tags whose tree holds it
+6292d82 chore: record homma-engine's test history after the nudge round
+6719b3b chore: regenerate generated files after merge
+6770aa3 Merge remote-tracking branch 'origin/work/homma-research-standalone' into work/homma-nudge-upkeep
+a51dd9c chore: close design round 202611291652
+f5fd4d9 chore: drop the stray empty src changelist of the nudge round
+ca4c01d fix: run the nudges outside git and screen the wrapper's calls
+019f4c9 docs: keep the nudges' record outside git and screen the wrapper
+83ac896 docs: make five research notes stand alone in homma
+41db4b8 chore: record the test history of dev after its merges
+9f5c112 feat: release one member of a workspace on its own version line
+6ce9291 feat: release one member of a workspace on its own version line
+ec5c535 chore: record the test history of the merged tree
+22014d6 chore: regenerate generated files after merge
+711150c Merge remote-tracking branch 'origin/dev' into work/homma-release-clean
+1dd2dee docs: report the second round on own lines
+176184c chore: close round 202611281948
+039cd68 chore: lock src changelist 202611281950
+9ead885 fix: read each line's commits and paths in one walk of the log
+133766c chore: lock doc changelist 202611281948
+3fcb966 docs: say each line is read in one walk of the log
+df96208 chore: unlock the round to say one walk a line
+353da0e chore: lock doc changelist 202611281948
+6aa1b65 docs: read the range once whatever the number of lines
+c050415 docs: open a second round on own lines
+5bbb1cd docs: report the fixes to own lines in the check, lockfile and merges
+912094d chore: close design round 202611281719
+5d76286 docs: regenerate docs
+a2aad9a chore: lock src changelist 202611281720
+0e7d5aa fix: check own-line tags, read commits by their first parent
+62cbbb1 chore: open src changelist
+8c0ba54 chore: lock doc changelist 202611281719

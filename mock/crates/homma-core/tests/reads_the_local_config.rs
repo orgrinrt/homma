@@ -6,34 +6,22 @@
 //! That `Git::identity` reads the clone's own configuration, never git's merged
 //! view.
 //!
-//! **Do not add a second test to this file.** The one below sets a process-wide
-//! environment variable, and its safety rests entirely on being the only thing
-//! in this process. A second test here reintroduces the race this file exists to
-//! escape, silently and without a compiler complaint. A second binary beside it
-//! is free.
-//!
-//! **Its own binary, and that is the point rather than an organisational
-//! preference.** The test needs a global configuration to exist, so that
-//! reporting one would be observably wrong, and the only way to guarantee that
-//! on any machine is to write one and point `GIT_CONFIG_GLOBAL` at it.
-//!
-//! Setting an environment variable is process-wide. Inside the unit-test binary
-//! that is a genuine race: `homma_core::testing::global_config_paths` reads the
-//! same variable, `the_identity_is_written_to_the_local_config_file_and_nowhere_else`
-//! calls it, and libtest runs the binary's tests concurrently. A round of this
-//! branch set the variable there anyway, with a SAFETY note claiming a
-//! single-threaded test, in a file whose own comment 140 lines below had already
-//! refused to do it for exactly this reason.
-//!
-//! An integration test is its own process. The variable races with nothing, no
-//! other test can observe it, and a panic cannot leave it set for anybody. The
-//! race is not avoided here, it is unexpressible.
+//! The test needs a global configuration to exist, so that reporting one would
+//! be observably wrong, and the only way to guarantee that on any machine is to
+//! write one and point `GIT_CONFIG_GLOBAL` at it. Setting a variable is
+//! process-wide: `homma_core::testing::global_config_paths` reads the same one,
+//! and a test beside it would race with it. So the test sets it in a process of
+//! its own, through the `OwnProcess` that `homma_fixture::own_process` gives it
+//! there, as every test that writes its process's state does.
 
 use homma_api::{AbsPath, CommitIdentity, Git};
 use homma_core::repo::GixGit;
 
 #[test]
 fn the_clones_own_configuration_is_what_is_read() {
+    let Some(own) = homma_fixture::own_process() else {
+        return;
+    };
     let d = tempfile::tempdir().unwrap();
 
     // A global identity that would be reported if the merged view were read.
@@ -46,12 +34,8 @@ fn the_clones_own_configuration_is_what_is_read() {
         "[user]\n\tname = Global Person\n\temail = global@example.invalid\n",
     )
     .unwrap();
-    // SAFETY: this binary runs this test and nothing else, so no other thread
-    // exists to observe the change. That is a property of the file's placement
-    // rather than of this call, which is why the test lives here.
-    unsafe {
-        std::env::set_var("GIT_CONFIG_GLOBAL", &global);
-    }
+    // SAFETY: this test's own process, and the test has started no thread.
+    unsafe { own.set_var("GIT_CONFIG_GLOBAL", &global) };
 
     let repo = d.path().join("repo");
     std::fs::create_dir_all(&repo).unwrap();

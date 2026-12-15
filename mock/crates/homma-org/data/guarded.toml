@@ -1,0 +1,91 @@
+# homma's guarded list: every key of the host that grants or loads something, taken from the
+# vendor's published list of settings and of environment variables at the host version below.
+#
+# A surface row whose key lies under an entry of `settings`, its first levels equal to the
+# entry's, compared exactly, is refused; a variable is refused by its exact name in `variables`.
+# `[surface] guarded` adds entries and never takes one away.
+
+host_version = "2.1.337"
+
+settings = [
+    # The permissions and the sandbox.
+    ["permissions"],
+    ["allowManagedPermissionRulesOnly"],
+    ["skipAutoPermissionPrompt"],
+    ["skipDangerousModePermissionPrompt"],
+    ["sandbox"],
+    # The hooks and the switches over them.
+    ["hooks"],
+    ["disableAllHooks"],
+    ["allowManagedHooksOnly"],
+    ["allowedHttpHookUrls"],
+    ["httpHookAllowedEnvVars"],
+    # The automatic mode.
+    ["autoMode"],
+    ["disableAutoMode"],
+    ["useAutoModeDuringPlan"],
+    # The keys that allow, deny or load MCP servers.
+    ["allowAllClaudeAiMcps"],
+    ["allowClaudeInChromeWithManagedMcp"],
+    ["allowedMcpServers"],
+    ["allowManagedMcpServersOnly"],
+    ["deniedMcpServers"],
+    ["disabledMcpjsonServers"],
+    ["enableAllProjectMcpServers"],
+    ["enabledMcpjsonServers"],
+    ["managedMcpServers"],
+    # The plugins and their marketplaces.
+    ["enabledPlugins"],
+    ["extraKnownMarketplaces"],
+    ["strictKnownMarketplaces"],
+    ["blockedMarketplaces"],
+    ["pluginSuggestionMarketplaces"],
+    ["allowedChannelPlugins"],
+    ["pluginConfigs"],
+    ["prependPlugins"],
+    ["appendPlugins"],
+    ["strictPluginOnlyCustomization"],
+    ["syncClaudeAiPlugins"],
+    # The status line.
+    ["statusLine"],
+    # The helper programs the host runs for a key or a credential.
+    ["apiKeyHelper"],
+    ["awsAuthRefresh"],
+    ["awsCredentialExport"],
+    ["gcpAuthRefresh"],
+    ["otelHeadersHelper"],
+]
+
+# The variables carrying an endpoint, a key, a token, a proxy or a certificate authority.
+variables = [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_AWS_API_KEY",
+    "ANTHROPIC_AWS_BASE_URL",
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_BEDROCK_BASE_URL",
+    "ANTHROPIC_BEDROCK_MANTLE_BASE_URL",
+    "ANTHROPIC_CUSTOM_HEADERS",
+    "ANTHROPIC_FOUNDRY_API_KEY",
+    "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
+    "ANTHROPIC_FOUNDRY_BASE_URL",
+    "ANTHROPIC_GOOGLE_CLOUD_BASE_URL",
+    "ANTHROPIC_VERTEX_BASE_URL",
+    "AWS_BEARER_TOKEN_BEDROCK",
+    "AWS_SECRET_ACCESS_KEY",
+    "BETA_TRACING_ENDPOINT",
+    "CLAUDE_CODE_CERT_STORE",
+    "CLAUDE_CODE_CLIENT_CERT",
+    "CLAUDE_CODE_CLIENT_KEY",
+    "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "MCP_CLIENT_SECRET",
+    "NODE_EXTRA_CA_CERTS",
+    "NO_PROXY",
+    "OTEL_EXPORTER_OTLP_ENDPOINT",
+    "OTEL_EXPORTER_OTLP_HEADERS",
+]

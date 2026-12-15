@@ -1,0 +1,31 @@
+error[E0308]: mismatched types
+  --> tests/compile_fail/routes/a_writable_key_of_one_route_handed_where_another_s_is_taken.rs:15:18
+   |
+15 |         a_list_s(key.clone());
+   |         -------- ^^^^^^^^^^^ expected `Writable<List>`, found `Writable<Row>`
+   |         |
+   |         arguments to this function are incorrect
+   |
+   = note: expected struct `Writable<List>`
+              found struct `Writable<Row>`
+note: function defined here
+  --> tests/compile_fail/routes/a_writable_key_of_one_route_handed_where_another_s_is_taken.rs:9:4
+   |
+ 9 | fn a_list_s(_key: Writable<List>) {}
+   |    ^^^^^^^^ --------------------
+
+error[E0308]: mismatched types
+  --> tests/compile_fail/routes/a_writable_key_of_one_route_handed_where_another_s_is_taken.rs:16:23
+   |
+16 |         a_user_hook_s(key);
+   |         ------------- ^^^ expected `Writable<UserHook>`, found `Writable<Row>`
+   |         |
+   |         arguments to this function are incorrect
+   |
+   = note: expected struct `Writable<UserHook>`
+              found struct `Writable<Row>`
+note: function defined here
+  --> tests/compile_fail/routes/a_writable_key_of_one_route_handed_where_another_s_is_taken.rs:11:4
+   |
+11 | fn a_user_hook_s(_key: Writable<UserHook>) {}
+   |    ^^^^^^^^^^^^^ ------------------------

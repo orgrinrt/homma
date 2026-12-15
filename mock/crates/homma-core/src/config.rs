@@ -34,8 +34,8 @@ pub struct Config {
     /// [`Config::from_path`] does at the load.
     ///
     /// `skip_deserializing` rather than `default`, so a manifest still
-    /// carrying a `[repos]` table meets `deny_unknown_fields` and fails
-    /// instead of being quietly half-read. Not `skip`, which would take the
+    /// carrying a `[repos]` table has it named in [`Config::unread`] rather
+    /// than quietly half-read. Not `skip`, which would take the
     /// serialising half with it, and that half is what the template context
     /// reads: a document looping over the workspace's repositories would find
     /// none and render an empty list rather than an error.
@@ -58,6 +58,36 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub org: Option<toml::Value>,
 
+    /// The registry's offices. Same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offices: Option<toml::Value>,
+
+    /// The lease's table. Same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lease: Option<toml::Value>,
+
+    /// Where `homma search` finds the indexes. Read as `homma_api::SearchConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<toml::Value>,
+
+    /// The summarising pass. Read as `homma_api::SummaryConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<toml::Value>,
+
+    /// What `homma ask` keeps. Read as `homma_api::AskConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<toml::Value>,
+
+    /// A workspace's own words for `homma what`. Read as `homma_api::WhatConfig`
+    /// by that verb alone; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub what: Option<toml::Value>,
+
+    /// What a release may do for the workspace, whether it attaches the files it
+    /// builds. Read as `homma_api::ReleaseConfig` by the release alone; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release: Option<toml::Value>,
+
     /// Places homma may not write, beyond the ones it derives.
     ///
     /// Read here as well as by `homma_api::Workspace`, which parses the same
@@ -71,15 +101,113 @@ pub struct Config {
     #[serde(default)]
     pub auth: AuthConfig,
 
-    /// The engine pin, which belongs to the launcher and not to this program.
+    /// `[session]`: how a session is told apart, and the role a start binds.
+    #[serde(default)]
+    pub session: homma_api::SessionConfig,
+
+    /// `[start]`: the words of the host's events and the programs and limits a
+    /// session's start runs with.
+    #[serde(default)]
+    pub start: homma_api::StartConfig,
+
+    /// `[surface]`: the entries a workspace adds to the guarded list, the
+    /// guarded lists by name, and the words of the blessing.
+    #[serde(default)]
+    pub surface: homma_api::SurfaceConfig,
+
+    /// `[markers]`: the files that mark a repository root and what each
+    /// signals, `cargo`, `deno` or `content`. The gate reads a repo's kind off
+    /// these. `Cargo.toml` and `deno.json` are present whether or not the table
+    /// is written; see `homma_api::Markers`.
+    #[serde(default)]
+    pub markers: homma_api::Markers,
+
+    /// `[hooks]`: one array of entries per git event, what each entrypoint
+    /// homma installs runs. The release gate on `pre-push` is present whether
+    /// or not the table is written; see `homma_api::Hooks`.
+    #[serde(default)]
+    pub hooks: homma_api::Hooks,
+
+    /// `layers`: the overlay files beside the manifest that `[hooks]`,
+    /// `[agent.hooks]` and `[agent.nudges]` are also read from, appended after this file's own in
+    /// list order. A declared list and not a glob of `homma.*.toml`; see
+    /// [`crate::layers`]. [`Config::from_path`] applies them, so a caller
+    /// reading `hooks` or `agent` from a loaded config has the merged tables.
+    #[serde(default)]
+    pub layers: homma_api::Layers,
+
+    /// The overlays `layers` names that could not be read, one line each, set
+    /// by [`Config::from_path`]. The load goes on past them, so a broken
+    /// `homma.local.toml` does not lock out `homma local`; a hook run and a
+    /// hook install refuse while any is here.
+    #[serde(skip)]
+    pub layer_errors: Vec<String>,
+
+    /// The entries of the top level and of `[agent]` this engine reads no key
+    /// under, by dotted name and sorted, taken out by [`Config::parse`] so the
+    /// rest is read. See [`unread`].
+    #[serde(skip)]
+    pub unread: Vec<String>,
+
+    /// The directory the layers were read from: beside the manifest, set by
+    /// [`Config::from_path`] and empty for a config built from a string. What
+    /// `homma hook doctor` surveys for overlays nobody named.
+    #[serde(skip)]
+    pub layers_dir: PathBuf,
+
+    /// The repositories the work is for, read by [`crate::scope::Scope`] from
+    /// the local file beside the manifest and applied by
+    /// [`Config::detect_members`], so `repos` holds none outside it. Everything
+    /// for a config built from a string.
+    #[serde(skip)]
+    pub scope: crate::scope::Scope,
+
+    /// `[agent]`: the hooks a workspace declares for the agent host, one array
+    /// per host event under `[agent.hooks]`. `homma agent regen` writes a
+    /// wrapper for each row; see `homma_api::AgentHooks`. The
+    /// nudges under `[agent.nudges]`, run by `homma agent nudge`; see
+    /// `homma_api::Nudges`.
+    #[serde(default)]
+    pub agent: homma_api::AgentTable,
+
+    /// `[registries.<key>]`: the package registries a release publishes to,
+    /// keyed `crates-io`, `jsr` and `npm`, each with the same two credential
+    /// fields a forge has. The three exist whether or not the manifest names
+    /// them, so the inherited `[auth]` command reaches them the way it reaches
+    /// a forge, with `{forge}` standing for the registry key.
+    #[serde(default)]
+    pub registries: BTreeMap<String, RegistryConfig>,
+
+    /// `[status]`: the workspace tools whose output `homma status` carries.
+    ///
+    /// See [`crate::inject`], which holds the shape and the runner both. Here
+    /// so `deny_unknown_fields` accepts the table, and so a caller reaching for
+    /// it has it on the config it already loaded.
+    #[serde(default)]
+    pub status: crate::inject::StatusConfig,
+
+    /// The manifest file this config was loaded from, made absolute, set by
+    /// [`Config::from_path`] and empty for a config built from a string. What
+    /// is said of an unread entry reads the engine pin out of it, with its
+    /// layers, as the launcher does.
+    #[serde(skip)]
+    pub manifest: PathBuf,
+
+    /// The engine pin and the table of built files, which belong to the
+    /// launcher and not to this program.
     ///
     /// The launcher reads this same file to decide which engine to build and
-    /// run, and it looks for exactly these five keys. They are declared here so
-    /// `deny_unknown_fields` does not reject the file the launcher just used to
-    /// find this binary, which is the same reason `paths` and `org` are above.
+    /// run, and it looks for exactly these five pin keys and for the table of
+    /// built files beside them. They are declared here so `deny_unknown_fields`
+    /// does not reject the file the launcher just used to find this binary,
+    /// which is the same reason `paths` and `org` are above.
     ///
-    /// Nothing here reads them. They are the launcher's answer to a question
-    /// that was already settled by the time a command body runs.
+    /// Nothing here reads them, and the table is held as the value it was
+    /// written as. They are the launcher's answer to a question that was
+    /// already settled by the time a command body runs; what is said of the
+    /// pin is read through the launcher library's own reader of the manifest,
+    /// and the table is only refused where [`Config::from_path`] loads it and
+    /// the launcher library's readers refuse a row of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homma_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -90,6 +218,8 @@ pub struct Config {
     pub homma_tag:     Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homma_git:     Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homma_built:   Option<toml::Value>,
 }
 
 impl Config {
@@ -99,7 +229,7 @@ impl Config {
     /// [`core::str::FromStr::from_str`]; a matching `FromStr` impl is also
     /// provided, so `"...".parse::<Config>()` works too.
     pub fn parse(s: &str) -> Result<Self, ConfigError> {
-        toml::from_str(s).map_err(ConfigError::Parse)
+        unread::parse(s)
     }
 
     /// Parse `homma.toml` from a filesystem path.
@@ -110,6 +240,28 @@ impl Config {
     /// right whatever directory homma was invoked from and wherever the
     /// workspace was spawned.
     pub fn from_path(path: &Path) -> Result<Self, ConfigError> {
+        // a local file that cannot be read widens the scope to everything; `status` reports
+        // the file itself, so the error is not kept here
+        Self::load_in_scope(path, |beside| crate::scope::Scope::load(beside).0)
+    }
+
+    /// [`Config::from_path`] with every clone under the workspace root a member, whatever
+    /// `repos` the local file names.
+    ///
+    /// For the verbs that act on one repository by name, the release ones: which repositories
+    /// a clone is for says nothing about which of them can be released from it. The scope the
+    /// config reports is everything, so the members and the scope agree and no name the load
+    /// holds is refused as outside a scope it did not apply.
+    pub fn from_path_whole(path: &Path) -> Result<Self, ConfigError> {
+        Self::load_in_scope(path, |_| crate::scope::Scope::everything())
+    }
+
+    /// The load both entries share, with the scope taken as a function of the manifest's
+    /// directory so that neither entry picks it with a flag.
+    fn load_in_scope(
+        path: &Path,
+        scope_of: impl FnOnce(&Path) -> crate::scope::Scope,
+    ) -> Result<Self, ConfigError> {
         let s = std::fs::read_to_string(path).map_err(|e| {
             ConfigError::Io {
                 path:   path.to_path_buf(),
@@ -137,11 +289,31 @@ impl Config {
         let here = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let absolute = if path.is_absolute() { path.to_path_buf() } else { here.join(path) };
         let beside = absolute.parent().unwrap_or(Path::new("."));
+        // The table of built files is read as the launcher reads it, every layer beside the
+        // manifest included, so a row the launcher refuses stops the load of whoever loads it.
+        // Nothing of a row is kept: the type holds the table as the value it was written as.
+        if let Some(line) = built::refusal(&absolute) {
+            return Err(ConfigError::Built(line));
+        }
         if cfg.workspace.path.is_relative() {
             cfg.workspace.path = normalise(&beside.join(&cfg.workspace.path));
         }
         cfg.settle_token_commands(beside);
         cfg.settle_deny(beside);
+        // beside the manifest, since the overlays are files next to it
+        let failed = crate::layers::apply(
+            beside,
+            &cfg.layers,
+            &mut cfg.hooks,
+            &mut cfg.agent,
+            &mut cfg.session,
+        );
+        cfg.layer_errors = failed
+            .iter()
+            .map(crate::layers::LayerError::report)
+            .collect();
+        cfg.layers_dir = beside.to_path_buf();
+        cfg.manifest = absolute.clone();
         // The workspace root rather than the manifest's own directory. The two
         // are the same thing whenever `workspace.path` is left at `.`, which is
         // the ordinary case, and they are not when it is set. Detecting beside
@@ -149,7 +321,15 @@ impl Config {
         // hand every consumer a member whose path points at a directory that
         // was never looked in.
         let root = cfg.workspace.path.clone();
-        cfg.detect_members(&root, &crate::repo::GixGit);
+        // The root rather than `beside`, which the two calls above take. A
+        // workspace's own tools are addressed from the root and the child runs
+        // there, so one anchor that is also the working directory beats two
+        // that disagree about which `tools/` was meant. The two are the same
+        // wherever `workspace.path` is left at `.`, which is the ordinary case.
+        crate::inject::settle(&mut cfg.status, &root);
+        let scope = scope_of(beside);
+        cfg.detect_members(&root, &crate::repo::GixGit, &scope);
+        cfg.scope = scope;
         Ok(cfg)
     }
 
@@ -170,19 +350,26 @@ impl Config {
     ///
     /// Replaces whatever is there, so calling it twice with different roots
     /// gives the second root's answer rather than the union.
-    pub fn detect_members<G: homma_api::Git>(&mut self, root: &Path, git: &G) {
+    pub fn detect_members<G: homma_api::Git>(
+        &mut self,
+        root: &Path,
+        git: &G,
+        scope: &crate::scope::Scope,
+    ) {
         self.repos = BTreeMap::new();
         let Ok(entries) = std::fs::read_dir(root) else {
             return;
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            if !path.join(".git").is_dir() {
-                continue;
-            }
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
+            // Asked on the name alone, before the directory is touched: a clone
+            // out of scope is skipped, never opened and then dropped.
+            if !scope.admits(name) || !path.join(".git").is_dir() {
+                continue;
+            }
             let origin = self.read_origin_of(git, &path);
             self.repos.insert(name.to_string(), RepoConfig {
                 forge:      origin.as_ref().and_then(|o| self.forge_at(&o.host)),
@@ -293,6 +480,29 @@ impl Config {
             }
             forge.token_cmd = Some(argv);
         }
+        for (key, host) in RegistryConfig::KNOWN {
+            self.registries.entry(key.to_string()).or_default();
+            let reg = self.registries.get_mut(*key).expect("just inserted");
+            let Some(argv) = reg.token_cmd.take().or_else(|| inherited.clone()) else {
+                continue;
+            };
+            let mut argv: Vec<String> = argv
+                .into_iter()
+                .map(|a| a.replace("{forge}", key).replace("{host}", host))
+                .collect();
+            if let Some(first) = argv.first_mut() {
+                let p = Path::new(first.as_str());
+                if p.is_relative() && p.components().count() > 1 {
+                    *first = normalise(&config_dir.join(p)).display().to_string();
+                }
+            }
+            reg.token_cmd = Some(argv);
+        }
+    }
+
+    /// Look up a registry by its key, `crates-io`, `jsr` or `npm`.
+    pub fn registry(&self, key: &str) -> Option<&RegistryConfig> {
+        self.registries.get(key)
     }
 
     /// Look up a repo by name.
@@ -318,7 +528,9 @@ impl std::str::FromStr for Config {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkspaceConfig {
-    pub name: String,
+    /// One plain path component, refused otherwise: a session's role file
+    /// lives in a directory of this name.
+    pub name: homma_api::WorkspaceName,
     #[serde(default = "default_workspace_path")]
     pub path: PathBuf,
 }
@@ -409,6 +621,29 @@ pub struct ForgeConfig {
     pub token_cmd: Option<Vec<String>>,
 }
 
+/// `[registries.<key>]` entry: where a package registry's publish token
+/// comes from, the same two fields as a forge and resolved the same way.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegistryConfig {
+    #[serde(default)]
+    pub token_env: Option<String>,
+    /// Inherited from [`AuthConfig::token_cmd`] when unset, with `{forge}`
+    /// replaced by the registry key and `{host}` by its host.
+    #[serde(default)]
+    pub token_cmd: Option<Vec<String>>,
+    /// The scope whose packages are this workspace's, for a registry that
+    /// scopes names (jsr's `@scope/name`); unset, every name counts.
+    #[serde(default)]
+    pub scope:     Option<String>,
+}
+
+impl RegistryConfig {
+    /// The registries a release knows, with the host each is reached at.
+    pub const KNOWN: &'static [(&'static str, &'static str)] =
+        &[("crates-io", "crates.io"), ("jsr", "jsr.io"), ("npm", "registry.npmjs.org")];
+}
+
 /// `[auth]`: where a forge credential comes from when the environment holds
 /// none.
 ///
@@ -434,7 +669,31 @@ pub struct AuthConfig {
     /// workspace root. A bare program name is left alone, so it is found on
     /// `PATH` the way it would be if typed.
     #[serde(default)]
-    pub token_cmd: Option<Vec<String>>,
+    pub token_cmd:      Option<Vec<String>>,
+    /// Where `homma release auth npmrc` writes the npmrc a publish hands
+    /// npm, relative to the workspace root where relative; unset, `homma/npmrc`
+    /// under the user's cache directory, never inside a repository.
+    #[serde(default)]
+    pub npmrc:          Option<PathBuf>,
+    /// The prefix of the keychain service a publish credential is kept
+    /// under, `<prefix>-<registry>`. Unset, [`AuthConfig::service_prefix`]
+    /// gives the prefix homma has always used.
+    #[serde(default)]
+    pub service_prefix: Option<String>,
+}
+
+/// FIXME(homma_live_defaults_still_name_its_workspace_maintainer_and): the
+/// prefix homma has always used, kept until every manifest that relies on it
+/// sets `[auth] service_prefix`; then it becomes neutral.
+const DEFAULT_SERVICE_PREFIX: &str = "hiisi-release";
+
+impl AuthConfig {
+    /// The keychain service prefix in force.
+    pub fn service_prefix(&self) -> &str {
+        self.service_prefix
+            .as_deref()
+            .unwrap_or(DEFAULT_SERVICE_PREFIX)
+    }
 }
 
 /// Hosting service type. Drives client selection in [crate::forge].
@@ -476,6 +735,9 @@ pub enum ConfigError {
         path:   PathBuf,
         source: std::io::Error,
     },
+    /// The table of built files, read as the launcher reads it, holds a row the launcher refuses:
+    /// the line names the file and the key.
+    Built(String),
 }
 
 impl std::fmt::Display for ConfigError {
@@ -496,6 +758,7 @@ impl std::fmt::Display for ConfigError {
             } => {
                 write!(f, "failed to read {}", path.display())
             },
+            Self::Built(line) => f.write_str(line),
         }
     }
 }
@@ -508,9 +771,24 @@ impl std::error::Error for ConfigError {
                 source,
                 ..
             } => Some(source),
+            Self::Built(_) => None,
         }
     }
 }
 
 #[cfg(test)]
+mod built_tests;
+#[cfg(test)]
+mod keys_tests;
+#[cfg(test)]
+mod pin_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod unread_tests;
+
+pub(crate) mod built;
+mod keys;
+pub(crate) mod pin;
+mod unread;
+pub use keys::{KeysUnread, keys};

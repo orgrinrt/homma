@@ -33,6 +33,15 @@ use std::path::Path;
 
 use crate::AbsPath;
 
+/// The mode a replacing write gives the new file before it is renamed into place.
+#[derive(Debug, Clone, Copy)]
+enum GivenMode {
+    /// The mode of the file it replaces, where there is one.
+    OfTheOldFile,
+    /// `0755`, which a file the harness runs carries.
+    Executable,
+}
+
 /// A workspace root, with its resolved form remembered.
 ///
 /// Resolved once, because every containment question compares against it and
@@ -171,20 +180,112 @@ impl Root {
         self.reprove(path)
     }
 
-    /// Write a file, then prove it is still inside.
+    /// Replace a file under the root, so a reader sees the old file or the new
+    /// and never half of either.
     ///
-    /// **These three doors exist because their absence was the eighth
-    /// relocation of this branch's defect.** The aggregation pass had no way to
-    /// write through this mechanism, so it wrote through `std::fs` with a bare
-    /// path built by `Path::join`, which resolves nothing; a symlink one
-    /// component below the directory somebody had checked carried every write
-    /// out of the workspace, deleting files in the operator's own `.claude` and
-    /// installing executables there.
-    ///
-    /// A guard near a write is not a guard on it. What has to be proven is the
-    /// path `std::fs` receives.
+    /// The path is resolved and proven again at the write, so a link planted
+    /// after the proof and leading out is refused; a link inside is written at
+    /// its target and stays a link. The new file is `<name>.homma-new` beside
+    /// the target, made after any leftover of that name is removed, flushed,
+    /// given the old file's mode and renamed over it, and the directory is
+    /// synced. A missing directory is made only where its own parent exists,
+    /// as a root makes its directories.
     pub fn write(&self, path: &ContainedPath, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
-        std::fs::write(path, contents)?;
+        self.replace(path, contents.as_ref(), GivenMode::OfTheOldFile)
+    }
+
+    /// Replace a file under the root with `contents` and mode `0755`, only where its bytes or its
+    /// mode differ from them, so a file that is as given is neither written nor renamed.
+    ///
+    /// The new file is given its mode before it is renamed into place, so a reader never sees the
+    /// new bytes at the old mode. Separate from [`Root::write`] for the reason
+    /// [`Root::set_executable`] is: the bit turns a file the harness reads into code it runs.
+    pub fn write_executable(
+        &self,
+        path: &ContainedPath,
+        contents: impl AsRef<[u8]>,
+    ) -> std::io::Result<()> {
+        let contents = contents.as_ref();
+        let held = std::fs::metadata(path.as_path());
+        #[cfg(unix)]
+        let mode_given = held.as_ref().is_ok_and(|m| {
+            use std::os::unix::fs::PermissionsExt;
+            m.permissions().mode() & 0o777 == 0o755
+        });
+        // Where the platform has no mode bits, the bytes alone say.
+        #[cfg(not(unix))]
+        let mode_given = true;
+        let as_given = held.is_ok_and(|m| m.is_file())
+            && mode_given
+            && std::fs::read(path.as_path()).is_ok_and(|bytes| bytes == contents);
+        if as_given {
+            return Ok(());
+        }
+        self.replace(path, contents, GivenMode::Executable)
+    }
+
+    /// The replacing write behind [`Root::write`] and [`Root::write_executable`]: the mode the new
+    /// file is given before the rename is `mode`.
+    fn replace(
+        &self,
+        path: &ContainedPath,
+        contents: &[u8],
+        mode: GivenMode,
+    ) -> std::io::Result<()> {
+        use std::io::Write as _;
+        let target = path.as_abs().resolved()?;
+        self.contain(&target)
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let dir = target
+            .parent()
+            .ok_or_else(|| std::io::Error::other(format!("{target} has no directory")))?;
+        if !dir.as_path().exists() {
+            let made_under = dir.parent().is_some_and(|p| p.as_path().is_dir());
+            if !made_under {
+                return Err(std::io::Error::other(format!(
+                    "{dir} does not exist, and neither does the directory it would be made in"
+                )));
+            }
+            std::fs::create_dir(dir.as_path())?;
+            self.contain(&dir)
+                .map_err(|e| std::io::Error::other(e.to_string()))?;
+        }
+        let mut name = target
+            .as_path()
+            .file_name()
+            .ok_or_else(|| std::io::Error::other(format!("{target} names no file")))?
+            .to_os_string();
+        name.push(".homma-new");
+        let new = dir.as_path().join(name);
+        if std::fs::symlink_metadata(&new).is_ok() {
+            std::fs::remove_file(&new)?;
+        }
+        let permissions = match mode {
+            #[cfg(unix)]
+            GivenMode::Executable => {
+                use std::os::unix::fs::PermissionsExt;
+                Some(std::fs::Permissions::from_mode(0o755))
+            },
+            _ => {
+                std::fs::metadata(target.as_path())
+                    .ok()
+                    .map(|m| m.permissions())
+            },
+        };
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&new)?;
+        let written = file
+            .write_all(contents)
+            .and_then(|()| file.sync_all())
+            .and_then(|()| permissions.map_or(Ok(()), |p| std::fs::set_permissions(&new, p)))
+            .and_then(|()| std::fs::rename(&new, target.as_path()));
+        if let Err(e) = written {
+            let _ = std::fs::remove_file(&new);
+            return Err(e);
+        }
+        std::fs::File::open(dir.as_path())?.sync_all()?;
         self.reprove(path)
     }
 
@@ -404,7 +505,7 @@ mod tests {
             crate::Denied::under_home(&AbsPath::new("/nonexistent-home").unwrap()),
         )
         .unwrap();
-        let inside = root.as_abs().join("hands").join("paja");
+        let inside = root.as_abs().join("hands").join("pike");
         assert!(root.contain(&inside).is_ok());
     }
 
@@ -441,7 +542,7 @@ mod tests {
             crate::Denied::under_home(&AbsPath::new("/nonexistent-home").unwrap()),
         )
         .unwrap();
-        let through_the_link = root.as_abs().join("shared").join("hands").join("paja");
+        let through_the_link = root.as_abs().join("shared").join("hands").join("pike");
 
         let err = root
             .contain(&through_the_link)

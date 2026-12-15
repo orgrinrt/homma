@@ -1,0 +1,5 @@
+[[seat_class]]
+id = "odd"
+description = "Dispatches a class with no facet."
+agent = "odd"
+dispatches = ["plain"]

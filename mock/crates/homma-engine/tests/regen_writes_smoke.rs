@@ -145,7 +145,7 @@ fn a_symlink_below_the_checked_directory_cannot_carry_a_write_out() {
 
     // A repository with a hook to aggregate, so the pass has work to do. It
     // sits under the workspace root because that is what makes it a member.
-    let repo = ws.join("notko");
+    let repo = ws.join("notch");
     make_a_repo(&repo);
     std::fs::create_dir_all(repo.join(".claude").join("hooks")).unwrap();
     std::fs::write(
@@ -249,12 +249,12 @@ workspace = "{}"
 
 #[test]
 fn a_participant_may_aggregate_into_their_own_workspace() {
-    // **The other half of op's answer, and the reason deny item one is not an
-    // absolute here.** Op's own workspace is one participant's: denied
+    // **The other half of the answer, and the reason deny item one is not an
+    // absolute here.** The maintainer's own workspace is one participant's: denied
     // to every other participant, and permitted to its owner, because nobody is
     // denied their own.
     //
-    // The workspace sits at `<home>/Dev/clause-dev` deliberately. That is the
+    // The workspace sits at `<home>/Dev/glade-root` deliberately. That is the
     // one path the home-derived deny list hard-codes, so it is the only fixture
     // that reaches the branch this test is about; a workspace anywhere else
     // passes without the permission existing at all, which is what the previous
@@ -263,7 +263,7 @@ fn a_participant_may_aggregate_into_their_own_workspace() {
     let home = dir.path().join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
 
-    let mine = home.join("Dev").join("clause-dev");
+    let mine = home.join("Dev").join("glade-root");
     std::fs::create_dir_all(&mine).unwrap();
 
     let cfg = dir.path().join("homma.toml");
@@ -309,24 +309,25 @@ workspace = "{}"
     );
     // and it wrote, rather than succeeding by finding nothing to do.
     assert!(
-        mine.join(".claude").join("settings.json").is_file(),
-        "the pass reported success and wrote no settings: {stderr}"
+        std::fs::read_dir(mine.join(".claude").join("hooks")).is_ok_and(|mut d| d.next().is_some()),
+        "the pass reported success and wrote no hook: {stderr}"
     );
 }
 
 /// A workspace with one Rust repo declared and one shared config to hand out.
 fn workspace_with_a_repo_and_a_config(dir: &std::path::Path) -> (std::path::PathBuf, String) {
     let ws = dir.join("workspace");
-    std::fs::create_dir_all(ws.join(".shared").join("configs")).unwrap();
+    let tagged = ws.join(".shared").join("configs").join("rust_required");
+    std::fs::create_dir_all(&tagged).unwrap();
     std::fs::write(
-        ws.join(".shared").join("configs").join("deny.toml"),
+        tagged.join("deny.toml"),
         "[bans]\nmultiple-versions = \"deny\"\n",
     )
     .unwrap();
 
-    let repo = ws.join("arvo");
+    let repo = ws.join("acre");
     make_a_repo(&repo);
-    std::fs::write(repo.join("Cargo.toml"), "[package]\nname = \"arvo\"\n").unwrap();
+    std::fs::write(repo.join("Cargo.toml"), "[package]\nname = \"acre\"\n").unwrap();
 
     let cfg = config_at(&ws);
     (ws, cfg)
@@ -343,7 +344,7 @@ fn regen_places_a_missing_shared_config_and_leaves_it_there() {
     let cfg = dir.path().join("homma.toml");
     std::fs::write(&cfg, cfg_body).unwrap();
 
-    let placed = ws.join("arvo").join("deny.toml");
+    let placed = ws.join("acre").join("deny.toml");
     assert!(!placed.exists(), "the fixture starts without the config");
 
     bin()
@@ -376,15 +377,15 @@ fn the_nightly_only_config_reaches_a_pinned_repo_and_is_withheld_from_a_stable_o
     std::fs::create_dir_all(home.join(".claude")).unwrap();
 
     let ws = dir.path().join("workspace");
-    std::fs::create_dir_all(ws.join(".shared").join("configs")).unwrap();
-    std::fs::write(
-        ws.join(".shared").join("configs").join("rustfmt.toml"),
-        "wrap_comments = true\n",
-    )
-    .unwrap();
+    let tagged = ws
+        .join(".shared")
+        .join("configs")
+        .join("rust_nightly_required");
+    std::fs::create_dir_all(&tagged).unwrap();
+    std::fs::write(tagged.join("rustfmt.toml"), "wrap_comments = true\n").unwrap();
 
     let body = config_at(&ws);
-    for (name, pinned) in [("arvo", true), ("renki", false)] {
+    for (name, pinned) in [("acre", true), ("renki", false)] {
         let repo = ws.join(name);
         make_a_repo(&repo);
         std::fs::write(
@@ -417,7 +418,7 @@ fn the_nightly_only_config_reaches_a_pinned_repo_and_is_withheld_from_a_stable_o
         .expect("the binary runs");
 
     assert!(
-        ws.join("arvo").join("rustfmt.toml").exists(),
+        ws.join("acre").join("rustfmt.toml").exists(),
         "the pinned repo did not get the config"
     );
     assert!(
@@ -481,7 +482,7 @@ fn a_repo_whose_config_differs_is_warned_about_and_the_run_still_succeeds() {
     let cfg = dir.path().join("homma.toml");
     std::fs::write(&cfg, cfg_body).unwrap();
 
-    let theirs = ws.join("arvo").join("deny.toml");
+    let theirs = ws.join("acre").join("deny.toml");
     std::fs::write(&theirs, "[bans]\nmultiple-versions = \"warn\"\n").unwrap();
 
     let out = bin()
@@ -512,9 +513,10 @@ fn a_repo_whose_config_differs_is_warned_about_and_the_run_still_succeeds() {
 
 #[test]
 fn skipping_every_stage_is_refused_but_skipping_two_is_not() {
-    // The guard counts stages, and there are three. It counted two until the
+    // The guard counts stages, and there are four. It counted two until the
     // configs stage arrived, at which point it refused a run that does real
-    // work: the test above skips both of the others and depends on this.
+    // work: the test above skips both of the others and depends on this. The
+    // surfaces stage is the fourth, so skipping the first three still runs it.
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path().join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
@@ -532,10 +534,17 @@ fn skipping_every_stage_is_refused_but_skipping_two_is_not() {
             .expect("the binary runs")
     };
 
-    let all_three = run(&["--skip-cargo-mock", "--skip-configs", "--skip-aggregate"]);
+    let all_four =
+        run(&["--skip-cargo-mock", "--skip-configs", "--skip-aggregate", "--skip-surfaces"]);
     assert!(
-        String::from_utf8_lossy(&all_three.stderr).contains("would do nothing"),
+        String::from_utf8_lossy(&all_four.stderr).contains("would do nothing"),
         "skipping every stage should be refused"
+    );
+
+    let three = run(&["--skip-cargo-mock", "--skip-configs", "--skip-aggregate"]);
+    assert!(
+        !String::from_utf8_lossy(&three.stderr).contains("would do nothing"),
+        "the surfaces stage is left, so this is not every stage"
     );
 
     let two = run(&["--skip-cargo-mock", "--skip-aggregate", "--continue-on-error"]);
@@ -582,7 +591,7 @@ fn a_write_leaving_the_workspace_is_refused_before_the_deny_list_is_consulted() 
 
     // A repository with a hook to aggregate, so the pass has work to do. It
     // sits under the workspace root because that is what makes it a member.
-    let repo = ws.join("notko");
+    let repo = ws.join("notch");
     make_a_repo(&repo);
     std::fs::create_dir_all(repo.join(".claude").join("hooks")).unwrap();
     std::fs::write(

@@ -1,0 +1,50 @@
+27d801d chore: lock src changelist 202612090118-zg8l
+46fc6f1 test: fail a seat or surface run the argument parser refuses
+f517bc3 test: record the runs of homma-org and homma-engine
+c908e98 test: hold every verb to print no denial's text but seat denied
+4464287 fix: refuse a start that keeps the binding only over an unread record
+4e6a4eb fix: read a denial's text only from the binding record's file
+5d8a410 docs: bring the source changelist to the tree as it stands
+af124a1 fix: read the code spans of a rule through a markdown reader
+015b26b refactor: make a tool row's command once at the row
+7c3fe29 test: record the mutations that fail the count below a named key
+b1cb053 fix: record only the denials of the seat's classes at a bind
+ba7d182 fix: bring the refusal text to the file as the formatter wrote it
+f0fa9a8 fix: give a denial's text only through the rows a record holds
+b03468e test: cover tool and denial rows in what changes lists
+096d469 chore: record the runs of the two crates
+a0d24c3 feat: refuse a start that keeps the binding at the surface
+103fdb9 feat: print a seat and the tool rows by the verb's own format flag
+96372ea fix: compare a bound seat by the kinds its own record holds
+323d894 fix: count the items a seat gives by the side they were on
+d38c794 chore: record the runs of the three crates
+3a4cfdd feat: count a difference under the levels a read of keys names
+0f71b86 test: hold the span of a command a rule names taken whole
+493b336 feat: add the verb seat denied for the lines with no parentheses
+59488cd feat: refuse a second command for one tool row
+7e41b20 refactor: take the keys of a shell text out of the start table
+c40366b refactor: match a command's text as written and whole
+dbe184a chore: lock doc changelist 202612090118-zg8l
+4959296 docs: write the findings of the two shell parser sketches
+de00aa3 chore: regenerate the documents
+21ece75 docs: split the shell backlog by crate and settle two matching cases
+98c3df7 docs: move the held shell sketch to a directory of its own
+fe55238 docs: write the findings of the widened shell sketch
+297cdcb docs: record what ships and what waits for a reader of shell text
+ea67ef6 docs: hold the shell sketch to the host's page and keep its output
+3350371 docs: ship the verb by the lines it reads and backlog the shell half
+080aecf docs: write the findings of the shell parser sketch
+56d2149 docs: list what the amendment changes in the built source
+baf94d8 docs: read shell text through a reader made for it and amend the design
+1fa35c5 docs: settle where a shell command is read and amend the doc changelist
+fb172b3 chore: unlock design round, deprecate src and unlock doc
+9b8fff5 docs: sketch what two shell parsers read of the cases a deny line meets
+fed8aa0 test: record the runs of the writer types and the tool row
+280e5c1 fix: give a tool row the one line the design names
+a306f26 feat: type the record refusal and the tool row reach
+f5851a8 feat: record lists and calls from a composed seat alone
+c7d0c9e feat: give the writer place types only homma-org builds
+a8a9e81 docs: record the built seat given in the changelist and the runs
+0dd9f9f test: move the earlier seat comparisons onto seat given against
+b88df07 feat: compare a seat with a settings file by seat given against
+1e0bc70 feat: print what a seat is given with `seat given`

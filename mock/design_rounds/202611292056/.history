@@ -1,0 +1,50 @@
+6daaa68 fix: pipe the nudge payload on and print the built revision
+c57a7fa docs: pipe the nudge payload on and print the built revision
+ac06f13 docs: name the dispatcher note after its subject
+7437e30 docs: keep the second pass of the nudge upkeep review
+a89eaad Merge remote-tracking branch 'origin/dev' into work/homma-nudge-upkeep
+00d4292 fix: read every shipped package in the release check
+17b398c fix: read every shipped package in the release check
+6e59953 docs: record the third review of the unseen package check
+d9241ee chore: close design round 202611291926
+642e8b5 fix: keep the nudge record as state and screen escaped payloads
+f0d22bb docs: keep the nudges' record as state and screen escapes too
+4ced572 Merge remote-tracking branch 'origin/dev' into work/homma-nudge-upkeep
+2364938 chore: close design round 202611291919
+42c7b76 chore: lock src changelist 202611291920
+66febd4 test: run the partial-clone checks over the check itself
+dcc1468 docs: record the second review of the unseen package check
+cf8eb1f chore: close design round 202611291856
+02fdb46 chore: lock src changelist 202611291857
+e232995 test: pin a partial clone and a jsr or npm package in the check
+d7167e6 chore: lock doc changelist 202611291856
+6f146fe docs: say a partial clone reads a tag as a full one
+1e87d81 docs: record the first review of the unseen package check
+02eef4b chore: close design round 202611291838
+186410c chore: lock src changelist 202611291839
+c087369 fix: read every shipped package in the registry rows
+1365708 chore: lock doc changelist 202611291838
+efb94d6 docs: read every shipped package in the registry rows
+4f7e14d docs: keep the review's finding on outside names free of them
+5f08372 docs: cite only what the repository holds and name no one
+9f33964 fix: read a member only at the release tags whose tree holds it
+9529224 fix: read a member only at the release tags whose tree holds it
+8902cc7 docs: record the second review of the member check
+bb0d1a2 chore: close design round 202611291751
+62333d9 chore: lock src changelist 202611291752
+bcfcd36 fix: hold a package at a tag by its name, read from the tag's tree
+23cde7a chore: lock doc changelist 202611291751
+bbf6917 docs: hold a package at a tag by its name, not its path
+28f3665 docs: record the first review of the member check
+6248165 chore: close design round 202611291722
+fcc21f4 chore: lock src changelist 202611291724
+c8da9d3 fix: read a member only at the tags whose tree holds it
+ff93631 chore: lock doc changelist 202611291722
+2c384b7 docs: read a member only at the tags whose tree holds it
+6292d82 chore: record homma-engine's test history after the nudge round
+6719b3b chore: regenerate generated files after merge
+6770aa3 Merge remote-tracking branch 'origin/work/homma-research-standalone' into work/homma-nudge-upkeep
+a51dd9c chore: close design round 202611291652
+f5fd4d9 chore: drop the stray empty src changelist of the nudge round
+ca4c01d fix: run the nudges outside git and screen the wrapper's calls
+019f4c9 docs: keep the nudges' record outside git and screen the wrapper

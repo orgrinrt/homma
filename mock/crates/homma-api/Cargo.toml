@@ -12,8 +12,16 @@ publish = false
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
+# the globs a hook entry names its paths by; already in the tree through cargo
+glob = "0.3"
+# a nudge row's `tools` and `matches`, checked when the row loads; already in the tree
+regex = "1"
+# a row's `matches` parsed in the syntax `regex` compiles it in, for the literals every match of it
+# holds, which the engine's nudge wrapper screens calls by; the crate `regex` itself parses with
+regex-syntax = "0.8"
 
 [dev-dependencies]
 tempfile = "3"
 trybuild = "1"
 serde_json = "1"
+homma-fixture = { path = "../homma-fixture" }

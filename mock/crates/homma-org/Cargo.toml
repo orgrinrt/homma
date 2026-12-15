@@ -6,14 +6,33 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-rust-version.workspace = true
+# Its tests build `homma-core`, which declares 1.89 for the pin's readers on unix, above the
+# workspace's floor.
+rust-version = "1.89"
 publish = false
 
 [dependencies]
 homma-api = { path = "../homma-api" }
+# The same engine every `mock/*.md.tmpl` already renders through, so a rule
+# author writes the templating they already know and the language's planned
+# extensions arrive once for both.
+mockspace-template = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
+# The registry homma's kinds `seat`, `seat_class` and `role` are declared to and read through,
+# taken as its siblings are, so the lock pins all of them at one commit.
+mockspace-registry = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
+serde = { version = "1", features = ["derive"] }
+# The guarded lists `[surface] lists` names, each a JSON object of guarded keys and their items.
+serde_json = "1"
+# The lease's times, read and written as RFC 3339 in its record.
+jiff = { version = "0.2", features = ["serde"] }
+toml = "0.8"
+# The digest of each agent file the generation wrote, kept in the generation record.
+blake3 = "1"
 
 [dev-dependencies]
 tempfile = "3"
+# The cases that must not compile: a composed seat made anywhere but by the check.
+trybuild = "1"
 # For the seam test only. U-3.1's exit test says "a commit made in a
 # **provisioned** workspace", and `provision` was exercised against a fake while
 # the real `Git` was exercised directly, so the join between them was tested by

@@ -1,0 +1,31 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/compile_fail/a_printed_sentence_built_by_hand.rs:9:17
+  |
+9 |     let _said = Said("a held value");
+  |                 ^^^^
+  |
+note: constructor is not visible here due to private fields
+ --> src/surface_keys/shown.rs
+  |
+  | pub struct Said(&'static str);
+  |                 ^^^^^^^^^^^^ private field
+help: you might have meant to use an associated function to build this type
+  |
+9 -     let _said = Said("a held value");
+9 +     let _said = Said::field(_);
+  |
+9 -     let _said = Said("a held value");
+9 +     let _said = Said::host_version();
+  |
+
+error[E0423]: cannot initialize a tuple struct which contains private fields
+  --> tests/compile_fail/a_printed_sentence_built_by_hand.rs:10:17
+   |
+10 |     let _mark = Mark("a held value");
+   |                 ^^^^
+   |
+note: constructor is not visible here due to private fields
+  --> src/surface_keys/shown.rs
+   |
+   | pub struct Mark(&'static str);
+   |                 ^^^^^^^^^^^^ private field

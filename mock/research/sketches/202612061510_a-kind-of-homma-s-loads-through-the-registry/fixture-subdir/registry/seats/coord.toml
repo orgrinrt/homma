@@ -1,0 +1,8 @@
+[[seat_class]]
+id = "coordinator"
+description = "Runs the helpers."
+
+[[seat]]
+id = "coord"
+description = "A seat whose rows lie in a subdirectory of registry/."
+classes = ["coordinator"]

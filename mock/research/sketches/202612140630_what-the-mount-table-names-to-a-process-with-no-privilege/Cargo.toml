@@ -1,0 +1,11 @@
+[package]
+name = "sketch-what-the-mount-table-names-to-a-process-with-no-privilege"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it.
+[workspace]
+
+[dependencies]
+libc = "0.2"

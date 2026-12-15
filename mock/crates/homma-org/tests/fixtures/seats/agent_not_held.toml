@@ -1,0 +1,5 @@
+[[seat]]
+id = "pair"
+description = "Answers with a class it does not hold."
+classes = ["lead", "reviewer"]
+agent = "builder"

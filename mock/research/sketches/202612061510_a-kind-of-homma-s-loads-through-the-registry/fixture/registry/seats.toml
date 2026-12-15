@@ -1,0 +1,8 @@
+[[seat_class]]
+id = "coordinator"
+description = "Runs the helpers."
+
+[[seat]]
+id = "coord"
+description = "The primary coordinator's seat."
+classes = ["coordinator"]

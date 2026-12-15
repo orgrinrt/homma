@@ -1,0 +1,4 @@
+[[role]]
+id = "empty"
+description = "Names an empty list of classes."
+classes = []

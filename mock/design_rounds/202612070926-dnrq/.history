@@ -1,0 +1,50 @@
+ea6488c chore: lock src changelist 202612070926-dnrq
+65426b3 doc: say the refusal test of the source changelist runs only off unix
+c9ebbf7 chore: record the test history of the full runs of the touched crates
+38c4862 doc: bring the source changelist in line with the kept keys and sweep
+8519832 test: hold what a write record of an earlier build meets
+957c809 test: show which configuration files the git library's open reads
+761d062 test: hold the regen's refusal of a wrapper over a file of somebody's
+5995cb8 refactor: hold the shared file's place in a module of its own
+4caa671 fix: read a host version part as a number only where it is digits
+a02a4d6 test: refuse a host version part carrying a sign as no number
+2130183 fix: record a kept produced key only where the record held it
+728a382 test: hold a person's key at a produced row no put wrote as theirs
+bf9d208 chore: record the test history of the full runs of the touched crates
+a35bdd2 doc: bring the source changelist in line with the source as it stands
+0b4a406 doc: say the git library's open reads no variable naming a config file
+2a5971a fix: compare the host's version number by number and refuse no version
+9657789 test: ask unlisted to read the host's version as numbers at its dots
+82a972a fix: hold each key in a write record by its levels and its form
+8dc90e4 test: ask that a stale variable whose row is gone is named by its name
+21a68a2 fix: refuse a lock off unix before a place's directory is made
+ef70457 test: ask that a lock off unix is refused before a place is made
+5233b00 fix: keep a produced key a write was handed no value for
+6bc8a53 test: ask that a write reads the user settings only under the lock
+8dbfccc test: hold that a write cut at its record leaves nothing unrecorded
+915c335 fix: build every writable key of every route through the guard
+fc9ec04 fix: send the last text lines of homma seat through the printer
+ddcea9d test: ask that the check names a seat of the king's identity alone
+615d042 test: ask that homma seat prints no name that is not a row's id
+03c7877 fix: read the binding record's key rows only from its file in homma-org
+a161633 test: ask that a key row form is read only from the binding record
+07392de feat: read the regen's registrations from the wrappers homma wrote
+8619a9f test: ask that a wrapper's registration is built from the wrappers read
+8ae8ca5 fix: refuse a binding record that holds no field of rows
+783d8e5 test: ask that a binding record holding no key rows is refused
+503e618 refactor: give the shared settings file a type the writer only sweeps
+f3560dc fix: name the home's last write in the run that writes the user settings
+610cb97 test: ask that the home names the seat of its last write
+6ce9d79 feat: work out a write record's update in homma-org from a place's set
+9713585 test: ask that a write record is made and widened only by its read
+5e897ea chore: record the test history of the whole workspace run
+0a1bcf8 doc: say in the source changelist what is built short and where
+eeaa830 feat: read a member's own registrations in homma-org
+6aff7d2 test: ask homma-org for the read of a member's own registrations
+0e40b69 feat: open a repository through gix reading no variable of git's
+9132368 test: set every local variable for the reads of git and its library
+93bc110 test: ask a put on another seat's home to leave the home named
+6542d24 test: ask put for each type a form takes and show for one row alone
+0050cb2 test: hold every setting under env and a list key under an added entry
+2f6bc93 chore: record the test history of changes written anew
+0517f0b feat: write changes anew over each side read under its own commit

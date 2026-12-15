@@ -12,7 +12,7 @@
 //! Not `#[cfg(test)]`: a unit test in this crate and an integration test in
 //! another both need it, and `cfg(test)` does not cross a crate boundary.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Every place git would read a configuration that is not a repository's own.
 pub fn global_config_paths() -> Vec<PathBuf> {
@@ -48,4 +48,120 @@ pub fn global_configs_now() -> Vec<(PathBuf, Vec<u8>)> {
         "no global git configuration exists, so this test would assert nothing"
     );
     found
+}
+
+/// Make `dir` a real repository, so anything reading it reads what git would.
+///
+/// Here rather than in each test crate because the hook-wiring probe is read
+/// through gix, and only a genuine repository exercises that path. A
+/// hand-written `.git` would be a fixture shaped to satisfy the reader rather
+/// than a repository, which is the setup-that-helps failure.
+pub fn init_repo(dir: &Path) {
+    std::fs::create_dir_all(dir).expect("a temp dir is creatable");
+    gix::init(dir).expect("an empty directory is a legitimate repository");
+}
+
+/// Write two clones, `inside` and `outside`, under a workspace in `dir` whose local file names only
+/// `inside`, which is what a config load that narrows to the scope and one that does not tell apart.
+///
+/// The clones are bare `.git` directories: the loaders read their names and the scope, not their
+/// history.
+pub fn two_clones_and_a_scope_of_one(dir: &Path) {
+    std::fs::write(dir.join("homma.toml"), "[workspace]\nname = \"w\"\n")
+        .expect("the manifest writes");
+    std::fs::write(
+        dir.join(crate::local::LOCAL_FILE),
+        "[instance]\nwork = \"w\"\nrepos = [\"inside\"]\n",
+    )
+    .expect("the local file writes");
+    for name in ["inside", "outside"] {
+        std::fs::create_dir_all(dir.join(name).join(".git")).expect("a clone directory is made");
+    }
+}
+
+/// Point a repository's `core.hooksPath` at `value`.
+///
+/// Appended as text because that is what git itself writes, which keeps this
+/// independent of whichever gix version owns the write path.
+pub fn set_hooks_path(dir: &Path, value: &str) {
+    let at = dir.join(".git").join("config");
+    let mut body = std::fs::read_to_string(&at).unwrap_or_default();
+    body.push_str(&format!("[core]\n\thooksPath = {value}\n"));
+    std::fs::write(at, body).expect("the repository's own config is writable");
+}
+
+/// The four variables git reads an identity from before it reads any config key.
+///
+/// One list, because the same four names were written out in three test files.
+pub const GIT_IDENTITY_ENV: [&str; 4] = [
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+];
+
+/// Take the machine's identity variables out of a `git` a test spawns.
+///
+/// For a test about something other than the identity: one that asks what a
+/// configuration holds, or builds a repository to look at. A git author or
+/// committer variable outranks every config key, so a machine exporting them
+/// would answer in place of the configuration under test. A test about the
+/// identity itself does not use this, it uses [`hostile_git_identity_env`].
+pub fn without_git_identity_env(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    for k in GIT_IDENTITY_ENV {
+        cmd.env_remove(k);
+    }
+    cmd
+}
+
+/// Put somebody else's identity in a `git`'s environment, at both tiers above the
+/// configuration files: the four identity variables, and a `GIT_CONFIG_COUNT`
+/// triple naming all six keys a provisioned clone's configuration holds.
+///
+/// What `hostile_config` does for the files, so a test of an identity fails on
+/// every machine and not only on the ones that export these. All six keys, so a
+/// defence covering part of them cannot pass unseen.
+pub fn hostile_git_identity_env(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    const KEYS: [(&str, &str); 6] = [
+        ("user.name", "Env Config User"),
+        ("user.email", "env-config-user@example.invalid"),
+        ("author.name", "Env Config Author"),
+        ("author.email", "env-config-author@example.invalid"),
+        ("committer.name", "Env Config Committer"),
+        ("committer.email", "env-config-committer@example.invalid"),
+    ];
+    cmd.env("GIT_AUTHOR_NAME", "Env Author")
+        .env("GIT_AUTHOR_EMAIL", "env-author@example.invalid")
+        .env("GIT_COMMITTER_NAME", "Env Committer")
+        .env("GIT_COMMITTER_EMAIL", "env-committer@example.invalid")
+        .env("GIT_CONFIG_COUNT", KEYS.len().to_string());
+    for (i, (key, value)) in KEYS.iter().enumerate() {
+        cmd.env(format!("GIT_CONFIG_KEY_{i}"), key)
+            .env(format!("GIT_CONFIG_VALUE_{i}"), value);
+    }
+    cmd
+}
+
+/// The variables git hands a hook of the repository at `other`, with their
+/// values: its git directory, work tree, index, common directory and object
+/// store, and a key given on git's command line. A read that names its
+/// repository by its directory answers the same with these set as without.
+///
+/// It writes nothing: the test sets them through the `OwnProcess` that
+/// `homma_fixture::own_process` gives it in a process of its own. A read of
+/// git is made first, so the list of variables homma clears is read before
+/// any of them is set.
+pub fn a_hook_s_variables(other: &Path) -> [(&'static str, PathBuf); 8] {
+    let _ = crate::release::git::common_dir(other);
+    let git = other.join(".git");
+    [
+        ("GIT_DIR", git.clone()),
+        ("GIT_WORK_TREE", other.to_path_buf()),
+        ("GIT_COMMON_DIR", git.clone()),
+        ("GIT_INDEX_FILE", git.join("index")),
+        ("GIT_OBJECT_DIRECTORY", git.join("objects")),
+        ("GIT_CONFIG_COUNT", PathBuf::from("1")),
+        ("GIT_CONFIG_KEY_0", PathBuf::from("core.hooksPath")),
+        ("GIT_CONFIG_VALUE_0", PathBuf::from("handed-hooks")),
+    ]
 }

@@ -39,7 +39,6 @@
 
 use std::io::Write;
 use std::path::Path;
-use std::process::Command;
 
 use anyhow::{Context, Result, anyhow, bail};
 use homma_core::forge::url as forge_url;
@@ -121,7 +120,7 @@ pub fn run(
 ) -> Result<Outcome> {
     let repo_cfg = cfg
         .repo(repo_name)
-        .ok_or_else(|| anyhow!("no repository named `{repo_name}` under the workspace root"))?;
+        .ok_or_else(|| crate::cmd::util::no_such_member(cfg, repo_name))?;
     // The flag wins, then the clone's own remote. Neither is an error rather
     // than a guess: a migration that starts from the wrong source reads the
     // wrong repository and mirrors it somewhere real.
@@ -264,24 +263,32 @@ fn push_mirror(
     kind: ForgeKind,
     token: Option<&str>,
 ) -> Result<()> {
-    let mut cmd = Command::new("git");
-    cmd.current_dir(mirror_dir);
-    if let Some(t) = token {
-        let header = match kind {
+    let header = token.map(|t| {
+        match kind {
             ForgeKind::Github => format!("AUTHORIZATION: bearer {t}"),
             ForgeKind::Forgejo => format!("Authorization: token {t}"),
-        };
-        cmd.env("GIT_CONFIG_COUNT", "1");
-        cmd.env("GIT_CONFIG_KEY_0", "http.extraheader");
-        cmd.env("GIT_CONFIG_VALUE_0", header);
-    }
-    cmd.arg("push").arg("--mirror").arg(dest_url);
-    let output = cmd.output().context("invoking git push")?;
-    if !output.status.success() {
-        let stderr = scrub_token(&String::from_utf8_lossy(&output.stderr), token);
+        }
+    });
+    let env: Vec<(&str, &str)> = match &header {
+        Some(h) => {
+            vec![
+                ("GIT_CONFIG_COUNT", "1"),
+                ("GIT_CONFIG_KEY_0", "http.extraheader"),
+                ("GIT_CONFIG_VALUE_0", h.as_str()),
+            ]
+        },
+        None => vec![],
+    };
+    let output =
+        homma_core::release::git::named(mirror_dir, &["push", "--mirror", dest_url], &env, None)
+            .context("invoking git push")?;
+    if !output.ok() {
+        let stderr = scrub_token(&output.stderr, token);
         bail!(
             "git push --mirror failed (exit {}): {}",
-            output.status,
+            output
+                .status
+                .map_or_else(|| "by a signal".to_string(), |c| c.to_string()),
             stderr.trim()
         );
     }
@@ -344,20 +351,22 @@ impl HumanRender for MigrateReport {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use homma_core::forge::OwnerKind;
 
     use super::*;
 
     fn sample_meta() -> RepoMetadata {
         RepoMetadata {
-            owner:           "orgrinrt".into(),
-            name:            "notko".into(),
+            owner:           "woodland".into(),
+            name:            "notch".into(),
             description:     Some("foundation primitives".into()),
             default_branch:  "dev".into(),
             visibility:      Visibility::Public,
             topics:          vec!["rust".into(), "no-std".into()],
             archived:        false,
-            clone_url_https: "https://github.com/orgrinrt/notko.git".into(),
+            clone_url_https: "https://github.com/woodland/notch.git".into(),
         }
     }
 
@@ -396,8 +405,8 @@ mod tests {
     #[test]
     fn build_create_spec_replicates_metadata() {
         let meta = sample_meta();
-        let spec = build_create_spec("notko", &meta, false);
-        assert_eq!(spec.name, "notko");
+        let spec = build_create_spec("notch", &meta, false);
+        assert_eq!(spec.name, "notch");
         assert_eq!(spec.description.as_deref(), Some("foundation primitives"));
         assert!(matches!(spec.visibility, Visibility::Public));
         assert_eq!(spec.default_branch.as_deref(), Some("dev"));
@@ -408,7 +417,7 @@ mod tests {
     #[test]
     fn build_create_spec_marks_org_when_requested() {
         let meta = sample_meta();
-        let spec = build_create_spec("notko", &meta, true);
+        let spec = build_create_spec("notch", &meta, true);
         assert!(matches!(spec.owner_kind, OwnerKind::Org));
     }
 
@@ -418,22 +427,22 @@ mod tests {
         let plan = build_plan(
             "github",
             "codeberg",
-            "orgrinrt",
-            "notko",
-            "hiisi-digital",
-            "notko",
+            "woodland",
+            "notch",
+            "meadow-forest",
+            "notch",
             &meta,
         );
         assert_eq!(plan.source_forge, "github");
         assert_eq!(plan.dest_forge, "codeberg");
-        assert_eq!(plan.source_owner, "orgrinrt");
-        assert_eq!(plan.dest_owner, "hiisi-digital");
+        assert_eq!(plan.source_owner, "woodland");
+        assert_eq!(plan.dest_owner, "meadow-forest");
         assert_eq!(plan.default_branch, "dev");
         assert_eq!(plan.visibility, "public");
         assert_eq!(plan.topic_count, 2);
         assert_eq!(
             plan.source_clone_url,
-            "https://github.com/orgrinrt/notko.git"
+            "https://github.com/woodland/notch.git"
         );
     }
 
@@ -536,3 +545,7 @@ mod tests {
         assert!(msg.contains("git push --mirror failed"), "msg: {msg}");
     }
 }
+
+#[cfg(test)]
+#[path = "migrate_git_tests.rs"]
+mod git_tests;

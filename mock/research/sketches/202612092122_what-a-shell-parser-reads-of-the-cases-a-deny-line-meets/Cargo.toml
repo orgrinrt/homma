@@ -1,0 +1,13 @@
+[package]
+name = "sketch-what-a-shell-parser-reads-of-the-cases-a-deny-line-meets"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it.
+[workspace]
+
+[dependencies]
+tree-sitter = "0.24"
+tree-sitter-bash = "=0.23.3"
+brush-parser = "0.5.0"

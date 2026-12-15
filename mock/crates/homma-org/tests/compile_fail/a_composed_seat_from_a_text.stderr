@@ -1,0 +1,7 @@
+error[E0277]: the trait bound `ComposedSeat: From<&str>` is not satisfied
+ --> tests/compile_fail/a_composed_seat_from_a_text.rs:8:41
+  |
+8 |     let _forged: ComposedSeat = "coord".into();
+  |                                         ^^^^ the trait `From<&str>` is not implemented for `ComposedSeat`
+  |
+  = note: required for `&str` to implement `Into<ComposedSeat>`

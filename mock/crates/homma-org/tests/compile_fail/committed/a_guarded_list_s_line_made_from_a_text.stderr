@@ -1,0 +1,56 @@
+error[E0308]: mismatched types
+  --> tests/compile_fail/committed/a_guarded_list_s_line_made_from_a_text.rs:10:9
+   |
+ 9 |     let _read = ListLine::read(
+   |                 -------------- arguments to this function are incorrect
+10 |         "{\"permissions\": {\"allow\": [\"Bash\"]}}",
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&ContainedPath`, found `&str`
+   |
+   = note: expected reference `&homma_api::contained::ContainedPath`
+              found reference `&'static str`
+note: associated function defined here
+  --> src/surface_keys/committed.rs
+   |
+   |     pub fn read(file: &ContainedPath, guarded: &Guarded) -> Result<Vec<Self>, String> {
+   |            ^^^^
+
+error[E0277]: the trait bound `ListLine: From<&str>` is not satisfied
+  --> tests/compile_fail/committed/a_guarded_list_s_line_made_from_a_text.rs:13:34
+   |
+13 |     let _from: ListLine = "Bash".into();
+   |                                  ^^^^ the trait `From<&str>` is not implemented for `ListLine`
+   |
+   = note: required for `&str` to implement `Into<ListLine>`
+
+error[E0277]: the trait bound `ListLine: Default` is not satisfied
+  --> tests/compile_fail/committed/a_guarded_list_s_line_made_from_a_text.rs:14:30
+   |
+14 |     let _default: ListLine = Default::default();
+   |                              ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `ListLine`
+
+error[E0277]: the trait bound `ListLine: serde::Deserialize<'de>` is not satisfied
+  --> tests/compile_fail/committed/a_guarded_list_s_line_made_from_a_text.rs:15:42
+   |
+15 |     let _parsed = serde_json::from_str::<ListLine>("\"Bash\"");
+   |                                          ^^^^^^^^ the trait `serde_core::de::Deserialize<'_>` is not implemented for `ListLine`
+   |
+   = note: for local types consider adding `#[derive(serde::Deserialize)]` to your `ListLine` type
+   = note: for types from other crates check whether the crate offers a `serde` feature flag
+   = help: the following other types implement trait `serde_core::de::Deserialize<'de>`:
+             &'a Path
+             &'a [u8]
+             &'a str
+             ()
+             (T,)
+             (T0, T1)
+             (T0, T1, T2)
+             (T0, T1, T2, T3)
+           and $N others
+note: required by a bound in `serde_json::from_str`
+  --> $CARGO/serde_json-$VERSION/src/de.rs
+   |
+   | pub fn from_str<'a, T>(s: &'a str) -> Result<T>
+   |        -------- required by a bound in this function
+   | where
+   |     T: de::Deserialize<'a>,
+   |        ^^^^^^^^^^^^^^^^^^^ required by this bound in `from_str`

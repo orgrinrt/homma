@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "flavour": "--test surface_changes_allowed",
+  "member": "homma-engine",
+  "green": {
+    "full": "e3977c4fde2f24f1319b7248a5b61f2cdb4fdbfdae071097c8987e6cfb3e63fb",
+    "own": {
+      "homma": "977c942176c9ffac8f733a3d5e84afb2027cb0140236000dba5f8d062ed35efa",
+      "homma-api": "fb248bac9d6afb0f2dd51b6ec51cc822c2fb28bafdcf312c0142500b4ea06125",
+      "homma-core": "c7775baba1074a188205d3ad2208e602fbd1582cd3f35f53594247296418c400",
+      "homma-engine": "dbd27024d57cf4203345303327a313cbdb1563d9f717bb726c7ac855ef373d2a",
+      "homma-fixture": "8503b362b54d5530121eb154d779075e6ef64085900f99e9ce2c799d86864577",
+      "homma-org": "51b7fb655d2f6366f989af93a9bae75f75f1691fadb814ba1c99b99cb4e40bd1",
+      "homma-store": "6c243142d2a191831449d98f32e8866748b90e677fd5b7d619ee9e3562a0c5e6"
+    }
+  },
+  "tests": {},
+  "bins": {
+    "homma-engine::surface_changes_allowed": "f5ea95b1d00baa0b83ed1841257d12cb30b2e6a3440e82d5b7465e3a05b227c2"
+  }
+}

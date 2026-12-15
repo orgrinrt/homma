@@ -1,39 +1,30 @@
 [package]
 name = "homma"
-version = "0.0.1"
+version = "0.0.2-rc.1"
 edition = "2024"
 # The published crate, and the whole of what an operator installs. The engine
 # (`homma-engine`) stays private: this launcher git-installs whatever engine the
 # workspace pins, so it needs no version relationship to it.
 publish = true
-description = "Launcher for the homma workspace harness: resolves the engine a workspace pins, builds it once per version into a shared cache, and runs it from any working directory."
-# The repository's own, since this crate is the whole of what an operator
-# installs. Cargo ships whatever `readme` names whether or not `include`
-# mentions it, which is the only way to reach a file above the package.
-readme = "../README.md"
-# `renki` is the floor and it declares 1.88. Stated here too, or an older
+description = "One command for a directory of repositories that belong together. Speaks git and the forge apis itself, no shelling out to a provider cli."
+# The readme beside this manifest. Cargo ships whatever `readme` names whether
+# or not `include` mentions it.
+readme = "README.md"
+# `renki` is the floor and it declares 1.89. Stated here too, or an older
 # toolchain fails somewhere inside a dependency instead of at this manifest.
-rust-version = "1.88"
+rust-version = "1.89"
 license = "MPL-2.0"
 repository = "https://github.com/orgrinrt/homma"
 homepage = "https://github.com/orgrinrt/homma"
 categories = ["development-tools", "command-line-utilities"]
 keywords = ["homma", "workspace", "multi-repo", "git"]
 
-# The package ships no test, and that is the honest answer rather than a gap.
+# The package ships no test. Every test here is about this repository: three
+# of them read `mock/crates/homma-engine/`, which is the engine's source and
+# sits above this package, and one reaches `homma-core` through a path
+# dev-dependency that cargo strips on publish. In a tarball none of that is
+# there, and `cargo publish` verifies the lib and the bins and no test at all.
 #
-# Every test here is a test about this repository. Three of them read
-# `mock/crates/homma-engine/`, which is the engine's source and sits above this
-# package, and one reaches `homma-core` through a path dev-dependency cargo
-# strips on publish. In a tarball none of that is there, so the package's own
-# suite goes red on a fresh machine.
-#
-# `cargo publish` never notices either shape: verification builds the lib and
-# the bins and no test at all. So the first person to meet it is whoever
-# unpacks the crate, against a version that cannot be replaced.
-#
-# Shipping a test would mean writing one whose subject is the launcher alone.
-# There is nothing stopping that and nothing currently needing it.
 # The licence is a symlink to the one at the repository root, so the two cannot
 # drift and the text still lands inside the package: cargo resolves it when it
 # copies. `include` overrides cargo's defaults, and MPL-2.0 section 3.1 wants
@@ -41,13 +32,18 @@ keywords = ["homma", "workspace", "multi-repo", "git"]
 include = ["src/**/*.rs", "LICENSE"]
 
 # The launcher machinery is `renki` and is shared with every other tool built
-# the same way. What is left here is this tool's own, which is a descriptor and
-# nothing else.
+# the same way. What is left here is this tool's own: a descriptor, its four
+# settings, and `homma workspace`, which is its own beside the `config` and
+# `locate` that `renki` gives every tool.
 [dependencies]
-# A `0.0.x` requirement is already the exact version and nothing else, which is
-# what this wants: it is the launcher every operator installs, and it moves when
-# the number here moves rather than when a branch does.
-renki = "0.0.1"
+# The renki crates are required exactly, with `=`, since this is the launcher
+# every operator installs and it moves when the number here moves. A bare
+# prerelease number is a caret requirement and would take newer releases too.
+# The contracts crate is the one that renki was built against, so the two
+# cannot disagree.
+renki = "=0.0.5-rc.7"
+renki-config = "=0.0.3-rc.2"
+notko = { version = "0.0.1", default-features = false }
 
 # The engine's config type, so a test can hold both ends of the one file this
 # tool and its engine share. Dev-only: the launcher itself never reads the

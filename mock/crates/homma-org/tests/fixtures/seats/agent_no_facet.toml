@@ -1,0 +1,5 @@
+[[seat]]
+id = "trio"
+description = "Answers with a class that has no facet."
+classes = ["lead", "reviewer", "plain"]
+agent = "plain"

@@ -1,0 +1,50 @@
+8dd916ce chore: lock src changelist 202612100501-cw0r
+575f57b4 test: record the whole run of the four crates
+3996d3c0 docs: bring the source changelist to the tree of the second fix
+ae2ccfce fix: say what holds the calls where the host named no directory
+ceef65d2 fix: let a git directory of the clone answer as no work tree
+257deedc fix: judge a manifest in a subdirectory as its repository's
+6bdd857a fix: let git's answer of no repository stand above a ceiling
+775a224f test: record the whole run of the four crates
+c58d887a test: keep a place writer fixture's record out of its tree
+08623cf9 docs: bring the source changelist to the fixed tree
+7c5fbeaf fix: say a generation record that cannot be read as what it is
+6184ccc1 test: hold an untrusted owner, a missing git, an empty variable
+e393d108 fix: refuse a tree that is no work tree any more inside a start
+7b51e1af fix: let a prompt through where the host named no directory
+cf6fccd0 fix: hold a tree of the clone that git can no longer read
+02704a8e test: record the whole run of the four crates
+908c2912 docs: bring the source changelist to the mended tree
+bb70e7ff test: hold the home, the other tree and a binding that is no digest
+7d066606 fix: begin a generation record that does not read afresh
+2ce41cfb fix: tell git failing apart from no work tree in one place
+137697df test: record the whole run of the four crates
+852c4eb1 docs: bring the source changelist to the tree as built
+8a545d85 fix: refuse a record digest that is no digest on read
+8aa23420 test: hold the sparse tree, the put, the stopped key and the prompt tree
+e02ed0c0 test: hold the unopened template and row file and the lone layer
+a3e5522f fix: ask git of every agent file before the corpus is loaded
+68d10ecd fix: judge a directory in no work tree as another repository's
+d4b055d3 refactor: type the record digests and revision, fix the cli doc line
+3fb3ea87 test: show the audited tests failing under their mutations
+a840852e test: hold the trees, the cause lines and the same-seat bind
+35203691 docs: make the source changelist true of the tree as built
+4138d8c3 fix: ask git of every wrapper before the regen writes one
+ea5b6d14 test: follow the record write's answer and record the runs
+34a5e751 fix: ask git of every agent file path before rendering any
+2f540cc1 fix: hold the calls on an unreadable binding record and say why
+ca81b2f2 fix: go on over a platform that gives no lock on a directory
+501d5ea8 fix: take the binding digest from the bytes the bind wrote
+23b90545 fix: record a prompt accepted at a refusal so later prompts exit 0
+ce4f018c fix: write nothing in a tree that is not the clone's
+5e09b9c1 test: record the runs of the crates after parts 8 and 9
+32144c48 feat: bind a role as the option where the own file is not ignored
+0fb3bf7f test: cover a second start and the trees of one clone
+231720ef feat: write the tree a start runs in and refuse a changed binding
+d34ca02c feat: accept a prompt where the surface refuses and run part 3 again
+fd73dc05 feat: refuse a start at the surface and write its agent files
+662578c5 test: cover the misses of a linked worktree and free a lock wait
+b8c3c5f9 test: mend the comments of the mutations that were shown
+a61dea89 test: record the runs of the four crates
+23f0040d feat: keep a start's records in the tree it judges
+fc8ecc69 feat: ask git of each path before a writer writes it

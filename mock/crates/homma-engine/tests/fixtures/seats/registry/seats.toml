@@ -1,0 +1,15 @@
+[[seat]]
+id = "coord"
+description = "The coordinator's seat."
+classes = ["coordinator", "plain"]
+identity = "pike"
+
+[[role]]
+id = "coordinator"
+description = "Starts on the seat `coord`."
+seat = "coord"
+
+[[role]]
+id = "review"
+description = "Forms a seat of a reviewer."
+classes = ["reviewer", "plain"]

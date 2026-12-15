@@ -73,6 +73,140 @@ pub trait Forge {
     /// the question unanswered, a network failure or an unexpected status, is
     /// an error, because it is not evidence either way.
     fn credential_works(&self) -> Result<bool, ForgeError>;
+
+    /// Post a commit status on `sha`, which is how a gate run on the pushing
+    /// machine becomes something a branch ruleset can require. Both forges
+    /// take `POST /repos/{owner}/{name}/statuses/{sha}` with the same body.
+    fn set_commit_status(
+        &self,
+        owner: &str,
+        name: &str,
+        sha: &str,
+        status: &CommitStatus,
+    ) -> Result<(), ForgeError>;
+
+    /// Whether the forge knows `sha`, which is what a poster left behind by
+    /// a pre-push hook waits on before it can post: git sends nothing until
+    /// the hook returns, so the commit a hook measured is unknown to the
+    /// forge for as long as the push takes. `GET
+    /// /repos/{owner}/{name}/commits/{sha}` on GitHub, which answers 422 for
+    /// a sha it has not received, and `GET
+    /// /repos/{owner}/{name}/git/commits/{sha}` on Forgejo, which answers
+    /// 404. A sha not received is `Ok(false)`. A 404 that is the repository
+    /// rather than the commit, absent or invisible to the token, is
+    /// [`ForgeError::RepoNotFound`], since a poster waiting on it would wait
+    /// for nothing; and anything else that leaves the question unanswered is
+    /// an error.
+    fn commit_known(&self, owner: &str, name: &str, sha: &str) -> Result<bool, ForgeError>;
+
+    /// Create a release on `tag` with `body` as its notes, which is the
+    /// changelog block verbatim. Both forges take
+    /// `POST /repos/{owner}/{name}/releases`.
+    fn create_release(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        body: &str,
+    ) -> Result<(), ForgeError>;
+
+    /// Put `bytes` on the release of `tag` as the file `file`. A release that
+    /// already holds a file of that name has it made already, and nothing is
+    /// sent; a release that is not there, or an upload the forge refuses, is
+    /// an error.
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError>;
+
+    /// The names of the files the release of `tag` holds, or none where the forge has no release
+    /// on that tag: `GET /repos/{owner}/{name}/releases/tags/{tag}` on both forges, a 404 being a
+    /// release that is not there.
+    fn release_files(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+    ) -> Result<Option<Vec<String>>, ForgeError>;
+}
+
+impl ReleaseHeld {
+    /// The names of the files the release holds.
+    pub(crate) fn names(&self) -> Vec<String> {
+        self.assets.iter().map(|a| a.name.clone()).collect()
+    }
+}
+
+/// `text` made safe to put in a query string: every byte but an unreserved
+/// one is written as `%` and its two hex digits.
+pub(crate) fn query_encode(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// The part of a release's answer that an attach reads: its id, the address
+/// an upload is made to where the forge names one, and the files it holds.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub(crate) struct ReleaseHeld {
+    pub id:         u64,
+    #[serde(default)]
+    pub upload_url: Option<String>,
+    #[serde(default)]
+    pub assets:     Vec<AssetHeld>,
+}
+
+/// A file a release holds.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub(crate) struct AssetHeld {
+    pub name: String,
+}
+
+impl ReleaseHeld {
+    /// Whether the release already holds a file of this name.
+    pub(crate) fn holds(&self, file: &str) -> bool {
+        self.assets.iter().any(|a| a.name == file)
+    }
+}
+
+/// The body both forges take for a release.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ReleaseBody {
+    pub tag_name: String,
+    pub name:     String,
+    pub body:     String,
+}
+
+/// One commit status: the context a ruleset names, its state, and a line
+/// about it. `target_url` is where a reader goes for the run itself, and it
+/// is optional because a local run has nowhere public to point at.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct CommitStatus {
+    pub context:     String,
+    pub state:       StatusState,
+    pub description: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target_url:  Option<String>,
+}
+
+/// The states both forges accept for a commit status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatusState {
+    Pending,
+    Success,
+    Failure,
+    Error,
 }
 
 /// Snapshot of a repo as the forge sees it.

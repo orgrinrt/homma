@@ -1,0 +1,19 @@
+[[surface_value]]
+id = "building_effort"
+key = "effort"
+text = "deep"
+
+[[surface_value]]
+id = "building_tone"
+key = "tone"
+text = "plain"
+
+[[surface_value]]
+id = "building_turns"
+key = "turns"
+number = 60
+
+[[surface_value]]
+id = "building_tools"
+key = "shown_tools"
+items = ["read", "edit"]

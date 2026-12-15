@@ -1,0 +1,50 @@
+9b959ad chore: lock src changelist 202611300944
+f95a453 feat: read a capture's transcript through its own copy
+624b39c test: read a cut transcript whole from the capture's own copy
+b0fa9e3 chore: lock doc changelist 202611300942
+7c87cc6 docs: design a capture that keeps its own copy of the transcript
+028c5e6 feat: let a nudge row hold the end of a turn
+d6d006d chore: close design round 202611300719
+70c604d chore: lock src changelist 202611300721
+6dd981a feat: keep a turn's end free of a call and of a held reminder
+4a44d66 chore: lock doc changelist 202611300719
+98dd7c8 docs: say a turn's end carries no call and informs the person
+686d468 docs: file the topic on a turn's end carrying no call
+ea99f46 feat: reach a member index a question names without --members
+d1df8fb chore: close design round 202611300600
+bec941f chore: lock src changelist 202611300603
+7e90325 feat: let a nudge hold the turn with the host's block on `Stop`
+0ea7704 chore: close design round 202611300603
+32980ef chore: lock src changelist 202611300605
+d7d1cb2 feat: ask a member `in` names without `members` on
+c024766 chore: lock doc changelist 202611300603
+1c0adbc docs: say a member named in `in` is asked without `members`
+b9bf53e chore: lock doc changelist 202611300600
+58f49ce docs: let a nudge stop on `Stop` and `SubagentStop`
+deb7a5d docs: record the topic of naming a member in `in`
+f7ddd52 docs: file the topic on a nudge holding the turn
+7da4253 feat: compose `homma search` of presets and the index filters
+1e33014 chore: close design round 202611300515
+63d98a9 chore: lock src changelist 202611300518
+7afc05e docs: regenerate the design and api for the listing's cut line
+6dbbb7c fix: say a listing's cut beside the summary note and only for a listing
+a350261 chore: lock doc changelist 202611300515
+9dfa5c5 docs: design the cut line as a listing's beside the summary note
+ab2c1d5 docs: open the search presets second review round
+e49ba71 chore: close design round 202611300450
+750ea51 chore: lock src changelist 202611300451
+2540aa4 fix: drop `--fresh` and say search filters and cuts as given
+1fd0e98 chore: lock doc changelist 202611300450
+f924fad docs: design the search presets review fixes
+772f145 docs: open the search presets review round
+8a3a253 chore: close design round 202611300413
+be283fc chore: lock src changelist 202611300415
+c9e373b feat: compose `homma search` of presets and the index filters
+265c1c7 chore: lock doc changelist 202611300413
+e8cd15e docs: design search presets over the index crate's narrowing
+f638b47 docs: open the search presets round
+1699bf4 feat: read a virtual workspace primary off its dependency edges
+1d7608e chore: close design round 202611300328
+d4f9bf2 chore: lock src changelist 202611300328
+0af847a test: record the core suite's test history
+823f266 test: record the release area's test history

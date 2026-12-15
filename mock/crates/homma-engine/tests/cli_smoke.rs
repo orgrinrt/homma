@@ -16,64 +16,10 @@
 //! read off the tree, so a test about a member needs one on disk; a table of
 //! names in the manifest is not a thing that parses any more.
 
-use std::path::{Path, PathBuf};
+mod support;
 
-use assert_cmd::Command;
 use predicates::prelude::*;
-
-fn bin() -> Command {
-    Command::cargo_bin("homma-engine").expect("binary built")
-}
-
-fn minimal_config_toml() -> String {
-    r#"
-[workspace]
-name = "test-ws"
-path = "."
-
-[forges.github]
-kind = "github"
-base_url = "https://github.com"
-api_url = "https://api.github.com"
-"#
-    .to_string()
-}
-
-/// A manifest beside one clone, which is the smallest workspace that has a
-/// member at all.
-fn write_tmp_config(dir: &tempfile::TempDir) -> PathBuf {
-    let path = dir.path().join("homma.toml");
-    std::fs::write(&path, minimal_config_toml()).unwrap();
-    clone_at(
-        dir.path(),
-        "notko",
-        Some("https://github.com/orgrinrt/notko.git"),
-    );
-    path
-}
-
-/// A real repository at `root/name`, with `origin` set to `url` when one is
-/// given.
-///
-/// A real `git init` rather than a hand-made `.git` directory, because the
-/// origin is read through git and a fake would answer nothing.
-fn clone_at(root: &Path, name: &str, url: Option<&str>) {
-    let path = root.join(name);
-    std::fs::create_dir_all(&path).unwrap();
-    let run = |args: &[&str]| {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(&path)
-            .args(args)
-            .output()
-            .expect("git runs");
-        assert!(out.status.success(), "git {args:?}: {out:?}");
-    };
-    run(&["init", "-q"]);
-    if let Some(url) = url {
-        run(&["remote", "add", "origin", url]);
-    }
-}
+use support::{bin, clone_at, minimal_config_toml, write_tmp_config};
 
 #[test]
 fn version_flag_prints_version() {
@@ -107,8 +53,22 @@ fn status_human_renders_workspace_summary() {
         .assert()
         .success()
         .stdout(predicate::str::contains("workspace: test-ws"))
-        .stdout(predicate::str::contains("github"))
-        .stdout(predicate::str::contains("notko"));
+        // notch has no mockspace in this fixture, which is nothing it is short of
+        .stdout(predicate::str::contains("notch").not())
+        .stdout(predicate::str::contains("missing").not());
+}
+
+#[test]
+fn status_full_names_a_repo_with_no_mockspace_as_that() {
+    // the control on the summary above: the silence there could be a status
+    // that never reaches the repo at all
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = write_tmp_config(&dir);
+    bin()
+        .args(["-c", cfg.to_str().unwrap(), "status", "--full"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("notch no mockspace"));
 }
 
 #[test]
@@ -126,7 +86,7 @@ fn status_json_renders_typed_payload() {
     let v: serde_json::Value = serde_json::from_str(s).expect("output is valid JSON");
     assert_eq!(v["workspace"]["name"], "test-ws");
     assert_eq!(v["forges"][0]["name"], "github");
-    assert_eq!(v["repos"][0]["name"], "notko");
+    assert_eq!(v["repos"][0]["name"], "notch");
 }
 
 #[test]
@@ -147,8 +107,8 @@ fn a_member_s_branches_are_the_workspace_defaults_because_there_is_nowhere_else(
     .unwrap();
     clone_at(
         dir.path(),
-        "notko",
-        Some("https://github.com/orgrinrt/notko.git"),
+        "notch",
+        Some("https://github.com/woodland/notch.git"),
     );
     let out = bin()
         .args(["-c", path.to_str().unwrap(), "--output", "json", "status"])
@@ -242,7 +202,7 @@ api_url = "https://api.github.com"
     clone_at(
         dir.path(),
         "real",
-        Some("https://github.com/orgrinrt/real.git"),
+        Some("https://github.com/woodland/real.git"),
     );
     bin()
         .args(["-c", cfg_path.to_str().unwrap(), "verify"])
@@ -369,7 +329,7 @@ fn migrate_undeclared_destination_forge_errors_cleanly() {
     let dir = tempfile::tempdir().unwrap();
     let cfg = write_tmp_config(&dir);
     bin()
-        .args(["-c", cfg.to_str().unwrap(), "migrate", "notko", "--to", "codeberg"])
+        .args(["-c", cfg.to_str().unwrap(), "migrate", "notch", "--to", "codeberg"])
         .assert()
         .failure()
         .stderr(predicate::str::contains("forge `codeberg` not declared"));
@@ -383,9 +343,7 @@ fn migrate_a_repo_the_workspace_does_not_hold_errors_cleanly() {
         .args(["-c", cfg.to_str().unwrap(), "migrate", "missing", "--to", "github"])
         .assert()
         .failure()
-        .stderr(predicate::str::contains(
-            "no repository named `missing` under the workspace root",
-        ));
+        .stderr(predicate::str::contains("no repository named `missing`"));
 }
 
 #[test]
@@ -396,9 +354,7 @@ fn archive_a_repo_the_workspace_does_not_hold_errors_cleanly() {
         .args(["-c", cfg.to_str().unwrap(), "archive", "missing"])
         .assert()
         .failure()
-        .stderr(predicate::str::contains(
-            "no repository named `missing` under the workspace root",
-        ));
+        .stderr(predicate::str::contains("no repository named `missing`"));
 }
 
 #[test]
@@ -406,7 +362,7 @@ fn archive_undeclared_forge_override_errors_cleanly() {
     let dir = tempfile::tempdir().unwrap();
     let cfg = write_tmp_config(&dir);
     bin()
-        .args(["-c", cfg.to_str().unwrap(), "archive", "notko", "--from", "doesnotexist"])
+        .args(["-c", cfg.to_str().unwrap(), "archive", "notch", "--from", "doesnotexist"])
         .assert()
         .failure()
         .stderr(predicate::str::contains(
@@ -442,7 +398,7 @@ fn a_table_key_disagreeing_with_its_handle_is_refused() {
     let cfg = dir.path().join("homma.toml");
     std::fs::write(
         &cfg,
-        "content_repo = \"local\"\n\n[org.paja]\nrole = \"hand\"\nhandle = \"someone-else\"\n",
+        "content_repo = \"local\"\n\n[org.pike]\nrole = \"hand\"\nhandle = \"someone-else\"\n",
     )
     .unwrap();
 

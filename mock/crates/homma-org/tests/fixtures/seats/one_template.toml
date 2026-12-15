@@ -1,0 +1,4 @@
+[[seat_class]]
+id = "twin"
+description = "Names the template another class names."
+agent = "leading"

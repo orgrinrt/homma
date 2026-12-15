@@ -41,8 +41,8 @@ standing a workspace up elsewhere on purpose is a real thing to do.
 **The content repository is configured as a git URI, or as `local`, which is the
 default.** A URI because that is what a workspace is cloned from; configuring a
 name instead means resolving it into one, and the resolution has to come from
-somewhere, which the round that tried took from the root's own remote, a fact
-about the operator's shell rather than about the workspace.
+somewhere, and the root's own remote is a fact about the operator's shell
+rather than about the workspace.
 
 **`local` means the configuration's own directory is the content repository**,
 initialised if it is not one yet. That is the shape a workspace starts in before
@@ -60,12 +60,11 @@ Resolution walks the components from the root and follows every symlink it meets
 whether or not that link's target exists, so a symlink cannot hide an ancestor
 and `..` cannot invent one. A directory counts as a repository when it carries a
 `.git` **or** when it is itself bare. Computing containment from the path alone
-is what let five rounds each close one route and open the next.
+closes one route and leaves the next open.
 
-An earlier version of this paragraph described resolving "as far as it exists"
-and re-appending the rest, which is what the code did until the ninth round
-deleted it: `Path::exists()` follows a link, so a dangling one read as absent and
-was taken as written, while the write followed it anyway.
+Resolving "as far as it exists" and re-appending the rest is not enough, because
+`Path::exists()` follows a link: a dangling one reads as absent and is taken as
+written, while the write follows it anyway.
 
 **And containment is not the only question.** It asks whether a path stays inside
 a root the operator named, which says nothing about whether that root was
@@ -87,21 +86,21 @@ they are one directory.
 it.** A path is a way of writing a directory down and a filesystem is free to
 accept several: this one is case-insensitive, so `~/.CLAUDE` and `~/.claude` are
 one inode, and `/Users/<user>` is a firmlink to `/System/Volumes/Data/Users/<user>`,
-which is not a symlink and which no amount of link resolution collapses. Both
-were reproduced against a live deny list. A comparison of path components
-answers no in each case and the write lands beside the operator's credentials.
+which is not a symlink and which no amount of link resolution collapses. A
+comparison of path components answers no in each case and the write lands beside
+the operator's credentials.
 
 What a directory is, is `(dev, ino)`. The check walks the candidate's ancestors,
 stats each one that exists, and compares that pair against the denied location's,
 because the leaf is usually about to be created and the answer lives at the
 deepest existing prefix.
 
-**The two together were still not enough, and the region they missed is the one
-that mattered.** The identity comparison answers nothing about a directory that
+**The two together are still not enough, and the region they miss is the one
+that matters.** The identity comparison answers nothing about a directory that
 does not exist yet, so for an absent denied location only the component
-comparison ran, and that is the comparison folding defeats. Absent plus folded
-was answered by neither, and all three deny items were reproduced being written
-into on exactly that condition.
+comparison runs, and that is the comparison folding defeats. Absent plus folded
+is answered by neither, and a write into any of the three deny items lands on
+exactly that condition.
 
 So the comparison stops trying to be exact. It asks whether two paths **could**
 denote one directory, which is the honest question when one of them cannot be
@@ -128,29 +127,27 @@ hands in. `Root::contain` asks whether a path resolves inside the workspace root
 against the filesystem, and it is the only thing that can produce the
 `ContainedPath` the write functions accept.
 
-**The proven surface is stated rather than assumed**, because ten review rounds
-each closed one route while a sentence here claimed the class was shut:
+**The proven surface is stated rather than assumed**, because closing one route
+leaves the class open and a claim that it is shut would be wrong:
 
 - `Root::create_dir_all` and `link_memory` take a proven path, so neither can be
-  called without one. That is the whole of what the types enforce. An earlier
-  version of this bullet said a write computed from an unchecked path does not
-  compile, and a reviewer compiled a counterexample in one line: `std::fs`
-  accepts anything that is `AsRef<Path>`, which every path type here satisfies.
+  called without one. That is the whole of what the types enforce. A write
+  computed from an unchecked path still compiles, since `std::fs` accepts
+  anything that is `AsRef<Path>`, which every path type here satisfies.
 - Every path `Layout` hands out is proven, and `prepare` and `write_definitions`
   take those. That is a fact about these functions and not a property of the
   crate, because nothing stops a new function taking a bare path.
 - The **body** of the memory symlink is proven too. It is a path the kernel
   follows, it was computed lexically between as-written paths while the link was
   created at its resolved location, and a link in the chain made the two disagree
-  by a level. That is the tenth round's defect and it is why this list exists in
-  place of a claim of totality.
+  by a level. That is why this list exists in place of a claim of totality.
 - `AbsPath::resolved` follows a dangling link rather than treating it as absent,
   because every write opens with `O_CREAT` and follows one.
 
 **What is not closed, said plainly.** Proving a path and then creating it leaves
 a window a concurrent writer can plant a link in. Closing it means walking and
 creating one component at a time with the check between each, which is a larger
-change than any round so far has carried. Creation re-proves afterwards, which
+change than any of the above. Creation re-proves afterwards, which
 turns a silent escape into a loud one and is half of an answer rather than an
 answer.
 
@@ -161,10 +158,6 @@ and the root's ancestors are above the root by definition, so containment says
 nothing about them. With the root under a home directory that reached
 `~/.claude/`, which is denied outright.
 
-An earlier version of this paragraph argued the opposite and was wrong in its
-quantifier: it ranged over prefixes below the root, which is where the argument
-holds, while the call it described does not stop there.
-
 **A workspace is refused when it sits inside another repository.** Not "under
 the workspace root", which is false: a workspace legitimately lives outside the
 content repository, and a directory of participant workspaces sitting beside it
@@ -174,7 +167,7 @@ is the ordinary case.
 level is required, because gix will not create it and a clone into a path with no
 parent fails with an error that reads as a network fault. A chain was never
 required, and `create_dir_all` supplied one: a workspace configured at
-`somewhere/.claude/hands/paja` built `somewhere/.claude` on the way, three levels
+`somewhere/.claude/hands/pike` built `somewhere/.claude` on the way, three levels
 above the root when spelled with `..`.
 
 That is the same rule as the root, stated for the other directory homma creates.
@@ -193,12 +186,10 @@ included, because a root inside a workspace is backwards and the workspace is
 required to sit outside the root. The workspace itself is checked against the
 same list minus its own entry, or it would deny itself.
 
-**The aggregation pass goes through the same mechanism**, and the two rounds
-before this one each got it wrong in a different way. The first left it out and
-called the question somebody else's. The second added a check on the directory
-and left every write below it built with an ordinary join, which a symlink one
-component down carries straight out, while refusing the operator's own workspace
-by accident and documenting that it had not.
+**The aggregation pass goes through the same mechanism**, since there are two
+ways to get it wrong. One is to leave it out and call the question somebody
+else's. The other is to check the directory and leave every write below it built
+with an ordinary join, which a symlink one component down carries straight out.
 
 What it may not aggregate into: a home directory's own `.claude`, which is never
 a workspace, and any workspace belonging to another participant. What it may:
@@ -256,6 +247,120 @@ workspace is a decision somebody recorded, and creating one for it as a side
 effect of standing it up would let a typo become a workspace. Promotion is an edit
 to the registry, made on purpose.
 
+## The shared tool configs
+
+Some tool configs are meant to be the same in every repository. Formatting,
+the dependency audit, whatever else joins them later. One canonical copy of each
+lives in the content repository, under `.shared/configs/`, and a repository gets
+that copy rather than authoring its own. A repository without a formatting config
+formats to the tool's defaults instead of ours, which surfaces months later as
+noise inside somebody's unrelated change.
+
+Each file is stored under the name it deploys as, so there is nothing to map and
+nothing to drift.
+
+### A template says where it belongs by where it sits
+
+Which repositories want a given config is a property of that config, so it
+travels with it, as the directory the file sits in.
+
+```
+.shared/configs/rust_required/deny.toml
+.shared/configs/rust_nightly_required/rustfmt.toml
+```
+
+The directory name is one or more tags, each `<ecosystem>_<severity>`, joined
+with `+` where several apply. Severity may be left off and defaults to
+`required`, so `rust/` and `rust_required/` are the same thing. A config two
+ecosystems want sits in one directory naming both rather than in two directories,
+because two copies of one file is the drift a single canonical copy exists to
+prevent.
+
+The stored file is byte for byte the deployed file. Nothing is stripped out of
+it on the way, so comparing a repository's copy against the canonical one stays a
+comparison of bytes, and a template of any kind works, including the ones whose
+format has nowhere to put a comment.
+
+Adding a config is dropping a file into a directory. Nothing in homma is edited,
+and every repository that wants it is short one from that moment.
+
+A file sitting loose with no tag directory is a config nobody has said where to
+put. It is reported for a person and placed nowhere, because a config in the
+wrong repository is quieter than one that is missing.
+
+### An ecosystem is a name and a giveaway
+
+An ecosystem is a set of repositories identified by something on disk.
+
+| Ecosystem | A repository is in it when |
+|---|---|
+| `any` | always |
+| `rust` | `Cargo.toml` at the root or under `mock/` |
+| `rust_nightly` | `rust`, and a `rust-toolchain.toml` naming a nightly channel |
+| `deno` | `deno.json`, `deno.jsonc` or `deno.lock` |
+| `node` | `package.json` |
+
+`rust_nightly` is not a second axis on top of `rust`, though it looks like one.
+The axis is which repositories a config belongs in, and every row above is a name
+plus a giveaway, so a nightly pin is a giveaway like any other. It earns its
+place because a config can genuinely need one: a formatting config setting
+options that exist only on nightly does nothing in a repository pinned to stable
+except warn once per option and then format to the defaults.
+
+### There is no way to write down a refusal
+
+A repository cannot declare that it does not want a config it is otherwise in
+the set for.
+
+The reason is that a written refusal is remembered and a derived one is worked
+out again. A repository that cannot take the nightly formatting config says so
+by not pinning a nightly, and that is read off the repository every time the
+check runs, so it is right whenever the repository changes and needs nobody to
+revisit it. A sentence saying the same thing keeps saying it after it stops
+being true, and nothing can tell, because the thing it claims is exactly the
+thing nobody rechecks.
+
+So when a repository turns out to need a refusal that is not derivable, the fix
+is to make it derivable, which is a new giveaway or a new tag and both are data.
+Where it genuinely cannot be, it is reported for a person and stays reported.
+
+### Absence is acted on, difference never is
+
+A missing config is a fact: nothing was decided, and the canonical copy is what
+somebody would have put there.
+
+A config that differs is a question this cannot answer, because a deliberate
+exception and a stale copy look identical on disk. It is reported and left
+exactly as it is. Refusing to proceed over one would mean the only way forward is
+to overwrite the difference, which is a worse version of doing that on purpose. The
+line it reports names the two ways out, putting the shared copy back where the
+difference is drift and adding a variant of it beside the shared ones where the
+copy carries something the shared one lacks, since restoring the shared copy
+would drop that. It prints at every session start for as long as the difference
+stands, and a line with no next step is read past.
+
+Severity says how hard the rule is. A missing `required` config is what stops a
+commit. A missing `suggested` one is reported and stops nothing, which is what
+lets a new config reach every repository and be adopted before it starts
+refusing anything.
+
+### A config may be satisfied from more than one place
+
+A template names the paths that satisfy it, and having any one of them is having
+it. A toolchain pin under `mock/` counts as much as one at the root, and a
+repository that keeps only the inner one is not missing anything. Placement, when
+it happens, uses the first path named.
+
+### Placing one is a deliberate act
+
+Placing a config turns a check on, and a check that was not running has not been
+passing. The consequences land wherever that tool looks, which is routinely
+somewhere nobody had in mind when they placed the file.
+
+So nothing places a config as a side effect of doing something else. The
+comparison that reports is separate from the command that places, a person runs
+the second one, and dealing with what the new check finds is part of running it.
+
 ## Generation
 
 The definition an agent runs under is generated from the registry entry plus a
@@ -263,19 +368,366 @@ shared template plus a hand-written character fragment that is never regenerated
 The shared part cannot drift between participants because none of them owns it;
 the character is authored once and belongs to whoever it describes.
 
+An identity is the second way to get a definition. Its source is a character file
+in the hands place, `character.md`, with front matter naming the identity, its role
+as a free description, and the memory directories it keeps, and a body that the
+person editing the character owns. The body is composed verbatim and never
+re-serialised; the definition puts the front matter the harness reads before it, and
+after it the standing discipline and a list of the memories. The definition is
+written through the layout like every other path, and the name and the role are
+written as quoted scalars whenever a plain one would read back as something else.
+
+A memory lives under `.shared`, always. The default is the identity's own memory
+directory there, and a character that names another may only name one under the
+same root, because the harness writes through the link and the root is what keeps
+those writes inside the shared data. A memory has one owner: two identities may not
+keep the same first memory, one directory may not contain another's, and a memory
+below the hands directory of `.shared` sits under the identity's own name, since
+that is where a registry hand keeps its own. A render checks every identity, every
+link and definition slot and every memory directory before it writes the first, so
+a refusal leaves nothing half made.
+
+A launch renders the identity and then replaces itself with `claude --agent <name>`
+in the workspace root. `HOMMA_CLAUDE` names another program in its place, which is
+how a launch runs without a model. The harness reads definitions from
+`.claude/agents` only, so a launch under a configured agents place refuses and names
+the place.
+
+A persona and an identity may not share a name, since both would be written to the
+same definition. A stand-up of an identity refuses before it creates anything,
+because the definition of an identity is not generated from the registry.
+
 The same pass writes the settings and hooks that constrain a workspace. It is the
 sole writer of the agent configuration directory in every workspace it manages,
 which is what makes the constraints uniform and what makes a workspace it did not
 create simply not have them.
 
+The corpora a session loads are generated by one path. **`Kind`** says how a
+kind's sources sit in its authored directory, a file per source or a directory per
+source, and how one source is read; **`surface::load`** walks the directory in name
+order and reads each, **`surface::render`** renders a template through a fresh
+environment, **`surface::write`** writes a generated file ending in one newline,
+and **`surface::unclaimed`** lists what sits in the generated place and no source
+claims. The rules, the principles, the skills and the modes go through it, each a
+`Kind`; the personas' corpus has the same shape and moves onto it later. Which
+items of them a session loads is one function of this crate's, over the
+audience an item declares, `roles` and `where`, read from a rule's meta and a
+skill's alike, and the session; the rule corpus, the skill corpus and `homma
+rules load`, the one entry of what a session loads, each ask it, and none of
+them has a reader of its own.
+
+### The surface keys
+
+The kinds `surface_key` and `surface_value` are declared in homma's one layer of
+kinds, `kinds.toml` of this crate's data, beside the seat's kinds, and read
+through the environment of the content repository the section on seats and
+classes describes; their rows lie in its `registry/`. They are homma's and not
+upstream's, since a mockspace has no seat; the rows are the content repository's.
+
+The checks that span a row's fields run here, once over the whole set, after
+the registry's own: at most one value field, read into `SurfaceValue`;
+`item_field` only beside `items`; no flag on a variable; `miss = stop` only with
+a place in `by_hand`, read into `Miss::Stop` with it; `seen_read` only within
+the places the key lies in; a secret with no value field and every place by
+hand; and no key the guard refuses. The guard matches a key's first levels
+against each entry exactly and a variable by its name, over homma's guarded list,
+a data file of this crate taken from the vendor's published list of settings and
+variables, and the entries `[surface] guarded` adds; beside them it refuses a
+setting whose first level is `env`, where the variables lie, and `guarded`
+prints that refusal last. Each refusal names the row's
+file and line, and a set with any refusal gives no layout. The guarded lists
+`[surface] lists` names are read here too, each a JSON object of guarded keys and
+their items, a key of a list covered only by a setting entry, and a class's
+`lists` makes them a set family of the composition. The guard answers by route,
+a row's key, a list's key, a permission line, a user hook registration and a
+wrapper's registration, the regen's into the local file, each a writable key carrying its
+route in its type, and what a place is given is one set built here, by the
+layout, the guard, the read of a hook row and the read of the members'
+registrations and of the wrappers homma wrote, each read here, which the
+engine's place writer takes and nothing else; the engine writes the wrappers and
+runs the regen; a key or a registration read back from the binding
+record goes through the guard again. The write record is this crate's, read and
+written here: per place, each key the last `write` and each `put` after it set,
+by its levels, and each registration of the user settings by its event, its
+matcher and its command; the engine's place writer calls it.
+
+The layout of a write is a function from the rows to the keys each place is
+given, and it reads and writes nothing: for each row the places the generator
+reaches by its form, the key's path in each (a setting at its levels, a
+variable under `env`), and the value as the place spells it, a variable's as
+text; an `absent` row as a key to take out; a `produced` row only once its value
+has been handed in. The engine's place writer takes a layout and writes it, so
+the matrix of every row times every place is tested here without a file.
+
+The printer gives a row's key, form, the field its value is in, the value where
+it is a number, a flag, `absent` or `produced`, each place with its writer and
+whether a probe saw it read there, and the miss rule, as lines of `Shown`. A
+line takes a key's levels as `KeyLevels`, a row's place as `RowPlace` and a
+row's id as `RowId`. Only the read of a row here builds a `RowPlace` or a
+`RowId`, from the place the registry gives a row and from its `id`; a
+`KeyLevels` is built by every read of a key here, of a row's `key`, of a guarded
+entry, of a key of the vendor's list and of the write record, and by nothing
+else; each read takes a file under a contained root or a file read at a commit
+through homma's reader of git, never a text a caller hands it, and a
+`KeyLevels` taken from a text as a line of the vendor's list or of the record
+fails to compile beside the control its read gives. `changes` alone takes a
+guarded list's line, a user hook registration and the blessing's words, each a
+type of this crate's only the read of its committed source builds; one built
+from a text fails to compile beside its read, and that no other verb prints one
+is held by a test, since every verb is the engine's.
+None of `Shown`, `KeyLevels`, `RowPlace` and `RowId` has a `Default`, a
+`Deserialize` or a `From` of a text, which is the edge of what they guarantee: a
+`KeyLevels` made from a text fails with E0277 beside a control taking one from a
+row read, and each ruled-out impl has a compile-fail test of its own, so this
+crate takes `trybuild` for its tests. There is no path by which a text value, an
+item of a row's list or a secret reaches a line. A refusal of the registry is printed
+by its kind, key, field and place and never by the value it carries as written;
+a row file that does not parse, by its file, line and column. A secret is
+written to no place by the layout. A surface value holding `produced` or
+`secret` is refused by name.
+
+The kinds `tool` and `denial` are declared in the same layer, with the fields
+the root design gives, and a class's `tools` and `denies` with them. The calls
+a seat is given are a set family of the one list with a denying side, joining
+the families the section on seats and classes names, its items the lines a
+tool row and a denial give, made here from the row and the keys of the
+configuration the root design names, every form of a denial among them, so the
+matrix of the law runs over them as over every family. The checks of these
+rows that need nothing of the engine run here with the rest: a reference to a
+`tool` or a `denial` no row answers; two tool rows with one verb, or sharing an
+entry of `stands_for`; a denial with more or fewer than one of `tool`, `words`
+and `lines`, `options` beside `tool` or `lines`, an empty `words` or `lines`;
+and a guarded list's deny side under `permissions`; each refused by name. The
+check of a tool row against the commands that run is the engine's, since the
+commands are. The guard passes a permission line by a route of its own, for
+`permissions.allow` and `permissions.deny` alone, a guarded list's and the
+calls' alike. The one matcher of a line is this crate's, a function of its
+inputs: a line with no parentheses against a call's tool name, and a line on
+the shell tool against a command's text as written, whole, under the glob of
+the host's rule language as the root design reads it. It reads no word, quote,
+assignment or wrapper of the text. `homma seat denied` matches the lines with
+no parentheses through it, and `homma tools uncovered` a rule's code span,
+whole. The comparer of a seat with a settings file, which `homma
+seat given --against` runs, is this crate's too, and the only one. The binding
+record holds the denial rows of the seat's classes in their row form, read back
+through the read of a row. A denial's reason and its allowed form are two types
+of this crate's that only that read builds, taken by the one verb that answers
+a call and by no other, and neither has a `Default`, a `Deserialize` or a
+`From` of a text. The place writer is handed a place the generator reaches only
+as the layout's read of a row's places builds it here, and the shared file only
+as the regen's read of the clone builds it here.
+
+## The identity index
+
+`homma identity index` writes every agent address of the catalogue, its handle
+and its role, one line each with tabs between, to `[paths] identities`, and
+`agent regen` writes it on every run whose catalogue loads, an empty one where
+the catalogue holds no agent, so each instance has an index as current as its
+configuration. It is for a hook that has to know whether an author is an
+agent and cannot afford to start homma; anything that can run homma asks
+`homma identity match <address>`, which prints the handle and the role, or exits
+1 for an address that is no agent's.
+
+## The lease
+
+An identity is held by one session at a time, so it acts as one person in one
+place. **A `Lease` is the record of who holds one**: the handle, the session, the
+job, when it was taken and when it expires, and, where it was taken over, the
+session it replaced. One file per identity, `<handle>.toml` under `[paths]
+leases`, on the branch `[lease]` names. A free identity has no file. The file's
+history is the ledger of which session held a name when.
+
+**`decide` is the whole rule, pure**, over the record there is now, what is
+asked, and the time:
+
+- A take of a free identity writes a record for the asking session.
+- A take or a renewal by the session that holds it writes the record anew with a
+  fresh expiry, the time it was taken kept.
+- A take of an identity whose lease has lapsed takes it over, and the record names
+  the session it replaced.
+- A take of an identity another session holds live is refused, naming the holder
+  and when its lease lapses, unless the take names that very session as the one
+  it replaces. A takeover is never implicit and never of somebody unnamed.
+- A renewal or a release by a session that does not hold it is refused, naming the
+  holder.
+- A release by the holder removes the record. A release of a free identity is a
+  no-op.
+
+The answer, an `Outcome`, is the record to write, the record to remove, or
+nothing to do; a `Refusal` names why.
+
+**The swap is the trunk.** homma-core's `swap_file` writes one file, or removes it,
+as a commit on the fetched tip of the branch, built through the plumbing so no
+working tree is read or touched, and pushes it without force. A push the remote
+refuses as not a fast-forward means somebody else's swap landed first: the branch
+is fetched again, the record read again and `decide` asked again, up to five
+times. Two sessions can never both land a take of one name, since the second
+always builds on the first's commit or is refused.
+
+`homma identity lease take <handle> --session <id> --job <job> [--replaces <id>]
+[--minutes <n>]`, `renew`, `release` and `show` drive it. The name given may be an
+alias, which `resolve` turns into the entry's handle, and every verb, `show`
+included, refuses a name the catalogue does not hold or the king's. A lease lasts
+from one minute to a week; a length outside that, given or configured, is refused.
+A record that is there and cannot be read, or whose `handle` is not its file's,
+is refused rather than taken for a free identity. The lease is a record
+among cooperating sessions and not a proof: any process can name any session.
+
 ## The surface
 
-**`Registry`** reads the identities out of a workspace's configuration. It
+**`OrgRegistry`** reads the identities out of a workspace's configuration. It
 answers who exists, who holds a role, and which entries cannot yet be stood up,
 with what each is missing. That last one exists so a gap is reported before a
 clone starts rather than discovered halfway through one.
+
+**`check_catalogue`** refuses a catalogue that breaks a constraint spanning
+entries: a handle or an alias used twice, an address two entries answer to, an
+office whose holder is missing or who holds another office, an office named like
+a participant. It runs on every read of the configuration, because the file is
+hand-editable and every row arrives by a route no command saw.
+
+**`resolve`** turns a handle or an alias into its entry, so an alias reaches the
+same participant wherever a name is taken: a lease, an office's holder.
+
+**`OrgRegistry::agent_at`** answers which agent an address belongs to, the king
+never, with the plus tag stripped first; **`OrgRegistry::agent_addresses`** lists
+every agent address with its entry, which is what the rendered index holds.
 
 **`Layout`** answers where things sit for a given identity, and **`prepare`**
 creates them: the directories, and the memory link into the path the harness
 expects. Both are relative to a workspace root, so nothing about where a
 workspace lives is compiled in.
+
+## Seats and classes
+
+homma's layer of kinds is one declaration layer, `kinds.toml` of this crate's
+data, in the form upstream mockspace's registry crate takes a declaration in,
+`[[registry.namespace]]` with its fields. It declares `seat`, `seat_class` and
+`role`, with the surface `surface_key` and `surface_value`, and with a start
+`start_step` and `repository`, with the fields the root design gives, and only
+the kinds and fields homma's code reads. A class's `steps`, `reads`, `pushes`
+and `prompt_fields` are set families of the composition with no denying side,
+declared by the one list of families beside `dispatches`. A `start_step` has,
+beside its other fields, `run`, a non-empty list of text, `check`, a non-empty
+list of text, `within`, a `repository`, `limit`, a whole number, `every_seat`,
+a flag, `miss`, `stop` or `report`, and `inputs`, a non-empty list of text,
+each optional. It declares `removal` too, with `paths` and `limit`, and a class's `removes` and
+`keeps`, which are one set family with a denying side, a keep on that side,
+declared by the one list of families. The checks of a removal are this crate's
+with the rest: its paths against `[start] removal_roots`, read as written, a
+wildcard and a `..` refused; each path against what is known before the run,
+each handed in as a fact and refused by name, the home and the roots where the
+path is one or holds one, the content repository's root, the repositories'
+directories, the configuration directory and the surface's places where it is
+one, lies inside one or holds one; and each removed path against each kept
+path of the same seat. So is the one function that answers whether an entry is
+protected at the run, over the facts the engine reads there and hands it, the
+git directories and working trees found, the engine's files and the files the
+floor programs resolve to with the links passed, by device and inode, and
+whether an entry is a mount point, by its device against its parent's and the
+mount table's mark, so the matrix of protected kinds and of mounts is tested
+here without a file and with no privilege. A bind refuses an untracked layer
+carrying `[start] removal_roots`, any key under `[org]` or `[offices]`, or an
+`unset` of a path under either, by name, here with the rest of what such a
+layer may not carry.
+
+The rows are read through the registry's environment, which this crate
+implements over the content repository: its root as the repository root and as
+the directory rows are read under, its declarations homma's layer and then the
+content repository's own from its manifest's `[[registry.namespace]]` tables, no
+store, and the workspace's name as the space. The registry's shipped kinds lie
+below both layers. Every kind homma reads goes through that one environment, and
+the rows lie in the content repository's `registry/`.
+
+After the registry's load, the checks it does not make, over the whole set of
+rows before anything is composed: each field of homma's kinds has the type and
+`required` homma's layer gives it, found by folding homma's layer alone and
+comparing each field with the fold of every layer, so a higher layer that
+changed either is refused; every reference to a `seat_class`, a `seat`, a `surface_key`, a
+`start_step` or a `repository` answers to a row; no cycle runs through the steps' `after`,
+the check naming the steps of one it finds; no seat holds a step whose `after` names a
+step the seat does not run, the check naming both; a step's `when` names only words
+`[start] sources` lists, and no word where that key is unset; a step's `repositories`, and its `within`, name only repositories every seat
+holding it reads or pushes to; a step's `limit` is a whole number above zero;
+a step has a `run` or a `check`, the refusal naming the step;
+no two `repository` rows share a directory, and each
+directory is one plain name; no seat, a role naming classes checked as the
+seat it forms, has a plan that lacks a step marked `every_seat`, the check
+naming the seat and the step; a seat has a class; a role names exactly one of a seat and a non-empty
+list of classes; a seat's `agent` names a class it holds that carries a facet,
+and only where two or more do; a class dispatches only classes with a facet; no
+two classes name one persona template. The identity of a seat is checked through
+`resolve` and the catalogue: it must answer to an entry, and not to the king's.
+Past these checks a role is a `RoleTarget` and a seat's classes a non-empty list.
+The kinds these checks and the two below run over are read from homma's layer,
+so a kind joins every one of them when it joins the layer, the surface's kinds
+among them. Neither `formed` nor `any` is the id of a seat row or a role row,
+since the binding record and the report of what a session loads write each
+where an id stands. Two answers of a seat at one key are refused, and so is an
+answer whose value none of the clashing classes gives.
+
+Composition is the law of the root design, written once over the contracts of
+`homma-api` and implemented by each family, the families declared by one list.
+This crate brings the agent facet, keyed at the one key of the main thread, and
+`dispatches`, a set with no denying side, and with the surface the surface values
+and the guarded lists. The check composes every seat and every role naming
+classes and gives each refusal as a line, or the composed seats. A composed
+seat's steps are put in their order here, in two parts: the steps that do not
+wait on the prompt, then those that do, a step waiting on it where it is
+marked `prompt`, where it clones in a seat whose classes give a prompt field,
+or where its `after` names a step that waits on it, directly or through
+another. Within each part the next is always the least id among the steps not
+yet placed whose every `after` is placed. The order is a function of the
+composed steps alone, so the engine's start runs and plans the order this
+crate gives, holding the second part until a prompt is accepted, and orders
+nothing itself.
+
+Before a binding composes anything, two checks of where the rows came from: every
+row file of homma's kinds under `registry/` and every list file must equal
+`HEAD`, and a file that is modified, staged, removed, or new under `registry/`
+is refused by name; and a layer of the manifest that git does not track may not
+carry a hook row of the user place, `[surface] lists`, or a declaration of one
+of homma's kinds, each refused by name. A file under `registry/` is a row file
+of homma's kinds where it holds rows of them, as the registry reads its rows and
+folds a kind's name, at `HEAD` or in the working tree, an ignored file among
+them; a removed one is judged by the copy `HEAD` holds. A layer of the manifest
+that git tracks and that differs from `HEAD`, or one added to the index and not
+in `HEAD`, is refused by name.
+
+The binding takes the role the config, the variable or the option names at a
+start, and the rows, and gives the seat: the seat a role names, or the seat
+formed from the classes it names. It reads nothing else, so the same inputs give
+the same seat. `homma seat bind` writes the binding record from it, under the
+clone's common git directory: the role, the seat or the word `formed` with the
+classes, the composed seat whole, the hook rows of the user place and the
+surface key rows the start read, the key rows in their row form and read back
+through the read of a row, the tool rows and the denial rows of the seat's
+classes in their row form, read back the same way, and a digest of the bytes of
+the row and list files it was composed from. Every later question asked for the session reads
+that record; where the rows now compose the seat otherwise, it answers from the
+record and says so in one line. Such a question first takes the digest of the
+same files as they now are, and composes again only where it differs from the
+record's. A bind that is refused removes the record it would have replaced, and
+one that finds no role removes it and passes, so the session has no binding.
+
+The agent files are generated by the bound seat: one file a class with an
+agent facet that the seat may dispatch or whose facet its main thread runs,
+rendered from the template it names through the same path the personas take,
+and none for a session with no binding; a template no class names is reported
+and not written. The check refuses a class
+naming a template the corpus does not hold, beside two classes naming one. The
+generation asks git, through homma's reader of git, of each path it would
+create or change in a git work tree, and refuses one git does not ignore; it
+writes a file only where its bytes differ from the one there, by the replacing
+write of a root under the lock of its directory; and it keeps the tree's
+generation record, read and written here: for each file it wrote and each it
+read to make it, the size, modification time and inode last seen; for each
+directory whose entries decide which files those are, the names it lists; the
+digest of each file's bytes it wrote; the set of classes the bound seat gives
+files for as one entry; and the engine's revision as one entry.
+Where every entry and listing a file rests on is as recorded, and the file is
+older than the record's own write, the file is not made again; a file the record holds as written, its
+bytes still those recorded, that the bound seat no longer gives is taken away,
+and any other file it does not give is reported and left. The comparer of the
+files a seat is given with a directory, which `homma agents render --against` runs, is
+this crate's, as the comparer of a seat with a settings file is.

@@ -25,15 +25,16 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::trait_def::{ReleaseHeld, query_encode};
 use super::url::api_root;
-use super::{CreateRepoSpec, Forge, ForgeError, OwnerKind, RepoMetadata, Visibility};
+use super::{CommitStatus, CreateRepoSpec, Forge, ForgeError, OwnerKind, RepoMetadata, Visibility};
 use crate::config::ForgeConfig;
 
 /// A [`Forge`] backed by the Forgejo / Gitea REST API.
 pub struct ForgejoClient {
     api_url: String,
     token:   Option<String>,
-    agent:   ureq::Agent,
+    agent:   crate::tls::Agent,
 }
 
 impl ForgejoClient {
@@ -64,7 +65,7 @@ impl ForgejoClient {
         Self {
             api_url,
             token,
-            agent: ureq::AgentBuilder::new()
+            agent: crate::tls::agent_builder()
                 .user_agent(concat!("homma/", env!("CARGO_PKG_VERSION")))
                 .build(),
         }
@@ -90,36 +91,44 @@ impl ForgejoClient {
             .map(|t| ("Authorization", format!("token {t}")))
     }
 
-    fn get(&self, url: &str) -> Result<ureq::Response, ureq::Error> {
+    fn get(&self, url: &str) -> Result<ureq::Response, Box<ureq::Error>> {
         let mut req = self.agent.get(url);
         if let Some((k, v)) = self.auth_header() {
             req = req.set(k, &v);
         }
-        req.call()
+        req.call().map_err(Box::new)
     }
 
-    fn post_json<T: Serialize>(&self, url: &str, body: &T) -> Result<ureq::Response, ureq::Error> {
+    fn post_json<T: Serialize>(
+        &self,
+        url: &str,
+        body: &T,
+    ) -> Result<ureq::Response, Box<ureq::Error>> {
         let mut req = self.agent.post(url);
         if let Some((k, v)) = self.auth_header() {
             req = req.set(k, &v);
         }
-        req.send_json(body)
+        req.send_json(body).map_err(Box::new)
     }
 
-    fn patch_json<T: Serialize>(&self, url: &str, body: &T) -> Result<ureq::Response, ureq::Error> {
+    fn patch_json<T: Serialize>(
+        &self,
+        url: &str,
+        body: &T,
+    ) -> Result<ureq::Response, Box<ureq::Error>> {
         let mut req = self.agent.request("PATCH", url);
         if let Some((k, v)) = self.auth_header() {
             req = req.set(k, &v);
         }
-        req.send_json(body)
+        req.send_json(body).map_err(Box::new)
     }
 
-    fn delete(&self, url: &str) -> Result<ureq::Response, ureq::Error> {
+    fn delete(&self, url: &str) -> Result<ureq::Response, Box<ureq::Error>> {
         let mut req = self.agent.delete(url);
         if let Some((k, v)) = self.auth_header() {
             req = req.set(k, &v);
         }
-        req.call()
+        req.call().map_err(Box::new)
     }
 }
 
@@ -131,7 +140,7 @@ impl Forge for ForgejoClient {
                 let wire: ForgejoRepo = resp.into_json().map_err(box_backend)?;
                 Ok(wire.into_metadata())
             },
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
     }
 
@@ -139,8 +148,12 @@ impl Forge for ForgejoClient {
         let url = self.repo_path(owner, name);
         match self.get(&url) {
             Ok(_) => Ok(true),
-            Err(ureq::Error::Status(404, _)) => Ok(false),
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(404, _) => Ok(false),
+                    e => Err(map_ureq_error(e, owner, name)),
+                }
+            },
         }
     }
 
@@ -160,13 +173,17 @@ impl Forge for ForgejoClient {
                 let wire: ForgejoRepo = resp.into_json().map_err(box_backend)?;
                 Ok(wire.into_metadata())
             },
-            Err(ureq::Error::Status(409, _)) => {
-                Err(ForgeError::RepoAlreadyExists {
-                    owner: owner.into(),
-                    name:  spec.name.clone(),
-                })
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(409, _) => {
+                        Err(ForgeError::RepoAlreadyExists {
+                            owner: owner.into(),
+                            name:  spec.name.clone(),
+                        })
+                    },
+                    e => Err(map_ureq_error(e, owner, &spec.name)),
+                }
             },
-            Err(e) => Err(map_ureq_error(e, owner, &spec.name)),
         }
     }
 
@@ -177,7 +194,7 @@ impl Forge for ForgejoClient {
         };
         match self.patch_json(&url, &body) {
             Ok(_) => Ok(()),
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
     }
 
@@ -185,7 +202,7 @@ impl Forge for ForgejoClient {
         let url = self.repo_path(owner, name);
         match self.delete(&url) {
             Ok(_) => Ok(()),
-            Err(e) => Err(map_ureq_error(e, owner, name)),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
         }
     }
 
@@ -197,11 +214,157 @@ impl Forge for ForgejoClient {
         let url = format!("{}/user", self.api_url);
         match self.get(&url) {
             Ok(_) => Ok(true),
-            Err(ureq::Error::Status(401, _)) => Ok(false),
-            Err(ureq::Error::Status(403, _)) => Ok(true),
-            Err(e) => Err(map_ureq_error(e, "", "user")),
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(401, _) => Ok(false),
+                    ureq::Error::Status(403, _) => Ok(true),
+                    e => Err(map_ureq_error(e, "", "user")),
+                }
+            },
         }
     }
+
+    /// `POST {api}/repos/{owner}/{name}/statuses/{sha}`, the same body shape
+    /// GitHub takes; Forgejo also accepts `warning`, which nothing here sends.
+    fn set_commit_status(
+        &self,
+        owner: &str,
+        name: &str,
+        sha: &str,
+        status: &CommitStatus,
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/statuses/{sha}", self.repo_path(owner, name));
+        match self.post_json(&url, status) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
+        }
+    }
+
+    /// `GET {api}/repos/{owner}/{name}/git/commits/{sha}`, which Forgejo
+    /// answers 404 for a sha it has not received and 404 for a repository it
+    /// does not have, so a 404 is the commit only when the repository itself
+    /// answers; otherwise it is reported as the repository being absent.
+    fn commit_known(&self, owner: &str, name: &str, sha: &str) -> Result<bool, ForgeError> {
+        let url = format!("{}/git/commits/{sha}", self.repo_path(owner, name));
+        match self.get(&url) {
+            Ok(_) => Ok(true),
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(404, _) => {
+                        if self.repo_exists(owner, name)? {
+                            Ok(false)
+                        } else {
+                            Err(ForgeError::RepoNotFound {
+                                owner: owner.into(),
+                                name:  name.into(),
+                            })
+                        }
+                    },
+                    e => Err(map_ureq_error(e, owner, name)),
+                }
+            },
+        }
+    }
+
+    /// `POST {api}/repos/{owner}/{name}/releases`, the same body GitHub takes.
+    fn create_release(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        body: &str,
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/releases", self.repo_path(owner, name));
+        let payload = super::trait_def::ReleaseBody {
+            tag_name: tag.into(),
+            name:     tag.into(),
+            body:     body.into(),
+        };
+        match self.post_json(&url, &payload) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(map_ureq_error(*e, owner, name)),
+        }
+    }
+
+    /// The release of `tag` is read for its id and the files it holds, and the
+    /// bytes are posted to its assets as a multipart form, which ureq has no
+    /// writer for: the one part is written here.
+    fn attach_asset(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+        file: &str,
+        bytes: &[u8],
+    ) -> Result<(), ForgeError> {
+        let url = format!("{}/releases/tags/{tag}", self.repo_path(owner, name));
+        let held: ReleaseHeld = self
+            .get(&url)
+            .map_err(|e| map_ureq_error(*e, owner, name))?
+            .into_json()
+            .map_err(box_backend)?;
+        if held.holds(file) {
+            return Ok(());
+        }
+        let url = format!(
+            "{}/releases/{}/assets?name={}",
+            self.repo_path(owner, name),
+            held.id,
+            query_encode(file)
+        );
+        let boundary = form_boundary(bytes);
+        let mut body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"attachment\"; \
+             filename=\"{file}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let mut req = self.agent.post(&url).set(
+            "Content-Type",
+            &format!("multipart/form-data; boundary={boundary}"),
+        );
+        if let Some((k, v)) = self.auth_header() {
+            req = req.set(k, &v);
+        }
+        req.send_bytes(&body)
+            .map(|_| ())
+            .map_err(|e| map_ureq_error(e, owner, name))
+    }
+
+    fn release_files(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+    ) -> Result<Option<Vec<String>>, ForgeError> {
+        let url = format!("{}/releases/tags/{tag}", self.repo_path(owner, name));
+        match self.get(&url) {
+            Ok(response) => {
+                let held: ReleaseHeld = response.into_json().map_err(box_backend)?;
+                Ok(Some(held.names()))
+            },
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(404, _) => Ok(None),
+                    e => Err(map_ureq_error(e, owner, name)),
+                }
+            },
+        }
+    }
+}
+
+/// A multipart boundary no part of `bytes` holds: the boundary is lengthened
+/// until the bytes do not contain it.
+fn form_boundary(bytes: &[u8]) -> String {
+    let mut boundary = String::from("homma-attachment-boundary");
+    while bytes
+        .windows(boundary.len())
+        .any(|w| w == boundary.as_bytes())
+    {
+        boundary.push_str("-x");
+    }
+    boundary
 }
 
 /// Wire shape of `GET /repos/{owner}/{name}` (and the response of create-repo
@@ -353,3 +516,7 @@ fn truncate(mut s: String, max: usize) -> String {
 #[cfg(test)]
 #[path = "forgejo_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "forgejo_wire_tests.rs"]
+mod wire_tests;

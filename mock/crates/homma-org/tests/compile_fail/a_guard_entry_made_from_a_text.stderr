@@ -1,0 +1,10 @@
+error[E0624]: associated function `new` is private
+ --> tests/compile_fail/a_guard_entry_made_from_a_text.rs:9:30
+  |
+9 |     let _entry = GuardEntry::new(vec!["a held value".to_string()]);
+  |                              ^^^ private associated function
+  |
+ ::: src/surface_keys/guard.rs
+  |
+  |     pub(crate) const fn new(levels: Vec<String>) -> Self {
+  |     ---------------------------------------------------- private associated function defined here

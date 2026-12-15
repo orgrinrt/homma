@@ -1,0 +1,10 @@
+[package]
+name = "sketch-a-tree-a-session-opens-in-has-its-own-git-directory-and-its-ignore-file"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it.
+[workspace]
+
+[dependencies]

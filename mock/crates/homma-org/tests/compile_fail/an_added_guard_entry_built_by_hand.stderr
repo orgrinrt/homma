@@ -1,0 +1,17 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/compile_fail/an_added_guard_entry_built_by_hand.rs:9:18
+  |
+9 |     let _built = AddedEntry(vec!["a held value".to_string()]);
+  |                  ^^^^^^^^^^
+  |
+note: constructor is not visible here due to private fields
+ --> $WORKSPACE/crates/homma-api/src/config/surface.rs
+  |
+  | pub struct AddedEntry(Vec<String>);
+  |                       ^^^^^^^^^^^ private field
+
+error[E0599]: no associated function or constant named `default` found for struct `AddedEntry` in the current scope
+  --> tests/compile_fail/an_added_guard_entry_built_by_hand.rs:10:32
+   |
+10 |     let _default = AddedEntry::default();
+   |                                ^^^^^^^ associated function or constant not found in `AddedEntry`

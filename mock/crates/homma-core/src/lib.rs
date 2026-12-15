@@ -15,9 +15,23 @@
 //! mockspace spec §47).
 
 pub mod config;
+#[cfg(unix)]
+pub mod engine_pin;
 pub mod forge;
+pub mod hooks;
+pub mod inherit;
+pub mod inject;
+pub mod layers;
+pub mod local;
+pub mod migrate;
+pub mod milestone;
+pub mod release;
 pub mod repo;
+pub mod resolve;
+pub mod scope;
+pub mod swap;
 pub mod testing;
+mod tls;
 
 pub use config::{
     Config,
@@ -25,6 +39,7 @@ pub use config::{
     Defaults,
     ForgeConfig,
     ForgeKind,
+    RegistryConfig,
     RepoConfig,
     WorkspaceConfig,
 };
@@ -37,6 +52,7 @@ pub use forge::{
     RepoMetadata,
     Visibility,
 };
+pub use inject::{Inject, Injected, StatusConfig};
 pub use mockspace_config as mockspace;
 pub use mockspace_template as template;
 pub use repo::{Branch, GixRepo, MirrorOpts, Remote, RepoError, RepoOps, Status, TrackingStatus};

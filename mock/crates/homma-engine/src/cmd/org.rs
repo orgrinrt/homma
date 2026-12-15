@@ -13,7 +13,8 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use homma_api::{Identity, Role, Staffing, Workspace};
-use homma_org::Registry;
+use homma_org::OrgRegistry;
+use homma_org::catalogue::{check_catalogue, handle_fault};
 
 /// The standing instruction every generated definition carries.
 ///
@@ -59,6 +60,20 @@ pub fn load(path: &Path) -> Result<Workspace> {
             id.handle
         );
     }
+    // What spans entries: a name, an alias or an address used twice, an office
+    // whose holder is missing or holds another. Every fault at once, so one
+    // edit of the file fixes them all.
+    let faults = check_catalogue(&ws);
+    anyhow::ensure!(
+        faults.is_empty(),
+        "in {}: the catalogue does not hold:\n{}",
+        path.display(),
+        faults
+            .iter()
+            .map(|f| format!("  {f}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
     Ok(ws)
 }
 
@@ -72,7 +87,7 @@ pub struct Line {
 }
 
 pub fn list(ws: &Workspace) -> Vec<Line> {
-    let registry = Registry::new(ws);
+    let registry = OrgRegistry::new(ws);
     registry
         .all()
         .into_iter()
@@ -133,31 +148,30 @@ pub fn add(ws: &mut Workspace, id: Identity) -> Result<()> {
             .collect::<Vec<_>>()
             .join(", ")
     );
+    // And what spans entries, so an address another entry answers to is refused
+    // before it is written rather than on the next read of the file.
+    let faults = check_catalogue(&probe);
+    anyhow::ensure!(
+        faults.is_empty(),
+        "{}",
+        faults
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; ")
+    );
 
     ws.org.insert(id.handle.clone(), id);
     Ok(())
 }
 
-/// A handle becomes a directory name and a file name, so it is checked as one.
+/// A handle becomes a directory name and a file name, so it is checked as one,
+/// by the catalogue's own rule.
 fn check_handle(handle: &str) -> Result<()> {
-    anyhow::ensure!(!handle.is_empty(), "a handle cannot be empty");
-    anyhow::ensure!(
-        handle != "." && handle != "..",
-        "`{handle}` names a directory that already means something else"
-    );
-    anyhow::ensure!(
-        !handle.contains('/') && !handle.contains('\\'),
-        "`{handle}` carries a path separator, so it would address a file \
-         outside the directory it belongs in"
-    );
-    anyhow::ensure!(
-        handle
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
-        "`{handle}` carries a character outside [a-z0-9-_], and a handle is a \
-         directory name, a file name and a reference target at once"
-    );
-    Ok(())
+    match handle_fault(handle) {
+        Some(why) => anyhow::bail!("`{handle}`: {why}"),
+        None => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -167,19 +181,19 @@ mod tests {
     const ORG: &str = r#"
 content_repo = "git@example.invalid:someone/content.git"
 
-[org.op]
+[org.oz]
 role = "king"
-handle = "op"
+handle = "oz"
 
-[org.paja]
+[org.pike]
 role = "hand"
 staffed = true
-handle = "paja"
-nickname = "Paja"
+handle = "pike"
+nickname = "Pike"
 domain = "tooling"
-git_name = "paja"
-git_email = "paja@example.invalid"
-workspace = "/tmp/paja"
+git_name = "pike"
+git_email = "pike@example.invalid"
+workspace = "/tmp/pike"
 
 [org.nameless]
 role = "hand"
@@ -210,7 +224,7 @@ domain = "rendering"
             line_for(&lines, "nameless").staffing,
             Staffing::Incomplete(_)
         ));
-        assert_eq!(line_for(&lines, "paja").staffing, Staffing::Staffed);
+        assert_eq!(line_for(&lines, "pike").staffing, Staffing::Staffed);
     }
 
     #[test]
@@ -227,7 +241,7 @@ domain = "rendering"
     #[test]
     fn adding_a_duplicate_handle_is_refused() {
         let mut w = ws();
-        let err = add(&mut w, Identity::new(Role::Hand, "paja")).unwrap_err();
+        let err = add(&mut w, Identity::new(Role::Hand, "pike")).unwrap_err();
         assert!(err.to_string().contains("already in the registry"));
     }
 
@@ -251,6 +265,55 @@ domain = "rendering"
         id.nickname = Some("Sneaky\nmemory: project".into());
         let err = add(&mut w, id).unwrap_err();
         assert!(err.to_string().contains("control characters"));
+    }
+
+    #[test]
+    fn adding_an_entry_whose_address_another_answers_to_is_refused() {
+        let mut w = ws();
+        let mut id = Identity::new(Role::Journeyman, "kent");
+        id.git_email = Some("PIKE+kent@example.invalid".into());
+        let err = add(&mut w, id).unwrap_err().to_string();
+        assert!(err.contains("pike@example.invalid"), "{err}");
+        assert!(!w.org.contains_key("kent"));
+    }
+
+    #[test]
+    fn a_handle_of_the_roster_with_a_dot_or_an_umlaut_is_added() {
+        let mut w = ws();
+        for handle in ["os.si", "säkä", "pöllö"] {
+            add(&mut w, Identity::new(Role::Hand, handle)).unwrap();
+        }
+    }
+
+    #[test]
+    fn loading_a_catalogue_that_breaks_a_constraint_is_refused_with_every_fault() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("homma.toml");
+        let text = format!(
+            "{ORG}\n[org.kent]\nrole = \"journeyman\"\nhandle = \"kent\"\ngit_email = \
+             \"Pike+x@example.invalid\"\n\n[offices.chair]\nholder = \"vardon\"\n"
+        );
+        std::fs::write(&path, text).unwrap();
+        let err = format!("{:#}", load(&path).unwrap_err());
+        assert!(err.contains("does not hold"), "{err}");
+        assert!(
+            err.contains("pike@example.invalid"),
+            "the shared address is named: {err}"
+        );
+        assert!(err.contains("vardon"), "the missing holder is named: {err}");
+    }
+
+    #[test]
+    fn loading_a_whole_catalogue_reads_its_offices() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("homma.toml");
+        std::fs::write(
+            &path,
+            format!("{ORG}\n[offices.workshop-desk]\nholder = \"pike\"\n"),
+        )
+        .unwrap();
+        let w = load(&path).unwrap();
+        assert_eq!(w.offices["workshop-desk"].holder.as_deref(), Some("pike"));
     }
 
     #[test]

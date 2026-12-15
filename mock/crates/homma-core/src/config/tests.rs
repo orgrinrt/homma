@@ -49,6 +49,70 @@ api_url = "https://codeberg.org/api/v1"
     }
 
     #[test]
+    fn markers_default_to_the_two_manifests_and_a_table_adds_rows_over_them() {
+        use homma_api::Signal;
+        let c = cfg(TWO_FORGES);
+        assert_eq!(c.markers, homma_api::Markers::default());
+        assert_eq!(c.markers.signal_of("Cargo.toml"), Some(Signal::Cargo));
+        let c = cfg(&format!(
+            "{TWO_FORGES}\n[markers]\n\"polka.toml\" = \"content\"\n\"deno.json\" = \"content\"\n"
+        ));
+        assert_eq!(c.markers.signal_of("polka.toml"), Some(Signal::Content));
+        assert_eq!(c.markers.signal_of("deno.json"), Some(Signal::Content));
+        assert_eq!(c.markers.signal_of("Cargo.toml"), Some(Signal::Cargo));
+        let err = Config::parse(&format!(
+            "{TWO_FORGES}\n[markers]\n\"x.toml\" = \"prose\"\n"
+        ))
+        .unwrap_err();
+        let text = format!(
+            "{err} {:?}",
+            std::error::Error::source(&err).map(|s| s.to_string())
+        );
+        assert!(text.contains("prose"), "{text}");
+    }
+
+    #[test]
+    fn the_three_registries_exist_and_take_the_inherited_command_with_their_own_key() {
+        let c = cfg(TWO_FORGES);
+        for (key, host) in RegistryConfig::KNOWN {
+            let reg = c
+                .registry(key)
+                .unwrap_or_else(|| panic!("{key} is missing"));
+            let argv = reg.token_cmd.as_ref().unwrap();
+            assert_eq!(argv[0], "/ws/.shared/scripts/release/auth");
+            assert_eq!(argv[2], *key);
+            assert!(
+                !argv
+                    .iter()
+                    .any(|a| a.contains("{host}") || a.contains(host))
+            );
+            assert_eq!(reg.token_env, None);
+        }
+    }
+
+    #[test]
+    fn a_registrys_own_fields_are_kept_and_a_wrong_field_is_refused() {
+        let c = cfg(&format!(
+            "{TWO_FORGES}\n[registries.npm]\ntoken_env = \"NPM_TOKEN\"\ntoken_cmd = [\"op\", \"read\", \"{{forge}}\", \"{{host}}\"]\n"
+        ));
+        let npm = c.registry("npm").unwrap();
+        assert_eq!(npm.token_env.as_deref(), Some("NPM_TOKEN"));
+        assert_eq!(npm.token_cmd.as_ref().unwrap(), &[
+            "op",
+            "read",
+            "npm",
+            "registry.npmjs.org"
+        ]);
+        assert_eq!(
+            c.registry("jsr").unwrap().token_cmd.as_ref().unwrap()[2],
+            "jsr"
+        );
+        assert!(
+            Config::parse(&format!("{TWO_FORGES}\n[registries.npm]\ntoken = \"x\"\n")).is_err()
+        );
+    }
+
+    #[test]
     fn a_relative_program_path_is_anchored_to_the_workspace_root() {
         // Not to the working directory. `homma` is meant to run from inside a
         // member clone, where a path relative to cwd names nothing.
@@ -155,7 +219,7 @@ token_env = "SOMETHING"
 }
 
 #[cfg(test)]
-mod tests {
+mod workspace_path_tests {
     use crate::config::*;
 
     #[test]
@@ -165,7 +229,7 @@ mod tests {
         // from any other workspace resolved into that one, and the configs
         // stage would have written files into it.
         let dir = tempfile::tempdir().unwrap();
-        let ws = dir.path().join("kamu-canon");
+        let ws = dir.path().join("kelp-canon");
         std::fs::create_dir_all(&ws).unwrap();
         let at = ws.join("homma.toml");
         std::fs::write(&at, "[workspace]\nname = \"w\"\n").unwrap();
@@ -185,7 +249,7 @@ mod tests {
         // it asserts. Every path in the program hangs off this one, and a
         // relative result is what made the aggregated hooks inert.
         let dir = tempfile::tempdir().unwrap();
-        let ws = dir.path().join("kamu-canon");
+        let ws = dir.path().join("kelp-canon");
         std::fs::create_dir_all(&ws).unwrap();
         std::fs::write(ws.join("homma.toml"), "[workspace]\nname = \"w\"\n").unwrap();
 
@@ -381,5 +445,93 @@ name = "w"
         cfg.settle_deny(Path::new("/somewhere/else"));
         assert_eq!(cfg.deny[0].path, once);
         assert_eq!(once, dir.path().join("scratch"));
+    }
+}
+
+/// The load that takes every clone of the workspace whatever the local file narrows to, which the release
+/// verbs use: which repositories a clone is for says nothing about which can be released from it.
+#[cfg(test)]
+mod whole_load_tests {
+    use crate::config::*;
+
+    /// Two clones under a workspace whose local file names only `inside`.
+    fn two_clones_and_a_scope_of_one() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        crate::testing::two_clones_and_a_scope_of_one(dir.path());
+        dir
+    }
+
+    fn names(cfg: &Config) -> Vec<&str> {
+        cfg.repos.keys().map(String::as_str).collect()
+    }
+
+    /// The control: the ordinary load still leaves the clone outside the scope out, so the whole load
+    /// below is a difference and not a loader that never narrowed.
+    #[test]
+    fn the_scoped_load_holds_only_the_clone_the_local_file_names() {
+        let dir = two_clones_and_a_scope_of_one();
+        let cfg = Config::from_path(&dir.path().join("homma.toml")).unwrap();
+        assert_eq!(names(&cfg), ["inside"]);
+    }
+
+    #[test]
+    fn the_whole_load_holds_every_clone_whatever_the_local_file_names() {
+        let dir = two_clones_and_a_scope_of_one();
+        let cfg = Config::from_path_whole(&dir.path().join("homma.toml")).unwrap();
+        assert_eq!(names(&cfg), ["inside", "outside"]);
+    }
+
+    /// The members and the scope the config reports agree, so a name the whole load holds is never
+    /// refused as outside a scope it did not apply.
+    #[test]
+    fn the_whole_load_reports_a_scope_that_admits_what_it_holds() {
+        let dir = two_clones_and_a_scope_of_one();
+        let cfg = Config::from_path_whole(&dir.path().join("homma.toml")).unwrap();
+        assert!(cfg.scope.admits("outside"));
+        assert!(cfg.scope.names().is_none());
+    }
+}
+
+#[cfg(test)]
+mod live_default_tests {
+    use crate::config::*;
+
+    #[test]
+    fn a_manifest_without_the_new_keys_reads_the_values_in_use() {
+        // The value a running workspace reads today, given as configuration
+        // rather than compiled in: `HOMMA_TEST_SERVICE_PREFIX`. Without it, the
+        // test says so and returns. Failing control: with the default changed, a
+        // manifest that sets nothing moves where the credential is found.
+        let Ok(prefix) = std::env::var("HOMMA_TEST_SERVICE_PREFIX") else {
+            eprintln!("skipped: HOMMA_TEST_SERVICE_PREFIX is not set");
+            return;
+        };
+        let c = Config::parse("[workspace]\nname = \"w\"\n").unwrap();
+        assert_eq!(c.auth.service_prefix(), prefix);
+    }
+
+    #[test]
+    fn a_manifest_that_sets_the_new_keys_is_read_by_them() {
+        let c = Config::parse(
+            "[workspace]\nname = \"w\"\n[session]\ncloud_var = \"GLADE_CLOUD\"\nrole = \"helper\"\nrole_var = \"GLADE_ROLE\"\n[auth]\nservice_prefix = \"glade-release\"\n",
+        )
+        .unwrap();
+        assert_eq!(c.session.cloud_var, "GLADE_CLOUD");
+        assert_eq!(c.session.role.as_ref().map(|r| r.as_str()), Some("helper"));
+        assert_eq!(c.session.role_var.as_deref(), Some("GLADE_ROLE"));
+        assert_eq!(c.auth.service_prefix(), "glade-release");
+    }
+
+    #[test]
+    fn an_unknown_key_of_the_session_table_is_refused() {
+        assert!(Config::parse("[workspace]\nname = \"w\"\n[session]\ncloud = \"X\"\n").is_err());
+    }
+
+    #[test]
+    fn a_workspace_name_that_cannot_be_a_directory_is_refused_at_parse() {
+        for bad in ["", ".hidden", "a/b", ".."] {
+            let text = format!("[workspace]\nname = {bad:?}\n");
+            assert!(Config::parse(&text).is_err(), "{bad:?} was taken");
+        }
     }
 }

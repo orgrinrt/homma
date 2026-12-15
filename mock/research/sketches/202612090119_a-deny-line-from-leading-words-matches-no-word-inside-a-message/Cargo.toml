@@ -1,0 +1,10 @@
+[package]
+name = "sketch-a-deny-line-from-leading-words-matches-no-word-inside-a-message"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A sketch stands alone: it is no member of the mock workspace above it.
+[workspace]
+
+[dependencies]

@@ -1,0 +1,11 @@
+error[E0603]: struct `DenialRowForm` is private
+  --> tests/compile_fail/denials/a_denial_s_text_written_out_of_a_loaded_row.rs:15:30
+   |
+15 | use homma_org::surface_keys::DenialRowForm;
+   |                              ^^^^^^^^^^^^^ private struct
+   |
+note: the struct `DenialRowForm` is defined here
+  --> src/surface_keys/mod.rs
+   |
+   | pub(crate) use denial_form::DenialRowForm;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^

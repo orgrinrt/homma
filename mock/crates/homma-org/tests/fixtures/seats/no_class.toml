@@ -1,0 +1,4 @@
+[[seat]]
+id = "empty"
+description = "Holds no class."
+classes = []

@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": ["Read", "Bash(ls)"],
+    "deny": [
+      "Bash(git * restore*)",
+      "Bash(git commit * --no-verify*)",
+      "Bash(*secret*)",
+      "Bash(rm -rf *)",
+      "Edit(/x/**)",
+      "WebFetch"
+    ]
+  }
+}

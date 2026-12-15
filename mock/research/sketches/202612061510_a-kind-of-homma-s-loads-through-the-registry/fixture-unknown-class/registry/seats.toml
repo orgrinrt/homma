@@ -1,0 +1,4 @@
+[[seat]]
+id = "coord"
+description = "A seat naming a class no row declares."
+classes = ["nobody"]

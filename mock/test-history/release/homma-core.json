@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "flavour": "release::",
+  "member": "homma-core",
+  "green": null,
+  "tests": {
+    "homma-core": {
+      "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
+        "secs": 10.3,
+        "passed": true,
+        "passed_at": "3e32f1b4abbbe5c95424c01151217cb2f07423d3048a95a65ab3802fa6c21b64"
+      }
+    }
+  },
+  "bins": {}
+}

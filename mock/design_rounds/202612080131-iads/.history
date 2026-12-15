@@ -1,0 +1,50 @@
+e440784 chore: lock src changelist 202612080131-iads
+624cd05 doc: bring the source changelist in line with the third fix
+b72f5a5 fix: give a renamed write's name the hint a bare call has
+339e1be test: ask a renamed write's name to carry the hint to rename it
+ba72fbc fix: close only the groups around a name before a bare call's arguments
+83a1932 test: hold a call of a function's result as no bare call in tokens
+4d99b0f fix: read an import inside a macro body in every spelling
+c6e5abd test: ask the check to read an import inside a macro body
+1c9ffcd doc: bring the source changelist in line with the second fix
+db592eb fix: read a shared name, no cast as an import, and nested parentheses
+88bef74 test: ask the check to read a shared name, a cast, nested parentheses
+f412b46 chore: record the test history of the full runs
+225a0bf doc: bring the source changelist in line with the fix as it stands
+b03b28d test: hold an alias declared before the alias it renames
+d3d1878 fix: say the witness is made once and drop a line that cannot fail
+31b942b fix: read every spelling of a path and the error regions it reads
+ac57bf6 test: ask the check to read spellings, macros and error regions
+d7b5bdb doc: add the source changelist for the check and witness fixes
+fafc601 chore: lock doc changelist 202612080131-iads
+e41318e doc: say what the check reads of a spelling and of a syntax error
+76dc1de topic: file what the check says of a file it cannot parse
+154d733 chore: unlock design round, deprecate src and unlock doc
+c0e572e chore: record the test history of the full run
+1debaf7 doc: bring the source changelist in line with the source as it stands
+d5913be fix: read aliases, macros, use groups and gates, and fail on no read
+df3e5a8 fix: give one witness to a test process and refuse a second
+5dba2f6 test: ask the check on a test's process to read what it misses
+2b715a6 doc: add the source changelist of the check and witness round
+897534c chore: lock doc changelist 202612080131-iads
+48aeda5 doc: render the fixture design with the check's reading
+6cdce6b doc: say what the check reads and that a process has one witness
+287c551 topic: file the check on a test's process and the one witness
+0e16d2c fix: read a marker comment on its own line and name a worktree index
+a4b9a5b chore: close design round 202612080010-pqk5
+d3d5af5 chore: lock src changelist 202612080010-pqk5
+5d2f746 chore: record the test history of the full run of the engine
+ed29532 doc: bring the source changelist in line with the common directory
+24fb2ea fix: name the main checkout's index in a linked worktree's search
+8a4d08d test: hold what a search says in a linked worktree of its indexes
+61839a4 fix: read a marker comment alone on the last line as the answer
+c458498 test: hold a comment on a line of its own as the marker's answer
+166e5d4 doc: add the source changelist of the marker and search round
+291b809 chore: lock doc changelist 202612080010-pqk5
+2022480 doc: say how a search in a linked worktree names the indexes
+088d685 doc: add the topics and doc changelist of a marker and search round
+2f1d8fc feat: refuse a settings write with no seat bound
+a7f46ba chore: close design round 202612070926-dnrq
+ea6488c chore: lock src changelist 202612070926-dnrq
+65426b3 doc: say the refusal test of the source changelist runs only off unix
+c9ebbf7 chore: record the test history of the full runs of the touched crates

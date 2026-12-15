@@ -10,24 +10,44 @@
 
 use std::process::ExitCode;
 
-use clap::Parser;
 use tracing_subscriber::{EnvFilter, fmt};
 
-use crate::cli::Cli;
+use crate::cmd::tools::groups::{Parsed, parse};
 
 mod cli;
 mod cmd;
+mod files;
 mod output;
+mod panicked;
+#[cfg(test)]
+mod panicked_tests;
 
 fn main() -> ExitCode {
-    let cli = Cli::parse();
-    init_logging(cli.verbosity);
-    match cmd::run(cli) {
+    panicked::install();
+    let outcome = match parse() {
+        Parsed::Cli(cli) => {
+            init_logging(cli.verbosity);
+            cmd::run(*cli)
+        },
+        Parsed::Handed(h) => {
+            init_logging(h.verbosity);
+            cmd::tools::run_handed(h)
+        },
+    };
+    match outcome {
         Ok(cmd::Outcome::Ok) => ExitCode::SUCCESS,
         Ok(cmd::Outcome::ReportedFailure) => ExitCode::FAILURE,
+        Ok(cmd::Outcome::Exit(n)) => ExitCode::from(n),
+        // `2`, not `FAILURE`, and the distinction is the whole contract a
+        // caller has with this binary: `1` is a command that ran and reported,
+        // `2` is one that could not run. Both were `1` while the commit gate
+        // read the code to decide what to tell somebody, so an unparseable
+        // workspace manifest arrived looking exactly like a repository owing a
+        // config, and the advice that followed was to run a command that fails
+        // on the same manifest.
         Err(e) => {
             eprintln!("error: {e:#}");
-            ExitCode::FAILURE
+            ExitCode::from(2)
         },
     }
 }
