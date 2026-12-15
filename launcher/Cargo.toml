@@ -40,8 +40,9 @@ include = ["src/**/*.rs", "LICENSE"]
 # every operator installs and it moves when the number here moves. A bare
 # prerelease number is a caret requirement and would take newer releases too.
 # The contracts crate is the one that renki was built against, so the two
-# cannot disagree.
-renki = "=0.0.5-rc.7"
+# cannot disagree. This release is the first whose descriptor can say that the
+# repository's file is the engine's manifest too.
+renki = "=0.0.5-rc.8"
 renki-config = "=0.0.3-rc.2"
 notko = { version = "0.0.1", default-features = false }
 

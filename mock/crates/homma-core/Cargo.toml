@@ -48,7 +48,7 @@ gix = { version = "0.87", default-features = false, features = [
 [target.'cfg(unix)'.dependencies]
 # At the exact versions the launcher takes, so the launcher and the engine build one renki;
 # `tests/one_renki.rs` of the engine fails while they differ.
-renki = "=0.0.5-rc.7"
+renki = "=0.0.5-rc.8"
 renki-config = "=0.0.3-rc.2"
 renki-manifest = "=0.0.1-rc.2"
 
