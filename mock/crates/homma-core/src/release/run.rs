@@ -5,6 +5,7 @@
 //! The release itself, in the nine steps of the deep dive, stopping at the
 //! first refusal. Each step is a function so a test can call one alone.
 
+use std::num::NonZeroU64;
 use std::path::Path;
 
 use homma_api::{Finding, GateRun, Markers, Verdict};
@@ -50,6 +51,8 @@ pub struct Setup<'a> {
     /// Whether step 7 attaches the built files: the workspace declares it and
     /// the run was not told not to.
     pub attach:    bool,
+    /// The most bytes of a forge release's body, the workspace's `[release]` bound.
+    pub body_max:  NonZeroU64,
     /// The forge profile the repository is on, whose web address a built file's address on a
     /// forge release is composed from.
     pub profile:   &'a ForgeConfig,

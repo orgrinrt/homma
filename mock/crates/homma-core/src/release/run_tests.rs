@@ -153,11 +153,8 @@ impl Fixture {
     fn with_manifest(file: &str, text: &str) -> Self {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
-        assert!(
-            sh::run(bare.path(), "git", &["init", "--quiet", "--bare"])
-                .unwrap()
-                .ok()
-        );
+        let init = sh::run(bare.path(), "git", &["init", "--quiet", "--bare"]);
+        assert!(init.unwrap().ok());
         let f = Fixture {
             work,
             _bare: bare,
@@ -248,6 +245,7 @@ fn setup<'a>(
         // a repository declaring nothing builds nothing, so nothing is kept here
         cache: Path::new("/nonexistent-cache"),
         attach: false,
+        body_max: homma_api::ReleaseConfig::default().body_max_bytes,
         profile: profile("https://forge.test"),
         owner: "o",
     }

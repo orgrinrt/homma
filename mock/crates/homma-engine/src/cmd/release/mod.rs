@@ -345,7 +345,7 @@ fn run_cmd(
         ));
     }
     let store = store(cli);
-    let declared = attach::declared(cfg.release.as_ref())?;
+    let (declared, body_max) = attach::declared(cfg.release.as_ref())?;
     let token = token_source(cfg);
     let forge_route = forge_route_of(&config_path(cli))?;
     let history_scan = history_scan_of(&config_path(cli))?;
@@ -413,7 +413,6 @@ fn run_cmd(
         let (client, owner, profile) = forge_for(cfg, r)?;
         let kind = profile.kind;
         let published = published_for(cfg, root)?;
-        let date = clock::today();
         // where a built file is kept; a repository declaring none needs none
         let cache = match crate::cmd::tools::cache::root() {
             Ok(cache) => cache,
@@ -437,7 +436,7 @@ fn run_cmd(
             remote: "origin",
             trunk,
             release: release_line,
-            date: &date,
+            date: &clock::today(),
             token: &token,
             served: &publish::registry_serves,
             published: &published,
@@ -445,6 +444,7 @@ fn run_cmd(
             builder: &RealBuild,
             cache: &cache,
             attach: attach::attaches(declared, no_attach),
+            body_max,
             profile,
             owner: &owner,
         };

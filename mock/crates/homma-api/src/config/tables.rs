@@ -6,7 +6,7 @@
 //! The tables of the reading passes: `[search]`, `[summary]` and `[ask]`.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU64, NonZeroUsize};
 
 use serde::{Deserialize, Serialize};
 
@@ -117,12 +117,27 @@ pub struct WhatConfig {
 /// What a release may do on the workspace's behalf, the `[release]` table.
 ///
 /// A new top-level table: a manifest takes it once no engine in use refuses it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ReleaseConfig {
     /// Whether a release attaches the files it builds to the forge release.
     /// Uploading is a write a workspace may not allow, so it is off unless declared.
-    pub attach: bool,
+    pub attach:         bool,
+    /// The most bytes of a forge release's body, as UTF-8; a changelog block over it is cut at a
+    /// line. A whole number above zero, so a bound of nothing does not read.
+    pub body_max_bytes: NonZeroU64,
+}
+
+/// The default bound of a release body, in bytes: under the 125000 characters a GitHub release
+/// body takes and under the 131072 bytes Linux takes for one environment string.
+const BODY_MAX_BYTES: NonZeroU64 = NonZeroU64::new(120_000).unwrap();
+impl Default for ReleaseConfig {
+    fn default() -> Self {
+        Self {
+            attach:         false,
+            body_max_bytes: BODY_MAX_BYTES,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -159,5 +174,22 @@ mod tests {
         );
         assert!(toml::from_str::<ReleaseConfig>("attach = \"yes\"\n").is_err());
         assert!(toml::from_str::<ReleaseConfig>("attaches = true\n").is_err());
+    }
+
+    /// Failing control: a `u64` field takes `0`, and a default over 125000 breaks the first line.
+    #[test]
+    fn the_release_table_bounds_a_body_at_120000_bytes_and_refuses_a_bound_of_nothing() {
+        let read = |s: &str| toml::from_str::<ReleaseConfig>(s);
+        let bound = |s: &str| read(s).unwrap().body_max_bytes.get();
+        assert_eq!(ReleaseConfig::default().body_max_bytes.get(), 120_000);
+        assert_eq!(bound(""), 120_000);
+        assert_eq!(bound("body_max_bytes = 300\n"), 300);
+        assert_eq!(bound("body_max_bytes = 1\n"), 1);
+        for refused in ["0", "-1", "1.5", "\"big\""] {
+            let table = format!("body_max_bytes = {refused}\n");
+            assert!(read(&table).is_err(), "{refused}");
+        }
+        assert!(read("body_max_byte = 1\n").is_err());
+        assert!(read("attach = true\nbody_max_bytes = 5\n").unwrap().attach);
     }
 }
