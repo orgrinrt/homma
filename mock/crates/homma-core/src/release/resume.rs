@@ -30,7 +30,9 @@ use super::{built_attach, changelog, check, git};
 /// A file the tag names that this run left off the release, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeftOff {
+    /// The name the file would have had as an asset of the release.
     pub name: String,
+    /// What kept it off: the target this machine builds for, or the digest the build had.
     pub why:  String,
 }
 
@@ -39,7 +41,9 @@ pub struct LeftOff {
 pub struct Finished {
     /// The plan of the release, read at the tag's commit.
     pub plan:         Plan,
+    /// The name of the tag the run finished the release of.
     pub tag:          String,
+    /// The commit that tag names.
     pub tag_sha:      String,
     /// Whether this run made the forge release, which was not there.
     pub made_release: bool,
@@ -51,6 +55,7 @@ pub struct Finished {
     pub left_off:     Vec<LeftOff>,
     /// What this run published, which no registry served.
     pub published:    Vec<(Registry, String, Version)>,
+    /// The commit of the badges branch the run wrote.
     pub badges_sha:   String,
     /// The rows the tag holds, those with no `url` among them, in the order the files are declared.
     pub rows:         Vec<Row>,
@@ -299,15 +304,32 @@ fn plan_of_tag(
     )
 }
 
+/// What a run naming the version of a tag already made came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Finish {
+    /// The run finished the release the tag began.
+    Done(Box<Finished>),
+    /// The run was a dry run: the plan of the release the tag began, and nothing moved.
+    Planned(Plan),
+}
+
 /// The release a tag began, finished by a run naming `version`; with `dry_run` the plan of that
 /// release and nothing moved. `runs` gives the gate run of the commit the release was made from.
+///
+/// Before the tag is held the run writes nothing the clone keeps but what its two fetches bring and
+/// the checkout beside it, which goes when the run ends, and a dry run stops there. The tag is held
+/// in the clone before its rows are read, since they are read through the clone's ref, so a tag
+/// whose rows are refused is left held and nothing after it has run.
+///
+/// # Errors
+/// The refusal of the step that stopped, with what the steps before it did left as it is.
 pub fn finish(
     setup: &Setup<'_>,
     root: &Path,
     version: &Version,
     runs: impl GateRuns,
     dry_run: bool,
-) -> Result<Result<Finished, Plan>, ReleaseError> {
+) -> Result<Finish, ReleaseError> {
     let tag = tag_of(root, setup.remote, version)?
         .ok_or_else(|| ReleaseError::NoTag(version.to_string()))?;
     let line = git::fetch_branch(root, setup.remote, setup.release)?;
@@ -330,7 +352,7 @@ pub fn finish(
         setup.date,
     )?;
     if dry_run {
-        return Ok(Err(plan));
+        return Ok(Finish::Planned(plan));
     }
     step_hold_tag(setup, root, &tag, &tag_sha)?;
     let rows = rows_of(root, &tag, &plan.built)?;
@@ -363,7 +385,7 @@ pub fn finish(
     to_publish.publishes = unserved.clone();
     step_publish(setup, &checkout.path, &to_publish)?;
     let badges_sha = step_badges(setup, root, &run, &plan)?;
-    Ok(Ok(Finished {
+    Ok(Finish::Done(Box::new(Finished {
         attached: gathered.ready.iter().map(|f| f.name.clone()).collect(),
         held: gathered.held,
         left_off: gathered.left_off,
@@ -374,5 +396,5 @@ pub fn finish(
         published: unserved,
         badges_sha,
         rows,
-    }))
+    })))
 }

@@ -459,8 +459,10 @@ fn run_cmd(
                             .map_err(|e| run::ReleaseError::from(std::io::Error::other(e)))
                     });
                     match resume::finish(&setup, root, version, gates, dry_run) {
-                        Ok(Ok(done)) => lines.extend(attach::finished_lines(&done)),
-                        Ok(Err(p)) => {
+                        Ok(resume::Finish::Done(done)) => {
+                            lines.extend(attach::finished_lines(&done))
+                        },
+                        Ok(resume::Finish::Planned(p)) => {
                             lines.push(format!("{name}: {}\n{p}", branches_line(cfg, root)))
                         },
                         Err(e) => {
