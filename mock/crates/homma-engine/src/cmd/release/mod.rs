@@ -35,6 +35,7 @@ mod estate;
 mod gating;
 mod order;
 mod sweep;
+mod table;
 mod versions;
 use commands::{forge_route_of, history_refusal, history_scan_of};
 use gating::gate_cmd;
@@ -322,7 +323,7 @@ fn plan_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>, aim: Aim) -> Result<Out
         branches_checked(cfg, &root)?.0,
         aim,
         &clock::today(),
-        attach::declared(cfg.release.as_ref())?.1,
+        table::declared(cfg.release.as_ref())?.1,
     )?;
     finish(cli, Report {
         ok:    true,
@@ -346,7 +347,7 @@ fn run_cmd(
         ));
     }
     let store = store(cli);
-    let (declared, body_max) = attach::declared(cfg.release.as_ref())?;
+    let (declared, body_max) = table::declared(cfg.release.as_ref())?;
     let forge_route = forge_route_of(&config_path(cli))?;
     let history_scan = history_scan_of(&config_path(cli))?;
     let names: Vec<String> = match repo {

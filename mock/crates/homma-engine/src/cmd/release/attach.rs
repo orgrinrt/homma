@@ -1,25 +1,9 @@
 //! Whether a release attaches the files it built, and what a run says of them.
 
-use std::num::NonZeroU64;
-
-use anyhow::{Context, Result};
-use homma_api::ReleaseConfig;
 use homma_core::release::built_build::BuiltFile;
 use homma_core::release::built_rows::{self, Row};
 use homma_core::release::resume::Finished;
 use homma_core::release::run::Released;
-
-/// What the workspace's `[release]` table declares, read once: whether a release attaches,
-/// `attach = true`, off where the table is absent, and the bound of a forge release's body in
-/// bytes, `body_max_bytes`, its default where the table is absent. An error where the table does
-/// not read.
-pub(super) fn declared(release: Option<&toml::Value>) -> Result<(bool, NonZeroU64)> {
-    let table: ReleaseConfig = match release {
-        Some(v) => v.clone().try_into().context("reading `[release]`")?,
-        None => ReleaseConfig::default(),
-    };
-    Ok((table.attach, table.body_max_bytes))
-}
 
 /// Whether this run attaches: the workspace declares it and `--no-attach` was not given.
 pub(super) fn attaches(declared: bool, no_attach: bool) -> bool {
