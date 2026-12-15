@@ -17,6 +17,11 @@
 //! command is `homma workspace`, which runs where there is no workspace yet
 //! and so cannot be the engine's. Everything else a tool can hook is left
 //! alone.
+//!
+//! The repository's `homma.toml` is the engine's manifest as much as the
+//! launcher's, and the descriptor says so: the launcher reads its pin and rows
+//! from it and leaves every other key to the engine, refusing there only a
+//! setting of the person's, which belongs in the person's own file.
 
 pub mod settings;
 pub mod workspace;
@@ -24,7 +29,7 @@ pub mod workspace;
 use std::path::Path;
 use std::process::ExitCode;
 
-use renki::{Anchor, Hooks, Locate, Tool, pin_keys};
+use renki::{Anchor, Hooks, Locate, RepoFile, Tool, pin_keys};
 
 /// The canonical repository: the engine source when a config sets no
 /// `homma_git`.
@@ -60,6 +65,12 @@ pub const TOOL: Tool = Tool {
     // The person's file, and the one command that reads it before there is
     // a workspace to run the engine in.
     settings: settings::SETTINGS,
+    // `homma.toml` is the engine's manifest whole, so every key of it beside
+    // the pin and the rows is the engine's to read and to judge. Left to the
+    // convention, each of them would be refused as a setting this tool does
+    // not have, before the engine ever ran. A setting of the person's scope
+    // written there is still refused, and the person's file is checked whole.
+    repo_file: RepoFile::EngineReadsToo,
     commands: workspace::COMMANDS,
     hooks: Hooks {
         verify_engine_dir: Some(engine_dir_holds_the_engine),

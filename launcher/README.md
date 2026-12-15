@@ -14,6 +14,8 @@ cargo install homma
 
 Pin the engine at the top of the workspace's `homma.toml` with one of `homma_version`, `homma_tag`, `homma_rev` or `homma_branch`, and `homma_git` names another repository to fetch it from. A version can be a range like `^0.4`, which takes the highest release inside it. The commit a pin of the committed manifest resolves to is kept in `homma.lock` beside it, which you commit, and it moves where the pin's text changes. `homma pin update` moves it to the newest engine of a range or a branch, and `homma engine pin <release>` moves a tag or a version pin to a release and writes the rows that release holds into the manifest beside the pin. A row sits under `homma_built`, one for each target, and names the built file of that target, and a machine with a row for its own target runs that file instead of building the engine. With no pin the launcher stops and says where to add one. `--engine <path>` points the launcher at the engine's own package directory in a checkout instead, the directory of the `homma-engine` package and not the top of the repository, which the launcher names when it is given the top, and which is for working on the engine itself.
 
+The manifest is the engine's as much as the launcher's, so the launcher reads its pin and rows from it and leaves every other key to the engine. Your own settings, the ones `homma workspace` reads, sit in a file of their own that `homma config path` names, and a setting of that file written into the manifest is refused.
+
 A launcher installed from a git branch looks at that branch at most once an hour and reinstalls itself where it has moved, and `HOMMA_NO_SELF_UPDATE` set turns that off. One installed from the registry stays as it is.
 
 ## License
