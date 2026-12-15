@@ -8,7 +8,6 @@
 //! plans its primary's version and names each rider as staying or moving, and
 //! a member on a line of its own is planned against its own tags.
 
-use std::fmt;
 use std::path::Path;
 
 use homma_api::{Level, Markers, RepoKind, Target, Version};
@@ -133,125 +132,6 @@ impl Plan {
     }
 }
 
-impl fmt::Display for Plan {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if !self.repo_moves {
-            writeln!(
-                f,
-                "the repo's own line has nothing since `{}` and stays at {}",
-                self.last_tag.as_deref().unwrap_or_default(),
-                self.current
-            )?;
-        } else {
-            self.fmt_repo(f)?;
-        }
-        for l in &self.lines {
-            match &l.from {
-                Some(from) if l.last_tag.is_some() => {
-                    writeln!(
-                        f,
-                        "`{}` moves from {from} to {}, tagged `{}`",
-                        l.name, l.to, l.tag
-                    )?
-                },
-                _ => {
-                    writeln!(
-                        f,
-                        "`{}` is new on its own line at {}, tagged `{}`",
-                        l.name, l.to, l.tag
-                    )?
-                },
-            }
-        }
-        if self.repo_moves {
-            writeln!(f)?;
-            f.write_str(&self.changelog)?;
-        }
-        for l in &self.lines {
-            writeln!(f)?;
-            writeln!(f, "into {}/CHANGELOG.md:", l.dir())?;
-            f.write_str(&l.changelog)?;
-        }
-        writeln!(f)?;
-        if self.publishes.is_empty() {
-            writeln!(f, "nothing publishes")?;
-        } else {
-            writeln!(f, "publishes, in order:")?;
-            for (reg, name, v) in &self.publishes {
-                writeln!(f, "  {name} {v} to {reg}")?;
-            }
-        }
-        if !self.built.is_empty() {
-            writeln!(f, "builds and checks, after the bump and before the merge:")?;
-            for b in &self.built {
-                writeln!(f, "  {b}")?;
-            }
-        }
-        Ok(())
-    }
-}
-
-impl Plan {
-    fn fmt_repo(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.last_tag {
-            Some(t) => writeln!(f, "{} commit(s) since `{t}`:", self.commits.len())?,
-            None => {
-                writeln!(
-                    f,
-                    "{} commit(s), and no release tag yet:",
-                    self.commits.len()
-                )?
-            },
-        }
-        for c in &self.commits {
-            writeln!(f, "  {} {}", c.sha, c.subject)?;
-        }
-        match &self.layout {
-            Layout::Set {
-                primary,
-                ..
-            } => {
-                writeln!(
-                    f,
-                    "`{}` {} becomes {}, tagged `{}`",
-                    primary.name, self.current, self.next, self.tag
-                )?
-            },
-            Layout::Single => {
-                writeln!(
-                    f,
-                    "version {} becomes {}, tagged `{}`",
-                    self.current, self.next, self.tag
-                )?
-            },
-        }
-        for r in &self.riders {
-            match (&r.from, r.moves()) {
-                (Some(from), true) => writeln!(f, "`{}` moves from {from} to {}", r.name, r.to)?,
-                (None, _) => writeln!(f, "`{}` is new at {}", r.name, r.to)?,
-                (Some(_), false) if r.changed => {
-                    writeln!(
-                        f,
-                        "warning: `{}` changed since `{}` and stays at {}; its change publishes \
-                         only once its version moves",
-                        r.name,
-                        self.last_tag.as_deref().unwrap_or_default(),
-                        r.to
-                    )?
-                },
-                (Some(_), false) => writeln!(f, "`{}` stays at {}", r.name, r.to)?,
-            }
-        }
-        if !self.version_lines.is_empty() {
-            writeln!(f, "lines moving with the version:")?;
-            for m in &self.version_lines {
-                writeln!(f, "  {m}")?;
-            }
-        }
-        Ok(())
-    }
-}
-
 /// The newest release tag by version, with its version.
 pub fn last_tag(root: &Path) -> Result<Option<(String, Version)>, GitError> {
     last_tag_below(root, None)
@@ -302,29 +182,9 @@ pub fn plan(
     plan_below(root, repo, markers, head, aim, date, None)
 }
 
-/// The plan of the release a tag already holds, read at the tag's commit `head`: the commits and
-/// the last tag are those below the version the tag names, so naming that version is one step
-/// above the tag before it, as it was when the tag was made.
-pub fn plan_of_tag(
-    root: &Path,
-    repo: &str,
-    markers: &Markers,
-    head: &str,
-    version: &Version,
-    date: &str,
-) -> Result<Plan, PlanError> {
-    plan_below(
-        root,
-        repo,
-        markers,
-        head,
-        Aim::Repo(version.clone().into()),
-        date,
-        Some(version),
-    )
-}
-
-fn plan_below(
+/// The plan for releasing `head` as `aim` asks, dated `date`, with the last tag and the commits
+/// taken below `ceiling` where one is given, and the newest tag and every commit with none.
+pub(super) fn plan_below(
     root: &Path,
     repo: &str,
     markers: &Markers,

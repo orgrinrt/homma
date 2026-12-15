@@ -28,6 +28,7 @@ pub mod lines;
 pub mod numbers;
 pub mod packages;
 pub mod plan;
+mod plan_display;
 mod plan_error;
 pub mod publish;
 pub mod registry;

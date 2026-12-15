@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use homma_api::{GateRun, Verdict, Version};
+use homma_api::{GateRun, Markers, Verdict, Version};
 
 use super::built::Built;
 use super::built_build::{self, BuiltFile, sha256_hex};
@@ -21,7 +21,7 @@ use super::built_rows::Row;
 use super::built_rows::after_name;
 #[cfg(unix)]
 use super::built_rows::read::of_message;
-use super::plan::{self, Plan};
+use super::plan::{Aim, Plan, PlanError, plan_below};
 use super::registry::Registry;
 use super::run::{GateRuns, ReleaseError, Setup, step_badges, step_hold_tag, step_publish};
 use super::writes::OnForge;
@@ -277,6 +277,28 @@ fn file_of(b: &Built, row: &Row, name: &str, copy: PathBuf) -> BuiltFile {
     }
 }
 
+/// The plan of the release a tag already holds, read at the tag's commit `head`: the commits and
+/// the last tag are those below the version the tag names, so naming that version is one step
+/// above the tag before it, as it was when the tag was made.
+fn plan_of_tag(
+    root: &Path,
+    repo: &str,
+    markers: &Markers,
+    head: &str,
+    version: &Version,
+    date: &str,
+) -> Result<Plan, PlanError> {
+    plan_below(
+        root,
+        repo,
+        markers,
+        head,
+        Aim::Repo(version.clone().into()),
+        date,
+        Some(version),
+    )
+}
+
 /// The release a tag began, finished by a run naming `version`; with `dry_run` the plan of that
 /// release and nothing moved. `runs` gives the gate run of the commit the release was made from.
 pub fn finish(
@@ -299,7 +321,7 @@ pub fn finish(
     }
     let run = gate_run(root, &tag_sha, &runs)?;
     let checkout = Checkout::of(root, setup.repo, &tag, &tag_sha)?;
-    let plan = plan::plan_of_tag(
+    let plan = plan_of_tag(
         &checkout.path,
         setup.repo,
         setup.markers,
