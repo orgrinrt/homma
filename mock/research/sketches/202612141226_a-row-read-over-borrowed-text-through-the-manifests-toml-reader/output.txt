@@ -1,0 +1,21 @@
+$ cargo run --offline --bin probe
+1 toml::Deserializer: refused: TOML parse error at line 1, column 7
+  |
+1 | rev = "0123456789abcdef0123456789abcdef01234567"
+  |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+invalid type: string "0123456789abcdef0123456789abcdef01234567", expected a full commit
+2 toml::Value: refused: invalid type: string "0123456789abcdef0123456789abcdef01234567", expected a full commit
+in `rev`
+3 raw value, kind's parse: taken Commit("0123456789abcdef0123456789abcdef01234567")
+3 control, short rev: refused: abc1234 is no full commit: 40 lowercase hex digits
+4 serde_json::from_str: taken Commit("0123456789abcdef0123456789abcdef01234567")
+
+$ cargo build --offline --bin owned_bound
+error: implementation of `Deserialize` is not general enough
+ --> src/owned_bound.rs:8:53
+  |
+8 |     let parsed: Result<row::Row, toml::de::Error> = toml::from_str(&text);
+  |                                                     ^^^^^^^^^^^^^^^^^^^^^ implementation of `Deserialize` is not general enough
+  |
+  = note: `Row<'_>` must implement `Deserialize<'0>`, for any lifetime `'0`...
+  = note: ...but `Row<'_>` actually implements `Deserialize<'1>`, for some specific lifetime `'1`

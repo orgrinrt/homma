@@ -400,6 +400,15 @@ mod tests {
         ) -> Result<(), ForgeError> {
             unreachable!("verify never attaches")
         }
+
+        fn release_files(
+            &self,
+            _o: &str,
+            _n: &str,
+            _t: &str,
+        ) -> Result<Option<Vec<String>>, ForgeError> {
+            unreachable!("verify never asks what a release holds")
+        }
     }
 
     /// A manifest with one repo on `gh`, plus an unused `cb` profile, so the

@@ -8,7 +8,6 @@
 //! plans its primary's version and names each rider as staying or moving, and
 //! a member on a line of its own is planned against its own tags.
 
-use std::fmt;
 use std::path::Path;
 
 use homma_api::{Level, Markers, RepoKind, Target, Version};
@@ -133,130 +132,20 @@ impl Plan {
     }
 }
 
-impl fmt::Display for Plan {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if !self.repo_moves {
-            writeln!(
-                f,
-                "the repo's own line has nothing since `{}` and stays at {}",
-                self.last_tag.as_deref().unwrap_or_default(),
-                self.current
-            )?;
-        } else {
-            self.fmt_repo(f)?;
-        }
-        for l in &self.lines {
-            match &l.from {
-                Some(from) if l.last_tag.is_some() => {
-                    writeln!(
-                        f,
-                        "`{}` moves from {from} to {}, tagged `{}`",
-                        l.name, l.to, l.tag
-                    )?
-                },
-                _ => {
-                    writeln!(
-                        f,
-                        "`{}` is new on its own line at {}, tagged `{}`",
-                        l.name, l.to, l.tag
-                    )?
-                },
-            }
-        }
-        if self.repo_moves {
-            writeln!(f)?;
-            f.write_str(&self.changelog)?;
-        }
-        for l in &self.lines {
-            writeln!(f)?;
-            writeln!(f, "into {}/CHANGELOG.md:", l.dir())?;
-            f.write_str(&l.changelog)?;
-        }
-        writeln!(f)?;
-        if self.publishes.is_empty() {
-            writeln!(f, "nothing publishes")?;
-        } else {
-            writeln!(f, "publishes, in order:")?;
-            for (reg, name, v) in &self.publishes {
-                writeln!(f, "  {name} {v} to {reg}")?;
-            }
-        }
-        if !self.built.is_empty() {
-            writeln!(f, "builds and checks, after the bump and before the merge:")?;
-            for b in &self.built {
-                writeln!(f, "  {b}")?;
-            }
-        }
-        Ok(())
-    }
-}
-
-impl Plan {
-    fn fmt_repo(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.last_tag {
-            Some(t) => writeln!(f, "{} commit(s) since `{t}`:", self.commits.len())?,
-            None => {
-                writeln!(
-                    f,
-                    "{} commit(s), and no release tag yet:",
-                    self.commits.len()
-                )?
-            },
-        }
-        for c in &self.commits {
-            writeln!(f, "  {} {}", c.sha, c.subject)?;
-        }
-        match &self.layout {
-            Layout::Set {
-                primary,
-                ..
-            } => {
-                writeln!(
-                    f,
-                    "`{}` {} becomes {}, tagged `{}`",
-                    primary.name, self.current, self.next, self.tag
-                )?
-            },
-            Layout::Single => {
-                writeln!(
-                    f,
-                    "version {} becomes {}, tagged `{}`",
-                    self.current, self.next, self.tag
-                )?
-            },
-        }
-        for r in &self.riders {
-            match (&r.from, r.moves()) {
-                (Some(from), true) => writeln!(f, "`{}` moves from {from} to {}", r.name, r.to)?,
-                (None, _) => writeln!(f, "`{}` is new at {}", r.name, r.to)?,
-                (Some(_), false) if r.changed => {
-                    writeln!(
-                        f,
-                        "warning: `{}` changed since `{}` and stays at {}; its change publishes \
-                         only once its version moves",
-                        r.name,
-                        self.last_tag.as_deref().unwrap_or_default(),
-                        r.to
-                    )?
-                },
-                (Some(_), false) => writeln!(f, "`{}` stays at {}", r.name, r.to)?,
-            }
-        }
-        if !self.version_lines.is_empty() {
-            writeln!(f, "lines moving with the version:")?;
-            for m in &self.version_lines {
-                writeln!(f, "  {m}")?;
-            }
-        }
-        Ok(())
-    }
-}
-
 /// The newest release tag by version, with its version.
 pub fn last_tag(root: &Path) -> Result<Option<(String, Version)>, GitError> {
+    last_tag_below(root, None)
+}
+
+/// The newest release tag by version below `ceiling`, or the newest of all with none.
+fn last_tag_below(
+    root: &Path,
+    ceiling: Option<&Version>,
+) -> Result<Option<(String, Version)>, GitError> {
     let mut versioned: Vec<(String, Version)> = git::tags(root)?
         .into_iter()
         .filter_map(|t| check::tag_version(&t).map(|v| (t, v)))
+        .filter(|(_, v)| ceiling.is_none_or(|c| v < c))
         .collect();
     versioned.sort_by(|a, b| a.1.cmp(&b.1));
     Ok(versioned.pop())
@@ -290,6 +179,20 @@ pub fn plan(
     aim: impl Into<Aim>,
     date: &str,
 ) -> Result<Plan, PlanError> {
+    plan_below(root, repo, markers, head, aim, date, None)
+}
+
+/// The plan for releasing `head` as `aim` asks, dated `date`, with the last tag and the commits
+/// taken below `ceiling` where one is given, and the newest tag and every commit with none.
+pub(super) fn plan_below(
+    root: &Path,
+    repo: &str,
+    markers: &Markers,
+    head: &str,
+    aim: impl Into<Aim>,
+    date: &str,
+    ceiling: Option<&Version>,
+) -> Result<Plan, PlanError> {
     let aim = aim.into();
     let repo_kind = kind::detect(root, markers).map_err(PlanError::NoManifest)?;
     let own = if repo_kind.has_crate() { lines::own(root)? } else { Vec::new() };
@@ -299,7 +202,7 @@ pub fn plan(
         return Err(PlanError::OwnPrimary(name));
     }
     let current = working_version(root, repo_kind, &layout)?;
-    let last = last_tag(root)?;
+    let last = last_tag_below(root, ceiling)?;
     // the repo's own line is what lies outside the own lines; with none, every
     // commit, read as it always was
     let from = last.as_ref().map(|(t, _)| t.as_str());

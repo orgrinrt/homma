@@ -659,6 +659,16 @@ pub(super) fn report_of(manifest: &str) -> StatusReport {
     build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new())
 }
 
+/// [`report_of`] over a manifest read from a file, as `run` reads it, so what is said of the
+/// engine pin is read out of the file with its layers.
+pub(super) fn report_of_file(manifest: &str) -> StatusReport {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let path = dir.path().join("homma.toml");
+    std::fs::write(&path, manifest).expect("writable");
+    let cfg = Config::from_path(&path).expect("the manifest loads");
+    build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new())
+}
+
 #[test]
 fn the_keys_under_paths_this_engine_does_not_read_are_named_under_the_workspace_line() {
     let r = report_of(

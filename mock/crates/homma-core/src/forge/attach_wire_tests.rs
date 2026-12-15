@@ -189,3 +189,64 @@ fn forgejo_refuses_where_the_release_is_missing() {
             .is_err()
     );
 }
+
+#[test]
+fn github_names_the_files_a_release_holds_and_a_missing_release_as_none() {
+    // Mutation: a release with no files answered as none, a missing release answered as an
+    // error or as a release with no files, a name read from another field, or a server's refusal
+    // taken for a missing release fails here.
+    let (base, _) = scripted(&[(
+        "GET /repos/o/r/releases/tags/v1.2.3 ",
+        "200 OK",
+        "{\"id\":7,\"upload_url\":\"{BASE}/up{?name,label}\",\"assets\":[{\"name\":\"a\"},{\"name\":\"b\"}]}",
+    )]);
+    let held = GitHubClient::with_token(base, "t").release_files("o", "r", "v1.2.3");
+    assert_eq!(held.unwrap(), Some(vec!["a".to_string(), "b".to_string()]));
+    let (base, _) = scripted(&[(
+        "GET /repos/o/r/releases/tags/v1.2.3 ",
+        "200 OK",
+        "{\"id\":7,\"assets\":[]}",
+    )]);
+    let held = GitHubClient::with_token(base, "t").release_files("o", "r", "v1.2.3");
+    assert_eq!(held.unwrap(), Some(Vec::new()));
+    let (base, _) = scripted(&[(
+        "GET /repos/o/r/releases/tags/v1.2.3 ",
+        "404 Not Found",
+        "{}",
+    )]);
+    let gone = GitHubClient::with_token(base, "t").release_files("o", "r", "v1.2.3");
+    assert_eq!(gone.unwrap(), None);
+    let (base, _) = scripted(&[(
+        "GET /repos/o/r/releases/tags/v1.2.3 ",
+        "500 Internal Server Error",
+        "{}",
+    )]);
+    let failed = GitHubClient::with_token(base, "t").release_files("o", "r", "v1.2.3");
+    assert!(failed.is_err(), "{failed:?}");
+}
+
+#[test]
+fn forgejo_names_the_files_a_release_holds_and_a_missing_release_as_none() {
+    // Mutation: as for the other forge.
+    let (base, _) = scripted(&[(
+        "GET /repos/o/r/releases/tags/v1.2.3 ",
+        "200 OK",
+        "{\"id\":9,\"assets\":[{\"name\":\"a\"},{\"name\":\"b\"}]}",
+    )]);
+    let held = ForgejoClient::with_token(base, "t").release_files("o", "r", "v1.2.3");
+    assert_eq!(held.unwrap(), Some(vec!["a".to_string(), "b".to_string()]));
+    let (base, _) = scripted(&[(
+        "GET /repos/o/r/releases/tags/v1.2.3 ",
+        "404 Not Found",
+        "{}",
+    )]);
+    let gone = ForgejoClient::with_token(base, "t").release_files("o", "r", "v1.2.3");
+    assert_eq!(gone.unwrap(), None);
+    let (base, _) = scripted(&[(
+        "GET /repos/o/r/releases/tags/v1.2.3 ",
+        "500 Internal Server Error",
+        "{}",
+    )]);
+    let failed = ForgejoClient::with_token(base, "t").release_files("o", "r", "v1.2.3");
+    assert!(failed.is_err(), "{failed:?}");
+}

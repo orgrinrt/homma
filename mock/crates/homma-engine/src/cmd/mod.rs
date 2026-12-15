@@ -49,6 +49,7 @@ pub mod declared;
 #[cfg(unix)]
 pub mod dirs;
 pub mod docs;
+pub mod engine;
 #[cfg(test)]
 pub mod fake_git;
 pub mod forge;
@@ -401,6 +402,9 @@ pub fn run(cli: Cli) -> Result<Outcome> {
         Command::Milestone {
             op,
         } => milestone::run(&cli, op),
+        Command::Engine {
+            op,
+        } => engine::run(&cli, op),
         Command::Hook {
             op,
         } => {

@@ -170,6 +170,15 @@ impl Forge for Releases {
             .push(format!("{owner}/{name} {tag} {file}"));
         Ok(())
     }
+
+    fn release_files(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> std::result::Result<Option<Vec<String>>, ForgeError> {
+        Ok(None)
+    }
 }
 
 /// Which of the two the release forge built for `kind` and `route` asks for a

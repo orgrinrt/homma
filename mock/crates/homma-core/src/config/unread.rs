@@ -127,38 +127,19 @@ fn take(raw: &mut toml::Value, unread: &[String]) {
 }
 
 impl Config {
-    /// What to do about the unread entries, by the manifest's engine pin, or
-    /// none where nothing is unread.
+    /// What to do about the unread entries, by the engine pin the launcher
+    /// reads from the manifest and its layers, or none where nothing is
+    /// unread.
+    ///
+    /// The pin is read by the launcher library's reader out of the manifest
+    /// file this config was loaded from, so a pin of `homma.local.toml` over
+    /// the manifest's is the one named. For a config built from a string, and
+    /// on a target that library does not build for, no pin form is named.
     pub fn unread_advice(&self) -> Option<String> {
         if self.unread.is_empty() {
             return None;
         }
-        let pinned = [
-            ("homma_rev", &self.homma_rev),
-            ("homma_tag", &self.homma_tag),
-            ("homma_version", &self.homma_version),
-        ]
-        .into_iter()
-        .find_map(|(key, value)| value.as_deref().map(|v| (key, v)));
-        let pin = match (pinned, self.homma_branch.as_deref()) {
-            (Some((key, value)), _) => {
-                format!(
-                    "The manifest pins `{key} = \"{value}\"`: move it to an engine that lists them."
-                )
-            },
-            (None, Some(branch)) => {
-                format!(
-                    "The manifest pins the branch `{branch}`: a run with the network builds its \
-                     tip, and an entry that tip does not list either is one no engine of \
-                     `{branch}` reads yet, or is misspelt."
-                )
-            },
-            (None, None) => {
-                "The manifest pins no engine: set `homma_branch` or `homma_rev` to one that lists \
-                 them."
-                    .to_string()
-            },
-        };
+        let pin = super::pin::words(&self.manifest);
         Some(format!(
             "An engine that reads one lists its keys under `reads` in `homma --output json \
              status`. {pin}"

@@ -57,6 +57,49 @@ fn an_annotated_tag_is_told_from_a_lightweight_one_and_points_at_its_commit() {
 }
 
 #[test]
+fn a_tag_reads_as_its_message_whether_or_not_it_carries_a_signature_block() {
+    // Mutation: a message read whole, signature included, fails every signed case.
+    let d = repo();
+    let h = head(d.path()).unwrap();
+    tag_annotated(d.path(), "plain", &h, "v1\n\nrev = \"a\"").unwrap();
+    assert_eq!(
+        tag_message(d.path(), "refs/tags/plain").unwrap(),
+        "v1\n\nrev = \"a\""
+    );
+    // a tag object written with a block after its message, as git signs one, and no key to sign
+    for (message, block) in [
+        ("v1\n\nrev = \"a\"\n", "PGP SIGNATURE"),
+        ("v1\n\nrev = \"a\"\n", "SSH SIGNATURE"),
+        ("v1\n\nrev = \"a\"\n", "SIGNED MESSAGE"),
+        ("v1\n", "PGP SIGNATURE"),
+    ] {
+        let object = format!(
+            "object {h}\ntype commit\ntag signed\ntagger t <t@t> 0 +0000\n\n{message}-----BEGIN \
+             {block}-----\n\nabc\n-----END {block}-----\n"
+        );
+        let made = named(
+            d.path(),
+            &["hash-object", "-t", "tag", "-w", "--stdin"],
+            &[],
+            Some(&object),
+        )
+        .unwrap();
+        git(d.path(), &[
+            "update-ref",
+            "refs/tags/signed",
+            made.stdout.trim(),
+        ])
+        .unwrap();
+        assert!(tag_is_annotated(d.path(), "refs/tags/signed").unwrap());
+        assert_eq!(
+            tag_message(d.path(), "refs/tags/signed").unwrap(),
+            message.trim_end(),
+            "{block}"
+        );
+    }
+}
+
+#[test]
 fn subjects_come_newest_first_with_the_pr_number_where_a_merge_carries_one() {
     let d = repo();
     let base = head(d.path()).unwrap();

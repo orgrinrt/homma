@@ -56,24 +56,30 @@ fn a_refusal_with_nothing_unread_is_returned_with_its_line() {
 
 #[test]
 fn the_words_name_the_entries_and_what_the_pin_asks() {
-    let on_branch = parsed("[later]\nx = 1\n").unwrap();
-    let said = on_branch.unread_note().expect("an unread entry is said");
+    // The pin is read out of the manifest file, so the words come with a file; the forms of the
+    // pin each have their test in `pin_tests`.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("homma.toml");
+    std::fs::write(
+        &path,
+        format!("homma_branch = \"dev\"\n{BASE}[later]\nx = 1\n"),
+    )
+    .unwrap();
+    let said = Config::from_path(&path)
+        .unwrap()
+        .unread_note()
+        .expect("an unread entry is said");
     assert!(said.contains("`later`"), "{said}");
     assert!(said.contains("`reads`"), "{said}");
-    assert!(said.contains("branch `dev`"), "{said}");
-    assert!(said.contains("tip"), "{said}");
-
-    let on_rev =
-        Config::parse(&format!("homma_rev = \"abc1234\"\n{BASE}[later]\nx = 1\n")).unwrap();
-    let said = on_rev.unread_note().unwrap();
-    assert!(said.contains("`homma_rev = \"abc1234\"`"), "{said}");
-    assert!(!said.contains("tip"), "{said}");
-
-    let unpinned = Config::parse(&format!("{BASE}[later]\nx = 1\n")).unwrap();
-    assert!(unpinned.unread_note().unwrap().contains("pins no engine"));
+    #[cfg(unix)]
+    {
+        assert!(said.contains("the branch `dev`"), "{said}");
+        assert!(said.contains("`homma pin update`"), "{said}");
+    }
 
     // Failing control: nothing unread, nothing said.
-    assert_eq!(parsed("").unwrap().unread_note(), None);
+    std::fs::write(&path, format!("homma_branch = \"dev\"\n{BASE}")).unwrap();
+    assert_eq!(Config::from_path(&path).unwrap().unread_note(), None);
 }
 
 #[test]

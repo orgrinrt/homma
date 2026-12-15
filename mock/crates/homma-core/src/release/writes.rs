@@ -45,6 +45,24 @@ pub trait ReleaseForge {
     /// name. A release already holding a file of that name has it made
     /// already, as a release that exists is.
     fn attach(&self, root: &Path, tag: &str, file: &Path) -> Result<(), ReleaseError>;
+
+    /// What the forge holds on `tag`, for a run that finishes a release. A way to the forge that
+    /// cannot ask, the workspace's route among them, says it does not know, and the run then makes
+    /// the release and attaches each file, each of which that way takes as made already.
+    fn on_forge(&self, _root: &Path, _tag: &str) -> Result<OnForge, ReleaseError> {
+        Ok(OnForge::Unknown)
+    }
+}
+
+/// What a forge holds on a tag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OnForge {
+    /// The way to the forge cannot ask.
+    Unknown,
+    /// No release is on the tag.
+    NoRelease,
+    /// A release is on the tag, holding files of these names.
+    Files(Vec<String>),
 }
 
 /// Git tags in the clone and pushes the tag to `remote`; the forge client
@@ -101,6 +119,16 @@ impl ReleaseForge for ByClient<'_> {
         self.forge
             .attach_asset(self.owner, self.name, tag, &name, &bytes)?;
         Ok(())
+    }
+
+    /// The release of the tag asked of the forge client.
+    fn on_forge(&self, _root: &Path, tag: &str) -> Result<OnForge, ReleaseError> {
+        Ok(
+            match self.forge.release_files(self.owner, self.name, tag)? {
+                Some(files) => OnForge::Files(files),
+                None => OnForge::NoRelease,
+            },
+        )
     }
 }
 

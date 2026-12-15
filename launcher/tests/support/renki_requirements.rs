@@ -11,10 +11,21 @@
 
 /// Every `renki*` dependency whose requirement is not exact, with the requirement it names.
 ///
-/// Read from every dependency table of the manifest, the target-specific ones included, since the
-/// engine names renki only under `cfg(unix)`. A dependency naming no `version` is loose too, since
-/// cargo then takes whatever the source offers.
+/// A dependency naming no `version` is loose too, since cargo then takes whatever the source
+/// offers.
 pub fn loose_renki(text: &str) -> Vec<(String, String)> {
+    required(text)
+        .into_iter()
+        .filter(|(_, req)| !req.trim_start().starts_with('='))
+        .collect()
+}
+
+/// Every `renki*` dependency of a manifest with the requirement it names, empty where it names
+/// none.
+///
+/// Read from every dependency table of the manifest, the target-specific ones included, since the
+/// engine and its core crate name renki only under `cfg(unix)`.
+pub fn required(text: &str) -> Vec<(String, String)> {
     let doc: toml::Table = text.parse().expect("the manifest does not parse");
     let mut tables: Vec<&toml::Table> = Vec::new();
     let kinds = ["dependencies", "build-dependencies", "dev-dependencies"];
@@ -47,9 +58,7 @@ pub fn loose_renki(text: &str) -> Vec<(String, String)> {
                         .unwrap_or("")
                 },
             };
-            if !req.trim_start().starts_with('=') {
-                found.push((name.clone(), req.to_string()));
-            }
+            found.push((name.clone(), req.to_string()));
         }
     }
     found

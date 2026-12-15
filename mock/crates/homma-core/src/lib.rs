@@ -15,6 +15,8 @@
 //! mockspace spec §47).
 
 pub mod config;
+#[cfg(unix)]
+pub mod engine_pin;
 pub mod forge;
 pub mod hooks;
 pub mod inherit;

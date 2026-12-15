@@ -10,7 +10,8 @@ authors = ["orgrinrt"]
 # The floor of the library members, stated at the one that is true of all of them.
 # `homma-api` dev-depends on `trybuild`, which declares 1.88, and `homma-core`'s own
 # dependencies already declare 1.86, so a toolchain below 1.88 cannot build and test
-# the members this inherits into. The engine states the same number for its own reason.
+# the members this inherits into. The engine, `homma-core` and `homma-org` state 1.89 of their
+# own, where `renki` and the engine's file locks need it.
 rust-version = "1.88"
 
 [profile.release]
