@@ -310,7 +310,7 @@ pub enum Finish {
     /// The run finished the release the tag began.
     Done(Box<Finished>),
     /// The run was a dry run: the plan of the release the tag began, and nothing moved.
-    Planned(Plan),
+    Planned(Box<Plan>),
 }
 
 /// The release a tag began, finished by a run naming `version`; with `dry_run` the plan of that
@@ -352,7 +352,7 @@ pub fn finish(
         setup.date,
     )?;
     if dry_run {
-        return Ok(Finish::Planned(plan));
+        return Ok(Finish::Planned(Box::new(plan)));
     }
     step_hold_tag(setup, root, &tag, &tag_sha)?;
     let rows = rows_of(root, &tag, &plan.built)?;
