@@ -32,6 +32,7 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
         "ask.cache_expire_hours",
         "what.synonyms",
         "release.attach",
+        "release.body_max_bytes",
     ] {
         assert!(
             listed.iter().any(|k| k == key),

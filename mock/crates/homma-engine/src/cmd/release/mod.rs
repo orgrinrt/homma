@@ -35,6 +35,7 @@ mod estate;
 mod gating;
 mod order;
 mod sweep;
+mod table;
 mod versions;
 use commands::{forge_route_of, history_refusal, history_scan_of};
 use gating::gate_cmd;
@@ -315,13 +316,14 @@ fn aimed(repo: Option<&str>, t: &crate::cli::TargetArgs) -> Result<Aim> {
 
 fn plan_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>, aim: Aim) -> Result<Outcome> {
     let (name, _, root) = resolve_repo(cfg, repo)?;
-    let p = plan::plan(
+    let p = plan::plan_within(
         &root,
         name,
         &cfg.markers,
         branches_checked(cfg, &root)?.0,
         aim,
         &clock::today(),
+        table::declared(cfg.release.as_ref())?.1,
     )?;
     finish(cli, Report {
         ok:    true,
@@ -345,8 +347,7 @@ fn run_cmd(
         ));
     }
     let store = store(cli);
-    let declared = attach::declared(cfg.release.as_ref())?;
-    let token = token_source(cfg);
+    let (declared, body_max) = table::declared(cfg.release.as_ref())?;
     let forge_route = forge_route_of(&config_path(cli))?;
     let history_scan = history_scan_of(&config_path(cli))?;
     let names: Vec<String> = match repo {
@@ -413,7 +414,6 @@ fn run_cmd(
         let (client, owner, profile) = forge_for(cfg, r)?;
         let kind = profile.kind;
         let published = published_for(cfg, root)?;
-        let date = clock::today();
         // where a built file is kept; a repository declaring none needs none
         let cache = match crate::cmd::tools::cache::root() {
             Ok(cache) => cache,
@@ -437,14 +437,15 @@ fn run_cmd(
             remote: "origin",
             trunk,
             release: release_line,
-            date: &date,
-            token: &token,
+            date: &clock::today(),
+            token: &token_source(cfg),
             served: &publish::registry_serves,
             published: &published,
             markers: &cfg.markers,
             builder: &RealBuild,
             cache: &cache,
             attach: attach::attaches(declared, no_attach),
+            body_max,
             profile,
             owner: &owner,
         };

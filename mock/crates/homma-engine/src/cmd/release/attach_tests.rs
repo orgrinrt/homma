@@ -1,26 +1,5 @@
 use super::*;
 
-fn table(text: &str) -> toml::Value {
-    toml::from_str(text).unwrap()
-}
-
-#[test]
-fn a_workspace_attaches_only_where_it_declares_it() {
-    // fails where an absent table, or one that says nothing, reads as declaring it
-    assert!(!declared(None).unwrap());
-    assert!(!declared(Some(&table(""))).unwrap());
-    assert!(!declared(Some(&table("attach = false"))).unwrap());
-    assert!(declared(Some(&table("attach = true"))).unwrap());
-}
-
-#[test]
-fn a_release_table_that_does_not_read_is_an_error_naming_the_table() {
-    // fails where an unknown key or a wrong type is read as no declaration
-    let unknown = declared(Some(&table("attch = true"))).unwrap_err();
-    assert!(format!("{unknown:#}").contains("[release]"), "{unknown:#}");
-    assert!(declared(Some(&table("attach = \"yes\""))).is_err());
-}
-
 #[test]
 fn the_flag_narrows_a_declaration_and_never_widens_it() {
     // fails where the flag attaches without a declaration, or does not narrow one
@@ -150,6 +129,7 @@ fn a_run_that_finished_a_release_says_each_step_and_the_rows_last() {
             version_files: Vec::new(),
             publishes:     Vec::new(),
             built:         Vec::new(),
+            body_max:      homma_api::ReleaseConfig::default().body_max_bytes,
         },
         tag:          "v1.0.0".into(),
         tag_sha:      REV.into(),

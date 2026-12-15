@@ -5,6 +5,7 @@
 //! The release itself, in the nine steps of the deep dive, stopping at the
 //! first refusal. Each step is a function so a test can call one alone.
 
+use std::num::NonZeroU64;
 use std::path::Path;
 
 use homma_api::{Finding, GateRun, Markers, Verdict};
@@ -50,6 +51,8 @@ pub struct Setup<'a> {
     /// Whether step 7 attaches the built files: the workspace declares it and
     /// the run was not told not to.
     pub attach:    bool,
+    /// The most bytes of a forge release's body, the workspace's `[release]` bound.
+    pub body_max:  NonZeroU64,
     /// The forge profile the repository is on, whose web address a built file's address on a
     /// forge release is composed from.
     pub profile:   &'a ForgeConfig,
@@ -340,21 +343,23 @@ pub fn step_hold_tag(
     }
 }
 
-/// Step 7: the forge release on each tag, with its block as its body, the
+/// Step 7: the forge release on each tag, with the body the changelog makes of its block, the
 /// repo's first.
 pub fn step_forge_release(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<(), ReleaseError> {
     // the block the file holds is the release's body: where the trunk already
     // carried it the plan's own was rebuilt over more commits and another date
-    let release = |dir: &Path, version: &homma_api::Version, planned: &str, tag: &str| {
-        let held = changelog::block_of(dir, version)?;
-        let body = held.as_deref().unwrap_or_else(|| planned.trim_end());
-        setup.forge.release(root, tag, body)
+    let release = |dir: &str, version: &homma_api::Version, planned: &str, tag: &str| {
+        let held = changelog::block_of(&root.join(dir), version)?;
+        let block = held.as_deref().unwrap_or(planned);
+        let file = changelog::file_in(dir);
+        let body = changelog::body(block, &file, tag, setup.body_max)?;
+        setup.forge.release(root, tag, &body.text)
     };
     if plan.repo_moves {
-        release(root, &plan.next, &plan.changelog, &plan.tag)?;
+        release(".", &plan.next, &plan.changelog, &plan.tag)?;
     }
     for l in &plan.lines {
-        release(&root.join(l.dir()), &l.to, &l.changelog, &l.tag)?;
+        release(l.dir(), &l.to, &l.changelog, &l.tag)?;
     }
     Ok(())
 }
@@ -447,13 +452,14 @@ pub fn release(
             step_gate_run(root, setup.trunk, newest_run.as_ref())
         })
         .and_then(|_| {
-            Ok(plan::plan(
+            Ok(plan::plan_within(
                 root,
                 setup.repo,
                 setup.markers,
                 setup.trunk,
                 aim,
                 setup.date,
+                setup.body_max,
             )?)
         });
     let plan = match planned {

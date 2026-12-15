@@ -9,6 +9,7 @@
 //! line are never moved, and the clone's own tree and branches are left as they are: what is
 //! planned and published is the tag's tree, checked out beside the clone for the run.
 
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -292,8 +293,9 @@ fn plan_of_tag(
     head: &str,
     version: &Version,
     date: &str,
+    body_max: NonZeroU64,
 ) -> Result<Plan, PlanError> {
-    plan_below(
+    let plan = plan_below(
         root,
         repo,
         markers,
@@ -301,7 +303,11 @@ fn plan_of_tag(
         Aim::Repo(version.clone().into()),
         date,
         Some(version),
-    )
+    )?;
+    Ok(Plan {
+        body_max,
+        ..plan
+    })
 }
 
 /// What a run naming the version of a tag already made came to.
@@ -350,7 +356,13 @@ pub fn finish(
         &tag_sha,
         version,
         setup.date,
+        setup.body_max,
     )?;
+    // the body is made from the block the tag's own file holds, the plan's where it holds none,
+    // and a bound too small for that block is refused before the tag is held
+    let held = changelog::block_of(&checkout.path, &plan.next)?;
+    let block = held.as_deref().unwrap_or(&plan.changelog);
+    let body = changelog::body(block, &changelog::file_in("."), &tag, setup.body_max)?;
     if dry_run {
         return Ok(Finish::Planned(Box::new(plan)));
     }
@@ -359,9 +371,7 @@ pub fn finish(
     let on = setup.forge.on_forge(root, &tag)?;
     let made_release = !matches!(on, OnForge::Files(_));
     if made_release {
-        let held = changelog::block_of(&checkout.path, &plan.next)?;
-        let body = held.as_deref().unwrap_or_else(|| plan.changelog.trim_end());
-        setup.forge.release(root, &tag, body)?;
+        setup.forge.release(root, &tag, &body.text)?;
     }
     let gathered = if setup.attach && !rows.is_empty() {
         gather(setup, root, &tag, &tag_sha, &plan.built, &rows, &on)?

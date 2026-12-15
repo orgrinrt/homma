@@ -64,6 +64,17 @@ impl fmt::Display for Plan {
                 writeln!(f, "  {b}")?;
             }
         }
+        for (tag, body) in self.bodies().unwrap_or_default() {
+            if body.cut {
+                writeln!(
+                    f,
+                    "the forge release body of `{tag}` is cut at {} of {} bytes; the changelog \
+                     file keeps the whole block",
+                    body.text.len(),
+                    self.body_max
+                )?;
+            }
+        }
         Ok(())
     }
 }

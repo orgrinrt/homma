@@ -23,7 +23,7 @@ pub use super::packages::{
 };
 use super::registry::Registry;
 use super::workspace::{self, Layout};
-use super::{git, kind, version};
+use super::{git, kind, landing, version};
 
 /// What the check needs to know about the repo, beyond the tree itself.
 pub struct Inputs<'a> {
@@ -408,12 +408,12 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
     // every package the repo ships and every one the registry answered for; a
     // package with no answer reads as one with nothing published
     let shipped = repo_kind.map(|k| packages(root, k)).unwrap_or_default();
-    let mut asked: BTreeSet<(Registry, String)> =
-        inputs.published.versions.keys().cloned().collect();
+    let published = inputs.published;
+    let mut asked: BTreeSet<(Registry, String)> = published.versions.keys().cloned().collect();
     asked.extend(shipped.each());
     let unanswered: Vec<Version> = Vec::new();
     for (reg, name) in &asked {
-        let versions = inputs.published.get(*reg, name).unwrap_or(&unanswered);
+        let versions = published.get(*reg, name).unwrap_or(&unanswered);
         for pair in versions.windows(2) {
             if pair[1] < pair[0] {
                 push(
@@ -454,12 +454,12 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
                 continue;
             }
             if !versions.contains(tv) && !yanked.is_some_and(|y| y.contains(tv)) {
-                // the newest tag with nothing published for it is a release
-                // half done; an older one is history
+                // half done: the newest tag where a registry holds the package or a run began it
                 let newest = versioned.last().is_some_and(|(n, _)| n == t);
+                let half = newest && (published.holds(*reg, name) || landing::began(root, t, tv)?);
                 push(
                     "reg.unpublished",
-                    if newest { CheckSeverity::Error } else { CheckSeverity::Warn },
+                    if half { CheckSeverity::Error } else { CheckSeverity::Warn },
                     format!("`{t}` is not on {reg} as {name}"),
                 );
             }

@@ -192,6 +192,30 @@ pub fn subject_name(subject: &str) -> Option<String> {
     name.split(", ").all(reads).then(|| name.to_string())
 }
 
+/// Whether a release run began `tag`: a bump of `version`, a commit of one
+/// parent whose subject names exactly that version, lies at or under the tag's
+/// commit. A shallow clone may not hold the bump, so it answers yes without a
+/// walk; a log git cannot read is the error it was.
+pub fn began(root: &Path, tag: &str, version: &Version) -> Result<bool, GitError> {
+    if git::trimmed(root, &["rev-parse", "--is-shallow-repository"])? == "true" {
+        return Ok(true);
+    }
+    let want = Some(version.to_string());
+    // each commit opens with a marker, so a root commit's empty parents stay a field
+    let log = git::trimmed(root, &[
+        "log",
+        "--fixed-strings",
+        &format!("--grep={BUMP}"),
+        "--format=>%P%x09%s",
+        &format!("refs/tags/{tag}"),
+    ])?;
+    Ok(log.lines().filter_map(|l| l.strip_prefix('>')).any(|l| {
+        l.split_once('\t').is_some_and(|(parents, subject)| {
+            parents.split_whitespace().count() == 1 && subject_name(subject) == want
+        })
+    }))
+}
+
 /// The release name a bump commit carries: one parent, and the subject
 /// `chore: release <name>` with a name that reads as one.
 fn bump_name(root: &Path, rev: &str) -> Result<Option<String>, ReleaseError> {

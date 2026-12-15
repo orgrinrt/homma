@@ -31,6 +31,15 @@ impl Published {
     pub fn get(&self, registry: Registry, package: &str) -> Option<&Vec<Version>> {
         self.versions.get(&(registry, package.to_string()))
     }
+
+    /// Whether `registry` holds any version of `package`, live or yanked.
+    pub fn holds(&self, registry: Registry, package: &str) -> bool {
+        self.get(registry, package).is_some_and(|v| !v.is_empty())
+            || self
+                .yanked
+                .get(&(registry, package.to_string()))
+                .is_some_and(|y| !y.is_empty())
+    }
 }
 
 /// The packages a repo ships, by registry, read off its manifests.
@@ -302,3 +311,7 @@ pub fn fetch_published(packages: &Packages) -> Result<Published, registry::Unrea
     }
     Ok(out)
 }
+
+#[cfg(test)]
+#[path = "packages_tests.rs"]
+mod tests;

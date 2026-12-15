@@ -158,6 +158,54 @@ fn a_stopped_own_line_release_is_taken_back_by_its_name_and_not_bumped_twice() {
 }
 
 #[test]
+fn each_tags_cut_release_body_names_the_changelog_file_of_its_own_line() {
+    // Mutation: the repo's file named in the closing line of the own line's body, or the own
+    // line's in the repo's.
+    let r = Repo::new();
+    for i in 0 .. 6 {
+        r.write("lib.rs", &format!("// t, changed {i}\n"));
+        r.commit(&format!("fix: root change number {i}"));
+        r.write("t-p/lib.rs", &format!("// p, changed {i}\n"));
+        r.commit(&format!("feat: member change number {i}"));
+    }
+    r.git(&["push", "--quiet", "origin", "dev"]);
+    let runner = Fake(RefCell::new(Vec::new()));
+    let forge = Recorder::default();
+    let p = released();
+    let tip = r.git(&["rev-parse", "dev"]);
+    let writes = client(&forge);
+    let s = Setup {
+        body_max: std::num::NonZeroU64::new(200).unwrap(),
+        ..setup(&runner, &writes, &p, "dev")
+    };
+    release(
+        &s,
+        r.root(),
+        homma_api::Level::Patch,
+        Some(&green_run(&tip)),
+        false,
+    )
+    .unwrap()
+    .unwrap();
+    let releases = forge.releases.borrow();
+    let tags: Vec<&str> = releases.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(tags, ["v0.1.1", "t-p-v0.0.1-rc.1"]);
+    for ((tag, body), file) in releases.iter().zip(["CHANGELOG.md", "t-p/CHANGELOG.md"]) {
+        assert!(body.len() <= 200, "{body}");
+        assert!(
+            body.ends_with(&format!("The whole block is in `{file}` at `{tag}`.")),
+            "{body}"
+        );
+        let kept = r.git(&["show", &format!("dev:{file}")]);
+        assert!(
+            kept.contains("change number 0"),
+            "the file keeps the whole block: {kept}"
+        );
+        assert!(!body.contains("change number 0"), "the body is cut: {body}");
+    }
+}
+
+#[test]
 fn the_release_name_reads_back_and_makes_one_branch_name() {
     // Mutation: a name with a space or a comma pushed as a branch git refuses.
     assert_eq!(
