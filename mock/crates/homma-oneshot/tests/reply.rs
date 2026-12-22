@@ -54,6 +54,13 @@ fn each_error_means_what_its_status_and_code_say_and_not_its_message() {
             "slow down",
             "cannot serve",
         ),
+        (
+            429,
+            "rate_limit_error",
+            Some("contract_spend_limit_reached"),
+            "slow down",
+            "cannot serve",
+        ),
         (429, "rate_limit_error", None, LOW, "fault"),
         (429, "rate_limit_error", Some("another_code"), LOW, "fault"),
         (401, "authentication_error", None, LOW, "fault"),

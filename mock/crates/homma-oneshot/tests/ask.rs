@@ -6,11 +6,12 @@
 //! The request and its answer over the loopback address: what is sent, that no redirect takes the key
 //! on, and that the key is in no line said. Every key is made up.
 
+use std::io::Write;
 use std::net::TcpListener;
 use std::thread::JoinHandle;
 
 use homma_fixture::wire::{read_request, respond};
-use homma_oneshot::{Key, Question, Reply, ask};
+use homma_oneshot::{ADDRESS, Key, Question, Reply, ask};
 
 const MADE_UP: &str = "made-up-key-value";
 
@@ -123,6 +124,31 @@ fn an_address_that_does_not_answer_cannot_serve() {
     assert!(matches!(got, Reply::CannotServe(_)), "{got:?}");
 }
 
+// Mutation: an answer cut off read as an API that is not reached goes to the next command.
+#[test]
+fn an_answer_that_is_cut_off_is_a_fault() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let served = std::thread::spawn(move || {
+        let (mut sock, _) = listener.accept().unwrap();
+        read_request(&sock);
+        sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"stop_reason\":")
+            .unwrap();
+    });
+    let got = ask(&address, &key(), &question());
+    served.join().unwrap();
+    assert!(
+        matches!(&got, Reply::Fault(why) if why.contains("cut off")),
+        "{got:?}"
+    );
+}
+
+// Mutation: another host, or one asked with no encryption, is handed the key.
+#[test]
+fn the_address_is_the_apis_own_and_encrypted() {
+    assert_eq!(ADDRESS, "https://api.anthropic.com");
+}
+
 // Mutation: a line cut to its length before the key is taken out keeps the front of a key that lies
 // across the cut; a debug form that prints the value fails the last assertion.
 #[test]
@@ -147,12 +173,20 @@ fn the_key_is_in_no_line_said_even_where_the_answer_repeats_it() {
     }
     // a second line of an answer is never said, and the first has no part of the key either
     let body = format!("{{\"error\":{{\"message\":\"spent {MADE_UP}\\n{MADE_UP}\"}}}}");
-    let (address, served) = answering("402 x", vec![], body);
+    let (address, served) = answering("402 x", vec![], body.clone());
     let got = ask(&address, &key(), &question());
     served.join().unwrap();
     assert_eq!(
         got,
         Reply::CannotServe("the API answered 402: spent [key]".into())
+    );
+    // nor has the line of a fault
+    let (address, served) = answering("401 Unauthorized", vec![], body);
+    let got = ask(&address, &key(), &question());
+    served.join().unwrap();
+    assert_eq!(
+        got,
+        Reply::Fault("the API answered 401: spent [key]".into())
     );
     assert_eq!(format!("{:?}", key()), "Key(..)");
 }

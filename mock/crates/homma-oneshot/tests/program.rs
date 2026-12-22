@@ -80,6 +80,29 @@ fn a_call_it_cannot_read_is_a_fault() {
     }
 }
 
+// Mutation: arguments taken as text by the call that panics end the program with no line of its own.
+#[cfg(unix)]
+#[test]
+fn an_argument_that_is_not_text_is_a_fault() {
+    use std::os::unix::ffi::OsStrExt;
+    let not_text = std::ffi::OsStr::from_bytes(b"no\xfftext");
+    for before in [&[][..], &["--model", "m", "--system-prompt-file"]] {
+        let out = Command::new(env!("CARGO_BIN_EXE_homma-oneshot"))
+            .env_clear()
+            .args(before)
+            .arg(not_text)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(1), "{before:?}: {err}");
+        assert!(
+            out.stdout.is_empty() && err.lines().count() == 1,
+            "{before:?}: {err}"
+        );
+    }
+}
+
 // Mutation: a value of two lines whose first is said, or that is taken as no key set.
 #[test]
 fn a_value_of_two_lines_is_a_fault_that_repeats_none_of_it() {
