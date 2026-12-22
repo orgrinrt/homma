@@ -173,6 +173,23 @@ fn homma_verbs_are_read_from_the_command_line_itself() {
     );
     assert!(g.docs.iter().all(|d| d.name != "help"));
 }
+
+#[test]
+fn the_commands_the_engine_runs_as_its_children_are_not_found() {
+    let g = verbs::gather();
+    let start = g
+        .docs
+        .iter()
+        .find(|d| d.name == "start")
+        .expect("the start command");
+    let found: Vec<&str> = start.verbs.iter().map(|v| v.name.as_str()).collect();
+    for child in ["run", "removal", "found"] {
+        assert!(!found.contains(&child), "{child}: {found:?}");
+    }
+    // THE CONTROL: a verb a person runs is there.
+    assert!(found.contains(&"plan"), "{found:?}");
+}
+
 #[test]
 fn the_planted_skills_and_rules_are_read() {
     let ws = workspace();

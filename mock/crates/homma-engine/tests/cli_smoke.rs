@@ -5,7 +5,7 @@
 
 //! Smoke tests for the `homma` CLI.
 //!
-//! These cover the wiring of `clap` → command bodies → output: argument
+//! These cover the wiring of the argument reader → command bodies → output: argument
 //! parsing, config loading, JSON vs human format, and early-exit error
 //! paths in the migrate / archive commands. They do not exercise live
 //! network paths (`forge show` / `forge exists` / `migrate` / `archive`

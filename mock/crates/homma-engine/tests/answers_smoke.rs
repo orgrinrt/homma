@@ -61,7 +61,7 @@ fn the_first_take_writes_one_capture_and_the_second_says_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let (root, page, mock) = setup(dir.path());
     let page = page.to_str().unwrap();
-    answers(&root, &mock, &["take", "--dir", page])
+    answers(&root, &mock, &["take", "--documents", page])
         .success()
         .stdout("took 1 answer\n");
     assert_eq!(captures(&root), 1);
@@ -73,7 +73,7 @@ fn the_first_take_writes_one_capture_and_the_second_says_nothing() {
         "{log}"
     );
     assert!(log.trim_end().ends_with("--local"), "{log}");
-    answers(&root, &mock, &["take", "--dir", page])
+    answers(&root, &mock, &["take", "--documents", page])
         .success()
         .stdout("");
     assert_eq!(captures(&root), 1);
@@ -94,7 +94,7 @@ fn json_output_names_the_capture_and_the_row() {
         .env("HOMMA_MOCK", &mock)
         .current_dir(&root)
         .args(["-c", root.join("homma.toml").to_str().unwrap(), "--output", "json", "answers"])
-        .args(["take", "--dir", page.to_str().unwrap()])
+        .args(["take", "--documents", page.to_str().unwrap()])
         .assert()
         .success()
         .stdout(predicate::str::contains("ticket::tk_one"));
@@ -105,7 +105,44 @@ fn json_output_names_the_capture_and_the_row() {
 fn a_take_with_no_source_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let (root, _page, mock) = setup(dir.path());
-    answers(&root, &mock, &["take"]).failure();
+    answers(&root, &mock, &["take"])
+        .code(2)
+        .stdout("")
+        .stderr("homma: one of `--documents` and `--channel` must be given\n");
+}
+
+#[test]
+fn a_take_with_both_sources_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, page, mock) = setup(dir.path());
+    let page = page.to_str().unwrap();
+    answers(&root, &mock, &[
+        "take",
+        "--documents",
+        page,
+        "--channel",
+        "kiosk",
+    ])
+    .code(2)
+    .stdout("")
+    .stderr("homma: `--documents` and `--channel` cannot both be given\n");
+    assert_eq!(captures(&root), 0);
+}
+
+#[test]
+fn the_directory_a_take_reads_is_not_the_workspace_the_line_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, page, mock) = setup(dir.path());
+    // From a directory that is neither, so only the two flags say where each is.
+    bin()
+        .env("HOMMA_MOCK", &mock)
+        .current_dir(dir.path())
+        .args(["--dir", root.to_str().unwrap(), "answers", "take"])
+        .args(["--documents", page.to_str().unwrap()])
+        .assert()
+        .success()
+        .stdout("took 1 answer\n");
+    assert_eq!(captures(&root), 1);
 }
 
 #[test]

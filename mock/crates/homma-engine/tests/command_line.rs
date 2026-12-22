@@ -8,6 +8,8 @@
 
 use assert_cmd::Command;
 
+#[path = "command_line/stated.rs"]
+mod stated;
 #[cfg(unix)]
 #[path = "command_line/tools.rs"]
 mod tools;
