@@ -8,10 +8,13 @@
 //! the verb runs them itself, on the swapped payload, and reads each as the
 //! host reads it.
 
+mod answer;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use answer::{Output, Said, read};
 use homma_api::agent_hooks::EVERY_TOOL;
 use regex::Regex;
 
@@ -29,6 +32,12 @@ const SERVER_TOOL: &str = "mcp_tool";
 
 /// The marks of a command hook the host starts and does not wait for.
 const BACKGROUND: [&str; 2] = ["async", "asyncRewake"];
+
+/// The shell the host runs a command hook's line in where its row names none, as `sh -c`.
+const SHELL: &str = "bash";
+
+/// The failure rule under which a hook that fails decides nothing, which is also what no rule says.
+const GOES_ON: &str = "continue";
 
 /// The managed policy's file and its drop-in directory, in the platform's system directory.
 const MANAGED_FILE: &str = "managed-settings.json";
@@ -135,13 +144,19 @@ pub(crate) enum Guarded {
 }
 
 /// One command hook the settings register on the event for the tool.
+#[derive(PartialEq, Eq)]
 struct Hook {
     command: String,
+    /// Its argument list, with which `command` is a program started with no shell; none where
+    /// `command` is a shell's line.
+    args:    Option<Vec<String>>,
     timeout: Duration,
+    /// Whether the call is refused where the hook fails.
+    blocks:  bool,
 }
 
 /// The command hooks on `event` whose matcher takes `tool` and whose answer the
-/// host waits for, each command once, or why not every guard can be seen. A
+/// host waits for, one written the same twice once, or why not every guard can be seen. A
 /// server's tool asked the same for both calls, on no condition, is no guard of the swap: the host
 /// has asked it for the marker call.
 fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, String> {
@@ -202,25 +217,57 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
                     continue;
                 }
                 let command = hook.get("command").and_then(|c| c.as_str()).unwrap_or("");
-                // the nudge wrapper is the hook running this, and a command written twice runs once
-                if command.trim().is_empty()
-                    || command.contains(NUDGES_PREFIX)
-                    || found.iter().any(|h| h.command == command)
-                {
+                // the nudge wrapper is the hook running this
+                if command.trim().is_empty() || command.contains(NUDGES_PREFIX) {
                     continue;
+                }
+                let unlike = |what: &str| {
+                    format!(
+                        "the hook `{command}` on `{event}` in `{}` {what}",
+                        file.display()
+                    )
+                };
+                let args = match hook.get("args") {
+                    None => None,
+                    Some(list) => {
+                        Some(
+                            texts(list)
+                                .ok_or_else(|| unlike("has `args` that are no list of text"))?,
+                        )
+                    },
+                };
+                // the host reads no shell where there is a list
+                let shell = hook.get("shell").filter(|_| args.is_none());
+                if shell.is_some_and(|s| s.as_str() != Some(SHELL)) {
+                    return Err(unlike("names a shell homma does not run"));
                 }
                 let timeout = hook
                     .get("timeout")
                     .and_then(serde_json::Value::as_u64)
                     .map_or(HOST_TIMEOUT, Duration::from_secs);
-                found.push(Hook {
+                let hook = Hook {
                     command: command.to_string(),
+                    args,
                     timeout,
-                });
+                    blocks: hook
+                        .get("onFailure")
+                        .is_some_and(|rule| rule.as_str() != Some(GOES_ON)),
+                };
+                if !found.contains(&hook) {
+                    found.push(hook);
+                }
             }
         }
     }
     Ok(found)
+}
+
+/// The texts of `list`, or none where it is no list or holds anything else.
+fn texts(list: &serde_json::Value) -> Option<Vec<String>> {
+    list.as_array()?
+        .iter()
+        .map(|item| item.as_str().map(str::to_string))
+        .collect()
 }
 
 /// Whether a server's tool is asked the same by `input` whatever the call is:
@@ -285,7 +332,10 @@ pub(crate) fn run(
             .collect();
         running
             .into_iter()
-            .map(|r| r.join().unwrap_or(Said::Nothing))
+            .map(|r| {
+                r.join()
+                    .unwrap_or_else(|_| Said::Failed("homma could not run it".to_string()))
+            })
             .collect()
     });
     let mut context = Vec::new();
@@ -297,6 +347,14 @@ pub(crate) fn run(
             Said::Context(c) => context.push(c),
             Said::Ask(r) => ask = ask.or(Some(r)),
             Said::Refused(r) => return Guarded::Refused(r),
+            Said::Failed(why) if hook.blocks => {
+                return Guarded::Refused(format!(
+                    "`{}` failed, and its `onFailure` refuses the call then: {why}",
+                    hook.command
+                ));
+            },
+            // a non-blocking error on the host
+            Said::Failed(_) => {},
             Said::Rewrote => {
                 rewrote = rewrote.or_else(|| {
                     Some(format!(
@@ -316,22 +374,26 @@ pub(crate) fn run(
     }
 }
 
-/// What one guard said.
-enum Said {
-    Nothing,
-    Context(String),
-    Ask(String),
-    Refused(String),
-    Rewrote,
-}
-
 /// One guard run through the engine's bounded child, in a group of its own, so
-/// nothing it leaves running holds the swap past its limit and `GRACE`.
+/// nothing it leaves running holds the swap past its limit and `GRACE`. One with an argument list is
+/// started with it as it is written, the project put for its variable's `${}` in each text.
 fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
+    let mut command = match &hook.args {
+        None => {
+            let mut shell = Command::new("sh");
+            shell.arg("-c").arg(&hook.command);
+            shell
+        },
+        Some(args) => {
+            let name = format!("${{{}}}", settings.variable);
+            let project = settings.project.to_string_lossy();
+            let mut program = Command::new(hook.command.replace(&name, &project));
+            program.args(args.iter().map(|a| a.replace(&name, &project)));
+            program
+        },
+    };
     let child = match bounded::spawn(
-        Command::new("sh")
-            .arg("-c")
-            .arg(&hook.command)
+        command
             .current_dir(cwd)
             .env(&settings.variable, &settings.project)
             .stdin(Stdio::piped())
@@ -339,12 +401,11 @@ fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
             .stderr(Stdio::piped()),
     ) {
         Ok(c) => c,
-        // a hook that cannot start is a non-blocking error on the host too
-        Err(_) => return Said::Nothing,
+        Err(e) => return Said::Failed(format!("it did not start: {e}")),
     };
-    // an overrun is a non-blocking error on the host
-    let Ok(ran) = bounded::run(child, stdin, hook.timeout) else {
-        return Said::Nothing;
+    let ran = match bounded::run(child, stdin, hook.timeout) {
+        Ok(r) => r,
+        Err(stopped) => return Said::Failed(stopped.reason(hook.timeout)),
     };
     let (out, err) = ran.text();
     let named = |reason: &str| {
@@ -355,44 +416,14 @@ fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
             format!("`{}` refused it: {reason}", hook.command)
         }
     };
-    match ran.status.code() {
-        Some(2) => Said::Refused(named(&err)),
-        Some(0) => read(&out, named),
-        // any other end is a non-blocking error on the host
-        _ => Said::Nothing,
-    }
-}
-
-/// A guard's stdout read as the host reads it.
-fn read(out: &str, named: impl Fn(&str) -> String) -> Said {
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(out.trim()) else {
-        return Said::Nothing;
-    };
-    let text =
-        |v: Option<&serde_json::Value>| v.and_then(|t| t.as_str()).unwrap_or_default().to_string();
-    if json.get("continue").and_then(serde_json::Value::as_bool) == Some(false) {
-        return Said::Refused(named(&text(json.get("stopReason"))));
-    }
-    if matches!(
-        json.get("decision").and_then(|d| d.as_str()),
-        Some("block" | "deny")
-    ) {
-        return Said::Refused(named(&text(json.get("reason"))));
-    }
-    let Some(specific) = json.get("hookSpecificOutput") else {
-        return Said::Nothing;
-    };
-    if specific.get("updatedInput").is_some() {
-        return Said::Rewrote;
-    }
-    let reason = text(specific.get("permissionDecisionReason"));
-    match specific.get("permissionDecision").and_then(|d| d.as_str()) {
-        Some("deny" | "defer") => return Said::Refused(named(&reason)),
-        Some("ask") => return Said::Ask(reason),
-        _ => {},
-    }
-    match specific.get("additionalContext").and_then(|c| c.as_str()) {
-        Some(c) if !c.trim().is_empty() => Said::Context(c.to_string()),
-        _ => Said::Nothing,
+    let output = Output::of(&out);
+    match (ran.status.code(), output) {
+        (Some(2), _) => Said::Refused(named(&err)),
+        (_, Output::Broken(why)) => Said::Failed(why),
+        (Some(0), Output::Text) => Said::Nothing,
+        (Some(0), Output::Fields(json)) => read(&json, named),
+        // the fields alone decide on any other end, unless a failure is what refuses
+        (_, Output::Fields(json)) if !hook.blocks => read(&json, named),
+        _ => Said::Failed(format!("it ended with {}", ran.status)),
     }
 }

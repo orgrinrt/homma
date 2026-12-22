@@ -41,6 +41,16 @@ fn a_guard_whose_failure_blocks_refuses_the_swap_in_each_way_it_fails() {
             json!({}),
         ),
         (
+            "prints a decision the host has no word for",
+            "cat > /dev/null; echo '{\"hookSpecificOutput\": {\"permissionDecision\": \"maybe\"}}'",
+            json!({}),
+        ),
+        (
+            "prints a reason that is no text",
+            "cat > /dev/null; echo '{\"hookSpecificOutput\": {\"permissionDecisionReason\": 1}}'",
+            json!({}),
+        ),
+        (
             "prints a field of another kind",
             "cat > /dev/null; echo '{\"continue\": \"no\"}'",
             json!({}),
