@@ -1,0 +1,50 @@
+06e97f21 chore: lock src changelist 202612221636-yade
+e0ab4e57 chore: open the src changelist of round 202612221636-yade
+94ea4b59 chore: lock doc changelist 202612221636-yade
+85a5d951 doc: leave what starts a compaction to a probe
+d6658310 chore: deprecate doc changelist 202612221636-yade
+d7ec7051 doc: ask for a compaction once a request
+05890f5b chore: deprecate doc changelist 202612221636-yade
+5066b07d doc: spend a kept text only when a compaction stands
+93a38142 doc: keep a compaction request until a compaction stands
+89278f3f chore: deprecate doc changelist 202612221636-yade
+8b6acd9a doc: say who gives each part of what a session loads
+5ce22b17 doc: list what a session is given and how it asks its compaction
+478333e9 feat: move the trusted roots to a crate and hold a guard's failure rule
+86b3b080 chore: close design round 202612221534-eeig
+405230c3 chore: lock src changelist 202612221534-eeig
+58d8d4db test: record the runs over a guard's output held to the host's
+ff1134c1 fix: hold a guard's output to what the host takes of it
+940be7ae test: swap nothing past an object the verb cannot take
+2d8415e6 doc: list the source of a guard's output the verb cannot take
+67a88fdf chore: lock doc changelist 202612221534-eeig
+18666422 doc: swap nothing past an object the verb cannot take
+a481fc87 doc: list the design of a guard's output the verb cannot take
+717d5524 topic: say what a guard prints that the verb cannot take
+807a3df1 Merge remote-tracking branch 'origin/dev' into work/what-the-landings-of-the-day-leave
+bb910851 chore: close design round 202612221521-wczq
+34e20d7c chore: lock src changelist 202612221521-wczq
+60017bc9 test: record the runs over a guard failed as the host has it
+5b0fc944 fix: refuse a swap past a guard that fails where its failure refuses
+e4be4985 test: start a guard and count its failure as the host does
+c4b5c4d7 doc: list the source of a guard started and failed as the host has it
+2bf0a6d7 chore: lock doc changelist 202612221521-wczq
+b5c9f614 doc: start a guard and count its failure as the host does
+8fbb8ad4 doc: list the design of a guard started and failed as the host has it
+cf2f5b01 topic: say how the host starts a guard and counts its failure
+28ae7464 chore: close design round 202612221512-k2u5
+9424e6e3 chore: lock src changelist 202612221512-k2u5
+fac49b3b test: record the runs over the crate of trusted roots
+dcdabd67 refactor: take the roots a request trusts from a crate of their own
+d3ad0c0f feat: hold a release's commit texts to rows, read git signature-free
+726a3a8c test: hold every crate to the one maker of an agent
+c868413f doc: list the source of the crate of trusted roots
+aa753a0e chore: lock doc changelist 202612221512-k2u5
+27eb08ff doc: design the crate of the roots a request trusts
+1084ba4f doc: list the design of the crate of trusted roots
+b4ca7020 topic: move the roots a request trusts to a crate of their own
+d62414da chore: close design round 202612221502-myvz
+2752012a chore: lock src changelist 202612221502-myvz
+e4ddb5fa test: record the runs over a show no setting writes into
+edd124bb fix: start a show and the launcher's log with no word of a signature
+4a748ab8 test: read a signed commit's date and count it once
