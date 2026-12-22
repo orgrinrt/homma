@@ -115,6 +115,7 @@ impl Repo {
             target: None,
             published,
             markers: homma_api::Markers::defaults(),
+            texts: &homma_api::CommitTexts::default(),
         })
     }
 }
@@ -409,6 +410,7 @@ fn a_release_toml_that_does_not_read_is_a_blocking_finding_naming_the_file() {
         target:    None,
         published: &Published::default(),
         markers:   homma_api::Markers::defaults(),
+        texts:     &homma_api::CommitTexts::default(),
     })
     .unwrap();
     let named: Vec<_> = found.iter().filter(|f| f.id == "man.release").collect();

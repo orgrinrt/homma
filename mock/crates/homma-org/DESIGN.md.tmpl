@@ -297,6 +297,7 @@ An ecosystem is a set of repositories identified by something on disk.
 | `any` | always |
 | `rust` | `Cargo.toml` at the root or under `mock/` |
 | `rust_nightly` | `rust`, and a `rust-toolchain.toml` naming a nightly channel |
+| `rust_network` | `rust`, and a `Cargo.lock` at the root or under `mock/` that holds `webpki-roots` or `webpki-root-certs` |
 | `deno` | `deno.json`, `deno.jsonc` or `deno.lock` |
 | `node` | `package.json` |
 
@@ -306,6 +307,34 @@ plus a giveaway, so a nightly pin is a giveaway like any other. It earns its
 place because a config can genuinely need one: a formatting config setting
 options that exist only on nightly does nothing in a repository pinned to stable
 except warn once per option and then format to the defaults.
+
+`rust_network` is the repositories that reach the network over TLS, found by what
+that brings into their lock: a crate of root certificates, whose licence the
+dependency audit allows nowhere else. The giveaway is the crate and not the
+reaching, since a repository trusting the system's roots alone locks none and
+needs no exception, and one that drops the last of them is out of the set at once.
+
+### A narrower set may have a copy of its own
+
+`rust_nightly` and `rust_network` are each a narrower part of `rust`. A file may
+sit under a set and, under the same name, under a narrower part of it, which is a
+variant: a repository in the narrower set takes the variant and every other
+repository of the wider one takes the file there.
+
+```
+.shared/configs/rust_required/deny.toml
+.shared/configs/rust_network_required/deny.toml
+```
+
+A variant is declared by where it sits, as every config is, so no repository
+names the one it takes and none is stored under a name it does not deploy as. A
+repository has one answer for each file name, which the comparison and the
+placement both ask.
+
+One name under any two other directories is refused when the configs are read,
+since nothing says which applies: two narrower parts of one set, which a
+repository may be in at once, a directory one of whose sets is no narrower part
+of the other's, and a file loose beside a tagged one.
 
 ### There is no way to write down a refusal
 
@@ -334,9 +363,9 @@ exception and a stale copy look identical on disk. It is reported and left
 exactly as it is. Refusing to proceed over one would mean the only way forward is
 to overwrite the difference, which is a worse version of doing that on purpose. The
 line it reports names the two ways out, putting the shared copy back where the
-difference is drift and adding a variant of it beside the shared ones where the
-copy carries something the shared one lacks, since restoring the shared copy
-would drop that. It prints at every session start for as long as the difference
+difference is drift and adding a variant of it beside the shared ones, in the
+directory of a narrower set, where the copy carries something the shared one
+lacks, since restoring the shared copy would drop that. It prints at every session start for as long as the difference
 stands, and a line with no next step is read past.
 
 Severity says how hard the rule is. A missing `required` config is what stops a

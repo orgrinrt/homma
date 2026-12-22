@@ -1,0 +1,50 @@
+18689299 chore: lock src changelist 202612221447-mxrw
+6877df86 test: record the runs over a variant of a shared config
+6463dd23 chore: hold the audit's config to the strict one and two exceptions
+575cd099 feat: let a narrower set take a variant of a shared config
+b854038c test: hold a repository to the copy of the narrower set it is in
+b408fe92 doc: list the source of a variant of a shared config
+6d5fc088 chore: lock doc changelist 202612221447-mxrw
+bb6df2a1 doc: let a narrower set take a variant of a shared config
+c30a907b doc: list the design of a variant of a shared config
+38913796 topic: say how a narrower set takes a shared config of its own
+eed950da test: record the runs of the crates over the new tables
+dcb4fd0e chore: close design round 202612221439-ylt8
+3c8a64bc chore: lock src changelist 202612221439-ylt8
+621d02d1 test: record the runs over a log no setting writes into
+6883ea8e fix: read a log with no word of a signature and its range closed
+c212588d test: read a signed commit's text and a trunk named as a directory
+8d26be93 doc: list the source of a log no setting writes into
+2b054d4f chore: lock doc changelist 202612221439-ylt8
+a4b28832 doc: start every log with no word of a signature in it
+c8e3d549 doc: list the design of a log no setting writes into
+5d9142c4 topic: say what a person's git settings add to a log
+df4f57f6 chore: close design round 202612221419-km9v
+8ffb8425 chore: lock src changelist 202612221419-km9v
+6dc93bff test: record the runs over the sentences put right
+e76ad289 fix: name a moved line's file from the root as git names it
+b5a1f1f7 docs: name the launcher's pin and locate and pins that resolve
+e2623d19 doc: list the source again with a line above its package
+150ae4b1 chore: deprecate src changelist 202612221419-km9v
+54955560 fix: refuse an unusable variable name and place a person's setting
+e5ddd1ab test: hold the readme to the launcher and a start to names it can read
+1f5da4d2 doc: list the source of the sentences put right
+2db5f707 chore: lock doc changelist 202612221419-km9v
+576ae4c0 doc: say what the launcher refuses and a drift's place is called
+5545e369 doc: list the sentences to put right
+252cc625 topic: name the sentences that say less or more than the tools do
+e71f429f chore: close design round 202612221400-y9k6
+520d05fd chore: lock src changelist 202612221400-y9k6
+43128c8b test: record the runs over the commit texts of a release
+0aa69693 feat: hold the commit texts a release publishes to declared rows
+e75e9689 fix: build the token of the scrubbing test where it is used
+63c813f4 test: hold source to no token shape and commit texts to declared rows
+6c01daf1 doc: list the source of the check over commit texts
+a055d42b chore: lock doc changelist 202612221400-y9k6
+33423fb5 doc: hold the commit texts of a release to declared rows
+25700088 doc: list the design of the check over commit texts
+b3032f7e topic: say what the check reads of the texts a release publishes
+a1d08aa6 feat: put a first command before the run and pass a fixed tool hook
+136d388c chore: close design round 202612221248-xsyn
+af7479ee chore: lock src changelist 202612221248-xsyn
+e40c1306 test: record the run of the corrected first command

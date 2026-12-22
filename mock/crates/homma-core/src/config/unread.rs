@@ -140,9 +140,16 @@ impl Config {
             return None;
         }
         let pin = super::pin::words(&self.manifest);
+        // an entry under `[agent]` is never a setting; one of the top level may be the launcher's
+        let settings = if self.unread.iter().any(|e| !e.contains('.')) {
+            " A setting of your own is no engine's to read: `homma config schema` lists those, and \
+             they belong in the file `homma config path` names."
+        } else {
+            ""
+        };
         Some(format!(
             "An engine that reads one lists its keys under `reads` in `homma --output json \
-             status`. {pin}"
+             status`. {pin}{settings}"
         ))
     }
 

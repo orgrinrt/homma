@@ -40,6 +40,7 @@ pub mod sequence;
 pub mod sh;
 pub mod status;
 pub mod tagline;
+pub mod texts;
 pub mod toml_doc;
 pub mod tree;
 pub mod version;

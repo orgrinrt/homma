@@ -111,6 +111,7 @@ impl Ws {
             target,
             published,
             markers: homma_api::Markers::defaults(),
+            texts: &homma_api::CommitTexts::default(),
         })
         .unwrap()
     }
@@ -382,6 +383,7 @@ fn a_set_with_no_primary_is_a_finding_of_the_check() {
         target:    None,
         published: &released(),
         markers:   homma_api::Markers::defaults(),
+        texts:     &homma_api::CommitTexts::default(),
     })
     .unwrap();
     let primary: Vec<_> = findings.iter().filter(|f| f.id == "man.primary").collect();

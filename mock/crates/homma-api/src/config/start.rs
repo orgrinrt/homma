@@ -30,7 +30,8 @@ const FILE_SECONDS: u64 = 60;
 /// none means for it; the two keys of the host's variables name the variables of the host this was
 /// written against where none, through [`StartConfig::session_variable`] and
 /// [`StartConfig::project_variable`]. A key it does not know is refused. A `binds` word that a set
-/// `sources` does not list is refused where the table is read.
+/// `sources` does not list is refused where the table is read, as is a variable's name that no
+/// program can be handed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawStart")]
 pub struct StartConfig {
@@ -126,7 +127,7 @@ impl StartConfig {
     }
 }
 
-/// `[start]` as written, before the one refusal made over it.
+/// `[start]` as written, before the refusals made over it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawStart {
@@ -169,6 +170,18 @@ impl TryFrom<RawStart> for StartConfig {
                 return Err(format!(
                     "`[start] binds` holds {}, which `[start] sources` does not list",
                     unlisted.join(", ")
+                ));
+            }
+        }
+        for (key, name) in [
+            ("session_variable", &raw.session_variable),
+            ("project_variable", &raw.project_variable),
+        ] {
+            let unnameable = |n: &&String| n.is_empty() || n.contains(['=', '\0']);
+            if let Some(name) = name.as_ref().filter(unnameable) {
+                return Err(format!(
+                    "`[start] {key}` is {name:?}, which names no variable a program can be handed; \
+                     write a name that is not empty and holds no `=` and no NUL"
                 ));
             }
         }

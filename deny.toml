@@ -1,8 +1,6 @@
 # cargo-deny configuration. Checks dependency advisories (RustSec), license
 # compatibility across the full transitive graph, dependency bans, and source
-# registries. Run with `cargo deny check`; mockspace's pre-push gate runs it
-# best-effort when cargo-deny is installed (opt out with `deny_check = false`
-# in mockspace.toml).
+# registries. Run with `cargo deny check`.
 
 # `targets` filters which platform's dependency tree cargo-deny analyses; it
 # takes rustc target triples, not cargo build-target names. An empty list
@@ -29,8 +27,12 @@ allow = [
     "Apache-2.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
+    # Boost Software License 1.0, OSI approved and permissive.
+    "BSL-1.0",
     "CC0-1.0",
     "ISC",
+    # MIT without the attribution clause.
+    "MIT-0",
     "MPL-2.0",
     "Unicode-3.0",
     "Zlib",
@@ -43,7 +45,7 @@ confidence-threshold = 0.9
 # data-sharing agreement rather than a software licence. Its only obligation is
 # section 2.1, ship the agreement text alongside the data, which cargo already
 # does since the LICENSE sits inside the published crate. Section 3.1 disclaims
-# any obligation on Results, so nothing reaches this repo's own MPL-2.0 sources.
+# any obligation on Results, so nothing reaches a repository's own sources.
 #
 # Named rather than allowlisted, so a future crate carrying the same licence for
 # a reason nobody has looked at still stops the gate. That is not theoretical:
@@ -55,7 +57,15 @@ exceptions = [
 ]
 
 [licenses.private]
-ignore = false
+# Skip workspace members that cannot be published. A crate carrying
+# `publish = false` reaches nobody, so it is not a supply-chain question, which
+# is what the rest of this file is for. Left at cargo-deny's default of `false`
+# it refuses on `unlicensed` for every unpublished helper crate in the tree, and
+# the repair it asks for is a licence header on throwaway code.
+#
+# It only ever skips a crate that is unpublishable. Anything with `publish` left
+# alone is checked exactly as before.
+ignore = true
 registries = []
 
 [bans]
@@ -77,8 +87,7 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 unknown-registry = "deny"
 unknown-git = "deny"
 # Codeberg (Forgejo) is not a built-in allow-org provider, so its org sources
-# are listed here as URL prefixes. Add hiisi-digital's codeberg org when it
-# migrates.
+# are listed here as URL prefixes.
 allow-git = ["https://codeberg.org/orgrinrt"]
 
 # Only these git hosts + orgs are allowed as crate sources. allow-org supports

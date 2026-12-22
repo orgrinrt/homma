@@ -271,6 +271,7 @@ fn published_for(cfg: &Config, root: &Path) -> Result<check::Published> {
 fn check_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
     let (name, _, root) = resolve_repo(cfg, repo)?;
     let root = &root;
+    let table = table::declared(cfg.release.as_ref())?;
     let published = published_for(cfg, root)?;
     let findings = check::check(&check::Inputs {
         root,
@@ -281,6 +282,7 @@ fn check_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
         target: None,
         published: &published,
         markers: &cfg.markers,
+        texts: &table.commit_texts,
     })?;
     let lines: Vec<String> = if findings.is_empty() {
         vec!["nothing to report".into()]
@@ -323,7 +325,7 @@ fn plan_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>, aim: Aim) -> Result<Out
         branches_checked(cfg, &root)?.0,
         aim,
         &clock::today(),
-        table::declared(cfg.release.as_ref())?.1,
+        table::declared(cfg.release.as_ref())?.body_max_bytes,
     )?;
     finish(cli, Report {
         ok:    true,
@@ -347,7 +349,7 @@ fn run_cmd(
         ));
     }
     let store = store(cli);
-    let (declared, body_max) = table::declared(cfg.release.as_ref())?;
+    let table = table::declared(cfg.release.as_ref())?;
     let forge_route = forge_route_of(&config_path(cli))?;
     let history_scan = history_scan_of(&config_path(cli))?;
     let names: Vec<String> = match repo {
@@ -442,10 +444,11 @@ fn run_cmd(
             served: &publish::registry_serves,
             published: &published,
             markers: &cfg.markers,
+            texts: &table.commit_texts,
             builder: &RealBuild,
             cache: &cache,
-            attach: attach::attaches(declared, no_attach),
-            body_max,
+            attach: attach::attaches(table.attach, no_attach),
+            body_max: table.body_max_bytes,
             profile,
             owner: &owner,
         };
@@ -503,7 +506,7 @@ fn run_cmd(
                         .join(", "),
                     &done.tag_sha[.. 7]
                 ));
-                lines.extend(attach::lines(&done, declared, no_attach));
+                lines.extend(attach::lines(&done, table.attach, no_attach));
             },
             Ok(Err(p)) => lines.push(format!("{name}: {}\n{p}", branches_line(cfg, root))),
             Err(e) => {

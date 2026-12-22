@@ -1,0 +1,9 @@
+# The lines a release moves with this package's version, beside its manifest: the
+# install line of both readmes and the pins the repository's readme shows.
+# `tests/the_readmes_name_the_launchers_version.rs` holds this list whole.
+version-lines = [
+    { file = "README.md", line = "cargo install {package} --version {version}" },
+    { file = "../README.md", line = "cargo install {package} --version {version}" },
+    { file = "../README.md", line = "homma_version = \"{version}\"" },
+    { file = "../README.md", line = "homma_tag     = \"{version}\"" },
+]

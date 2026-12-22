@@ -7,6 +7,33 @@
 
 use super::*;
 
+#[test]
+fn the_subjects_are_the_commits_own_where_the_person_has_signatures_shown() {
+    // Mutation: a `log` started as the person's settings have it, whose words on the signature are
+    // read as a commit of their own.
+    let d = repo();
+    let id = crate::testing::signed_commit(d.path(), "feat: signed");
+    let read = subjects_to(d.path(), "main").unwrap();
+    assert_eq!(read[0].subject, "feat: signed");
+    assert!(id.starts_with(&read[0].sha), "{read:?}");
+    // The control: git asked plainly does write them, so the setting is one that shows.
+    let plain = sh::run(d.path(), "git", &["log", "-1", "--format=%s"]).unwrap();
+    assert_ne!(plain.stdout.trim(), "feat: signed");
+}
+
+#[test]
+fn the_subjects_of_a_branch_with_a_directory_of_its_name_are_read() {
+    // Mutation: the range left open, which git refuses to tell from the directory.
+    let d = repo();
+    std::fs::create_dir(d.path().join("main")).unwrap();
+    std::fs::write(d.path().join("main/a"), "a").unwrap();
+    commit_paths(d.path(), &["main/a"], "feat: a directory").unwrap();
+    assert_eq!(
+        subjects_to(d.path(), "main").unwrap()[0].subject,
+        "feat: a directory"
+    );
+}
+
 pub(super) fn repo() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     let p = d.path();

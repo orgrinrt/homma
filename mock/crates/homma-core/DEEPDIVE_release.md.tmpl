@@ -384,6 +384,28 @@ The tree: clean, on a branch, nothing unpushed, no untracked file
 (`tree.clean`, `tree.attached`, `tree.pushed`, `tree.untracked`), and no
 workflow file anywhere in the tree (`hist.workflow.tree`).
 
+The texts of the commits the release carries (`hist.text`): every commit from the
+newest release tag of any line, the one `main.unreleased` reads, to the tip of the
+trunk, and every commit the trunk reaches where no line has a tag. homma ships no
+rule of what a message must say. The workspace manifest declares them, as rows of
+`[[release.commit_texts.rows]]`, each with exactly one pattern and a `why`:
+
+- `subject`, which the subject of every commit matches, a merge commit's aside,
+  since the commits it carries are in the slice themselves: a repository's own
+  convention.
+- `refuses`, which no line of any message matches, a merge commit's among them:
+  what may not be published.
+
+A row is for the repositories its `repos` names, and for every one where it names
+none. A name of no repository here is not said: which are cloned is each clone's
+own, so it is as likely one that is not cloned as one misspelt. With no row declared one thing is still refused, a line of a message holding
+a token shape, by the pattern `hist.secret.tree` reads files with. A finding names
+the commit and says the row's `why`, and never quotes the message, since what is
+refused may be the thing that must not be repeated. A commit on a trunk others
+hold cannot be reworded, so `kept` under `[release.commit_texts]` names by its
+whole id each commit somebody has read and ruled may stay: what is found in it is
+reported at warn, and the release goes on.
+
 The rest of the catalogue is reported at `warn` and does not block, each row by
 the id it had before. A yanked version was published and keeps its slot, since
 no registry publishes a version twice, so the registry layer keeps the yanked
@@ -407,7 +429,8 @@ a rewrite (`ref.filterrepo`).
 
 The history: a workflow file anywhere in the history (`hist.workflow.past`), a
 tracked file at `HEAD` carrying a GitHub or Slack token shape
-(`hist.secret.tree`), a `.env` or `secrets/` ever committed (`hist.env`), a blob
+(`hist.secret.tree`, with no file exempt, so a test that needs the shape builds it
+where it is used and its source holds none), a `.env` or `secrets/` ever committed (`hist.env`), a blob
 at `HEAD` over a megabyte (`hist.large`), a file carrying an opening, a divider
 and a closing conflict marker in that order (`hist.conflict`, where a row of `=`
 alone is prose and no conflict), and a commit message carrying a generated-with

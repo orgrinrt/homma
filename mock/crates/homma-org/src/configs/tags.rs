@@ -13,6 +13,7 @@
 //! ```text
 //! .shared/configs/rust_required/deny.toml
 //! .shared/configs/rust_nightly_required/rustfmt.toml
+//! .shared/configs/rust_network_required/deny.toml
 //! .shared/configs/any_suggested+deno/some-editor-config
 //! ```
 
@@ -73,6 +74,14 @@ pub enum Ecosystem {
     /// setting options that exist only on nightly does nothing in a repo pinned
     /// to stable except warn once per option and format to the defaults.
     RustNightly,
+    /// A Rust repo whose lock holds a crate of root certificates, which one
+    /// that reaches the network over TLS does.
+    ///
+    /// Those crates carry a licence of their own, so a repo in this set needs
+    /// an audit config that allows it and no other repo does. The giveaway is
+    /// the crate itself and not the reaching: a repo that trusts the system's
+    /// roots alone locks none and needs no exception.
+    RustNetwork,
     /// `deno.json`, `deno.jsonc` or `deno.lock`.
     Deno,
     /// `package.json`.
@@ -82,7 +91,14 @@ pub enum Ecosystem {
 impl Ecosystem {
     /// Every ecosystem, so a test can enumerate them and a reader can see the
     /// set without following a match.
-    pub const ALL: [Self; 5] = [Self::Any, Self::Rust, Self::RustNightly, Self::Deno, Self::Node];
+    pub const ALL: [Self; 6] = [
+        Self::Any,
+        Self::Rust,
+        Self::RustNightly,
+        Self::RustNetwork,
+        Self::Deno,
+        Self::Node,
+    ];
 
     /// The name a tag directory spells it with.
     pub const fn name(self) -> &'static str {
@@ -90,6 +106,7 @@ impl Ecosystem {
             Self::Any => "any",
             Self::Rust => "rust",
             Self::RustNightly => "rust_nightly",
+            Self::RustNetwork => "rust_network",
             Self::Deno => "deno",
             Self::Node => "node",
         }
@@ -102,14 +119,15 @@ impl Ecosystem {
 
     /// The wider set this one refines, where it refines one.
     ///
-    /// Only [`Ecosystem::RustNightly`] does. It is what keeps the case
-    /// expressible where a repo is in the wider set, is not in the narrower
-    /// one, and has no config: that repo is not one the template passes over,
-    /// it is one the template cannot serve, and saying nothing would leave it
-    /// without a config and without a sign of it.
+    /// The two narrower Rust sets do. It is what lets a narrower set's copy
+    /// stand in for the wider one's, and what keeps the case expressible where
+    /// a repo is in the wider set, is not in the narrower one, and has no
+    /// config: that repo is not one the template passes over, it is one the
+    /// template cannot serve, and saying nothing would leave it without a
+    /// config and without a sign of it.
     pub const fn base(self) -> Option<Self> {
         match self {
-            Self::RustNightly => Some(Self::Rust),
+            Self::RustNightly | Self::RustNetwork => Some(Self::Rust),
             _ => None,
         }
     }
@@ -120,6 +138,7 @@ impl Ecosystem {
             Self::Any => true,
             Self::Rust => is_a_rust_repo(dir),
             Self::RustNightly => is_a_rust_repo(dir) && is_pinned_to_nightly(dir),
+            Self::RustNetwork => is_a_rust_repo(dir) && locks_root_certificates(dir),
             Self::Deno => {
                 ["deno.json", "deno.jsonc", "deno.lock"]
                     .iter()
@@ -237,6 +256,25 @@ fn is_pinned_to_nightly(dir: &Path) -> bool {
         .iter()
         .filter_map(|p| std::fs::read_to_string(p).ok())
         .any(|text| names_a_nightly_channel(&text))
+}
+
+/// The crates that carry root certificates under a licence of their own.
+const ROOT_CERTIFICATES: [&str; 2] = ["webpki-roots", "webpki-root-certs"];
+
+/// Whether a lock of the repo, at the root or under `mock/`, holds one of
+/// [`ROOT_CERTIFICATES`].
+///
+/// A line scan as the channel's is: cargo writes the lock itself, one `name`
+/// line to a package, and a dependency is named on a line of another shape.
+fn locks_root_certificates(dir: &Path) -> bool {
+    [dir.join("Cargo.lock"), dir.join("mock").join("Cargo.lock")]
+        .iter()
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .any(|lock| {
+            lock.lines()
+                .filter_map(|l| l.strip_prefix("name = \"")?.strip_suffix('"'))
+                .any(|name| ROOT_CERTIFICATES.contains(&name))
+        })
 }
 
 /// Whether a `rust-toolchain.toml` body names a nightly channel.
@@ -445,10 +483,35 @@ mod tests {
     }
 
     #[test]
-    fn only_rust_nightly_refines_anything() {
-        assert_eq!(Ecosystem::RustNightly.base(), Some(Ecosystem::Rust));
+    fn rust_network_needs_a_cargo_manifest_and_a_locked_root_certificate_crate() {
+        // Mutation: one of the two crates or of the two places left out, the manifest unasked, or
+        // the name found inside a longer one or in what depends on it.
+        let locked = |name: &str| format!("[[package]]\nname = \"{name}\"\nversion = \"1.0.0\"\n");
+        let manifest = ("Cargo.toml", "[package]\n");
+        for name in ["webpki-roots", "webpki-root-certs"] {
+            for at in ["Cargo.lock", "mock/Cargo.lock"] {
+                let d = repo(&[manifest, (at, &locked(name))]);
+                assert!(Ecosystem::RustNetwork.wants(d.path()), "{name} in {at}");
+                let d = repo(&[(at, &locked(name))]);
+                assert!(!Ecosystem::RustNetwork.wants(d.path()), "no manifest");
+            }
+        }
+        let depends = "[[package]]\nname = \"x\"\ndependencies = [\n \"webpki-roots\",\n]\n";
+        for lock in [&locked("webpki-roots-extra"), &locked("rustls"), depends] {
+            let d = repo(&[manifest, ("Cargo.lock", lock)]);
+            assert!(!Ecosystem::RustNetwork.wants(d.path()), "{lock}");
+        }
+        assert!(!Ecosystem::RustNetwork.wants(repo(&[manifest]).path()));
+    }
+
+    #[test]
+    fn only_the_two_narrower_rust_sets_refine_anything() {
+        let narrower = [Ecosystem::RustNightly, Ecosystem::RustNetwork];
+        for e in narrower {
+            assert_eq!(e.base(), Some(Ecosystem::Rust), "`{}`", e.name());
+        }
         for e in Ecosystem::ALL {
-            if e != Ecosystem::RustNightly {
+            if !narrower.contains(&e) {
                 assert_eq!(e.base(), None, "`{}` claimed a base", e.name());
             }
         }

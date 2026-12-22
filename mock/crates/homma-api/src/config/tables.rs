@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use super::commit_texts::CommitTexts;
 use super::presets::Preset;
 use crate::path::RelPath;
 
@@ -153,6 +154,8 @@ pub struct ReleaseConfig {
     /// The most bytes of a forge release's body, as UTF-8; a changelog block over it is cut at a
     /// line. A whole number above zero, so a bound of nothing does not read.
     pub body_max_bytes: NonZeroU64,
+    /// What the check holds the messages of the commits a release carries to.
+    pub commit_texts:   CommitTexts,
 }
 
 /// The default bound of a release body, in bytes: under the 125000 characters a GitHub release
@@ -163,6 +166,7 @@ impl Default for ReleaseConfig {
         Self {
             attach:         false,
             body_max_bytes: BODY_MAX_BYTES,
+            commit_texts:   CommitTexts::default(),
         }
     }
 }
