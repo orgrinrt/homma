@@ -8,6 +8,11 @@ use serde_json::{Value, json};
 
 use super::guards::marked_card_past;
 
+/// A guard's line that prints `object` and ends with 0.
+fn prints(object: &str) -> String {
+    format!("cat > /dev/null; printf '%s\\n' '{object}'")
+}
+
 /// The marked card past one command hook of `fields`, which `command` is put in: swapped in, or the
 /// refusal.
 fn past_command(command: &str, fields: &Value) -> Result<Value, String> {
@@ -36,9 +41,9 @@ fn a_guard_whose_failure_blocks_refuses_the_swap_in_each_way_it_fails() {
             json!({"timeout": 1}),
         ),
         (
-            "prints what does not parse",
-            "cat > /dev/null; echo '{\"decision\": }'",
-            json!({}),
+            "runs over a part of a second",
+            "cat > /dev/null; sleep 5",
+            json!({"timeout": 0.5}),
         ),
         (
             "prints a decision the host has no word for",
@@ -178,4 +183,103 @@ fn guards_of_one_command_that_differ_in_anything_else_each_run() {
         }
     }
     assert!(marked_card_past(&[plain, passes, other]).is_ok());
+}
+
+#[test]
+fn guards_that_differ_in_their_limit_alone_each_run_and_one_written_twice_runs_once() {
+    // Mutation: the limit left out of what is compared, or nothing compared.
+    let dir = tempfile::tempdir().unwrap();
+    let ran = dir.path().join("ran");
+    let hook = |timeout: u64| {
+        json!({
+            "type": "command",
+            "command": format!("cat > /dev/null; echo ran >> '{}'", ran.display()),
+            "timeout": timeout,
+        })
+    };
+    for (pair, runs) in [([5, 6], 2), ([5, 5], 1)] {
+        assert!(marked_card_past(&pair.map(hook)).is_ok());
+        let read = std::fs::read_to_string(&ran).unwrap();
+        assert_eq!(read.lines().count(), runs, "{pair:?}");
+        std::fs::remove_file(&ran).unwrap();
+    }
+}
+
+#[test]
+fn an_object_the_verb_cannot_parse_keeps_the_swap_under_every_rule() {
+    // Mutation: one read as a failure that decides nothing, which passes over the refusal the host
+    // reads in it.
+    let cut = r#"{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "no \ud83d"}}"#;
+    assert!(
+        serde_json::from_str::<Value>(cut).is_err(),
+        "the reader takes it now, so this holds nothing"
+    );
+    for object in [cut, r#"{"suppressOutput": 1e999}"#, r#"{"decision": }"#, "{}\n{}"] {
+        for fields in [json!({}), json!({"onFailure": "continue"}), json!({"onFailure": "block"})] {
+            let got = past_command(&prints(object), &fields);
+            assert!(got.is_err(), "{object} under {fields}: {got:?}");
+        }
+    }
+}
+
+#[test]
+fn an_object_of_a_shape_the_host_refuses_is_a_failure_and_a_refusal_in_one_is_still_read() {
+    // Mutation: any one of the shapes let through under the rule, or a refusal passed over without it.
+    let block = json!({"onFailure": "block"});
+    for object in [
+        r#"{"hookSpecificOutput": {"permissionDecision": "allow"}}"#,
+        r#"{"hookSpecificOutput": {"hookEventName": "Stop", "permissionDecision": "allow"}}"#,
+        r#"{"decision": "refuse"}"#,
+        r#"{"systemMessage": 1}"#,
+        r#"{"suppressOutput": "yes"}"#,
+        r#"{"terminalSequence": []}"#,
+    ] {
+        let got = past_command(&prints(object), &block);
+        assert!(
+            got.as_ref().is_err_and(|w| w.contains("onFailure")),
+            "{object}: {got:?}"
+        );
+        assert!(
+            past_command(&prints(object), &json!({})).is_ok(),
+            "{object}"
+        );
+    }
+    // The controls: each of the documented shapes, whole, is taken under the rule.
+    for object in [
+        r#"{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}}"#,
+        r#"{"decision": "approve", "reason": "seen"}"#,
+        r#"{"systemMessage": "a", "suppressOutput": true, "terminalSequence": "", "continue": true}"#,
+    ] {
+        let got = past_command(&prints(object), &block);
+        assert!(got.is_ok(), "{object}: {got:?}");
+    }
+    // A refusal that names no event is one here whatever the rule.
+    let refuses = r#"{"systemMessage": 1, "hookSpecificOutput": {"permissionDecision": "deny"}}"#;
+    assert!(past_command(&prints(refuses), &json!({})).is_err());
+}
+
+#[test]
+fn an_object_of_a_guard_that_leaves_a_process_on_its_output_refuses() {
+    // Mutation: the process ended and the object read as any other.
+    let allows =
+        r#"{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}}"#;
+    let left = past_command(&format!("{}; sleep 30 &", prints(allows)), &json!({}));
+    assert!(
+        left.as_ref()
+            .is_err_and(|w| w.contains("holding its output")),
+        "{left:?}"
+    );
+    // The controls: the same with the process's output elsewhere, and one that printed no object.
+    let quiet = format!("{}; sleep 30 > /dev/null 2>&1 &", prints(allows));
+    assert!(past_command(&quiet, &json!({})).is_ok());
+    assert!(past_command("cat > /dev/null; sleep 30 &", &json!({})).is_ok());
+}
+
+#[test]
+fn a_guard_that_names_bash_is_run_by_it() {
+    // Mutation: the line handed to `sh`, where it is another shell and ends the test with 0.
+    let line = "cat > /dev/null; [ -n \"$BASH_VERSION\" ] && ! shopt -qo posix && exit 2; exit 0";
+    assert!(past_command(line, &json!({"shell": "bash"})).is_err());
+    // The control: with none named it is `sh`, which is no bash or one that keeps to the standard.
+    assert!(past_command(line, &json!({})).is_ok());
 }
