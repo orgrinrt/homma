@@ -1851,8 +1851,11 @@ version = "0.0.0"
 dependencies = [
  "homma-api",
  "homma-core",
+ "homma-fixture",
  "serde",
  "serde_json",
+ "tempfile",
+ "ureq",
 ]
 
 [[package]]
