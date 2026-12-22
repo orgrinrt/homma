@@ -10,17 +10,19 @@
 //! names, or the role that forms the seat from its classes, at either place. An item is asked of
 //! a seat where the one function that admits an item admits it for a session of that seat, so an
 //! item withheld from every session of a seat is not asked of it, and a seat no role gives has no
-//! session and is asked nothing. A command is a code span whose first word is `homma`; it is
-//! offered where an offered verb's command is its first words, the one meaning of offered that
+//! session and is asked nothing. A command is one of a code span, read as a shell call
+//! is, whose first word is `homma`; it is offered where an offered verb's command is its first words, the one meaning of offered that
 //! `homma seat offered` lists, so an allow line of a guarded list covering it makes nothing
 //! offered.
 
 use std::collections::BTreeSet;
 
+use homma_api::Wrapper;
 use homma_api::session::{Audience, Place, RoleName, Session};
 use homma_org::admit::admits;
 use homma_org::seats::{ComposedSeat, RoleTarget, Rows, SeatOf};
 
+use super::named::commands;
 use crate::cmd::seat;
 
 /// An item of a corpus a session loads, the code spans of its text and the audience it declares.
@@ -35,9 +37,9 @@ pub(super) struct Item<'a> {
     pub spans:    Vec<String>,
 }
 
-/// The command `span` names where its first word is `homma`, its text trimmed.
-fn homma_command(span: &str) -> Option<&str> {
-    (span.split_whitespace().next()? == "homma").then(|| span.trim())
+/// Whether the first word of `command` is `homma`.
+fn runs_homma(command: &str) -> bool {
+    command.split_whitespace().next() == Some("homma")
 }
 
 /// The roles that give `seat`: the roles whose row names it, or the one that forms it.
@@ -61,6 +63,7 @@ pub(super) fn named(
     rows: &Rows,
     seats: &[ComposedSeat],
     shell: &str,
+    wrappers: &[Wrapper],
     items: &[Item<'_>],
 ) -> BTreeSet<String> {
     let mut lines = BTreeSet::new();
@@ -81,7 +84,8 @@ pub(super) fn named(
             if !sessions.iter().any(|s| admits(s, item.audience)) {
                 continue;
             }
-            for command in item.spans.iter().filter_map(|s| homma_command(s)) {
+            let named = item.spans.iter().flat_map(|s| commands(s, wrappers));
+            for command in named.filter(|c| runs_homma(c)) {
                 let words: Vec<&str> = command.split_whitespace().collect();
                 if !offered.offered.iter().any(|t| t.runs(&words)) {
                     lines.insert(format!(
@@ -104,13 +108,13 @@ mod tests {
     // Mutation that fails it: a first word read by a prefix test, which takes `hommaa` and `homma-x`
     // for the program, or a span that begins with a quote or a space read as a command.
     #[test]
-    fn a_command_is_a_span_whose_first_word_is_homma_alone() {
-        assert_eq!(homma_command(" homma a b "), Some("homma a b"));
-        assert_eq!(homma_command("homma"), Some("homma"));
-        assert_eq!(homma_command("hommaa a"), None);
-        assert_eq!(homma_command("homma-x a"), None);
-        assert_eq!(homma_command("\"homma\" a"), None);
-        assert_eq!(homma_command("tools/lint/run a"), None);
-        assert_eq!(homma_command("  "), None);
+    fn a_command_of_homma_is_one_whose_first_word_is_homma_alone() {
+        assert!(runs_homma(" homma a b "));
+        assert!(runs_homma("homma"));
+        assert!(!runs_homma("hommaa a"));
+        assert!(!runs_homma("homma-x a"));
+        assert!(!runs_homma("\"homma\" a"));
+        assert!(!runs_homma("tools/lint/run a"));
+        assert!(!runs_homma("  "));
     }
 }

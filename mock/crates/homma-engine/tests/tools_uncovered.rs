@@ -147,45 +147,60 @@ fn run_over(card: &str) -> (Option<i32>, Vec<String>) {
     (out.status.code(), lines(&out))
 }
 
-// Mutation that fails it: a span cut to its first word or at a separator, which names the span
-// covered by the line of its leading words for want of the rest, or covers the span that begins
-// with a command no line covers because a later one is.
+// Mutation that fails it: a span taken whole, which covers the later command and the nested one by
+// the line of the first, or names nothing of a span that begins with `cd`.
 #[test]
-fn a_span_of_two_commands_or_with_a_substitution_is_covered_where_its_whole_text_is() {
-    // The whole text begins with the words of the allow line `Bash(tools/lint/run *)` and of the
-    // deny line `Bash(homma drop *)`, so the later command and the substitution are no matter.
-    let covered = "`tools/lint/run --fast && tools/lint/other`, `homma drop now; rm x`, \
-                   `tools/lint/run $(tools/lint/other)` and `homma drop $(git status)`.";
+fn a_span_of_several_commands_is_asked_of_each_nested_ones_among_them() {
+    let covered = "`tools/lint/run --fast && homma drop now`, `homma drop now; rm x` and \
+                   `tools/lint/run $(homma exact)`.";
     assert_eq!(run_over(covered), (Some(0), Vec::new()));
-    // The whole text is matched by no line, though its later command is the one a line covers.
-    let (code, said) = run_over("`tools/lint/other && tools/lint/run --fast`");
+    let card = "`tools/lint/run --fast && tools/lint/other -a`, `homma drop $(homma one)`, `cd tools \
+                && tools/lint/other -b`, `cd tools; homma two` and `if homma three; then ls; fi`.";
+    let (code, said) = run_over(card);
     assert_eq!(code, Some(1));
-    assert_eq!(said, ["one\ttools/lint/other && tools/lint/run --fast"]);
+    assert_eq!(said, [
+        "one\thomma one",
+        "one\thomma three",
+        "one\thomma two",
+        "one\ttools/lint/other -a",
+        "one\ttools/lint/other -b",
+    ]);
 }
 
-// Mutation that fails it: an assignment or a wrapper taken off the span before it is matched, which
-// covers the span behind the wrapper by the line of the command behind it.
+// Mutation that fails it: the span named in part, dropped or reported where it does not read as a
+// call, or one that begins with a quote taken for a command.
 #[test]
-fn a_span_behind_a_wrapper_is_matched_as_written() {
-    // `tools/lint/other` is a path under the root, so the span is a command, and the allow line
-    // covers `tools/lint/run --fast`, which is the text only behind that wrapper.
-    let (code, said) = run_over("`tools/lint/other tools/lint/run --fast`");
-    assert_eq!(code, Some(1));
-    assert_eq!(said, ["one\ttools/lint/other tools/lint/run --fast"]);
-    // The same text with the allowed command first is covered as written.
+fn a_span_that_does_not_read_as_a_call_is_one_command_whole() {
     assert_eq!(
-        run_over("`tools/lint/run tools/lint/other`"),
+        run_over("`homma drop <name>`, `tools/lint/run [--fast] <file>` and `\"homma\" <name>`."),
         (Some(0), Vec::new())
     );
+    let (code, said) = run_over("`homma unknown <name>`");
+    assert_eq!(code, Some(1));
+    assert_eq!(said, ["one\thomma unknown <name>"]);
 }
 
-// Mutation that fails it: the first word of a span not looked at, which names a span that begins
-// with `cd` or with an assignment, whatever command follows it.
+// Mutation that fails it: an assignment left on, or a wrapper the table does not list taken off.
 #[test]
-fn a_span_beginning_with_cd_or_an_assignment_names_nothing() {
-    let card = "`cd tools && tools/lint/other`, `cd tools; homma unknown verb`, `FOO=1 \
-                tools/lint/other` and `timeout 5 homma unknown verb`.";
-    assert_eq!(run_over(card), (Some(0), Vec::new()));
+fn a_command_behind_an_assignment_or_a_listed_wrapper_is_asked_for_as_itself() {
+    let (code, said) = run_over("`FOO=1 tools/lint/other` and `timeout 5 homma unknown verb`");
+    assert_eq!(code, Some(1));
+    assert_eq!(said, ["one\ttools/lint/other"]);
+    let d = fixture(
+        &rule(
+            "`timeout 5 homma unknown verb` and `timeout 5 homma drop x`",
+            "",
+        ),
+        true,
+    );
+    put(
+        d.path(),
+        "homma.toml",
+        &format!("{MANIFEST}{START}wrappers = [{{ word = \"timeout\", takes = 1 }}]\n{SURFACE}"),
+    );
+    let out = uncovered(d.path());
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(lines(&out), ["one\thomma unknown verb"]);
 }
 
 // Mutation that fails it: the key not looked at, which leaves the command no tool row covers

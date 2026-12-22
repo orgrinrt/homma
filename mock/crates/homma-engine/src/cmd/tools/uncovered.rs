@@ -5,13 +5,13 @@
 
 //! `homma tools uncovered`: every command a rule names that nothing covers.
 //!
-//! A command is a code span, as a CommonMark reader gives it, of a rule's card or its elaboration
-//! whose first word is `homma`, or a path to an executable file under the workspace root. The words of a span are its text apart at
-//! white space, and a span whose first word begins with a quote is no command named. A command is
-//! covered where a tool row's command is its first words, or where an allow line or a deny line of
-//! a composed seat matches the span's whole text as written, as one command of the host's shell
-//! tool, through [`homma_org::seats::line_matches`], the one matcher. No text is split at a
-//! separator, a quote or a nested command here, and no assignment or wrapper is taken off it.
+//! A command is one of a code span, as a CommonMark reader gives it, of a rule's card or its
+//! elaboration, read as a shell call is, whose first word is `homma`, or a path to an executable file
+//! under the workspace root. A span that does not read as a call is one command whole, its words its
+//! text apart at white space, and one whose first word begins with a quote is no command named. A
+//! command is covered where a tool row's command is its first words, or where an allow line or a deny
+//! line of a composed seat matches it, as one command of the host's shell tool, through
+//! [`homma_org::seats::line_matches`], the one matcher.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -23,6 +23,7 @@ use homma_org::modes::Modes;
 use homma_org::seats::{Call, ComposedSeat, Rows, line_matches};
 use pulldown_cmark::{Event, Parser};
 
+use super::named;
 use super::not_offered::{self, Item};
 use crate::cli::{ModesArgs, PrinciplesArgs};
 use crate::cmd::{Outcome, rules, seat, skills};
@@ -63,13 +64,12 @@ fn is_executable(file: &Path) -> bool {
     file.is_file()
 }
 
-/// The command `span` names, its text trimmed, none where it names none.
-fn command<'a>(root: &Path, span: &'a str) -> Option<&'a str> {
-    let first = span.split_whitespace().next()?;
-    if first.starts_with(['"', '\'']) {
-        return None;
-    }
-    (first == "homma" || executable_under(root, first)).then(|| span.trim())
+/// Whether `command` is one a rule is asked for: its first word is `homma` or a path to an executable
+/// file under `root`, and begins with no quote.
+fn is_asked_for(root: &Path, command: &str) -> bool {
+    command.split_whitespace().next().is_some_and(|first| {
+        !first.starts_with(['"', '\'']) && (first == "homma" || executable_under(root, first))
+    })
 }
 
 /// Whether the command of `words` begins with the words `homma` and a tool row's verb.
@@ -119,19 +119,21 @@ pub fn run(
             .into_iter()
             .chain(spans(&rule.elaboration))
         {
-            let Some(command) = command(root, &span) else {
-                continue;
-            };
-            let words: Vec<&str> = command.split_whitespace().collect();
-            if run_by_a_row(&rows, &words) {
-                continue;
-            }
-            let Some(shell) = rows.shell_tool() else {
-                unset = true;
-                continue;
-            };
-            if !matched_by_a_seat(&seats, shell, command) {
-                named.insert((rule.name.clone(), command.to_string()));
+            for command in named::commands(&span, cfg.start.wrappers()) {
+                if !is_asked_for(root, &command) {
+                    continue;
+                }
+                let words: Vec<&str> = command.split_whitespace().collect();
+                if run_by_a_row(&rows, &words) {
+                    continue;
+                }
+                let Some(shell) = rows.shell_tool() else {
+                    unset = true;
+                    continue;
+                };
+                if !matched_by_a_seat(&seats, shell, &command) {
+                    named.insert((rule.name.clone(), command));
+                }
             }
         }
     }
@@ -192,6 +194,7 @@ pub fn run(
         &rows,
         &seats,
         rows.shell_tool().unwrap_or_default(),
+        cfg.start.wrappers(),
         &items,
     ));
     if unset {
@@ -249,12 +252,12 @@ mod tests {
     // Mutation that fails it: the quote test dropped, so `"homma x"` read as a command beginning
     // with a quote, or the first word read as `homma` by a prefix test.
     #[test]
-    fn a_span_whose_first_word_begins_with_a_quote_or_is_not_homma_is_no_command() {
+    fn a_command_whose_first_word_begins_with_a_quote_or_is_not_homma_is_not_asked_for() {
         let root = Path::new(".");
-        assert_eq!(command(root, " homma a b "), Some("homma a b"));
-        assert_eq!(command(root, "\"homma\" a"), None);
-        assert_eq!(command(root, "'homma' a"), None);
-        assert_eq!(command(root, "hommaa a"), None);
-        assert_eq!(command(root, "  "), None);
+        assert!(is_asked_for(root, "homma a b"));
+        assert!(!is_asked_for(root, "\"homma\" a"));
+        assert!(!is_asked_for(root, "'homma' a"));
+        assert!(!is_asked_for(root, "hommaa a"));
+        assert!(!is_asked_for(root, "  "));
     }
 }

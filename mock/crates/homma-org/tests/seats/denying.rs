@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The denial a call is refused by through a line with no parentheses: the tool's name against the
-//! lines of the denials of the seat's classes, through the one matcher, and the line printed with
-//! the denial's id, its reason and its allowed form as the row writes them.
+//! The denial a call is refused by, through a line with no parentheses against the tool's name or
+//! through a line on the shell tool against each command of the call, and the line printed with the
+//! denial's id, its reason and its allowed form as the row writes them, and the command.
 
-use homma_org::seats::{ComposedSeat, RecordedRows};
+use homma_org::seats::{Commands, ComposedSeat, RecordedRows};
 use homma_org::surface_keys::RecordedCalls;
 
 use super::check::checked_rows;
@@ -146,10 +146,9 @@ fn a_wildcard_a_server_s_name_and_the_shell_tool_denied_whole_refuse_the_tools_t
     assert_eq!(refused("shell_free", "Read"), None);
 }
 
-// Mutation that fails it: a line in parentheses matched against a call, which refuses a call by
-// the line `Bash(rm:*)`, a leading-words line or a parameter's.
+// Mutation that fails it: a line in parentheses matched against a tool's name.
 #[test]
-fn a_call_only_a_line_in_parentheses_could_match_is_refused_by_no_denial() {
+fn a_line_in_parentheses_refuses_no_tool_by_its_name() {
     for tool in ["Bash", "Edit", "Read", "Write"] {
         assert_eq!(refused("giving", tool), None, "{tool}");
         assert_eq!(refused("webbed", tool), None, "{tool}");
@@ -172,4 +171,65 @@ fn a_call_two_denials_refuse_names_the_first_by_id() {
     let line = refused("webbed", "WebFetch").expect("refused");
     assert!(line.starts_with("`no_fetch` "), "{line}");
     assert_eq!(line.lines().count(), 1, "{line}");
+}
+
+/// The line printed for the call `text` of the shell tool under the seat `id`, none where no line on
+/// a command refuses one of its commands.
+fn refused_command(id: &str, text: &str) -> Option<String> {
+    let (rows, calls) = calls_of(id);
+    let commands = Commands::read(text, &[]).expect("the call reads");
+    rows.refusing_a_command(&calls, "Bash", &commands)
+        .map(|l| l.to_string())
+}
+
+// Mutation that fails it: the command left out, the whole call named in its place, or a line break
+// in the command printed as one.
+#[test]
+fn a_command_of_leading_words_is_refused_naming_the_denial_and_the_command_on_one_line() {
+    assert_eq!(
+        refused_command("giving", "cd x && git restore --force . | cat").as_deref(),
+        Some("`no_restore` A restore loses work. Commit first. `git restore --force .`")
+    );
+    assert_eq!(
+        refused_command("giving", "git restore 'a\nb' --force").as_deref(),
+        Some("`no_restore` A restore loses work. Commit first. `git restore 'a\\nb' --force`")
+    );
+    assert_eq!(refused_command("giving", "git restore ."), None);
+    assert_eq!(
+        refused_command("giving", "echo 'git restore --force'"),
+        None
+    );
+}
+
+// Mutation that fails it: a line of one word before a colon matched, by its trailing wildcard or as
+// the text it spells, or a line on another tool matched against the command.
+#[test]
+fn a_line_of_one_word_before_a_colon_or_on_another_tool_refuses_no_command() {
+    for text in ["rm x", "rm", "rm:x", "run_in_background:true", "/x/y"] {
+        assert_eq!(refused_command("webbed", text), None, "{text}");
+    }
+}
+
+// Mutation that fails it: the place of a command not looked at.
+#[test]
+fn a_command_where_the_documentation_is_silent_is_refused_by_none() {
+    for text in [
+        "if git restore --force .; then a; fi",
+        "{ git restore --force .; }",
+        "f() { git restore --force .; }",
+        "cat <<E\n$(git restore --force .)\nE\n",
+    ] {
+        assert_eq!(refused_command("giving", text), None, "{text}");
+    }
+}
+
+// Mutation that fails it: a seat with no line on a command said to have one, by a line of one word
+// before a colon, by a line on another tool, or by the denials of another seat.
+#[test]
+fn a_seat_denies_a_command_where_a_line_that_is_answered_is_among_its_calls() {
+    for (id, denies) in [("giving", true), ("shell_free", false), ("elsewhere", false)] {
+        let (rows, calls) = calls_of(id);
+        assert_eq!(rows.deny_a_command(&calls, "Bash"), denies, "{id}");
+        assert!(!rows.deny_a_command(&calls, "Edit2"), "{id}");
+    }
 }

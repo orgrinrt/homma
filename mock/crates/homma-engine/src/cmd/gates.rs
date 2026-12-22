@@ -22,9 +22,11 @@
 //! 4. Asks `homma agent status` about the repo, and skips the drift check if
 //!    it has no `mockspace.toml`, which is what adopting mockspace is.
 //!    Otherwise it verifies the mock directory the toml declares, the
-//!    launcher pin in `mockspace.toml`, and a `core.hooksPath` set so
-//!    per-repo git hooks fire. It holds no reader of the toml of its own, and
-//!    refuses where it cannot ask.
+//!    launcher pin in `mockspace.toml`, and a `core.hooksPath` through which
+//!    per-repo git hooks fire. It holds no reader of the toml or of the hooks
+//!    path of its own, and refuses where it cannot ask. An answer from a homma
+//!    older than the script lacks the hooks; the script says so and judges no
+//!    adoption.
 //! 5. If healthy: silent allow. If anything is missing: structured deny
 //!    with a hookSpecificOutput payload pointing at the fix.
 //!
@@ -216,6 +218,11 @@ fi
 # reads the file as a toml. A second reader in awk disagreed with it on valid
 # files each time one was patched toward the other, so there is one.
 #
+# Whether the hooks path counts is asked the same way. mockspace's hooks fire
+# through any hooks path but one: git-shook's own directory, in a repo with
+# neither the mock directory nor the pin. homma reads the value as the directory
+# it names and says whether it counts.
+#
 # No manifest means no workspace: the repo table this script carries came from
 # one, and without it there is nothing for homma to resolve `$match_name`
 # against. Skipping is the honest answer rather than refusing, because a
@@ -229,43 +236,13 @@ mock_dir_name=mock
 has_toml=false
 has_mock_dir=false
 has_pin=false
-has_hooks_path=0
+has_hooks=false
 
 problems=()
 fix=""
 # Each arm adds its advice and none replaces another's, so a repo wrong in two
 # ways is told how to fix both.
 add_fix() {{ if [ -n "$fix" ]; then fix+=$'\n'"$1"; else fix="$1"; fi; }}
-
-# The directory a configured hooks value names, read the way homma's own reader
-# of that value reads it: a relative value against the repository's root ($2),
-# a trailing slash and a `.` step dropped, and the longest ancestor that exists
-# resolved through links with what follows it kept as written. A directory not
-# made yet therefore reads inside the directory it will be made in, and a
-# clone reached through a link reads as the directory git's common directory
-# spells. A value that starts with `~`, a `..` after a component that is not
-# there, and a link that points nowhere are not read specially by either.
-read_as_directory() {{
-    local path="$1" rest="" real="" name
-    case "$path" in
-        /*) ;;
-        *) path="$2/$path" ;;
-    esac
-    while [ -n "$path" ] && [ "$path" != "/" ]; do
-        case "$path" in
-            */) path="${{path%/}}"; continue ;;
-            */.) path="${{path%/.}}"; continue ;;
-        esac
-        if [ -d "$path" ] && real="$(cd -P -- "$path" 2>/dev/null && pwd -P)"; then
-            printf '%s%s' "$real" "$rest"
-            return 0
-        fi
-        name="${{path##*/}}"
-        path="${{path%/*}}"
-        rest="/$name$rest"
-    done
-    printf '%s' "$rest"
-}}
 
 if [ -f "$WS/homma.toml" ]; then
     if ! command -v homma >/dev/null 2>&1; then
@@ -281,9 +258,9 @@ if [ -f "$WS/homma.toml" ]; then
         status_err=""
         facts=""
         if [ "$status_rc" -eq 0 ]; then
-            facts=$(printf '%s' "$status_out" | jq -r '.repos[0].surfaces | [.mockspace_toml, .mock_dir_name, .mock_dir, .launcher_pin] | map(tostring) | join("|")' 2>/dev/null)
+            facts=$(printf '%s' "$status_out" | jq -r '.repos[0].surfaces | [.mockspace_toml, .mock_dir_name, .mock_dir, .launcher_pin, .mockspace_hooks] | map(tostring) | join("|")' 2>/dev/null)
         fi
-        IFS='|' read -r has_toml mock_dir_name has_mock_dir has_pin <<<"$facts"
+        IFS='|' read -r has_toml mock_dir_name has_mock_dir has_pin has_hooks <<<"$facts"
         case "$has_toml$has_mock_dir$has_pin" in
             truetruetrue|truetruefalse|truefalsetrue|truefalsefalse|falsetruetrue|falsetruefalse|falsefalsetrue|falsefalsefalse) ;;
             *) status_rc=1 ;;
@@ -299,46 +276,17 @@ if [ -f "$WS/homma.toml" ]; then
             fi
             problems+=("the mockspace surfaces could not be read: $status_err")
             add_fix "Read \`$WS/homma.toml\`; homma could not report on repo \`$match_name\`."
+        elif [ "$has_toml" = "true" ] && [ "$has_hooks" != "true" ] && [ "$has_hooks" != "false" ]; then
+            # A homma older than this script answers without the hooks. Two
+            # surfaces of three can be drift or none, and a refusal here would
+            # stop every commit until the two are of one revision, so the
+            # adoption is left unjudged and the reason is said.
+            printf '%s\n' "the homma on PATH is older than this gate and does not say whether the hooks path of repo \`$match_name\` is mockspace's, so its adoption is not judged" >&2
         elif [ "$has_toml" = "true" ]; then
-            hooks_path="$(git -C "$match_path" config --get core.hooksPath 2>/dev/null)"
-            if [ -n "$hooks_path" ]; then
-                # The question this surface answers is whether mockspace's hooks
-                # fire, and the path being set answered it only while mockspace
-                # was the one thing that set it. git-shook points the same
-                # setting at a dispatcher directory of its own, in a repository
-                # that may never have heard of mockspace, and counting that
-                # reads the repository as half-adopted and refuses every commit
-                # in it with an instruction that cannot help.
-                #
-                # The value is read as the directory it names, by
-                # `read_as_directory` above, and that is compared with the
-                # directory git-shook generates inside git's common directory,
-                # which git prints resolved. A repository is free to name a
-                # directory `shook` and mean nothing by it, so the spelling
-                # decides nothing: a relative value, a trailing slash, a `.`
-                # step and a clone reached through a link all name git-shook's
-                # directory when they resolve to it, and a directory elsewhere
-                # that is spelled alike does not. homma's own reader of the
-                # value resolves it the same way, and a test holds the two to
-                # one answer over the same spellings.
-                #
-                # In a repository that did adopt mockspace, its hooks reach git
-                # through git-shook's dispatcher, so there the same path is the
-                # surface being wired. Only a repository with neither the mock
-                # directory nor the launcher pin reads it as git-shook's alone.
-                common="$(git -C "$match_path" rev-parse --path-format=absolute \
-                    --git-common-dir 2>/dev/null)"
-                if [ "$(read_as_directory "$hooks_path" "$match_path")" != "$common/shook/hooks" ]; then
-                    has_hooks_path=1
-                elif [ "$has_mock_dir" = "true" ] || [ "$has_pin" = "true" ]; then
-                    has_hooks_path=1
-                fi
-            fi
-
             adoption=0
             [ "$has_mock_dir" = "true" ] && adoption=$((adoption + 1))
             [ "$has_pin" = "true" ] && adoption=$((adoption + 1))
-            [ "$has_hooks_path" -eq 1 ] && adoption=$((adoption + 1))
+            [ "$has_hooks" = "true" ] && adoption=$((adoption + 1))
 
             # None of the surfaces is a repo that never finished opting in and
             # all of them is one with nothing to say. Anything between the two
@@ -352,7 +300,7 @@ if [ -f "$WS/homma.toml" ]; then
                 if [ "$has_pin" != "true" ]; then
                     problems+=("$match_path: no launcher pin (mockspace_* in mockspace.toml)")
                 fi
-                if [ "$has_hooks_path" -eq 0 ]; then
+                if [ "$has_hooks" != "true" ]; then
                     problems+=("$match_path: git config core.hooksPath is not set; per-repo git hooks will not fire")
                     regen_wanted=1
                 fi
