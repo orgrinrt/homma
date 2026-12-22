@@ -45,6 +45,30 @@ fn one_file_under_two_tag_directories_is_refused_at_load() {
 }
 
 #[test]
+fn a_file_of_a_set_and_of_a_narrower_one_loads_whichever_is_read_first() {
+    // Mutation: the narrower set asked for in one order alone, so the load turns on the names of
+    // the directories.
+    for (wide, narrow) in [("rust_required", "rust_network_required"), ("rust", "rust_nightly")] {
+        let f = Fixture::new(&[(wide, "deny.toml", "a\n"), (narrow, "deny.toml", "b\n")]);
+        let bodies: Vec<_> = f.templates().into_iter().map(|t| t.body).collect();
+        assert_eq!(bodies.len(), 2, "{wide} and {narrow}");
+    }
+    // The controls: two parts of one set overlap with nothing to say which applies, and a
+    // directory naming a set beside the narrower one is no part of the wider.
+    for (one, other) in [
+        ("rust_network", "rust_nightly"),
+        ("rust", "rust_network+deno"),
+        ("rust_network", "deno"),
+    ] {
+        let f = Fixture::new(&[(one, "deny.toml", "a\n"), (other, "deny.toml", "b\n")]);
+        assert!(
+            matches!(templates(&f.ws), Err(TemplateError::Conflict(..))),
+            "{one} and {other}"
+        );
+    }
+}
+
+#[test]
 fn a_tagged_file_conflicts_with_an_untagged_one_of_the_same_name() {
     let f = Fixture::new(&[("", "deny.toml", "a\n"), ("rust_required", "deny.toml", "b\n")]);
     assert!(matches!(templates(&f.ws), Err(TemplateError::Conflict(..))));

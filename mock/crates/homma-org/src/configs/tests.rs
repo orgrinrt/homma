@@ -560,3 +560,56 @@ fn ensure_and_inspect_agree_on_what_is_missing() {
         "deny.toml".to_string()
     ]);
 }
+
+/// What `Cargo.lock` holds of a crate named `name`.
+fn locked(name: &str) -> String {
+    format!("version = 4\n\n[[package]]\nname = \"{name}\"\nversion = \"1.0.0\"\n")
+}
+
+/// The strict file and the one of the narrower set, which is it and one line more.
+fn strict_and_network() -> Fixture {
+    let network = format!("{DENY}# and the root certificates\n");
+    Fixture::new(&[
+        ("rust_required", "deny.toml", DENY),
+        ("rust_network_required", "deny.toml", &network),
+    ])
+}
+
+#[test]
+fn a_repo_of_the_narrower_set_is_held_to_its_copy_and_every_other_to_the_wider() {
+    // Mutation: the first copy of the name taken, or each of the two compared.
+    let f = strict_and_network();
+    let network = format!("{DENY}# and the root certificates\n");
+    let matches = vec![ConfigFinding::Matches("deny.toml".into())];
+    let differs = vec![ConfigFinding::Differs("deny.toml".into())];
+    let near = f.repo("near", true);
+    let far = f.repo("far", true);
+    f.put("far", "Cargo.lock", &locked("webpki-roots"));
+    for (repo, name, strict, wide) in
+        [(&near, "near", &matches, &differs), (&far, "far", &differs, &matches)]
+    {
+        f.put(name, "deny.toml", DENY);
+        assert_eq!(&inspect(repo.as_path(), &f.templates()), strict, "{name}");
+        f.put(name, "deny.toml", &network);
+        assert_eq!(&inspect(repo.as_path(), &f.templates()), wide, "{name}");
+    }
+}
+
+#[test]
+fn a_repo_missing_the_file_is_given_the_one_copy_that_is_for_it() {
+    // Mutation: the placement looked up by the file's name alone, which finds the other set's.
+    let f = strict_and_network();
+    let near = f.repo("near", true);
+    let far = f.repo("far", true);
+    f.put("far", "mock/Cargo.lock", &locked("webpki-root-certs"));
+    for (repo, ends) in [(&near, "\"deny\"\n"), (&far, "root certificates\n")] {
+        assert_eq!(ensure(&f.root, repo, &f.templates()), vec![
+            ConfigFinding::Placed("deny.toml".into())
+        ]);
+        let placed = std::fs::read_to_string(repo.as_path().join("deny.toml")).unwrap();
+        assert!(placed.ends_with(ends), "{placed}");
+    }
+    // A repository of neither set is given and told nothing.
+    let other = f.repo("other", false);
+    assert!(ensure(&f.root, &other, &f.templates()).is_empty());
+}
