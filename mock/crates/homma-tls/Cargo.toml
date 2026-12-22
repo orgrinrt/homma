@@ -1,0 +1,20 @@
+[package]
+name = "homma-tls"
+version = "0.0.0"
+description = "The roots an HTTPS request of homma's trusts, and the one way its agents are made"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+# The system's roots, read here and not through ureq's own `native-certs`
+# feature, which is pinned to 0.7 and pulls `rustls-pemfile`, unmaintained
+# (RUSTSEC-2025-0134). 0.8 parses with `rustls-pki-types`.
+rustls-native-certs = "0.8"
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,32 @@
+# homma-tls
+
+The roots a request trusts, read once for the process, and the one way an HTTP agent is made.
+
+## What it offers
+
+`agent_builder` gives an agent builder whose TLS setup is already made, for a caller to add its own
+headers, timeouts and redirect rule to. `Agent` is the agent's type, passed on from here so that no
+other crate names the client library's own.
+
+## The roots
+
+They are the system's, read when the first agent is asked for, and where `SSL_CERT_FILE` or
+`SSL_CERT_DIR` is set, the ones it names. No store of roots is compiled in and used: behind a proxy
+that signs with an authority of its own, named only through that variable, such a store refuses every
+request. A root that does not parse is left out.
+
+A store that ends up with none makes every request fail as an invalid certificate, which says nothing
+of the file that was missing. So the cause is written then, once, to standard error: a heading, a line
+for each of the two variables that is set, and whatever the loader said.
+
+The provider is `ring`, with TLS 1.2 and 1.3, which are what the client library picks for itself; a
+setup made outside it inherits neither.
+
+## Held by a test
+
+An agent made any other way trusts whatever the client library was built with. A test reads the source
+of every crate beside this one, and names each file that takes from the client library anything but the
+types of a request and an answer, its errors and its `json` macro: a constructor, a free request
+function, a glob, an alias of the crate, or its own agent type in whatever form it is written. This
+crate's source alone is exempt, by the crate it is in and not by a file's name. The test does not see
+an agent made through another library that wraps the same client.

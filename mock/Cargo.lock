@@ -1885,6 +1885,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "homma-tls"
+version = "0.0.0"
+dependencies = [
+ "rustls-native-certs",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
 name = "http"
 version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
