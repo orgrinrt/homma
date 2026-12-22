@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "flavour": "--test the_readme_examples_are_real",
+  "member": "homma-engine",
+  "green": {
+    "full": "705b2093fd5be3d395e02ddb326eab6ed42a41d61d8cb0f1f7913307ebf2b573",
+    "own": {
+      "homma": "1ab6a94a1e1a1cfcc7a3076a7bf7d4c573064918ae37a0d09b6600240749b2d0",
+      "homma-api": "27326f305e4dc1cb2dbf8f8b9225bb4f69176344614c357cae3d81e817d238f5",
+      "homma-core": "57a4eb230de3e37c60821bb740e7604389f7cd67de06efe5c4f0b01e4b8f8884",
+      "homma-engine": "2df895dc50c078064ab14590d69298b744302ff08acdef6e468b51aecf5dfc9d",
+      "homma-fixture": "cb3ad8a8e24e77b14ea9c62b42812e3fa6731dedbf506ed903e54f143b1c979b",
+      "homma-org": "a1c77d85b8ce38186f39817c95f1aff6b083fef52dfac739e83d3b1270def815",
+      "homma-store": "273d8eb8a5f4b18775db04879e6b5db2bff44fc8062ebc491140ac21d1b9d8e3"
+    }
+  },
+  "tests": {},
+  "bins": {
+    "homma-engine::the_readme_examples_are_real": "8fb70665b7204b2e834b8749d66d823944eb26a47fc265cd82b996d9105c95e9"
+  }
+}
