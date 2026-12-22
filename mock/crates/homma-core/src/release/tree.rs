@@ -126,11 +126,16 @@ pub fn join(parent: &str, child: &str) -> String {
 }
 
 /// A member entry as a path the trees name: `.` parts and a trailing `/`
-/// dropped, the root as the empty path.
+/// dropped, a `..` taken with the part before it, the root as the empty path.
+/// A `..` with no part before it is kept, so a path out of the root stays one.
 pub fn normal(entry: &str) -> String {
-    entry
-        .split('/')
-        .filter(|p| !p.is_empty() && *p != ".")
-        .collect::<Vec<_>>()
-        .join("/")
+    let mut parts: Vec<&str> = Vec::new();
+    for part in entry.split('/').filter(|p| !p.is_empty() && *p != ".") {
+        if part == ".." && parts.last().is_some_and(|p| *p != "..") {
+            parts.pop();
+        } else {
+            parts.push(part);
+        }
+    }
+    parts.join("/")
 }
