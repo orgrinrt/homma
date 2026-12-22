@@ -168,39 +168,49 @@ session. The standard fixes how the answers of a condition combine, and homma
 writes none of that: it says of one query at a time whether the session holds
 what the query names. Nothing is refused at a load for want of an audience.
 
-A path in it is a root and one name, either of them a set, or a root and `*`.
-The roots are what a session is:
+A query in it is a path of two steps, a root and then one name or `*`, read
+after the standard has expanded its sets, so a set stands wherever the standard
+lets one. The roots are what a session is:
 
 | Root | What a session holds of it | Read from |
 |---|---|---|
 | `role` | the role its start bound | the binding record |
 | `seat` | its seat's id, nothing under a formed seat | the binding record |
 | `seat_class` | each class of its seat | the binding record |
-| `identity` | the identity of its seat, by handle, nothing for a seat of none | the binding record |
+| `identity` | its seat's identity, nothing for a seat of none | the binding record |
 | `place` | `cloud` or `local` | the cloud variable |
 
-A command's `--role` puts the seat that role's row gives in the record's place,
-and `--place` the place in the variable's, for that command. An identity is named
-as the standard folds a name, an alias reaching its entry through `resolve`, and
-two entries folding to one name are refused by both handles where an audience
-names it.
+Where a session is asked for by a role and not by the record, under a command's
+`--role` or below, its seat, its classes and its identity are read from that
+role's row and from the seat row it names, in the record's place. Nothing is
+composed for it, so two classes that clash withhold no item, and a row that is
+named and not there gives nothing. A command's `--place` puts its place in the
+variable's.
 
-A session no start bound is asked as every role there is. An item is for it
-where the item is for a session of some role row, with the seat that row gives,
-or for a session of no role at all, each at the session's own place; a role whose
-seat does not compose is asked with its role and its place alone. So it takes
-what any role takes: an item naming a role is for it, and so is an item for every
-role but one, where there is another.
+An identity is held under its handle and under each of its aliases, so either
+names it, and each is spelled as the registry's references fold a name. A handle
+or an alias no fold makes a name of is one no audience can write; an identity
+none of whose names folds is reached by `identity::*` alone. Two entries with a
+name that folds to one are refused by both handles where an audience names it.
 
-A name that answers to nothing is refused when a corpus is read, for every
-session alike, and is never read as a name the session does not hold: a role, a
-seat or a class no row answers, an identity the catalogue lacks, a place that is
-not one of the two, a root that is none of these, a further step, a shape, an
-ordinal, a range, `**`, and an operation that is no condition. `not` over a
-misspelt name would otherwise be for everybody. The refusal gives the file, the
-query, and the names its root has. A wildcard names whatever there is, so
-`not(identity::*)` is for a seat of no identity, and is no refusal where the
-catalogue holds none.
+A session no start bound takes what any session would: an item is for it where
+it is for a session of some role row there is, or for one of no role, each at the
+session's own place. So an item naming a role is for it, an item for everybody
+but one role is, and one naming a place is where the place is its own, whether
+there are role rows or none.
+
+A name that answers to nothing is refused, for every session alike, and is never
+read as a name the session does not hold, since `not` over a misspelt name would
+then be for everybody: a role, a seat or a class no row answers, an identity the
+catalogue lacks, a place that is not one of the two, and a root that is none of
+these. So is every form an audience does not take: a root with no name after it,
+a wildcard for a root, a third step, a shape, an ordinal, a range, `**`, and an
+operation that is no condition. The refusal gives the file, the query, and the
+names its root has. A wildcard names whatever there is, so `not(identity::*)` is
+for a seat of no identity, and is no refusal where the catalogue holds none.
+**Every verb that asks whether an item is for a session makes this check first**,
+over the whole of each corpus it reads; `rules about` and `rules show`, which find
+an item and ask that of none, refuse nothing for it.
 
 There is no root for the body of work an item belongs to. Whether an audience
 names it or the place of the item's file says it is open, and the two differ in
@@ -881,6 +891,8 @@ Owed by other work, not designed here:
   the host's own guidance on its tools is lost and has to be carried by ours;
 - the row the prompts, the identities and the rules and skills by audience are
   generated from, and so how a facet's template and an identity compose;
+- whether a class also gives rules and skills, by a field of its own, beside an
+  item naming the class in its audience, which is the one way there is now;
 - how many seats a container holds, whether two sessions of different seats may
   share one clone and so one binding record, and the lease of a seat's identity
   at a start;
@@ -959,20 +971,30 @@ Each law, and the test that holds it, over every member of its family:
   skill the same; a guarded list's allow line covering the command does not
   make it offered.
 - An audience against a session, as a matrix written out by hand: two roles, one
-  naming a seat and one a formed seat, a seat of each of two identities and one
-  of none, both places, and a session of no role, against each root alone, a set
-  of names, a set of roots, a wildcard, `any`, `all` and `not`, `not` of several,
-  a nested condition, and none. A reader that takes `not` for nothing turns cells
-  of it red.
+  naming a seat and one a formed seat, a seat of two classes, a seat of each of
+  two identities and one of none, both places, and a session of no role, against
+  each root alone, a set of names, a set of whole paths, a wildcard, `any`, `all`
+  and `not`, `not` of several, a nested condition, and none. A reader that takes
+  `not` for nothing turns cells of it red, and one that reads the first class
+  alone does.
+- An identity named by its handle, by an alias, and by a handle whose fold is
+  not its spelling, each also under `not`; `not(identity::*)` for a seat of none
+  and over a catalogue of none; an identity with no name that folds held by
+  `identity::*`.
+- `--role` over a bound session answers with that role's seat, classes and
+  identity and none of the record's, also where the classes of it clash.
+- A session of no role with no role row, with one and with two, against an item
+  for a place, for a role, and for everybody but a role.
 - The two keys through the expression give what they gave as keys, for every
-  combination below and for a session of no role, one of whose roles has a seat
-  that does not compose; and a corpus rendered for each session of the matrix
-  equals, file by file, the corpus the two keys render.
-- Each name that answers to nothing, one a root, a root there is not, `unit`
-  among them, and each form an audience does not take is refused with its file
-  and the names there are, also under `not`, and also after an argument that
-  settles the answer; two entries folding to one name are refused by both
-  handles.
+  combination below and for a session of no role; and a corpus rendered for each
+  session of the matrix equals, file by file, the files committed beside the
+  test, which were written before the keys were read into an expression.
+- A role, a seat, a class, an identity, a place and a root there is not, `unit`
+  among the last, and each form an audience does not take: each refused with its
+  file and the names there are, alone, under `not`, and after an argument that
+  settles the answer, and by each verb that admits an item; `rules about` and
+  `rules show` answer over the same corpus. Two entries with names that fold to
+  one refused by both handles.
 - One function admits a rule, a principle, a skill and a mode: every
   combination of `roles` absent, empty, naming the bound role and naming
   another, and of `where` both ways, the same matrix for each kind; `skills
