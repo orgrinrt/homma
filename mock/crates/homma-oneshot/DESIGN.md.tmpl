@@ -12,7 +12,8 @@ one left out is its refusal, on standard error with exit `2`, before anything he
 takes the two values, reads the file and standard input, and is the whole of the mode: a file that
 does not read is a fault, as is content that is empty.
 
-`Reply` is what comes of it, one of three, and says itself. An answer is one line of JSON,
+`Reply` is what comes of it, one of three. `Reply::line` gives the line it says and the status
+the process exits with, and `Reply::say` says it. An answer is one line of JSON,
 `{"is_error": false, "result": "<text>"}`, on standard output, and exit `0`. Where it cannot serve
 there is nothing on standard output, one line on standard error saying why, and the exit `69` that
 `homma-api` holds as `CANNOT_SERVE`. A fault is one line on standard error and exit `1`. A line break

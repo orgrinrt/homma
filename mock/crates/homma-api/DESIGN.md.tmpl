@@ -316,10 +316,11 @@ crate reads no field of a preset; the search hands them to the index crate.
 `SummaryConfig`, the `[summary]` table, turns on the summarising pass and says
 what makes its call: `enabled`, false unless set, `command`, `claude`, and
 `model`, `haiku`; and `first`, the command asked before it, with `first_model`,
-the model that one is asked for, both unset. `first` is a `FirstCommand`: a program
-and its arguments, read from a list whose first item is the program or from a text
-that is a program with none, and written back in the form that says the same; a list
-of nothing and an empty program are refused. `ONESHOT_KEY_VAR` is the name of the
+the model that one is asked for, both unset. `first` is a `FirstCommand`, an `Argv`
+that names a program: a list of nothing and an empty program are refused where the
+table is read. `Argv` is a command as a manifest writes it, a text that is a program
+with no arguments and is never split, or a list whose first item is the program; the
+injections of `[status]` in `homma-core` are the same type, with nothing ruled out. `ONESHOT_KEY_VAR` is the name of the
 variable `homma oneshot` finds its key in, `HOMMA_ONESHOT_KEY`, `SUMMARY_LIMIT`,
 300 seconds, how long one call of the pass may run, and `CANNOT_SERVE`, 69, the exit
 status by which a first command says it cannot serve. The three are held here so that
