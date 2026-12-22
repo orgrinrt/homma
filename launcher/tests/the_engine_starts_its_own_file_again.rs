@@ -16,12 +16,12 @@
 //! The engine is a script standing in for one, whose own file is `$0`. That the
 //! engine itself starts its own file for that mode is a test of the engine's.
 
-use std::path::{Path, PathBuf};
+#[path = "support/placed.rs"]
+mod placed;
+
 use std::process::{Command, Output};
 
-/// The commit the pin names and the row is of. No remote holds it, and none is
-/// asked.
-const REV: &str = "0123456789abcdef0123456789abcdef01234567";
+use placed::{Placed, said};
 
 /// A made-up value of the key's variable.
 const MADE_UP: &str = "made-up-key-value";
@@ -39,47 +39,19 @@ done
 exit 9
 "#;
 
-struct Fixture {
-    _dir: tempfile::TempDir,
-    root: PathBuf,
-}
-
-/// The sha256 of the file at `path`, in lowercase hex.
-fn sha256_of(path: &Path) -> String {
-    let out = Command::new("sha256sum").arg(path).output().unwrap();
-    assert!(out.status.success());
-    let said = String::from_utf8(out.stdout).unwrap();
-    said.split_whitespace().next().unwrap().to_string()
-}
+/// The repository, with an empty directory beside it and a `cargo` first on the
+/// path, which a build would run and which writes down that it was asked.
+struct Fixture(Placed);
 
 fn fixture() -> Fixture {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    for at in ["repo", "home", "cache", "cfg", "empty", "bin"] {
-        std::fs::create_dir(root.join(at)).unwrap();
+    let placed = Placed::new(
+        ENGINE,
+        "\n[summary]\nenabled = true\nfirst = [\"homma\", \"oneshot\"]\n",
+    );
+    for at in ["empty", "bin"] {
+        std::fs::create_dir(placed.path(at)).unwrap();
     }
-    let engine = root.join("engine");
-    std::fs::write(&engine, ENGINE).unwrap();
-    std::fs::write(
-        root.join("repo/homma.toml"),
-        format!(
-            "homma_rev = \"{REV}\"\nhomma_git = \"https://example.invalid/homma.git\"\n\n\
-             [summary]\nenabled = true\nfirst = [\"homma\", \"oneshot\"]\n"
-        ),
-    )
-    .unwrap();
-    std::fs::write(
-        root.join("repo/homma.local.toml"),
-        format!(
-            "[homma_built.{}]\nrev = \"{REV}\"\nurl = \"file://{}\"\nsha256 = \"{}\"\n",
-            renki::TARGET,
-            engine.display(),
-            sha256_of(&engine),
-        ),
-    )
-    .unwrap();
-    // A build would run this one, which writes down that it was asked.
-    let cargo = root.join("bin/cargo");
+    let cargo = placed.path("bin/cargo");
     std::fs::write(
         &cargo,
         "#!/bin/sh\necho built >> \"$EMPTY/../built\"\nexit 1\n",
@@ -91,32 +63,20 @@ fn fixture() -> Fixture {
         .status()
         .unwrap();
     assert!(marked.success());
-    Fixture {
-        _dir: dir,
-        root,
-    }
+    Fixture(placed)
 }
 
 impl Fixture {
-    /// The built launcher run in the directory `at` with `args`, its
-    /// environment all of this fixture's.
+    /// The built launcher run in the directory `at` with `args` and the key's
+    /// variable.
     fn run(&self, at: &str, args: &[&str]) -> Output {
         let path = std::env::var("PATH").unwrap();
-        Command::new(env!("CARGO_BIN_EXE_homma"))
-            .args(args)
-            .current_dir(self.root.join(at))
-            .env_clear()
-            .env(
-                "PATH",
-                format!("{}:{path}", self.root.join("bin").display()),
-            )
-            .env("HOME", self.root.join("home"))
-            .env("HOMMA_CACHE", self.root.join("cache"))
-            .env("HOMMA_CONFIG", self.root.join("cfg"))
-            .env("HOMMA_NO_SELF_UPDATE", "1")
+        self.0
+            .launcher(args)
+            .current_dir(self.0.path(at))
+            .env("PATH", format!("{}:{path}", self.0.path("bin").display()))
             .env("HOMMA_ONESHOT_KEY", MADE_UP)
-            .env("EMPTY", self.root.join("empty"))
-            .stdin(std::process::Stdio::null())
+            .env("EMPTY", self.0.path("empty"))
             .output()
             .unwrap()
     }
@@ -130,18 +90,16 @@ fn the_placed_engine_starts_its_own_file_again_from_an_empty_directory() {
     // The first run places the file, and the second finds it placed.
     for _ in 0 .. 2 {
         let out = f.run("repo", &["summarise", "--brief", "b"]);
-        let err = String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success(), "{err}");
+        assert!(out.status.success(), "{}", said(&out));
         assert_eq!(
             String::from_utf8_lossy(&out.stdout),
             format!(
                 "reached in {} with {MADE_UP}\n",
-                f.root.join("empty").display()
-            ),
-            "{err}"
+                f.0.path("empty").display()
+            )
         );
     }
-    assert!(!f.root.join("built").exists(), "a build was asked");
+    assert!(!f.0.path("built").exists(), "a build was asked");
     // The control: the same words given to the launcher in that directory,
     // which is what a lookup on the path would run.
     let out = f.run("empty", &["oneshot", "--model", "m"]);
@@ -149,6 +107,6 @@ fn the_placed_engine_starts_its_own_file_again_from_an_empty_directory() {
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("no homma.toml found"),
         "{}",
-        String::from_utf8_lossy(&out.stderr)
+        said(&out)
     );
 }

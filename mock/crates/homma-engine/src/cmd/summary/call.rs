@@ -4,7 +4,7 @@
 //! session kept, the rules and the brief as its whole system prompt and the content on stdin, in a
 //! fresh empty directory so no instruction file beside it is read. The system prompt goes in a file
 //! outside that directory, named by `--system-prompt-file`, so it is not in the command's arguments.
-//! Its answer is read from its JSON result. homma reads no credential: the command finds its own in
+//! Its answer is read from its JSON result. The pass reads no credential: the command finds its own in
 //! the environment it inherits. The run is the engine's bounded run of a child.
 //!
 //! [`Asked`] is what a caller builds: the command, behind the one `[summary] first` names where it
@@ -128,7 +128,7 @@ impl First {
 
     /// The program and its arguments, as a line names them.
     fn named(&self) -> String {
-        self.command.words().collect::<Vec<_>>().join(" ")
+        self.command.words().join(" ")
     }
 
     fn ask(&self, system: &str, content: &str) -> Result<String, End> {

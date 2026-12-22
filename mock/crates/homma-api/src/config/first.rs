@@ -3,66 +3,40 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The first command of a small call: a program and the arguments that come before the call's own.
+//! The first command of a small call: an [`Argv`] that names a program.
 
 use serde::{Deserialize, Serialize};
 
-/// What `[summary] first` holds: a program and its arguments.
-///
-/// Written as a list whose first item is the program, or as a text that is a program with none, which
-/// is never split:
+use crate::Argv;
+
+/// What `[summary] first` holds: a program, and the arguments that come before the call's own.
 ///
 /// ```toml
 /// first = ["homma", "oneshot"]
+/// first_model = "<the model's full id>"
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Written", into = "Written")]
-pub struct FirstCommand {
-    program: String,
-    args:    Vec<String>,
-}
+#[serde(try_from = "Argv", into = "Argv")]
+pub struct FirstCommand(Argv);
 
 impl FirstCommand {
-    /// The command of `words`, the program and then its arguments.
-    ///
-    /// # Errors
-    /// There is no first word, or it is empty.
-    pub fn new(words: Vec<String>) -> Result<Self, NoProgram> {
-        let mut words = words.into_iter();
-        let program = words.next().filter(|p| !p.is_empty()).ok_or(NoProgram)?;
-        Ok(Self {
-            program,
-            args: words.collect(),
-        })
-    }
-
     /// The program, never empty.
     #[must_use]
     pub fn program(&self) -> &str {
-        &self.program
+        &self.0.words()[0]
     }
 
     /// The arguments given before the call's own.
     #[must_use]
     pub fn args(&self) -> &[String] {
-        &self.args
+        &self.0.words()[1 ..]
     }
 
     /// The program and then each argument.
-    pub fn words(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(self.program.as_str()).chain(self.args.iter().map(String::as_str))
+    #[must_use]
+    pub fn words(&self) -> &[String] {
+        self.0.words()
     }
-}
-
-/// Both spellings `first` takes in the manifest.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(
-    untagged,
-    expecting = "`first` is a program, or a list of a program and its arguments"
-)]
-enum Written {
-    Program(String),
-    List(Vec<String>),
 }
 
 /// A `first` that names no program.
@@ -71,29 +45,26 @@ pub struct NoProgram;
 
 impl std::fmt::Display for NoProgram {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("`first` names no program: its first item is the program, and it is empty")
+        f.write_str("`first` names no program: it is empty, or its first item is")
     }
 }
 
 impl std::error::Error for NoProgram {}
 
-impl TryFrom<Written> for FirstCommand {
+impl TryFrom<Argv> for FirstCommand {
     type Error = NoProgram;
 
-    fn try_from(written: Written) -> Result<Self, NoProgram> {
-        Self::new(match written {
-            Written::Program(program) => vec![program],
-            Written::List(words) => words,
-        })
+    fn try_from(written: Argv) -> Result<Self, NoProgram> {
+        match written.words().first() {
+            Some(program) if !program.is_empty() => Ok(Self(written)),
+            _ => Err(NoProgram),
+        }
     }
 }
 
-impl From<FirstCommand> for Written {
+impl From<FirstCommand> for Argv {
     fn from(first: FirstCommand) -> Self {
-        if first.args.is_empty() {
-            return Self::Program(first.program);
-        }
-        Self::List(first.words().map(str::to_string).collect())
+        first.0
     }
 }
 
@@ -117,7 +88,7 @@ mod tests {
         ] {
             let table = read(first).unwrap();
             let held = table.first.clone().unwrap();
-            assert_eq!(held.words().collect::<Vec<_>>(), words, "{first}");
+            assert_eq!(held.words(), words, "{first}");
             assert_eq!(
                 (held.program(), held.args().len()),
                 (words[0], words.len() - 1)

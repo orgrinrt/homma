@@ -1,6 +1,6 @@
 //! The cache: when an entry expires, the cap, a write in flight, and where the cache sits.
 
-use homma_api::{FirstCommand, SummaryConfig};
+use homma_api::{Argv, FirstCommand, SummaryConfig};
 
 use super::cache::{Asker, Cache, answer_key, partial_key};
 use super::tests::cache;
@@ -179,7 +179,10 @@ fn the_keys_are_as_they_were_with_no_first_command_and_move_with_it_and_its_mode
     ]);
     let named = |first: &[&str], model: Option<&str>| {
         SummaryConfig {
-            first: FirstCommand::new(first.iter().map(ToString::to_string).collect()).ok(),
+            first: FirstCommand::try_from(Argv::Many(
+                first.iter().map(ToString::to_string).collect(),
+            ))
+            .ok(),
             first_model: model.map(Into::into),
             ..SummaryConfig::default()
         }

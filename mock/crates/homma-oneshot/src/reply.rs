@@ -26,31 +26,33 @@ pub enum Reply {
 }
 
 impl Reply {
-    /// Says the reply as a first command does and gives the status it exits with: the answer as one
-    /// line of JSON on standard output, or why there is none as one line on standard error.
+    /// The line the reply says and the status it exits with: an answer as one line of JSON, or why
+    /// there is none in one line, a break in what it repeats as a space.
     #[must_use]
-    pub fn say(&self) -> u8 {
+    pub fn line(&self) -> (String, u8) {
+        let one_line = |why: &str| why.replace(['\n', '\r'], " ");
         match self {
             Self::Answer(text) => {
                 let line = serde_json::json!({"is_error": false, "result": text});
-                // An answer that reached nobody is none.
-                u8::from(writeln!(std::io::stdout(), "{line}").is_err())
+                (line.to_string(), 0)
             },
-            Self::CannotServe(why) => {
-                eprintln!("{}", one_line(why));
-                CANNOT_SERVE
-            },
-            Self::Fault(why) => {
-                eprintln!("{}", one_line(why));
-                1
-            },
+            Self::CannotServe(why) => (one_line(why), CANNOT_SERVE),
+            Self::Fault(why) => (one_line(why), 1),
         }
     }
-}
 
-/// `why` in one line, a break in what it repeats as a space.
-fn one_line(why: &str) -> String {
-    why.replace(['\n', '\r'], " ")
+    /// Says [`Self::line`], an answer's on standard output and any other's on standard error, and
+    /// gives the status to exit with.
+    #[must_use]
+    pub fn say(&self) -> u8 {
+        let (line, status) = self.line();
+        if status == 0 {
+            // An answer that reached nobody is none.
+            return u8::from(writeln!(std::io::stdout(), "{line}").is_err());
+        }
+        eprintln!("{line}");
+        status
+    }
 }
 
 /// The parts of an error's body read.

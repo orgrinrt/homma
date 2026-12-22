@@ -151,7 +151,8 @@ impl<'a> Asker<'a> {
     /// so a configuration with none keeps the keys it had.
     pub fn names(self) -> impl Iterator<Item = &'a str> {
         let first = self.first.into_iter().flat_map(|(first, model)| {
-            std::iter::once("first").chain(first.words()).chain([model])
+            let words = first.words().iter().map(String::as_str);
+            std::iter::once("first").chain(words).chain([model])
         });
         [self.command, self.model].into_iter().chain(first)
     }
