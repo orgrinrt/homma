@@ -1,6 +1,6 @@
 //! The cache: when an entry expires, the cap, a write in flight, and where the cache sits.
 
-use homma_api::SummaryConfig;
+use homma_api::{FirstCommand, SummaryConfig};
 
 use super::cache::{Asker, Cache, answer_key, partial_key};
 use super::tests::cache;
@@ -177,20 +177,35 @@ fn the_keys_are_as_they_were_with_no_first_command_and_move_with_it_and_its_mode
         version_of(&["d", "r", "claude", "haiku"]),
         version_of(&["q", "r", "claude", "haiku", "d"]),
     ]);
-    let named = |first: &str, model: Option<&str>| {
+    let named = |first: &[&str], model: Option<&str>| {
         SummaryConfig {
-            first: Some(first.into()),
+            first: FirstCommand::new(first.iter().map(ToString::to_string).collect()).ok(),
             first_model: model.map(Into::into),
             ..SummaryConfig::default()
         }
     };
-    let all =
-        [none, named("a", None), named("b", None), named("a", Some("full"))].map(|s| keys(&s));
+    let all = [
+        none,
+        named(&["a"], None),
+        named(&["b"], None),
+        named(&["a"], Some("full")),
+        named(&["a", "x"], None),
+        named(&["a", "y"], None),
+    ]
+    .map(|s| keys(&s));
     for (i, one) in all.iter().enumerate() {
         for other in &all[i + 1 ..] {
             assert!(one[0] != other[0] && one[1] != other[1], "{all:?}");
         }
     }
     // unset, the first command's model is the command's
-    assert_eq!(keys(&named("a", None)), keys(&named("a", Some("haiku"))));
+    assert_eq!(
+        keys(&named(&["a"], None)),
+        keys(&named(&["a"], Some("haiku")))
+    );
+    // a first command with no arguments keeps the keys it had
+    assert_eq!(
+        keys(&named(&["a"], None))[0],
+        version_of(&["d", "r", "claude", "haiku", "first", "a", "haiku"])
+    );
 }

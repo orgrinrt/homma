@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use homma_api::SummaryConfig;
+use homma_api::{FirstCommand, SummaryConfig};
 
 use crate::cmd::summary::version_of;
 
@@ -132,8 +132,8 @@ fn write(dir: &Path, key: &str, text: &str) -> Result<(), String> {
 pub struct Asker<'a> {
     pub command: &'a str,
     pub model:   &'a str,
-    /// The command asked before `command`, and its model.
-    pub first:   Option<(&'a str, &'a str)>,
+    /// The command asked before `command` with its arguments, and its model.
+    pub first:   Option<(&'a FirstCommand, &'a str)>,
 }
 
 impl<'a> From<&'a SummaryConfig> for Asker<'a> {
@@ -150,10 +150,10 @@ impl<'a> Asker<'a> {
     /// The names a key takes: the command and the model, then the first command's marked as such,
     /// so a configuration with none keeps the keys it had.
     pub fn names(self) -> impl Iterator<Item = &'a str> {
-        let first = self.first.map(|(first, model)| ["first", first, model]);
-        [self.command, self.model]
-            .into_iter()
-            .chain(first.into_iter().flatten())
+        let first = self.first.into_iter().flat_map(|(first, model)| {
+            std::iter::once("first").chain(first.words()).chain([model])
+        });
+        [self.command, self.model].into_iter().chain(first)
     }
 }
 

@@ -5,6 +5,9 @@
 
 //! What an answer of the API means.
 
+use std::io::Write;
+
+use homma_api::CANNOT_SERVE;
 use serde::Deserialize;
 
 /// The codes of an error that says a limit on spending is reached, the one of the account's tier and
@@ -20,6 +23,34 @@ pub enum Reply {
     CannotServe(String),
     /// Something is wrong that asking another would hide, and what.
     Fault(String),
+}
+
+impl Reply {
+    /// Says the reply as a first command does and gives the status it exits with: the answer as one
+    /// line of JSON on standard output, or why there is none as one line on standard error.
+    #[must_use]
+    pub fn say(&self) -> u8 {
+        match self {
+            Self::Answer(text) => {
+                let line = serde_json::json!({"is_error": false, "result": text});
+                // An answer that reached nobody is none.
+                u8::from(writeln!(std::io::stdout(), "{line}").is_err())
+            },
+            Self::CannotServe(why) => {
+                eprintln!("{}", one_line(why));
+                CANNOT_SERVE
+            },
+            Self::Fault(why) => {
+                eprintln!("{}", one_line(why));
+                1
+            },
+        }
+    }
+}
+
+/// `why` in one line, a break in what it repeats as a space.
+fn one_line(why: &str) -> String {
+    why.replace(['\n', '\r'], " ")
 }
 
 /// The parts of an error's body read.

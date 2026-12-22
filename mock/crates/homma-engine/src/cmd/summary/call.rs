@@ -8,21 +8,22 @@
 //! the environment it inherits. The run is the engine's bounded run of a child.
 //!
 //! [`Asked`] is what a caller builds: the command, behind the one `[summary] first` names where it
-//! names one.
+//! names one. That one is run the same way, with its own arguments before the call's, and where it
+//! is `homma` it is the engine's own executable: the empty directory holds no workspace for a
+//! launcher to find.
 
 use std::cell::Cell;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use homma_api::{ONESHOT_KEY_VAR, SUMMARY_LIMIT, SummaryConfig};
+use homma_api::{CANNOT_SERVE, FirstCommand, ONESHOT_KEY_VAR, SUMMARY_LIMIT, SummaryConfig};
+use kolli::Command as _;
 use serde::Deserialize;
 
 use super::OneShot;
+use crate::cli::Homma;
 use crate::cmd::util::bounded;
-
-/// The exit status of a first command that cannot serve: a service that is not available.
-const CANNOT_SERVE: i32 = 69;
 
 /// How many characters of a failed call's words its reason keeps.
 pub const REASON: usize = 200;
@@ -99,24 +100,43 @@ impl OneShot for Command {
 /// The command asked before [`Command`], and the model it is asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct First {
-    program: String,
+    command: FirstCommand,
     model:   String,
     limit:   Duration,
 }
 
 impl First {
     fn args(&self, system: &Path) -> Vec<String> {
-        vec![
+        let mut args = self.command.args().to_vec();
+        args.extend([
             "--model".to_string(),
             self.model.clone(),
             "--system-prompt-file".to_string(),
             system.display().to_string(),
-        ]
+        ]);
+        args
+    }
+
+    /// The program as the system starts it: the engine's own executable where it is the engine's
+    /// command.
+    fn program(&self) -> std::io::Result<PathBuf> {
+        if self.command.program() == Homma::NAME {
+            return std::env::current_exe();
+        }
+        Ok(PathBuf::from(self.command.program()))
+    }
+
+    /// The program and its arguments, as a line names them.
+    fn named(&self) -> String {
+        self.command.words().collect::<Vec<_>>().join(" ")
     }
 
     fn ask(&self, system: &str, content: &str) -> Result<String, End> {
+        let program = self.program().map_err(|e| {
+            End::CannotServe(format!("the engine's own executable is not found: {e}"))
+        })?;
         run(
-            std::process::Command::new(&self.program),
+            std::process::Command::new(program),
             |prompt| self.args(prompt),
             system,
             content,
@@ -138,9 +158,9 @@ pub struct Asked {
 impl From<&SummaryConfig> for Asked {
     fn from(s: &SummaryConfig) -> Self {
         Self {
-            first:   s.asked_first().map(|(program, model)| {
+            first:   s.asked_first().map(|(command, model)| {
                 First {
-                    program: program.to_string(),
+                    command: command.clone(),
                     model:   model.to_string(),
                     limit:   SUMMARY_LIMIT,
                 }
@@ -159,7 +179,8 @@ impl OneShot for Asked {
                     self.passed.set(true);
                     eprintln!(
                         "summary: `{}` cannot serve, so `{}` is asked: {why}",
-                        first.program, self.command.program
+                        first.named(),
+                        self.command.program
                     );
                 },
                 ended => return ended.map_err(End::into_reason),
@@ -219,7 +240,7 @@ fn run(
         .map_err(|s| End::Failed(format!("the call: {}", s.reason(limit))))?;
     let (stdout, stderr) = ran.text();
     let said = || first_line(if stderr.trim().is_empty() { &stdout } else { &stderr });
-    if ran.status.code() == Some(CANNOT_SERVE) {
+    if ran.status.code() == Some(i32::from(CANNOT_SERVE)) {
         return Err(End::CannotServe(said()));
     }
     let status = ran.status.success();

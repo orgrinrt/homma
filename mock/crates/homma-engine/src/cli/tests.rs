@@ -267,6 +267,18 @@ fn a_release_run_takes_no_attach_and_a_plan_does_not() {
     assert!(line.starts_with("homma: no flag `--no-attach`"), "{line}");
 }
 
+// Mutation: the mode on the screen is offered as a command to type, which none of the engine's children is.
+#[test]
+fn oneshot_takes_a_model_and_a_prompts_file_and_is_on_no_screen() {
+    let line = ["oneshot", "--model", "full-id", "--system-prompt-file", "/tmp/p"];
+    let seen = ran(&line);
+    assert_eq!(seen.ran, "oneshot");
+    assert_eq!(seen.one("model"), Some("full-id"));
+    assert_eq!(seen.one("system-prompt-file"), Some("/tmp/p"));
+    let listed = |name: &str| commands().iter().any(|c| c.name == name && *c.listed);
+    assert!(listed("summarise") && !listed("oneshot"));
+}
+
 /// The design's own text, the template the document is generated from.
 const THE_DESIGN: &str = include_str!("../../../../DESIGN.md.tmpl");
 

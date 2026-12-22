@@ -64,6 +64,7 @@ pub use catalogue::{LeaseConfig, Office};
 pub use composition::{Answer, Family, Keyed, Union};
 pub use config::Workspace;
 pub use config::commit_texts::{CommitHolds, CommitId, CommitRow, CommitTexts, InvalidCommitTexts};
+pub use config::first::{FirstCommand, NoProgram};
 pub use config::identity::{Identity, Role, Staffing};
 pub use config::paths::Paths;
 pub use config::presets::Preset;
@@ -72,6 +73,7 @@ pub use config::start::StartConfig;
 pub use config::surface::{AddedEntry, SurfaceConfig};
 pub use config::tables::{
     AskConfig,
+    CANNOT_SERVE,
     ONESHOT_KEY_VAR,
     ReleaseConfig,
     SUMMARY_LIMIT,

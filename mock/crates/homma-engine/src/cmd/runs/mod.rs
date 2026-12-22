@@ -64,6 +64,7 @@ macro_rules! modes {
 
 mod find;
 mod identity;
+mod oneshot;
 mod release;
 mod root;
 mod seat;

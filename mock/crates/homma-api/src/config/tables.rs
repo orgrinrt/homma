@@ -12,6 +12,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::commit_texts::CommitTexts;
+use super::first::FirstCommand;
 use super::presets::Preset;
 use crate::path::RelPath;
 
@@ -77,27 +78,28 @@ pub struct SummaryConfig {
     pub model:       String,
     /// The command asked before `command`, which takes the call where this one cannot serve.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub first:       Option<String>,
+    pub first:       Option<FirstCommand>,
     /// The model `first` is asked for, `model` where unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_model: Option<String>,
 }
 
-/// The variable `homma-oneshot` finds its key in. homma takes it off the run of `command` by this
+/// The variable `homma oneshot` finds its key in. The pass takes it off the run of `command` by this
 /// name and reads nothing of it.
 pub const ONESHOT_KEY_VAR: &str = "HOMMA_ONESHOT_KEY";
 
 /// How long one call of the summarising pass may run.
 pub const SUMMARY_LIMIT: Duration = Duration::from_secs(300);
 
+/// The exit status by which a first command says it cannot serve: a service that is not available.
+pub const CANNOT_SERVE: u8 = 69;
+
 impl SummaryConfig {
     /// The command asked before `command` and the model it is asked for, where one is named.
     #[must_use]
-    pub fn asked_first(&self) -> Option<(&str, &str)> {
+    pub fn asked_first(&self) -> Option<(&FirstCommand, &str)> {
         let model = self.first_model.as_ref().unwrap_or(&self.model);
-        self.first
-            .as_ref()
-            .map(|first| (first.as_str(), model.as_str()))
+        self.first.as_ref().map(|first| (first, model.as_str()))
     }
 }
 

@@ -25,7 +25,7 @@ fn a_first_that_runs_past_its_limit_is_a_failed_call_and_the_command_is_not_aske
     let asked = |first: &str| {
         Asked {
             first:   Some(First {
-                program: script("first", first),
+                command: FirstCommand::new(vec![script("first", first)]).unwrap(),
                 model:   "m".into(),
                 limit:   Duration::from_millis(500),
             }),
