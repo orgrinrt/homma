@@ -1,0 +1,50 @@
+4aed1418 chore: lock src changelist 202612221116-r3xn
+78fa57e7 test: record the engine suite
+b6f87730 test: judge the lines of an agent file beside a seat's offer
+5b58cbf0 docs: say which session's modes the audience mutation fails
+53938d5b test: hold which agent files a start writes and their lines
+c6b80100 doc: list the test of the agent files a start writes
+e08d54e6 chore: lock doc changelist 202612221116-r3xn
+2ed8ac3f doc: hold the lines of the agent files a start writes
+2b30d5e0 doc: list the change to what a start's agent files are held to
+bdea566c topic: say what of an agent file no test of a start holds
+f3a45269 Merge remote-tracking branch 'origin/dev' into work/homma-left-of-o
+ae438e71 chore: close design round 202612221047-w1pd
+d4c3ae20 chore: lock src changelist 202612221047-w1pd
+90bc2405 test: record the engine suite
+db10f4c9 test: name what each of two roles loads of every kind
+b624cc64 test: hold a seat's identity where the local file is taken away
+d8561e1d test: hold the offer of a seat of three classes in every order
+677e92c2 doc: list the tests of what a seat reads
+b5b81d70 chore: lock doc changelist 202612221047-w1pd
+4d533fe4 doc: hold a seat's identity where the clone's local file is gone
+5d2139b3 doc: list the change to what a seat's identity is held to
+2750a272 topic: say what a seat reads that no test holds
+8ebaf5f3 chore: move homma to the second candidate with its readme true
+4df8a5f8 chore: close design round 202612221009-sgb4
+62bd179d chore: lock src changelist 202612221009-sgb4
+460323ee doc: say the launcher leaves a layer's other keys to the engine
+e1be36be test: record the readme's examples over the candidate
+81fbb219 fix: keep the manifest's other keys the engine's
+d41274ce test: hold the engine's keys and the person's settings in a layer
+ad2ec82c chore: move `homma` to `0.0.2-rc.2`
+373487d3 doc: say what the launcher refuses of the manifest it shares
+a77b8cbc doc: list the source of the second candidate's published lines
+0df437ca chore: lock doc changelist 202612221009-sgb4
+fc6668d1 doc: name the candidate where `homma` is installed
+c6d63bfc doc: list the published lines of the second candidate
+ac6bf5a7 doc: open a round on the published lines of the second candidate
+4a930119 fix: let the launcher leave its engine's manifest keys to the engine
+a517c51c chore: close design round 202612151026-xdqq
+6f34b835 chore: lock src changelist 202612151026-xdqq
+4685b06a test: record the whole run over renki 0.0.5-rc.8
+462d559b doc: say how the tests failed and where they landed
+cf8e48ba fix: leave the keys of the engine's manifest to the engine
+d5158597 feat: move the launcher and engine to renki 0.0.5-rc.8
+4caa040c doc: list the source of the launcher over the engine's manifest
+27c3ab09 chore: lock doc changelist 202612151026-xdqq
+53dbefe6 doc: say the launcher leaves the engine's manifest keys to the engine
+39d49086 doc: list the changes to the launcher over the engine's manifest
+7162f691 topic: say why the launcher refuses the engine's own manifest
+b0f2d1c8 fix: bring the engine workspace's lock to the launcher's version
+9d67ed69 fix: bring the engine workspace's lock to the launcher's version
