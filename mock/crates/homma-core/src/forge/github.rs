@@ -56,7 +56,7 @@ const API_VERSION: &str = "2022-11-28";
 pub struct GitHubClient {
     api_url: String,
     token:   Option<String>,
-    agent:   crate::tls::Agent,
+    agent:   homma_tls::Agent,
 }
 
 impl GitHubClient {
@@ -87,7 +87,7 @@ impl GitHubClient {
         Self {
             api_url,
             token,
-            agent: crate::tls::agent_builder()
+            agent: homma_tls::agent_builder()
                 .user_agent(concat!("homma/", env!("CARGO_PKG_VERSION")))
                 // GitHub answers `301` for a repo that has been renamed, to
                 // `/repositories/{id}` on the same host. ureq's default is to
