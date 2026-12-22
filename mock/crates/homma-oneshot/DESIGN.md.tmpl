@@ -11,16 +11,18 @@ as is content that is empty.
 
 It prints one line of JSON, `{"is_error": false, "result": "<text>"}`, and exits `0`. Where it
 cannot serve it prints nothing on standard output, one line on standard error saying why, and exits
-`69`. A fault is one line on standard error and exit `1`. `Reply` is the three. Where the system
-gives no trusted root, the setup of the connection says that itself in lines before the program's
-one, naming files and variables, before the key is used.
+`69`. A fault is one line on standard error and exit `1`. `Reply` is the three. A line break
+in what a line repeats is said as a space. Where the system gives no trusted root, the setup of the
+connection says that itself in lines before the program's one, naming files and variables, before
+the key is used.
 
 ## The key
 
 The key is the value of `HOMMA_ONESHOT_KEY`, the name `homma-api` holds as `ONESHOT_KEY_VAR`, read
 once, after the question, without the space around it. Unset or empty, the program cannot serve,
 and makes no request. A value that holds anything but visible characters of ASCII, a line break
-among them, is no key: a fault, no request made, by a line that repeats nothing of it. `Key` prints
+among them, or that holds a quotation mark or a backslash, which an error quoting an answer writes in
+another form, is no key: a fault, no request made, by a line that repeats nothing of it. `Key` prints
 itself as `Key(..)`, goes into the `x-api-key` header and nowhere else, and is taken out of every
 line the program prints on standard error before anything of the line is cut, in case an answer or
 an address repeats it.
@@ -51,11 +53,14 @@ change, nor from the error's `type`, which no row needs:
 | `400` | cannot serve |
 | any other status, a redirect and any other `429` among them | a fault |
 | `200` with `stop_reason` `end_turn` and text | the answer, every text block in order |
-| `200` with any other `stop_reason`, no text, or a body that does not read | a fault |
+| `200` with any other `stop_reason`, no text, or a body that is cut off or does not read | a fault |
+
+An error whose body is cut off or does not read is read by its status, with no code.
 
 A `400` is what the API gives where a spend limit the account set is reached, and only its message
 tells that from a request the API cannot take: one malformed, one of more tokens than the model
-gives, or one longer than it reads. The line said, with the API's words, is how such a one shows.
+gives, or one of more than it reads. The line said, with the API's words, is how such a one shows.
 
 The next command is for credits that are out and an API that is not reached. A request made too soon
-and an API that is overloaded or fails are neither, so they are faults. Nothing is asked twice.
+and an API that is overloaded or fails are neither, so they are faults. So is a limit on spending
+answered `429` with no code, which only its message tells from a request made too soon. Nothing is asked twice.
