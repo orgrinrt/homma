@@ -34,10 +34,6 @@ No sketch: nothing here asks whether a bound solves or a feature compiles.
 - `CANNOT_SERVE`, new, `69`, beside `ONESHOT_KEY_VAR` and `SUMMARY_LIMIT`.
 - FROM the variable `homma-oneshot` finds its key in TO the variable `homma oneshot` does.
 
-## CHANGE: `mock/crates/homma-tls/README.md.tmpl`
-
-- FROM `homma-oneshot` as a program TO the crate, where its words call it one.
-
 ## The source, in an order in which each part lands green alone
 
 1. The tests, the failing ones first among them.

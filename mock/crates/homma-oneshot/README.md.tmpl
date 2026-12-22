@@ -1,4 +1,5 @@
-One question to a model's API, on a key of its own: the `homma-oneshot` program. It takes a
+One question to a model's API, on a key of its own: what `homma oneshot` runs. It takes a
 model, a file holding the system prompt and the text on standard input, and prints the answer as
 one JSON object. The summarising pass runs it before its own command where `[summary] first`
 names it, and goes on to that command where this one says by its exit status that it cannot serve.
+It depends on `homma-api` and `homma-tls`, and the engine alone depends on it.

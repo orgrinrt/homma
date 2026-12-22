@@ -1155,8 +1155,8 @@ brief as its whole system prompt, the content on stdin and the answer read from
 its JSON result. The system prompt is handed over as a file, written outside the
 run's directory and named by `--system-prompt-file`, so it is not in the
 command's arguments, which any process on the machine can read. It runs in a
-fresh empty directory, so no instruction file beside it is read. homma reads,
-prints and stores no credential; the command finds its own. A run that does not
+fresh empty directory, so no instruction file beside it is read. The pass
+reads, prints and stores no credential; the command finds its own. A run that does not
 start, exits non-zero, outlasts five minutes, prints no JSON result or reports an
 error is a failed call, and its reason is the first line of what it said, at most
 200 characters. So is an answer that is empty once trimmed, or that has no line
@@ -1165,7 +1165,12 @@ place; its reason says which.
 
 A workspace may put another command before that run, named by `first` under
 `[summary]` and unset by default: one that asks the model's API on a key of its
-own. It is asked with `--model` set to `first_model`, or to `model` where that is
+own. `first` is a program and its arguments, a list whose first item is the
+program, as `run` of a start step is; a text alone is a program with no
+arguments, a path with a space in it among them, and is not split. A list with
+no item and a program that is an empty text are refused where the table is
+read. The arguments of the list come first and then those of the call. It is
+asked with `--model` set to `first_model`, or to `model` where that is
 unset, so one that takes full model ids is named together with `first_model`,
 and `--system-prompt-file`, the content on stdin and the answer read from
 the same JSON result by the same checks. Its exit status tells three answers
@@ -1175,12 +1180,25 @@ the call goes to `command`, one line on stderr says so with the first line of
 what it said, and the rest of the run asks `command` alone. Any other end is a
 failed call as a failed run of `command` is, and `command` is not asked: it is
 there for a first command that cannot serve, and a fault it hid would never be
-seen. homma hands it its own environment and reads no key there, so the manifest
-that names it says which program can read a key set there. `homma-oneshot`
-is such a command, a program of this repository built from its source, which no
-release builds. The variable it finds its key in, `HOMMA_ONESHOT_KEY`, is taken
-off the run of `command` by its name, so that run does not ask on a key that is
-spent.
+seen. The pass hands it its own environment and reads no key there, so the
+manifest that names it says which program can read a key set there.
+
+`homma oneshot` is such a command, a mode of the engine, named
+`first = ["homma", "oneshot"]`, so a workspace that pins the engine has it with
+nothing more built, pinned or fetched. A first item that is `homma`, the
+engine's own command, is the engine's own executable, the file that is running,
+as for every child of its own the engine starts. It is not looked up on the
+path: the call runs in an empty directory, where a launcher finds no workspace
+and refuses, and the file running is the engine the workspace pinned. Any other
+first item is a program as the system finds one.
+
+The mode is a process of its own, and it alone of the engine's commands reads
+that key. It reads no manifest, and it starts no logging, whatever `-v` or the
+logger's own variable says, since the library its request is made by writes the
+key's header to a logger. The variable it finds its key in,
+`HOMMA_ONESHOT_KEY`, is taken off the run of `command` by its name, so that run
+does not ask on a key that is spent. The engine declares the command and its
+two flags, and the crate `homma-oneshot` does the rest.
 
 The call runs the way the engine runs every child it may have to end: in a
 process group of its own, fed on one thread and read on one thread per pipe, so
@@ -1977,7 +1995,9 @@ and operands and the flags of the commands above it by type, so a flag no comman
 cannot be read at all.
 
 What a command needs of the root's flags, which manifest, which format, how much to say, is read from
-above by one function into one value, `Globals`, which the command bodies take.
+above by one function into one value, `Globals`, which the command bodies take, and logging is started
+from it. `oneshot` is the one command that takes none of it and starts no logging, as the section on
+summarising says.
 
 ### Words handed on
 
@@ -6379,6 +6399,10 @@ refuses the run before anything is read or built. A tag, a version or a branch
 that does not resolve is refused as it is without a row. `HOMMA_NO_BUILT_ENGINE`,
 set, takes no row, as for a manifest with no table.
 
+The file run is the engine whole, with every mode it has. So an engine that
+starts its own file again, from whatever directory, starts the engine of the
+pin, and the launcher is not asked.
+
 ### What homma needs of renki
 
 Reading a pin and materialising its engine are renki's, and homma's launcher
@@ -6622,7 +6646,10 @@ with a table, and once with a key of the engine in a layer; over such a manifest
 it refuses a key of the person's file that is no setting, naming the file by its
 bare name, `homma.toml`, and a setting of the person's scope set in the manifest
 or in a layer of it, and reaches the engine over the same manifest without
-either.
+either. Over a repository that pins an engine by a built file, a stand-in that
+starts its own file again from an empty directory with the words `oneshot`
+takes reaches itself there, with the key's variable as it was given to the
+launcher, and nothing is built.
 
 ## What a clone is for
 
