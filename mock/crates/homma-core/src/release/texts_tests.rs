@@ -158,8 +158,7 @@ fn a_signed_commit_is_read_as_any_other_where_the_person_has_signatures_shown() 
     // Mutation: git's words on the signature left in the log, which the id is then read with.
     let d = repo();
     let token = format!("ghp_{}", "a".repeat(36));
-    let sha = git::signed_commit(d.path(), &format!("fix: a badger\n\n{token}"));
-    git(d.path(), &["config", "log.showSignature", "true"]);
+    let sha = crate::testing::signed_commit(d.path(), &format!("fix: a badger\n\n{token}"));
     let short = &sha[.. 8];
     assert_eq!(found(d.path(), &texts(BADGER), None), [
         (

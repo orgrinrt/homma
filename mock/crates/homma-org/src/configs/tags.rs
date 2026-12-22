@@ -120,10 +120,11 @@ impl Ecosystem {
     /// The wider set this one refines, where it refines one.
     ///
     /// The two narrower Rust sets do. It is what lets a narrower set's copy
-    /// stand in for the wider one's, and what keeps the case expressible where a repo is in the wider set, is not in the narrower
-    /// one, and has no config: that repo is not one the template passes over,
-    /// it is one the template cannot serve, and saying nothing would leave it
-    /// without a config and without a sign of it.
+    /// stand in for the wider one's, and what keeps the case expressible where
+    /// a repo is in the wider set, is not in the narrower one, and has no
+    /// config: that repo is not one the template passes over, it is one the
+    /// template cannot serve, and saying nothing would leave it without a
+    /// config and without a sign of it.
     pub const fn base(self) -> Option<Self> {
         match self {
             Self::RustNightly | Self::RustNetwork => Some(Self::Rust),

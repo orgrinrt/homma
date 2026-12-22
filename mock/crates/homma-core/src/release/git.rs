@@ -646,9 +646,6 @@ pub fn merge_of(cwd: &Path, line: &str, second: &str) -> Result<Option<String>, 
 mod tests;
 
 #[cfg(test)]
-pub(crate) use tests::signed_commit;
-
-#[cfg(test)]
 #[path = "git_named_tests.rs"]
 mod named_tests;
 

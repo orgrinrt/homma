@@ -165,3 +165,33 @@ pub fn a_hook_s_variables(other: &Path) -> [(&'static str, PathBuf); 8] {
         ("GIT_CONFIG_VALUE_0", PathBuf::from("handed-hooks")),
     ]
 }
+
+/// A commit of `message` over the index on the branch checked out in the repository at `dir`, signed
+/// with a signature no program made, and its id. The repository is set to show signatures, through a
+/// program that answers every check with words of its own, so git writes them wherever it shows one.
+///
+/// The program is git, which is there wherever a test of git runs, and which knows none of what it is
+/// asked here and says so.
+pub fn signed_commit(dir: &Path, message: &str) -> String {
+    let git = |args: &[&str], stdin: Option<&str>| {
+        let out = crate::release::git::named(dir, args, &[], stdin).expect("git starts");
+        assert!(out.ok(), "git {args:?}: {}", out.stderr);
+        out.stdout.trim().to_string()
+    };
+    let tree = git(&["write-tree"], None);
+    let parent = crate::release::git::sha(dir, "HEAD")
+        .map_or_else(|_| String::new(), |p| format!("parent {p}\n"));
+    let who = "t <t@t> 1788000000 +0000";
+    let object = format!(
+        "tree {tree}\n{parent}author {who}\ncommitter {who}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n \
+         -----END PGP SIGNATURE-----\n\n{message}\n"
+    );
+    let id = git(
+        &["hash-object", "-t", "commit", "-w", "--stdin"],
+        Some(&object),
+    );
+    git(&["update-ref", "HEAD", &id], None);
+    git(&["config", "gpg.program", "git"], None);
+    git(&["config", "log.showSignature", "true"], None);
+    id
+}

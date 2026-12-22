@@ -7,36 +7,12 @@
 
 use super::*;
 
-/// A commit of `message` on the tip of the branch checked out at `d`, with a signature no program
-/// made, and its id: what git says of one is what a log shows of any.
-pub(crate) fn signed_commit(d: &Path, message: &str) -> String {
-    let tree = trimmed(d, &["write-tree"]).unwrap();
-    let parent = sha(d, "HEAD").map_or(String::new(), |p| format!("parent {p}\n"));
-    let who = "t <t@t> 1788000000 +0000";
-    let object = format!(
-        "tree {tree}\n{parent}author {who}\ncommitter {who}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n \
-         -----END PGP SIGNATURE-----\n\n{message}\n"
-    );
-    let made = named(
-        d,
-        &["hash-object", "-t", "commit", "-w", "--stdin"],
-        &[],
-        Some(&object),
-    )
-    .unwrap();
-    assert!(made.ok(), "{}", made.stderr);
-    let id = made.stdout.trim().to_string();
-    git(d, &["update-ref", "HEAD", &id]).unwrap();
-    id
-}
-
 #[test]
 fn the_subjects_are_the_commits_own_where_the_person_has_signatures_shown() {
     // Mutation: a `log` started as the person's settings have it, whose words on the signature are
     // read as a commit of their own.
     let d = repo();
-    let id = signed_commit(d.path(), "feat: signed");
-    git(d.path(), &["config", "log.showSignature", "true"]).unwrap();
+    let id = crate::testing::signed_commit(d.path(), "feat: signed");
     let read = subjects_to(d.path(), "main").unwrap();
     assert_eq!(read[0].subject, "feat: signed");
     assert!(id.starts_with(&read[0].sha), "{read:?}");
