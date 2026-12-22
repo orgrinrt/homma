@@ -1,0 +1,50 @@
+af7479ee chore: lock src changelist 202612221248-xsyn
+e40c1306 test: record the run of the corrected first command
+d3cd0267 fix: read a cut error by its status and refuse what is no text
+ae526fce test: hold a cut error to its status and a line to one line
+8e935d76 doc: list the source a reading of the first command changed
+f60ff9d8 chore: lock doc changelist 202612221248-xsyn
+105c205c doc: read a cut error by its status and refuse what is no text
+7b261b1c doc: list the corrected design of the first command again
+1cd8dd92 topic: read a cut error by its status and refuse what is no text
+00b5fccc chore: unlock design round, deprecate its locked design
+efcb97c2 test: record the run of the corrected first command
+b5af0889 fix: ask the next command where a contract's limit is reached
+b39ba690 test: read both codes of a spent account and arguments that are no text
+1b291570 chore: lock doc changelist 202612221248-xsyn
+408f5951 doc: list the source of the corrected first command
+a03213b0 doc: say what the first command holds, reads and is
+e06d44dd doc: list the corrected design of the first command
+1546a8e7 topic: say what the first command of a small call is and holds
+e5d7b98c Merge remote-tracking branch 'origin/dev' into work/homma-left-of-o
+c6833092 chore: close design round 202612221221-f6tc
+a123394d chore: lock src changelist 202612221221-f6tc
+e76fee28 test: record the run of the hooks a swap passes over
+79c7fa98 fix: run no call in past a server's tool with a condition
+153460ac test: keep a server's tool with a condition a guard of the swap
+f6cc6667 chore: lock doc changelist 202612221221-f6tc
+ad9a91c3 doc: keep a hook with a condition a guard of the swap
+ccdfd3ee doc: list the corrected hooks a swap passes over
+01ab0be4 topic: keep a hook with a condition a guard of the swap
+938f5178 chore: unlock design round, deprecate its locked design
+73adfdd4 feat: name in a stop what a marker's reason cannot hold
+fe1789a2 fix: swap a call in past the hooks it cannot change
+53608755 test: ask a swap past the hooks it cannot change
+bb251725 doc: list the source of the hooks a swap passes over
+268a35c6 chore: lock doc changelist 202612221221-f6tc
+34b0a358 doc: say which hooks a swap passes over
+e169d7ec doc: list the hooks a swap passes over
+7ba15c15 topic: tell a hook the swap cannot change from a guard
+3e6ef8eb Merge remote-tracking branch 'origin/dev' into work/homma-left-of-o
+685fc1fc chore: archive abandoned round 202612221132-word-abandoned
+6e057da0 Merge remote-tracking branch 'origin/dev' into work/what-the-hook-round-leaves
+36773352 chore: close design round 202612221146-ewv2
+3ca9326c chore: lock src changelist 202612221146-ewv2
+318d152c test: record the engine's and the client's suites
+00447892 test: hold the keys, the limit and the signal of a first command
+18e00f39 fix: refuse a key no header can hold and repeat none of it
+b6d1d523 chore: lock doc changelist 202612221146-ewv2
+c26d672b doc: say what is no key of the first command
+db3370d2 doc: list the corrected design of a first command
+5b151171 topic: say what is no key and when a line is cut
+79da1c02 chore: unlock design round, deprecate its locked design
