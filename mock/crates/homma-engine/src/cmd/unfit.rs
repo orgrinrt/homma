@@ -4,11 +4,12 @@
 //--------------------------------------------------------------------------------------------------
 
 //! The rules between a command's flags, which are the command's meaning and which it refuses, each
-//! in one line naming the flags by their long spellings, with exit 2.
+//! in one line with exit 2. An operand may stand in a flag's place in any of them: a flag is named by
+//! its long spelling and an operand by its name in angle brackets.
 
 use std::fmt;
 
-/// A line that gives flags the command cannot take together.
+/// A line whose flags and operands the command cannot take together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unfit {
     /// Two of which at most one may be given.
@@ -55,7 +56,7 @@ impl fmt::Display for Unfit {
 
 impl std::error::Error for Unfit {}
 
-/// Refuses two flags both given.
+/// Refuses two both given.
 pub fn at_most_one(a: (bool, &'static str), b: (bool, &'static str)) -> Result<(), Unfit> {
     if a.0 && b.0 {
         return Err(Unfit::Both(a.1, b.1));

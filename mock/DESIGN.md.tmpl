@@ -1183,9 +1183,9 @@ there for a first command that cannot serve, and a fault it hid would never be
 seen. The pass hands it its own environment and reads no key there, so the
 manifest that names it says which program can read a key set there.
 
-`homma oneshot` is such a command, a mode of the engine, so a workspace that
-pins the engine has it with nothing more built, pinned or fetched. It takes a
-full model id, so it is named with one:
+`homma oneshot` is such a command, one the engine runs as a child of its own,
+so a workspace that pins the engine has it with nothing more built, pinned or
+fetched. It takes a full model id, so it is named with one:
 
 ```toml
 [summary]
@@ -1194,15 +1194,15 @@ first = ["homma", "oneshot"]
 first_model = "<the model's full id>"
 ```
 
-A first item that is `homma`, the
-engine's own command, is the engine's own executable, the file that is running,
-as for every child of its own the engine starts. It is not looked up on the
-path: the call runs in an empty directory, where a launcher finds no workspace
-and refuses, and the file running is the engine the workspace pinned. Any other
-first item is a program as the system finds one.
+A first item that is `homma`, the engine's own command, is the engine's own
+executable, the file that is running, as for every child of its own the engine
+starts. It is not looked up on the path: the call runs in an empty directory,
+where a launcher finds no workspace and refuses, and the file running is the
+engine the workspace pinned. Any other first item is a program as the system
+finds one.
 
-The mode is a process of its own, and it alone of the engine's commands reads
-that key. It reads no manifest, and it starts no logging, whatever `-v` or the
+`homma oneshot` runs in a process of its own, and it alone of the engine's
+commands reads that key. It reads no manifest, and it starts no logging, whatever `-v` or the
 logger's own variable says, since the library its request is made by writes the
 key's header to a logger. The variable it finds its key in,
 `HOMMA_ONESHOT_KEY`, is taken off the run of `command` by its name, so that run
@@ -1961,8 +1961,10 @@ a word identical to a name, while one that differs only in case is that name.
 
 The engine reads its line through kolli, the stack's argument reader, and through nothing else: no
 second parser, and no loop over the arguments before it. The one loop beside it follows the words of
-`homma help` down the declared commands, so that asking for help runs nothing. One reader means one way to spell a
-flag, one line for a refusal and one usage screen, the same here as in every tool of the stack.
+`homma help` down the declared commands, so that asking for help runs no command of the engine's; the
+words of a tool go to the tool with `--help` after them, as the section on help says. One reader means
+one way to spell a flag, one line for a refusal and one usage screen, the same here as in every tool
+of the stack.
 
 ### What is declared
 
@@ -2035,8 +2037,10 @@ list over its bound each have their line.
 A rule between flags is the command's own and is refused by the command, as an `Unfit`, in the same
 place and with the same exit: two flags of which at most one may be given, a flag read only beside
 another, a set given whole or not at all, a set of which one must be given, and a flag the group's own
-verbs read given before a word handed to a tool. The line names each
-flag by its long spelling, and an operand by its name in angle brackets.
+verbs read given before a word handed to a tool. An operand may stand in a flag's place in any of
+them: `--all` or a repository for `release versions`, a seat only beside `--against` for `agents
+render`, a word or `--brief` for `what`. The line names each flag by its long spelling, and an operand
+by its name in angle brackets.
 
 A name that is no built-in and no promoted tool keeps the refusal the tools section gives it.
 
@@ -4378,12 +4382,14 @@ else of what a program may ask is turned off for the steps: a credential helper
 or an ask program the session's environment gives a program is the host's.
 `homma start wait` blocks until the steps end, or until they wait on a prompt,
 and prints how they ended: exit 0 where every step passed, was current or was
-reported, printing each reported step's line, 1 where a step failed, 2 where the start stopped, its bind was refused, it was
-refused at the surface, or the process of its steps ended before them, 3 where
-steps wait on a prompt. Whether steps still have a process it reads from the
-tree's three locks below, as `held` does, and from nothing else, so a process of
-the steps that was killed leaves no `wait` waiting. `homma start show` prints
-the record. The record lies in the git directory of the tree the start ran in,
+reported, printing each reported step's line, 1 where a step failed, 2 where
+the start stopped, its bind was refused, it was refused at the surface, or the
+process of its steps ended before them, 3 where steps wait on a prompt. Its
+summary names the four, so its usage screen does. Whether steps still have a
+process it reads from the tree's three locks below, as `held` does, and from
+nothing else, so a process of the steps that was killed leaves no `wait`
+waiting. `homma start show` prints the
+record. The record lies in the git directory of the tree the start ran in,
 never tracked, the binding record staying under the clone's common git
 directory, and holds the source of the start, the session's id the latest
 start's payload carried, the digest of the binding record
@@ -6408,7 +6414,7 @@ refuses the run before anything is read or built. A tag, a version or a branch
 that does not resolve is refused as it is without a row. `HOMMA_NO_BUILT_ENGINE`,
 set, takes no row, as for a manifest with no table.
 
-The file run is the engine whole, with every mode it has. So an engine that
+The file run is the engine whole, with every command it has. So an engine that
 starts its own file again, from whatever directory, starts the engine of the
 pin, and the launcher is not asked.
 

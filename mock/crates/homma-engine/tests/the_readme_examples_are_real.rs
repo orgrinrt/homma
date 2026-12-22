@@ -150,8 +150,11 @@ fn commands_the_readme_names() -> Vec<Named> {
         .collect()
 }
 
+/// The commands the readme names that this build leaves out.
+const LEFT_OUT: &[&str] = if cfg!(feature = "search") { &[] } else { &["search"] };
+
 /// Every `` `homma ...` `` span in the readme, parsed, whichever binary
-/// answers it.
+/// answers it, less those of a command this build leaves out.
 fn commands_the_readme_writes() -> Vec<Named> {
     let mut out: Vec<Named> = Vec::new();
     let mut in_a_fence = false;
@@ -209,7 +212,7 @@ fn commands_the_readme_writes() -> Vec<Named> {
                 }
                 path.push(word.to_string());
             }
-            if path.is_empty() {
+            if path.is_empty() || LEFT_OUT.contains(&path[0].as_str()) {
                 continue;
             }
             if let Some(seen) = out

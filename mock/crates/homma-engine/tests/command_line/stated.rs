@@ -352,3 +352,19 @@ fn what_an_operand_left_out_means_is_said_on_the_screen() {
         assert!(shown.contains(says), "{args:?}: {shown}");
     }
 }
+
+// Mutation: a summary that says how the steps ended is printed and not that the exit says it leaves a
+// caller of the screen with none of the four.
+#[test]
+fn the_screen_of_start_wait_names_its_four_codes() {
+    let text = nowhere(&["start", "wait", "--help"]).out;
+    let summary = text.lines().nth(2).unwrap_or_default();
+    for code in [
+        "0 where every step passed",
+        "1 where one failed",
+        "2 where the start stopped, was refused or never ran",
+        "3 where they wait on a prompt",
+    ] {
+        assert!(summary.contains(code), "no `{code}`: {text}");
+    }
+}

@@ -164,16 +164,22 @@ fn message(body: &str) -> Reply {
 mod tests {
     use super::*;
 
-    /// A writer that takes nothing.
-    struct Closed;
+    /// A writer that fails at once, or that takes every byte and fails to pass them on.
+    enum Closed {
+        AtTheWrite,
+        AtTheFlush,
+    }
 
     impl Write for Closed {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::ErrorKind::BrokenPipe.into())
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            match self {
+                Self::AtTheWrite => Err(std::io::ErrorKind::BrokenPipe.into()),
+                Self::AtTheFlush => Ok(bytes.len()),
+            }
         }
 
         fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
+            Err(std::io::ErrorKind::BrokenPipe.into())
         }
     }
 
@@ -202,15 +208,18 @@ mod tests {
         );
     }
 
-    // Mutation: an answer that reached nobody exiting 0, or 1 with nothing said.
+    // Mutation: an answer that reached nobody exiting 0, or 1 with nothing said; one written and never
+    // flushed taken as said.
     #[test]
     fn an_answer_that_cannot_be_written_is_a_fault_that_says_so() {
-        let mut err = Vec::new();
-        assert_eq!(Reply::Answer("a".into()).say_on(Closed, &mut err), 1);
-        let err = String::from_utf8(err).unwrap();
-        assert!(
-            err.starts_with("the answer could not be written: ") && err.lines().count() == 1,
-            "{err}"
-        );
+        for closed in [Closed::AtTheWrite, Closed::AtTheFlush] {
+            let mut err = Vec::new();
+            assert_eq!(Reply::Answer("a".into()).say_on(closed, &mut err), 1);
+            let err = String::from_utf8(err).unwrap();
+            assert!(
+                err.starts_with("the answer could not be written: ") && err.lines().count() == 1,
+                "{err}"
+            );
+        }
     }
 }

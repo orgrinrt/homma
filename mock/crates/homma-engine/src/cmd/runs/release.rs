@@ -200,11 +200,14 @@ impl Runs<versions::Versions, set![cli::release::Release, Homma]> for Engine {
         args: Bound<'a, versions::Versions, set![cli::release::Release, Homma]>,
     ) -> Result<Outcome> {
         let g = globals!(self, args);
+        let repo = word(args.operand::<cli::release::Repo, _>());
+        let all = **args.flag::<versions::All, _>();
+        at_most_one((all, "--all"), (repo.is_some(), "<repo>"))?;
         timeline(
             &g,
             None,
-            word(args.operand::<cli::release::Repo, _>()),
-            **args.flag::<versions::All, _>(),
+            repo,
+            all,
             word(args.flag::<versions::Manifest, _>()),
         )
     }

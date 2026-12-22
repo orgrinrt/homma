@@ -298,9 +298,16 @@ fn each_rule_between_flags_is_refused_with_its_line() {
             &["what", "x", "--brief", "f"],
             both("`<word>`", "`--brief`"),
         ),
+        (
+            &["release", "versions", "--all", "acre"],
+            both("`--all`", "`<repo>`"),
+        ),
     ] {
         refused(args, &expected);
     }
+    // THE CONTROL: each of a pair alone is read.
+    reads(&["release", "versions", "--all"]);
+    reads(&["release", "versions", "acre"]);
     // THE CONTROL: a set given whole is read.
     reads(&[
         "rules",

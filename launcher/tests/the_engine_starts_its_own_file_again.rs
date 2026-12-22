@@ -5,7 +5,7 @@
 
 //! The file the launcher placed and ran starts itself again from an empty directory.
 //!
-//! The engine runs modes of its own as children by its own executable, one of
+//! The engine runs commands of its own as children by its own executable, one of
 //! them, `homma oneshot`, in an empty directory with a key in its environment.
 //! For that the launcher owes three things: the file it runs is still there
 //! under the path it was started by, that path is absolute, and the environment
@@ -14,7 +14,7 @@
 //! `homma` of the path in that directory instead would be refused.
 //!
 //! The engine is a script standing in for one, whose own file is `$0`. That the
-//! engine itself starts its own file for that mode is a test of the engine's.
+//! engine itself starts its own file for that command is a test of the engine's.
 
 #[path = "support/placed.rs"]
 mod placed;
@@ -27,7 +27,7 @@ use placed::{Placed, said};
 const MADE_UP: &str = "made-up-key-value";
 
 /// The stand-in: under `summarise` it starts its own file again, from the empty
-/// directory in `EMPTY`, with the words the engine gives its mode; under
+/// directory in `EMPTY`, with the words the engine gives that child; under
 /// `oneshot` it says it was reached, where it runs and what key it sees.
 const ENGINE: &str = r#"#!/bin/sh
 for word in "$@"; do

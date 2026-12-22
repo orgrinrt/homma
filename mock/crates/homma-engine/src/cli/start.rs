@@ -52,10 +52,12 @@ command! {
 }
 
 command! {
-    /// Exit 0 where every step passed, 1 where a step failed, 2 where the start stopped or its bind
-    /// was refused, 3 where steps wait on a prompt.
+    /// A step that was current or reported passed. A removal that failed is 1 as a step is. A refusal
+    /// at the surface, and a process of the steps that ended before them, are 2 as a refused bind is.
     pub Wait = "wait",
-    "Block until the steps of the start end or wait on a prompt, and print how they ended" {
+    "Block until the steps of the start end or wait on a prompt, print how they ended, and exit 0 where \
+     every step passed, 1 where one failed, 2 where the start stopped, was refused or never \
+     ran, 3 where they wait on a prompt" {
         flags: [],
         operands: [],
         sub: [],
