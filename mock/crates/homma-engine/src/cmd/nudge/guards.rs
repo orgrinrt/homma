@@ -142,7 +142,7 @@ struct Hook {
 
 /// The command hooks on `event` whose matcher takes `tool` and whose answer the
 /// host waits for, each command once, or why not every guard can be seen. A
-/// server's tool asked the same for both calls is no guard of the swap: the host
+/// server's tool asked the same for both calls, on no condition, is no guard of the swap: the host
 /// has asked it for the marker call.
 fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, String> {
     let mut found: Vec<Hook> = Vec::new();
@@ -183,7 +183,11 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
                 .flatten()
             {
                 let kind = hook.get("type").and_then(|t| t.as_str()).unwrap_or("");
-                if kind == SERVER_TOOL && hook.get("input").is_none_or(asks_the_same) {
+                // the host may not have asked one with a condition, which it reads against the marker call
+                if kind == SERVER_TOOL
+                    && hook.get("if").is_none()
+                    && hook.get("input").is_none_or(asks_the_same)
+                {
                     continue;
                 }
                 if kind != COMMAND {
