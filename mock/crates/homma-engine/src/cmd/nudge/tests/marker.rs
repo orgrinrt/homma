@@ -286,7 +286,8 @@ fn each_character_the_stop_names_in_a_reason_makes_the_marker_call_answer_nothin
     }
 }
 
-// Mutation: the shell's sentence said of every tool, or the one line left out.
+// Mutation: the shell's sentence said of every tool, the one line left out of it, or a text of two
+// lines read as the marker line.
 #[test]
 fn a_stop_of_another_tool_says_one_line_and_names_no_character() {
     let ws = Ws::new(GREP);
@@ -305,4 +306,10 @@ fn a_stop_of_another_tool_says_one_line_and_names_no_character() {
         swapped(&ws.ask(1, "Grep", json!({"pattern": every}))),
         input
     );
+    // and a second line in it answers nothing, as the stop says
+    let ws = Ws::new(GREP);
+    denied(&ws.ask(0, "Grep", input.clone()));
+    let _ = ws.ask(1, "Grep", json!({"pattern": ": searched-first one\ntwo"}));
+    assert!(ws.logged("answered").is_empty());
+    denied(&ws.ask(2, "Grep", input));
 }
