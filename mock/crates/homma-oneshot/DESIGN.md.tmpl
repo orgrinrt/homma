@@ -9,7 +9,7 @@ model's API. It is a library, and the engine is its one program.
 `homma oneshot --model <id> --system-prompt-file <path>`, the content on standard input. The engine
 reads the line as it reads every other, so a flag it does not know, an argument that is not text or
 one left out is its refusal, on standard error with exit `2`, before anything here runs. `answer`
-takes the two values, reads the file and standard input, and is the whole of the mode: a file that
+takes the two values, reads the file and standard input, and is the whole of the command: a file that
 does not read is a fault, as is content that is empty.
 
 `Reply` is what comes of it, one of three. `Reply::line` gives the line it says and the status
