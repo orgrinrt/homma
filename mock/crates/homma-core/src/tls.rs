@@ -18,7 +18,8 @@ use ureq::rustls::{self, ClientConfig, RootCertStore};
 
 /// An agent builder that trusts the system's roots, for a caller to add its own headers and
 /// timeouts to.
-pub(crate) fn agent_builder() -> ureq::AgentBuilder {
+#[must_use]
+pub fn agent_builder() -> ureq::AgentBuilder {
     static CONFIG: OnceLock<Arc<ClientConfig>> = OnceLock::new();
     ureq::AgentBuilder::new().tls_config(CONFIG.get_or_init(client_config).clone())
 }

@@ -315,7 +315,11 @@ shipped, each once and in order, which a refusal of an unknown name lists. The
 crate reads no field of a preset; the search hands them to the index crate.
 `SummaryConfig`, the `[summary]` table, turns on the summarising pass and says
 what makes its call: `enabled`, false unless set, `command`, `claude`, and
-`model`, `haiku`.
+`model`, `haiku`; and `first`, the command asked before it, with `first_model`,
+the model that one is asked for, both unset. `ONESHOT_KEY_VAR` is the name of the
+variable `homma-oneshot` finds its key in, `HOMMA_ONESHOT_KEY`, and `SUMMARY_LIMIT`,
+300 seconds, how long one call of the pass may run. Both are held here so that
+program and the engine that runs it name one variable and one limit.
 `AskConfig`, the `[ask]` table, bounds what `homma ask` keeps: `cache_expire_hours`,
 336, the hours after its last read an entry expires, and `cache_max_bytes`, 64 MiB,
 the size the cache is cut back under, least recently read first. It refuses a key

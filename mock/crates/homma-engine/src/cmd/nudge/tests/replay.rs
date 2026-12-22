@@ -7,7 +7,7 @@
 
 use super::*;
 
-const ASKED_MARKED: &str = "[[nudges]]\nname = \"asked\"\ntools = \"AskUserQuestion\"\nsays = \
+pub(super) const ASKED_MARKED: &str = "[[nudges]]\nname = \"asked\"\ntools = \"AskUserQuestion\"\nsays = \
                             \"asked before\"\nstrength = \"once\"\nanswer = \"asked-before\"\nttl \
                             = \"2h\"\n";
 
@@ -38,7 +38,7 @@ impl Ws {
     }
 }
 
-fn card(question: &str) -> Value {
+pub(super) fn card(question: &str) -> Value {
     json!({"questions": [{
         "question": question,
         "header": "h",

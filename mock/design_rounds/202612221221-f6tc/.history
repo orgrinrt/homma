@@ -1,0 +1,50 @@
+a123394d chore: lock src changelist 202612221221-f6tc
+e76fee28 test: record the run of the hooks a swap passes over
+79c7fa98 fix: run no call in past a server's tool with a condition
+153460ac test: keep a server's tool with a condition a guard of the swap
+f6cc6667 chore: lock doc changelist 202612221221-f6tc
+ad9a91c3 doc: keep a hook with a condition a guard of the swap
+ccdfd3ee doc: list the corrected hooks a swap passes over
+01ab0be4 topic: keep a hook with a condition a guard of the swap
+938f5178 chore: unlock design round, deprecate its locked design
+fe1789a2 fix: swap a call in past the hooks it cannot change
+53608755 test: ask a swap past the hooks it cannot change
+bb251725 doc: list the source of the hooks a swap passes over
+268a35c6 chore: lock doc changelist 202612221221-f6tc
+34b0a358 doc: say which hooks a swap passes over
+e169d7ec doc: list the hooks a swap passes over
+7ba15c15 topic: tell a hook the swap cannot change from a guard
+3e6ef8eb Merge remote-tracking branch 'origin/dev' into work/homma-left-of-o
+36773352 chore: close design round 202612221146-ewv2
+3ca9326c chore: lock src changelist 202612221146-ewv2
+318d152c test: record the engine's and the client's suites
+00447892 test: hold the keys, the limit and the signal of a first command
+18e00f39 fix: refuse a key no header can hold and repeat none of it
+b6d1d523 chore: lock doc changelist 202612221146-ewv2
+c26d672b doc: say what is no key of the first command
+db3370d2 doc: list the corrected design of a first command
+5b151171 topic: say what is no key and when a line is cut
+79da1c02 chore: unlock design round, deprecate its locked design
+5384121d test: record the suites of the crates touched
+cd1c231d feat: add the program that asks the API on a key of its own
+438d6387 refactor: keep the wire tests' stub with the other fixtures
+d966bec9 feat: ask a first command before the pass's own
+0cac5c70 test: ask a first command before the pass's own
+a92bde65 feat: name a first command of the pass in its table
+e7a12b34 doc: list the source of a first command of the pass
+3cd6804b chore: lock doc changelist 202612221146-ewv2
+d342862a doc: design a first command of the pass and the one homma ships
+f2b3c678 doc: list the design of a first command of the pass
+d317ed39 topic: put a command with a key of its own before the run
+cf81ad9b test: hold what a seat reads and a start writes over several classes
+70d35cf9 chore: close design round 202612221116-r3xn
+4aed1418 chore: lock src changelist 202612221116-r3xn
+78fa57e7 test: record the engine suite
+b6f87730 test: judge the lines of an agent file beside a seat's offer
+5b58cbf0 docs: say which session's modes the audience mutation fails
+53938d5b test: hold which agent files a start writes and their lines
+c6b80100 doc: list the test of the agent files a start writes
+e08d54e6 chore: lock doc changelist 202612221116-r3xn
+2ed8ac3f doc: hold the lines of the agent files a start writes
+2b30d5e0 doc: list the change to what a start's agent files are held to
+bdea566c topic: say what of an agent file no test of a start holds

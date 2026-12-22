@@ -5,7 +5,8 @@
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
-use super::wire_stub::{read_request, respond};
+use homma_fixture::wire::{read_request, respond};
+
 use super::{Forge, ForgeError, ForgejoClient, GitHubClient};
 
 const FILE: &str = "eng-v1.2.3-x86_64-test";

@@ -8,8 +8,9 @@
 use std::io::Write;
 use std::net::TcpListener;
 
+use homma_fixture::wire::{read_request, respond};
+
 use super::*;
-use crate::forge::wire_stub::{read_request, respond};
 use crate::forge::{Forge, StatusState};
 
 /// A stub of the one GitHub behaviour that matters here: a renamed repo
@@ -303,7 +304,7 @@ fn the_stub_reads_a_large_body_before_it_answers() {
 /// answers the next request sent on it.
 #[test]
 fn every_stub_says_its_connection_ends_or_answers_the_next_request_on_it() {
-    use crate::forge::wire_stub::connection_ends_or_is_answered;
+    use homma_fixture::wire::connection_ends_or_is_answered;
     connection_ends_or_is_answered(&renamed_private_repo(1));
     connection_ends_or_is_answered(&recording_server().0);
     connection_ends_or_is_answered(&status_by_path(&[("/x", 200, "{}")], 1));

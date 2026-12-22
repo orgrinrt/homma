@@ -2,7 +2,7 @@
 // Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
-//! The one reader every stub forge in the wire tests reads a request with.
+//! The one reader every stub server in a wire test reads a request with.
 //!
 //! A stub answers after the whole request is off the socket, body included,
 //! whether or not it looks at the body. A socket closed with a body still
@@ -17,20 +17,20 @@ use std::net::TcpStream;
 
 /// A request as it came off the socket: the request line and headers as sent,
 /// and exactly the body `Content-Length` announced.
-pub(crate) struct Request {
+pub struct Request {
     head: String,
     body: Vec<u8>,
 }
 
 impl Request {
     /// The request line, without its line ending.
-    pub(crate) fn line(&self) -> &str {
+    pub fn line(&self) -> &str {
         self.head.lines().next().unwrap_or("")
     }
 
     /// Whether a header of this name was sent, whatever case either side
     /// spells it in.
-    pub(crate) fn carries(&self, header: &str) -> bool {
+    pub fn carries(&self, header: &str) -> bool {
         let wanted = format!("{}:", header.to_ascii_lowercase());
         self.head
             .lines()
@@ -39,13 +39,13 @@ impl Request {
     }
 
     /// The body, as many bytes as the request announced.
-    pub(crate) fn body(&self) -> &[u8] {
+    pub fn body(&self) -> &[u8] {
         &self.body
     }
 
     /// The whole request as text, head and body, which is what a stub that
     /// records a request keeps.
-    pub(crate) fn text(&self) -> String {
+    pub fn text(&self) -> String {
         format!("{}{}", self.head, String::from_utf8_lossy(&self.body))
     }
 }
@@ -53,7 +53,7 @@ impl Request {
 /// Read one request off the socket: the head up to the blank line, then the
 /// `Content-Length` bytes after it, which a request without the header has
 /// none of.
-pub(crate) fn read_request(sock: &TcpStream) -> Request {
+pub fn read_request(sock: &TcpStream) -> Request {
     let mut reader = BufReader::new(sock.try_clone().unwrap());
     let mut head = String::new();
     let mut length = 0usize;
@@ -87,7 +87,7 @@ pub(crate) fn read_request(sock: &TcpStream) -> Request {
 /// one that does so on a connection about to be dropped gets a reset in place
 /// of an answer where the drop comes after its write. Every stub answers
 /// through this, so a new one cannot leave the header out.
-pub(crate) fn respond(sock: &mut TcpStream, status: &str, headers: &[&str], body: &str) {
+pub fn respond(sock: &mut TcpStream, status: &str, headers: &[&str], body: &str) {
     use std::io::Write;
     let mut text = format!("HTTP/1.1 {status}\r\n");
     for header in headers {
@@ -120,7 +120,7 @@ fn read_answer(sock: &TcpStream) -> Option<String> {
 ///
 /// # Panics
 /// Where the stub does neither.
-pub(crate) fn connection_ends_or_is_answered(url: &str) {
+pub fn connection_ends_or_is_answered(url: &str) {
     use std::io::Write;
     let mut sock = TcpStream::connect(url.trim_start_matches("http://")).unwrap();
     let ask = b"GET /x HTTP/1.1\r\nHost: stub\r\n\r\n";

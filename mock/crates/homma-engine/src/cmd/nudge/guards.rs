@@ -24,6 +24,12 @@ const HOST_TIMEOUT: Duration = Duration::from_secs(600);
 /// The one hook type the verb can run as the host does.
 const COMMAND: &str = "command";
 
+/// The hook type that calls a tool of a server the host is joined to, asked what its `input` writes.
+const SERVER_TOOL: &str = "mcp_tool";
+
+/// The marks of a command hook the host starts and does not wait for.
+const BACKGROUND: [&str; 2] = ["async", "asyncRewake"];
+
 /// The managed policy's file and its drop-in directory, in the platform's system directory.
 const MANAGED_FILE: &str = "managed-settings.json";
 const MANAGED_DROP_INS: &str = "managed-settings.d";
@@ -134,8 +140,10 @@ struct Hook {
     timeout: Duration,
 }
 
-/// The command hooks on `event` whose matcher takes `tool`, each command once,
-/// or why not every guard can be seen.
+/// The command hooks on `event` whose matcher takes `tool` and whose answer the
+/// host waits for, each command once, or why not every guard can be seen. A
+/// server's tool asked the same for both calls, on no condition, is no guard of the swap: the host
+/// has asked it for the marker call.
 fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, String> {
     let mut found: Vec<Hook> = Vec::new();
     for file in settings.every_file()? {
@@ -175,11 +183,23 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
                 .flatten()
             {
                 let kind = hook.get("type").and_then(|t| t.as_str()).unwrap_or("");
+                // the host may not have asked one with a condition, which it reads against the marker call
+                if kind == SERVER_TOOL
+                    && hook.get("if").is_none()
+                    && hook.get("input").is_none_or(asks_the_same)
+                {
+                    continue;
+                }
                 if kind != COMMAND {
                     return Err(format!(
                         "a `{kind}` hook on `{event}` in `{}` is not one homma can run",
                         file.display()
                     ));
+                }
+                let marked =
+                    |m: &&str| hook.get(*m).and_then(serde_json::Value::as_bool) == Some(true);
+                if BACKGROUND.iter().any(marked) {
+                    continue;
                 }
                 let command = hook.get("command").and_then(|c| c.as_str()).unwrap_or("");
                 // the nudge wrapper is the hook running this, and a command written twice runs once
@@ -201,6 +221,21 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
         }
     }
     Ok(found)
+}
+
+/// Whether a server's tool is asked the same by `input` whatever the call is:
+/// a table in no string of which, at any depth, the host puts a part of the
+/// call for a `${`.
+fn asks_the_same(input: &serde_json::Value) -> bool {
+    fn fixed(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::String(s) => !s.contains("${"),
+            serde_json::Value::Array(a) => a.iter().all(fixed),
+            serde_json::Value::Object(o) => o.values().all(fixed),
+            _ => true,
+        }
+    }
+    input.is_object() && fixed(input)
 }
 
 /// Whether the host's `matcher` takes `tool`, by the host's table: empty or `*`

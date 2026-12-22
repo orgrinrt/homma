@@ -1846,6 +1846,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "homma-oneshot"
+version = "0.0.0"
+dependencies = [
+ "homma-api",
+ "homma-core",
+ "homma-fixture",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
 name = "homma-org"
 version = "0.0.0"
 dependencies = [

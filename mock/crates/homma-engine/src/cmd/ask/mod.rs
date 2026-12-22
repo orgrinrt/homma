@@ -339,11 +339,8 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
         Ok(c) => c,
         Err(why) => return refuse(format!("no place for the cache: {why}")),
     };
-    let model = call::Command::from(&settings);
-    let asker = Asker {
-        command: &settings.command,
-        model:   &settings.model,
-    };
+    let model = call::Asked::from(&settings);
+    let asker = Asker::from(&settings);
     match answer(&model, asker, &cache, &question, &output) {
         Ok(asked) => {
             for n in &asked.notes {

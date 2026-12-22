@@ -108,6 +108,9 @@ the current milestone began and reports on the range since, and `CORE_MILESTONE.
 whole of that.
 `homma-fixture` is what the tests of every crate take to stage the world outside the code
 under test, a script to run and a test run alone in a child; nothing ships with it.
+`homma-oneshot` asks a model's API one question on a key of its own, as a program the
+summarising pass runs before its own command where `[summary]` names it; no other crate
+holds that key.
 
 ## The rule corpus
 
@@ -1154,6 +1157,25 @@ error is a failed call, and its reason is the first line of what it said, at mos
 starting `- `, since taken as a summary it would put nothing in the output's
 place; its reason says which.
 
+A workspace may put another command before that run, named by `first` under
+`[summary]` and unset by default: one that asks the model's API on a key of its
+own. It is asked with `--model` set to `first_model`, or to `model` where that is
+unset, so one that takes full model ids is named together with `first_model`,
+and `--system-prompt-file`, the content on stdin and the answer read from
+the same JSON result by the same checks. Its exit status tells three answers
+apart, and no text is matched. `0` with a result is the answer. `69`, a service
+not available, says it cannot serve, and so does a command that does not start:
+the call goes to `command`, one line on stderr says so with the first line of
+what it said, and the rest of the run asks `command` alone. Any other end is a
+failed call as a failed run of `command` is, and `command` is not asked: it is
+there for a first command that cannot serve, and a fault it hid would never be
+seen. homma hands it its own environment and reads no key there, so the manifest
+that names it says which program can read a key set there. `homma-oneshot`
+is such a command, a program of this repository built from its source, which no
+release builds. The variable it finds its key in, `HOMMA_ONESHOT_KEY`, is taken
+off the run of `command` by its name, so that run does not ask on a key that is
+spent.
+
 The call runs the way the engine runs every child it may have to end: in a
 process group of its own, fed on one thread and read on one thread per pipe, so
 neither side waits on the other; given its limit to exit and then a second for its
@@ -1341,13 +1363,13 @@ root's own: git is asked for it with `GIT_DIR` and `GIT_WORK_TREE` removed, so a
 ask run from a hook that exports them keeps its cache where it always does. A partial is a
 question-neutral summary of one chunk, in `partials/<key>`, keyed by the chunk's
 digest, the rules' version, the command that answers (`command` under
-`[summary]`) and the model. Its lines cite `line <n>` counted from
+`[summary]`) and the model, and `first` with its model where one is set. Its lines cite `line <n>` counted from
 the chunk's first line, and when it is used, every `line <n>`, `line <a>-<b>`,
 `lines <n>` and `lines <a>-<b>`, each a whole word, in the place a line of it
 begins with (after its `- ` and before the first `: `) is moved by the chunk's
 place in the output, so the same chunk elsewhere cites where it now is and the
 words of what a line says are left alone. An answer, in `answers/<key>`, is
-keyed by the question, the rules' version, the command, the model and each chunk's digest
+keyed by the question, the rules' version, the same names of what answers and each chunk's digest
 and first line in order, so an output whose chunks sit on other lines is
 answered again, and it is printed again with no call while every one of those
 is unchanged. A cache file that
@@ -5494,7 +5516,10 @@ A matcher is read by the host's table: empty, `*` or absent takes every tool;
 one of only letters, digits, `_`, `-`, spaces, `,` and `|` is a name or a list
 of names split on `|` or `,`, each trimmed, taking only a tool of one of those
 names; any other is a regular expression taking a tool whose name it matches
-anywhere. The nudge wrapper is left out, since the verb is that hook, and a
+anywhere. The nudge wrapper is left out, since the verb is that hook, and so is
+a hook marked `async` or `asyncRewake`: the host starts it and waits for no
+answer of it, so it is no guard and decides nothing of either call, and it sees
+the marker call alone. A
 command written more than once, in one file or in several, runs once. A hook
 with an `if` runs as though its condition held, which can only refuse more. The
 guards run at once, each through the engine's one way of running a child it may
@@ -5511,8 +5536,18 @@ it does on the host. The other nudge rows meet the swapped call as they meet any
 call, in the same run, so another row's stop stops it and keeps it for its own
 answer.
 
-Where the verb cannot see or run every such guard, it swaps nothing: a hook of
-any type but `command`, a hook whose output rewrites the input itself, a
+A hook of the type `mcp_tool` calls a tool of a server the host is joined to and
+the verb is not. It is asked what its `input` writes, in whose strings the host
+puts a part of the call for each `${`, and nothing else of the call. One that
+carries no `if` and whose `input` holds no `${` in any string is asked the same
+for the marker call as for the call swapped in, and the host has asked it, so
+its answer stands for both and it is passed over. One that carries an `if` is
+not: the host reads the condition against the marker call and may not have asked
+it. The verb does not see what a hook passed over answered, so a new input it
+gave the marker call may be lost to the call swapped in.
+
+Where the verb cannot see or run every such guard, it swaps nothing: any other
+hook of a type that is not `command`, a hook whose output rewrites the input itself, a
 settings file or managed drop-in that is there and does not read, a matcher on
 the expression path that does not compile, or a plugin turned on in any of
 those files, the managed policy's among them, whose hooks it cannot list. The

@@ -6,19 +6,23 @@
 //! outside that directory, named by `--system-prompt-file`, so it is not in the command's arguments.
 //! Its answer is read from its JSON result. homma reads no credential: the command finds its own in
 //! the environment it inherits. The run is the engine's bounded run of a child.
+//!
+//! [`Asked`] is what a caller builds: the command, behind the one `[summary] first` names where it
+//! names one.
 
+use std::cell::Cell;
 use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use homma_api::SummaryConfig;
+use homma_api::{ONESHOT_KEY_VAR, SUMMARY_LIMIT, SummaryConfig};
 use serde::Deserialize;
 
 use super::OneShot;
 use crate::cmd::util::bounded;
 
-/// How long one call may run.
-pub const LIMIT: Duration = Duration::from_secs(300);
+/// The exit status of a first command that cannot serve: a service that is not available.
+const CANNOT_SERVE: i32 = 69;
 
 /// How many characters of a failed call's words its reason keeps.
 pub const REASON: usize = 200;
@@ -36,7 +40,7 @@ impl From<&SummaryConfig> for Command {
         Self {
             program: s.command.clone(),
             model:   s.model.clone(),
-            limit:   LIMIT,
+            limit:   SUMMARY_LIMIT,
         }
     }
 }
@@ -78,48 +82,166 @@ struct Answer {
 
 impl OneShot for Command {
     fn ask(&self, system: &str, content: &str) -> Result<String, String> {
-        // Two directories: the run's own stays empty, and the prompt's file sits in the other.
-        let dir = tempfile::tempdir().map_err(|e| format!("no empty directory to run in: {e}"))?;
-        let held =
-            tempfile::tempdir().map_err(|e| format!("no place for the system prompt: {e}"))?;
-        let prompt = held.path().join("system-prompt");
-        std::fs::write(&prompt, system)
-            .map_err(|e| format!("the system prompt could not be written: {e}"))?;
-        let child = bounded::spawn(
-            std::process::Command::new(&self.program)
-                .args(self.args(&prompt))
-                .current_dir(dir.path())
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped()),
+        // A key the first command found spent is no other program's to spend.
+        let mut command = std::process::Command::new(&self.program);
+        command.env_remove(ONESHOT_KEY_VAR);
+        run(
+            command,
+            |prompt| self.args(prompt),
+            system,
+            content,
+            self.limit,
         )
-        .map_err(|e| format!("`{}` did not start: {e}", self.program))?;
-        let ran = bounded::run(child, content, self.limit)
-            .map_err(|s| format!("the call: {}", s.reason(self.limit)))?;
-        let (stdout, stderr) = ran.text();
-        let status = ran.status.success();
-        let answer: Option<Answer> = stdout
-            .lines()
-            .rev()
-            .find_map(|l| serde_json::from_str(l.trim()).ok());
-        match answer {
-            Some(Answer {
-                is_error: false,
-                result: Some(r),
-            }) if status => Ok(r),
-            Some(Answer {
-                result: Some(r),
-                ..
-            }) => Err(first_line(&r)),
-            _ if !status => {
-                Err(first_line(if stderr.trim().is_empty() {
-                    &stdout
-                } else {
-                    &stderr
-                }))
-            },
-            _ => Err("the command printed no JSON result".to_string()),
+        .map_err(End::into_reason)
+    }
+}
+
+/// The command asked before [`Command`], and the model it is asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct First {
+    program: String,
+    model:   String,
+    limit:   Duration,
+}
+
+impl First {
+    fn args(&self, system: &Path) -> Vec<String> {
+        vec![
+            "--model".to_string(),
+            self.model.clone(),
+            "--system-prompt-file".to_string(),
+            system.display().to_string(),
+        ]
+    }
+
+    fn ask(&self, system: &str, content: &str) -> Result<String, End> {
+        run(
+            std::process::Command::new(&self.program),
+            |prompt| self.args(prompt),
+            system,
+            content,
+            self.limit,
+        )
+    }
+}
+
+/// What makes the pass's calls: [`Command`], and before it the command `[summary] first` names,
+/// until that one says it cannot serve.
+#[derive(Debug)]
+pub struct Asked {
+    first:   Option<First>,
+    command: Command,
+    /// Set once the first command could not serve, so it is asked, and that is said, once a run.
+    passed:  Cell<bool>,
+}
+
+impl From<&SummaryConfig> for Asked {
+    fn from(s: &SummaryConfig) -> Self {
+        Self {
+            first:   s.asked_first().map(|(program, model)| {
+                First {
+                    program: program.to_string(),
+                    model:   model.to_string(),
+                    limit:   SUMMARY_LIMIT,
+                }
+            }),
+            command: Command::from(s),
+            passed:  Cell::new(false),
         }
+    }
+}
+
+impl OneShot for Asked {
+    fn ask(&self, system: &str, content: &str) -> Result<String, String> {
+        if let Some(first) = self.first.as_ref().filter(|_| !self.passed.get()) {
+            match first.ask(system, content) {
+                Err(End::CannotServe(why)) => {
+                    self.passed.set(true);
+                    eprintln!(
+                        "summary: `{}` cannot serve, so `{}` is asked: {why}",
+                        first.program, self.command.program
+                    );
+                },
+                ended => return ended.map_err(End::into_reason),
+            }
+        }
+        self.command.ask(system, content)
+    }
+}
+
+#[cfg(test)]
+#[path = "call_tests.rs"]
+mod tests;
+
+/// Why a run gave no answer, in a line.
+enum End {
+    /// It did not start, or ended with [`CANNOT_SERVE`].
+    CannotServe(String),
+    /// Any other end.
+    Failed(String),
+}
+
+impl End {
+    fn into_reason(self) -> String {
+        match self {
+            Self::CannotServe(why) | Self::Failed(why) => why,
+        }
+    }
+}
+
+/// One run of `command` with the arguments `args` gives for the system prompt's file: its answer,
+/// or how it ended without one.
+fn run(
+    mut command: std::process::Command,
+    args: impl FnOnce(&Path) -> Vec<String>,
+    system: &str,
+    content: &str,
+    limit: Duration,
+) -> Result<String, End> {
+    let failed = |what: &str, e: std::io::Error| End::Failed(format!("{what}: {e}"));
+    // Two directories: the run's own stays empty, and the prompt's file sits in the other.
+    let dir = tempfile::tempdir().map_err(|e| failed("no empty directory to run in", e))?;
+    let held = tempfile::tempdir().map_err(|e| failed("no place for the system prompt", e))?;
+    let prompt = held.path().join("system-prompt");
+    std::fs::write(&prompt, system)
+        .map_err(|e| failed("the system prompt could not be written", e))?;
+    let program = command.get_program().to_string_lossy().into_owned();
+    let child = bounded::spawn(
+        command
+            .args(args(&prompt))
+            .current_dir(dir.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped()),
+    )
+    .map_err(|e| End::CannotServe(format!("`{program}` did not start: {e}")))?;
+    let ran = bounded::run(child, content, limit)
+        .map_err(|s| End::Failed(format!("the call: {}", s.reason(limit))))?;
+    let (stdout, stderr) = ran.text();
+    let said = || first_line(if stderr.trim().is_empty() { &stdout } else { &stderr });
+    if ran.status.code() == Some(CANNOT_SERVE) {
+        return Err(End::CannotServe(said()));
+    }
+    let status = ran.status.success();
+    let answer: Option<Answer> = stdout
+        .lines()
+        .rev()
+        .find_map(|l| serde_json::from_str(l.trim()).ok());
+    match answer {
+        Some(Answer {
+            is_error: false,
+            result: Some(r),
+        }) if status => Ok(r),
+        Some(Answer {
+            result: Some(r),
+            ..
+        }) => Err(End::Failed(first_line(&r))),
+        _ if !status => Err(End::Failed(said())),
+        _ => {
+            Err(End::Failed(
+                "the command printed no JSON result".to_string(),
+            ))
+        },
     }
 }
 

@@ -7,6 +7,7 @@
 
 use std::time::{Duration, Instant};
 
+use super::replay::{ASKED_MARKED, card};
 use super::*;
 use crate::cmd::util::bounded::GRACE;
 
@@ -179,4 +180,120 @@ fn a_guard_runs_in_the_calls_cwd_with_the_project_as_its_project_dir() {
             .unwrap()
             .starts_with(&format!("{}\n", real(ws.root()))),
     );
+}
+
+/// What a marker card gets where the card it answers was stopped and the settings hold `hooks` on
+/// the tool: the card swapped in, or the refusal.
+fn marked_card_past(hooks: &[Value]) -> Result<Value, String> {
+    let ws = Ws::new(ASKED_MARKED);
+    ws.guards(json!([{"matcher": "AskUserQuestion", "hooks": hooks}]));
+    denied(&ws.ask(0, "AskUserQuestion", card("which of the three?")));
+    let out = ws.ask(1, "AskUserQuestion", card(": asked-before not asked yet"));
+    let specific = &out.as_ref().unwrap()["hookSpecificOutput"];
+    if specific["permissionDecision"] == "deny" {
+        return Err(denied(&out));
+    }
+    Ok(swapped(&out))
+}
+
+/// A hook that calls a tool of a server with `input`, or with none written.
+fn server_tool(input: Option<Value>) -> Value {
+    let mut hook = json!({"type": "mcp_tool", "server": "tasks", "tool": "pause"});
+    if let Some(input) = input {
+        hook["input"] = input;
+    }
+    hook
+}
+
+// Mutation: every hook that is no command read as one the verb cannot run refuses the card.
+#[test]
+fn a_card_is_swapped_in_past_a_server_tool_asked_with_nothing_of_the_call() {
+    let fixed = json!({"id": "task_1", "enabled": false, "cost": "$5 {or so}", "days": [1, "two"]});
+    for input in [Some(fixed), Some(json!({})), None] {
+        assert_eq!(
+            marked_card_past(&[server_tool(input.clone())]),
+            Ok(card("which of the three?")),
+            "{input:?}"
+        );
+    }
+}
+
+// Mutation: a server's tool passed over whatever it is asked lets the card past a guard that judged
+// the marker; one whose strings are read at the top alone does so for the list and the table, and
+// one whose condition is not read does so where the host never asked it.
+#[test]
+fn a_server_tool_asked_with_a_part_of_the_call_or_with_what_does_not_read_keeps_the_swap() {
+    for input in [
+        json!({"text": "${tool_input.questions}"}),
+        json!({"text": "of ${session_id}"}),
+        json!({"texts": ["a", "${tool_input}"]}),
+        json!({"in": {"deep": [{"er": "x${tool_input}"}]}}),
+        json!("a text"),
+        json!(["a", "list"]),
+        json!(null),
+    ] {
+        let refused = marked_card_past(&[server_tool(Some(input.clone()))]);
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("`mcp_tool`")),
+            "{input}: {refused:?}"
+        );
+    }
+    // one with a condition is asked only where the host reads the condition to hold of the marker
+    for when in [json!("AskUserQuestion"), json!("Bash(git push *)"), json!(""), json!(null)] {
+        let mut hook = server_tool(Some(json!({"id": "task_1"})));
+        hook["if"] = when.clone();
+        let refused = marked_card_past(&[hook]);
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("`mcp_tool`")),
+            "{when}: {refused:?}"
+        );
+    }
+    // a hook of another type is handed the call, whatever it writes, and a mark that only a command
+    // takes makes neither it nor a server's tool one the host does not wait for
+    for hook in [
+        json!({"type": "http", "input": {}}),
+        json!({"type": "prompt", "input": {}}),
+        json!({"type": "agent", "input": {}}),
+        json!({"type": "http", "async": true}),
+        json!({"type": "mcp_tool", "input": {"text": "${tool_input}"}, "async": true}),
+    ] {
+        let refused = marked_card_past(&[hook.clone()]);
+        assert!(refused.is_err(), "{hook}: {refused:?}");
+    }
+}
+
+// Mutation: a hook the host does not wait for run as a guard writes its file and refuses the card.
+#[test]
+fn a_hook_the_host_does_not_wait_for_is_not_run_and_refuses_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let ran = dir.path().join("ran");
+    let hook = |marks: &[(&str, bool)]| {
+        let command = format!("cat > /dev/null; echo ran > '{}'; exit 2", ran.display());
+        let mut hook = json!({"type": "command", "command": command});
+        for (mark, on) in marks {
+            hook[*mark] = json!(on);
+        }
+        hook
+    };
+    for mark in ["async", "asyncRewake"] {
+        let got = marked_card_past(&[hook(&[(mark, true)])]);
+        assert_eq!(got, Ok(card("which of the three?")), "{mark}");
+        assert!(!ran.exists(), "{mark}: it was run");
+    }
+    // the control: the same hook the host waits for, unmarked and marked as waited for
+    for marks in [&[][..], &[("async", false), ("asyncRewake", false)]] {
+        let got = marked_card_past(&[hook(marks)]);
+        assert!(got.is_err() && ran.exists(), "{marks:?}: {got:?}");
+        std::fs::remove_file(&ran).unwrap();
+    }
+    // one command written both ways is waited for in the one, whichever is written first
+    for pair in [[true, false], [false, true]] {
+        let got = marked_card_past(&pair.map(|on| hook(&[("async", on)])));
+        assert!(got.is_err() && ran.exists(), "{pair:?}: {got:?}");
+        std::fs::remove_file(&ran).unwrap();
+    }
 }
