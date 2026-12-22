@@ -12,7 +12,7 @@ use crate::cli::values::{FilePath, Lines};
 
 flag! {
     /// As text, or as JSON serialised from the same lines and nothing else.
-    pub Format: Value<Lines> = "format", "How the lines are printed"
+    pub Format: Value<Lines> = "format", "How the lines are printed, `text` or `json`"
 }
 
 flag! {

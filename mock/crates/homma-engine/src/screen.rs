@@ -6,6 +6,7 @@
 //! What the reader stops with, as it is printed: the usage screen, with the workspace's tools under
 //! the root's, and the refusal line.
 
+use std::io::IsTerminal;
 use std::path::Path;
 
 use anyhow::{Result, bail};
@@ -13,17 +14,25 @@ use kolli::{Help, Outcome as Read, Refusal, Stop, Terminal, Usage, Width};
 
 use crate::cmd::{Engine, Globals, Outcome, manifest_path, tools};
 
-/// How wide a screen is laid out where there is no terminal: the widest the layout takes, so nothing on
-/// it is cut.
-const WHOLE: u16 = u16::MAX;
+/// How wide a screen that goes to `to` is laid out: what `COLUMNS` says where `to` is a terminal, and
+/// elsewhere the widest the layout takes, so nothing on it is cut.
+fn width(to: &impl IsTerminal) -> Width {
+    let whole = Width::new(u16::MAX);
+    if to.is_terminal() { Terminal::detect().width_or(whole) } else { whole }
+}
 
-/// The usage screen `help` asks for. The root's ends with the `Tools:` section of the workspace
+/// The usage screen `help` asks for, as it goes to `to`. The root's ends with the `Tools:` section of the
+/// workspace
 /// `config` or `dir` names.
-pub fn usage(help: &Help, config: Option<&Path>, dir: Option<&Path>) -> String {
-    let width = Terminal::detect().width_or(Width::new(WHOLE));
+pub fn usage(
+    help: &Help,
+    config: Option<&Path>,
+    dir: Option<&Path>,
+    to: &impl IsTerminal,
+) -> String {
     let mut text = String::new();
     // A string takes every write.
-    let _ = kolli::render(&Usage::new(help), width, &mut text);
+    let _ = kolli::render(&Usage::new(help), width(to), &mut text);
     if !text.ends_with('\n') {
         text.push('\n');
     }
@@ -57,7 +66,12 @@ pub fn bare(words: &[&str], globals: &Globals) -> Result<Outcome> {
     };
     eprint!(
         "{}",
-        usage(&help, globals.config.as_deref(), globals.dir.as_deref())
+        usage(
+            &help,
+            globals.config.as_deref(),
+            globals.dir.as_deref(),
+            &std::io::stderr()
+        )
     );
     Ok(Outcome::Exit(2))
 }

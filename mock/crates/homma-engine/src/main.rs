@@ -66,7 +66,7 @@ fn main() -> ExitCode {
         // on the same manifest.
         Err(e) => {
             // A refusal of the line carries its whole line.
-            if e.is::<cmd::unfit::Unfit>() || e.is::<cmd::Alone>() {
+            if e.is::<cmd::unfit::Unfit>() || e.is::<cmd::Alone>() || e.is::<cmd::OneTooMany>() {
                 eprintln!("{e}");
             } else {
                 eprintln!("error: {e:#}");
@@ -83,7 +83,8 @@ fn run_line(line: &[&str]) -> anyhow::Result<cmd::Outcome> {
         Outcome::Ok(ran) => ran,
         Outcome::Err(Stop::Help(help)) => {
             let (config, dir) = cli::values::named();
-            let screen = screen::usage(&help, config.as_deref(), dir.as_deref());
+            let screen =
+                screen::usage(&help, config.as_deref(), dir.as_deref(), &std::io::stdout());
             // A reader that closed the pipe has what it wanted of a usage screen.
             let _ = std::io::stdout().write_all(screen.as_bytes());
             Ok(cmd::Outcome::Ok)

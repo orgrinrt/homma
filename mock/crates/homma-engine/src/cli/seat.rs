@@ -16,7 +16,10 @@ flag! {
     pub BindRole: Value<Text> = "role", "The role to bind, over the key and the variable"
 }
 
-flag! { pub Format: Value<Lines> = "format", "How it is printed: a line each, or one JSON array" }
+flag! {
+    pub Format: Value<Lines> = "format",
+    "How it is printed: `text`, a line each, or `json`, one array"
+}
 
 flag! {
     pub DeniedOnly: Switch = "denied",

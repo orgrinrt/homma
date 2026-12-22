@@ -178,6 +178,19 @@ impl fmt::Display for Alone {
 
 impl std::error::Error for Alone {}
 
+/// A word after a command `help` was asked for that holds no commands, in the line the reader says of a
+/// word it has no place for.
+#[derive(Debug)]
+pub struct OneTooMany(pub String);
+
+impl fmt::Display for OneTooMany {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "homma: `{}` is one word too many", self.0)
+    }
+}
+
+impl std::error::Error for OneTooMany {}
+
 /// Where the configuration is, from the two flags that can say so.
 ///
 /// `--config` names the file and wins. `--dir` names the directory it sits in,

@@ -18,7 +18,10 @@ use crate::cli::shared::{
 };
 use crate::cli::values::Lines;
 
-flag! { pub Format: Value<Lines> = "format", "How the rows are printed: as a table, or as JSON" }
+flag! {
+    pub Format: Value<Lines> = "format",
+    "How the rows are printed: `text`, a table, or `json`, a list of objects"
+}
 
 operand! { pub ToolName: One<Text> = "name", "the tool" }
 operand! { pub Words: Handed = "word", "its verb and the words it is given" }

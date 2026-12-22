@@ -13,7 +13,7 @@ use kolli::{Bound, Runs, set};
 use super::{given, os, owned, path, tools_root, value};
 use crate::cli::{self, Homma, LineFormat, OutputFormat};
 use crate::cmd::tools::{self, Asked};
-use crate::cmd::{Engine, Outcome, ask, config_path, load_config, org, summary, what};
+use crate::cmd::{Engine, OneTooMany, Outcome, ask, config_path, load_config, org, summary, what};
 
 impl Runs<cli::tools::Tools, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::tools::Tools, set![Homma]>) -> Result<Outcome> {
@@ -188,9 +188,16 @@ impl Runs<cli::summarise::Summarise, set![Homma]> for Engine {
 
 /// `homma help <words>`: the line `homma <words> --help`, with the manifest and the directory this
 /// line named put before it, read as `main` reads a line.
+///
+/// A word after a command that holds no commands is refused before that line is read: it would be the
+/// command's operand, and the `--help` after it a word of the tail some commands hand on, so the command
+/// would run.
 impl Runs<cli::help::Help, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::help::Help, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
+        if let Some(word) = cli::past_a_command(args.operand::<cli::help::Words, _>()) {
+            return Err(OneTooMany(word.to_string()).into());
+        }
         let named = |flag: &str, path: Option<&Path>| {
             path.map(|path| format!("--{flag}={}", path.display()))
         };

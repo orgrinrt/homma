@@ -270,7 +270,7 @@ fn a_closed_set_of_values_is_named_on_the_screen() {
         let text = nowhere(args).out;
         let row = text
             .lines()
-            .find(|l| l.contains(flag))
+            .find(|l| l.contains(flag) && !l.starts_with("usage: "))
             .unwrap_or_else(|| panic!("{args:?} has no {flag}: {text}"));
         for value in values {
             assert!(row.contains(value), "{args:?} names no `{value}`: {row}");

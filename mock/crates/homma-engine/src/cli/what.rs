@@ -19,7 +19,10 @@ flag! {
     pub Limit: Value<AtLeastOne> = "limit",
     "How many answers to give: five for words, twelve candidates for a brief"
 }
-flag! { pub OfKind: Values<Kind, REPEATED> = "kind", "Only things of this kind. Repeatable" }
+flag! {
+    pub OfKind: Values<Kind, REPEATED> = "kind",
+    "Only things of this kind: `tool`, `script`, `verb`, `mock`, `skill` or `rule`. Repeatable"
+}
 flag! {
     pub NoMock: Switch = "no-mock", "Leave out the mockspace commands, the one source that starts a process"
 }

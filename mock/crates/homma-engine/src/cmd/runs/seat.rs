@@ -14,6 +14,7 @@ use kolli::{Bound, Runs, set};
 use super::{given, handed, owned, path, value, word};
 use crate::cli::shared::ToolVerb;
 use crate::cli::{self, Homma, LineFormat};
+use crate::cmd::unfit::Unfit;
 use crate::cmd::{Engine, Globals, Outcome, config_path, load_config, org, seat, surface};
 
 impl Runs<cli::seat::Seat, set![Homma]> for Engine {
@@ -161,7 +162,11 @@ fn printed(
 impl Runs<cli::surface::Surface, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::surface::Surface, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
-        handed(&g, "surface", args.operand::<ToolVerb, _>())
+        let words: &[&str] = args.operand::<ToolVerb, _>();
+        if !words.is_empty() && value(args.flag::<cli::surface::Format, _>()).is_some() {
+            return Err(Unfit::HandedOn("--format").into());
+        }
+        handed(&g, "surface", words)
     }
 }
 

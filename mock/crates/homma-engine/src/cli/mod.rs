@@ -102,7 +102,7 @@ flag! {
 
 flag! {
     /// Human is the default; JSON emits one document per command to stdout for machine consumption.
-    pub Output: Value<Format> = "output", "Output format"
+    pub Output: Value<Format> = "output", "Output format, `human` or `json`"
 }
 
 flag! {
@@ -111,7 +111,7 @@ flag! {
     ///
     /// The `RUST_LOG` env var overrides this when set; use it for finer per-module filters
     /// (e.g. `RUST_LOG=homma=trace,gix=info`).
-    pub Verbose: Count = "verbose", 'v', "Verbosity"
+    pub Verbose: Count = "verbose", 'v', "Say more on standard error: `-v` info, `-vv` debug, `-vvv` trace"
 }
 
 flag! { alone pub Version: Switch = "version", 'V', "Print the version" }
@@ -201,6 +201,21 @@ homma!(
 /// The built-in commands, as the root declares them.
 pub fn commands() -> &'static List<Described> {
     <<Homma as Command>::Sub as CommandSet>::LIST
+}
+
+/// The first of `words` past the command they name, one word a command, where that command holds none.
+/// Nothing where the words end on a command or leave the built-in ones, as the words of a tool do.
+pub fn past_a_command<'a>(words: &[&'a str]) -> Option<&'a str> {
+    let mut within = commands();
+    let mut words = words.iter().copied();
+    while let Some(word) = words.next() {
+        let named = within.iter().find(|c| c.name == word)?;
+        if named.sub.iter().next().is_none() {
+            return words.next();
+        }
+        within = named.sub;
+    }
+    None
 }
 
 /// The built-in groups: the commands that hold commands, less `tools`, which hands no word on since

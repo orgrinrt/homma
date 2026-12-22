@@ -266,16 +266,24 @@ impl Runs<cli::answers::Take, set![cli::answers::Answers, Homma]> for Engine {
         let g = globals!(self, args);
         let documents = path(args.flag::<Documents, _>());
         let channel = text(args.flag::<Channel, _>());
-        let source = match (documents, channel) {
-            (Some(dir), None) => TakenFrom::Documents(dir),
-            (None, Some(name)) => {
+        let from = text(args.flag::<From, _>());
+        let source = match (documents, channel, from) {
+            (Some(dir), None, None) => TakenFrom::Documents(dir),
+            (None, Some(name), from) => {
                 TakenFrom::Channel {
                     name,
-                    from: text(args.flag::<From, _>()),
+                    from,
                 }
             },
-            (Some(_), Some(_)) => return Err(Unfit::Both("--documents", "--channel").into()),
-            (None, None) => {
+            (Some(_), Some(_), _) => return Err(Unfit::Both("--documents", "--channel").into()),
+            (Some(_), None, Some(_)) => {
+                return Err(Unfit::Without {
+                    given: "--from",
+                    needs: "--channel",
+                }
+                .into());
+            },
+            (None, None, _) => {
                 return Err(Unfit::Neither(vec!["--documents", "--channel"]).into());
             },
         };
