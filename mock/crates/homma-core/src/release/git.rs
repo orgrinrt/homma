@@ -75,8 +75,10 @@ use vars::local_vars;
 /// set, so a variable git handed a hook of another repository, or the index a
 /// commit is made from, never reaches it. This is homma's reader of git, and
 /// every git homma starts goes through it but the two reads of what a commit
-/// being made holds, which keep the variables. An exit other than zero is an
-/// `Ok` output whose `ok()` is false.
+/// being made holds, which keep the variables. A `log` is started with the
+/// person's `log.showSignature` off, since git writes its words on a signature
+/// ahead of the format its caller reads. An exit other than zero is an `Ok`
+/// output whose `ok()` is false.
 ///
 /// # Errors
 /// git could not be started, or could not list the variables it names as local
@@ -87,7 +89,11 @@ pub fn named(
     env: &[(&str, &str)],
     stdin: Option<&str>,
 ) -> Result<sh::Output, sh::Spawn> {
-    sh::run_clearing(cwd, "git", args, local_vars()?, env, stdin)
+    let mut args = args.to_vec();
+    if args.first() == Some(&"log") {
+        args.insert(1, "--no-show-signature");
+    }
+    sh::run_clearing(cwd, "git", &args, local_vars()?, env, stdin)
 }
 
 fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
@@ -188,7 +194,7 @@ pub fn subjects(cwd: &Path, from: &str, to: &str) -> Result<Vec<Subject>, GitErr
 /// yet, where the first release carries its whole history. `to` may be a
 /// range, which is how `subjects` reads `from..to`.
 pub fn subjects_to(cwd: &Path, to: &str) -> Result<Vec<Subject>, GitError> {
-    let out = trimmed(cwd, &["log", "--format=%h%x09%s", to])?;
+    let out = trimmed(cwd, &["log", "--format=%h%x09%s", to, "--"])?;
     Ok(out
         .lines()
         .filter(|l| !l.is_empty())

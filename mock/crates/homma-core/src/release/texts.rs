@@ -37,6 +37,7 @@ pub fn findings(
         "-z",
         "--format=%H%x00%P%x00%s%x00%B",
         &range,
+        "--",
     ])?;
     let fields: Vec<&str> = out.split('\0').collect();
     let mut found = Vec::new();
@@ -69,7 +70,7 @@ pub fn findings(
 /// tracked files are read with.
 fn holding_a_token_shape(root: &Path, range: &str) -> Result<BTreeSet<String>, GitError> {
     let grep = format!("--grep={SECRET_PATTERN}");
-    let out = git::trimmed(root, &["log", "-E", &grep, "--format=%H", range])?;
+    let out = git::trimmed(root, &["log", "-E", &grep, "--format=%H", range, "--"])?;
     Ok(out.lines().map(str::to_string).collect())
 }
 
