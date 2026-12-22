@@ -6,12 +6,10 @@
 //! A tool row is checked against the commands that run: a built-in and a verb of its group, a
 //! promoted tool and an unpromoted one run by `tools run`, and the refusal of each that names none.
 
-use clap::CommandFactory;
 use homma_org::seats::{Reach, ToolRow};
 
 use super::super::descriptor::{self, Entry};
 use super::{Tools, refusal};
-use crate::cli::Cli;
 
 /// A descriptor of the tool `name`, promoted or not, with the verbs `verbs`; one named like the tool
 /// is its default command.
@@ -50,7 +48,7 @@ fn row(reach: &str, verb: &[&str]) -> ToolRow {
 }
 
 fn why(reach: &str, verb: &[&str]) -> Option<String> {
-    refusal(&Cli::command(), &tools(), &row(reach, verb))
+    refusal(&tools(), &row(reach, verb))
 }
 
 #[test]
@@ -147,7 +145,6 @@ fn a_host_row_beginning_tools_run_is_refused_and_another_verb_of_that_group_is_n
 fn a_flipped_promotion_refuses_the_row_until_the_verb_takes_the_other_form() {
     let of = |promote: bool, verb: &[&str]| {
         refusal(
-            &Cli::command(),
             &Tools::of(vec![tool("flip", promote, &["go"])]),
             &row("workspace", verb),
         )

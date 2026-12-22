@@ -355,39 +355,20 @@ mod tests {
 
     #[test]
     fn the_poster_parses_back_as_a_waiting_post_on_the_manifest_it_was_handed() {
-        use clap::Parser;
-
-        use crate::cli::{Command, ReleaseOp};
         let manifest = Path::new("/somewhere/homma.toml");
         let args = poster_args(manifest, "notch", "abc123");
-        let argv: Vec<&str> = std::iter::once("homma")
-            .chain(args.iter().map(String::as_str))
-            .collect();
-        let cli = Cli::try_parse_from(argv).expect("the poster's argv is a homma invocation");
+        let line: Vec<&str> = args.iter().map(String::as_str).collect();
+        let seen = crate::cli::recording::ran(&line);
         assert_eq!(
-            cli.config.as_deref(),
+            seen.globals.config.as_deref(),
             Some(manifest),
             "the poster inherits the hook's cwd and nothing else, so the manifest has to travel"
         );
-        match cli.command {
-            Command::Release {
-                op:
-                    ReleaseOp::Gate {
-                        repo,
-                        post,
-                        wait,
-                        hook,
-                        sha,
-                        ..
-                    },
-            } => {
-                assert_eq!(repo.as_deref(), Some("notch"));
-                assert_eq!(post.as_deref(), Some("abc123"));
-                assert!(wait, "a poster waits for the forge");
-                assert!(!hook && sha.is_none());
-            },
-            other => panic!("not a gate: {other:?}"),
-        }
+        assert_eq!(seen.ran, "release gate");
+        assert_eq!(seen.one("repo"), Some("notch"));
+        assert_eq!(seen.one("post"), Some("abc123"));
+        assert!(seen.on("await"), "a poster waits for the forge");
+        assert!(!seen.on("hook") && !seen.on("sha"));
     }
 
     #[test]

@@ -29,6 +29,13 @@ pub const fn version_of(revision: Option<&'static str>) -> &'static str {
     }
 }
 
+#[cfg(test)]
+#[path = "cli/tests.rs"]
+mod line_tests;
+/// A handler that records what a line ran, for the tests that read one.
+#[cfg(test)]
+pub(crate) mod recording;
+
 /// `homma`: workspace management CLI for multi-repo Rust workspaces.
 #[derive(Debug, Parser)]
 #[command(name = "homma", version = VERSION, about, long_about = None)]

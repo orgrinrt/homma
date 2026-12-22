@@ -227,23 +227,13 @@ pub(crate) fn run(
 
 #[cfg(test)]
 mod tests {
-    use clap::Parser;
-
     use super::*;
-    use crate::cli::{Command, EstateOp, ReleaseOp, VersionsOp};
+    use crate::cli::recording::{Seen, ran};
 
-    fn op(args: &[&str]) -> ReleaseOp {
-        let mut argv = vec!["homma-engine", "release"];
-        argv.extend_from_slice(args);
-        match Cli::try_parse_from(argv)
-            .expect("these arguments should parse")
-            .command
-        {
-            Command::Release {
-                op,
-            } => op,
-            _ => panic!("a release command line parsed as something else"),
-        }
+    fn op(args: &[&str]) -> Seen {
+        let mut line = vec!["release"];
+        line.extend_from_slice(args);
+        ran(&line)
     }
 
     #[test]
@@ -263,79 +253,43 @@ mod tests {
 
     #[test]
     fn every_verb_of_the_python_parses_under_release() {
-        assert!(matches!(op(&["auth"]), ReleaseOp::Auth {
-            op:         None,
-            no_browser: false,
-        }));
-        assert!(matches!(op(&["auth", "status"]), ReleaseOp::Auth {
-            op: Some(AuthOp::Status),
-            ..
-        }));
-        assert!(matches!(
-            op(&["auth", "fix", "jsr", "--no-browser"]),
-            ReleaseOp::Auth {
-                op:         Some(AuthOp::Fix { .. }),
-                no_browser: true,
-            }
-        ));
-        for verb in [&["auth", "token", "crates-io"][..], &["auth", "npmrc"], &["auth", "env"]] {
-            assert!(
-                matches!(op(verb), ReleaseOp::Auth {
-                    op: Some(_),
-                    ..
-                }),
-                "{verb:?}"
-            );
+        let seen = op(&["auth"]);
+        assert_eq!(seen.ran, "release auth");
+        assert!(!seen.on("no-browser"));
+        assert_eq!(op(&["auth", "status"]).ran, "release auth status");
+        let seen = op(&["auth", "fix", "jsr", "--no-browser"]);
+        assert_eq!(seen.ran, "release auth fix");
+        assert!(seen.on("no-browser"));
+        for (verb, ran) in [
+            (&["auth", "token", "crates-io"][..], "release auth token"),
+            (&["auth", "npmrc"], "release auth npmrc"),
+            (&["auth", "env"], "release auth env"),
+        ] {
+            assert_eq!(op(verb).ran, ran, "{verb:?}");
         }
-        assert!(matches!(op(&["versions", "homma"]), ReleaseOp::Versions {
-            op: None,
-            repo: Some(_),
-            all: false,
-            ..
-        }));
-        assert!(matches!(op(&["versions", "--all"]), ReleaseOp::Versions {
-            all: true,
-            ..
-        }));
-        assert!(matches!(
-            op(&["versions", "plan", "homma"]),
-            ReleaseOp::Versions {
-                op: Some(VersionsOp::Plan { .. }),
-                ..
-            }
-        ));
-        assert!(matches!(
-            op(&["versions", "retag", "--apply"]),
-            ReleaseOp::Versions {
-                op: Some(VersionsOp::Retag {
-                    repo:  None,
-                    apply: true,
-                }),
-                ..
-            }
-        ));
-        assert!(matches!(
-            op(&["versions", "tag", "homma", "--manifest", "x/Cargo.toml"]),
-            ReleaseOp::Versions {
-                op: Some(VersionsOp::Tag { .. }),
-                manifest: Some(_),
-                ..
-            }
-        ));
-        assert!(matches!(op(&["estate"]), ReleaseOp::Estate {
-            op:   None,
-            json: None,
-        }));
-        assert!(matches!(op(&["estate", "jumps"]), ReleaseOp::Estate {
-            op: Some(EstateOp::Jumps),
-            ..
-        }));
-        assert!(matches!(
-            op(&["estate", "--json", "out.json"]),
-            ReleaseOp::Estate {
-                json: Some(_),
-                ..
-            }
-        ));
+        let seen = op(&["versions", "homma"]);
+        assert_eq!(seen.ran, "release versions");
+        assert_eq!(seen.one("repo"), Some("homma"));
+        assert!(!seen.on("all"));
+        assert!(op(&["versions", "--all"]).on("all"));
+        assert_eq!(
+            op(&["versions", "plan", "homma"]).ran,
+            "release versions plan"
+        );
+        let seen = op(&["versions", "retag", "--apply"]);
+        assert_eq!(seen.ran, "release versions retag");
+        assert_eq!(seen.one("repo"), None);
+        assert!(seen.on("apply"));
+        let seen = op(&["versions", "tag", "homma", "--manifest", "x/Cargo.toml"]);
+        assert_eq!(seen.ran, "release versions tag");
+        assert_eq!(seen.one("manifest"), Some("x/Cargo.toml"));
+        let seen = op(&["estate"]);
+        assert_eq!(seen.ran, "release estate");
+        assert_eq!(seen.one("json"), None);
+        assert_eq!(op(&["estate", "jumps"]).ran, "release estate jumps");
+        assert_eq!(
+            op(&["estate", "--json", "out.json"]).one("json"),
+            Some("out.json")
+        );
     }
 }

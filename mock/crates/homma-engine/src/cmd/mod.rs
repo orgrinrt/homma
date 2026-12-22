@@ -951,15 +951,12 @@ fn say_unread(cli: &Cli, cfg: &Config) {
 
 #[cfg(test)]
 mod config_path_tests {
-    use clap::Parser;
-
     use super::*;
+    use crate::cli::recording::ran;
 
-    /// Parse a `homma-engine` command line the way `main` does.
-    fn parsed(args: &[&str]) -> Cli {
-        let mut argv = vec!["homma-engine"];
-        argv.extend_from_slice(args);
-        Cli::try_parse_from(argv).expect("these arguments should parse")
+    /// What the root's flags of a line give, read the way `main` reads it.
+    fn parsed(args: &[&str]) -> Globals {
+        ran(args).globals
     }
 
     #[test]
@@ -967,32 +964,35 @@ mod config_path_tests {
         // The launcher passes it unconditionally, so an engine that rejects it
         // cannot be run through the launcher at all. That is how it was found:
         // `error: unexpected argument '--dir' found`, on every subcommand.
-        let cli = parsed(&["--dir", "/tmp/ws", "status"]);
-        assert_eq!(cli.dir.as_deref(), Some(std::path::Path::new("/tmp/ws")));
+        let globals = parsed(&["--dir", "/tmp/ws", "status"]);
+        assert_eq!(
+            globals.dir.as_deref(),
+            Some(std::path::Path::new("/tmp/ws"))
+        );
     }
 
     #[test]
     fn the_config_sits_in_the_directory_the_dir_flag_names() {
-        let cli = parsed(&["--dir", "/tmp/ws", "status"]);
+        let globals = parsed(&["--dir", "/tmp/ws", "status"]);
         assert_eq!(
-            config_path(&cli),
+            config_path(&globals),
             std::path::PathBuf::from("/tmp/ws/homma.toml")
         );
     }
 
     #[test]
     fn a_named_config_wins_over_the_directory() {
-        let cli = parsed(&["--dir", "/tmp/ws", "-c", "/elsewhere/other.toml", "status"]);
+        let globals = parsed(&["--dir", "/tmp/ws", "-c", "/elsewhere/other.toml", "status"]);
         assert_eq!(
-            config_path(&cli),
+            config_path(&globals),
             std::path::PathBuf::from("/elsewhere/other.toml")
         );
     }
 
     #[test]
     fn with_neither_flag_the_bare_name_resolves_against_the_current_directory() {
-        let cli = parsed(&["status"]);
-        let path = config_path(&cli);
+        let globals = parsed(&["status"]);
+        let path = config_path(&globals);
         assert_eq!(path, std::path::PathBuf::from("homma.toml"));
         assert!(
             path.is_relative(),
@@ -1006,9 +1006,9 @@ mod config_path_tests {
         // but not inherited would be rejected there. This is about parsing;
         // that the `org` body actually honours it is
         // `runs_from_anywhere.rs`, which runs the binary.
-        let cli = parsed(&["--dir", "/tmp/ws", "org", "list"]);
+        let globals = parsed(&["--dir", "/tmp/ws", "org", "list"]);
         assert_eq!(
-            config_path(&cli),
+            config_path(&globals),
             std::path::PathBuf::from("/tmp/ws/homma.toml")
         );
     }
@@ -1017,9 +1017,9 @@ mod config_path_tests {
     fn the_flag_is_taken_after_the_subcommand_too() {
         // Which is how a user types it, and how anything forwarding arguments
         // through a subcommand would end up ordering them.
-        let cli = parsed(&["status", "--dir", "/tmp/ws"]);
+        let globals = parsed(&["status", "--dir", "/tmp/ws"]);
         assert_eq!(
-            config_path(&cli),
+            config_path(&globals),
             std::path::PathBuf::from("/tmp/ws/homma.toml")
         );
     }

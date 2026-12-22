@@ -83,7 +83,7 @@ mod descriptor_tests;
 #[cfg(all(test, unix))]
 mod dispatch_tests;
 #[cfg(test)]
-mod groups_tests;
+mod root_tests;
 #[cfg(test)]
 mod suggest_tests;
 #[cfg(all(test, unix))]

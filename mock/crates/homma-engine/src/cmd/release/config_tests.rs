@@ -6,10 +6,8 @@
 //! Which clones a release verb can find: every clone of the workspace for a verb that acts on one
 //! repository, and only the scope for the sweep that names none.
 
-use clap::Parser;
-
 use super::*;
-use crate::cli::Command;
+use crate::cli::recording::ran;
 use crate::cmd::util::resolve_repo_from;
 
 /// Two clones under a workspace whose local file names only `inside`.
@@ -21,16 +19,13 @@ fn two_clones_and_a_scope_of_one() -> tempfile::TempDir {
 
 /// The config a release command line loads.
 fn config_of(dir: &Path, args: &[&str]) -> Config {
-    let mut argv = vec!["homma-engine", "--dir", dir.to_str().unwrap(), "release"];
-    argv.extend_from_slice(args);
-    let cli = Cli::try_parse_from(argv).expect("these arguments should parse");
-    let Command::Release {
-        op,
-    } = &cli.command
-    else {
-        panic!("a release command line parsed as something else");
-    };
-    config_for(&cli, op).unwrap()
+    let mut line = vec!["--dir", dir.to_str().unwrap(), "release"];
+    line.extend_from_slice(args);
+    let seen = ran(&line);
+    assert!(seen.ran.starts_with("release "), "{}", seen.ran);
+    // the run is the one verb whose repository decides its scope
+    let run = (seen.ran == "release run").then(|| seen.one("repo"));
+    config_for(&seen.globals, run).unwrap()
 }
 
 /// The repositories the config a release command line loads holds.
@@ -135,20 +130,15 @@ fn the_sweep_that_names_no_repository_stays_in_the_scope() {
 
 /// What a release command line asks to release, or why it refuses.
 fn aim_of(args: &[&str]) -> std::result::Result<Aim, String> {
-    let mut argv = vec!["homma-engine", "release"];
-    argv.extend_from_slice(args);
-    let cli = Cli::try_parse_from(argv).expect("these arguments should parse");
-    let Command::Release {
-        op: ReleaseOp::Run {
-            repo,
-            target,
-            ..
-        },
-    } = &cli.command
-    else {
-        panic!("a release run parsed as something else");
-    };
-    aimed(repo.as_deref(), target).map_err(|e| e.to_string())
+    let mut line = vec!["release"];
+    line.extend_from_slice(args);
+    let seen = ran(&line);
+    assert_eq!(seen.ran, "release run");
+    aimed(
+        seen.one("repo"),
+        &seen.target.expect("a run takes a target"),
+    )
+    .map_err(|e| e.to_string())
 }
 
 #[test]
