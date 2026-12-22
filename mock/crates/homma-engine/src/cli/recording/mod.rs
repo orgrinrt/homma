@@ -9,6 +9,7 @@
 use kolli::{Bound, Flag, Handler, Help, Maybe, Operand, Outcome, Runs, Stop, read as bind, set};
 
 use super::release::{TargetArgs, auth, estate, versions};
+#[cfg(feature = "search")]
 use super::search::{SearchArgs, search_args};
 use super::*;
 use crate::cmd::Globals;
@@ -25,6 +26,7 @@ pub struct Seen {
     /// What a release is aimed at, for the verbs that take it.
     pub target:  Option<TargetArgs>,
     /// What a search was asked, for `search`.
+    #[cfg(feature = "search")]
     pub search:  Option<SearchArgs>,
 }
 
@@ -188,6 +190,7 @@ macro_rules! records {
                     globals: above!(args),
                     held:    vec![$(held!(args, $kind $item)),*],
                     target:  None,
+                    #[cfg(feature = "search")]
                     search:  None,
                 }
             }
@@ -201,16 +204,17 @@ mod releases;
 impl Runs<Homma, set![]> for Recorder {
     fn run<'a>(&mut self, args: Bound<'a, Homma, set![]>) -> Seen {
         Seen {
-            ran:     "",
+            ran: "",
             globals: Globals::from_held(
                 args.flag::<Config, _>(),
                 args.flag::<Dir, _>(),
                 args.flag::<Output, _>(),
                 args.flag::<Verbose, _>(),
             ),
-            held:    vec![held!(args, switch Version), held!(args, handed ToolWords)],
-            target:  None,
-            search:  None,
+            held: vec![held!(args, switch Version), held!(args, handed ToolWords)],
+            target: None,
+            #[cfg(feature = "search")]
+            search: None,
         }
     }
 }

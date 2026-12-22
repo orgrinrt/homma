@@ -42,6 +42,7 @@ pub mod org;
 pub mod release;
 pub mod repo;
 pub mod rules;
+#[cfg(feature = "search")]
 pub mod search;
 pub mod seat;
 pub mod shared;

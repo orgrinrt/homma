@@ -23,6 +23,7 @@ macro_rules! aimed {
                         args.flag::<release::Level, _>(),
                         args.flag::<release::Version, _>(),
                     )),
+                    #[cfg(feature = "search")]
                     search:  None,
                 }
             }
@@ -53,6 +54,7 @@ macro_rules! auth_verb {
                         $(held!(args, word $item)),*
                     ],
                     target:  None,
+                    #[cfg(feature = "search")]
                     search:  None,
                 }
             }
@@ -79,6 +81,7 @@ macro_rules! versions_verb {
                         $(held!(args, $kind $item)),*
                     ],
                     target:  None,
+                    #[cfg(feature = "search")]
                     search:  None,
                 }
             }
