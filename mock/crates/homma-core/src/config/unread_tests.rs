@@ -83,6 +83,26 @@ fn the_words_name_the_entries_and_what_the_pin_asks() {
 }
 
 #[test]
+fn an_unread_entry_of_the_top_level_is_answered_with_where_a_person_s_settings_are_kept() {
+    // Mutation: the pin alone advised, which no engine answers for a setting of the launcher's.
+    for text in ["workspaces_root = \"/elsewhere\"\n", "[spawn]\ncontent_repo = \"x\"\n"] {
+        let said = Config::parse(&format!("{text}{BASE}"))
+            .unwrap()
+            .unread_note()
+            .expect("an unread entry is said");
+        for word in ["`homma config schema`", "`homma config path`"] {
+            assert!(said.contains(word), "{word}: {said}");
+        }
+    }
+    // An entry under `[agent]` is never a setting, so nothing is said of one.
+    let said = parsed("[[agent.later]]\na = 1\n")
+        .unwrap()
+        .unread_note()
+        .unwrap();
+    assert!(!said.contains("homma config"), "{said}");
+}
+
+#[test]
 fn only_an_entry_under_the_table_asked_for_refuses() {
     let top = parsed("[later]\nx = 1\n").unwrap();
     assert_eq!(top.unread_refusal("agent"), None);

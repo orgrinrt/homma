@@ -251,11 +251,13 @@ fn a_held_lock_refuses_the_run_after_its_wait_and_leaves_the_copy() {
         .expect_err("refused while another run holds it");
     assert!(format!("{err:#}").contains("s.jsonl.lock"), "{err:#}");
     assert_eq!(std::fs::read_to_string(d.join("s.jsonl")).unwrap(), first);
-    // Another session's lock is not this one's.
-    Kept::take(d, "t", Duration::from_millis(50)).expect("its own lock");
+    // Another session's lock is not this one's. The takes that must succeed wait as a run does: a
+    // process started meanwhile holds a copy of every open file until it runs its program, the
+    // lock among them, so a lock let go is still held for a moment.
+    Kept::take(d, "t", LOCK_WAIT).expect("its own lock");
     // The other run done, the session's next run goes on.
     drop(other);
-    Kept::take(d, "s", Duration::from_millis(50))
+    Kept::take(d, "s", LOCK_WAIT)
         .expect("free")
         .heal(&first)
         .expect("kept");

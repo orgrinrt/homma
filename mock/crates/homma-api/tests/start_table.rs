@@ -95,6 +95,19 @@ fn the_variable_keys_read_and_each_names_the_hosts_variable_where_unset() {
 }
 
 #[test]
+fn a_variable_no_program_can_be_handed_is_refused_naming_its_key() {
+    // Mutation: either key left out of the check, or any one of the three names let through.
+    for key in ["session_variable", "project_variable"] {
+        for name in ["", "A=B", "=", "A\\u0000B"] {
+            let err = table(&format!("{key} = \"{name}\"\n")).unwrap_err();
+            assert!(err.to_string().contains(key), "{key} {name:?}: {err}");
+        }
+        // The control: a name with nothing of these reads.
+        assert!(table(&format!("{key} = \"GLADE\"\n")).is_ok());
+    }
+}
+
+#[test]
 fn a_start_table_refuses_a_key_it_does_not_know_naming_it() {
     // `rows` among them: no key says where registry rows lie. `source_fields` is one letter from a key.
     for key in ["rows", "source_fields", "bind", "ask"] {
