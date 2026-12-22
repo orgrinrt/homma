@@ -248,18 +248,18 @@ fn help_for(path: &[String]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-/// Every long flag `--help` lists for a command path, plus the global ones.
+/// Every long flag `--help` lists for a command path, plus the root's.
 ///
 /// Read off the shipped binary rather than off the type, for the same reason
 /// [`help_for`] is: the binary is what a reader running a copied line gets.
-/// Clap prints globals under the root's own help and repeats them nowhere, so
-/// the root's set is unioned in.
 fn flags_the_cli_takes(path: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for text in [help_for(path), help_for(&[])] {
         for line in text.lines() {
             for word in line.split_whitespace() {
                 if let Some(name) = word.strip_prefix("--") {
+                    // `--spoken[=<text>]`, for a value only ever written onto its flag.
+                    let name = name.split('[').next().unwrap_or(name);
                     let name = name.trim_end_matches(&[',', '<', '>', '='][..]);
                     if !name.is_empty() && !out.iter().any(|f: &String| f == name) {
                         out.push(name.to_string());
@@ -329,16 +329,23 @@ fn a_flag_no_command_takes_is_reported() {
     );
 }
 
-/// Whether clap says this command needs a subcommand to run.
+/// Whether this command needs a verb to run.
 ///
-/// Its usage line carries `<COMMAND>` when it does. Read off the shipped
-/// binary rather than off the type, because the binary is what a reader who
-/// copies a line out of the readme is going to run, and `homma-engine` has no
-/// library target to reach the type through.
-fn wants_a_subcommand(help: &str) -> bool {
-    help.lines()
-        .find(|l| l.starts_with("Usage:"))
-        .is_some_and(|l| l.contains("<COMMAND>"))
+/// Named with nothing after it, it then prints its usage screen. Read off the
+/// shipped binary rather than off the type, because the binary is what a reader
+/// who copies a line out of the readme is going to run, and `homma-engine` has
+/// no library target to reach the type through. The workspace named is an empty
+/// directory, so a command that does run stops at the manifest that is not
+/// there.
+fn wants_a_subcommand(path: &[String]) -> bool {
+    let empty = tempfile::tempdir().expect("an empty directory");
+    let out = bin()
+        .arg("--dir")
+        .arg(empty.path())
+        .args(path)
+        .output()
+        .expect("the binary would not run");
+    String::from_utf8_lossy(&out.stderr).starts_with("usage: ")
 }
 
 /// **Every command the readme names runs as it is written there.**
@@ -359,8 +366,8 @@ fn every_command_the_readme_names_runs_as_written() {
 
     let mut wrong = Vec::new();
     for n in &named {
-        let help = help_for(&n.path);
-        match (wants_a_subcommand(&help), n.has_argument) {
+        help_for(&n.path);
+        match (wants_a_subcommand(&n.path), n.has_argument) {
             (true, false) => {
                 wrong.push(format!(
                     "`{}` needs a subcommand and the readme writes it without one",
@@ -405,7 +412,7 @@ fn the_command_table() -> String {
 fn every_command_the_cli_has_is_one_the_readme_names() {
     let help = help_for(&[]);
     let commands = help
-        .split("\nCommands:\n")
+        .split("\ncommands:\n")
         .nth(1)
         .expect("the top-level help has no command list");
     let commands = commands.split("\n\n").next().unwrap_or(commands);
@@ -424,7 +431,7 @@ fn every_command_the_cli_has_is_one_the_readme_names() {
         let Some(name) = line.split_whitespace().next() else {
             continue;
         };
-        // clap's own, and not homma's to document.
+        // The screen itself, asked for by a word, and not a command to document.
         if name == "help" {
             continue;
         }
@@ -467,7 +474,7 @@ fn only_the_launchers_commands_are_left_to_the_launcher() {
 
     let help = help_for(&[]);
     let engines = help
-        .split("\nCommands:\n")
+        .split("\ncommands:\n")
         .nth(1)
         .expect("the top-level help has no command list");
     let engines: Vec<&str> = engines

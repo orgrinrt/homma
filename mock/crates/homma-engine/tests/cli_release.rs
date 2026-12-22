@@ -538,7 +538,9 @@ fn estate_refuses_a_column_beside_json_at_the_parse_and_writes_nothing() {
         ])
         .assert()
         .failure()
-        .stderr(predicate::str::contains("cannot be used with"));
+        .stderr(predicate::str::contains(
+            "`--json` is not read once a command is named",
+        ));
     assert!(
         !out.exists(),
         "the refused combination still wrote the file"
