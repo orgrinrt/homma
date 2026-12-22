@@ -130,6 +130,24 @@ fn a_take_with_both_sources_is_refused() {
 }
 
 #[test]
+fn whose_messages_are_taken_is_read_only_beside_a_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, page, mock) = setup(dir.path());
+    let page = page.to_str().unwrap();
+    answers(&root, &mock, &[
+        "take",
+        "--documents",
+        page,
+        "--from",
+        "someone",
+    ])
+    .code(2)
+    .stdout("")
+    .stderr("homma: `--from` is read only with `--channel`\n");
+    assert_eq!(captures(&root), 0);
+}
+
+#[test]
 fn the_directory_a_take_reads_is_not_the_workspace_the_line_names() {
     let dir = tempfile::tempdir().unwrap();
     let (root, page, mock) = setup(dir.path());

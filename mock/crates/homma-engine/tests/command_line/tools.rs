@@ -170,3 +170,40 @@ fn a_bare_homma_prints_the_roots_screen_with_the_tools_and_ends_with_2() {
     assert!(ran.err.starts_with("usage: homma <command>"), "{}", ran.err);
     assert!(ran.err.contains("Tools:"), "{}", ran.err);
 }
+
+#[test]
+fn help_of_a_tool_named_past_its_command_does_not_run_it() {
+    let ws = workspace();
+    let dir = ws.path().to_str().unwrap();
+    refused(
+        &["--dir", dir, "help", "tools", "run", "echo"],
+        "homma: `echo` is one word too many",
+    );
+    // THE CONTROL: the tool is there and runs by that name.
+    handed(&ws, &["tools", "run", "echo", "x"], &["x"]);
+}
+
+#[test]
+fn a_separator_and_help_after_an_operand_are_the_tails() {
+    let ws = workspace();
+    handed(&ws, &["tools", "run", "echo", "--", "-x"], &["--", "-x"]);
+    handed(&ws, &["tools", "run", "echo", "--help"], &["--help"]);
+}
+
+#[test]
+fn a_format_only_a_groups_verbs_read_is_refused_before_a_tools_word() {
+    let ws = workspace();
+    let dir = ws.path().to_str().unwrap();
+    refused(
+        &["--dir", dir, "surface", "--format", "json", "zzz"],
+        "homma: `--format` is not read by a verb of a tool",
+    );
+}
+
+#[test]
+fn a_directory_named_after_help_is_not_read() {
+    let ws = workspace();
+    let dir = ws.path().to_str().unwrap();
+    assert!(screen(&["--dir", dir, "--help"]).contains("prints what echo is given"));
+    assert!(!screen(&["--help", "--dir", dir]).contains("prints what echo is given"));
+}

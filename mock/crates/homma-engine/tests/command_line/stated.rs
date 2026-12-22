@@ -204,3 +204,98 @@ fn nothing_on_a_screen_is_cut_where_there_is_no_terminal() {
         assert!(text.contains(summary), "{args:?} is cut: {text}");
     }
 }
+
+/// `args` under a workspace that is not there, with `COLUMNS` saying 40, its output and its standard
+/// error both a pipe.
+fn narrow(args: &[&str]) -> Ran {
+    let out = bin()
+        .env("COLUMNS", "40")
+        .args(["--dir", "/no/such/workspace"])
+        .args(args)
+        .output()
+        .expect("the binary runs");
+    Ran {
+        code: out.status.code().expect("a status"),
+        out:  String::from_utf8(out.stdout).expect("text"),
+        err:  String::from_utf8(out.stderr).expect("text"),
+    }
+}
+
+#[test]
+fn a_width_the_environment_says_cuts_nothing_that_goes_to_a_pipe() {
+    let whole = nowhere(&["release", "--help"]);
+    assert_eq!(narrow(&["release", "--help"]).out, whole.out);
+    // The screen of a command named bare goes to standard error.
+    let bare = nowhere(&["release"]);
+    assert_eq!(narrow(&["release"]).err, bare.err);
+    assert!(
+        bare.err.contains("the publishes and the badges\n"),
+        "{}",
+        bare.err
+    );
+}
+
+#[test]
+fn a_closed_set_of_values_is_named_on_the_screen() {
+    for (args, flag, values) in [
+        (
+            &["status", "--help"][..],
+            "--output",
+            &["human", "json"][..],
+        ),
+        (&["surface", "--help"], "--format", &["text", "json"]),
+        (&["seat", "given", "--help"], "--format", &["text", "json"]),
+        (&["seat", "offered", "--help"], "--format", &[
+            "text", "json",
+        ]),
+        (&["tools", "rows", "--help"], "--format", &["text", "json"]),
+        (&["what", "--help"], "--kind", &[
+            "tool", "script", "verb", "mock", "skill", "rule",
+        ]),
+        (&["org", "add", "--help"], "--role", &[
+            "king",
+            "hand",
+            "expert",
+            "general",
+            "journeyman",
+        ]),
+        (&["rules", "load", "--help"], "--place", &["cloud", "local"]),
+        (&["release", "plan", "--help"], "--level", &[
+            "patch", "minor", "major",
+        ]),
+        (&["status", "--help"], "--verbose", &[
+            "info", "debug", "trace",
+        ]),
+    ] {
+        let text = nowhere(args).out;
+        let row = text
+            .lines()
+            .find(|l| l.contains(flag))
+            .unwrap_or_else(|| panic!("{args:?} has no {flag}: {text}"));
+        for value in values {
+            assert!(row.contains(value), "{args:?} names no `{value}`: {row}");
+        }
+    }
+}
+
+#[test]
+fn help_of_words_past_a_command_is_refused_and_runs_nothing() {
+    for (args, word) in [
+        (&["help", "hook", "run", "pre-commit"][..], "pre-commit"),
+        (&["help", "identity", "launch", "someone"], "someone"),
+        (&["help", "tools", "run", "echo"], "echo"),
+        (&["help", "status", "--full"], "--full"),
+    ] {
+        refused(args, &format!("homma: `{word}` is one word too many"));
+    }
+    // THE CONTROL: the command itself has its screen.
+    for args in [&["help", "hook", "run"][..], &["help", "identity", "launch"]] {
+        let ran = nowhere(args);
+        assert_eq!(ran.code, 0, "{args:?}: {}", ran.err);
+        assert!(
+            ran.out.starts_with("usage: homma "),
+            "{args:?}: {}",
+            ran.out
+        );
+    }
+}
