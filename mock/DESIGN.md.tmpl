@@ -1167,12 +1167,14 @@ apart, and no text is matched. `0` with a result is the answer. `69`, a service
 not available, says it cannot serve, and so does a command that does not start:
 the call goes to `command`, one line on stderr says so with the first line of
 what it said, and the rest of the run asks `command` alone. Any other end is a
-failed call as a failed run of `command` is, and `command` is not asked, since a
-fault hidden behind the next command would be paid for every time and never
-seen. homma hands it its own environment and reads no key there. `homma-oneshot`
-is the one homma ships; the variable it finds its key in,
-`HOMMA_ONESHOT_KEY`, is taken off the run of `command` by its name, so a key
-that is spent reaches no other program.
+failed call as a failed run of `command` is, and `command` is not asked: it is
+there for a first command that cannot serve, and a fault it hid would never be
+seen. homma hands it its own environment and reads no key there, so the manifest
+that names it says which program can read a key set there. `homma-oneshot`
+is such a command, a program of this repository built from its source, which no
+release builds. The variable it finds its key in, `HOMMA_ONESHOT_KEY`, is taken
+off the run of `command` by its name, so that run does not ask on a key that is
+spent.
 
 The call runs the way the engine runs every child it may have to end: in a
 process group of its own, fed on one thread and read on one thread per pipe, so
