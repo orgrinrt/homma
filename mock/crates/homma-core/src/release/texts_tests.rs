@@ -139,3 +139,50 @@ fn a_trunk_that_is_not_there_is_an_error_and_no_clean_answer() {
     commit(d.path(), "feat: first");
     assert!(findings(d.path(), "x", &CommitTexts::default(), None, "gone").is_err());
 }
+
+#[test]
+fn a_subject_a_row_does_not_fit_is_found_and_the_rest_of_its_message_is_not_asked() {
+    // Mutation: the whole message handed over as the subject, whose second line fits.
+    let d = repo();
+    commit(d.path(), "feat: first");
+    let bad = commit(d.path(), "First things\n\nfeat: second");
+    let shape = "[[rows]]\nsubject = '(?m)^feat: '\nwhy = \"a type first\"\n";
+    assert_eq!(found(d.path(), &texts(shape), None), [(
+        CheckSeverity::Error,
+        format!("`{}`: a type first", &bad[.. 8])
+    )]);
+}
+
+#[test]
+fn a_signed_commit_is_read_as_any_other_where_the_person_has_signatures_shown() {
+    // Mutation: git's words on the signature left in the log, which the id is then read with.
+    let d = repo();
+    let token = format!("ghp_{}", "a".repeat(36));
+    let sha = git::signed_commit(d.path(), &format!("fix: a badger\n\n{token}"));
+    git(d.path(), &["config", "log.showSignature", "true"]);
+    let short = &sha[.. 8];
+    assert_eq!(found(d.path(), &texts(BADGER), None), [
+        (
+            CheckSeverity::Error,
+            format!("`{short}`: the message holds a token-shaped string")
+        ),
+        (CheckSeverity::Error, format!("`{short}`: names the sett")),
+    ]);
+    let kept = texts(&format!("kept = [\"{sha}\"]\n{BADGER}"));
+    assert!(
+        found(d.path(), &kept, None)
+            .iter()
+            .all(|(s, _)| *s == CheckSeverity::Warn)
+    );
+}
+
+#[test]
+fn a_trunk_with_a_directory_of_its_name_is_read_whole() {
+    // Mutation: the range left open, which git refuses to tell from the directory.
+    let d = repo();
+    std::fs::create_dir(d.path().join("dev")).unwrap();
+    std::fs::write(d.path().join("dev/a"), "a\n").unwrap();
+    git(d.path(), &["add", "dev"]);
+    commit(d.path(), "fix: a badger");
+    assert_eq!(found(d.path(), &texts(BADGER), None).len(), 1);
+}

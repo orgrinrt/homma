@@ -484,6 +484,11 @@ fn a_pull_requests_merge_keeps_its_subject_in_the_repos_block_beside_own_lines()
 
 /// The check's findings on the repo as it stands, everything it names published.
 fn found(r: &Repo) -> Vec<(String, String)> {
+    found_over(r, &homma_api::CommitTexts::default())
+}
+
+/// The same, the commit texts held to `texts`.
+fn found_over(r: &Repo, texts: &homma_api::CommitTexts) -> Vec<(String, String)> {
     let mut published = crate::release::check::Published::default();
     for (n, v) in [("t", "0.1.0"), ("t-s", "0.1.0"), ("t-p", "0.0.1-rc.1")] {
         published
@@ -491,15 +496,15 @@ fn found(r: &Repo) -> Vec<(String, String)> {
             .insert((Registry::CratesIo, n.into()), vec![v.parse().unwrap()]);
     }
     crate::release::check::check(&crate::release::check::Inputs {
-        root:      r.root(),
-        repo:      "t",
-        remote:    "origin",
-        trunk:     "dev",
-        release:   "main",
-        target:    None,
+        root: r.root(),
+        repo: "t",
+        remote: "origin",
+        trunk: "dev",
+        release: "main",
+        target: None,
         published: &published,
-        markers:   homma_api::Markers::defaults(),
-        texts:     &homma_api::CommitTexts::default(),
+        markers: homma_api::Markers::defaults(),
+        texts,
     })
     .unwrap()
     .into_iter()
@@ -569,4 +574,24 @@ fn the_repos_tag_beside_an_own_tag_on_one_merge_is_no_duplicate_and_two_of_one_l
     assert_eq!(dupes(&r), 0, "{:?}", found(&r));
     r.git(&["tag", "-a", "t-p-v0.0.1-rc.2", "-m", "t-p-v0.0.1-rc.2", "main"]);
     assert_eq!(dupes(&r), 1, "{:?}", found(&r));
+}
+
+#[test]
+fn the_commit_texts_are_read_from_the_newest_tag_of_a_line_of_a_member_s_own() {
+    // Mutation: the slice taken from the repo's own last tag, which reads the commit the member's
+    // release published.
+    let r = Repo::new();
+    released(&r);
+    r.write("lib.rs", "// t, changed\n");
+    r.commit("fix: read a table once");
+    r.git(&["push", "--quiet", "origin", "main", "dev", "refs/tags/t-p-v0.0.1-rc.1"]);
+    let texts: homma_api::CommitTexts =
+        toml::from_str("[[rows]]\nrefuses = 'read a table'\nwhy = \"w\"\n").unwrap();
+    let texts: Vec<String> = found_over(&r, &texts)
+        .into_iter()
+        .filter(|(id, _)| id == "hist.text")
+        .map(|(_, message)| message)
+        .collect();
+    let new = r.git(&["rev-parse", "dev"]);
+    assert_eq!(texts, [format!("`{}`: w", &new[.. 8])]);
 }

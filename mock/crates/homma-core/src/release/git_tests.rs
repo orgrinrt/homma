@@ -7,6 +7,57 @@
 
 use super::*;
 
+/// A commit of `message` on the tip of the branch checked out at `d`, with a signature no program
+/// made, and its id: what git says of one is what a log shows of any.
+pub(crate) fn signed_commit(d: &Path, message: &str) -> String {
+    let tree = trimmed(d, &["write-tree"]).unwrap();
+    let parent = sha(d, "HEAD").map_or(String::new(), |p| format!("parent {p}\n"));
+    let who = "t <t@t> 1788000000 +0000";
+    let object = format!(
+        "tree {tree}\n{parent}author {who}\ncommitter {who}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n \
+         -----END PGP SIGNATURE-----\n\n{message}\n"
+    );
+    let made = named(
+        d,
+        &["hash-object", "-t", "commit", "-w", "--stdin"],
+        &[],
+        Some(&object),
+    )
+    .unwrap();
+    assert!(made.ok(), "{}", made.stderr);
+    let id = made.stdout.trim().to_string();
+    git(d, &["update-ref", "HEAD", &id]).unwrap();
+    id
+}
+
+#[test]
+fn the_subjects_are_the_commits_own_where_the_person_has_signatures_shown() {
+    // Mutation: a `log` started as the person's settings have it, whose words on the signature are
+    // read as a commit of their own.
+    let d = repo();
+    let id = signed_commit(d.path(), "feat: signed");
+    git(d.path(), &["config", "log.showSignature", "true"]).unwrap();
+    let read = subjects_to(d.path(), "main").unwrap();
+    assert_eq!(read[0].subject, "feat: signed");
+    assert!(id.starts_with(&read[0].sha), "{read:?}");
+    // The control: git asked plainly does write them, so the setting is one that shows.
+    let plain = sh::run(d.path(), "git", &["log", "-1", "--format=%s"]).unwrap();
+    assert_ne!(plain.stdout.trim(), "feat: signed");
+}
+
+#[test]
+fn the_subjects_of_a_branch_with_a_directory_of_its_name_are_read() {
+    // Mutation: the range left open, which git refuses to tell from the directory.
+    let d = repo();
+    std::fs::create_dir(d.path().join("main")).unwrap();
+    std::fs::write(d.path().join("main/a"), "a").unwrap();
+    commit_paths(d.path(), &["main/a"], "feat: a directory").unwrap();
+    assert_eq!(
+        subjects_to(d.path(), "main").unwrap()[0].subject,
+        "feat: a directory"
+    );
+}
+
 pub(super) fn repo() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     let p = d.path();
