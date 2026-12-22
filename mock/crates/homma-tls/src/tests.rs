@@ -3,15 +3,15 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! Every HTTP agent in the crate starts from `tls::agent_builder`, which is where the roots are set.
+//! Every HTTP agent of homma's starts from `agent_builder`, which is where the roots are set.
 //!
-//! The check reads the crate's source and works from a list of what code outside `src/tls.rs` may name
+//! The check reads the source of every crate beside this one and works from a list of what it may name
 //! from `ureq`: types and errors, none of which makes an agent. Anything else it names is reported, a
 //! constructor or a free request function or a glob or an alias of the crate. `Agent` is not on the list,
-//! since `tls.rs` re-exports it and the rest of the crate names it as `tls::Agent`, so `ureq::Agent`
-//! written outside `tls.rs` is reported in whatever form it takes: a call, a rename on import, a `type`
-//! alias with or without `pub` and with or without spaces. It does not see an agent made through another
-//! crate that wraps `ureq`.
+//! since this crate passes it on and every other names it as `homma_tls::Agent`, so `ureq::Agent`
+//! written there is reported in whatever form it takes: a call, a rename on import, a `type` alias with
+//! or without `pub` and with or without spaces. It does not see an agent made through another crate that
+//! wraps `ureq`.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -101,20 +101,34 @@ fn off_the_list(code: &str) -> Vec<String> {
     reasons
 }
 
-/// The files under `src` that make an agent a way the list does not allow, each with its reasons. Only
-/// `tls.rs` directly under `src` is exempt, by its path and not by its name.
-fn outside_the_list(src: &Path) -> Vec<(String, Vec<String>)> {
+/// The directories of the crates under `crates`, this one left out: the one exemption, by the crate and
+/// not by a file's name.
+fn others(crates: &Path) -> Vec<PathBuf> {
+    fs::read_dir(crates)
+        .expect("the directory of the crates is readable")
+        .map(|e| e.expect("a directory entry reads").path())
+        .filter(|p| {
+            p.join("Cargo.toml").is_file()
+                && p.file_name() != Some(OsStr::new(env!("CARGO_PKG_NAME")))
+        })
+        .collect()
+}
+
+/// The source files of the crates under `crates` that make an agent a way the list does not allow, each
+/// named from `crates` with its reasons.
+fn outside_the_list(crates: &Path) -> Vec<(String, Vec<String>)> {
     let mut files = Vec::new();
-    sources(src, &mut files);
+    for other in others(crates) {
+        sources(&other.join("src"), &mut files);
+    }
     files.sort();
     files
         .into_iter()
-        .filter(|f| f != &src.join("tls.rs"))
         .filter_map(|f| {
             let reasons = off_the_list(&fs::read_to_string(&f).expect("a source file reads"));
             let name = f
-                .strip_prefix(src)
-                .expect("under the source directory")
+                .strip_prefix(crates)
+                .expect("under the directory of the crates")
                 .display()
                 .to_string();
             (!reasons.is_empty()).then_some((name, reasons))
@@ -150,9 +164,21 @@ fn the_text_for_a_store_with_no_root_names_each_variable_set_and_what_the_loader
 }
 
 #[test]
-fn no_agent_is_made_outside_the_module_that_sets_the_roots() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    assert_eq!(outside_the_list(&src), Vec::new());
+fn no_agent_is_made_outside_the_crate_that_sets_the_roots() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+    let named: Vec<_> = others(&crates)
+        .iter()
+        .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .collect();
+    // Mutation: the walk of one crate, or of none, which finds nothing to report.
+    for user in ["homma-core", "homma-oneshot", "homma-engine"] {
+        assert!(
+            named.iter().any(|n| n == user),
+            "{user} is not read: {named:?}"
+        );
+    }
+    assert!(!named.iter().any(|n| n == "homma-tls"), "{named:?}");
+    assert_eq!(outside_the_list(&crates), Vec::new());
 }
 
 /// The control: one planted file for each way an agent can be made that the check is there to see, and
@@ -161,65 +187,79 @@ fn no_agent_is_made_outside_the_module_that_sets_the_roots() {
 fn the_check_names_each_way_to_make_an_agent_and_leaves_the_rest() {
     let scratch = tempfile::tempdir().expect("a scratch directory is made");
     let dir = scratch.path();
-    fs::create_dir_all(dir.join("forge")).expect("a directory is made");
+    for (name, at) in [("one", "one/src/forge"), ("homma-tls", "homma-tls/src"), ("two", "two/src")]
+    {
+        fs::create_dir_all(dir.join(at)).expect("a directory is made");
+        fs::write(dir.join(name).join("Cargo.toml"), "").expect("a manifest writes");
+    }
     let planted: &[(&str, &str)] = &[
-        ("forge/new.rs", "let a = ureq::AgentBuilder::new().build();"),
-        ("forge/builder.rs", "let a = ureq::builder().build();"),
-        ("forge/agent.rs", "let a = ureq::agent();"),
-        ("forge/get.rs", "let r = ureq::get(\"https://x\").call();"),
         (
-            "forge/request.rs",
+            "one/src/forge/new.rs",
+            "let a = ureq::AgentBuilder::new().build();",
+        ),
+        (
+            "one/src/forge/builder.rs",
+            "let a = ureq::builder().build();",
+        ),
+        ("one/src/forge/agent.rs", "let a = ureq::agent();"),
+        (
+            "one/src/forge/get.rs",
+            "let r = ureq::get(\"https://x\").call();",
+        ),
+        (
+            "one/src/forge/request.rs",
             "let r = ureq::request(\"GET\", url).call();",
         ),
         (
-            "forge/renamed.rs",
+            "one/src/forge/renamed.rs",
             "use ureq::AgentBuilder as Make;\nlet a = Make::new().build();",
         ),
         (
-            "forge/braced.rs",
+            "one/src/forge/braced.rs",
             "use ureq::{\n    Error,\n    AgentBuilder,\n};",
         ),
         (
-            "forge/agent_renamed.rs",
+            "one/src/forge/agent_renamed.rs",
             "use ureq::Agent as Plain;\nlet a = Plain::new();",
         ),
         (
-            "forge/agent_renamed_braced.rs",
+            "one/src/forge/agent_renamed_braced.rs",
             "use ureq::{Error, Agent as Plain};",
         ),
         (
-            "forge/agent_type_alias.rs",
+            "one/src/forge/agent_type_alias.rs",
             "type Plain = ureq::Agent;\nlet a = Plain::new();",
         ),
         (
-            "forge/agent_pub_type_alias.rs",
+            "one/src/forge/agent_pub_type_alias.rs",
             "pub type Plain = ureq::Agent;\nlet a = Plain::new();",
         ),
         (
-            "forge/agent_unspaced_type_alias.rs",
+            "one/src/forge/agent_unspaced_type_alias.rs",
             "type Plain=ureq::Agent;\nlet a = Plain::new();",
         ),
         (
-            "forge/agent_field.rs",
+            "one/src/forge/agent_field.rs",
             "struct C {\n    agent: ureq::Agent,\n}",
         ),
-        ("forge/glob.rs", "use ureq::*;"),
-        ("forge/alias.rs", "use ureq as net;"),
+        ("one/src/forge/glob.rs", "use ureq::*;"),
+        ("one/src/forge/alias.rs", "use ureq as net;"),
         (
-            "forge/agent_new.rs",
+            "one/src/forge/agent_new.rs",
             "use ureq::Agent;\nlet a = Agent::new();",
         ),
-        // exempt by path at the top of the directory only, so a file of that name below it is not
-        ("forge/tls.rs", "let a = ureq::builder().build();"),
+        // exempt by the crate alone, so a file named for it in another is not, and neither is one crate of two
+        ("one/src/tls.rs", "let a = ureq::builder().build();"),
+        ("two/src/homma-tls.rs", "let a = ureq::builder().build();"),
     ];
     let clean: &[(&str, &str)] = &[
-        ("tls.rs", "ureq::AgentBuilder::new()"),
+        ("homma-tls/src/lib.rs", "ureq::AgentBuilder::new()"),
         (
-            "forge/clean.rs",
-            "use ureq::{Error, Response};\nfn f(e: ureq::Error, r: ureq::Response, a: crate::tls::Agent) {}\n\
+            "one/src/forge/clean.rs",
+            "use ureq::{Error, Response};\nfn f(e: ureq::Error, r: ureq::Response, a: homma_tls::Agent) {}\n\
              fn map_ureq_error() {}\n// ureq::builder() is a comment\nlet j = ureq::json!({});",
         ),
-        ("forge/bare_tests.rs", "ureq::builder()"),
+        ("one/src/forge/bare_tests.rs", "ureq::builder()"),
     ];
     for (path, body) in planted.iter().chain(clean) {
         fs::write(dir.join(path), body).expect("a file writes");

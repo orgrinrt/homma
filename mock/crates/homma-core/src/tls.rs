@@ -74,7 +74,3 @@ fn no_roots(errors: &[String], file: Option<&OsStr>, dir: Option<&OsStr>) -> Str
     }
     text
 }
-
-#[cfg(test)]
-#[path = "tls_tests.rs"]
-mod tests;
