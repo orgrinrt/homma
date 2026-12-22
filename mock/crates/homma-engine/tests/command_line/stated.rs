@@ -309,3 +309,46 @@ fn help_of_words_past_a_command_is_refused_and_runs_nothing() {
         );
     }
 }
+
+#[test]
+fn what_an_operand_left_out_means_is_said_on_the_screen() {
+    let here = "the working directory's when omitted";
+    for (args, row, says) in [
+        (
+            &["release", "run", "--help"][..],
+            "[<repo>]",
+            "every repository with something unreleased when omitted",
+        ),
+        (
+            &["release", "versions", "retag", "--help"],
+            "[<repo>]",
+            "every repository when omitted",
+        ),
+        (&["release", "check", "--help"], "[<repo>]", here),
+        (&["release", "gate", "--help"], "[<repo>]", here),
+        (&["release", "plan", "--help"], "[<repo>]", here),
+        (&["release", "versions", "--help"], "[<repo>]", here),
+        (&["release", "versions", "plan", "--help"], "[<repo>]", here),
+        (&["release", "versions", "tag", "--help"], "[<repo>]", here),
+        (
+            &["surface", "changes", "--help"],
+            "[<range>]",
+            "none means the head and the commit being made",
+        ),
+        (
+            &["start", "plan", "--help"],
+            "[<name>]",
+            "none means the bound seat",
+        ),
+        (&["what", "--help"], "--brief", "`-` for stdin"),
+    ] {
+        let text = nowhere(args).out;
+        let shown = text
+            .lines()
+            .find(|l| {
+                l.contains(row) && !l.starts_with("usage: ") && !l.starts_with("       homma")
+            })
+            .unwrap_or_else(|| panic!("{args:?} has no {row}: {text}"));
+        assert!(shown.contains(says), "{args:?}: {shown}");
+    }
+}
