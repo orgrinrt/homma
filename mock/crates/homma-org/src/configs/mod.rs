@@ -90,6 +90,19 @@ impl Template {
             .max()
     }
 
+    /// Whether this is a variant of `wide`: a file of the same name whose every
+    /// set is a narrower part of one of `wide`'s, so a repo in it takes this
+    /// copy and never both.
+    pub fn varies(&self, wide: &Self) -> bool {
+        self.file_name == wide.file_name
+            && !self.tags.is_empty()
+            && self.tags.iter().all(|t| {
+                t.ecosystem
+                    .base()
+                    .is_some_and(|base| wide.tags.iter().any(|w| w.ecosystem == base))
+            })
+    }
+
     /// Whether the repo is in the wider set of one of this template's tags
     /// while not being in the tagged set itself.
     ///
@@ -115,7 +128,8 @@ pub enum TemplateError {
     /// A tag directory names something that is not an ecosystem, or names one
     /// twice.
     BadTag(String, tags::TagsError),
-    /// One file name appears under two tag directories.
+    /// One file name appears under two tag directories, and neither copy is a
+    /// variant of the other.
     ///
     /// Refused rather than resolved. Two answers for one config is a
     /// contradiction, and picking either would be this deciding something
@@ -211,19 +225,35 @@ fn push(
     tags: Vec<Tag>,
     from: String,
 ) -> Result<(), TemplateError> {
-    if let Some((_, other)) = out.iter().find(|(t, _)| t.file_name == file_name) {
-        return Err(TemplateError::Conflict(file_name, other.clone(), from));
-    }
     let body = std::fs::read(path).map_err(|e| TemplateError::Io(path.to_path_buf(), e))?;
-    out.push((
-        Template {
-            file_name,
-            tags,
-            body,
-        },
-        from,
-    ));
+    let new = Template {
+        file_name,
+        tags,
+        body,
+    };
+    if let Some((_, other)) = out
+        .iter()
+        .find(|(t, _)| t.file_name == new.file_name && !new.varies(t) && !t.varies(&new))
+    {
+        return Err(TemplateError::Conflict(new.file_name, other.clone(), from));
+    }
+    out.push((new, from));
     Ok(())
+}
+
+/// The one copy of `file_name` the repo at `dir` takes, with how hard a rule
+/// it is there, or none where the repo is in no set of any copy. A variant
+/// stands in for the copy it varies.
+fn taken<'t>(
+    dir: &Path,
+    templates: &'t [Template],
+    file_name: &str,
+) -> Option<(&'t Template, Severity)> {
+    templates
+        .iter()
+        .filter(|t| t.file_name == file_name)
+        .filter_map(|t| Some((t, t.severity_for(dir)?)))
+        .reduce(|held, next| if next.0.varies(held.0) { next } else { held })
 }
 
 /// What was found for one config in one repo.
@@ -329,7 +359,11 @@ impl std::fmt::Display for ConfigFinding {
 /// possible moment.
 pub fn inspect(repo_dir: &Path, templates: &[Template]) -> Vec<ConfigFinding> {
     let mut findings = Vec::new();
-    for t in templates {
+    for (i, t) in templates.iter().enumerate() {
+        // a file and its variants are one question, asked at the first of them
+        if templates[.. i].iter().any(|o| o.file_name == t.file_name) {
+            continue;
+        }
         let found = t.found_at(repo_dir);
         if t.tags.is_empty() {
             // Reported once per repo rather than once per workspace, because a
@@ -340,7 +374,7 @@ pub fn inspect(repo_dir: &Path, templates: &[Template]) -> Vec<ConfigFinding> {
             }
             continue;
         }
-        let Some(severity) = t.severity_for(repo_dir) else {
+        let Some((t, severity)) = taken(repo_dir, templates, &t.file_name) else {
             if found.is_none() && t.is_a_near_miss(repo_dir) {
                 findings.push(ConfigFinding::NoVariantFits(
                     t.file_name.clone(),
@@ -376,7 +410,7 @@ pub fn ensure(root: &Root, repo_dir: &ContainedPath, templates: &[Template]) -> 
         .map(|f| {
             match f {
                 ConfigFinding::Missing(name, _) => {
-                    let Some(t) = templates.iter().find(|t| t.file_name == name) else {
+                    let Some((t, _)) = taken(repo_dir.as_path(), templates, &name) else {
                         return ConfigFinding::Failed(name, "no such template".into());
                     };
                     let placed = root

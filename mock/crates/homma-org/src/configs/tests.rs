@@ -592,6 +592,10 @@ fn a_repo_of_the_narrower_set_is_held_to_its_copy_and_every_other_to_the_wider()
         assert_eq!(&inspect(repo.as_path(), &f.templates()), strict, "{name}");
         f.put(name, "deny.toml", &network);
         assert_eq!(&inspect(repo.as_path(), &f.templates()), wide, "{name}");
+        // Whichever of the two copies was read first.
+        let mut back = f.templates();
+        back.reverse();
+        assert_eq!(&inspect(repo.as_path(), &back), wide, "{name}, reversed");
     }
 }
 
