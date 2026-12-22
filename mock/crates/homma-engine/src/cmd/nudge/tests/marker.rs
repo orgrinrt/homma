@@ -241,3 +241,75 @@ fn a_record_kept_before_agents_were_told_apart_is_the_main_agents() {
         None
     );
 }
+
+/// Each character the shell's marker call cannot hold in its reason, written out here and not read
+/// from the list the source keeps.
+const KEPT_OUT: [&str; 7] = [";", "&", "|", "<", ">", "`", "$("];
+
+// Mutation: the clause left out, or a character taken out of the list it is made from.
+#[test]
+fn a_stop_of_a_shell_call_names_each_character_its_marker_call_cannot_hold() {
+    let said = denied(&Ws::new(GREP).shell(0, "grep -r foo ."));
+    assert!(
+        said.ends_with(
+            "The reason is one line in both, and in the first it holds none of `;`, `&`, `|`, \
+             `<`, `>`, a backtick or `$(`, any of which makes the call another command that \
+             answers nothing."
+        ),
+        "{said}"
+    );
+}
+
+// Mutation: a character taken out of the list the reading uses takes the reason that holds it as
+// the answer. A second line is a case of its own, since the message says it as one line.
+#[test]
+fn each_character_the_stop_names_in_a_reason_makes_the_marker_call_answer_nothing() {
+    let mut taken = Vec::new();
+    for held in KEPT_OUT.into_iter().chain(["\n"]) {
+        let ws = stopped();
+        let _ = ws.shell(10, &format!(": searched-first one{held}two"));
+        if !ws.logged("answered").is_empty() || ws.shell(20, "grep -r foo .").is_none() {
+            taken.push(held);
+        }
+    }
+    assert!(taken.is_empty(), "taken as a reason: {taken:?}");
+    // the same reason restated after the command is taken, which is the control
+    for held in KEPT_OUT {
+        let ws = stopped();
+        let restated = format!("grep -r foo . # searched-first one{held}two");
+        assert_eq!(ws.shell(10, &restated), None, "{held}");
+        assert_eq!(
+            ws.logged("answered")[0]["reason"],
+            format!("one{held}two"),
+            "{held}"
+        );
+    }
+}
+
+// Mutation: the shell's sentence said of every tool, the one line left out of it, or a text of two
+// lines read as the marker line.
+#[test]
+fn a_stop_of_another_tool_says_one_line_and_names_no_character() {
+    let ws = Ws::new(GREP);
+    let input = json!({"pattern": "grep", "path": "src"});
+    let said = denied(&ws.ask(0, "Grep", input.clone()));
+    assert!(
+        said.ends_with(
+            "make a `Grep` call with `: searched-first <why>` as one of its texts, on one line, \
+             which makes the stopped call in its place."
+        ),
+        "{said}"
+    );
+    // a text of that tool runs nothing, so its reason holds each of the characters
+    let every = format!(": searched-first {}", KEPT_OUT.concat());
+    assert_eq!(
+        swapped(&ws.ask(1, "Grep", json!({"pattern": every}))),
+        input
+    );
+    // and a second line in it answers nothing, as the stop says
+    let ws = Ws::new(GREP);
+    denied(&ws.ask(0, "Grep", input.clone()));
+    let _ = ws.ask(1, "Grep", json!({"pattern": ": searched-first one\ntwo"}));
+    assert!(ws.logged("answered").is_empty());
+    denied(&ws.ask(2, "Grep", input));
+}

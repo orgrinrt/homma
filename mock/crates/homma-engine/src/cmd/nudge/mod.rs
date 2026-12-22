@@ -25,7 +25,7 @@ use homma_api::{Nudge, Nudges, StopShape, Strength, ends_turn};
 pub(crate) use wrapper::{NUDGES_PREFIX, install_wrappers};
 
 use self::guards::Settings;
-use self::marker::{Marked, SHELL_TOOL, marked, same};
+use self::marker::{Marked, SHELL_TOOL, kept_out, marked, same};
 use self::program::{Ran, run_program};
 use self::record::{Answered, Entry, Record, Stopped, Store};
 use self::replay::replay;
@@ -376,13 +376,16 @@ fn stop_text(row: &Nudge, out: &str, tool: &str) -> String {
         Some(marker) if tool == SHELL_TOOL => {
             said.push_str(&format!(
                 "\nTo go on, run `: {marker} <why>`, which makes the stopped command in its \
-                 place, or run the same command with `# {marker} <why>` after it."
+                 place, or run the same command with `# {marker} <why>` after it. The reason is \
+                 one line in both, and in the first it holds none of {}, any of which makes the \
+                 call another command that answers nothing.",
+                kept_out()
             ));
         },
         Some(marker) => {
             said.push_str(&format!(
                 "\nTo go on, make a `{tool}` call with `: {marker} <why>` as one of its texts, \
-                 which makes the stopped call in its place."
+                 on one line, which makes the stopped call in its place."
             ));
         },
     }

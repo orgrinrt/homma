@@ -33,6 +33,21 @@ pub(crate) enum Marked<'t> {
 /// What in a `: <marker> <why>` command would run something beside the `:`.
 const RUNS_MORE: &[&str] = &["\n", ";", "&", "|", "<", ">", "`", "$("];
 
+/// What the shell's marker call cannot hold in its reason, as a stop names it: each entry of
+/// [`RUNS_MORE`] in backticks and the backtick by its name. The newline is left out, since a stop
+/// says it as the reason being one line.
+pub(crate) fn kept_out() -> String {
+    let named: Vec<String> = RUNS_MORE
+        .iter()
+        .filter(|s| **s != "\n")
+        .map(|s| if *s == "`" { "a backtick".to_string() } else { format!("`{s}`") })
+        .collect();
+    match named.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => named.concat(),
+    }
+}
+
 /// The shape the row's marker takes in the call, or none where it is absent or
 /// in any other shape. `text` is the shell's command; `input` the tool's input.
 pub(crate) fn marked<'t>(
