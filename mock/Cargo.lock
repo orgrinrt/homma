@@ -2350,7 +2350,7 @@ dependencies = [
 [[package]]
 name = "kolli"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#bf03803711f34fad43962a4b889b031a95a9f08c"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#86cc83adf6b5d18d37d0b8fae9042491af6fdb08"
 dependencies = [
  "arvo",
  "kolli-api",
@@ -2364,7 +2364,7 @@ dependencies = [
 [[package]]
 name = "kolli-api"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#bf03803711f34fad43962a4b889b031a95a9f08c"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#86cc83adf6b5d18d37d0b8fae9042491af6fdb08"
 dependencies = [
  "arvo",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
@@ -2373,7 +2373,7 @@ dependencies = [
 [[package]]
 name = "kolli-args"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#bf03803711f34fad43962a4b889b031a95a9f08c"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#86cc83adf6b5d18d37d0b8fae9042491af6fdb08"
 dependencies = [
  "arvo",
  "kolli-api",
@@ -2383,7 +2383,7 @@ dependencies = [
 [[package]]
 name = "kolli-input"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#bf03803711f34fad43962a4b889b031a95a9f08c"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#86cc83adf6b5d18d37d0b8fae9042491af6fdb08"
 dependencies = [
  "arvo",
  "kolli-api",
@@ -2393,7 +2393,7 @@ dependencies = [
 [[package]]
 name = "kolli-layout"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#bf03803711f34fad43962a4b889b031a95a9f08c"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#86cc83adf6b5d18d37d0b8fae9042491af6fdb08"
 dependencies = [
  "arvo",
  "kolli-api",
@@ -2403,7 +2403,7 @@ dependencies = [
 [[package]]
 name = "kolli-shell"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#bf03803711f34fad43962a4b889b031a95a9f08c"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=work%2Fflags-through-kolli-args#86cc83adf6b5d18d37d0b8fae9042491af6fdb08"
 dependencies = [
  "arvo",
  "kolli-api",
