@@ -285,6 +285,11 @@ fn help_of_words_past_a_command_is_refused_and_runs_nothing() {
         (&["help", "identity", "launch", "someone"], "someone"),
         (&["help", "tools", "run", "echo"], "echo"),
         (&["help", "status", "--full"], "--full"),
+        // A flag among the words names no command, and is not read as one of the line.
+        (&["help", "hook", "-v", "run", "pre-commit"], "-v"),
+        (&["help", "identity", "-v", "launch", "someone"], "-v"),
+        (&["help", "--", "-v", "status"], "-v"),
+        (&["help", "release", "--dir=x", "gate"], "--dir=x"),
     ] {
         refused(args, &format!("homma: `{word}` is one word too many"));
     }

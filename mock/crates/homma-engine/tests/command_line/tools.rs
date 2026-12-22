@@ -179,6 +179,16 @@ fn help_of_a_tool_named_past_its_command_does_not_run_it() {
         &["--dir", dir, "help", "tools", "run", "echo"],
         "homma: `echo` is one word too many",
     );
+    for (words, flag) in [
+        (&["tools", "-v", "run", "echo"][..], "-v"),
+        (&["tools", "--output", "json", "run", "echo"], "--output"),
+        (&["--", "-v", "tools", "run", "echo"], "-v"),
+        (&["echo", "-v"], "-v"),
+    ] {
+        let mut args = vec!["--dir", dir, "help"];
+        args.extend_from_slice(words);
+        refused(&args, &format!("homma: `{flag}` is one word too many"));
+    }
     // THE CONTROL: the tool is there and runs by that name.
     handed(&ws, &["tools", "run", "echo", "x"], &["x"]);
 }

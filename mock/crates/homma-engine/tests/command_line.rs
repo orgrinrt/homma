@@ -8,6 +8,12 @@
 
 use assert_cmd::Command;
 
+#[cfg(unix)]
+#[path = "command_line/on_a_terminal.rs"]
+mod on_a_terminal;
+#[cfg(unix)]
+#[path = "support/pty.rs"]
+mod pty;
 #[path = "command_line/stated.rs"]
 mod stated;
 #[cfg(unix)]
