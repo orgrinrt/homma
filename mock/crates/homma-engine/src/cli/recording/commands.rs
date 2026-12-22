@@ -199,8 +199,8 @@ records!(
 
 records!(answers::Answers, [Homma], "answers", handed shared::ToolVerb);
 records!(
-    answers::Take, [answers::Answers, Homma], "answers take", value answers::Channel,
-    value answers::From, value answers::Into
+    answers::Take, [answers::Answers, Homma], "answers take", value answers::Documents,
+    value answers::Channel, value answers::From, value answers::Into
 );
 records!(
     answers::Delegate, [answers::Answers, Homma], "answers delegate", word answers::Target,

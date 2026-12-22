@@ -24,8 +24,11 @@ fn config_of(dir: &Path, args: &[&str]) -> Config {
     let seen = ran(&line);
     assert!(seen.ran.starts_with("release "), "{}", seen.ran);
     // the run is the one verb whose repository decides its scope
-    let run = (seen.ran == "release run").then(|| seen.one("repo"));
-    config_for(&seen.globals, run).unwrap()
+    let clones = match &*seen.ran {
+        "release run" => Clones::for_run(seen.one("repo")),
+        _ => Clones::Every,
+    };
+    config_for(&seen.globals, clones).unwrap()
 }
 
 /// The repositories the config a release command line loads holds.

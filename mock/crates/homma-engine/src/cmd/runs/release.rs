@@ -31,7 +31,7 @@ impl Runs<cli::release::Check, set![cli::release::Release, Homma]> for Engine {
         args: Bound<'a, cli::release::Check, set![cli::release::Release, Homma]>,
     ) -> Result<Outcome> {
         let g = globals!(self, args);
-        let cfg = release::config_for(&g, None)?;
+        let cfg = release::config_for(&g, release::Clones::Every)?;
         release::check_cmd(&g, &cfg, word(args.operand::<cli::release::Repo, _>()))
     }
 }
@@ -55,7 +55,7 @@ impl Runs<cli::release::Gate, set![cli::release::Release, Homma]> for Engine {
         // under the hook the first positional is git's remote name, not
         // a repo; the repo is the one the working directory is in
         let repo = if hook { None } else { word(args.operand::<Repo, _>()) };
-        let cfg = release::config_for(&g, None)?;
+        let cfg = release::config_for(&g, release::Clones::Every)?;
         release::gate_cmd(&g, &cfg, repo, sha, hook, post, wait)
     }
 }
@@ -72,7 +72,7 @@ impl Runs<cli::release::Plan, set![cli::release::Release, Homma]> for Engine {
         );
         target.fits()?;
         let repo = word(args.operand::<cli::release::Repo, _>());
-        let cfg = release::config_for(&g, None)?;
+        let cfg = release::config_for(&g, release::Clones::Every)?;
         release::plan_cmd(&g, &cfg, repo, release::aimed(repo, &target)?)
     }
 }
@@ -89,7 +89,7 @@ impl Runs<cli::release::Run, set![cli::release::Release, Homma]> for Engine {
         );
         target.fits()?;
         let repo = word(args.operand::<cli::release::Repo, _>());
-        let cfg = release::config_for(&g, Some(repo))?;
+        let cfg = release::config_for(&g, release::Clones::for_run(repo))?;
         release::run_cmd(
             &g,
             &cfg,
@@ -108,14 +108,14 @@ impl Runs<cli::release::Badges, set![cli::release::Release, Homma]> for Engine {
     ) -> Result<Outcome> {
         let g = globals!(self, args);
         let repo = given(args.operand::<cli::release::BadgeRepo, _>(), "repo")?;
-        let cfg = release::config_for(&g, None)?;
+        let cfg = release::config_for(&g, release::Clones::Every)?;
         release::badges_cmd(&g, &cfg, repo)
     }
 }
 
 /// A `release auth` line: the group run bare, or one of its verbs.
 fn credentials(g: &Globals, op: Option<AuthOp>, no_browser: bool) -> Result<Outcome> {
-    let cfg = release::config_for(g, None)?;
+    let cfg = release::config_for(g, release::Clones::Every)?;
     release::auth::run(g, &cfg, op.as_ref(), no_browser)
 }
 
@@ -190,7 +190,7 @@ fn timeline(
     all: bool,
     manifest: Option<&str>,
 ) -> Result<Outcome> {
-    let cfg = release::config_for(g, None)?;
+    let cfg = release::config_for(g, release::Clones::Every)?;
     release::versions::run(g, &cfg, op.as_ref(), repo, all, manifest)
 }
 
@@ -246,7 +246,7 @@ versions_verb!(versions::Retag, |args| {
 
 /// A `release estate` line: the group run bare, or one of its views.
 fn measured(g: &Globals, op: Option<EstateOp>, json: Option<&str>) -> Result<Outcome> {
-    let cfg = release::config_for(g, None)?;
+    let cfg = release::config_for(g, release::Clones::Every)?;
     release::estate::run(g, &cfg, op.as_ref(), json.map(std::path::Path::new))
 }
 

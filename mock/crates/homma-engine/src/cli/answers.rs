@@ -10,6 +10,11 @@ use kolli::{One, Switch, Text, Value, command, flag, operand};
 use crate::cli::shared::ToolVerb;
 use crate::cli::values::FilePath;
 
+flag! {
+    /// Not `--dir`, which is the workspace on every line.
+    pub Documents: Value<FilePath> = "documents",
+    "A directory holding `answers/` and `notes/` of JSON documents"
+}
 flag! { pub Channel: Value<Text> = "channel", "A channel, read through the workspace's `msg` tool" }
 flag! {
     /// Without it, the catalogue's king's.
@@ -25,13 +30,12 @@ operand! { pub Target: One<Text> = "target", "`<namespace>::<id>` of the row" }
 operand! { pub Field: One<Text> = "field", "the field the words are appended to" }
 operand! { pub Words: One<Text> = "value", "the words appended" }
 
-// The directory form of `take` is not declared: the root's `--dir` is read anywhere on the line, and
-// two flags one spelling could name is what the reader's build refuses.
 command! {
+    /// One of `--documents` and `--channel` is given, and never both.
     pub Take = "take",
-    "Write what is new in a channel of answer and note documents as one capture, and attach each \
-     answer to its row" {
-        flags: [Channel, From, Into],
+    "Write what is new in a directory or channel of answer and note documents as one capture, and \
+     attach each answer to its row" {
+        flags: [Documents, Channel, From, Into],
         operands: [],
         sub: [],
     }

@@ -13,13 +13,14 @@ use kolli::{Help, Outcome as Read, Refusal, Stop, Terminal, Usage, Width};
 
 use crate::cmd::{Engine, Globals, Outcome, manifest_path, tools};
 
-/// How wide a screen is laid out where the width of the terminal is not known.
-const WIDTH: u16 = 100;
+/// How wide a screen is laid out where there is no terminal: the widest the layout takes, so nothing on
+/// it is cut.
+const WHOLE: u16 = u16::MAX;
 
 /// The usage screen `help` asks for. The root's ends with the `Tools:` section of the workspace
 /// `config` or `dir` names.
 pub fn usage(help: &Help, config: Option<&Path>, dir: Option<&Path>) -> String {
-    let width = Terminal::detect().width_or(Width::new(WIDTH));
+    let width = Terminal::detect().width_or(Width::new(WHOLE));
     let mut text = String::new();
     // A string takes every write.
     let _ = kolli::render(&Usage::new(help), width, &mut text);

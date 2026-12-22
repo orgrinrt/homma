@@ -15,7 +15,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow};
 use serde::Serialize;
 
 use self::docs::{Collection, Read};
@@ -23,13 +23,22 @@ use crate::cli::OutputFormat;
 use crate::cmd::{Globals, Outcome, config_path, load_config};
 use crate::output::{HumanRender, emit};
 
+/// The one place a take reads from.
+pub enum TakenFrom {
+    /// A directory holding `answers/` and `notes/`.
+    Documents(PathBuf),
+    /// A channel, and whose messages on it, the catalogue's king's where not named.
+    Channel {
+        name: String,
+        from: Option<String>,
+    },
+}
+
 /// A `homma answers` verb with what its line gave.
 pub enum AnswersOp {
     Take {
-        dir:     Option<PathBuf>,
-        channel: Option<String>,
-        from:    Option<String>,
-        into:    Option<PathBuf>,
+        source: TakenFrom,
+        into:   Option<PathBuf>,
     },
     Delegate {
         target: String,
@@ -279,34 +288,34 @@ pub fn run(globals: &Globals, op: &AnswersOp) -> Result<Outcome> {
             Ok(Outcome::Ok)
         },
         AnswersOp::Take {
-            dir,
-            channel,
-            from,
+            source,
             into,
         } => {
             let run = context(globals, root, &ws, into.as_deref())?;
-            let (read, source) = match (dir, channel) {
-                (Some(d), _) => {
-                    (docs::read_dir(d)?, Source::Dir {
-                        dir:    d,
+            let (read, source) = match source {
+                TakenFrom::Documents(dir) => {
+                    (docs::read_dir(dir)?, Source::Dir {
+                        dir,
                         person: ws.king(),
                     })
                 },
-                (None, Some(c)) => {
+                TakenFrom::Channel {
+                    name,
+                    from,
+                } => {
                     let from = from.as_deref().or(ws.king()).ok_or_else(|| {
                         anyhow!(
                             "name whose messages to take with --from: the catalogue has no king"
                         )
                     })?;
                     (
-                        docs::read_channel(root, &docs::msg_program(root), c, from)?,
+                        docs::read_channel(root, &docs::msg_program(root), name, from)?,
                         Source::Channel {
-                            channel: c,
+                            channel: name,
                             from,
                         },
                     )
                 },
-                (None, None) => bail!("name a --dir or a --channel to take from"),
             };
             let taken = take_documents(&run, read, &source, None)?;
             say(&taken.skipped, "skipped: ");

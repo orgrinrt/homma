@@ -159,17 +159,33 @@ fn token_source(cfg: &Config) -> impl Fn(Registry) -> std::result::Result<String
     }
 }
 
-/// The config a release verb works from, `run` the repository `run` names where the verb is that
-/// one.
-///
-/// Every clone under the workspace root is a member for a verb that acts on one repository, named or the
-/// working directory's, since which repositories a clone is for says nothing about which can be released from
-/// it. The sweep, `run` with no repository, keeps the scope: a container attaches clones it only reads, and a
-/// sweep over every clone would try to release those.
-pub(crate) fn config_for(globals: &Globals, run: Option<Option<&str>>) -> Result<Config> {
-    match run {
-        Some(None) => load_config(globals),
-        _ => load_config_whole(globals),
+/// Which clones of the workspace a release verb can find.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Clones {
+    /// Every clone under the workspace root, for a verb that acts on one repository, named or the
+    /// working directory's: which repositories a clone is for says nothing about which can be released
+    /// from it.
+    Every,
+    /// Those in the clone's scope, for the sweep, `run` with no repository: a container attaches clones
+    /// it only reads, and a sweep over every clone would try to release those.
+    InScope,
+}
+
+impl Clones {
+    /// Those `run` finds, given the repository its line named.
+    pub(crate) const fn for_run(repo: Option<&str>) -> Self {
+        match repo {
+            Some(_) => Self::Every,
+            None => Self::InScope,
+        }
+    }
+}
+
+/// The config a release verb works from, with the clones it can find as its members.
+pub(crate) fn config_for(globals: &Globals, clones: Clones) -> Result<Config> {
+    match clones {
+        Clones::Every => load_config_whole(globals),
+        Clones::InScope => load_config(globals),
     }
 }
 

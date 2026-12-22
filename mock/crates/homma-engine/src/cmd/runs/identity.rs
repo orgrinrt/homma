@@ -12,7 +12,8 @@ use kolli::{Bound, Runs, set};
 use super::{given, handed, owned, path, text, value, word};
 use crate::cli::shared::ToolVerb;
 use crate::cli::{self, Homma};
-use crate::cmd::answers::{self, AnswersOp};
+use crate::cmd::answers::{self, AnswersOp, TakenFrom};
+use crate::cmd::unfit::Unfit;
 use crate::cmd::{
     Engine,
     Globals,
@@ -260,13 +261,27 @@ impl Runs<cli::answers::Take, set![cli::answers::Answers, Homma]> for Engine {
         &mut self,
         args: Bound<'a, cli::answers::Take, set![cli::answers::Answers, Homma]>,
     ) -> Result<Outcome> {
+        use cli::answers::{Channel, Documents, From, Into};
+
         let g = globals!(self, args);
+        let documents = path(args.flag::<Documents, _>());
+        let channel = text(args.flag::<Channel, _>());
+        let source = match (documents, channel) {
+            (Some(dir), None) => TakenFrom::Documents(dir),
+            (None, Some(name)) => {
+                TakenFrom::Channel {
+                    name,
+                    from: text(args.flag::<From, _>()),
+                }
+            },
+            (Some(_), Some(_)) => return Err(Unfit::Both("--documents", "--channel").into()),
+            (None, None) => {
+                return Err(Unfit::Neither(vec!["--documents", "--channel"]).into());
+            },
+        };
         answers::run(&g, &AnswersOp::Take {
-            // No flag of this command declares a directory: see `crate::cli::answers`.
-            dir:     None,
-            channel: text(args.flag::<cli::answers::Channel, _>()),
-            from:    text(args.flag::<cli::answers::From, _>()),
-            into:    path(args.flag::<cli::answers::Into, _>()),
+            source,
+            into: path(args.flag::<Into, _>()),
         })
     }
 }
