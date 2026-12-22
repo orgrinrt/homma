@@ -436,7 +436,7 @@ impl Shown {
     }
 
     /// The line with the command of a call a denial refuses after what it holds,
-    /// a line break in it as `\n`. `seat denied` alone takes one.
+    /// each control character in it as its escape. `seat denied` alone takes one.
     #[must_use]
     pub fn command(self, command: &Command) -> Self {
         self.with(Part::Command(command.clone()))
@@ -490,14 +490,25 @@ impl fmt::Display for Shown {
                 Part::Blessing(b) => f.write_str(&b.lines().collect::<Vec<_>>().join("\n"))?,
                 Part::Reason(r) => f.write_str(r.as_str())?,
                 Part::Allowed(a) => f.write_str(a.as_str())?,
-                Part::Command(c) => {
-                    f.write_str(&c.text().replace('\r', "\\r").replace('\n', "\\n"))?;
-                },
+                Part::Command(c) => escaped(f, c.text())?,
                 Part::Open(m) | Part::Close(m) => f.write_str(m.as_str())?,
             }
         }
         Ok(())
     }
+}
+
+/// `text` with each control character, and each separator of lines that is none, as its escape, so what
+/// is printed is one line and moves nothing on the screen it is read on.
+fn escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
+    for c in text.chars() {
+        if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
+            write!(f, "{}", c.escape_default())?;
+        } else {
+            write!(f, "{c}")?;
+        }
+    }
+    Ok(())
 }
 
 /// A user hook registration as it is registered: `on` its event, `for` its

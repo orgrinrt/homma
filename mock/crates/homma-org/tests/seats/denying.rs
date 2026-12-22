@@ -233,3 +233,20 @@ fn a_seat_denies_a_command_where_a_line_that_is_answered_is_among_its_calls() {
         assert!(!rows.deny_a_command(&calls, "Edit2"), "{id}");
     }
 }
+
+// Mutation that fails it: a control character other than a line break printed as it is, or a letter
+// outside ASCII or a backslash of the command's own printed as an escape.
+#[test]
+fn a_control_character_of_the_command_is_printed_as_its_escape() {
+    assert_eq!(
+        refused_command(
+            "giving",
+            "git restore 'ä\\n\u{1b}[2J\r\t\u{7f}\u{9b}\u{2028}' --force"
+        )
+        .as_deref(),
+        Some(
+            "`no_restore` A restore loses work. Commit first. `git restore \
+             'ä\\n\\u{1b}[2J\\r\\t\\u{7f}\\u{9b}\\u{2028}' --force`"
+        )
+    );
+}

@@ -25,8 +25,9 @@
 //!    launcher pin in `mockspace.toml`, and a `core.hooksPath` through which
 //!    per-repo git hooks fire. It holds no reader of the toml or of the hooks
 //!    path of its own, and refuses where it cannot ask. An answer from a homma
-//!    older than the script lacks the hooks; the script says so and judges no
-//!    adoption.
+//!    older than the script lacks whether that path counts; the script works it
+//!    out where the rest of the answer decides it, and otherwise says so and
+//!    judges no adoption.
 //! 5. If healthy: silent allow. If anything is missing: structured deny
 //!    with a hookSpecificOutput payload pointing at the fix.
 //!
@@ -237,6 +238,7 @@ has_toml=false
 has_mock_dir=false
 has_pin=false
 has_hooks=false
+hooks_set=false
 
 problems=()
 fix=""
@@ -258,12 +260,25 @@ if [ -f "$WS/homma.toml" ]; then
         status_err=""
         facts=""
         if [ "$status_rc" -eq 0 ]; then
-            facts=$(printf '%s' "$status_out" | jq -r '.repos[0].surfaces | [.mockspace_toml, .mock_dir_name, .mock_dir, .launcher_pin, .mockspace_hooks] | map(tostring) | join("|")' 2>/dev/null)
+            facts=$(printf '%s' "$status_out" | jq -r '.repos[0].surfaces | [.mockspace_toml, .mock_dir_name, .mock_dir, .launcher_pin, .mockspace_hooks, .git_hooks_path] | map(tostring) | join("|")' 2>/dev/null)
         fi
-        IFS='|' read -r has_toml mock_dir_name has_mock_dir has_pin has_hooks <<<"$facts"
+        IFS='|' read -r has_toml mock_dir_name has_mock_dir has_pin has_hooks hooks_set <<<"$facts"
         case "$has_toml$has_mock_dir$has_pin" in
             truetruetrue|truetruefalse|truefalsetrue|truefalsefalse|falsetruetrue|falsetruefalse|falsefalsetrue|falsefalsefalse) ;;
             *) status_rc=1 ;;
+        esac
+        # An answer from a homma older than this script lacks the hooks and says
+        # whether a hooks path is set. None is no surface, and one beside another
+        # surface is one whichever directory it names. One beside neither could be
+        # either, and stays as it was read.
+        case "$has_hooks" in
+            true|false) ;;
+            *)
+                if [ "$hooks_set" = "false" ]; then
+                    has_hooks=false
+                elif [ "$hooks_set" = "true" ] && {{ [ "$has_mock_dir" = "true" ] || [ "$has_pin" = "true" ]; }}; then
+                    has_hooks=true
+                fi ;;
         esac
 
         if [ "$status_rc" -ne 0 ]; then
@@ -277,10 +292,10 @@ if [ -f "$WS/homma.toml" ]; then
             problems+=("the mockspace surfaces could not be read: $status_err")
             add_fix "Read \`$WS/homma.toml\`; homma could not report on repo \`$match_name\`."
         elif [ "$has_toml" = "true" ] && [ "$has_hooks" != "true" ] && [ "$has_hooks" != "false" ]; then
-            # A homma older than this script answers without the hooks. Two
-            # surfaces of three can be drift or none, and a refusal here would
-            # stop every commit until the two are of one revision, so the
-            # adoption is left unjudged and the reason is said.
+            # The hooks path is set, beside neither other surface, and nothing
+            # says whose it is. A refusal here would stop every commit until
+            # homma and this script are of one revision, so the adoption is left
+            # unjudged and the reason is said.
             printf '%s\n' "the homma on PATH is older than this gate and does not say whether the hooks path of repo \`$match_name\` is mockspace's, so its adoption is not judged" >&2
         elif [ "$has_toml" = "true" ]; then
             adoption=0

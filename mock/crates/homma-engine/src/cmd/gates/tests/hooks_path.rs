@@ -207,48 +207,107 @@ fn gate_e2e_git_shooks_directory_with_the_pin_and_no_mock_dir_names_the_mock_dir
     );
 }
 
-/// The surfaces a stub answers with: the toml and the mock directory and no pin, and `hooks` as the
-/// last field, whatever it says.
-fn surfaces_with(hooks: &str) -> String {
-    format!(
-        "{{\"repos\":[{{\"surfaces\":{{\"mockspace_toml\":true,\"mock_dir_name\":\"mock\",\
-         \"mock_dir\":true,\"launcher_pin\":false{hooks}}}}}]}}"
+/// One state of a repo the gate asks about: the mock directory, the pin, whether a hooks path is set
+/// and whether it counts, with what the gate does under the answer whole.
+struct State {
+    mock_dir: bool,
+    pin:      bool,
+    set:      bool,
+    counts:   bool,
+    denied:   bool,
+}
+
+/// Every state there is. A path that is set counts beside another surface, so it is left to say in a
+/// repo with neither alone.
+fn every_state() -> Vec<State> {
+    let mut states = Vec::new();
+    for (mock_dir, pin) in [(true, true), (true, false), (false, true), (false, false)] {
+        for (set, counts) in [(false, false), (true, false), (true, true)] {
+            if set && !counts && (mock_dir || pin) {
+                continue;
+            }
+            let surfaces = [mock_dir, pin, counts].into_iter().filter(|s| *s).count();
+            states.push(State {
+                mock_dir,
+                pin,
+                set,
+                counts,
+                denied: surfaces == 1 || surfaces == 2,
+            });
+        }
+    }
+    states
+}
+
+/// The answer to `agent status` of a repo in `state`, with whether the path counts left out where
+/// `older`, as a homma of before that field answers.
+fn answer(state: &State, older: bool) -> Answer {
+    let mut surfaces = serde_json::json!({
+        "mockspace_toml": true,
+        "mock_dir_name": "mock",
+        "mock_dir": state.mock_dir,
+        "launcher_pin": state.pin,
+        "git_hooks_path": state.set,
+    });
+    if !older {
+        surfaces["mockspace_hooks"] = state.counts.into();
+    }
+    Answer::Text(serde_json::json!({ "repos": [{ "surfaces": surfaces }] }).to_string())
+}
+
+/// Whether the gate refused, and what it wrote on standard error.
+fn judged(answer: Answer) -> (bool, String) {
+    let out = gate_in_a_workspace(Some("exit 0"), true, answer, false);
+    (
+        String::from_utf8_lossy(&out.stdout).contains("\"permissionDecision\":\"deny\""),
+        String::from_utf8(out.stderr).unwrap(),
     )
 }
 
 #[test]
-fn gate_e2e_a_homma_older_than_the_gate_leaves_the_adoption_unjudged_and_says_so() {
-    // Two surfaces of three are known and one is missing, which with the third is drift either
-    // way here. The answer that does not hold the third is still no refusal: the control beside it
-    // is the same answer with the field, which is one.
-    let without = gate_in_a_workspace(Some("exit 0"), true, Answer::Text(surfaces_with("")), false);
-    let stderr = String::from_utf8_lossy(&without.stderr);
-    assert_eq!(String::from_utf8_lossy(&without.stdout), "", "{stderr}");
-    assert!(stderr.contains("older than this gate"), "{stderr}");
-    assert_eq!(stderr.lines().count(), 1, "{stderr}");
-    for hooks in ["true", "false"] {
-        let answer = surfaces_with(&format!(",\"mockspace_hooks\":{hooks}"));
-        let with = gate_in_a_workspace(Some("exit 0"), true, Answer::Text(answer), false);
-        let stdout = String::from_utf8_lossy(&with.stdout);
-        assert!(
-            stdout.contains("\"permissionDecision\":\"deny\""),
-            "{hooks}: {stdout}"
-        );
-        assert_eq!(
-            stdout.contains("core.hooksPath is not set"),
-            hooks == "false",
-            "{hooks}: {stdout}"
-        );
-        assert_eq!(String::from_utf8_lossy(&with.stderr), "", "{hooks}");
+fn gate_e2e_a_homma_older_than_the_gate_is_judged_by_all_its_answer_decides() {
+    // The older answer lacks whether the path counts and says whether one is set. That decides
+    // every state but a path beside neither other surface, which alone goes through, and is said.
+    let states = every_state();
+    assert_eq!(states.len(), 9);
+    let mut failed = Vec::new();
+    for state in &states {
+        let State {
+            mock_dir,
+            pin,
+            set,
+            counts,
+            denied,
+        } = *state;
+        let named = format!("mock dir {mock_dir}, pin {pin}, path set {set}, counts {counts}");
+        let whole = judged(answer(state, false));
+        if whole != (denied, String::new()) {
+            failed.push(format!("whole, {named}: {whole:?}"));
+        }
+        let undecided = set && !mock_dir && !pin;
+        let (refused, said) = judged(answer(state, true));
+        let said_so = said.contains("older than this gate") && said.lines().count() == 1;
+        if refused != (denied && !undecided) || said_so != undecided || said.is_empty() == undecided
+        {
+            failed.push(format!("older, {named}: {refused} {said:?}"));
+        }
     }
+    assert!(failed.is_empty(), "{failed:#?}");
 }
 
 #[test]
 fn gate_e2e_a_homma_older_than_the_gate_is_still_asked_for_the_shared_configs() {
+    let undecided = State {
+        mock_dir: false,
+        pin:      false,
+        set:      true,
+        counts:   true,
+        denied:   true,
+    };
     let out = gate_in_a_workspace(
         Some("echo '  deny.toml is missing, and is required here'; exit 1"),
         true,
-        Answer::Text(surfaces_with("")),
+        answer(&undecided, true),
         false,
     );
     let stdout = String::from_utf8_lossy(&out.stdout);
