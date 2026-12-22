@@ -1,0 +1,50 @@
+5fe77a1b chore: lock src changelist 202612222201-lx1d
+fd979f4c test: record the suites over the last of the round
+b74709b3 fix: keep the word of a hidden verb off the screen of start wait
+1ab05d4e fix: name what each exit of start wait covers
+f2e6abc7 chore: lock doc changelist 202612222201-lx1d
+25ef4aca docs: let an operand stand in any rule between flags
+c7e3aeeb docs: any rule between flags may name an operand
+dcb5f8c2 chore: unlock design round, deprecate its locked design
+4801cb11 test: record the suites over what the one reader left
+cc7ebedc fix: refuse --all beside a repository and say the codes of start wait
+4b3f68cc docs: src changelist on what the one reader left as it was
+1383ff9b chore: lock doc changelist 202612222201-lx1d
+1323ec14 docs: say what help runs and which rules take an operand
+6c7bfe87 docs: topic and changelist on what the one reader left as it was
+b359d07b chore: close design round 202612222050-tsvu
+aed7e70b chore: lock src changelist 202612222050-tsvu
+d12b6681 test: record the suites over the first command as a mode of the engine
+1863e15f test: hold which stream and status each reply of the mode has
+b878d433 refactor: read a first command and an injected tool by one type
+76688ec7 chore: lock doc changelist 202612222050-tsvu
+88c8c5e3 docs: design a first command as an argv that names a program
+fbb4e50b docs: one type for a command, in the design of the first command
+a9b228b9 chore: unlock design round, deprecate its locked design
+b176d2bf feat: run the first command of a small call as a mode of the engine
+192d733c docs: src changelist for the first command as a mode of the engine
+496366ab chore: lock doc changelist 202612222050-tsvu
+c42f1922 docs: design the first command as a mode of the engine
+0b504ef2 docs: doc changelist for the first command as a mode of the engine
+ea97efcc feat: read every command line of the engine through kolli
+f293ee84 chore: close design round 202612221447-tpa1
+47dfa326 chore: lock src changelist 202612221447-tpa1
+34156700 test: record the suites over the command line read by kolli
+2c0255ef fix: say what leaving a repository out means for each release verb
+44d14774 test: hold what an operand left out means on each screen
+89cc94ba fix: refuse a flag among the words of help
+5d6bc049 test: hold help with a flag among its words, and a screen on a terminal
+322f7191 docs: list the source again with help held to plain words
+82d1c9f3 chore: lock doc changelist 202612221447-tpa1
+d411e12f docs: say that no word of help is a flag and what follows the words
+ea292e40 docs: list the design again with a word of help a word
+c2e36208 docs: refuse a flag among the words of help
+d43cb49f chore: deprecate src changelist 202612221447-tpa1
+7398096f chore: unlock design round, deprecate its locked design
+2107d365 fix: print help of a command and never run it
+e270f14d test: hold what the review found of help, width, tails and scope
+9114b0c9 docs: list the source again after the review
+c9f16067 chore: lock doc changelist 202612221447-tpa1
+0f1783cf docs: say what help runs, what a tail takes and how wide a screen is
+d49bd91e docs: list the design again after the review
+f2d6c45b docs: answer what a review of the command line found
