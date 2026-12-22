@@ -72,7 +72,6 @@ pub const TOOL: Tool = Tool {
     // convention, each of them would be refused as a setting this tool does
     // not have, before the engine ever ran. A setting of the person's scope
     // written there is still refused, and the person's file is checked whole.
-    repo_file: RepoFile::EngineReadsToo,
     commands: workspace::COMMANDS,
     hooks: Hooks {
         verify_engine_dir: Some(engine_dir_holds_the_engine),
