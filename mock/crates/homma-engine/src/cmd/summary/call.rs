@@ -172,6 +172,10 @@ impl OneShot for Asked {
     }
 }
 
+#[cfg(test)]
+#[path = "call_tests.rs"]
+mod tests;
+
 /// Why a run gave no answer, in a line.
 enum End {
     /// It did not start, or ended with [`CANNOT_SERVE`].

@@ -379,3 +379,26 @@ fn the_printed_brief_names_each_thing_its_command_why_and_quotes() {
     );
     assert!(text.contains("1 line(s) of the answer"), "{text}");
 }
+
+/// Failing control: a brief's key that leaves the first command or its model out is the same for two
+/// of the three.
+#[test]
+fn a_brief_is_kept_by_the_first_command_and_its_model_too() {
+    let named = |first: Option<&str>, model: Option<&str>| {
+        SummaryConfig {
+            first: first.map(Into::into),
+            first_model: model.map(Into::into),
+            ..on()
+        }
+    };
+    let key = |s: &SummaryConfig| super::brief::key(s, &docs(), &[0, 1], "work");
+    let (none, first, model) = (
+        named(None, None),
+        named(Some("a"), None),
+        named(Some("a"), Some("full")),
+    );
+    assert_ne!(key(&none), key(&first));
+    assert_ne!(key(&first), key(&model));
+    // the control: the same settings give the same key
+    assert_eq!(key(&first), key(&named(Some("a"), None)));
+}

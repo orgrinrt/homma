@@ -164,6 +164,7 @@ fn any_other_end_of_the_first_is_a_failed_call_and_the_command_is_not_run() {
     for (end, why) in [
         ("echo 'a fault' >&2\nexit 1", "a fault"),
         ("echo 'near it' >&2\nexit 70", "near it"),
+        ("kill -KILL $$", "the command said nothing"),
         ("echo not json", "no JSON result"),
         (marked, "refused by it"),
         (&answer(""), "the answer was empty"),

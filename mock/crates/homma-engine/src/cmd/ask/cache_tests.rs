@@ -1,7 +1,10 @@
 //! The cache: when an entry expires, the cap, a write in flight, and where the cache sits.
 
-use super::cache::Cache;
+use homma_api::SummaryConfig;
+
+use super::cache::{Asker, Cache, answer_key, partial_key};
 use super::tests::cache;
+use crate::cmd::summary::version_of;
 
 /// Two entries, `old` read `age` ago and `new` just now, each of `len` bytes.
 fn aged(c: &Cache, age: std::time::Duration, len: usize) -> std::time::SystemTime {
@@ -159,4 +162,35 @@ fn an_ask_sweeps_its_cache_before_it_answers_even_a_refused_one() {
         "the pass is off by default, so the ask is refused"
     );
     assert!(!c.dir().join("partials/old").exists());
+}
+
+/// Failing control: a marker put into the names where no first command is set moves the first two; a
+/// name left out of them leaves one of the rest where it was.
+#[test]
+fn the_keys_are_as_they_were_with_no_first_command_and_move_with_it_and_its_model() {
+    let none = SummaryConfig::default();
+    let keys = |s: &SummaryConfig| {
+        let asker = Asker::from(s);
+        [partial_key("d", "r", asker), answer_key("q", "r", asker, &["d"])]
+    };
+    assert_eq!(keys(&none), [
+        version_of(&["d", "r", "claude", "haiku"]),
+        version_of(&["q", "r", "claude", "haiku", "d"]),
+    ]);
+    let named = |first: &str, model: Option<&str>| {
+        SummaryConfig {
+            first: Some(first.into()),
+            first_model: model.map(Into::into),
+            ..SummaryConfig::default()
+        }
+    };
+    let all =
+        [none, named("a", None), named("b", None), named("a", Some("full"))].map(|s| keys(&s));
+    for (i, one) in all.iter().enumerate() {
+        for other in &all[i + 1 ..] {
+            assert!(one[0] != other[0] && one[1] != other[1], "{all:?}");
+        }
+    }
+    // unset, the first command's model is the command's
+    assert_eq!(keys(&named("a", None)), keys(&named("a", Some("haiku"))));
 }

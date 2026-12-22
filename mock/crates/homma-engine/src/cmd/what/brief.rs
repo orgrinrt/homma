@@ -288,7 +288,7 @@ fn listed(docs: &[Doc], cands: &[usize], note: String) -> Brief {
 
 /// The key a brief is kept under: the work, both rules, what answers, and each candidate's name
 /// and the digest of its text.
-fn key(settings: &SummaryConfig, docs: &[Doc], cands: &[usize], work: &str) -> String {
+pub(super) fn key(settings: &SummaryConfig, docs: &[Doc], cands: &[usize], work: &str) -> String {
     let texts: Vec<String> = cands
         .iter()
         .map(|&i| {
