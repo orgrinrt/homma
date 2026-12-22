@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! `[summary] first` naming a mode of the engine: the engine starts its own file for it, whatever that
-//! file is called and wherever it sits, and asks no `homma` of the path. No run here has a key, so no
+//! `[summary] first` naming `homma oneshot`: the engine starts its own file for it, whatever that file
+//! is called and wherever it sits, and asks no `homma` of the path. No run here has a key, so no
 //! request is made; `command` is a script of the test.
 
 #![cfg(unix)]
@@ -16,7 +16,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
-/// A workspace that names the mode, with the engine placed beside it under a name of its own and a
+/// A workspace that names it, with the engine placed beside it under a name of its own and a
 /// `homma` first on the path that writes down it was asked.
 struct World {
     dir: tempfile::TempDir,
@@ -95,10 +95,10 @@ impl World {
     }
 }
 
-// Mutation: `homma` looked up on the path writes its line; a mode that is not there, or that does not
+// Mutation: `homma` looked up on the path writes its line; a command that is not there, or that does not
 // start, says another reason than the key's.
 #[test]
-fn a_first_that_is_a_mode_of_the_engine_is_the_file_that_is_running() {
+fn a_first_that_is_the_engines_command_is_the_file_that_is_running() {
     let world = World::new();
     let out = world.summarise(None);
     let err = String::from_utf8(out.stderr).unwrap();
@@ -116,9 +116,9 @@ fn a_first_that_is_a_mode_of_the_engine_is_the_file_that_is_running() {
     assert_eq!(world.calls(), "command unset\n");
 }
 
-// Mutation: a mode started without the environment finds no key, and `command` answers.
+// Mutation: a child started without the environment finds no key, and `command` answers.
 #[test]
-fn the_mode_is_handed_the_variable_of_its_key() {
+fn it_is_handed_the_variable_of_its_key() {
     let world = World::new();
     let out = world.summarise(Some("made-up-first\nmade-up-second"));
     let err = String::from_utf8(out.stderr).unwrap();

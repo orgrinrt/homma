@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use super::recording::{Seen, ran, refusal};
+use super::recording::{Seen, Stopped, ran, read, refusal};
 use super::*;
 
 // Mutation: the version taken from the crate whatever the build named, or an empty revision printed as
@@ -22,7 +22,7 @@ fn the_version_is_the_named_revision_else_the_crates() {
 
 #[test]
 fn parse_slug_happy_path() {
-    let (o, n) = forge::ForgeOp::parse_slug("woodland/homma").unwrap();
+    let (o, n) = forge::parse_slug("woodland/homma").unwrap();
     assert_eq!(o, "woodland");
     assert_eq!(n, "homma");
 }
@@ -30,7 +30,7 @@ fn parse_slug_happy_path() {
 #[test]
 fn parse_slug_empty_fails() {
     assert!(matches!(
-        forge::ForgeOp::parse_slug(""),
+        forge::parse_slug(""),
         Err(forge::SlugError::Empty)
     ));
 }
@@ -38,7 +38,7 @@ fn parse_slug_empty_fails() {
 #[test]
 fn parse_slug_no_separator_fails() {
     assert!(matches!(
-        forge::ForgeOp::parse_slug("homma"),
+        forge::parse_slug("homma"),
         Err(forge::SlugError::Missing)
     ));
 }
@@ -46,7 +46,7 @@ fn parse_slug_no_separator_fails() {
 #[test]
 fn parse_slug_three_parts_fails() {
     assert!(matches!(
-        forge::ForgeOp::parse_slug("a/b/c"),
+        forge::parse_slug("a/b/c"),
         Err(forge::SlugError::TooManyParts)
     ));
 }
@@ -54,7 +54,7 @@ fn parse_slug_three_parts_fails() {
 #[test]
 fn parse_slug_trailing_slash_fails() {
     assert!(matches!(
-        forge::ForgeOp::parse_slug("a/"),
+        forge::parse_slug("a/"),
         Err(forge::SlugError::Missing)
     ));
 }
@@ -62,7 +62,7 @@ fn parse_slug_trailing_slash_fails() {
 #[test]
 fn parse_slug_leading_slash_fails() {
     assert!(matches!(
-        forge::ForgeOp::parse_slug("/a"),
+        forge::parse_slug("/a"),
         Err(forge::SlugError::Empty)
     ));
 }
@@ -89,6 +89,22 @@ fn a_line_of_one_word_runs_that_command_with_nothing_given() {
     assert!(!seen.on("full"));
     assert_eq!(seen.globals.output, OutputFormat::Human);
     assert_eq!(seen.globals.verbosity, 0);
+}
+
+// Mutation: a line that runs the command it asks the screen of, or stops with another's.
+#[test]
+fn a_line_that_asks_for_help_stops_with_the_screen_of_the_command_it_reached() {
+    for (line, trail) in [
+        (&["--help"][..], &["homma"][..]),
+        (&["org", "-h"], &["org", "homma"]),
+        (&["org", "list", "--help"], &["list", "org", "homma"]),
+    ] {
+        let Err(Stopped::Help(help)) = read(line) else {
+            panic!("{line:?} did not stop for help");
+        };
+        let names: Vec<&str> = help.trail.iter().copied().collect();
+        assert_eq!(names, trail, "{line:?}");
+    }
 }
 
 #[test]
@@ -267,7 +283,8 @@ fn a_release_run_takes_no_attach_and_a_plan_does_not() {
     assert!(line.starts_with("homma: no flag `--no-attach`"), "{line}");
 }
 
-// Mutation: the mode on the screen is offered as a command to type, which none of the engine's children is.
+// Mutation: `oneshot` on the screen is offered as a command to type, which none of the engine's
+// children is.
 #[test]
 fn oneshot_takes_a_model_and_a_prompts_file_and_is_on_no_screen() {
     let line = ["oneshot", "--model", "full-id", "--system-prompt-file", "/tmp/p"];

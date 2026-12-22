@@ -50,9 +50,9 @@ mod tests {
     // Mutation: a body that takes the root's flags starts logging, and at its debug level the key's
     // header is a line of it.
     #[test]
-    fn the_mode_starts_no_logging_however_much_the_line_asks_for() {
-        let mode = ["-vvv", "oneshot", "--model", "m", "--system-prompt-file", "/no/such/file"];
-        assert!(!logs(&mode));
+    fn it_starts_no_logging_however_much_the_line_asks_for() {
+        let oneshot = ["-vvv", "oneshot", "--model", "m", "--system-prompt-file", "/no/such/file"];
+        assert!(!logs(&oneshot));
         // the control: a command beside it, over a manifest that is not there
         assert!(logs(&["-vvv", "--config", "/no/such/file", "status"]));
     }

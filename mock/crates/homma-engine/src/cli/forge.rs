@@ -38,26 +38,21 @@ command! {
     }
 }
 
-/// What a `forge` verb does with its operands before it asks a forge anything.
-pub enum ForgeOp {}
-
-impl ForgeOp {
-    /// Split a `<owner>/<name>` string into its parts.
-    pub fn parse_slug(slug: &str) -> Result<(&str, &str), SlugError> {
-        let mut parts = slug.splitn(2, '/');
-        let owner = parts
-            .next()
-            .filter(|s| !s.is_empty())
-            .ok_or(SlugError::Empty)?;
-        let name = parts
-            .next()
-            .filter(|s| !s.is_empty())
-            .ok_or(SlugError::Missing)?;
-        if name.contains('/') {
-            return Err(SlugError::TooManyParts);
-        }
-        Ok((owner, name))
+/// Split a `<owner>/<name>` string into its parts.
+pub fn parse_slug(slug: &str) -> Result<(&str, &str), SlugError> {
+    let mut parts = slug.splitn(2, '/');
+    let owner = parts
+        .next()
+        .filter(|s| !s.is_empty())
+        .ok_or(SlugError::Empty)?;
+    let name = parts
+        .next()
+        .filter(|s| !s.is_empty())
+        .ok_or(SlugError::Missing)?;
+    if name.contains('/') {
+        return Err(SlugError::TooManyParts);
     }
+    Ok((owner, name))
 }
 
 /// Parse error for a `<owner>/<name>` slug argument.

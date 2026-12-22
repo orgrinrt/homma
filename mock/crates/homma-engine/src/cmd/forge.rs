@@ -25,7 +25,7 @@ use homma_core::{
 use serde::Serialize;
 
 use crate::cli::OutputFormat;
-use crate::cli::forge::ForgeOp;
+use crate::cli::forge::parse_slug;
 use crate::output::HumanRender;
 
 /// Construct a boxed [`Forge`] client from a config entry.
@@ -83,7 +83,7 @@ pub mod show {
     }
 
     pub fn run(cfg: &Config, forge_name: &str, slug: &str, format: OutputFormat) -> Result<()> {
-        let (owner, name) = ForgeOp::parse_slug(slug)?;
+        let (owner, name) = parse_slug(slug)?;
         let forge_cfg = resolve_forge(cfg, forge_name)?;
         let client = client_from_config(forge_cfg);
         let meta = client
@@ -142,7 +142,7 @@ pub mod exists {
     }
 
     pub fn run(cfg: &Config, forge_name: &str, slug: &str, format: OutputFormat) -> Result<()> {
-        let (owner, name) = ForgeOp::parse_slug(slug)?;
+        let (owner, name) = parse_slug(slug)?;
         let forge_cfg = resolve_forge(cfg, forge_name)?;
         let client = client_from_config(forge_cfg);
         let exists = client

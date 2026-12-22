@@ -4,7 +4,7 @@
 //--------------------------------------------------------------------------------------------------
 
 //! A first command that runs past its limit, which is given here and not waited out, and one that
-//! prints what the engine's own mode does.
+//! prints what `homma oneshot` does.
 
 #![cfg(unix)]
 
@@ -59,10 +59,10 @@ fn a_first_that_runs_past_its_limit_is_a_failed_call_and_the_command_is_not_aske
     );
 }
 
-// Mutation: a field of the mode's line under another name, or a status other than the one read here,
+// Mutation: a field of the command's line under another name, or a status other than the one read here,
 // is an answer the pass does not take.
 #[test]
-fn what_the_mode_says_is_what_the_pass_reads() {
+fn what_oneshot_says_is_what_the_pass_reads() {
     let dir = tempfile::tempdir().unwrap();
     let through = |reply: &Reply| {
         let (line, status) = reply.line();
