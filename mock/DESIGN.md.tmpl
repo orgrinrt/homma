@@ -1637,7 +1637,7 @@ than typed into a session. Its source is `--documents`, a directory holding `ans
 and `notes/` of JSON documents, or `--channel`, which runs the workspace's `msg`
 tool for the messages of kind `answer` and `note` from `--from` (by default the
 handle of the catalogue's king, and required where the catalogue has none)
-and takes each body that is a JSON document. One of the two is given, and never both. A document is checked before
+and takes each body that is a JSON document. One of the two is given, and never both, and `--from` is read only with `--channel`. A document is checked before
 anything is derived from it, because whoever can open the page wrote it: a
 timestamp in `at`, an identifier of plain characters in `id`, `key` and `where`,
 a `kind` of plain characters (`registry` is the one the engine reads: a bare id on it names the `question` row of that id), text in `asks`, `choice` and `text`, a list
@@ -1917,8 +1917,8 @@ A name that is no built-in and no promoted tool is refused saying so, and that
 `homma --help`, `homma help` and bare `homma` end with a `Tools:` section after the built-in
 commands, one line per tool the workspace has: the name and the summary, and for a
 tool that is not a subcommand how it is run (`homma tools run <name>`). The
-workspace is the one `--dir` or `--config` names, read as every flag of the line is, so
-the help of a line and the command of the same line never name two workspaces. Help never
+workspace is the one `--dir` or `--config` names before the `--help`, which stops the line, so a
+flag after it is not read. Help never
 fails for want of one: with no workspace, no tools directory, or off unix, the
 section is left out, and a descriptor that cannot be read is listed by its
 directory's name as broken.
@@ -1951,7 +1951,7 @@ flag of a group is the group's alone, read where the group runs bare: the `--rol
 `--all` of `release versions`, the `--json` of `release estate`, and the root's `--version`. A verb
 under the group may spell a flag of its own the same way, as `start prompt --role` and `release run
 --version` do, and a line that gives a flag of the group alone and then names a verb is refused naming
-the flag, so nothing on a line is accepted and left unread.
+the flag, so no flag of a group alone is accepted and left unread.
 
 No command spells a flag as one read from above is spelled, and the build refuses the declaration: one
 spelling on one line would be two flags. So the directory `answers take` reads is `--documents`, since
@@ -1959,7 +1959,8 @@ spelling on one line would be two flags. So the directory `answers take` reads i
 
 A value that is not plain text has a value type beside the declarations, and a value the type refuses
 is refused in the type's words: the output format and the line format, a role, a kind of answer, a
-release level and a version, a session's role and place, an instant, a count of at least one. Where a
+release level and a version, a session's role and place, an instant, a count of at least one. Where the
+values are a closed set, the flag's summary names them, so the screen says what the flag takes. Where a
 flag is given bare or with a value written onto it, `--spoken` and `--spoken=false`, the next argument
 is never its value.
 
@@ -1982,8 +1983,10 @@ above by one function into one value, `Globals`, which the command bodies take.
 A word the root has no command for is the name of a promoted tool, and a word a built-in group has no
 verb for is a verb of the tool of the group's name. In both the word and everything after it are
 handed on as written: no flag after the word is read here, and the tool reads its own line. The flags
-before the word are this line's, read and refused as anywhere. `homma tools run <name>`, `homma
-identity launch <name>` and `homma hook run <event>` hand on what follows their operand the same way.
+before the word are this line's, read and refused as anywhere, and the `--format` of `surface`, which
+its own verbs read and no tool does, is refused there. `homma tools run <name>`, `homma
+identity launch <name>` and `homma hook run <event>` hand on what follows their operand the same way,
+from the first argument on whatever it is: a flag of the root's, `--help` and `--` are the tail's there.
 
 A group named with nothing after it, where it has nothing to run bare, prints its usage screen and
 exits 2. `start`, `tools`, `release auth`, `release versions` and `release estate` run bare.
@@ -2001,27 +2004,37 @@ list over its bound each have their line.
 
 A rule between flags is the command's own and is refused by the command, as an `Unfit`, in the same
 place and with the same exit: two flags of which at most one may be given, a flag read only beside
-another, a set given whole or not at all, and a set of which one must be given. The line names each
+another, a set given whole or not at all, a set of which one must be given, and a flag the group's own
+verbs read given before a word handed to a tool. The line names each
 flag by its long spelling, and an operand by its name in angle brackets.
 
 A name that is no built-in and no promoted tool keeps the refusal the tools section gives it.
 
 ### Help
 
-`--help` and `-h` stop the line where they stand, at any depth, and print the usage screen of the
-command reached, with exit 0: the usage line, the command's summary, then its commands with their
+`--help` and `-h` stop the line where they stand, at any depth, unless they stand in words handed on,
+and print the usage screen of the command reached, with exit 0: the usage line, the command's summary, then its commands with their
 summaries, its operands, its flags, and the flags of the commands above it. A flag that must be given
 is written out on the usage line. Whatever stops a line first wins, so a refusal earlier on the line is
 reported and the help is not.
 
-The screen is laid out by kolli at the terminal's width, and whole where there is no terminal, and
-worded from the declarations, so a command that exists is on its
+The screen is laid out by kolli and worded from the declarations, so a command that exists is on its
 group's screen and a flag that is read is on its command's. The commands the engine runs as children
 of its own are the exception: they are declared, run and refused like any other, and left off the
-screen and out of what `homma what` finds.
+screen and out of what `homma what` finds. An operand has no such exception, so the words git hands
+`release gate` and `hook run` are on their screens.
 
-The root's screen ends with the `Tools:` section. `homma help <words>` prints the screen that `homma
-<words> --help` prints. Bare `homma` prints the root's screen and exits 2.
+The width is the stream's. Where the screen goes to a terminal and `COLUMNS` says how wide, it is laid
+out to that and a summary that does not fit is cut. Everywhere else, a pipe, a file, a terminal that
+does not say, it is laid out whole and nothing on it is cut.
+
+The root's screen ends with the `Tools:` section. A line stopped for help hands back no flag it read, so
+the value types of `--config` and `--dir` note what they read, and the section is listed from that. Bare
+`homma` prints the root's screen and exits 2.
+
+`homma help <words>` prints the screen of the command the words name, the screen `homma <words> --help`
+prints, and never runs it: a word after a command that holds no commands is refused as one word too
+many. A word that is a tool's is handed to the tool with `--help` after it.
 
 `homma --version`, with no command, prints the version. Before a command it is refused, as any flag
 of a command alone is.
