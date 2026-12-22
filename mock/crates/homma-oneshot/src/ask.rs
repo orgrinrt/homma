@@ -8,14 +8,13 @@
 use std::fmt;
 use std::time::Duration;
 
-use homma_api::ONESHOT_KEY_VAR;
+use homma_api::{ONESHOT_KEY_VAR, SUMMARY_LIMIT};
 use homma_core::tls::agent_builder;
 use serde_json::json;
 
 use crate::{Reply, read};
 
-/// Where the API answers. No option, variable or file names another, so nothing a repository holds
-/// can have the key sent elsewhere.
+/// Where the API answers. No option, variable or file has this program send the key elsewhere.
 pub const ADDRESS: &str = "https://api.anthropic.com";
 
 /// The version of the API the request is written for.
@@ -24,8 +23,8 @@ const VERSION: &str = "2026-10-21";
 /// The most tokens of an answer, with room for a model that thinks before it answers.
 const MAX_TOKENS: u32 = 16_000;
 
-/// How long the API is given, under the five minutes the pass gives this program.
-const LIMIT: Duration = Duration::from_secs(240);
+/// How long the API is given, a minute under what the pass gives this program.
+const LIMIT: Duration = Duration::from_secs(SUMMARY_LIMIT.as_secs() - 60);
 
 /// How many characters of a line said are kept.
 const LINE: usize = 200;
@@ -85,6 +84,7 @@ pub struct Question {
 #[must_use]
 pub fn ask(address: &str, key: &Key, question: &Question) -> Reply {
     let agent = agent_builder().redirects(0).timeout(LIMIT).build();
+    // The library writes this header to a logger at its debug level: this program installs none.
     let sent = agent
         .post(&format!("{address}/v1/messages"))
         .set("x-api-key", &key.0)

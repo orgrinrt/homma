@@ -248,7 +248,7 @@ fn stand_in(dir: &std::path::Path, body: &str) -> super::call::Command {
     super::call::Command {
         program: script.display().to_string(),
         model:   "haiku".into(),
-        limit:   super::call::LIMIT,
+        limit:   homma_api::SUMMARY_LIMIT,
     }
 }
 

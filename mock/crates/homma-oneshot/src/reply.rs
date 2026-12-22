@@ -7,9 +7,9 @@
 
 use serde::Deserialize;
 
-/// The code of an error that says the month's cap on spending is reached, which has the status of a
-/// request made too soon.
-const SPENT: &str = "enforced_spend_limit_reached";
+/// The codes of an error that says a limit on spending is reached, the one of the account's tier and
+/// the one of its contract, which have the status of a request made too soon.
+const SPENT: [&str; 2] = ["enforced_spend_limit_reached", "contract_spend_limit_reached"];
 
 /// What came of a question.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,10 +70,10 @@ pub fn read(status: u16, body: &str) -> Reply {
     let code = error.details.and_then(|d| d.error_code);
     let why = format!("the API answered {status}: {}", error.message);
     match status {
-        // A spend limit the account set is a 400 like a request the API cannot read, and this
-        // request's form is a constant.
+        // A spend limit the account set is a 400 like a request the API cannot take, and only the
+        // message, which is said, tells them apart.
         400 | 402 => Reply::CannotServe(why),
-        429 if code.as_deref() == Some(SPENT) => Reply::CannotServe(why),
+        429 if code.is_some_and(|c| SPENT.contains(&c.as_str())) => Reply::CannotServe(why),
         _ => Reply::Fault(why),
     }
 }

@@ -32,7 +32,7 @@ fn a_first_that_runs_past_its_limit_is_a_failed_call_and_the_command_is_not_aske
             command: Command {
                 program: script("command", "echo '{\"result\":\"by the command\"}'"),
                 model:   "m".into(),
-                limit:   LIMIT,
+                limit:   SUMMARY_LIMIT,
             },
             passed:  Cell::new(false),
         }

@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::num::{NonZeroU64, NonZeroUsize};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -81,9 +82,12 @@ pub struct SummaryConfig {
     pub first_model: Option<String>,
 }
 
-/// The variable the command homma ships for `first` finds its key in. homma takes it off the run of
-/// `command` by this name and reads nothing of it.
+/// The variable `homma-oneshot` finds its key in. homma takes it off the run of `command` by this
+/// name and reads nothing of it.
 pub const ONESHOT_KEY_VAR: &str = "HOMMA_ONESHOT_KEY";
+
+/// How long one call of the summarising pass may run.
+pub const SUMMARY_LIMIT: Duration = Duration::from_secs(300);
 
 impl SummaryConfig {
     /// The command asked before `command` and the model it is asked for, where one is named.

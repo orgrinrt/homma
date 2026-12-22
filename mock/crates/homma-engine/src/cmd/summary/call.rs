@@ -15,14 +15,11 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use homma_api::{ONESHOT_KEY_VAR, SummaryConfig};
+use homma_api::{ONESHOT_KEY_VAR, SUMMARY_LIMIT, SummaryConfig};
 use serde::Deserialize;
 
 use super::OneShot;
 use crate::cmd::util::bounded;
-
-/// How long one call may run.
-pub const LIMIT: Duration = Duration::from_secs(300);
 
 /// The exit status of a first command that cannot serve: a service that is not available.
 const CANNOT_SERVE: i32 = 69;
@@ -43,7 +40,7 @@ impl From<&SummaryConfig> for Command {
         Self {
             program: s.command.clone(),
             model:   s.model.clone(),
-            limit:   LIMIT,
+            limit:   SUMMARY_LIMIT,
         }
     }
 }
@@ -145,7 +142,7 @@ impl From<&SummaryConfig> for Asked {
                 First {
                     program: program.to_string(),
                     model:   model.to_string(),
-                    limit:   LIMIT,
+                    limit:   SUMMARY_LIMIT,
                 }
             }),
             command: Command::from(s),

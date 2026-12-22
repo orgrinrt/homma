@@ -14,7 +14,11 @@ use homma_oneshot::{ADDRESS, Key, Question, Reply, ask};
 const CANNOT_SERVE: u8 = 69;
 
 fn main() -> ExitCode {
-    let reply = question(std::env::args().skip(1)).map_or_else(Reply::Fault, |question| {
+    // `std::env::args` panics at one that is not text
+    let args = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned());
+    let reply = question(args).map_or_else(Reply::Fault, |question| {
         let value = std::env::var_os(ONESHOT_KEY_VAR).unwrap_or_default();
         Key::of(&value.to_string_lossy())
             .map_or_else(|none| none, |key| ask(ADDRESS, &key, &question))

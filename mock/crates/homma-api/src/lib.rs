@@ -73,6 +73,7 @@ pub use config::tables::{
     AskConfig,
     ONESHOT_KEY_VAR,
     ReleaseConfig,
+    SUMMARY_LIMIT,
     SearchConfig,
     SummaryConfig,
     WhatConfig,
