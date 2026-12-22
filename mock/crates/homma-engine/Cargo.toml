@@ -23,6 +23,9 @@ homma-api = { path = "../homma-api" }
 homma-store = { path = "../homma-store" }
 homma-org = { path = "../homma-org" }
 clap = { version = "4", features = ["derive"] }
+# The stack's argument reader: the engine's flags, operands and commands are declared as types and
+# read through it, and its usage screen and refusal line are the ones every tool of the stack prints.
+kolli = { git = "ssh://git@github.com/orgrinrt/kolli", branch = "work/flags-through-kolli-args" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
