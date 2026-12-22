@@ -206,7 +206,7 @@ fn an_empty_answer_of_either_command_is_not_kept_and_a_filled_one_is_kept_by_who
         assert_eq!(world.kept(), 0, "{first}");
     }
     // the control: a filled answer is kept, and another first command is asked again
-    let filled = answer("=== chunk 1 ===\\\\n- line 1: alpha\\\\nAnswer: alpha, line 1");
+    let filled = answer("=== chunk 1 ===\\n- line 1: alpha\\nAnswer: alpha, line 1");
     let world = World::new(Some(&filled));
     let (ok, _, err) = world.run(&ask, "alpha\n");
     assert!(ok, "{err}");

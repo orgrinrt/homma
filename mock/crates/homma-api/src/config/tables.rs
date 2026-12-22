@@ -85,6 +85,17 @@ pub struct SummaryConfig {
 /// `command` by this name and reads nothing of it.
 pub const ONESHOT_KEY_VAR: &str = "HOMMA_ONESHOT_KEY";
 
+impl SummaryConfig {
+    /// The command asked before `command` and the model it is asked for, where one is named.
+    #[must_use]
+    pub fn asked_first(&self) -> Option<(&str, &str)> {
+        let model = self.first_model.as_ref().unwrap_or(&self.model);
+        self.first
+            .as_ref()
+            .map(|first| (first.as_str(), model.as_str()))
+    }
+}
+
 impl Default for SummaryConfig {
     fn default() -> Self {
         Self {

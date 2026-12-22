@@ -19,7 +19,7 @@ use super::brief_render::fit;
 use super::doc::{Doc, Kind};
 use super::vocab::Vocabulary;
 use super::{rank, text};
-use crate::cmd::ask::cache::Cache;
+use crate::cmd::ask::cache::{Asker, Cache};
 use crate::cmd::summary::{self, BYTES_PER_TOKEN, Budget, OneShot, RULES};
 
 /// How many candidates a brief reads where `--limit` is not given.
@@ -302,7 +302,8 @@ fn key(settings: &SummaryConfig, docs: &[Doc], cands: &[usize], work: &str) -> S
         .collect();
     let rules = summary::rules_version();
     let own = summary::version_of(&[BRIEF]);
-    let mut parts: Vec<&str> = vec![work, &rules, &own, &settings.command, &settings.model];
+    let mut parts: Vec<&str> = vec![work, &rules, &own];
+    parts.extend(Asker::from(settings).names());
     parts.extend(texts.iter().map(String::as_str));
     summary::version_of(&parts)
 }
@@ -396,7 +397,7 @@ pub fn of_workspace(
             kept.cache_max_bytes,
         );
     }
-    let model = summary::call::Command::from(&settings);
+    let model = summary::call::Asked::from(&settings);
     let b = brief(&model, &settings, cache.as_ref(), &g.docs, &cands, work);
     if let Some(d) = dir {
         log(&d.with_extension("log"), work, &b);

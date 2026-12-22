@@ -5,6 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use homma_api::SummaryConfig;
+
 use crate::cmd::summary::version_of;
 
 /// The two caches, under one directory.
@@ -123,25 +125,52 @@ fn write(dir: &Path, key: &str, text: &str) -> Result<(), String> {
     std::fs::rename(&tmp, dir.join(key)).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
-/// What answers: the command `[summary]` names and the model it asks that command for. Two commands
-/// asked for the same model can answer differently, so both are in every key.
+/// What answers: the command `[summary]` names and the model it asks that command for, and the first
+/// command with its model where one is named. Two commands asked for the same model can answer
+/// differently, so each is in every key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Asker<'a> {
     pub command: &'a str,
     pub model:   &'a str,
+    /// The command asked before `command`, and its model.
+    pub first:   Option<(&'a str, &'a str)>,
 }
 
-/// A partial's key: the chunk's digest, the rules' version, the command and the model.
+impl<'a> From<&'a SummaryConfig> for Asker<'a> {
+    fn from(s: &'a SummaryConfig) -> Self {
+        Self {
+            command: &s.command,
+            model:   &s.model,
+            first:   s.asked_first(),
+        }
+    }
+}
+
+impl<'a> Asker<'a> {
+    /// The names a key takes: the command and the model, then the first command's marked as such,
+    /// so a configuration with none keeps the keys it had.
+    pub fn names(self) -> impl Iterator<Item = &'a str> {
+        let first = self.first.map(|(first, model)| ["first", first, model]);
+        [self.command, self.model]
+            .into_iter()
+            .chain(first.into_iter().flatten())
+    }
+}
+
+/// A partial's key: the chunk's digest, the rules' version and the names of what answers.
 #[must_use]
 pub fn partial_key(digest: &str, rules: &str, asker: Asker<'_>) -> String {
-    version_of(&[digest, rules, asker.command, asker.model])
+    let mut parts = vec![digest, rules];
+    parts.extend(asker.names());
+    version_of(&parts)
 }
 
-/// An answer's key: the question, the rules' version, the command, the model and the chunk digests
-/// in order.
+/// An answer's key: the question, the rules' version, the names of what answers and the chunk
+/// digests in order.
 #[must_use]
 pub fn answer_key(question: &str, rules: &str, asker: Asker<'_>, digests: &[&str]) -> String {
-    let mut parts = vec![question, rules, asker.command, asker.model];
+    let mut parts = vec![question, rules];
+    parts.extend(asker.names());
     parts.extend_from_slice(digests);
     version_of(&parts)
 }

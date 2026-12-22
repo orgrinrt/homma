@@ -62,6 +62,7 @@ const fn by(model: &str) -> Asker<'_> {
     Asker {
         command: "claude",
         model,
+        first: None,
     }
 }
 
@@ -227,6 +228,7 @@ fn another_command_for_the_same_model_reads_everything_again() {
     let other = Asker {
         command: "another-claude",
         model:   "m",
+        first:   None,
     };
     let again = answer(&model, other, &cache, "q", out).unwrap();
     assert!(!again.whole);
