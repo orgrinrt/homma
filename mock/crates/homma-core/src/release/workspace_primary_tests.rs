@@ -188,6 +188,7 @@ fn the_check_finds_no_primary_missing() {
         target:    Some(v("0.0.1-rc.1").into()),
         published: &Published::default(),
         markers:   Markers::defaults(),
+        texts:     &homma_api::CommitTexts::default(),
     })
     .unwrap();
     assert!(

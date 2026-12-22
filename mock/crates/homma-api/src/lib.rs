@@ -63,6 +63,7 @@ pub use agent_nudges::{
 pub use catalogue::{LeaseConfig, Office};
 pub use composition::{Answer, Family, Keyed, Union};
 pub use config::Workspace;
+pub use config::commit_texts::{CommitHolds, CommitId, CommitRow, CommitTexts, InvalidCommitTexts};
 pub use config::identity::{Identity, Role, Staffing};
 pub use config::paths::Paths;
 pub use config::presets::Preset;

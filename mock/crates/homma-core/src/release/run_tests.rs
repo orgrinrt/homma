@@ -223,6 +223,12 @@ fn client(forge: &Recorder) -> ByClient<'_> {
     }
 }
 
+/// A workspace that declares nothing of a commit's message.
+static NO_TEXTS: homma_api::CommitTexts = homma_api::CommitTexts {
+    rows: Vec::new(),
+    kept: Vec::new(),
+};
+
 fn setup<'a>(
     runner: &'a dyn Runner,
     forge: &'a dyn ReleaseForge,
@@ -241,6 +247,7 @@ fn setup<'a>(
         served: &served,
         published,
         markers: homma_api::Markers::defaults(),
+        texts: &NO_TEXTS,
         builder: &crate::release::built_build::RealBuild,
         // a repository declaring nothing builds nothing, so nothing is kept here
         cache: Path::new("/nonexistent-cache"),

@@ -30,7 +30,12 @@ fn released_and_one_more(dir: &Path, body: &str) -> String {
         "[package]\nname = \"x\"\nversion = \"0.1.0\"\npublish = false\n",
     )
     .unwrap();
-    git_in(&repo, &["commit", "-qam", "chore: publish nowhere"]);
+    // under the tag, so a check that reads past the slice is refused by it too
+    git_in(&repo, &[
+        "commit",
+        "-qam",
+        "chore: publish nowhere, says a badger",
+    ]);
     let bare = dir.join("origin.git");
     git_in(dir, &["init", "-q", "--bare", bare.to_str().unwrap()]);
     git_in(&repo, &[

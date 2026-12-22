@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use homma_api::{CheckSeverity, Finding, Markers, RepoKind, Target, Version};
+use homma_api::{CheckSeverity, CommitTexts, Finding, Markers, RepoKind, Target, Version};
 
 use super::held::Held;
 pub use super::packages::{
@@ -37,6 +37,8 @@ pub struct Inputs<'a> {
     pub target:    Option<Target>,
     pub published: &'a Published,
     pub markers:   &'a Markers,
+    /// What the messages of the commits a release carries are held to.
+    pub texts:     &'a CommitTexts,
 }
 
 /// Every finding, blocking ones first.
@@ -236,6 +238,12 @@ pub fn check(inputs: &Inputs<'_>) -> Result<Vec<Finding>, git::GitError> {
                 );
             }
         }
+    }
+
+    // the texts the release publishes, from the newest tag of any line
+    let from = newest_any.as_deref();
+    for f in super::texts::findings(root, inputs.repo, inputs.texts, from, inputs.trunk)? {
+        push(&f.id, f.severity, f.message);
     }
 
     // the manifest against the tags, and the working version; a virtual

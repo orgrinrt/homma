@@ -33,6 +33,11 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
         "what.synonyms",
         "release.attach",
         "release.body_max_bytes",
+        "release.commit_texts.kept",
+        "release.commit_texts.rows.refuses",
+        "release.commit_texts.rows.repos",
+        "release.commit_texts.rows.subject",
+        "release.commit_texts.rows.why",
     ] {
         assert!(
             listed.iter().any(|k| k == key),

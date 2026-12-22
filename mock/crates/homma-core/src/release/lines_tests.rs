@@ -320,6 +320,7 @@ fn the_check_reads_an_own_line_against_its_own_tags_and_no_own_tag_is_stray() {
         target:    None,
         published: &published,
         markers:   homma_api::Markers::defaults(),
+        texts:     &homma_api::CommitTexts::default(),
     })
     .unwrap();
     let ids: Vec<(&str, &str)> = found
@@ -358,6 +359,7 @@ fn the_check_reads_an_own_line_against_its_own_tags_and_no_own_tag_is_stray() {
         target:    None,
         published: &published,
         markers:   homma_api::Markers::defaults(),
+        texts:     &homma_api::CommitTexts::default(),
     })
     .unwrap();
     assert!(
@@ -497,6 +499,7 @@ fn found(r: &Repo) -> Vec<(String, String)> {
         target:    None,
         published: &published,
         markers:   homma_api::Markers::defaults(),
+        texts:     &homma_api::CommitTexts::default(),
     })
     .unwrap()
     .into_iter()
