@@ -1794,6 +1794,9 @@ readers would read differently. A `homma` on the path older than the gate
 answers without the last of them, and says whether a hooks path is set at all.
 None set is no surface, and one set beside another surface is one whichever
 directory it names, so the gate judges those as it would with the answer whole.
+An older answer says none is set as well for a repository of an object format
+homma's library does not open, and the gate refuses that one until the two are of
+one revision.
 One set in a repository with neither other surface could be either, and a
 refusal there would stop every commit until the two are of one revision: the
 gate says so on its standard error and judges no adoption. The config check
@@ -2992,12 +2995,12 @@ among them, since the documentation does not say which of the two it is; a
 command in a condition, a here-document's body, a function's body or a group in
 braces, where the documentation is silent; a command behind a wrapper that
 `[start] wrappers` does not list or that is given an option; a line no command's
-words can match, one that holds two blanks together or a tab, that is on a
-wrapper taken off, on an assignment or on a redirection, or that spans a
-separator; a line written whole while `[start] shell_tool` is unset, since it
+words can match, one that holds two blanks together, a tab or a separator
+outside quotes, or that is on a wrapper taken off, on an assignment or on a
+redirection; a line written whole while `[start] shell_tool` is unset, since it
 cannot be told from one on another tool; and a text the verb does not read, or
-is not done reading when the host ends it, the time a large array takes growing
-faster than the array. The deny lines refuse every one of these at the host. What a line does not match, the host does not refuse either: it
+is not done reading when the host ends it, the time a large array or a
+here-document of many substitutions takes growing faster than its text. The deny lines refuse every one of these at the host. What a line does not match, the host does not refuse either: it
 matches text as it is written, so an option written in quotes, which the shell
 hands the program as the option, is matched by no option's line; nor a
 program's option before the leading words, a path to the program, or the
@@ -3050,9 +3053,10 @@ and is not looked into, as the host's page says of it.
 covers. A command is one of a code span of a rule's card or its elaboration,
 read as a shell call is, whose first word is `homma`, or a path to an executable
 file under the workspace root. A span is written for a person, so many hold what
-a shell reads otherwise, `<name>` above all; one that does not read as a call is
-one command whole, its words its text apart at white space, and one that begins
-with a quote is none. It composes every
+a shell reads otherwise. One that holds a placeholder, a `<name>` anywhere in it, is
+one command whole, since a shell reads it between two words as two redirections;
+so is one that does not read as a call. The words of such a command are its text
+apart at white space. One that begins with a quote is none. It composes every
 seat and every role naming classes from the checked-out head, as `homma seat
 check` does, and a command is covered where a tool row's command is its first
 words, or where an allow line or a deny line of any of those seats matches it
