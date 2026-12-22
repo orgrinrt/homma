@@ -402,3 +402,7 @@ mod tests;
 #[cfg(test)]
 #[path = "hygiene_rows_tests.rs"]
 mod rows_tests;
+
+#[cfg(test)]
+#[path = "hygiene_source_tests.rs"]
+mod source_tests;
