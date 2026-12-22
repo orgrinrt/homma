@@ -8,6 +8,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use homma_api::ONESHOT_KEY_VAR;
 use homma_core::tls::agent_builder;
 use serde_json::json;
 
@@ -33,18 +34,33 @@ const LINE: usize = 200;
 pub struct Key(String);
 
 impl Key {
-    /// The key `value` holds without the space around it, or none where that is empty.
-    #[must_use]
-    pub fn of(value: &str) -> Option<Self> {
+    /// The key `value` holds without the space around it.
+    ///
+    /// # Errors
+    /// What to reply where it holds none: that the question cannot be served where it is empty, and
+    /// a fault where it holds what no header may, in a line that repeats nothing of it.
+    pub fn of(value: &str) -> Result<Self, Reply> {
         let value = value.trim();
-        (!value.is_empty()).then(|| Self(value.to_string()))
+        if value.is_empty() {
+            return Err(Reply::CannotServe(format!(
+                "no key is set in {ONESHOT_KEY_VAR}"
+            )));
+        }
+        // The client library refuses such a header by a text that quotes it.
+        if !value.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(Reply::Fault(format!(
+                "the value of {ONESHOT_KEY_VAR} is no key: it holds a character no key has"
+            )));
+        }
+        Ok(Self(value.to_string()))
     }
 
-    /// The first line of `why` without the key, then cut to its length: in the other order the cut
+    /// `why` without the key, then its first line, then that cut to its length: a cut made first
     /// could leave the front of a key.
     fn kept_out_of(&self, why: &str) -> String {
-        let line = why.lines().next().unwrap_or_default();
-        line.replace(&self.0, "[key]").chars().take(LINE).collect()
+        let without = why.replace(&self.0, "[key]");
+        let line = without.lines().next().unwrap_or_default();
+        line.chars().take(LINE).collect()
     }
 }
 

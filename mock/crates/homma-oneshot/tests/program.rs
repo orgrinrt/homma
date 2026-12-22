@@ -9,12 +9,13 @@
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
-/// The program over `args` with `content` on its input, its key variable unset or empty.
-fn run(args: &[&str], content: &str, empty: bool) -> Output {
+/// The program over `args` with `content` on its input and its key variable set to `value`, or
+/// unset. No value given here is a key, so no run asks the API.
+fn run(args: &[&str], content: &str, value: Option<&str>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_homma-oneshot"));
     command.env_clear();
-    if empty {
-        command.env("HOMMA_ONESHOT_KEY", "");
+    if let Some(value) = value {
+        command.env("HOMMA_ONESHOT_KEY", value);
     }
     let mut child = command
         .args(args)
@@ -39,8 +40,8 @@ fn prompt() -> tempfile::NamedTempFile {
 fn with_no_key_it_cannot_serve_and_says_so() {
     let file = prompt();
     let args = ["--model", "m", "--system-prompt-file", file.path().to_str().unwrap()];
-    for empty in [false, true] {
-        let out = run(&args, "a\n", empty);
+    for value in [None, Some("")] {
+        let out = run(&args, "a\n", value);
         let err = String::from_utf8(out.stderr).unwrap();
         assert_eq!(out.status.code(), Some(69), "{err}");
         assert!(out.stdout.is_empty());
@@ -69,7 +70,7 @@ fn a_call_it_cannot_read_is_a_fault() {
         (&["--model", "m", "--system-prompt-file"], "a"),
         (&["--model", "m", "--system-prompt-file", path], " \n"),
     ] {
-        let out = run(args, content, false);
+        let out = run(args, content, None);
         let err = String::from_utf8(out.stderr).unwrap();
         assert_eq!(out.status.code(), Some(1), "{args:?}: {err}");
         assert!(
@@ -77,4 +78,15 @@ fn a_call_it_cannot_read_is_a_fault() {
             "{args:?}: {err}"
         );
     }
+}
+
+// Mutation: a value of two lines whose first is said, or that is taken as no key set.
+#[test]
+fn a_value_of_two_lines_is_a_fault_that_repeats_none_of_it() {
+    let file = prompt();
+    let args = ["--model", "m", "--system-prompt-file", file.path().to_str().unwrap()];
+    let out = run(&args, "a\n", Some("made-up-first\nmade-up-second"));
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{err}");
+    assert!(out.stdout.is_empty() && !err.contains("made-up"), "{err}");
 }

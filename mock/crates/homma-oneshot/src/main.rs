@@ -15,13 +15,9 @@ const CANNOT_SERVE: u8 = 69;
 
 fn main() -> ExitCode {
     let reply = question(std::env::args().skip(1)).map_or_else(Reply::Fault, |question| {
-        std::env::var(ONESHOT_KEY_VAR)
-            .ok()
-            .and_then(|value| Key::of(&value))
-            .map_or_else(
-                || Reply::CannotServe(format!("no key is set in {ONESHOT_KEY_VAR}")),
-                |key| ask(ADDRESS, &key, &question),
-            )
+        let value = std::env::var_os(ONESHOT_KEY_VAR).unwrap_or_default();
+        Key::of(&value.to_string_lossy())
+            .map_or_else(|none| none, |key| ask(ADDRESS, &key, &question))
     });
     match reply {
         Reply::Answer(text) => {

@@ -45,6 +45,19 @@ fn key() -> Key {
     Key::of(MADE_UP).unwrap()
 }
 
+// Mutation: a value with a line break taken as a key is quoted by the client library's refusal of
+// the header, up to the break; one taken as unset goes on to the next command in silence.
+#[test]
+fn a_value_that_is_no_header_is_no_key_and_is_not_repeated() {
+    for inside in ["\n", "\r\n", "\t", " ", "\u{7f}", "\u{e9}"] {
+        let got = Key::of(&format!("made-up-first{inside}made-up-second"));
+        let Err(Reply::Fault(why)) = got else {
+            panic!("{inside:?}: {got:?}");
+        };
+        assert!(!why.contains("made-up"), "{inside:?}: {why}");
+    }
+}
+
 // Mutation: a header or a field left out, or one more setting sent, fails the comparison.
 #[test]
 fn the_request_carries_the_key_once_and_the_question_and_nothing_else() {
@@ -132,6 +145,15 @@ fn the_key_is_in_no_line_said_even_where_the_answer_repeats_it() {
             "{why}"
         );
     }
+    // a second line of an answer is never said, and the first has no part of the key either
+    let body = format!("{{\"error\":{{\"message\":\"spent {MADE_UP}\\n{MADE_UP}\"}}}}");
+    let (address, served) = answering("402 x", vec![], body);
+    let got = ask(&address, &key(), &question());
+    served.join().unwrap();
+    assert_eq!(
+        got,
+        Reply::CannotServe("the API answered 402: spent [key]".into())
+    );
     assert_eq!(format!("{:?}", key()), "Key(..)");
 }
 
@@ -139,8 +161,12 @@ fn the_key_is_in_no_line_said_even_where_the_answer_repeats_it() {
 // is no header.
 #[test]
 fn a_key_is_the_value_without_the_space_around_it_and_an_empty_one_is_none() {
-    assert!(Key::of("").is_none());
-    assert!(Key::of(" \n").is_none());
+    for empty in ["", " \n"] {
+        assert!(
+            matches!(Key::of(empty), Err(Reply::CannotServe(_))),
+            "{empty:?}"
+        );
+    }
     let (address, served) = answering("402 x", vec![], String::new());
     let _ = ask(
         &address,
