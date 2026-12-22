@@ -5,7 +5,7 @@
 
 //! homma's own subcommands, read from the list the root command's declaration leaves behind.
 
-use kolli::Described;
+use kolli::{Command, Described};
 
 use super::super::doc::{Doc, Gathered, Kind, Verb};
 use crate::cli::commands;
@@ -18,7 +18,9 @@ fn listed(command: &&Described) -> bool {
 
 pub fn gather() -> Gathered {
     let mut docs = Vec::new();
-    for c in commands().iter().filter(listed) {
+    // `help` prints another command's screen and does nothing of its own to be found by.
+    let help = <crate::cli::help::Help as Command>::NAME;
+    for c in commands().iter().filter(listed).filter(|c| c.name != help) {
         let name = c.name;
         let mut d = Doc::new(Kind::Verb, name, &format!("homma {name}"), c.summary);
         for s in c.sub.iter().filter(listed) {

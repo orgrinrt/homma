@@ -5,7 +5,6 @@
 
 //! What a source hands over: a thing that does something, in the words it describes itself with.
 
-use clap::ValueEnum;
 use kolli::{FromArg, Outcome};
 use serde::Serialize;
 
@@ -34,7 +33,7 @@ impl FromArg for Kind {
 }
 
 /// The kind of a thing, in the order that breaks a tie between equal scores.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// A directory under `tools/` with a `tool.toml`.

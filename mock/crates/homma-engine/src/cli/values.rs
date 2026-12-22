@@ -12,7 +12,48 @@ use std::str::FromStr;
 
 use kolli::{FromArg, Outcome};
 
-use super::{LineFormat, OutputFormat, RoleArg};
+/// Output format for command results.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputFormat {
+    /// Plain text, designed for terminal readers.
+    Human,
+    /// One JSON document per command, suitable for piping into `jq`.
+    Json,
+}
+
+/// How the printer's lines are printed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LineFormat {
+    /// One line of text each.
+    Text,
+    /// One JSON array of the lines.
+    Json,
+}
+
+/// The roles, at the command line.
+///
+/// A separate enum from the registry's own so that the command surface can name
+/// them without the vocabulary crate depending on the argument reader.
+#[derive(Debug, Clone, Copy)]
+pub enum RoleArg {
+    King,
+    Hand,
+    Expert,
+    General,
+    Journeyman,
+}
+
+impl From<RoleArg> for homma_api::Role {
+    fn from(r: RoleArg) -> Self {
+        match r {
+            RoleArg::King => homma_api::Role::King,
+            RoleArg::Hand => homma_api::Role::Hand,
+            RoleArg::Expert => homma_api::Role::Expert,
+            RoleArg::General => homma_api::Role::General,
+            RoleArg::Journeyman => homma_api::Role::Journeyman,
+        }
+    }
+}
 
 /// Why a text is no value of a type that says so in fixed words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

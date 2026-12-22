@@ -8,7 +8,7 @@
 //! The content repository carries tools of its own under `tools/<name>/`, each described by a
 //! `tool.toml`. They are found by reading, listed by `homma tools`, and run by replacing homma with the
 //! command the descriptor names. The built-in commands win over a tool of the same name, except that the
-//! groups in [`groups::groups`] hand the verbs they do not know to the tool.
+//! groups in [`crate::cli::groups`] hand the verbs they do not know to the tool.
 //!
 //! Reading and running a tool is renki's, and renki builds on unix only. The parts that reach it sit
 //! behind `cfg(unix)` ([`host`]); elsewhere [`refused`] answers the same commands with [`unix_only`]. What
@@ -27,7 +27,6 @@ pub mod cache;
 pub mod descriptor;
 #[cfg(unix)]
 pub mod dispatch;
-pub mod groups;
 #[cfg(unix)]
 mod host;
 pub mod listing;

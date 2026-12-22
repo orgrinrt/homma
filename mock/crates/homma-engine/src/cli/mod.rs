@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The root command, its flags, and the list of commands it holds.
+//! The command line, declared as types kolli reads: a module for each top-level command holding its
+//! flags, operands and commands, and here the root command `homma` with its flags and the list of
+//! commands it holds. The values that are not plain text are in [`values`], the bound of each list in
+//! [`bounds`], and what more than one top-level command declares in [`shared`].
 
 use kolli::{
     Command,
@@ -19,37 +22,62 @@ use kolli::{
     operand,
 };
 
-use crate::cli::values::{Format, ManifestFile, WorkspaceDir};
-use crate::cli::{
-    agent,
-    agents,
-    answers,
-    archive,
-    ask,
-    capture,
-    docs,
-    engine,
-    forge,
-    help,
-    hook,
-    identity,
-    local,
-    migrate,
-    milestone,
-    org,
-    release,
-    repo,
-    rules,
-    seat,
-    skills,
-    start,
-    status,
-    summarise,
-    surface,
-    tools,
-    verify,
-    what,
-};
+pub mod agent;
+pub mod agents;
+pub mod answers;
+pub mod archive;
+pub mod ask;
+pub mod bounds;
+pub mod capture;
+pub mod docs;
+pub mod engine;
+pub mod forge;
+pub mod help;
+pub mod hook;
+pub mod identity;
+pub mod local;
+pub mod migrate;
+pub mod milestone;
+pub mod org;
+pub mod release;
+pub mod repo;
+pub mod rules;
+pub mod search;
+pub mod seat;
+pub mod shared;
+pub mod skills;
+pub mod start;
+pub mod status;
+pub mod summarise;
+pub mod surface;
+pub mod tools;
+pub mod values;
+pub mod verify;
+pub mod what;
+
+/// A handler that records what a line ran, for the tests that read one.
+#[cfg(test)]
+pub(crate) mod recording;
+#[cfg(test)]
+mod tests;
+
+pub use shared::{ModesArgs, PrinciplesArgs, SessionArgs};
+use values::{Format, ManifestFile, WorkspaceDir};
+pub use values::{LineFormat, OutputFormat, RoleArg};
+
+/// The engine's version: the revision its build was handed as
+/// `RENKI_REVISION`, which renki sets from what the install names, or the
+/// crate's version where the build named none. Read when the crate compiles,
+/// and rustc records the variable as an input, so a new value rebuilds it.
+pub const VERSION: &str = version_of(option_env!("RENKI_REVISION"));
+
+/// `revision` where it is named and not empty, else the crate's version.
+pub const fn version_of(revision: Option<&'static str>) -> &'static str {
+    match revision {
+        Some(r) if !r.is_empty() => r,
+        _ => env!("CARGO_PKG_VERSION"),
+    }
+}
 
 flag! {
     /// Wins over `--dir` when both are given.
@@ -131,7 +159,7 @@ homma!(
     identity::Identity,
     tools::Tools,
     what::What,
-    crate::cli::search::Search,
+    search::Search,
     ask::Ask,
     summarise::Summarise,
     help::Help,

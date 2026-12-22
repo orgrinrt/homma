@@ -107,14 +107,6 @@ fn shown<T: std::fmt::Debug>(held: &Maybe<T>) -> Vec<String> {
     }
 }
 
-fn written(held: &Maybe<Maybe<&str>>) -> Vec<String> {
-    match held {
-        Maybe::Is(Maybe::Is(value)) => vec![(*value).to_string()],
-        Maybe::Is(Maybe::Isnt) => vec!["true".to_string()],
-        Maybe::Isnt => Vec::new(),
-    }
-}
-
 macro_rules! held {
     ($args:ident, switch $f:ty) => {
         (
@@ -127,9 +119,6 @@ macro_rules! held {
     };
     ($args:ident, choice $f:ty) => {
         (<$f as Flag>::LONG, shown($args.flag::<$f, _>()))
-    };
-    ($args:ident, attached $f:ty) => {
-        (<$f as Flag>::LONG, written($args.flag::<$f, _>()))
     };
     ($args:ident, many $f:ty) => {
         (

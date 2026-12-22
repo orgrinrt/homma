@@ -37,3 +37,52 @@ command! {
         sub: [Show, Exists],
     }
 }
+
+/// What a `forge` verb does with its operands before it asks a forge anything.
+pub enum ForgeOp {}
+
+impl ForgeOp {
+    /// Split a `<owner>/<name>` string into its parts.
+    pub fn parse_slug(slug: &str) -> Result<(&str, &str), SlugError> {
+        let mut parts = slug.splitn(2, '/');
+        let owner = parts
+            .next()
+            .filter(|s| !s.is_empty())
+            .ok_or(SlugError::Empty)?;
+        let name = parts
+            .next()
+            .filter(|s| !s.is_empty())
+            .ok_or(SlugError::Missing)?;
+        if name.contains('/') {
+            return Err(SlugError::TooManyParts);
+        }
+        Ok((owner, name))
+    }
+}
+
+/// Parse error for a `<owner>/<name>` slug argument.
+#[derive(Debug)]
+pub enum SlugError {
+    /// The slug was empty or started with `/`.
+    Empty,
+    /// The slug had no `/` separator.
+    Missing,
+    /// The slug had more than one `/`.
+    TooManyParts,
+}
+
+impl std::fmt::Display for SlugError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Empty => write!(f, "slug is empty; expected `<owner>/<name>`"),
+            Self::Missing => {
+                write!(f, "slug missing `/`; expected `<owner>/<name>`")
+            },
+            Self::TooManyParts => {
+                write!(f, "slug has too many `/`; expected `<owner>/<name>`")
+            },
+        }
+    }
+}
+
+impl std::error::Error for SlugError {}

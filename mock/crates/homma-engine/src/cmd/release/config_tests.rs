@@ -134,11 +134,8 @@ fn aim_of(args: &[&str]) -> std::result::Result<Aim, String> {
     line.extend_from_slice(args);
     let seen = ran(&line);
     assert_eq!(seen.ran, "release run");
-    aimed(
-        seen.one("repo"),
-        &seen.target.expect("a run takes a target"),
-    )
-    .map_err(|e| e.to_string())
+    let target = seen.target.clone().expect("a run takes a target");
+    aimed(seen.one("repo"), &target).map_err(|e| e.to_string())
 }
 
 #[test]
