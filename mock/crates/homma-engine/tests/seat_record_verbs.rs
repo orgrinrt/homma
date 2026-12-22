@@ -108,8 +108,11 @@ fn a_binding_record_of_an_earlier_form_is_refused_by_every_verb_answering_from_i
 fn a_start_that_keeps_the_binding_over_a_record_of_an_earlier_form_is_refused_at_the_surface() {
     let d = with_own(&[marks("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
-    of_an_earlier_build(d.path());
+    // The start's steps run on after it, so what they wrote is read once they have ended.
+    assert_eq!(wait(d.path()).status.code(), Some(0));
     let steps_before = ran(d.path());
+    assert_eq!(steps_before, ["a"], "the start that binds ran its step");
+    of_an_earlier_build(d.path());
     let kept = at(d.path(), "resume");
     // Mutation: a start that goes on past the refusal of the surface exits 0 and leaves the calls
     // passing.

@@ -677,3 +677,18 @@ fn a_spawn_that_fails_partway_leaves_nothing_behind() {
     assert!(here.is_dir());
     assert_eq!(std::fs::read_dir(&here).unwrap().count(), 0);
 }
+
+#[test]
+fn one_signed_commit_on_no_remote_is_one_commit() {
+    // Mutation: the log started as the person's settings have it, whose words on the signature are
+    // then counted and listed as commits.
+    let dir = tempfile::tempdir().unwrap();
+    git(dir.path(), &["init", "-q", "-b", "dev"]);
+    let id = homma_core::testing::signed_commit(dir.path(), "signed");
+    let listed = homma::workspace::git::unpushed(dir.path()).unwrap();
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert!(
+        id.starts_with(listed[0].split(' ').next().unwrap()),
+        "{listed:?}"
+    );
+}

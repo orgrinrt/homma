@@ -372,8 +372,8 @@ mod tests {
 
     #[test]
     fn scrub_replaces_realistic_token() {
-        // 40-char hex string, the shape of a real GitHub PAT.
-        let token = "ghp_1234567890abcdef1234567890abcdef1234567";
+        // built here, so this file never holds a token's shape itself
+        let token = &format!("ghp_{}", "a".repeat(36));
         let s = format!("fatal: bad credentials ({token} invalid)");
         let out = scrub_token(&s, Some(token));
         assert!(out.contains("<redacted>"));

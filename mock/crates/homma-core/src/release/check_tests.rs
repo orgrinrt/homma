@@ -96,6 +96,7 @@ fn run(f: &Fixture, published: &Published, level: Option<Level>) -> Vec<Finding>
         target: level.map(Into::into),
         published,
         markers: &homma_api::Markers::default(),
+        texts: &homma_api::CommitTexts::default(),
     })
     .unwrap()
 }
@@ -517,6 +518,7 @@ fn a_nut_toml_bump_on_main_carries_a_tag() {
             target:    None,
             published: p,
             markers:   &markers,
+            texts:     &homma_api::CommitTexts::default(),
         })
         .unwrap()
     };

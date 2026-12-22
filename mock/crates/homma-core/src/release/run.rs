@@ -8,7 +8,7 @@
 use std::num::NonZeroU64;
 use std::path::Path;
 
-use homma_api::{Finding, GateRun, Markers, Verdict};
+use homma_api::{CommitTexts, Finding, GateRun, Markers, Verdict};
 
 use super::built_build::{self, Builder, BuiltFile, BuiltRun};
 use super::built_rows::{self, Row};
@@ -43,6 +43,9 @@ pub struct Setup<'a> {
     pub published: &'a Published,
     /// The workspace's root markers, which decide what the repo is.
     pub markers:   &'a Markers,
+    /// What the check holds the messages of the commits a release carries to, the workspace's
+    /// `[release.commit_texts]`.
+    pub texts:     &'a CommitTexts,
     /// How the build of a declared file reaches a program.
     pub builder:   &'a dyn Builder,
     /// homma's cache directory, under which a built file is kept in
@@ -94,6 +97,7 @@ pub fn step_check(setup: &Setup<'_>, root: &Path, aim: &Aim) -> Result<Vec<Findi
         },
         published: setup.published,
         markers: setup.markers,
+        texts: setup.texts,
     })?;
     if check::blocked(&findings) {
         return Err(ReleaseError::Blocked(findings));

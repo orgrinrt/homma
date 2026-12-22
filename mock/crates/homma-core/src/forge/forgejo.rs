@@ -34,7 +34,7 @@ use crate::config::ForgeConfig;
 pub struct ForgejoClient {
     api_url: String,
     token:   Option<String>,
-    agent:   crate::tls::Agent,
+    agent:   homma_tls::Agent,
 }
 
 impl ForgejoClient {
@@ -65,7 +65,7 @@ impl ForgejoClient {
         Self {
             api_url,
             token,
-            agent: crate::tls::agent_builder()
+            agent: homma_tls::agent_builder()
                 .user_agent(concat!("homma/", env!("CARGO_PKG_VERSION")))
                 .build(),
         }

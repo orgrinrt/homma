@@ -253,6 +253,26 @@ fn a_line_already_moved_is_not_moved_again_and_its_file_is_still_kept() {
 }
 
 #[test]
+fn a_file_above_the_package_is_named_from_the_root_as_git_names_it() {
+    // Mutation: the `..` left in the name, which a resumed run never finds among the files git
+    // says are modified.
+    let d = dir(&[
+        ("README.md", "m = \"0.1.0\"\n"),
+        (
+            "m/release.toml",
+            "version-lines = [{ file = \"../README.md\", line = '{package} = \"{version}\"' }]\n",
+        ),
+    ]);
+    let m = vec![Moving {
+        name: "m".into(),
+        dir:  "m".into(),
+    }];
+    let moved = planned(d.path(), &m, &v("0.1.0"), &v("0.2.0")).unwrap();
+    assert_eq!(moved.moved[0].file, "README.md");
+    assert_eq!(moved.files, ["README.md"]);
+}
+
+#[test]
 fn a_member_reads_its_own_release_toml_and_an_empty_array_moves_nothing() {
     // Mutation: reading the root's `release.toml` for a member moves the
     // member's readme though its own setting turns it off.

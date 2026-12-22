@@ -113,10 +113,11 @@ pub fn status_lines(dir: &Path) -> Result<Vec<String>, String> {
 }
 
 /// Every commit reachable from a local branch of `dir` and from no remote
-/// branch, one line each.
+/// branch, one line each, a signed one among them: without the option a person
+/// who has signatures shown gets git's words on each as lines of their own.
 pub fn unpushed(dir: &Path) -> Result<Vec<String>, String> {
     run(
-        &["log", "--branches", "--not", "--remotes", "--oneline"],
+        &["log", "--no-show-signature", "--branches", "--not", "--remotes", "--oneline"],
         Some(dir),
     )
     .map(|s| s.lines().map(str::to_owned).collect())

@@ -31,7 +31,6 @@ pub mod resolve;
 pub mod scope;
 pub mod swap;
 pub mod testing;
-pub mod tls;
 
 pub use config::{
     Config,

@@ -114,6 +114,7 @@ fn findings(root: &Path, published: &Published) -> Vec<Finding> {
         target: None,
         published,
         markers: &Markers::default(),
+        texts: &homma_api::CommitTexts::default(),
     })
     .unwrap()
 }

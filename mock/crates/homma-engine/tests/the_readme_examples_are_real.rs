@@ -122,13 +122,16 @@ struct Named {
 /// The commands the launcher answers itself, before there is an engine to ask.
 ///
 /// `homma workspace` is one: it makes the workspace the engine needs, so it
-/// cannot be the engine's. `homma config` is the other, which `renki` answers
-/// for any tool carrying settings, since the engine is the thing being
-/// configured and may not build. The readme documents both binaries in one
+/// cannot be the engine's. `renki` answers the others for any tool declaring
+/// them: `homma config`, since the engine is the thing being configured and may
+/// not build, and `homma pin` and `homma locate`, which are asked before one
+/// runs. The readme documents both binaries in one
 /// table, and a span naming one of these is the launcher's to check, in the
 /// launcher's own suite.
 fn the_launchers_commands() -> Vec<&'static str> {
     let mut names: Vec<&str> = homma::TOOL.commands.iter().map(|c| c.name).collect();
+    names.extend(homma::TOOL.pin_query);
+    names.extend(homma::TOOL.locate.as_ref().map(|l| l.subcommand));
     // FIXME: `renki` fixes this word as `config::query::SUBCOMMAND` and keeps it
     // `pub(crate)`, so it is written again here; the condition beside it is
     // renki's `is_the_config_query`. Read both off renki once it exports them.
@@ -464,7 +467,7 @@ fn every_command_the_cli_has_is_one_the_readme_names() {
 #[test]
 fn only_the_launchers_commands_are_left_to_the_launcher() {
     let launchers = the_launchers_commands();
-    for own in ["workspace", "config"] {
+    for own in ["workspace", "config", "pin", "locate"] {
         assert!(
             launchers.contains(&own),
             "the launcher no longer answers `{own}`, so the readme's row for it \

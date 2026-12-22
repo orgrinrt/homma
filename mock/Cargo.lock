@@ -1767,13 +1767,13 @@ dependencies = [
  "gix",
  "homma-api",
  "homma-fixture",
+ "homma-tls",
  "mockspace-config",
  "mockspace-template",
  "renki",
  "renki-config",
  "renki-manifest",
  "ring",
- "rustls-native-certs",
  "serde",
  "serde_json",
  "tempfile",
@@ -1828,8 +1828,8 @@ name = "homma-oneshot"
 version = "0.0.0"
 dependencies = [
  "homma-api",
- "homma-core",
  "homma-fixture",
+ "homma-tls",
  "serde",
  "serde_json",
  "tempfile",
@@ -1860,6 +1860,15 @@ dependencies = [
  "homma-api",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "homma-tls"
+version = "0.0.0"
+dependencies = [
+ "rustls-native-certs",
+ "tempfile",
+ "ureq",
 ]
 
 [[package]]

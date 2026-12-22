@@ -71,6 +71,8 @@ Where a credential lives somewhere other than an environment variable, a forge c
 | `homma milestone <op>` | where the current milestone began and what the range since holds |
 | `homma engine <op>` | the engine a manifest pins, where `pin <release>` moves an exact `homma_tag` or `homma_version` pin to a release and copies that release's rows from its tag into the manifest, committing nothing |
 | `homma hook <op>` | the git hooks, running what `homma.toml` names for each event |
+| `homma pin` | the launcher's own: what the workspace's pin of the engine resolves to and whether a newer one is known, where `check` asks the remote for newer ones now and `update` moves the lock |
+| `homma locate` | the launcher's own: the root, the manifest and the working directory, printed as key and value lines for a script to read |
 | `homma workspace [op]` | the launcher's own: bare it lists the repos of the workspace the directory is in with what removing it would lose, and makes a workspace of an empty directory outside one, `spawn <slug> [owner/name ...] [--branch <name>]` makes one under your workspaces root, `reap [<slug>] [--force]` removes one and `list` says what's there |
 | `homma config <op>` | your own settings file, with `path`, `schema`, `get`, `set` and `edit` |
 
@@ -85,10 +87,10 @@ cargo install homma --version 0.0.2-rc.2
 The engine is a separate package and isn't installed by hand. The pin is one key at the top of the manifest, and which key you use decides where the engine is fetched from:
 
 ```toml
-homma_version = "0.0.1"   # a release
-homma_tag     = "0.0.1"   # a tag in the repository
-homma_rev     = "f2b0c4e" # one commit, which is what a workspace wants
-homma_branch  = "dev"     # a moving target, so the engine moves with it
+homma_version = "0.0.2-rc.2" # a release
+homma_tag     = "0.0.2-rc.2" # a tag in the repository
+homma_rev     = "e2905dc"    # one commit, which is what a workspace wants
+homma_branch  = "dev"        # a moving target, so the engine moves with it
 ```
 
 `homma_git` names a different repository to take it from, for a fork. With no key at all the launcher says so rather than guessing.

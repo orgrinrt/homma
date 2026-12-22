@@ -28,6 +28,22 @@ fn date(fx: &Fx, sha: &str) -> String {
 }
 
 #[test]
+fn a_milestone_on_a_signed_commit_records_its_date_alone() {
+    // Mutation: a `show` started as the person's settings have it, whose words on the signature are
+    // then recorded with the date.
+    let fx = Fx::new();
+    let c1 = fx.commit("a.txt", "1\n");
+    mark(fx.root(), "dev", &c1, false).unwrap();
+    fx.commit_record();
+    let signed = crate::testing::signed_commit(fx.root(), "signed");
+    let opened = freeze(fx.root(), "dev").unwrap();
+    assert_eq!(opened.freeze.as_deref(), Some(signed.as_str()));
+    assert_eq!(opened.freeze_at.as_deref(), Some("2026-08-29"));
+    // The control: git asked plainly does write them.
+    assert_ne!(date(&fx, &signed), "2026-08-29");
+}
+
+#[test]
 fn a_milestone_goes_through_freeze_pin_and_mark_and_the_row_holds_each_revision() {
     let fx = Fx::new();
     let c1 = fx.commit("a.txt", "1\n");

@@ -403,6 +403,7 @@ fn the_marker_is_found_only_as_a_word() {
 }
 
 mod brief;
+mod guard_rules;
 mod guards;
 mod marker;
 mod replay;

@@ -9,7 +9,7 @@ use std::fmt;
 use std::time::Duration;
 
 use homma_api::{ONESHOT_KEY_VAR, SUMMARY_LIMIT};
-use homma_core::tls::agent_builder;
+use homma_tls::agent_builder;
 use serde_json::json;
 
 use crate::reply::cut_off;

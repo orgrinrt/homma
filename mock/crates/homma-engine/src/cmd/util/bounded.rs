@@ -30,6 +30,8 @@ pub(crate) struct Ran {
     pub status: ExitStatus,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+    /// Whether something the child left running still held a pipe past [`GRACE`] and was ended.
+    pub held:   bool,
 }
 
 impl Ran {
@@ -166,11 +168,12 @@ pub(crate) fn run(mut child: Child, input: &str, limit: Duration) -> Result<Ran,
     }
     let out = drain(child.stdout.take(), None);
     let err = drain(child.stderr.take(), None);
-    let status = settle(&mut child, &[&out, &err], Some(limit))?;
+    let (status, held) = settle(&mut child, &[&out, &err], Some(limit))?;
     Ok(Ran {
         status,
         stdout: out.bytes(),
         stderr: err.bytes(),
+        held,
     })
 }
 
@@ -203,11 +206,12 @@ pub(crate) fn run_into(
     began(child.id());
     let out = drain(Some(reader), Some(sink));
     Ok(match settle(&mut child, &[&out], limit) {
-        Ok(status) => {
+        Ok((status, held)) => {
             Ok(Ran {
                 status,
                 stdout: out.bytes(),
                 stderr: Vec::new(),
+                held,
             })
         },
         Err(why) => {
@@ -232,12 +236,12 @@ pub(crate) struct Cut {
 
 /// The child waited on for at most `limit`, or with no bound where none is given, then for at most
 /// [`GRACE`] for each of `pipes` to end; a pipe still open after it has its holder ended with the
-/// group. The child is reaped last.
+/// group, which is the second of what comes back. The child is reaped last.
 fn settle(
     child: &mut Child,
     pipes: &[&Pipe],
     limit: Option<Duration>,
-) -> Result<ExitStatus, Stopped> {
+) -> Result<(ExitStatus, bool), Stopped> {
     let start = Instant::now();
     loop {
         match exited(child) {
@@ -262,7 +266,7 @@ fn settle(
         end_group(child);
     }
     match child.wait() {
-        Ok(s) => Ok(s),
+        Ok(s) => Ok((s, !ended)),
         Err(e) => {
             end(child);
             Err(Stopped::Wait(e))

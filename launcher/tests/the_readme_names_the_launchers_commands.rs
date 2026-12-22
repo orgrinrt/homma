@@ -11,8 +11,9 @@
 //! dropped there, and the engine asserts each dropped span is one of the forms
 //! the launcher's row for that command writes. So the row is the whole of what
 //! reaches this file, and every form in it is checked here: the `workspace` row
-//! against `Ask::parse`, and the `config` row by running the binary on a
-//! settings directory the test owns.
+//! against `Ask::parse`, the `config` row by running the binary on a settings
+//! directory the test owns, and the `pin` row against the verbs the binary says
+//! it takes.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -77,6 +78,8 @@ fn typed(form: &str) -> [Vec<OsString>; 2] {
 /// The commands this crate answers without the engine.
 fn launchers_commands() -> Vec<&'static str> {
     let mut names: Vec<&str> = homma::TOOL.commands.iter().map(|c| c.name).collect();
+    names.extend(homma::TOOL.pin_query);
+    names.extend(homma::TOOL.locate.as_ref().map(|l| l.subcommand));
     // FIXME: `renki` answers `config` for any tool with settings and keeps the
     // word `pub(crate)` as `config::query::SUBCOMMAND`, so it is written again
     // here. Read it off renki once it exports it.
@@ -226,6 +229,34 @@ fn the_config_row_names_exactly_the_verbs_the_launcher_takes() {
     assert_eq!(
         names, takes,
         "the readme's `config` row and the binary disagree on the verbs"
+    );
+}
+
+/// The `pin` row names the verbs the binary takes, both of them and no other,
+/// read off its refusal of one it does not take. That is refused before any
+/// workspace is looked for, so an empty directory is enough.
+#[test]
+fn the_pin_row_names_exactly_the_verbs_the_launcher_takes() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_homma"))
+        .args(["pin", "frob"])
+        .current_dir(dir.path())
+        .env(homma::TOOL.config_env(), dir.path().join("config"))
+        .env(homma::TOOL.no_self_update_env(), "1")
+        .output()
+        .expect("the launcher binary would not run");
+    assert!(!out.status.success(), "`frob` was taken: {}", said(&out));
+    let err = String::from_utf8_lossy(&out.stderr);
+    let mut takes: Vec<&str> = err.split('`').skip(1).step_by(2).collect();
+    takes.sort_unstable();
+    assert_eq!(takes, ["check", "update"], "{}", said(&out));
+    let row = row_for("pin").expect("the readme has no row for `homma pin`");
+    let mut names: Vec<&str> = forms_in(row).into_iter().map(verb_of).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(
+        names, takes,
+        "the readme's `pin` row and the binary disagree"
     );
 }
 
