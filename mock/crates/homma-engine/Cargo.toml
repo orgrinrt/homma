@@ -20,6 +20,8 @@ path = "src/main.rs"
 [dependencies]
 homma-core = { path = "../homma-core" }
 homma-api = { path = "../homma-api" }
+# What `homma oneshot` runs: the one request to a model's API on a key of its own.
+homma-oneshot = { path = "../homma-oneshot" }
 homma-store = { path = "../homma-store" }
 homma-org = { path = "../homma-org" }
 # The stack's argument reader: the engine's flags, operands and commands are declared as types and

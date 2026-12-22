@@ -15,7 +15,7 @@ use serde_json::json;
 use crate::reply::cut_off;
 use crate::{Reply, read};
 
-/// Where the API answers. No option, variable or file has this program send the key elsewhere.
+/// Where the API answers. No option, variable or file has the key sent elsewhere.
 pub const ADDRESS: &str = "https://api.anthropic.com";
 
 /// The version of the API the request is written for.
@@ -24,12 +24,12 @@ const VERSION: &str = "2026-10-21";
 /// The most tokens of an answer, with room for a model that thinks before it answers.
 const MAX_TOKENS: u32 = 16_000;
 
-/// How long the API is given, a minute under what the pass gives this program.
+/// How long the API is given, a minute under what the pass gives a first command.
 const LIMIT: Duration = Duration::from_secs(SUMMARY_LIMIT.as_secs() - 60);
 
 const _: () = assert!(
     LIMIT.as_secs() < SUMMARY_LIMIT.as_secs(),
-    "the pass ends this program before it can say that the API did not answer"
+    "the pass ends the command before it can say that the API did not answer"
 );
 
 /// How many characters of a line said are kept.
@@ -94,7 +94,8 @@ pub struct Question {
 #[must_use]
 pub fn ask(address: &str, key: &Key, question: &Question) -> Reply {
     let agent = agent_builder().redirects(0).timeout(LIMIT).build();
-    // The library writes this header to a logger at its debug level: this program installs none.
+    // The library writes this header to a logger at its debug level: the process this runs in may
+    // hold none.
     let sent = agent
         .post(&format!("{address}/v1/messages"))
         .set("x-api-key", &key.0)

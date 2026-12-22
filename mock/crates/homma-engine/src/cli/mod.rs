@@ -38,6 +38,7 @@ pub mod identity;
 pub mod local;
 pub mod migrate;
 pub mod milestone;
+pub mod oneshot;
 pub mod org;
 pub mod release;
 pub mod repo;
@@ -163,6 +164,7 @@ homma!(
     search::Search,
     ask::Ask,
     summarise::Summarise,
+    oneshot::Oneshot,
     help::Help,
 );
 
@@ -195,6 +197,7 @@ homma!(
     what::What,
     ask::Ask,
     summarise::Summarise,
+    oneshot::Oneshot,
     help::Help,
 );
 

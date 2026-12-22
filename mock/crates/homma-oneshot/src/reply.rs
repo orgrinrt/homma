@@ -5,6 +5,9 @@
 
 //! What an answer of the API means.
 
+use std::io::Write;
+
+use homma_api::CANNOT_SERVE;
 use serde::Deserialize;
 
 /// The codes of an error that says a limit on spending is reached, the one of the account's tier and
@@ -20,6 +23,44 @@ pub enum Reply {
     CannotServe(String),
     /// Something is wrong that asking another would hide, and what.
     Fault(String),
+}
+
+impl Reply {
+    /// The line the reply says and the status it exits with: an answer as one line of JSON, or why
+    /// there is none in one line, a break in what it repeats as a space.
+    #[must_use]
+    pub fn line(&self) -> (String, u8) {
+        let one_line = |why: &str| why.replace(['\n', '\r'], " ");
+        match self {
+            Self::Answer(text) => {
+                let line = serde_json::json!({"is_error": false, "result": text});
+                (line.to_string(), 0)
+            },
+            Self::CannotServe(why) => (one_line(why), CANNOT_SERVE),
+            Self::Fault(why) => (one_line(why), 1),
+        }
+    }
+
+    /// Says [`Self::line`], an answer's on standard output and any other's on standard error, and
+    /// gives the status to exit with.
+    #[must_use]
+    pub fn say(&self) -> u8 {
+        self.say_on(std::io::stdout(), std::io::stderr())
+    }
+
+    /// [`Self::say`] on `out` and `err`. An answer that `out` does not take is a fault.
+    fn say_on(&self, mut out: impl Write, mut err: impl Write) -> u8 {
+        let (line, status) = self.line();
+        if status != 0 {
+            // A line that cannot be said leaves the status to say it.
+            let _ = writeln!(err, "{line}");
+            return status;
+        }
+        match writeln!(out, "{line}").and_then(|()| out.flush()) {
+            Ok(()) => 0,
+            Err(e) => Self::Fault(format!("the answer could not be written: {e}")).say_on(out, err),
+        }
+    }
 }
 
 /// The parts of an error's body read.
@@ -117,4 +158,59 @@ fn message(body: &str) -> Reply {
         return Reply::Fault("the model's answer holds no text".to_string());
     }
     Reply::Answer(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A writer that takes nothing.
+    struct Closed;
+
+    impl Write for Closed {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// The status of `reply` said, and what each stream took.
+    fn said(reply: &Reply) -> (u8, String, String) {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let status = reply.say_on(&mut out, &mut err);
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (status, text(out), text(err))
+    }
+
+    // Mutation: an answer on standard error, or a status of its own, is no answer to the pass; a line
+    // of a failure on standard output is read as one.
+    #[test]
+    fn an_answer_is_on_standard_output_with_0_and_any_other_on_standard_error() {
+        let answer = Reply::Answer("- line 1: \"a\"\n- line 2".into());
+        let line = "{\"is_error\":false,\"result\":\"- line 1: \\\"a\\\"\\n- line 2\"}\n";
+        assert_eq!(said(&answer), (0, line.into(), String::new()));
+        assert_eq!(
+            said(&Reply::CannotServe("no\r\nkey".into())),
+            (69, String::new(), "no  key\n".into())
+        );
+        assert_eq!(
+            said(&Reply::Fault("a\nfault".into())),
+            (1, String::new(), "a fault\n".into())
+        );
+    }
+
+    // Mutation: an answer that reached nobody exiting 0, or 1 with nothing said.
+    #[test]
+    fn an_answer_that_cannot_be_written_is_a_fault_that_says_so() {
+        let mut err = Vec::new();
+        assert_eq!(Reply::Answer("a".into()).say_on(Closed, &mut err), 1);
+        let err = String::from_utf8(err).unwrap();
+        assert!(
+            err.starts_with("the answer could not be written: ") && err.lines().count() == 1,
+            "{err}"
+        );
+    }
 }

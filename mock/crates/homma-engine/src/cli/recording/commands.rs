@@ -267,4 +267,7 @@ records!(ask::Ask, [Homma], "ask", words ask::Question);
 records!(
     summarise::Summarise, [Homma], "summarise", value summarise::Brief, word summarise::File
 );
+records!(
+    oneshot::Oneshot, [Homma], "oneshot", value oneshot::Model, value oneshot::SystemPrompt
+);
 records!(help::Help, [Homma], "help", handed help::Words);

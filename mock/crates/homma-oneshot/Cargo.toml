@@ -19,4 +19,3 @@ ureq = { version = "2", default-features = false, features = ["tls", "json"] }
 
 [dev-dependencies]
 homma-fixture = { path = "../homma-fixture" }
-tempfile = "3"

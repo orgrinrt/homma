@@ -11,6 +11,7 @@
 
 pub mod agent_hooks;
 pub mod agent_nudges;
+pub mod argv;
 pub mod catalogue;
 pub mod composition;
 pub mod config;
@@ -60,10 +61,12 @@ pub use agent_nudges::{
     Ttl,
     ends_turn,
 };
+pub use argv::Argv;
 pub use catalogue::{LeaseConfig, Office};
 pub use composition::{Answer, Family, Keyed, Union};
 pub use config::Workspace;
 pub use config::commit_texts::{CommitHolds, CommitId, CommitRow, CommitTexts, InvalidCommitTexts};
+pub use config::first::{FirstCommand, NoProgram};
 pub use config::identity::{Identity, Role, Staffing};
 pub use config::paths::Paths;
 pub use config::presets::Preset;
@@ -72,6 +75,7 @@ pub use config::start::{StartConfig, Wrapper};
 pub use config::surface::{AddedEntry, SurfaceConfig};
 pub use config::tables::{
     AskConfig,
+    CANNOT_SERVE,
     ONESHOT_KEY_VAR,
     ReleaseConfig,
     SUMMARY_LIMIT,

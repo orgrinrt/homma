@@ -1817,6 +1817,7 @@ dependencies = [
  "homma-api",
  "homma-core",
  "homma-fixture",
+ "homma-oneshot",
  "homma-org",
  "homma-store",
  "jiff",
@@ -1855,7 +1856,6 @@ dependencies = [
  "homma-tls",
  "serde",
  "serde_json",
- "tempfile",
  "ureq",
 ]
 
