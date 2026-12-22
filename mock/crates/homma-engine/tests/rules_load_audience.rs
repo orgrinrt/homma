@@ -191,7 +191,7 @@ fn audience_rules_load_lists_a_row_a_kind_of_what_the_bound_role_loads() {
 
 // Mutation: an admission that takes every role lists `leads` and `lead` for the review session and
 // `stance` for the coordinator's; one that reads the audience of the cards alone fails the skills
-// and the modes of both.
+// of both and the modes of the review session, the coordinator loading both modes either way.
 #[test]
 fn audience_two_roles_over_one_repository_each_load_their_own_of_every_kind() {
     let d = content();
