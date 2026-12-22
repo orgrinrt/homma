@@ -108,6 +108,9 @@ the current milestone began and reports on the range since, and `CORE_MILESTONE.
 whole of that.
 `homma-fixture` is what the tests of every crate take to stage the world outside the code
 under test, a script to run and a test run alone in a child; nothing ships with it.
+`homma-oneshot` asks a model's API one question on a key of its own, as a program the
+summarising pass runs before its own command where `[summary]` names it; no other crate
+holds that key.
 
 ## The rule corpus
 
@@ -1154,6 +1157,22 @@ error is a failed call, and its reason is the first line of what it said, at mos
 starting `- `, since taken as a summary it would put nothing in the output's
 place; its reason says which.
 
+A workspace may put another command before that run, named by `first` under
+`[summary]` and unset by default: one that asks the model's API on a key of its
+own. It is asked with `--model` set to `first_model`, or to `model` where that is
+unset, and `--system-prompt-file`, the content on stdin and the answer read from
+the same JSON result by the same checks. Its exit status tells three answers
+apart, and no text is matched. `0` with a result is the answer. `69`, a service
+not available, says it cannot serve, and so does a command that does not start:
+the call goes to `command`, one line on stderr says so with the first line of
+what it said, and the rest of the run asks `command` alone. Any other end is a
+failed call as a failed run of `command` is, and `command` is not asked, since a
+fault hidden behind the next command would be paid for every time and never
+seen. homma hands it its own environment and reads no key there. `homma-oneshot`
+is the one homma ships; the variable it finds its key in,
+`HOMMA_ONESHOT_KEY`, is taken off the run of `command` by its name, so a key
+that is spent reaches no other program.
+
 The call runs the way the engine runs every child it may have to end: in a
 process group of its own, fed on one thread and read on one thread per pipe, so
 neither side waits on the other; given its limit to exit and then a second for its
@@ -1341,13 +1360,13 @@ root's own: git is asked for it with `GIT_DIR` and `GIT_WORK_TREE` removed, so a
 ask run from a hook that exports them keeps its cache where it always does. A partial is a
 question-neutral summary of one chunk, in `partials/<key>`, keyed by the chunk's
 digest, the rules' version, the command that answers (`command` under
-`[summary]`) and the model. Its lines cite `line <n>` counted from
+`[summary]`) and the model, and `first` with its model where one is set. Its lines cite `line <n>` counted from
 the chunk's first line, and when it is used, every `line <n>`, `line <a>-<b>`,
 `lines <n>` and `lines <a>-<b>`, each a whole word, in the place a line of it
 begins with (after its `- ` and before the first `: `) is moved by the chunk's
 place in the output, so the same chunk elsewhere cites where it now is and the
 words of what a line says are left alone. An answer, in `answers/<key>`, is
-keyed by the question, the rules' version, the command, the model and each chunk's digest
+keyed by the question, the rules' version, the same names of what answers and each chunk's digest
 and first line in order, so an output whose chunks sit on other lines is
 answered again, and it is printed again with no call while every one of those
 is unchanged. A cache file that

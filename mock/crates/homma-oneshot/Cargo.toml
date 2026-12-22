@@ -1,0 +1,17 @@
+[package]
+name = "homma-oneshot"
+version = "0.0.0"
+description = "One question to a model's API, on a key of its own"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+# `homma-core`, whose agent this asks through, states 1.89.
+rust-version = "1.89"
+publish = false
+
+[dependencies]
+homma-api = { path = "../homma-api" }
+homma-core = { path = "../homma-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
