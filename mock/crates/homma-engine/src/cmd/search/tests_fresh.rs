@@ -6,7 +6,6 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use clap::Parser;
 use homma_api::config::tables::LISTING_LIMIT;
 use homma_api::{SearchConfig, SummaryConfig};
 use muisti::repo::{DocClass, RepoIndex, Root, Words};
@@ -520,20 +519,15 @@ fn a_listing_goes_through_the_pass_with_its_own_brief() {
 #[test]
 fn the_shipped_fresh_is_taken_by_name_and_widened_by_since() {
     let parse = |args: &[&str]| {
-        crate::cli::Cli::try_parse_from(
-            ["homma-engine", "search"]
-                .iter()
-                .chain(args)
-                .copied()
-                .collect::<Vec<_>>(),
-        )
+        let mut line = vec!["search"];
+        line.extend_from_slice(args);
+        crate::cli::recording::read(&line).map(|seen| seen.search.expect("a search"))
     };
     // `--preset fresh --since 6d` is the last week counting today, newest first.
-    assert!(matches!(
-        parse(&["--preset", "fresh", "--since", "6d"]).unwrap().command,
-        crate::cli::Command::Search { ref preset, ref since, limit: None, .. }
-            if preset.as_deref() == Some("fresh") && since.as_deref() == Some("6d")
-    ));
+    let asked = parse(&["--preset", "fresh", "--since", "6d"]).unwrap();
+    assert_eq!(asked.preset.as_deref(), Some("fresh"));
+    assert_eq!(asked.since.as_deref(), Some("6d"));
+    assert_eq!(asked.limit, None);
     let week = Asked::compose(
         &[],
         Some("fresh"),
@@ -549,14 +543,12 @@ fn the_shipped_fresh_is_taken_by_name_and_widened_by_since() {
     );
     assert_eq!(week.filters(), vec!["newest=true", "since=6d"]);
     // Words beside it narrow the listing into a question, wherever they stand.
-    assert!(matches!(
-        parse(&["word", "--preset", "fresh"]).unwrap().command,
-        crate::cli::Command::Search { ref words, .. } if words == &["word"]
-    ));
-    assert!(matches!(
-        parse(&["--preset", "fresh", "word"]).unwrap().command,
-        crate::cli::Command::Search { ref words, .. } if words == &["word"]
-    ));
+    assert_eq!(parse(&["word", "--preset", "fresh"]).unwrap().words, [
+        "word"
+    ]);
+    assert_eq!(parse(&["--preset", "fresh", "word"]).unwrap().words, [
+        "word"
+    ]);
     // THE CONTROL: no flag stands for a preset any more.
     assert!(parse(&["--fresh"]).is_err());
     assert!(parse(&["--preset"]).is_err());

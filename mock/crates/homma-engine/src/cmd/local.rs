@@ -15,12 +15,31 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use homma_core::local::{self, LOCAL_FILE, Local};
 
-use super::Outcome;
-use crate::cli::{Cli, LocalOp, OutputFormat};
+use super::{Globals, Outcome};
+use crate::cli::OutputFormat;
 use crate::files::{self, Lock, commit};
 
-pub fn run(cli: &Cli, op: &LocalOp) -> Result<Outcome> {
-    let dir = manifest_dir(cli);
+/// A `homma local` verb with what its line gave.
+pub enum LocalOp {
+    Init {
+        work: String,
+    },
+    Show {
+        effective: bool,
+    },
+    List,
+    Install {
+        name:    String,
+        replace: bool,
+    },
+    Set {
+        key:   String,
+        value: String,
+    },
+}
+
+pub fn run(globals: &Globals, op: &LocalOp) -> Result<Outcome> {
+    let dir = manifest_dir(globals);
     match op {
         LocalOp::Init {
             work,
@@ -37,7 +56,7 @@ pub fn run(cli: &Cli, op: &LocalOp) -> Result<Outcome> {
         } => {
             // The file as written needs no project to be readable, so the
             // command that repairs a file with a missing project still prints it.
-            let as_written = matches!(cli.output, OutputFormat::Human) && !*effective;
+            let as_written = matches!(globals.output, OutputFormat::Human) && !*effective;
             let found = if as_written {
                 homma_core::resolve::written(&dir)?
                     .map(|(path, text)| {
@@ -62,7 +81,7 @@ pub fn run(cli: &Cli, op: &LocalOp) -> Result<Outcome> {
                 return Ok(Outcome::ReportedFailure);
             };
             let mut out = std::io::stdout().lock();
-            match (cli.output, parsed) {
+            match (globals.output, parsed) {
                 (OutputFormat::Human, Some(parsed)) => {
                     out.write_all(toml::to_string_pretty(&parsed)?.as_bytes())?;
                 },
@@ -77,7 +96,7 @@ pub fn run(cli: &Cli, op: &LocalOp) -> Result<Outcome> {
         },
         LocalOp::List => {
             let Some((entries, installed)) = list(&dir)? else {
-                match cli.output {
+                match globals.output {
                     OutputFormat::Human => {
                         println!("no store at {}", dir.join(local::STORE_DIR).display());
                     },
@@ -85,7 +104,7 @@ pub fn run(cli: &Cli, op: &LocalOp) -> Result<Outcome> {
                 }
                 return Ok(Outcome::ReportedFailure);
             };
-            match cli.output {
+            match globals.output {
                 OutputFormat::Human => {
                     for e in &entries {
                         let mut line = e.name.clone();
@@ -159,8 +178,8 @@ pub fn run(cli: &Cli, op: &LocalOp) -> Result<Outcome> {
 }
 
 /// The directory holding the manifest, absolute, which is where the file sits.
-pub(crate) fn manifest_dir(cli: &Cli) -> PathBuf {
-    let path = super::config_path(cli);
+pub(crate) fn manifest_dir(globals: &Globals) -> PathBuf {
+    let path = super::config_path(globals);
     let here = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let absolute = if path.is_absolute() { path } else { here.join(path) };
     absolute.parent().map(Path::to_path_buf).unwrap_or(here)

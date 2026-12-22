@@ -1,0 +1,50 @@
+47dfa326 chore: lock src changelist 202612221447-tpa1
+34156700 test: record the suites over the command line read by kolli
+2c0255ef fix: say what leaving a repository out means for each release verb
+44d14774 test: hold what an operand left out means on each screen
+89cc94ba fix: refuse a flag among the words of help
+5d6bc049 test: hold help with a flag among its words, and a screen on a terminal
+322f7191 docs: list the source again with help held to plain words
+82d1c9f3 chore: lock doc changelist 202612221447-tpa1
+d411e12f docs: say that no word of help is a flag and what follows the words
+ea292e40 docs: list the design again with a word of help a word
+c2e36208 docs: refuse a flag among the words of help
+d43cb49f chore: deprecate src changelist 202612221447-tpa1
+7398096f chore: unlock design round, deprecate its locked design
+2107d365 fix: print help of a command and never run it
+e270f14d test: hold what the review found of help, width, tails and scope
+9114b0c9 docs: list the source again after the review
+c9f16067 chore: lock doc changelist 202612221447-tpa1
+0f1783cf docs: say what help runs, what a tail takes and how wide a screen is
+d49bd91e docs: list the design again after the review
+f2d6c45b docs: answer what a review of the command line found
+7ac5015b chore: deprecate src changelist 202612221447-tpa1
+378d4851 chore: unlock design round, deprecate its locked design
+170dc11c fix: read a take from a directory of its own and print a screen whole
+6682ea64 test: hold the take, the whole screen and what the design states
+545b58b4 docs: list the source again with the take's flag and tests owed
+b1dad36c chore: lock doc changelist 202612221447-tpa1
+2a18d25d docs: say a screen is whole where there is no terminal
+f7c76523 docs: list the design again with the whole screen
+7c346311 docs: print a usage screen whole where there is no terminal
+b8435f29 chore: deprecate src changelist 202612221447-tpa1
+55a90775 chore: unlock design round, deprecate its locked design
+0244cd83 docs: list the source again with the take's flag and tests owed
+6b60efb3 chore: lock doc changelist 202612221447-tpa1
+eb03b23c docs: name the take's directory --documents and say what is given twice
+5bf06487 docs: list the design again with the take's own flag
+049e30cc docs: give the directory answers take reads a flag of its own
+e99bfa45 chore: deprecate src changelist 202612221447-tpa1
+6313ba82 chore: unlock design round, deprecate its locked design
+f0fdf2f6 chore: merge dev into the flags branch
+cd2c84db docs: design what a session is given and who gives it
+9e0af3f2 chore: close design round 202612221636-yade
+06e97f21 chore: lock src changelist 202612221636-yade
+e0ab4e57 chore: open the src changelist of round 202612221636-yade
+94ea4b59 chore: lock doc changelist 202612221636-yade
+85a5d951 doc: leave what starts a compaction to a probe
+d6658310 chore: deprecate doc changelist 202612221636-yade
+d7ec7051 doc: ask for a compaction once a request
+05890f5b chore: deprecate doc changelist 202612221636-yade
+5066b07d doc: spend a kept text only when a compaction stands
+93a38142 doc: keep a compaction request until a compaction stands

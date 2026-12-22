@@ -241,11 +241,10 @@ fn verbs_of(root: &Path, family: &str) -> Vec<String> {
     String::from_utf8(out.stdout)
         .unwrap()
         .lines()
-        .skip_while(|l| !l.starts_with("Commands:"))
+        .skip_while(|l| !l.starts_with("commands:"))
         .skip(1)
         .take_while(|l| l.starts_with("  "))
         .filter_map(|l| l.split_whitespace().next())
-        .filter(|v| *v != "help")
         .map(str::to_string)
         .collect()
 }
@@ -338,12 +337,13 @@ fn no_other_verb_prints_a_denial_s_reason_or_form() {
         let args: Vec<&str> = run.iter().map(String::as_str).collect();
         let stdin = (args[1] == "put").then_some("4321");
         let out = homma(root, &args, stdin);
-        // The argument parser refuses with exit 2 and an `error:` line followed by a `Usage:` line on
-        // standard error; a refused run prints usage text, which holds no sentinel, and never
-        // reaches the verb. A verb's own exit 1 or 2 prints no such usage block.
+        // A line that is refused, or that names a group bare, ends with exit 2 and a `homma:` line or
+        // a usage screen on standard error, which holds no sentinel, and never reaches the verb. A
+        // verb's own exit 2 says `error:`.
         let err = stderr(&out);
         assert!(
-            !(out.status.code() == Some(2) && err.starts_with("error:") && err.contains("Usage:")),
+            !(out.status.code() == Some(2)
+                && (err.starts_with("homma: ") || err.starts_with("usage: "))),
             "{run:?} was refused at argument parsing and never reached its verb: {}",
             text(&out)
         );

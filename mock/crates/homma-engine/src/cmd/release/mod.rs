@@ -23,22 +23,21 @@ use homma_core::{Config, Forge, ForgeConfig, ForgeKind, RepoConfig};
 use homma_store::Store;
 use serde::Serialize;
 
-use crate::cli::{Cli, ReleaseOp};
 use crate::cmd::util::{branches_for, resolve_repo};
-use crate::cmd::{Outcome, config_path, load_config, load_config_whole};
+use crate::cmd::{Globals, Outcome, config_path, load_config, load_config_whole};
 use crate::output::{HumanRender, emit};
 
 mod attach;
-mod auth;
+pub(crate) mod auth;
 mod commands;
-mod estate;
+pub(crate) mod estate;
 mod gating;
 mod order;
 mod sweep;
 mod table;
-mod versions;
+pub(crate) mod versions;
 use commands::{forge_route_of, history_refusal, history_scan_of};
-use gating::gate_cmd;
+pub(crate) use gating::gate_cmd;
 use order::{release_order, sibling_dependency};
 
 pub mod clock;
@@ -58,15 +57,15 @@ impl HumanRender for Report {
     }
 }
 
-pub(crate) fn finish(cli: &Cli, report: Report) -> Result<Outcome> {
+pub(crate) fn finish(globals: &Globals, report: Report) -> Result<Outcome> {
     let ok = report.ok;
-    emit(&report, cli.output)?;
+    emit(&report, globals.output)?;
     Ok(if ok { Outcome::Ok } else { Outcome::ReportedFailure })
 }
 
 /// The store the records go to: `.data/homma/` beside the manifest.
-fn store(cli: &Cli) -> Store {
-    let beside = config_path(cli);
+fn store(globals: &Globals) -> Store {
+    let beside = config_path(globals);
     let dir = beside
         .parent()
         .map(Path::to_path_buf)
@@ -160,19 +159,33 @@ fn token_source(cfg: &Config) -> impl Fn(Registry) -> std::result::Result<String
     }
 }
 
-/// The config a release verb works from.
-///
-/// Every clone under the workspace root is a member for a verb that acts on one repository, named or the
-/// working directory's, since which repositories a clone is for says nothing about which can be released from
-/// it. The sweep, `run` with no repository, keeps the scope: a container attaches clones it only reads, and a
-/// sweep over every clone would try to release those.
-fn config_for(cli: &Cli, op: &ReleaseOp) -> Result<Config> {
-    match op {
-        ReleaseOp::Run {
-            repo: None,
-            ..
-        } => load_config(cli),
-        _ => load_config_whole(cli),
+/// Which clones of the workspace a release verb can find.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Clones {
+    /// Every clone under the workspace root, for a verb that acts on one repository, named or the
+    /// working directory's: which repositories a clone is for says nothing about which can be released
+    /// from it.
+    Every,
+    /// Those in the clone's scope, for the sweep, `run` with no repository: a container attaches clones
+    /// it only reads, and a sweep over every clone would try to release those.
+    InScope,
+}
+
+impl Clones {
+    /// Those `run` finds, given the repository its line named.
+    pub(crate) const fn for_run(repo: Option<&str>) -> Self {
+        match repo {
+            Some(_) => Self::Every,
+            None => Self::InScope,
+        }
+    }
+}
+
+/// The config a release verb works from, with the clones it can find as its members.
+pub(crate) fn config_for(globals: &Globals, clones: Clones) -> Result<Config> {
+    match clones {
+        Clones::Every => load_config_whole(globals),
+        Clones::InScope => load_config(globals),
     }
 }
 
@@ -185,90 +198,13 @@ mod route_tests;
 #[cfg(test)]
 mod commands_tests;
 
-/// The `homma release` entry: loads the workspace and dispatches one
-/// subcommand, so every path below it starts from the same manifest.
-pub fn run(cli: &Cli, op: &ReleaseOp) -> Result<Outcome> {
-    let cfg = config_for(cli, op)?;
-    match op {
-        ReleaseOp::Check {
-            repo,
-        } => check_cmd(cli, &cfg, repo.as_deref()),
-        ReleaseOp::Gate {
-            repo,
-            sha,
-            hook,
-            post,
-            wait,
-            git_args: _,
-        } => {
-            // under the hook the first positional is git's remote name, not
-            // a repo; the repo is the one the working directory is in
-            let repo = if *hook { None } else { repo.as_deref() };
-            gate_cmd(
-                cli,
-                &cfg,
-                repo,
-                sha.as_deref(),
-                *hook,
-                post.as_deref(),
-                *wait,
-            )
-        },
-        ReleaseOp::Plan {
-            repo,
-            target,
-        } => plan_cmd(cli, &cfg, repo.as_deref(), aimed(repo.as_deref(), target)?),
-        ReleaseOp::Run {
-            repo,
-            target,
-            dry_run,
-            no_attach,
-        } => {
-            run_cmd(
-                cli,
-                &cfg,
-                repo.as_deref(),
-                aimed(repo.as_deref(), target)?,
-                *dry_run,
-                *no_attach,
-            )
-        },
-        ReleaseOp::Badges {
-            repo,
-        } => badges_cmd(cli, &cfg, repo),
-        ReleaseOp::Auth {
-            op,
-            no_browser,
-        } => auth::run(cli, &cfg, op.as_ref(), *no_browser),
-        ReleaseOp::Versions {
-            op,
-            repo,
-            all,
-            manifest,
-        } => {
-            versions::run(
-                cli,
-                &cfg,
-                op.as_ref(),
-                repo.as_deref(),
-                *all,
-                manifest.as_deref(),
-            )
-        },
-        ReleaseOp::Estate {
-            op,
-            json,
-        } => estate::run(cli, &cfg, op.as_ref(), json.as_deref()),
-    }
-}
-
 fn published_for(cfg: &Config, root: &Path) -> Result<check::Published> {
     let kind = homma_core::release::kind::detect(root, &cfg.markers)?;
     let packages = check::packages(root, kind);
     Ok(check::fetch_published(&packages)?)
 }
 
-fn check_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
+pub(crate) fn check_cmd(globals: &Globals, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
     let (name, _, root) = resolve_repo(cfg, repo)?;
     let root = &root;
     let table = table::declared(cfg.release.as_ref())?;
@@ -299,7 +235,7 @@ fn check_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
             })
             .collect()
     };
-    finish(cli, Report {
+    finish(globals, Report {
         ok: !check::blocked(&findings),
         lines,
     })
@@ -308,7 +244,7 @@ fn check_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
 /// What the command line asks to release: the level or version it named, or
 /// with neither, for one repo, its members on lines of their own alone. A run
 /// over every repo names a level.
-fn aimed(repo: Option<&str>, t: &crate::cli::TargetArgs) -> Result<Aim> {
+pub(crate) fn aimed(repo: Option<&str>, t: &crate::cli::release::TargetArgs) -> Result<Aim> {
     match (t.target(), repo) {
         (Some(target), _) => Ok(Aim::Repo(target)),
         (None, Some(_)) => Ok(Aim::OwnLines),
@@ -316,7 +252,12 @@ fn aimed(repo: Option<&str>, t: &crate::cli::TargetArgs) -> Result<Aim> {
     }
 }
 
-fn plan_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>, aim: Aim) -> Result<Outcome> {
+pub(crate) fn plan_cmd(
+    globals: &Globals,
+    cfg: &Config,
+    repo: Option<&str>,
+    aim: Aim,
+) -> Result<Outcome> {
     let (name, _, root) = resolve_repo(cfg, repo)?;
     let p = plan::plan_within(
         &root,
@@ -327,14 +268,14 @@ fn plan_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>, aim: Aim) -> Result<Out
         &clock::today(),
         table::declared(cfg.release.as_ref())?.body_max_bytes,
     )?;
-    finish(cli, Report {
+    finish(globals, Report {
         ok:    true,
         lines: vec![branches_line(cfg, &root), p.to_string()],
     })
 }
 
-fn run_cmd(
-    cli: &Cli,
+pub(crate) fn run_cmd(
+    globals: &Globals,
     cfg: &Config,
     repo: Option<&str>,
     aim: Aim,
@@ -348,10 +289,10 @@ fn run_cmd(
              sweep with `--level`"
         ));
     }
-    let store = store(cli);
+    let store = store(globals);
     let table = table::declared(cfg.release.as_ref())?;
-    let forge_route = forge_route_of(&config_path(cli))?;
-    let history_scan = history_scan_of(&config_path(cli))?;
+    let forge_route = forge_route_of(&config_path(globals))?;
+    let history_scan = history_scan_of(&config_path(globals))?;
     let names: Vec<String> = match repo {
         Some(n) => vec![n.to_string()],
         None => release_order(cfg),
@@ -519,16 +460,16 @@ fn run_cmd(
     if lines.is_empty() {
         lines.push("nothing unreleased".into());
     }
-    finish(cli, Report {
+    finish(globals, Report {
         ok,
         lines,
     })
 }
 
-fn badges_cmd(cli: &Cli, cfg: &Config, repo: &str) -> Result<Outcome> {
+pub(crate) fn badges_cmd(globals: &Globals, cfg: &Config, repo: &str) -> Result<Outcome> {
     let (name, _, root) = resolve_repo(cfg, Some(repo))?;
     let root = &root;
-    let store = store(cli);
+    let store = store(globals);
     // the newest record, whichever commit it measured: runs are recorded
     // for the checked-out head, which is the trunk, and the release line's
     // tip is a merge commit no gate ever ran on
@@ -546,7 +487,7 @@ fn badges_cmd(cli: &Cli, cfg: &Config, repo: &str) -> Result<Outcome> {
         &format!("refs/heads/{}", badges::BRANCH),
         true,
     )?;
-    finish(cli, Report {
+    finish(globals, Report {
         ok:    true,
         lines: vec![format!(
             "wrote {} file(s) to `{}` at {}, from the run on {}",

@@ -1,7 +1,6 @@
 //! Presets and filters: a declared row composed with the flags, handed to the index crate, and every
 //! refusal surfacing with its field and value.
 
-use clap::CommandFactory;
 use homma_api::SearchConfig;
 use homma_api::config::tables::LISTING_LIMIT;
 use muisti::layer::Narrowing;
@@ -308,12 +307,16 @@ fn a_search_with_no_words_no_preset_and_no_filter_is_refused() {
     assert!(compose(&["w"], None, &table, Vec::new()).is_ok());
     assert!(compose(&[], Some("fresh"), &table, Vec::new()).is_ok());
     assert!(compose(&[], None, &table, vec![("newest", texts(&["true"]))]).is_ok());
-    // The argument parser lets a bare search through; the refusal is the composition's.
-    let bare = <crate::cli::Cli as clap::Parser>::try_parse_from(["homma-engine", "search"]);
-    assert!(matches!(
-        bare.unwrap().command,
-        crate::cli::Command::Search { ref words, preset: None, .. } if words.is_empty()
-    ));
+    // The argument reader lets a bare search through; the refusal is the composition's.
+    let bare = read_search(&[]);
+    assert!(bare.words.is_empty() && bare.preset.is_none());
+}
+
+/// What `search` followed by `args` asks, read the way the engine reads it.
+fn read_search(args: &[&str]) -> crate::cli::search::SearchArgs {
+    let mut line = vec!["search"];
+    line.extend_from_slice(args);
+    crate::cli::recording::ran(&line).search.expect("a search")
 }
 
 #[test]
@@ -346,17 +349,16 @@ fn a_declared_fresh_replaces_the_shipped_one_whole() {
 
 #[test]
 fn the_search_takes_every_field_of_the_crate_as_a_flag_and_no_other() {
-    let cli = crate::cli::Cli::command();
-    let search = cli.find_subcommand("search").unwrap();
-    let longs: Vec<&str> = search
-        .get_arguments()
-        .filter_map(|a| a.get_long())
-        .collect();
+    let help = match crate::cli::recording::read(&["search", "--help"]) {
+        Err(crate::cli::recording::Stopped::Help(help)) => help,
+        other => panic!("no help: {other:?}"),
+    };
+    let longs: Vec<&str> = help.flags.iter().map(|f| f.long).collect();
     for field in Narrowing::FIELDS {
         assert!(longs.contains(&field), "no flag for `{field}`: {longs:?}");
     }
     // And no other: every flag but the search's own is a field of the crate.
-    let own = ["in", "preset", "members", "limit", "summarise", "help"];
+    let own = ["in", "preset", "members", "limit", "summarise"];
     let others: Vec<&str> = longs
         .iter()
         .copied()
@@ -364,7 +366,7 @@ fn the_search_takes_every_field_of_the_crate_as_a_flag_and_no_other() {
         .collect();
     assert!(others.is_empty(), "{others:?}");
     // THE CONTROL: the search's own flags are there, and none is a field.
-    for o in own.iter().filter(|o| **o != "help") {
+    for o in own.iter() {
         assert!(longs.contains(o), "{o}: {longs:?}");
         assert!(!Narrowing::FIELDS.contains(o));
     }
@@ -372,36 +374,18 @@ fn the_search_takes_every_field_of_the_crate_as_a_flag_and_no_other() {
 
 #[test]
 fn a_flag_parsed_bare_is_true_and_takes_a_value_only_after_an_equals() {
-    let parse = |args: &[&str]| {
-        let all: Vec<&str> = ["homma-engine", "search"]
-            .iter()
-            .chain(args)
-            .copied()
-            .collect();
-        <crate::cli::Cli as clap::Parser>::try_parse_from(all)
-            .unwrap()
-            .command
-    };
-    assert!(matches!(
-        parse(&["--spoken", "word"]),
-        crate::cli::Command::Search { spoken: Some(ref v), ref words, .. }
-            if v == "true" && words == &["word"]
-    ));
-    assert!(matches!(
-        parse(&["--preset", "p", "--newest=false"]),
-        crate::cli::Command::Search { newest: Some(ref v), ref preset, .. }
-            if v == "false" && preset.as_deref() == Some("p")
-    ));
-    assert!(matches!(
-        parse(&["--class", "human,canon", "--class", "design"]),
-        crate::cli::Command::Search { ref class, ref words, .. }
-            if class == &["human", "canon", "design"] && words.is_empty()
-    ));
+    let asked = read_search(&["--spoken", "word"]);
+    assert_eq!(asked.spoken.as_deref(), Some("true"));
+    assert_eq!(asked.words, ["word"]);
+    let asked = read_search(&["--preset", "p", "--newest=false"]);
+    assert_eq!(asked.newest.as_deref(), Some("false"));
+    assert_eq!(asked.preset.as_deref(), Some("p"));
+    let asked = read_search(&["--class", "human,canon", "--class", "design"]);
+    assert_eq!(asked.class, ["human", "canon", "design"]);
+    assert!(asked.words.is_empty());
     // THE CONTROL: with no flag a word is a question and nothing is set.
-    assert!(matches!(
-        parse(&["word"]),
-        crate::cli::Command::Search { spoken: None, newest: None, ref class, .. } if class.is_empty()
-    ));
+    let asked = read_search(&["word"]);
+    assert!(asked.spoken.is_none() && asked.newest.is_none() && asked.class.is_empty());
 }
 
 #[test]

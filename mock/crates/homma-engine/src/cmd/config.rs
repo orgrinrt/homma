@@ -304,7 +304,8 @@ mod tests {
     #[test]
     fn a_blocked_report_names_the_command_that_fixes_it() {
         // The refusal is worth nothing if the thing it tells somebody to run
-        // is not the thing that works. `cli.rs` pins that this parses.
+        // is not the thing that works. `repo_config_init` in `cli/tests.rs` pins
+        // that this parses.
         let report = ConfigReport {
             repos:      vec![RepoConfigState {
                 repo:       "acre".into(),

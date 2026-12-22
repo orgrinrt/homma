@@ -24,7 +24,8 @@ use homma_core::{
 };
 use serde::Serialize;
 
-use crate::cli::{ForgeOp, OutputFormat};
+use crate::cli::OutputFormat;
+use crate::cli::forge::ForgeOp;
 use crate::output::HumanRender;
 
 /// Construct a boxed [`Forge`] client from a config entry.

@@ -68,9 +68,8 @@ fn init_with_only_the_file_ignored_adds_the_leftovers() {
 // where the file is looked for
 // ---------------------------------------------------------------------------
 
-fn cli(args: &[&str]) -> Cli {
-    use clap::Parser;
-    Cli::try_parse_from(std::iter::once("homma").chain(args.iter().copied())).unwrap()
+fn globals(args: &[&str]) -> crate::cmd::Globals {
+    crate::cli::recording::ran(args).globals
 }
 
 #[test]
@@ -94,7 +93,7 @@ fn the_file_is_found_beside_the_manifest_not_at_the_workspace_path() {
         root.to_str().unwrap(),
         "status",
     ]] {
-        let dir = manifest_dir(&cli(&args));
+        let dir = manifest_dir(&globals(&args));
         assert_eq!(dir, root, "{args:?}");
         let l = Local::load(&dir).unwrap().unwrap();
         assert_eq!(l.instance.work, "beside", "{args:?}");
@@ -105,10 +104,10 @@ fn the_file_is_found_beside_the_manifest_not_at_the_workspace_path() {
 fn a_relative_manifest_is_resolved_against_the_working_directory() {
     let here = std::env::current_dir().unwrap();
     assert_eq!(
-        manifest_dir(&cli(&["--config", "sub/homma.toml", "status"])),
+        manifest_dir(&globals(&["--config", "sub/homma.toml", "status"])),
         here.join("sub")
     );
-    assert_eq!(manifest_dir(&cli(&["status"])), here);
+    assert_eq!(manifest_dir(&globals(&["status"])), here);
 }
 
 #[test]

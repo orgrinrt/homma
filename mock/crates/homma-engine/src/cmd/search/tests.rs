@@ -5,7 +5,6 @@ use std::path::Path;
 use std::process::Command;
 use std::time::SystemTime;
 
-use clap::Parser;
 use homma_api::SearchConfig;
 use muisti::repo::Words;
 use muisti::{Header, Source, Store};
@@ -220,12 +219,8 @@ fn the_members_flag_asks_the_members_for_one_run_whatever_the_manifest_says() {
     let opted = manifest("[search]\nmembers = true\n");
     assert!(search_config(&opted, false).unwrap().members);
     // The flag reaches the command as `members`.
-    let cli =
-        crate::cli::Cli::try_parse_from(["homma-engine", "search", "--members", "word"]).unwrap();
-    assert!(matches!(cli.command, crate::cli::Command::Search {
-        members: true,
-        ..
-    }));
+    let asked = crate::cli::recording::ran(&["search", "--members", "word"]);
+    assert!(asked.search.expect("a search").members);
 }
 
 #[test]
@@ -351,12 +346,8 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
         text.contains("first  one.md:") && !text.contains("summary"),
         "{text}"
     );
-    let cli =
-        crate::cli::Cli::try_parse_from(["homma-engine", "search", "--summarise", "word"]).unwrap();
-    assert!(matches!(cli.command, crate::cli::Command::Search {
-        summarise: true,
-        ..
-    }));
+    let asked = crate::cli::recording::ran(&["search", "--summarise", "word"]);
+    assert!(asked.search.expect("a search").summarise);
 }
 
 #[test]

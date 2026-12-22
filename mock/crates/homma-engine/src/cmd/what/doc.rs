@@ -5,11 +5,35 @@
 
 //! What a source hands over: a thing that does something, in the words it describes itself with.
 
-use clap::ValueEnum;
+use kolli::{FromArg, Outcome};
 use serde::Serialize;
 
+/// Why a word is no kind of thing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotAKind;
+
+impl std::fmt::Display for NotAKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("it is `tool`, `script`, `verb`, `mock`, `skill` or `rule`")
+    }
+}
+
+impl FromArg for Kind {
+    type Err = NotAKind;
+    type Value<'a> = Kind;
+
+    const NAME: &'static str = "kind";
+
+    fn from_arg(text: &str) -> Outcome<Kind, NotAKind> {
+        [Kind::Tool, Kind::Script, Kind::Verb, Kind::Mock, Kind::Skill, Kind::Rule]
+            .into_iter()
+            .find(|kind| kind.label() == text)
+            .map_or(Outcome::Err(NotAKind), Outcome::Ok)
+    }
+}
+
 /// The kind of a thing, in the order that breaks a tie between equal scores.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// A directory under `tools/` with a `tool.toml`.

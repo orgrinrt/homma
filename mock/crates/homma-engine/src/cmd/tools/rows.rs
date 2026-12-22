@@ -17,10 +17,9 @@
 
 use std::path::Path;
 
-use clap::CommandFactory;
 use homma_org::seats::{Reach, Rows, ToolRow};
 
-use crate::cli::Cli;
+use crate::cli::commands;
 
 /// What the check over the tool rows gave.
 pub struct Checked {
@@ -83,7 +82,6 @@ impl Tools {
 
 /// Every tool row of `rows` that names no command that runs in the workspace at `root`.
 pub fn check(root: &Path, rows: &Rows) -> Checked {
-    let host = Cli::command();
     let tools = Tools::at(root);
     let mut refused = Vec::new();
     let mut note = None;
@@ -94,7 +92,7 @@ pub fn check(root: &Path, rows: &Rows) -> Checked {
                  renki, which builds on unix only",
             );
         }
-        if let Some(why) = refusal(&host, &tools, t) {
+        if let Some(why) = refusal(&tools, t) {
             refused.push(format!(
                 "the tool `{}` in {} names no command that runs: {why}",
                 t.id, t.file
@@ -109,9 +107,9 @@ pub fn check(root: &Path, rows: &Rows) -> Checked {
 
 /// Why `t` names no command that runs, none where it does or where its shape is the check of the
 /// rows alone.
-fn refusal(host: &clap::Command, tools: &Tools, t: &ToolRow) -> Option<String> {
+fn refusal(tools: &Tools, t: &ToolRow) -> Option<String> {
     match t.reach {
-        Reach::Host => host_why(host, tools, &t.verb),
+        Reach::Host => host_why(tools, &t.verb),
         #[cfg(unix)]
         Reach::Workspace => workspace_why(tools, &t.verb),
         #[cfg(not(unix))]
@@ -119,9 +117,9 @@ fn refusal(host: &clap::Command, tools: &Tools, t: &ToolRow) -> Option<String> {
     }
 }
 
-fn host_why(host: &clap::Command, tools: &Tools, words: &[String]) -> Option<String> {
+fn host_why(tools: &Tools, words: &[String]) -> Option<String> {
     let first = words.first()?;
-    let Some(command) = host.find_subcommand(first) else {
+    let Some(command) = commands().iter().find(|c| c.name == first) else {
         return Some(format!("`{first}` is no built-in command of homma"));
     };
     let second = words.get(1)?;
@@ -134,7 +132,7 @@ fn host_why(host: &clap::Command, tools: &Tools, words: &[String]) -> Option<Str
     let handed = tools
         .find(first)
         .is_some_and(|t| t.verbs.iter().any(|v| v == second));
-    if command.find_subcommand(second).is_some() || handed {
+    if command.sub.iter().any(|verb| verb.name == second) || handed {
         return None;
     }
     Some(format!("`{second}` is no verb of `homma {first}`"))

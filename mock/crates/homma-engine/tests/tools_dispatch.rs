@@ -143,7 +143,7 @@ fn a_tool_that_is_not_promoted_is_refused_as_a_subcommand_and_runs_by_name() {
 }
 
 #[test]
-fn an_unknown_name_is_refused_pointing_at_the_listing_instead_of_clap_s_words() {
+fn an_unknown_name_is_refused_pointing_at_the_listing() {
     let ws = workspace();
     homma(ws.path())
         .arg("nosuchthing")

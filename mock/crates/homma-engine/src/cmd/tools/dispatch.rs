@@ -149,18 +149,15 @@ pub fn exec(mut c: Command) -> Result<std::convert::Infallible> {
 /// ` did you mean `homma x`?` where exactly one built-in command or tool is close to `name`, else nothing.
 /// A tool that is no subcommand is offered as the `homma tools run` that runs it.
 fn did_you_mean(entries: &[Entry], name: &str) -> String {
-    let builtins: Vec<String> = <crate::cli::Cli as clap::CommandFactory>::command()
-        .get_subcommands()
-        .map(|c| c.get_name().to_string())
-        .collect();
+    let builtins: Vec<&str> = crate::cli::commands().iter().map(|c| c.name).collect();
     let names = builtins
         .iter()
-        .map(String::as_str)
+        .copied()
         .chain(entries.iter().map(Entry::name));
     let Some(near) = super::suggest::nearest(name, names) else {
         return String::new();
     };
-    let runs_by_tools = !builtins.iter().any(|b| b == near)
+    let runs_by_tools = !builtins.contains(&near)
         && entries
             .iter()
             .any(|e| e.name() == near && matches!(e, Entry::Tool(d) if !d.promote));

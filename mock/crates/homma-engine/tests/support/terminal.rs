@@ -9,15 +9,10 @@
 
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::Duration;
-
-use rustix::fs::OFlags;
-use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 
 use super::bin;
 use super::start::environment;
@@ -73,16 +68,7 @@ pub fn begin_controlled(root: &Path, args: &[&str], vars: &[(&str, &str)]) -> Te
 
 fn launch(root: &Path, args: &[&str], vars: &[(&str, &str)], controlling: bool) -> Terminal {
     std::fs::create_dir_all(super::surface::config(root)).unwrap();
-    let near = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("a pseudo-terminal");
-    grantpt(&near).expect("the far end granted");
-    unlockpt(&near).expect("the far end unlocked");
-    let name = ptsname(&near, Vec::new()).expect("the far end's name");
-    let far = File::options()
-        .read(true)
-        .write(true)
-        .custom_flags(OFlags::NOCTTY.bits().cast_signed())
-        .open(std::ffi::OsStr::from_bytes(name.to_bytes()))
-        .expect("the far end opens");
+    let (near, far) = super::pty::pair();
     let mut command = if controlling {
         // The session's leader stays until the steps have ended: a leader that ends takes its
         // terminal's hangup to the process group the steps' process starts in.
@@ -123,7 +109,7 @@ fn launch(root: &Path, args: &[&str], vars: &[(&str, &str)], controlling: bool) 
         }
     });
     Terminal {
-        near: File::from(near),
+        near,
         _far: far,
         child,
         lines,

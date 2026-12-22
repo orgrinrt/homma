@@ -18,8 +18,7 @@ use homma_core::release::gate::{self, Real};
 use homma_core::release::{git, status};
 
 use super::{Outcome, Report, clock, finish, forge_for, record, resolve_repo, store};
-use crate::cli::Cli;
-use crate::cmd::config_path;
+use crate::cmd::{Globals, config_path};
 
 /// How long a poster asks after the commit before giving up, and how often.
 /// The wait pauses after every miss, so the bound is the whole of `AWAIT`.
@@ -27,8 +26,8 @@ const AWAIT: Duration = Duration::from_secs(600);
 const PAUSE: Duration = Duration::from_secs(5);
 const TRIES: usize = (AWAIT.as_secs() / PAUSE.as_secs()) as usize;
 
-pub(super) fn gate_cmd(
-    cli: &Cli,
+pub(crate) fn gate_cmd(
+    globals: &Globals,
     cfg: &Config,
     repo: Option<&str>,
     sha: Option<&str>,
@@ -38,7 +37,7 @@ pub(super) fn gate_cmd(
 ) -> Result<Outcome> {
     let (name, r, root) = resolve_repo(cfg, repo)?;
     let root = &root;
-    let store = store(cli);
+    let store = store(globals);
     let (forge, owner, _) = forge_for(cfg, r)?;
     if let Some(want) = post {
         // records carry the full sha, so what was typed is resolved first,
@@ -60,7 +59,7 @@ pub(super) fn gate_cmd(
                 store
                     .append(&PosterGaveUp::kind(), &gave_up.to_record())
                     .context("recording that the poster gave up")?;
-                return finish(cli, Report {
+                return finish(globals, Report {
                     ok:    false,
                     lines: vec![format!(
                         "the forge still does not know {sha} after {} seconds; recorded, and `homma release gate --post {}` posts the run once it does",
@@ -72,7 +71,7 @@ pub(super) fn gate_cmd(
         }
         status::post(forge.as_ref(), &owner, name, &run)
             .with_context(|| format!("posting the status on {sha}"))?;
-        return finish(cli, Report {
+        return finish(globals, Report {
             ok:    true,
             lines: vec![format!(
                 "posted {} on {sha}: {}",
@@ -89,7 +88,7 @@ pub(super) fn gate_cmd(
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)?;
         let tips = peeled(root, &pushed_tips(&text))?;
         if tips.is_empty() {
-            return finish(cli, Report {
+            return finish(globals, Report {
                 ok:    true,
                 lines: vec!["no ref is being pushed; nothing to gate".into()],
             });
@@ -149,7 +148,7 @@ pub(super) fn gate_cmd(
     // until the hook returns; one red tip refuses the whole push, so a
     // poster is left only once every tip is known to be green
     if hook && ok {
-        let manifest = absolute(&config_path(cli));
+        let manifest = absolute(&config_path(globals));
         for run in &runs {
             match leave_poster(&manifest, name, &run.sha) {
                 Ok(()) => lines.push(format!(
@@ -164,7 +163,7 @@ pub(super) fn gate_cmd(
             }
         }
     }
-    finish(cli, Report {
+    finish(globals, Report {
         ok,
         lines,
     })
@@ -355,39 +354,20 @@ mod tests {
 
     #[test]
     fn the_poster_parses_back_as_a_waiting_post_on_the_manifest_it_was_handed() {
-        use clap::Parser;
-
-        use crate::cli::{Command, ReleaseOp};
         let manifest = Path::new("/somewhere/homma.toml");
         let args = poster_args(manifest, "notch", "abc123");
-        let argv: Vec<&str> = std::iter::once("homma")
-            .chain(args.iter().map(String::as_str))
-            .collect();
-        let cli = Cli::try_parse_from(argv).expect("the poster's argv is a homma invocation");
+        let line: Vec<&str> = args.iter().map(String::as_str).collect();
+        let seen = crate::cli::recording::ran(&line);
         assert_eq!(
-            cli.config.as_deref(),
+            seen.globals.config.as_deref(),
             Some(manifest),
             "the poster inherits the hook's cwd and nothing else, so the manifest has to travel"
         );
-        match cli.command {
-            Command::Release {
-                op:
-                    ReleaseOp::Gate {
-                        repo,
-                        post,
-                        wait,
-                        hook,
-                        sha,
-                        ..
-                    },
-            } => {
-                assert_eq!(repo.as_deref(), Some("notch"));
-                assert_eq!(post.as_deref(), Some("abc123"));
-                assert!(wait, "a poster waits for the forge");
-                assert!(!hook && sha.is_none());
-            },
-            other => panic!("not a gate: {other:?}"),
-        }
+        assert_eq!(seen.ran, "release gate");
+        assert_eq!(seen.one("repo"), Some("notch"));
+        assert_eq!(seen.one("post"), Some("abc123"));
+        assert!(seen.on("await"), "a poster waits for the forge");
+        assert!(!seen.on("hook") && !seen.on("sha"));
     }
 
     #[test]

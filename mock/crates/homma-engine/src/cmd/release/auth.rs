@@ -17,8 +17,30 @@ use homma_core::release::auth::{ENTRIES, Live, Store, entry};
 use homma_core::release::day::Day;
 
 use super::{Report, finish};
-use crate::cli::{AuthOp, Cli};
-use crate::cmd::Outcome;
+use crate::cmd::{Globals, Outcome};
+
+/// A verb of `release auth` with what its line gave.
+pub(crate) enum AuthOp {
+    Status,
+    Fix {
+        name: String,
+    },
+    Forget {
+        name: String,
+    },
+    Expiry {
+        name: String,
+        date: String,
+    },
+    Token {
+        name: String,
+    },
+    Npmrc,
+    Env,
+    Diagnose {
+        name: String,
+    },
+}
 
 /// The terminal: prompts on stderr, so a verb's own stdout stays the
 /// answer, and a secret read with echo off where the terminal allows it.
@@ -123,7 +145,7 @@ fn refused(why: String) -> Result<Outcome> {
 }
 
 pub(crate) fn run(
-    cli: &Cli,
+    globals: &Globals,
     cfg: &Config,
     op: Option<&AuthOp>,
     no_browser: bool,
@@ -144,7 +166,7 @@ pub(crate) fn run(
         },
         Some(AuthOp::Status) => {
             let (lines, ok) = flow::status(ENTRIES, store, &Live, today);
-            finish(cli, Report {
+            finish(globals, Report {
                 ok,
                 lines,
             })
@@ -163,7 +185,7 @@ pub(crate) fn run(
         }) => {
             match store.forget(name) {
                 Ok(gone) => {
-                    finish(cli, Report {
+                    finish(globals, Report {
                         ok:    true,
                         lines: vec![format!(
                             "{} {name}",
@@ -180,7 +202,7 @@ pub(crate) fn run(
         }) => {
             match flow::expiry(ENTRIES, store, name, date, today) {
                 Ok(line) => {
-                    finish(cli, Report {
+                    finish(globals, Report {
                         ok:    true,
                         lines: vec![line],
                     })
@@ -204,7 +226,7 @@ pub(crate) fn run(
             }
         },
         Some(AuthOp::Env) => {
-            finish(cli, Report {
+            finish(globals, Report {
                 ok:    true,
                 lines: flow::env_lines(ENTRIES, store, "homma release auth"),
             })
@@ -214,7 +236,7 @@ pub(crate) fn run(
         }) => {
             match flow::diagnose(ENTRIES, store, &Live, name, today) {
                 Ok(lines) => {
-                    finish(cli, Report {
+                    finish(globals, Report {
                         ok: true,
                         lines,
                     })
@@ -227,23 +249,13 @@ pub(crate) fn run(
 
 #[cfg(test)]
 mod tests {
-    use clap::Parser;
-
     use super::*;
-    use crate::cli::{Command, EstateOp, ReleaseOp, VersionsOp};
+    use crate::cli::recording::{Seen, ran};
 
-    fn op(args: &[&str]) -> ReleaseOp {
-        let mut argv = vec!["homma-engine", "release"];
-        argv.extend_from_slice(args);
-        match Cli::try_parse_from(argv)
-            .expect("these arguments should parse")
-            .command
-        {
-            Command::Release {
-                op,
-            } => op,
-            _ => panic!("a release command line parsed as something else"),
-        }
+    fn op(args: &[&str]) -> Seen {
+        let mut line = vec!["release"];
+        line.extend_from_slice(args);
+        ran(&line)
     }
 
     #[test]
@@ -263,79 +275,43 @@ mod tests {
 
     #[test]
     fn every_verb_of_the_python_parses_under_release() {
-        assert!(matches!(op(&["auth"]), ReleaseOp::Auth {
-            op:         None,
-            no_browser: false,
-        }));
-        assert!(matches!(op(&["auth", "status"]), ReleaseOp::Auth {
-            op: Some(AuthOp::Status),
-            ..
-        }));
-        assert!(matches!(
-            op(&["auth", "fix", "jsr", "--no-browser"]),
-            ReleaseOp::Auth {
-                op:         Some(AuthOp::Fix { .. }),
-                no_browser: true,
-            }
-        ));
-        for verb in [&["auth", "token", "crates-io"][..], &["auth", "npmrc"], &["auth", "env"]] {
-            assert!(
-                matches!(op(verb), ReleaseOp::Auth {
-                    op: Some(_),
-                    ..
-                }),
-                "{verb:?}"
-            );
+        let seen = op(&["auth"]);
+        assert_eq!(seen.ran, "release auth");
+        assert!(!seen.on("no-browser"));
+        assert_eq!(op(&["auth", "status"]).ran, "release auth status");
+        let seen = op(&["auth", "fix", "jsr", "--no-browser"]);
+        assert_eq!(seen.ran, "release auth fix");
+        assert!(seen.on("no-browser"));
+        for (verb, ran) in [
+            (&["auth", "token", "crates-io"][..], "release auth token"),
+            (&["auth", "npmrc"], "release auth npmrc"),
+            (&["auth", "env"], "release auth env"),
+        ] {
+            assert_eq!(op(verb).ran, ran, "{verb:?}");
         }
-        assert!(matches!(op(&["versions", "homma"]), ReleaseOp::Versions {
-            op: None,
-            repo: Some(_),
-            all: false,
-            ..
-        }));
-        assert!(matches!(op(&["versions", "--all"]), ReleaseOp::Versions {
-            all: true,
-            ..
-        }));
-        assert!(matches!(
-            op(&["versions", "plan", "homma"]),
-            ReleaseOp::Versions {
-                op: Some(VersionsOp::Plan { .. }),
-                ..
-            }
-        ));
-        assert!(matches!(
-            op(&["versions", "retag", "--apply"]),
-            ReleaseOp::Versions {
-                op: Some(VersionsOp::Retag {
-                    repo:  None,
-                    apply: true,
-                }),
-                ..
-            }
-        ));
-        assert!(matches!(
-            op(&["versions", "tag", "homma", "--manifest", "x/Cargo.toml"]),
-            ReleaseOp::Versions {
-                op: Some(VersionsOp::Tag { .. }),
-                manifest: Some(_),
-                ..
-            }
-        ));
-        assert!(matches!(op(&["estate"]), ReleaseOp::Estate {
-            op:   None,
-            json: None,
-        }));
-        assert!(matches!(op(&["estate", "jumps"]), ReleaseOp::Estate {
-            op: Some(EstateOp::Jumps),
-            ..
-        }));
-        assert!(matches!(
-            op(&["estate", "--json", "out.json"]),
-            ReleaseOp::Estate {
-                json: Some(_),
-                ..
-            }
-        ));
+        let seen = op(&["versions", "homma"]);
+        assert_eq!(seen.ran, "release versions");
+        assert_eq!(seen.one("repo"), Some("homma"));
+        assert!(!seen.on("all"));
+        assert!(op(&["versions", "--all"]).on("all"));
+        assert_eq!(
+            op(&["versions", "plan", "homma"]).ran,
+            "release versions plan"
+        );
+        let seen = op(&["versions", "retag", "--apply"]);
+        assert_eq!(seen.ran, "release versions retag");
+        assert_eq!(seen.one("repo"), None);
+        assert!(seen.on("apply"));
+        let seen = op(&["versions", "tag", "homma", "--manifest", "x/Cargo.toml"]);
+        assert_eq!(seen.ran, "release versions tag");
+        assert_eq!(seen.one("manifest"), Some("x/Cargo.toml"));
+        let seen = op(&["estate"]);
+        assert_eq!(seen.ran, "release estate");
+        assert_eq!(seen.one("json"), None);
+        assert_eq!(op(&["estate", "jumps"]).ran, "release estate jumps");
+        assert_eq!(
+            op(&["estate", "--json", "out.json"]).one("json"),
+            Some("out.json")
+        );
     }
 }
