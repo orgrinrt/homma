@@ -1936,10 +1936,14 @@ count, a value of some type, a value that must be given, a value written onto th
 bound. The root command is `homma`, and its flags are the four read anywhere on the line: `--config`
 and `-c`, `--dir`, `--output`, and `-v` counted.
 
-A command's flags are read after its name at any depth below it. So a group's flag is declared once on
-the group and read by the verbs under it: the `--format` of `surface`, the `--no-browser` of `release
-auth`, the `--manifest` of `release versions`. A verb that has no use for a flag of its group refuses
-the flag when it is given, so nothing on a line is accepted and left unread.
+A flag says whether it is read below the command that declares it. The root's four are, and so are
+three flags of groups, each declared once on its group and read by the verbs under it: the `--format`
+of `surface`, the `--no-browser` of `release auth`, the `--manifest` of `release versions`. Every other
+flag of a group is the group's alone, read where the group runs bare: the `--role` of `start`, the
+`--all` of `release versions`, the `--json` of `release estate`, and the root's `--version`. A verb
+under the group may spell a flag of its own the same way, as `start prompt --role` and `release run
+--version` do, and a line that gives a flag of the group alone and then names a verb is refused naming
+the flag, so nothing on a line is accepted and left unread.
 
 A value that is not plain text has a value type beside the declarations, and a value the type refuses
 is refused in the type's words: the output format and the line format, a role, a kind of answer, a
@@ -1978,12 +1982,13 @@ no verb.
 A line that cannot be read is refused in one line on standard error and exit 2: `homma:`, then what was
 wrong with the flag or the word as it was written, and for an unknown flag or verb the nearest declared
 one where one is near. A flag missing its value, a flag given twice, a value its type refused, a
-required flag or operand left out, a word too many and a list over its bound each have their line.
+required flag or operand left out, a flag of a group alone given before a verb, a word too many and a
+list over its bound each have their line.
 
 A rule between flags is the command's own and is refused by the command, as an `Unfit`, in the same
 place and with the same exit: two flags of which at most one may be given, a flag read only beside
-another, a set given whole or not at all, a set of which one must be given, and a group's flag given to
-a verb that does not read it. The line names each flag by its long spelling.
+another, a set given whole or not at all, and a set of which one must be given. The line names each
+flag by its long spelling.
 
 A name that is no built-in and no promoted tool keeps the refusal the tools section gives it.
 
@@ -2003,7 +2008,8 @@ screen and out of what `homma what` finds.
 The root's screen ends with the `Tools:` section. `homma help <words>` prints the screen that `homma
 <words> --help` prints. Bare `homma` prints the root's screen and exits 2.
 
-`homma --version`, with no command, prints the version.
+`homma --version`, with no command, prints the version. Before a command it is refused, as any flag
+of a command alone is.
 
 ## Finding a tool
 
