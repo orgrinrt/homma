@@ -1201,8 +1201,8 @@ where a launcher finds no workspace and refuses, and the file running is the
 engine the workspace pinned. Any other first item is a program as the system
 finds one.
 
-It runs in a process of its own, and it alone of the engine's commands reads
-that key. It reads no manifest, and it starts no logging, whatever `-v` or the
+`homma oneshot` runs in a process of its own, and it alone of the engine's
+commands reads that key. It reads no manifest, and it starts no logging, whatever `-v` or the
 logger's own variable says, since the library its request is made by writes the
 key's header to a logger. The variable it finds its key in,
 `HOMMA_ONESHOT_KEY`, is taken off the run of `command` by its name, so that run
@@ -2035,10 +2035,12 @@ required flag or operand left out, a flag of a group alone given before a verb, 
 list over its bound each have their line.
 
 A rule between flags is the command's own and is refused by the command, as an `Unfit`, in the same
-place and with the same exit: two of which at most one may be given, both flags, or a flag and an
-operand as `--all` and the repository of `release versions` are, a flag read only beside another, a set given whole or not at all, a set of which one must be given, and a flag the group's own
-verbs read given before a word handed to a tool. The line names each
-flag by its long spelling, and an operand by its name in angle brackets.
+place and with the same exit: two flags of which at most one may be given, a flag read only beside
+another, a set given whole or not at all, a set of which one must be given, and a flag the group's own
+verbs read given before a word handed to a tool. An operand may stand in a flag's place in any of
+them: `--all` or a repository for `release versions`, a seat only beside `--against` for `agents
+render`, a word or `--brief` for `what`. The line names each flag by its long spelling, and an operand
+by its name in angle brackets.
 
 A name that is no built-in and no promoted tool keeps the refusal the tools section gives it.
 
