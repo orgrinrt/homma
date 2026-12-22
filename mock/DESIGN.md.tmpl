@@ -617,13 +617,11 @@ place and neither record, so the settings stay as the last seat's write left
 them, and with no such write as whoever wrote them left them, and prints one
 line, that no seat is bound, that nothing is written and how a start binds one,
 and exits 0, since a start with no role goes on as a session with no binding
-and a row file differing from the head stops no such start. The one key that
-start takes away is the one that names the main thread's agent file, which goes
-with the file, as the section on what a session is given says.
+and a row file differing from the head stops no such start.
 
 Decided, as a call, among keeping every deny line and taking away the rest,
 taking everything away, and refusing the write: a write with no seat bound is
-refused, and the settings stay as the last seat left them, but for that key.
+refused, and the settings stay as the last seat left them.
 
 ### What classes give, and how it is added up
 
@@ -5405,30 +5403,41 @@ and it is unobserved here.
 | The root instruction file | the content repository, by hand | its tracked file: seen | read again from disk: documented |
 | The memory index | the content repository, by a step of its own | the host's memory directory: seen; or the host's key that turns the memory off: documented | read again from disk: documented |
 | The listing of skills | homma, from the content repository's templates; the host for its own skills | the tree `homma skills render` writes: seen; the host's switch over its own: documented | built again from the skills there are: documented |
-| The listing of sub-agent types | homma for the classes the bound seat dispatches; the host for its own types | the agent files a start writes: seen; a deny line for a type of the host's: documented | not known |
-| The tools and their schemas | the host | narrowed by a deny line naming a tool: seen; and by the tools line of the main thread's agent file: documented | not known |
-| The tools whose schemas are held back | the host | narrowed by the same deny lines: seen | not known |
+| The listing of sub-agent types | homma for the classes the bound seat dispatches; the host for its own types | agent files in the directory the host reads: seen, those a start of homma's wrote not yet; a deny line for a type of the host's: documented | not known |
+| The tools and their schemas | the host | narrowed by a deny line naming a tool: seen; and by the tools line of the main thread's agent file: documented | offered as before: seen; changed words of a description from then on: documented |
+| The tools whose schemas are held back | the host | narrowed by the same deny lines: seen | named as before: seen |
 | The servers and their instructions | the host and the account; the content repository for its own | the guarded keys that allow, deny or load a server: documented | not known |
-| What the start's hooks print | homma, and the content repository's own hooks | the session-start event, for `homma start`: seen; the prompt event, for `homma start prompt` and the nudges: documented | summed up with the conversation: documented; a hook registered for the word `compact` runs again: seen |
+| What the start's hooks print | homma, and the content repository's own hooks | the session-start event: seen, for other hooks than `homma start`; the prompt event, for `homma start prompt` and the nudges: documented | summed up with the conversation: documented; a hook registered for the word `compact` runs again: seen |
 | The environment, the date and the model | the host; the model by a surface value | the surface's rows, for the model alone | not known |
 | The host's words on the session, and what its account remembers | the host | none known | not known |
 | The size of it all | the host counts tokens; homma counts bytes | `homma rules load`, and a check row of the content repository's for a bound on it | not a thing kept |
-| The conversation | the session; the host writes its summary | the pre-compaction event, and the call that asks for a compaction | the summary, by the instructions that event's hook prints: seen |
+| The conversation | the session; the host writes its summary | the pre-compaction event, and the call that asks for a compaction | the summary; that the hook's instructions are handed to it: seen, that it follows them: documented |
 
 What is loaded at a start, and a rule with `paths` coming when its file was
 touched, were seen in the transcript of one hosted session on 5 December 2026 at
 version 2.1.336. The total of tokens a request held stands in such a transcript,
 and the count by part was not found in any file. A deny line that names a tool
-with no parentheses was seen to take the tool out of what a session is offered in
-print runs, and in a hosted session of that version after its process started
-again, a running process keeping the built-in tools it had. The two lines seen
-after a compaction are of a hosted session on 25 November 2026, whose version was
-not recorded. The documented lines are of the vendor's pages on the context
-window and on sub-agents, as read on 29 October 2026, its page on hooks, as read
-on 5 December 2026, and the type declarations it publishes for its settings, as
-read on 4 December 2026, and for modules, as read on the day after. A line that
-says not known is one those pages do not speak of, and the kinds of record in a
-session's transcript after a compaction, against those before it, would show it.
+with no parentheses was seen on 4 December 2026, at the same version, to take the
+tool out of what a session is offered in print runs, and in a hosted session after
+its process started again, a running process keeping the built-in tools it had.
+The tools after a compaction were seen in that hosted session on that day. The
+hook of the word `compact` and the instructions handed to a summary were seen in
+one of 25 November 2026, whose version was not recorded. The documented lines are
+of the vendor's pages on the context window and on sub-agents, as read on 29
+October 2026, its page on hooks, as read on 5 December 2026, and the type
+declarations it publishes for its settings, as read on 4 December 2026, and for
+modules, as read on the day after. A line that says not known is one those pages
+do not speak of, and the kinds of record in a session's transcript after a
+compaction, against those before it, would show it.
+
+A compaction keeps more than what a start loads, by the vendor's page on the
+context window, documented all of it: up to five of the files read or changed
+last are read again, the bodies of the skills reached come back up to a bound,
+background commands and sub-agents go on and are named to the agent, a status of
+git is read afresh where the session began with one, and a plan is read again
+from disk. The host provides each and homma has no point at any, but for the
+bodies of its skills, which come back from their start on, so what a skill must
+not lose stands at its top.
 
 ### By files, and not by answering for the host
 
@@ -5476,9 +5485,11 @@ class that gave it and `homma surface check` names it as a drift where it was
 changed. A seat whose main thread has no facet gets no key, and the key an
 earlier write gave is taken away.
 
-The key goes with the file it names. A start with no binding takes homma's agent
-files away, so it takes this key away too, which is the one key such a start
-changes: left there, it would name a file that is gone.
+A start with no binding writes nothing in the settings, so this key stays as the
+last seat's, as every other does, while homma's agent files are taken away. The
+host's page on sub-agents says that a session taken up again whose agent is gone
+goes on with the default tools and a warning naming it, and says nothing of a new
+session.
 
 The key is written for no seat until the prompts are generated from the row the
 section on a seat names as owed, since the host's page on sub-agents says that an
@@ -5487,9 +5498,10 @@ run was seen to run its main thread on the file the key named in a project's
 settings, at version 2.1.340. Whether a hosted session reads it from the local
 settings is unobserved, and so is from when: a start writes it while its session
 already runs, so that session's main thread may be on the prompt it began with
-until its process starts again. A session started over local settings that name a
-file whose prompt holds a word to say back, and one whose start writes them,
-would show both.
+until its process starts again, and one taken up again keeps the agent it had, by
+that page. A session started over local settings that name a file whose prompt
+holds a word to say back, one whose start writes them, and one whose settings name
+a file that is gone would show each.
 
 What the host's prompt did, the facet's prompt then has to do. In print runs of
 five tasks under a prompt of one plain sentence, one thing was lost: two runs of
@@ -5509,90 +5521,104 @@ for that compaction, whatever its class, at a desk and in a hosted container by
 the same verb.
 
 `homma compact ask [--then <text>] <text>`, the text `-` for its input, leaves a
-request: the text to keep and, with `--then`, the prompt that follows the
-compaction. The request is one file a session, `homma/compact/<session>.toml`
-under the clone's common git directory, so every tree of a clone finds the one
-file, or in homma's state root where the workspace is in no repository, as a
-nudge's record is. The session is the one the variable `[start]
-session_variable` names. A later request takes the place of an earlier one
-whole. A text that with its last newline reaches ten thousand characters is
-refused with both counts, since the host cuts there what it is given, by its page
-on hooks, and a session would think kept what was cut off. An empty text is
-refused, and so is a call with no session's id. The verb prints one line, that
-the text is kept for the next compaction, and that the module asks for one when
-the turn ends where it is loaded.
+request: the text to keep and, with `--then`, a prompt to follow the compaction.
+The request is one file a session, `homma/compact/<session>.toml` under the
+clone's common git directory, so every tree of a clone finds the one file, or in
+homma's state root where the workspace is in no repository, as a nudge's record
+is. The session is the one the variable `[start] session_variable` names. A later
+request takes the place of an earlier one whole, with whatever was marked on it.
+A text that with its last newline reaches ten thousand characters is refused with
+both counts, since the host cuts there what it is given, by its page on hooks,
+and a session would think kept what was cut off. An empty text is refused, and so
+is a call with no session's id. The verb prints one line, that the text is kept
+for the next compaction, and that the module, where one is loaded, asks for one
+when the turn ends.
 
-A request is spent by a compaction that stands, and by nothing before it. Three
-more verbs read it, each keyed by a session's id it is handed:
+The text is spent by a compaction that stands, and by nothing before it. Two hook
+rows of the content repository's see to that, each handed the payload on its
+input:
 
-- `homma compact instructions` is what a hook row runs at the host's
-  pre-compaction event, with the payload on its input. It prints the text to
-  keep, which the host takes as the instructions of the summary, and marks the
-  request as given. So whoever asks for a compaction, the module, a person or the
-  host itself, the text reaches it by this one way.
-- `homma compact done` is what a hook row runs at the host's event after a
-  compaction. Where the request is marked as given it takes the text out, and the
-  file with it where no prompt follows. A request left since is a new file with no
-  mark, so it stays whole for the compaction after.
-- `homma compact next --session <id>` prints one JSON object saying what is to be
-  done for the session: `compact`, where a text waits; or `submit` with the
-  prompt, where the text is spent and a prompt follows, taking the file away. It
-  prints nothing and exits 1 where neither is so.
+- `homma compact instructions`, at the host's pre-compaction event, prints the
+  text, which the host takes as the instructions of the summary, and marks the
+  request as given. So the text reaches a compaction by this one way, whoever
+  asked for it, the module, a person or the host.
+- `homma compact done`, at the host's event after a compaction, takes the text out
+  of a request marked as given, and the file with it where no prompt follows. A
+  request left since carries no mark, and stays whole for the compaction after.
 
-A compaction that another hook of the event stops, or that fails, leaves the text
-where it was, and the next one carries it. For a payload that carries an
-`agent_id`, a sub-agent's compaction, `instructions` and `done` print nothing and
-change nothing. A start that binds takes away the request of its own session,
-since a session begun again has left the work the text was for. A request of a
-session that never comes back stays as a nudge's record does.
+A compaction that another hook stops, or that fails, leaves the text where it
+was. For a payload that carries an `agent_id`, a sub-agent's compaction, both
+print nothing and change nothing. A request of a session that never comes back
+stays, as a nudge's record does.
 
-The module is a plugin's, written by `homma agent regen` with the same bytes in
-every workspace. On the host's event `turn.complete` of the main thread, once its
-own hook has returned, it runs `homma compact next` with the session's id. For
-`compact` it makes the host's call `$.session.compact`, with no instructions of
-its own, and when the call resolves to a compaction it runs `next` again; for
-`submit` it submits the prompt. A call that is rejected or skipped is said to the
-person with its reason and made again at the end of the next turn, since the
-request is still there. It holds no other logic. It does not wait for the session
-to be idle, which by the declarations waits for the sub-agents too.
+These three verbs rest on nothing unseen but the event after a compaction, which
+is documented, and where that event does not come the text is given again to the
+next compaction, which costs a repeated instruction and loses nothing.
+
+A module of a plugin asks for the compaction. `homma agent regen` writes it, with
+the same bytes in every workspace. On the host's event `turn.complete`, for the
+main thread and a turn that ended in an answer, once its own hook has returned,
+it runs `homma compact next --session <id>`, which prints one JSON object or
+nothing:
+
+- `compact`, where a text waits that was not asked for yet, and marks the request
+  as asked. The module makes the host's call `$.session.compact`, with no
+  instructions of its own, and runs `next` once more when the call resolves.
+- `submit` with the prompt, where the text is spent and a prompt follows. The
+  module submits it, and when it has entered the session runs `homma compact next
+  --session <id> --entered`, which takes the file away. A process that ends
+  between the two gives the prompt twice and never loses it.
+
+So a request asks for a compaction once. A call that is rejected or skipped is
+said to the person with its reason and is not made again, and the text waits for
+the next compaction, whoever starts it. After a turn a person interrupted, the
+module runs `next` with `--interrupted`, which takes the prompt away and leaves
+the text, since the person has the session then. A turn that ended in an error or
+a refusal changes nothing. The module holds no other logic.
 
 The vendor's type declarations say of the call that it is the one its `/compact`
 command makes, between turns, and that it is answered with a skip where a hook of
-the pre-compaction event stops it. All of it is unobserved here. Before the module
-is built a probe shows that the call compacts, that both events run for it, that
-the summary has the text, and that it does so with a sub-agent working. Where it
-shows otherwise, the module is not built, and the request still serves every
-compaction the host or a person starts.
+the pre-compaction event stops it. All of that is unobserved here. Before `next`
+and the module are built a probe shows that the call compacts, that both events
+run for it, that the summary follows the text, that it does so with a sub-agent
+working, and whether the prompt then waits for that sub-agent. It shows too
+whether the host computes a compaction ahead, as the declarations say it may, and
+whether the pre-compaction event runs for that one, since a text left after it
+would come too late. Where the call does not compact, neither is built, and the
+first three verbs go on serving every compaction a person or the host starts.
 
 A session whose input has ended is over when its turn is, and by the declarations
-a prompt submitted then is not run, so a print run that is given its input whole
-is asked for no compaction by the module, and one whose input stays open is.
+a prompt submitted then is not run, so the module serves a session whose input
+stays open, and a print run that is given its input whole is not one.
 
 Where the module lies and what loads it are the probe's to show. A hosted session
-was seen to load one from the session's own folder for modules, at the end of the
-turn in which it was written, and print runs were seen to load one from a
-directory the host's variable for plugin directories names. Whatever it is, it
-loads a program into every session of the workspace, so it is a guarded change
-and a variable that does it joins the guarded list. A plugin turned on in the
-settings keeps a nudge from running a stopped call in its marker's place, as the
-section on a nudge says, so where the module is turned on there, that verb passes
-over this one plugin, which holds no hook of a settings event. The vendor's page
-on administering modules lists the events a person's module is passed over on
-where the host's built-in guard loads, and `turn.complete` is not among them.
+was seen on 4 December 2026 to load one from the session's own folder for
+modules, at the end of the turn in which it was written, and print runs of that
+day to load one from a directory the host's variable for plugin directories
+names. Whatever it is, it loads a program into every session of the workspace, so
+it is a guarded change, and a variable that does it joins the guarded list. A
+plugin turned on in the settings keeps a nudge from running a stopped call in its
+marker's place, as the section on a nudge says, so where the module is turned on
+there, that verb passes over this one plugin, which holds no hook of a settings
+event. The vendor's page on administering modules lists the events a person's
+module is passed over on where the host's built-in guard loads, and
+`turn.complete` is not among them.
 
 Four other ways were looked at, and homma uses none. A line of JSON on the
 session's own input was seen to compact a session whose input is a pipe, and the
 input of a hosted session was seen to be `/dev/null`, so it is no way for one.
 The host's compaction window, lowered in the settings to what the context holds,
-is read by every agent of the container, and was seen to compact a sub-agent in
-the session's place, and on one day to be followed by nothing four times of five.
-The host's own compaction of an idle session waits for every sub-agent and
-background command to end. And the host refuses the command where the agent
-reaches for it by the skill tool.
+was seen in November 2026 to compact a hosted session with a sub-agent running,
+and is the one way so seen. It is read by every agent of the container, so a
+sub-agent near it compacts in the session's place, and on 8 December 2026 four
+calls of five were followed by no compaction of the session that made them. The
+host's own compaction of an idle session waits for every sub-agent and background
+command to end. And the host refuses the command where the agent reaches for it
+by the skill tool.
 
-A call of a sub-agent's shell carries its session's id, so a sub-agent that asks
-asks for its session. Whether such a call is given anything that names the
-sub-agent is unobserved, and until it is seen `ask` cannot refuse one.
+A call of a sub-agent's shell was seen to carry its session's id, so a sub-agent
+that asks asks for its session. Whether such a call is given anything that names
+the sub-agent is unobserved, and until it is seen `ask` cannot refuse one.
 
 ### No compaction is kept from running
 
@@ -5627,8 +5653,8 @@ the checks run, and nothing here adds to it.
 - The key: over a seat with one facet, one with two and an `agent`, and one with
   none, the local settings hold the facet's name, the named class's, and no key;
   a bind of a seat with none after one with a facet takes the key away; a start
-  with no binding after one with a facet takes the key and the file away and
-  leaves every other key as it was; a surface key row for `agent` refused by name;
+  with no binding after one with a facet leaves it, as it leaves every other key;
+  a surface key row for `agent` refused by name;
   a key changed by hand named as a drift; and while the row of the prompts is not
   there, no key for any.
 - `ask`: a request read back whole, of several lines and with a quote and a
@@ -5637,21 +5663,25 @@ the checks run, and nothing here adds to it.
   request before it left as it was; an empty text and a call with no session's id
   refused; two sessions of one clone each with their own; a request left from a
   linked worktree found from the main tree.
-- Spent once and only by a compaction: `instructions` twice with no `done` between
-  prints the text twice; `done` after it leaves nothing, or the prompt alone;
-  `done` with no `instructions` before it changes nothing; a request left between
-  the two is whole after `done`; `next` says `compact`, then after both `submit`
-  once, then nothing; a start that binds takes its own session's request and no
-  other.
+- Spent only by a compaction: `instructions` twice with no `done` between prints
+  the text twice; `done` after it leaves nothing, or the prompt alone; `done` with
+  no `instructions` before it changes nothing; a request left between the two is
+  whole after `done`.
 - `instructions` and `done`: a payload with an `agent_id` leaves the request and
   prints nothing; no request, a request file that does not read and a payload that
   is no JSON object each print nothing on standard output and exit 0, the last two
   with a line on the error stream.
+- Asked once: `next` says `compact` for a request and, with neither `instructions`
+  nor `done` run since, nothing the second time; a later request is asked for
+  again; with the text spent it says `submit` until `--entered`, and nothing after;
+  `--interrupted` takes the prompt away and leaves the text.
 - The module: the same bytes from two workspaces; the vendor's own check of a
   module passes it; in a run of the host whose input stays open, a session that
   asked compacts at the end of its turn, the summary holding a word only the
   request had, and the prompt that follows starts a turn; with a hook of the
-  pre-compaction event that stops it once, the same at the end of the turn after.
+  pre-compaction event that stops it, one try, its reason said and the text still
+  there; with no hook row for either event, one compaction and no second; and after
+  an interrupted turn, no call and no prompt.
 
 ## A nudge
 
