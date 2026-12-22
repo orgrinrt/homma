@@ -14,11 +14,12 @@
 //! behind `cfg(unix)` ([`host`]); elsewhere [`refused`] answers the same commands with [`unix_only`]. What
 //! is portable is the root of the workspace, how a tool was asked for, and the group's word handed on.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 
-use crate::cmd::Outcome;
+use crate::cmd::{Globals, Outcome};
 
 #[cfg(unix)]
 pub mod cache;
@@ -68,14 +69,13 @@ pub fn root(config: &Path) -> PathBuf {
     std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf())
 }
 
-/// `homma <group> <word> ...` as [`groups::parse`] handed it over.
+/// `homma <group> <word> ...` for a word the group has no command for, with what follows it.
 ///
 /// # Errors
 ///
 /// As [`run_merged`].
-pub fn run_handed(h: groups::Handed) -> Result<Outcome> {
-    let manifest = crate::cmd::manifest_path(h.config.as_deref(), h.dir.as_deref());
-    run_merged(&root(&manifest), &h.group, &h.words)
+pub fn run_handed(globals: &Globals, group: &str, words: &[OsString]) -> Result<Outcome> {
+    run_merged(&root(&crate::cmd::config_path(globals)), group, words)
 }
 
 #[cfg(all(test, unix))]

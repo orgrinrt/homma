@@ -16,9 +16,8 @@ use homma_core::release::registry::{self, Registry};
 use homma_core::release::{git, packages};
 
 use super::{Report, clock, finish};
-use crate::cli::{Cli, VersionsOp};
-use crate::cmd::Outcome;
 use crate::cmd::util::{branches_for, resolve_repo};
+use crate::cmd::{Globals, Outcome};
 
 fn trunks<'a>(cfg: &'a Config, root: &Path) -> [&'a str; 2] {
     let (t, r) = branches_for(cfg, root);
@@ -263,8 +262,22 @@ fn retag(name: &str, root: &Path, apply: bool, trunks: &[&str]) -> Result<Vec<St
     Ok(out)
 }
 
+/// A verb of `release versions` with what its line gave.
+pub(crate) enum VersionsOp {
+    Plan {
+        repo: Option<String>,
+    },
+    Tag {
+        repo: Option<String>,
+    },
+    Retag {
+        repo:  Option<String>,
+        apply: bool,
+    },
+}
+
 pub(crate) fn run(
-    cli: &Cli,
+    globals: &Globals,
     cfg: &Config,
     op: Option<&VersionsOp>,
     repo: Option<&str>,
@@ -333,7 +346,7 @@ pub(crate) fn run(
             }
         },
     }
-    finish(cli, Report {
+    finish(globals, Report {
         ok: true,
         lines,
     })

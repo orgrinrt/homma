@@ -14,8 +14,13 @@ use homma_core::release::estate::{self, Row};
 use homma_core::release::registry;
 
 use super::{Report, finish};
-use crate::cli::{Cli, EstateOp};
-use crate::cmd::Outcome;
+use crate::cmd::{Globals, Outcome};
+
+/// A view of `release estate`.
+pub(crate) enum EstateOp {
+    Jumps,
+    Missing,
+}
 
 fn table(rows: &[Row]) -> Vec<String> {
     let mut out = vec![format!(
@@ -40,7 +45,7 @@ fn table(rows: &[Row]) -> Vec<String> {
 }
 
 pub(crate) fn run(
-    cli: &Cli,
+    globals: &Globals,
     cfg: &Config,
     op: Option<&EstateOp>,
     json: Option<&Path>,
@@ -49,7 +54,7 @@ pub(crate) fn run(
     let rows = estate::measure_all(&cfg.workspace.path, scope, registry::holding)?;
     if let Some(path) = json {
         std::fs::write(path, serde_json::to_string_pretty(&rows)?)?;
-        return finish(cli, Report {
+        return finish(globals, Report {
             ok:    true,
             lines: vec![format!("wrote {} package(s) to {}", rows.len(), path.display())],
         });
@@ -80,7 +85,7 @@ pub(crate) fn run(
             )
         },
     };
-    finish(cli, Report {
+    finish(globals, Report {
         ok,
         lines,
     })

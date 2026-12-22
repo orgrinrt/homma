@@ -15,10 +15,46 @@ use homma_core::milestone::record::{Mark, Row, Source, base};
 use homma_core::milestone::steps::{Shown, freeze, latest, mark, pin, show};
 use serde::Serialize;
 
-use crate::cli::{Cli, MilestoneOp, OutputFormat};
+use crate::cli::OutputFormat;
 use crate::cmd::util::{branches_for, resolve_repo};
-use crate::cmd::{Outcome, load_config};
+use crate::cmd::{Globals, Outcome, load_config};
 use crate::output::{HumanRender, emit};
+
+/// A `homma milestone` verb with what its line gave.
+pub enum MilestoneOp {
+    Base {
+        repo: String,
+    },
+    Freeze {
+        repo: String,
+    },
+    Pin {
+        repo: String,
+        sha:  Option<String>,
+    },
+    Mark {
+        repo: String,
+        sha:  String,
+        tag:  bool,
+    },
+    Show {
+        repo: String,
+        n:    Option<usize>,
+    },
+    Partition {
+        repo: String,
+        base: String,
+        head: String,
+    },
+    StandIns {
+        repo: String,
+        base: String,
+        head: String,
+    },
+    Branches {
+        repo: String,
+    },
+}
 
 /// The base: the sha, and whether the record or a tag answered.
 #[derive(Debug, Serialize)]
@@ -175,8 +211,8 @@ impl HumanRender for BranchReport {
     }
 }
 
-pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
-    let cfg = load_config(cli)?;
+pub fn run(globals: &Globals, op: &MilestoneOp) -> Result<Outcome> {
+    let cfg = load_config(globals)?;
     let repo_of = |name: &str| resolve_repo(&cfg, Some(name));
     match op {
         MilestoneOp::Base {
@@ -191,7 +227,7 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                     sha,
                     source,
                 },
-                cli.output,
+                globals.output,
             )?;
         },
         MilestoneOp::Freeze {
@@ -206,7 +242,7 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                     row,
                     shown: latest(&root)?,
                 },
-                cli.output,
+                globals.output,
             )?;
         },
         MilestoneOp::Pin {
@@ -222,7 +258,7 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                     row,
                     shown: latest(&root)?,
                 },
-                cli.output,
+                globals.output,
             )?;
         },
         MilestoneOp::Show {
@@ -237,7 +273,7 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                     repo: name.to_string(),
                     milestones,
                 },
-                cli.output,
+                globals.output,
             )?;
         },
         MilestoneOp::Mark {
@@ -252,14 +288,14 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                 at,
             } = mark(&root, trunk, sha, *tag)?;
             // quiet on success for a person; a pipe is handed the mark
-            if matches!(cli.output, OutputFormat::Json) {
+            if matches!(globals.output, OutputFormat::Json) {
                 emit(
                     &MarkReport {
                         repo: name.to_string(),
                         sha,
                         at,
                     },
-                    cli.output,
+                    globals.output,
                 )?;
             }
         },
@@ -275,7 +311,7 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                     repo: name.to_string(),
                     partitions,
                 },
-                cli.output,
+                globals.output,
             )?;
         },
         MilestoneOp::StandIns {
@@ -290,7 +326,7 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                     repo: name.to_string(),
                     stand_ins,
                 },
-                cli.output,
+                globals.output,
             )?;
         },
         MilestoneOp::Branches {
@@ -304,7 +340,7 @@ pub fn run(cli: &Cli, op: &MilestoneOp) -> Result<Outcome> {
                     repo:     name.to_string(),
                     branches: found,
                 },
-                cli.output,
+                globals.output,
             )?;
         },
     }

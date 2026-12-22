@@ -17,8 +17,30 @@ use homma_core::release::auth::{ENTRIES, Live, Store, entry};
 use homma_core::release::day::Day;
 
 use super::{Report, finish};
-use crate::cli::{AuthOp, Cli};
-use crate::cmd::Outcome;
+use crate::cmd::{Globals, Outcome};
+
+/// A verb of `release auth` with what its line gave.
+pub(crate) enum AuthOp {
+    Status,
+    Fix {
+        name: String,
+    },
+    Forget {
+        name: String,
+    },
+    Expiry {
+        name: String,
+        date: String,
+    },
+    Token {
+        name: String,
+    },
+    Npmrc,
+    Env,
+    Diagnose {
+        name: String,
+    },
+}
 
 /// The terminal: prompts on stderr, so a verb's own stdout stays the
 /// answer, and a secret read with echo off where the terminal allows it.
@@ -123,7 +145,7 @@ fn refused(why: String) -> Result<Outcome> {
 }
 
 pub(crate) fn run(
-    cli: &Cli,
+    globals: &Globals,
     cfg: &Config,
     op: Option<&AuthOp>,
     no_browser: bool,
@@ -144,7 +166,7 @@ pub(crate) fn run(
         },
         Some(AuthOp::Status) => {
             let (lines, ok) = flow::status(ENTRIES, store, &Live, today);
-            finish(cli, Report {
+            finish(globals, Report {
                 ok,
                 lines,
             })
@@ -163,7 +185,7 @@ pub(crate) fn run(
         }) => {
             match store.forget(name) {
                 Ok(gone) => {
-                    finish(cli, Report {
+                    finish(globals, Report {
                         ok:    true,
                         lines: vec![format!(
                             "{} {name}",
@@ -180,7 +202,7 @@ pub(crate) fn run(
         }) => {
             match flow::expiry(ENTRIES, store, name, date, today) {
                 Ok(line) => {
-                    finish(cli, Report {
+                    finish(globals, Report {
                         ok:    true,
                         lines: vec![line],
                     })
@@ -204,7 +226,7 @@ pub(crate) fn run(
             }
         },
         Some(AuthOp::Env) => {
-            finish(cli, Report {
+            finish(globals, Report {
                 ok:    true,
                 lines: flow::env_lines(ENTRIES, store, "homma release auth"),
             })
@@ -214,7 +236,7 @@ pub(crate) fn run(
         }) => {
             match flow::diagnose(ENTRIES, store, &Live, name, today) {
                 Ok(lines) => {
-                    finish(cli, Report {
+                    finish(globals, Report {
                         ok: true,
                         lines,
                     })

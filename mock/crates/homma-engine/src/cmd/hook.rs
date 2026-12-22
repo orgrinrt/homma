@@ -11,25 +11,9 @@ use std::io::{IsTerminal, Read};
 use anyhow::Result;
 use homma_core::{Config, hooks};
 
-use crate::cli::{Cli, HookOp};
-use crate::cmd::Outcome;
 use crate::cmd::release::{Report, finish};
 use crate::cmd::util::resolve_repo;
-
-pub fn run(cli: &Cli, cfg: &Config, op: &HookOp) -> Result<Outcome> {
-    match op {
-        HookOp::Install {
-            repo,
-        } => install_cmd(cli, cfg, repo),
-        HookOp::Doctor {
-            repo,
-        } => doctor_cmd(cli, cfg, repo.as_deref()),
-        HookOp::Run {
-            event,
-            args,
-        } => run_cmd(cli, cfg, event, args),
-    }
-}
+use crate::cmd::{Globals, Outcome};
 
 /// The report a hook verb gives instead of acting while a layer `layers`
 /// names could not be read. The load goes on past a broken overlay so
@@ -48,9 +32,9 @@ fn refused_for_layers(cfg: &Config) -> Option<Report> {
     })
 }
 
-fn install_cmd(cli: &Cli, cfg: &Config, repo: &str) -> Result<Outcome> {
+pub(crate) fn install(globals: &Globals, cfg: &Config, repo: &str) -> Result<Outcome> {
     if let Some(report) = refused_for_layers(cfg) {
-        return finish(cli, report);
+        return finish(globals, report);
     }
     let (_, _, root) = resolve_repo(cfg, Some(repo))?;
     match hooks::install(&root, &cfg.hooks) {
@@ -64,7 +48,7 @@ fn install_cmd(cli: &Cli, cfg: &Config, repo: &str) -> Result<Outcome> {
                 .iter()
                 .map(|w| format!("wrote {}: {}", w.path.display(), w.reach))
                 .collect();
-            finish(cli, Report {
+            finish(globals, Report {
                 ok: i.reached(),
                 lines,
             })
@@ -72,7 +56,7 @@ fn install_cmd(cli: &Cli, cfg: &Config, repo: &str) -> Result<Outcome> {
         // a refusal is reported, a line and a non-zero exit, so a sweep
         // across the workspace goes on to the next repo
         Err(e @ (hooks::HookError::HookExists(_) | hooks::HookError::Shook(_))) => {
-            finish(cli, Report {
+            finish(globals, Report {
                 ok:    false,
                 lines: vec![e.to_string()],
             })
@@ -83,7 +67,7 @@ fn install_cmd(cli: &Cli, cfg: &Config, repo: &str) -> Result<Outcome> {
     }
 }
 
-fn doctor_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
+pub(crate) fn doctor(globals: &Globals, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
     let mut ok = true;
     let mut lines = Vec::new();
     let survey = homma_core::layers::survey(&cfg.layers_dir, &cfg.layers)?;
@@ -129,15 +113,20 @@ fn doctor_cmd(cli: &Cli, cfg: &Config, repo: Option<&str>) -> Result<Outcome> {
             lines.push(format!("{event}: {reach}"));
         }
     }
-    finish(cli, Report {
+    finish(globals, Report {
         ok,
         lines,
     })
 }
 
-fn run_cmd(cli: &Cli, cfg: &Config, event: &str, args: &[String]) -> Result<Outcome> {
+pub(crate) fn run(
+    globals: &Globals,
+    cfg: &Config,
+    event: &str,
+    args: &[String],
+) -> Result<Outcome> {
     if let Some(report) = refused_for_layers(cfg) {
-        return finish(cli, report);
+        return finish(globals, report);
     }
     // the entrypoint runs with the repository as its working directory, and
     // a worktree's clone is found through its common git directory
@@ -162,7 +151,7 @@ fn run_cmd(cli: &Cli, cfg: &Config, event: &str, args: &[String]) -> Result<Outc
         std::io::stdin().read_to_string(&mut stdin)?;
     }
     let ran = hooks::run(&root, &cfg.hooks, event, args, &stdin)?;
-    finish(cli, Report {
+    finish(globals, Report {
         ok:    ran.ok,
         lines: ran.lines,
     })

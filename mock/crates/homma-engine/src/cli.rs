@@ -66,6 +66,8 @@ pub mod values;
 pub mod verify;
 pub mod what;
 
+pub use root::{Config, Dir, Homma, Output, ToolWords, Verbose, Version, commands, groups};
+
 /// A handler that records what a line ran, for the tests that read one.
 #[cfg(test)]
 pub(crate) mod recording;

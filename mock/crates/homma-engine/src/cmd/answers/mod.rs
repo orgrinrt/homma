@@ -19,9 +19,27 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde::Serialize;
 
 use self::docs::{Collection, Read};
-use crate::cli::{AnswersOp, Cli, OutputFormat};
-use crate::cmd::{Outcome, config_path, load_config};
+use crate::cli::OutputFormat;
+use crate::cmd::{Globals, Outcome, config_path, load_config};
 use crate::output::{HumanRender, emit};
+
+/// A `homma answers` verb with what its line gave.
+pub enum AnswersOp {
+    Take {
+        dir:     Option<PathBuf>,
+        channel: Option<String>,
+        from:    Option<String>,
+        into:    Option<PathBuf>,
+    },
+    Delegate {
+        target: String,
+        field:  String,
+        value:  String,
+    },
+    Hook {
+        remove: bool,
+    },
+}
 
 pub mod attach;
 pub mod delegate;
@@ -242,9 +260,9 @@ fn say(lines: &[String], lead: &str) {
 }
 
 /// The subcommand.
-pub fn run(cli: &Cli, op: &AnswersOp) -> Result<Outcome> {
-    let cfg = load_config(cli)?;
-    let ws = crate::cmd::org::load(&config_path(cli))?;
+pub fn run(globals: &Globals, op: &AnswersOp) -> Result<Outcome> {
+    let cfg = load_config(globals)?;
+    let ws = crate::cmd::org::load(&config_path(globals))?;
     let root = cfg.workspace.path.as_path();
     match op {
         AnswersOp::Hook {
@@ -266,7 +284,7 @@ pub fn run(cli: &Cli, op: &AnswersOp) -> Result<Outcome> {
             from,
             into,
         } => {
-            let run = context(cli, root, &ws, into.as_deref())?;
+            let run = context(globals, root, &ws, into.as_deref())?;
             let (read, source) = match (dir, channel) {
                 (Some(d), _) => {
                     (docs::read_dir(d)?, Source::Dir {
@@ -293,8 +311,8 @@ pub fn run(cli: &Cli, op: &AnswersOp) -> Result<Outcome> {
             let taken = take_documents(&run, read, &source, None)?;
             say(&taken.skipped, "skipped: ");
             say(&taken.left, "left: ");
-            if taken.written.is_some() || cli.output == OutputFormat::Json {
-                emit(&taken, cli.output)?;
+            if taken.written.is_some() || globals.output == OutputFormat::Json {
+                emit(&taken, globals.output)?;
             }
             Ok(Outcome::Ok)
         },
@@ -303,7 +321,7 @@ pub fn run(cli: &Cli, op: &AnswersOp) -> Result<Outcome> {
             field,
             value,
         } => {
-            let run = context(cli, root, &ws, None)?;
+            let run = context(globals, root, &ws, None)?;
             let repo = std::env::var_os("MOCKSPACE_REPO_ROOT")
                 .map(PathBuf::from)
                 .ok_or_else(|| {
@@ -323,7 +341,12 @@ pub fn run(cli: &Cli, op: &AnswersOp) -> Result<Outcome> {
 }
 
 /// The run's roots and the store, checked against the places homma never writes.
-fn context(cli: &Cli, root: &Path, ws: &homma_api::Workspace, into: Option<&Path>) -> Result<Run> {
+fn context(
+    globals: &Globals,
+    root: &Path,
+    ws: &homma_api::Workspace,
+    into: Option<&Path>,
+) -> Result<Run> {
     let store = into
         .map(Path::to_path_buf)
         .unwrap_or_else(|| root.join(ws.paths.captures.as_path()));
@@ -333,7 +356,7 @@ fn context(cli: &Cli, root: &Path, ws: &homma_api::Workspace, into: Option<&Path
         homma_api::AbsPath::new(std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf()))
             .map_err(|e| anyhow!("{e}"))?;
     homma_api::Denied::for_the_workspace(ws, &abs_root)?.check(&at, "the capture store")?;
-    let work = homma_core::local::Local::load(&crate::cmd::local::manifest_dir(cli))
+    let work = homma_core::local::Local::load(&crate::cmd::local::manifest_dir(globals))
         .ok()
         .flatten()
         .map(|l| l.instance.work);

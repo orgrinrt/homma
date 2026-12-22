@@ -12,24 +12,14 @@
 
 use anyhow::Result;
 
-use super::Outcome;
-use crate::cli::{Cli, EngineOp};
-
-/// Run the `engine` subcommand.
-pub fn run(cli: &Cli, op: &EngineOp) -> Result<Outcome> {
-    match op {
-        EngineOp::Pin {
-            release,
-        } => pin(cli, release.as_deref()),
-    }
-}
+use super::{Globals, Outcome};
 
 /// Move the manifest's pin to `release`.
 #[cfg(unix)]
-fn pin(cli: &Cli, release: Option<&str>) -> Result<Outcome> {
+pub(crate) fn pin(globals: &Globals, release: Option<&str>) -> Result<Outcome> {
     use homma_core::engine_pin::{self, Asked, ENGINE_URL};
 
-    let manifest = super::config_path(cli);
+    let manifest = super::config_path(globals);
     let url = std::env::var(ENGINE_URL).ok();
     let scratch = std::env::temp_dir();
     match engine_pin::run(&Asked {
@@ -56,7 +46,7 @@ fn pin(cli: &Cli, release: Option<&str>) -> Result<Outcome> {
 
 /// The launcher library does not build for this target, so no pin is read or moved.
 #[cfg(not(unix))]
-fn pin(_cli: &Cli, _release: Option<&str>) -> Result<Outcome> {
+pub(crate) fn pin(_globals: &Globals, _release: Option<&str>) -> Result<Outcome> {
     eprintln!(
         "homma engine pin: the launcher library is not built for this target, so a pin is not \
          read or moved here"

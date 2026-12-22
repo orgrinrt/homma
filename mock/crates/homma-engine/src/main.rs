@@ -5,14 +5,14 @@
 
 //! `homma` CLI entry point.
 //!
-//! Parses args, initialises logging, dispatches to a command body under
-//! [`cmd`]. Errors are printed to stderr and propagate via process exit.
+//! Reads the arguments through kolli, which runs the command they name on [`cmd::Engine`]. Errors
+//! are printed to stderr and propagate via process exit.
 
+use std::io::Write;
 use std::process::ExitCode;
 
+use kolli::{Arguments, EnvError, Outcome, Stop};
 use tracing_subscriber::{EnvFilter, fmt};
-
-use crate::cmd::tools::groups::{Parsed, parse};
 
 mod cli;
 mod cmd;
@@ -21,20 +21,39 @@ mod output;
 mod panicked;
 #[cfg(test)]
 mod panicked_tests;
+mod screen;
+
+/// The bytes first lent to the arguments; more are lent where they need more.
+const LENT: usize = 4096;
 
 fn main() -> ExitCode {
     panicked::install();
-    let outcome = match parse() {
-        Parsed::Cli(cli) => {
-            init_logging(cli.verbosity);
-            cmd::run(*cli)
+    let mut bytes = vec![0u8; LENT];
+    if let Outcome::Err(EnvError::Exhausted(short)) = Arguments::from_env(&mut bytes[..]) {
+        bytes = vec![0u8; short.wanted];
+    }
+    let arguments = match Arguments::from_env(&mut bytes[..]) {
+        Outcome::Ok(arguments) => arguments,
+        Outcome::Err(EnvError::NotText {
+            at,
+        }) => {
+            eprintln!("homma: argument {} is not text", *at + 1);
+            return ExitCode::from(2);
         },
-        Parsed::Handed(h) => {
-            init_logging(h.verbosity);
-            cmd::tools::run_handed(h)
+        Outcome::Err(EnvError::Exhausted(short)) => {
+            eprintln!("homma: the arguments need {} bytes", short.wanted);
+            return ExitCode::from(2);
         },
     };
-    match outcome {
+    let mut slots = vec![""; *arguments.count()];
+    let line = match arguments.slices(&mut slots[..]) {
+        Outcome::Ok(line) => line,
+        Outcome::Err(short) => {
+            eprintln!("homma: {} arguments were given", short.wanted);
+            return ExitCode::from(2);
+        },
+    };
+    match run_line(line) {
         Ok(cmd::Outcome::Ok) => ExitCode::SUCCESS,
         Ok(cmd::Outcome::ReportedFailure) => ExitCode::FAILURE,
         Ok(cmd::Outcome::Exit(n)) => ExitCode::from(n),
@@ -46,8 +65,32 @@ fn main() -> ExitCode {
         // config, and the advice that followed was to run a command that fails
         // on the same manifest.
         Err(e) => {
-            eprintln!("error: {e:#}");
+            // A refusal of the line carries its whole line.
+            if e.is::<cmd::unfit::Unfit>() || e.is::<cmd::Alone>() {
+                eprintln!("{e}");
+            } else {
+                eprintln!("error: {e:#}");
+            }
             ExitCode::from(2)
+        },
+    }
+}
+
+/// Read `line`, the arguments less the program's name, and run the command it names, or print what
+/// the reader stops with.
+fn run_line(line: &[&str]) -> anyhow::Result<cmd::Outcome> {
+    match kolli::read(line, &mut cmd::Engine::new(init_logging)) {
+        Outcome::Ok(ran) => ran,
+        Outcome::Err(Stop::Help(help)) => {
+            let (config, dir) = cli::values::named();
+            let screen = screen::usage(&help, config.as_deref(), dir.as_deref());
+            // A reader that closed the pipe has what it wanted of a usage screen.
+            let _ = std::io::stdout().write_all(screen.as_bytes());
+            Ok(cmd::Outcome::Ok)
+        },
+        Outcome::Err(Stop::Refused(refusal)) => {
+            eprintln!("{}", screen::refused(&refusal));
+            Ok(cmd::Outcome::Exit(2))
         },
     }
 }
@@ -66,10 +109,11 @@ fn init_logging(verbosity: u8) {
     };
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_level));
-    fmt()
+    // A line `help` reads again has its logging started already.
+    let _ = fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(filter)
         .with_target(verbosity >= 2)
         .compact()
-        .init();
+        .try_init();
 }

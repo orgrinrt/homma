@@ -13,13 +13,12 @@ use std::io::Write;
 use std::path::Path;
 
 use anyhow::{Result, bail};
-use clap::CommandFactory;
 use serde::Serialize;
 
 use super::descriptor::{self, Entry, discover};
 use super::dispatch::{exec, plan};
-use super::{Asked, cache, groups};
-use crate::cli::{Cli, OutputFormat};
+use super::{Asked, cache};
+use crate::cli::{OutputFormat, commands, groups};
 use crate::cmd::Outcome;
 use crate::output::{HumanRender, emit};
 
@@ -43,13 +42,10 @@ pub fn run_tool(root: &Path, name: &str, words: &[OsString], asked: Asked) -> Re
 /// The refusal names the built-in verbs beside the tool's, since the word was neither.
 pub fn run_merged(root: &Path, group: &str, words: &[OsString]) -> Result<Outcome> {
     let entries = discover(root);
-    let known = Cli::command()
-        .find_subcommand(group)
-        .map(|sc| {
-            sc.get_subcommands()
-                .map(|s| s.get_name().to_string())
-                .collect::<Vec<_>>()
-        })
+    let known = commands()
+        .iter()
+        .find(|c| c.name == group)
+        .map(|c| c.sub.iter().map(|verb| verb.name).collect::<Vec<_>>())
         .unwrap_or_default();
     match plan(
         &entries,
@@ -91,8 +87,8 @@ pub struct ToolsReport {
 }
 
 fn builtin_relation(name: &str) -> Option<&'static str> {
-    Cli::command().find_subcommand(name)?;
-    Some(if groups::groups().iter().any(|g| g == name) { "merged" } else { "shadowed" })
+    commands().iter().find(|c| c.name == name)?;
+    Some(if groups().any(|g| g == name) { "merged" } else { "shadowed" })
 }
 
 /// The listing for the tools under `root`.

@@ -1,0 +1,207 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! What finds and reads things: `tools`, `what`, `search`, `ask`, `summarise` and `help`.
+
+use std::path::Path;
+
+use anyhow::Result;
+use kolli::{Bound, Runs, set};
+
+use super::{given, os, owned, path, tools_root, value};
+use crate::cli::{self, Homma, LineFormat, OutputFormat};
+use crate::cmd::tools::{self, Asked};
+use crate::cmd::{Engine, Outcome, ask, config_path, load_config, org, summary, what};
+
+impl Runs<cli::tools::Tools, set![Homma]> for Engine {
+    fn run<'a>(&mut self, args: Bound<'a, cli::tools::Tools, set![Homma]>) -> Result<Outcome> {
+        let g = globals!(self, args);
+        tools::list(&tools_root(&g), g.output)
+    }
+}
+
+impl Runs<cli::tools::List, set![cli::tools::Tools, Homma]> for Engine {
+    fn run<'a>(
+        &mut self,
+        args: Bound<'a, cli::tools::List, set![cli::tools::Tools, Homma]>,
+    ) -> Result<Outcome> {
+        let g = globals!(self, args);
+        tools::list(&tools_root(&g), g.output)
+    }
+}
+
+impl Runs<cli::tools::Check, set![cli::tools::Tools, Homma]> for Engine {
+    fn run<'a>(
+        &mut self,
+        args: Bound<'a, cli::tools::Check, set![cli::tools::Tools, Homma]>,
+    ) -> Result<Outcome> {
+        let g = globals!(self, args);
+        tools::check(&tools_root(&g), g.output)
+    }
+}
+
+impl Runs<cli::tools::Rows, set![cli::tools::Tools, Homma]> for Engine {
+    fn run<'a>(
+        &mut self,
+        args: Bound<'a, cli::tools::Rows, set![cli::tools::Tools, Homma]>,
+    ) -> Result<Outcome> {
+        let g = globals!(self, args);
+        let shown = match value(args.flag::<cli::tools::Format, _>()) {
+            Some(LineFormat::Json) => OutputFormat::Json,
+            Some(LineFormat::Text) | None => OutputFormat::Human,
+        };
+        let cfg = load_config(&g)?;
+        tools::listing::run(&cfg, &config_path(&g), shown)
+    }
+}
+
+impl Runs<cli::tools::Uncovered, set![cli::tools::Tools, Homma]> for Engine {
+    fn run<'a>(
+        &mut self,
+        args: Bound<'a, cli::tools::Uncovered, set![cli::tools::Tools, Homma]>,
+    ) -> Result<Outcome> {
+        let g = globals!(self, args);
+        let principles = principles!(args)?;
+        let modes = modes!(args)?;
+        let cfg = load_config(&g)?;
+        let manifest = config_path(&g);
+        let ws = org::load(&manifest)?;
+        tools::uncovered::run(&cfg, &manifest, &ws, &principles, &modes)
+    }
+}
+
+impl Runs<cli::tools::Run, set![cli::tools::Tools, Homma]> for Engine {
+    fn run<'a>(
+        &mut self,
+        args: Bound<'a, cli::tools::Run, set![cli::tools::Tools, Homma]>,
+    ) -> Result<Outcome> {
+        let g = globals!(self, args);
+        let name = given(args.operand::<cli::tools::ToolName, _>(), "name")?;
+        let words = os(args.operand::<cli::tools::Words, _>());
+        tools::run_tool(&tools_root(&g), name, &words, Asked::ByName)
+    }
+}
+
+impl Runs<cli::what::What, set![Homma]> for Engine {
+    fn run<'a>(&mut self, args: Bound<'a, cli::what::What, set![Homma]>) -> Result<Outcome> {
+        use cli::what::{Brief, Limit, NoMock, OfKind, Words};
+
+        let g = globals!(self, args);
+        let words = owned(args.operand::<Words, _>().iter());
+        let brief = path(args.flag::<Brief, _>());
+        let limit = value(args.flag::<Limit, _>());
+        let kinds: Vec<what::doc::Kind> = args.flag::<OfKind, _>().iter().copied().collect();
+        let both = [(!words.is_empty(), "<word>"), (brief.is_some(), "--brief")];
+        crate::cmd::unfit::at_most_one(both[0], both[1])?;
+        crate::cmd::unfit::one_of(&both)?;
+        let manifest = config_path(&g);
+        let root = tools_root(&g);
+        let cfg = if manifest.exists() { Some(load_config(&g)?) } else { None };
+        if let Some(file) = brief {
+            let limit = limit.map_or(what::brief::LIMIT, |n| n as usize);
+            return what::brief::run(&root, cfg.as_ref(), &file, limit, &kinds, g.output);
+        }
+        what::run(
+            &root,
+            cfg.as_ref(),
+            &words,
+            limit.map_or(5, |n| n as usize),
+            &kinds,
+            **args.flag::<NoMock, _>(),
+            g.output,
+        )
+    }
+}
+
+#[cfg(feature = "search")]
+impl Runs<cli::search::Search, set![Homma]> for Engine {
+    fn run<'a>(&mut self, args: Bound<'a, cli::search::Search, set![Homma]>) -> Result<Outcome> {
+        use crate::cmd::{search, util};
+
+        let g = globals!(self, args);
+        let asked = cli::search::search_args!(args);
+        let cfg = load_config(&g)?;
+        let root = tools_root(&g);
+        let settings = search::discover::search_config(&cfg, asked.members)?;
+        let one = |v: &Option<String>| v.iter().cloned().collect::<Vec<_>>();
+        let flags = [
+            ("under", asked.under.clone()),
+            ("class", asked.class.clone()),
+            ("since", one(&asked.since)),
+            ("until", one(&asked.until)),
+            ("spoken", one(&asked.spoken)),
+            ("phrase", one(&asked.phrase)),
+            ("newest", one(&asked.newest)),
+        ]
+        .into_iter()
+        .filter(|(_, v)| !v.is_empty())
+        .collect();
+        let composed = search::Asked::compose(
+            &asked.words,
+            asked.preset.as_deref(),
+            &settings,
+            flags,
+            asked.only.clone(),
+        )?;
+        let summary = search::pass_for(&composed, asked.summarise, || summary::settings(&cfg))?;
+        let content = search::discover::content_name(cfg.content_repo.as_deref(), &root);
+        let members = cfg.repos.iter().map(|(name, entry)| {
+            (
+                name.clone(),
+                util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
+            )
+        });
+        let places = search::discover::places(&root, &content, &settings, members, &composed.only)?;
+        search::run(
+            places,
+            &composed,
+            composed.limit(asked.limit.map(|n| n as usize), settings.listing_limit),
+            summary.as_ref(),
+            g.output,
+        )
+    }
+}
+
+impl Runs<cli::ask::Ask, set![Homma]> for Engine {
+    fn run<'a>(&mut self, args: Bound<'a, cli::ask::Ask, set![Homma]>) -> Result<Outcome> {
+        let g = globals!(self, args);
+        let question = owned(args.operand::<cli::ask::Question, _>().iter());
+        let cfg = load_config(&g)?;
+        ask::run(&cfg, &tools_root(&g), &question)
+    }
+}
+
+impl Runs<cli::summarise::Summarise, set![Homma]> for Engine {
+    fn run<'a>(
+        &mut self,
+        args: Bound<'a, cli::summarise::Summarise, set![Homma]>,
+    ) -> Result<Outcome> {
+        let g = globals!(self, args);
+        let brief = given(args.flag::<cli::summarise::Brief, _>(), "--brief")?;
+        let file = path(args.operand::<cli::summarise::File, _>());
+        let cfg = load_config(&g)?;
+        summary::run(&cfg, brief, file.as_deref())
+    }
+}
+
+/// `homma help <words>`: the line `homma <words> --help`, with the manifest and the directory this
+/// line named put before it, read as `main` reads a line.
+impl Runs<cli::help::Help, set![Homma]> for Engine {
+    fn run<'a>(&mut self, args: Bound<'a, cli::help::Help, set![Homma]>) -> Result<Outcome> {
+        let g = globals!(self, args);
+        let named = |flag: &str, path: Option<&Path>| {
+            path.map(|path| format!("--{flag}={}", path.display()))
+        };
+        let line: Vec<String> =
+            [named("config", g.config.as_deref()), named("dir", g.dir.as_deref())]
+                .into_iter()
+                .flatten()
+                .chain(owned(args.operand::<cli::help::Words, _>().iter()))
+                .chain(["--help".to_string()])
+                .collect();
+        let line: Vec<&str> = line.iter().map(String::as_str).collect();
+        crate::run_line(&line)
+    }
+}
