@@ -75,9 +75,9 @@ use vars::local_vars;
 /// set, so a variable git handed a hook of another repository, or the index a
 /// commit is made from, never reaches it. This is homma's reader of git, and
 /// every git homma starts goes through it but the two reads of what a commit
-/// being made holds, which keep the variables. A `log` is started with the
-/// person's `log.showSignature` off, since git writes its words on a signature
-/// ahead of the format its caller reads. An exit other than zero is an `Ok`
+/// being made holds, which keep the variables. A `log` or a `show` is started
+/// with the person's `log.showSignature` off, since git writes its words on a
+/// signature ahead of the format its caller reads. An exit other than zero is an `Ok`
 /// output whose `ok()` is false.
 ///
 /// # Errors
@@ -90,7 +90,7 @@ pub fn named(
     stdin: Option<&str>,
 ) -> Result<sh::Output, sh::Spawn> {
     let mut args = args.to_vec();
-    if args.first() == Some(&"log") {
+    if matches!(args.first(), Some(&("log" | "show"))) {
         args.insert(1, "--no-show-signature");
     }
     sh::run_clearing(cwd, "git", &args, local_vars()?, env, stdin)
