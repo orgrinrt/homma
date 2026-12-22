@@ -1791,10 +1791,13 @@ pin and whether the repository's hooks path counts as a surface are asked of
 `homma agent status`, whose probe reads the toml as a toml and the hooks path as
 the directory it names, so the gate holds no reader of its own for what two
 readers would read differently. A `homma` on the path older than the gate
-answers without the last of them. The gate then says so on its standard error
-and judges no adoption, since what is missing could be either answer and a
-refusal would stop every commit until the two are of one revision; the config
-check below still runs. The surfaces it counts are that directory, the launcher pin and the
+answers without the last of them, and says whether a hooks path is set at all.
+None set is no surface, and one set beside another surface is one whichever
+directory it names, so the gate judges those as it would with the answer whole.
+One set in a repository with neither other surface could be either, and a
+refusal there would stop every commit until the two are of one revision: the
+gate says so on its standard error and judges no adoption. The config check
+below runs in each case. The surfaces it counts are that directory, the launcher pin and the
 hooks path; the `cargo mock` alias is not one, since the launcher answers that
 command. A missing pin is answered by adding the pin, because `homma agent
 regen` runs `cargo mock`, which refuses without one. `core.hooksPath` being set was
@@ -2959,8 +2962,8 @@ compares it whole, byte for byte, with the one repair its line names.
 So the verb refuses what the lines it matches refuse, as the documentation states the
 host's matching, and refuses nothing alone. Where a line matches, it prints one
 line on its standard error, naming the denial, its reason and its allowed
-form, and, where the line matched a command, that command, any line break in it
-written as `\n`, and exits 2, the code the host's documentation names for a hook that
+form, and, where the line matched a command, that command, any line break or
+other control character in it written as its escape, `\n` for one, and exits 2, the code the host's documentation names for a hook that
 blocks a call before its permission rules are read, so the line is what the
 session reads; a host that refuses otherwise turns the code into its own
 refusal in the row that runs it. Where none matches, or no seat is bound, it
@@ -2988,8 +2991,13 @@ with it every line on the shell tool of one word before a colon, `Bash(rm:*)`
 among them, since the documentation does not say which of the two it is; a
 command in a condition, a here-document's body, a function's body or a group in
 braces, where the documentation is silent; a command behind a wrapper that
-`[start] wrappers` does not list or that is given an option; and a text the verb
-does not read. The deny lines refuse every one of these at the host. What a line does not match, the host does not refuse either: it
+`[start] wrappers` does not list or that is given an option; a line no command's
+words can match, one that holds two blanks together or a tab, that is on a
+wrapper taken off, on an assignment or on a redirection, or that spans a
+separator; a line written whole while `[start] shell_tool` is unset, since it
+cannot be told from one on another tool; and a text the verb does not read, or
+is not done reading when the host ends it, the time a large array takes growing
+faster than the array. The deny lines refuse every one of these at the host. What a line does not match, the host does not refuse either: it
 matches text as it is written, so an option written in quotes, which the shell
 hands the program as the option, is matched by no option's line; nor a
 program's option before the leading words, a path to the program, or the
@@ -3069,7 +3077,8 @@ covering a span beginning with that word, where the host may read it as a line
 on the parameter and cover no command; `seat denied` answers neither form.
 
 So a span of several commands is asked of each: one after `cd` is found, and one
-nested in a substitution, wherever in the span it stands. A command behind a
+nested in a substitution, wherever in the span it stands. A span of alternatives,
+`a b|c`, reads as a pipe, so the first is asked for and the second names nothing. A command behind a
 wrapper or an assignment is asked for as itself. It prints one line a command
 not covered, the
 rule's name and the command, and exits 1 on any; it prints nothing and exits 0
@@ -3599,6 +3608,9 @@ Each runs over every member of its family, never a chosen few:
   unset and the command's field missing, each one line and exit 1, and the key
   unset under a seat with no such line, nothing and exit 0. A reading that
   panics is a refusal.
+- The commit gate under an answer without the hooks: no path set, and one set
+  beside another surface, judged as with the answer whole; one set with neither,
+  one line on standard error and no refusal.
 - The walk over the commands of a call, alone: each with its words, the wrappers
   off, and whether the documentation speaks of where it stands.
 - A denial's reason and form are printed by `seat denied` alone: every other
