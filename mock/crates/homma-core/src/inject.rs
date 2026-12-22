@@ -15,6 +15,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use homma_api::Argv;
 use serde::{Deserialize, Serialize};
 
 /// `[status]`, which today holds only the injections.
@@ -70,31 +71,6 @@ pub struct Inject {
     /// use case behind it rather than a guess.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
-}
-
-/// A command, written either as a bare program name or as an argument list.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum Argv {
-    One(String),
-    Many(Vec<String>),
-}
-
-impl Argv {
-    /// The words, in order.
-    pub fn words(&self) -> &[String] {
-        match self {
-            Self::One(s) => std::slice::from_ref(s),
-            Self::Many(v) => v,
-        }
-    }
-
-    fn program_mut(&mut self) -> Option<&mut String> {
-        match self {
-            Self::One(s) => Some(s),
-            Self::Many(v) => v.first_mut(),
-        }
-    }
 }
 
 /// What one injection produced.

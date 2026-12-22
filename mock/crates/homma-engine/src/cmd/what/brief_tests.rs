@@ -6,7 +6,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use homma_api::SummaryConfig;
+use homma_api::{Argv, FirstCommand, SummaryConfig};
 
 use super::brief::*;
 use super::doc::{Doc, Kind};
@@ -386,7 +386,7 @@ fn the_printed_brief_names_each_thing_its_command_why_and_quotes() {
 fn a_brief_is_kept_by_the_first_command_and_its_model_too() {
     let named = |first: Option<&str>, model: Option<&str>| {
         SummaryConfig {
-            first: first.map(Into::into),
+            first: first.and_then(|f| FirstCommand::try_from(Argv::One(f.into())).ok()),
             first_model: model.map(Into::into),
             ..on()
         }

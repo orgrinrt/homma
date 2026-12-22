@@ -12,140 +12,56 @@
 //! file that is no setting, and a setting of the person's scope written into
 //! the manifest. Both hold for a layer of the manifest as for the manifest.
 //!
-//! The engine here is a script standing in for one, named by a row of
-//! `homma.local.toml` with a `file:` address and its digest, so the launcher
-//! places it and runs it with nothing built and no network asked. The pin is a
-//! full `homma_rev`, which is its own commit and asks no remote.
+//! The engine here is a script standing in for one, placed by the launcher
+//! from a row of `homma.local.toml`.
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+#[path = "support/placed.rs"]
+mod placed;
+
+use std::path::PathBuf;
+use std::process::Output;
+
+use placed::{Placed, said};
 
 /// What the stand-in engine prints when it runs.
 const REACHED: &str = "the stand-in engine ran";
 
-/// The commit the pin names and the row is of. No remote holds it, and none is
-/// asked.
-const REV: &str = "0123456789abcdef0123456789abcdef01234567";
-
-/// A temporary repository with the stand-in engine and its row, and the
-/// person's directories beside it.
-struct Fixture {
-    _dir:  tempfile::TempDir,
-    repo:  PathBuf,
-    home:  PathBuf,
-    cache: PathBuf,
-    cfg:   PathBuf,
-}
-
-/// The sha256 of the file at `path`, in lowercase hex.
-fn sha256_of(path: &Path) -> String {
-    let out = Command::new("sha256sum")
-        .arg(path)
-        .output()
-        .expect("sha256sum runs");
-    assert!(
-        out.status.success(),
-        "sha256sum failed on {}",
-        path.display()
-    );
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .split_whitespace()
-        .next()
-        .expect("sha256sum printed a digest")
-        .to_string()
-}
+/// The repository, and what a test here writes into it.
+struct Fixture(Placed);
 
 /// A repository whose `homma.toml` is the pin and then `engine_keys`, the
 /// engine's own part of the manifest.
 fn fixture(engine_keys: &str) -> Fixture {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    let (repo, home, cache, cfg) = (
-        root.join("repo"),
-        root.join("home"),
-        root.join("cache"),
-        root.join("cfg"),
-    );
-    for d in [&repo, &home, &cache, &cfg] {
-        std::fs::create_dir_all(d).unwrap();
-    }
-    // The script is never run from here: the launcher copies it into its cache
-    // and runs the copy, so this process never holds open a file that runs.
-    let engine = root.join("engine");
-    std::fs::write(&engine, format!("#!/bin/sh\necho '{REACHED}'\n")).unwrap();
-    let sha256 = sha256_of(&engine);
-    std::fs::write(
-        repo.join("homma.toml"),
-        format!(
-            "homma_rev = \"{REV}\"\nhomma_git = \"https://example.invalid/homma.git\"\n{engine_keys}"
-        ),
-    )
-    .unwrap();
-    std::fs::write(
-        repo.join("homma.local.toml"),
-        format!(
-            "[homma_built.{target}]\nrev = \"{REV}\"\nurl = \"file://{engine}\"\nsha256 = \
-             \"{sha256}\"\n",
-            target = renki::TARGET,
-            engine = engine.display(),
-        ),
-    )
-    .unwrap();
-    Fixture {
-        _dir: dir,
-        repo,
-        home,
-        cache,
-        cfg,
-    }
+    Fixture(Placed::new(
+        &format!("#!/bin/sh\necho '{REACHED}'\n"),
+        engine_keys,
+    ))
 }
 
 impl Fixture {
-    /// The built launcher run in the repository with `args`, its environment
-    /// all of this fixture's.
+    /// The built launcher run in the repository with `args`.
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_homma"))
-            .args(args)
-            .current_dir(&self.repo)
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap())
-            .env("HOME", &self.home)
-            .env("HOMMA_CACHE", &self.cache)
-            .env("HOMMA_CONFIG", &self.cfg)
-            .env("HOMMA_NO_SELF_UPDATE", "1")
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap()
+        self.0.launcher(args).output().unwrap()
     }
 
     /// The person's settings file, the one the launcher reads beside the
     /// manifest.
     fn persons_file(&self) -> PathBuf {
-        self.cfg.join("homma.toml")
+        self.0.path("cfg/homma.toml")
     }
 
     fn write_manifest(&self, text: &str) {
-        std::fs::write(self.repo.join("homma.toml"), text).unwrap();
+        std::fs::write(self.0.path("repo/homma.toml"), text).unwrap();
     }
 
     fn manifest(&self) -> String {
-        std::fs::read_to_string(self.repo.join("homma.toml")).unwrap()
+        std::fs::read_to_string(self.0.path("repo/homma.toml")).unwrap()
     }
 
     /// The `defaults` layer of the manifest, which is always read.
     fn write_layer(&self, text: &str) {
-        std::fs::write(self.repo.join("homma.defaults.toml"), text).unwrap();
+        std::fs::write(self.0.path("repo/homma.defaults.toml"), text).unwrap();
     }
-}
-
-fn said(out: &Output) -> String {
-    format!(
-        "exit {:?}\nstdout: {}\nstderr: {}",
-        out.status.code(),
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    )
 }
 
 /// The run reached the stand-in engine and ended well.

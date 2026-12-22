@@ -179,6 +179,42 @@ fn any_other_end_of_the_first_is_a_failed_call_and_the_command_is_not_run() {
     }
 }
 
+// Mutation: arguments left out, put after the call's, or a text split at its space, is another line.
+#[test]
+fn the_arguments_of_a_list_come_before_the_calls_and_a_text_is_one_program() {
+    let world = World::new(None);
+    let program = world.path("a program");
+    homma_fixture::script(
+        &program,
+        &format!(
+            "#!/bin/sh\ncat > /dev/null\necho \"$#|$1|$2|$3\" >> '{}'\n{}\n",
+            world.path("calls").display(),
+            answer("- line 1: by the first")
+        ),
+        0o755,
+    );
+    let manifest = fs::read_to_string(world.path("homma.toml")).unwrap();
+    let named = format!("first = \"{}\"", world.path("first").display());
+    assert!(manifest.contains(&named));
+    for first in [
+        format!("first = [\"{}\", \"a mode\", \"b\"]", program.display()),
+        format!("first = [\"{}\"]", program.display()),
+        format!("first = \"{}\"", program.display()),
+    ] {
+        fs::write(world.path("homma.toml"), manifest.replace(&named, &first)).unwrap();
+        let (ok, said, err) = world.summarise("a\n");
+        assert!(
+            ok && said == "- line 1: by the first\n",
+            "{first}: {said}{err}"
+        );
+    }
+    assert_eq!(world.calls(), [
+        "6|a mode|b|--model",
+        "4|--model|full-id|--system-prompt-file",
+        "4|--model|full-id|--system-prompt-file",
+    ]);
+}
+
 // Mutation: a pass that builds or runs its first command before it reads that it is off.
 #[test]
 fn with_the_pass_off_neither_command_is_run() {

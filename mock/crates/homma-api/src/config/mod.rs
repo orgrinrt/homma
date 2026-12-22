@@ -10,6 +10,7 @@
 //! participant rather than creating a new one.
 
 pub mod commit_texts;
+pub mod first;
 pub mod identity;
 pub mod paths;
 pub mod presets;
