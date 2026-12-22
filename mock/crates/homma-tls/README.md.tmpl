@@ -1,0 +1,4 @@
+Where an HTTPS request of homma's gets the roots it trusts: the system's, and the ones
+`SSL_CERT_FILE` or `SSL_CERT_DIR` name where set. The forge clients, the registry requests of a
+release and `homma-oneshot` all start from it, so what one of them trusts the others do. It depends
+on no other crate of homma's.

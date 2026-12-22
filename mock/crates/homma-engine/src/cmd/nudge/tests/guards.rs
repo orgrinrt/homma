@@ -184,7 +184,7 @@ fn a_guard_runs_in_the_calls_cwd_with_the_project_as_its_project_dir() {
 
 /// What a marker card gets where the card it answers was stopped and the settings hold `hooks` on
 /// the tool: the card swapped in, or the refusal.
-fn marked_card_past(hooks: &[Value]) -> Result<Value, String> {
+pub(super) fn marked_card_past(hooks: &[Value]) -> Result<Value, String> {
     let ws = Ws::new(ASKED_MARKED);
     ws.guards(json!([{"matcher": "AskUserQuestion", "hooks": hooks}]));
     denied(&ws.ask(0, "AskUserQuestion", card("which of the three?")));

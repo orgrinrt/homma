@@ -1506,18 +1506,26 @@ version = "0.0.0"
 dependencies = [
  "gix",
  "homma-api",
+ "homma-tls",
  "mockspace-config",
  "mockspace-template",
  "renki",
  "renki-config",
  "renki-manifest",
  "ring",
- "rustls-native-certs",
  "serde",
  "serde_json",
  "toml",
  "toml_edit",
  "tomlfuse-parse",
+ "ureq",
+]
+
+[[package]]
+name = "homma-tls"
+version = "0.0.0"
+dependencies = [
+ "rustls-native-certs",
  "ureq",
 ]
 

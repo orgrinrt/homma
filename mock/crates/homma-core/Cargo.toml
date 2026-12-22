@@ -13,6 +13,7 @@ publish = false
 
 [dependencies]
 homma-api = { path = "../homma-api" }
+homma-tls = { path = "../homma-tls" }
 mockspace-template = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
 mockspace-config = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
 serde = { version = "1", features = ["derive"] }
@@ -22,14 +23,11 @@ toml_edit = "0.22"
 # Every new read of TOML goes through `tomlfuse-parse`; `toml` and `toml_edit` serve the
 # reads and writes that stood before it.
 tomlfuse-parse = "0.0.1-rc.1"
+# For the types of a request, its answer and its errors; every agent is made by `homma-tls`.
 ureq = { version = "2", default-features = false, features = ["tls", "json"] }
 # The sha256 of a built file's bytes, from the crate the TLS stack already holds in the lock;
 # the digest needs none of its default features.
 ring = { version = "0.17.14", default-features = false }
-# The system's roots, read here and not through ureq's own `native-certs`
-# feature, which is pinned to 0.7 and pulls `rustls-pemfile`, unmaintained
-# (RUSTSEC-2025-0134). 0.8 parses with `rustls-pki-types`.
-rustls-native-certs = "0.8"
 gix = { version = "0.87", default-features = false, features = [
     # The object hash, explicit since gix made it a feature rather than a
     # default. `sha1` is what git itself uses, so this is the pick that leaves

@@ -2,7 +2,7 @@
 // Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
-//! The one place an HTTP agent here gets the roots it trusts.
+//! The one place an HTTP agent of homma's gets the roots it trusts.
 //!
 //! The roots are the system's, and the ones `SSL_CERT_FILE` or `SSL_CERT_DIR` name where set,
 //! which is how a cloud container's proxy authority reaches the registry indexes and the forges.
@@ -11,9 +11,9 @@
 use std::ffi::OsStr;
 use std::sync::{Arc, OnceLock};
 
-/// The agent type, named here and nowhere else, so that `ureq::Agent` written outside this file
-/// is the one thing the check over the crate's source has to look for.
-pub(crate) use ureq::Agent;
+/// The agent type, passed on from here so that `ureq::Agent` written in any other crate is the one
+/// thing the check over their source has to look for.
+pub use ureq::Agent;
 use ureq::rustls::{self, ClientConfig, RootCertStore};
 
 /// An agent builder that trusts the system's roots, for a caller to add its own headers and
@@ -76,5 +76,4 @@ fn no_roots(errors: &[String], file: Option<&OsStr>, dir: Option<&OsStr>) -> Str
 }
 
 #[cfg(test)]
-#[path = "tls_tests.rs"]
 mod tests;
