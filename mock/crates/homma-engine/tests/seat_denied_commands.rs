@@ -243,7 +243,7 @@ fn the_shell_tool_denied_whole_refuses_a_call_whose_text_does_not_read() {
 
 /// Lines on the shell tool as a permission list writes them, each with a call it refuses and one near
 /// it that it does not.
-const FORMS: [(&str, &str, &str); 16] = [
+const FORMS: [(&str, &str, &str); 17] = [
     ("git restore *", "git restore .", "git restored ."),
     ("git restore*", "git restore", "git restor ."),
     ("git restore:*", "git restore .", "git restores"),
@@ -276,6 +276,7 @@ const FORMS: [(&str, &str, &str); 16] = [
     ("git tag '* -d*", "git tag 'a' -d", "git tag a -d"),
     ("git tag $* -f*", "git tag $T -f", "git tag T -f"),
     ("curl *://*", "curl -s https://x.invalid", "curl -V"),
+    (": *", ": \"$(a)\"", "true"),
 ];
 
 // Mutation that fails it: a form of a line the reading of a call loses, the quote of a word or the
