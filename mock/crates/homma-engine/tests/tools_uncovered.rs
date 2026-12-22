@@ -178,6 +178,14 @@ fn a_span_that_does_not_read_as_a_call_is_one_command_whole() {
     let (code, said) = run_over("`homma unknown <name>`");
     assert_eq!(code, Some(1));
     assert_eq!(said, ["one\thomma unknown <name>"]);
+    // Between two words a shell reads it as two redirections, and the span as the bare command, which
+    // the line `Bash(homma exact)` covers.
+    let (code, said) = run_over("`homma exact <name> now` and `homma unknown <name> --all`");
+    assert_eq!(code, Some(1));
+    assert_eq!(said, [
+        "one\thomma exact <name> now",
+        "one\thomma unknown <name> --all"
+    ]);
 }
 
 // Mutation that fails it: an assignment left on, or a wrapper the table does not list taken off.
