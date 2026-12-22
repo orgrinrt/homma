@@ -60,6 +60,19 @@ fn identity(root: &Path, cwd: &Path, args: &[&str]) -> (Option<i32>, String, Str
     )
 }
 
+/// A content repository for a start that reads the session's id, with the role `poster` on a seat
+/// of the identity `pike`, whose entry has an address. Nothing is bound.
+fn posting() -> tempfile::TempDir {
+    let table = format!(
+        "{TABLE}session_field = \"session_id\"\n\n[org.oz]\nrole = \"king\"\nhandle = \"oz\"\n\n\
+         [org.pike]\nrole = \"hand\"\nhandle = \"pike\"\n{ADDRESS}"
+    );
+    let rows = "[[seat_class]]\nid = \"posting\"\ndescription = \"d\"\n\n[[seat]]\nid = \
+                \"poster\"\ndescription = \"d\"\nclasses = [\"posting\"]\nidentity = \"pike\"\n\n\
+                [[role]]\nid = \"poster\"\ndescription = \"d\"\nseat = \"poster\"\n";
+    start_content(&table, rows)
+}
+
 /// Standard output empty, one line on standard error and exit 1.
 fn refused(got: &(Option<i32>, String, String), words: &[&str]) {
     let (code, said, err) = got;
@@ -290,14 +303,7 @@ fn seat_identity_address_after_a_start_that_carried_a_session_id_is_marked_with_
     // Mutation: the mark read from anything but the id the start wrote into its record from
     // `[start] session_field`: a start whose payload carries `s-7` marks the address with `s-7`,
     // and the next start's id replaces it.
-    let table = format!(
-        "{TABLE}session_field = \"session_id\"\n\n[org.oz]\nrole = \"king\"\nhandle = \"oz\"\n\n\
-         [org.pike]\nrole = \"hand\"\nhandle = \"pike\"\n{ADDRESS}"
-    );
-    let rows = "[[seat_class]]\nid = \"posting\"\ndescription = \"d\"\n\n[[seat]]\nid = \
-                \"poster\"\ndescription = \"d\"\nclasses = [\"posting\"]\nidentity = \"pike\"\n\n\
-                [[role]]\nid = \"poster\"\ndescription = \"d\"\nseat = \"poster\"\n";
-    let d = start_content(&table, rows);
+    let d = posting();
     let out = run(
         d.path(),
         &["--role", "poster"],
@@ -317,4 +323,27 @@ fn seat_identity_address_after_a_start_that_carried_a_session_id_is_marked_with_
     assert!(out.status.success(), "{out:?}");
     let (_, said, _) = identity(d.path(), d.path(), &["--address"]);
     assert_eq!(said, "pike+s-8@example.invalid\n");
+}
+
+#[test]
+fn seat_identity_after_a_start_is_the_same_with_the_clone_s_local_file_taken_away() {
+    // Mutation: a verb that asks the clone's local file which role the session is, and answers for
+    // that role's seat, answers for the manifest's role once the file is gone, whose seat has no
+    // identity, and exits 1.
+    let d = posting();
+    let local = d.path().join("homma.local.toml");
+    std::fs::write(&local, "[session]\nrole = \"poster\"\n").unwrap();
+    let out = run(
+        d.path(),
+        &[],
+        r#"{"source":"startup","session_id":"s-7"}"#,
+        &[],
+    );
+    assert!(out.status.success(), "{out:?}");
+    let asked = || [&[][..], &["--address"]].map(|args| identity(d.path(), d.path(), args));
+    let with = asked();
+    assert_eq!(with[0].1, "pike\n", "{}", with[0].2);
+    assert_eq!(with[1].1, "pike+s-7@example.invalid\n", "{}", with[1].2);
+    std::fs::remove_file(&local).unwrap();
+    assert_eq!(asked(), with);
 }

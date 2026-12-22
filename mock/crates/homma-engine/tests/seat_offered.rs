@@ -24,9 +24,49 @@ const TOOLS: &str = "[[tool]]\nid = \"checks\"\ndescription = \"d\"\nverb = [\"s
                      description = \"d\"\nclasses = [\"offerer\"]\n\n[[role]]\nid = \
                      \"offering\"\ndescription = \"d\"\nseat = \"offering_seat\"\n";
 
+/// The orders of the three classes `both_a`, `both_b` and `denier` in a seat.
+const ORDERS: [[&str; 3]; 6] = [
+    ["both_a", "both_b", "denier"],
+    ["both_a", "denier", "both_b"],
+    ["both_b", "both_a", "denier"],
+    ["both_b", "denier", "both_a"],
+    ["denier", "both_a", "both_b"],
+    ["denier", "both_b", "both_a"],
+];
+
+/// The tool rows and the denial of [`TOOLS`], the classes `both_a` and `both_b` that each give
+/// `checks` and one tool more, the class `denier` that gives none and denies the tool `given`, a
+/// seat an order of the three, `order_0` to `order_5`, and the seat `undenied` of the first two.
+/// Each seat has a role of its id.
+fn three_classes() -> String {
+    let (tools, _) = TOOLS.split_once("[[seat_class]]").unwrap();
+    let mut rows = format!(
+        "{tools}[[seat_class]]\nid = \"both_a\"\ndescription = \"d\"\ntools = [\"checks\", \
+         \"given\"]\n\n[[seat_class]]\nid = \"both_b\"\ndescription = \"d\"\ntools = [\"checks\", \
+         \"denied\"]\n\n[[seat_class]]\nid = \"denier\"\ndescription = \"d\"\ndenies = \
+         [\"no_given\"]\n"
+    );
+    let mut seat = |id: &str, classes: &[&str]| {
+        rows.push_str(&format!(
+            "\n[[seat]]\nid = \"{id}\"\ndescription = \"d\"\nclasses = {classes:?}\n\n[[role]]\nid = \
+             \"{id}\"\ndescription = \"d\"\nseat = \"{id}\"\n"
+        ));
+    };
+    for (nth, order) in ORDERS.iter().enumerate() {
+        seat(&format!("order_{nth}"), order);
+    }
+    seat("undenied", &["both_a", "both_b"]);
+    rows
+}
+
 /// The fixture with the rows above committed and `[start] shell_tool` set, the role `offering`
 /// bound.
 fn bound() -> tempfile::TempDir {
+    bound_over(TOOLS, "offering")
+}
+
+/// The fixture with `rows` committed and `[start] shell_tool` set, the role `role` bound.
+fn bound_over(rows: &str, role: &str) -> tempfile::TempDir {
     let d = content(None);
     let manifest = std::fs::read_to_string(d.path().join("homma.toml")).unwrap();
     put(
@@ -34,10 +74,10 @@ fn bound() -> tempfile::TempDir {
         "homma.toml",
         &format!("{manifest}\n[start]\nshell_tool = \"Bash\"\n"),
     );
-    put(d.path(), "registry/offered.toml", TOOLS);
+    put(d.path(), "registry/offered.toml", rows);
     run_git(d.path(), &["add", "homma.toml", "registry/offered.toml"]);
     run_git(d.path(), &["commit", "-qm", "the tool rows"]);
-    let out = seat(d.path(), None, &["bind", "--role", "offering"]);
+    let out = seat(d.path(), None, &["bind", "--role", role]);
     assert!(out.status.success(), "{:?}", out);
     d
 }
@@ -75,6 +115,41 @@ fn denied_prints_the_verbs_a_deny_line_takes_off_with_the_denial_that_matched() 
     let (code, said, err) = offered(d.path(), &["--denied"]);
     assert_eq!(code, Some(0), "{err}");
     assert_eq!(said, "given\tseat given\thost\tno_given\n");
+}
+
+#[test]
+fn three_classes_give_a_seat_the_union_of_their_verbs_less_what_any_one_denies_in_every_order() {
+    // Mutation: a seat composed at the head that is asked for its first class alone lacks a verb
+    // the second gives, and one asked for no denial of another class is offered `given`; a listing
+    // from the record that reads no denial row does the same for the bound seat.
+    const OFFERED: &str = "checks\tseat check\thost\ndenied\tseat denied\thost\n";
+    const TAKEN: &str = "given\tseat given\thost\tno_given\n";
+    let d = bound_over(&three_classes(), "undenied");
+    let every = "checks\tseat check\thost\ndenied\tseat denied\thost\ngiven\tseat given\thost\n";
+    for args in [&[][..], &["undenied"]] {
+        assert_eq!(
+            offered(d.path(), args).1,
+            every,
+            "no class denies: {args:?}"
+        );
+    }
+    for (nth, order) in ORDERS.iter().enumerate() {
+        let id = format!("order_{nth}");
+        assert_eq!(
+            offered(d.path(), &[&id]).1,
+            OFFERED,
+            "{order:?} at the head"
+        );
+        assert_eq!(
+            offered(d.path(), &[&id, "--denied"]).1,
+            TAKEN,
+            "{order:?} at the head"
+        );
+        let out = seat(d.path(), None, &["bind", "--role", &id]);
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(offered(d.path(), &[]).1, OFFERED, "{order:?} bound");
+        assert_eq!(offered(d.path(), &["--denied"]).1, TAKEN, "{order:?} bound");
+    }
 }
 
 #[test]

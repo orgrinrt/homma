@@ -189,6 +189,40 @@ fn audience_rules_load_lists_a_row_a_kind_of_what_the_bound_role_loads() {
     );
 }
 
+// Mutation: an admission that takes every role lists `leads` and `lead` for the review session and
+// `stance` for the coordinator's; one that reads the audience of the cards alone fails the skills
+// of both and the modes of the review session, the coordinator loading both modes either way.
+#[test]
+fn audience_two_roles_over_one_repository_each_load_their_own_of_every_kind() {
+    let d = content();
+    for (role, cards, principles, skills, modes) in [
+        (
+            "coordinator",
+            &["everyone", "leads"][..],
+            &[][..],
+            &["lead", "open"][..],
+            &["mode-lead", "mode-plain"][..],
+        ),
+        (
+            "review",
+            &["everyone"],
+            &["principle-stance"],
+            &["helper", "open"],
+            &["mode-plain"],
+        ),
+    ] {
+        bind(d.path(), role);
+        let mut args = everything();
+        args.extend(["--place", "local"]);
+        let rows = load(d.path(), &args);
+        for (kind, names) in
+            [("card", cards), ("principle", principles), ("skill", skills), ("mode", modes)]
+        {
+            assert_eq!(listed(&rows, kind), names, "{role}: {kind}");
+        }
+    }
+}
+
 // Mutation: the place test left out lists `helper`, which is for a local session, in the cloud
 // listing.
 #[test]
