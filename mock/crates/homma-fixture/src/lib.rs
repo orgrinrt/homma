@@ -15,6 +15,8 @@
 //! all; and a file the code under test writes is written in a child by running
 //! that test alone there.
 
+pub mod wire;
+
 use std::ffi::OsStr;
 use std::marker::PhantomData;
 use std::panic::PanicHookInfo;
