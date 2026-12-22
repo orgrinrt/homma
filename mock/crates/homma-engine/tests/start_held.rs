@@ -53,6 +53,12 @@ fn the_calls_are_held_while_the_steps_run() {
     let d = with_own(&[waits_for_go("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     holds(d.path(), "steps run", &["homma start wait"]);
+    let line = text(&held(d.path()));
+    assert!(
+        line.trim_end()
+            .ends_with(&format!("`homma start wait --dir {}`", d.path().display())),
+        "{line}"
+    );
     std::fs::write(d.path().join("go"), "").unwrap();
     assert_eq!(wait(d.path()).status.code(), Some(0));
     passes(d.path(), "the steps ended");
@@ -154,7 +160,7 @@ fn a_failure_stays_held_across_a_start_that_keeps_the_binding_and_a_start_that_b
 }
 
 #[test]
-fn held_reads_nothing_but_the_record_and_the_binding_digest() {
+fn held_reads_the_record_the_binding_digest_the_locks_and_the_call_and_nothing_else() {
     let d = with_own(&[marks("a", "")]);
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     assert_eq!(wait(d.path()).status.code(), Some(0));
@@ -191,7 +197,8 @@ fn a_binding_record_that_is_there_and_cannot_be_read_holds_the_calls() {
     std::fs::create_dir(&file).unwrap();
     holds(d.path(), "an unreadable binding record", &[
         "binding record does not read",
-        "homma start",
+        "homma start --dir",
+        "no repair passes",
     ]);
 }
 
@@ -207,7 +214,8 @@ fn a_start_record_that_names_no_binding_is_told_from_a_clone_bound_again_elsewhe
     });
     holds(d.path(), "a record naming no binding", &[
         "does not name",
-        "homma start",
+        "homma start --dir",
+        "no repair passes",
     ]);
     assert!(
         !text(&held(d.path())).contains("bound again"),
@@ -379,4 +387,63 @@ fn the_start_that_is_given_a_table_with_no_steps_passes() {
     let d = support::start::content(TABLE, "");
     assert_eq!(at(d.path(), "startup").status.code(), Some(0));
     passes(d.path(), "a seat that gives no step");
+}
+
+/// `held` of the sandbox printed one line holding every word of `words` and exited 2.
+#[cfg(target_os = "linux")]
+fn sandbox_holds(sandbox: &support::removals::Sandbox, what: &str, words: &[&str]) {
+    let out = sandbox.held();
+    assert_eq!(out.status.code(), Some(2), "{what}: {}", said(&out));
+    let said = text(&out);
+    assert_eq!(said.lines().count(), 1, "{what}: one line: {said}");
+    for w in words {
+        assert!(said.contains(w), "{what}: `{w}` in {said}");
+    }
+}
+
+// Mutation: a record whose state does not count a failed removal passes the calls at both starts,
+// and a `wait` that answers over the steps alone exits 0; a start that binds clearing the failure
+// without running the removal again passes the second. The removal is refused by a working tree
+// only the run knows, planted under a root of the sandbox.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_calls_are_held_for_a_failed_removal_at_this_start_and_the_next_that_binds() {
+    use support::removals::{Sandbox, plant, removal};
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    let clone = roots.join("clone");
+    plant(&clone.join(".git/HEAD"), "ref: refs/heads/dev\n");
+    let row = removal("clone", &[clone.to_str().unwrap()]);
+    sandbox.given(&[&roots], "", &["clone"], &[row]);
+    for start in ["the first start", "the next start that binds"] {
+        let out = sandbox.bind_and_wait();
+        assert_eq!(out.status.code(), Some(1), "{start}: {}", said(&out));
+        assert!(text(&out).contains("the removal `clone` failed"), "{start}");
+        sandbox_holds(&sandbox, start, &["the removal `clone` failed"]);
+    }
+    assert!(clone.join(".git/HEAD").exists(), "the clone is left");
+}
+
+// Mutation: a line of `held` that does not look for a removal that runs names the steps as running
+// and no removal; one that names no seconds fails the second word. The record is written as a
+// process of the steps leaves it while a removal's child runs, the tree's run lock held by the test.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_calls_are_held_while_a_removal_runs_naming_it_with_its_seconds_so_far() {
+    use support::removals::{Sandbox, removal};
+    let sandbox = Sandbox::new();
+    let roots = sandbox.base.join("roots");
+    std::fs::create_dir_all(&roots).unwrap();
+    let row = removal("tidy", &[roots.join("absent.txt").to_str().unwrap()]);
+    sandbox.given(&[&roots], "", &["tidy"], &[row]);
+    let out = sandbox.bind_and_wait();
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    sandbox.removal_running("tidy");
+    let lock = support::runs::hold(&sandbox.run_lock());
+    sandbox_holds(&sandbox, "a removal that runs", &[
+        "the removal `tidy` runs",
+        " s so far",
+        "homma start wait --dir",
+    ]);
+    drop(lock);
 }

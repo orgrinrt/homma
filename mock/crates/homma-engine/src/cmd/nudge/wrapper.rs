@@ -23,6 +23,7 @@ pub(crate) const NUDGES_PREFIX: &str = "_nudges--";
 /// sweep that follows keeps it.
 pub(crate) fn install_wrappers(
     root: &Root,
+    variable: &str,
     hooks_dir: &ContainedPath,
     nudges: &Nudges,
     out: &mut Declared,
@@ -46,7 +47,7 @@ pub(crate) fn install_wrappers(
         out.entries.push(HookEntry {
             event: event.to_string(),
             matcher,
-            command: aggregate::wrapper_command(&name),
+            command: aggregate::wrapper_command(variable, &name),
         });
         written.insert(name);
     }

@@ -32,6 +32,7 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
         "ask.cache_expire_hours",
         "what.synonyms",
         "release.attach",
+        "release.body_max_bytes",
     ] {
         assert!(
             listed.iter().any(|k| k == key),
@@ -55,12 +56,14 @@ fn the_keys_left_opaque_are_the_named_values_of_two_spellings() {
     // grafted in or it is named here. Failing control: take one graft out of `keys` and its
     // table's name is here. `agent.hooks.*.handler.*` is a field of the host's handler, carried
     // onto a registration of the user place as it was written, a flag, a number or a text; the
-    // row refuses a field the host does not have.
+    // row refuses a field the host does not have. `homma_built` is the launcher's table of built
+    // files, accepted whole and read by nothing of this engine's own type.
     let keys = keys().expect("every manifest type reads the probe");
     let opaque: Vec<&str> = keys.opaque().iter().map(String::as_str).collect();
     assert_eq!(opaque, [
         "agent.hooks.*.handler.*",
         "deny",
+        "homma_built",
         "search.presets.*.*",
         "status.inject.tool"
     ]);

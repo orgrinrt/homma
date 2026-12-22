@@ -38,6 +38,8 @@ impl Said {
     /// After the id of a dispatched class that carries no agent facet.
     pub const A_CLASS_WITH_NO_AGENT_FACET_IS_NOT_DISPATCHED: Self =
         Self("a class with no agent facet, and only a class with one can be dispatched");
+    /// A removal no row answers, in its place.
+    pub const A_REMOVAL_NO_ROW_ANSWERS: Self = Self("a removal no row answers");
     /// After a role's clash: a role answers nothing.
     pub const A_ROLE_HAS_NO_ANSWERS: Self =
         Self("a role has no answers, so a mix that needs one is a seat");
@@ -45,6 +47,8 @@ impl Said {
     pub const A_ROLE_NO_ROW_ANSWERS: Self = Self("a role no row answers");
     /// A seat no row answers, in its place.
     pub const A_SEAT_NO_ROW_ANSWERS: Self = Self("a seat no row answers");
+    /// A start step no row answers, in its place.
+    pub const A_START_STEP_NO_ROW_ANSWERS: Self = Self("a start step no row answers");
     /// A surface key no row answers, in its place.
     pub const A_SURFACE_KEY_NO_ROW_ANSWERS: Self = Self("a surface key no row answers");
     /// Ahead of the role a bind took.
@@ -102,14 +106,24 @@ impl Said {
     /// Where a seat given nothing is asked what it is given.
     pub const NO_SEAT_IS_BOUND_SO_NOTHING_IS_GIVEN: Self =
         Self("no seat is bound, so nothing is given");
+    /// Where a seat offered nothing is asked what it is offered.
+    pub const NO_SEAT_IS_BOUND_SO_NOTHING_IS_OFFERED: Self =
+        Self("no seat is bound, so nothing is offered: a start binds one with `homma seat bind`");
     /// `may-dispatch` for a session no start bound.
     pub const NO_SEAT_IS_BOUND_SO_NO_CLASS_MAY_BE_DISPATCHED: Self = Self(
         "no seat is bound, so no class may be dispatched: a start binds one with `homma seat bind`",
+    );
+    /// Where a seat's identity is asked of a session no start bound.
+    pub const NO_SEAT_IS_BOUND_SO_NO_IDENTITY_IS_POSTED: Self = Self(
+        "no seat is bound, so no identity is posted: a start binds one with `homma seat bind`",
     );
     /// Ahead of the seats there are, where a name `check` is given answers no
     /// seat row and no role row.
     pub const NO_SEAT_OR_ROLE_ROW_ANSWERS_A_NAME_GIVEN: Self =
         Self("no seat row and no role row answers a name given; the seats there are");
+    /// Beside an address a session posts under where the start record holds no session's id.
+    pub const NO_SESSION_S_ID_IS_RECORDED_SO_THE_ADDRESS_HAS_NO_MARK: Self =
+        Self("no session's id is recorded, so the address carries no mark");
     /// After the agent facet's name.
     pub const OF_THE_MAIN_THREAD: Self = Self("of the main thread");
     /// After the count of a set's items the seat lacks, the file having them.
@@ -140,6 +154,11 @@ impl Said {
     pub const THE_CLASS: Self = Self("the class");
     /// Ahead of the ids of several classes.
     pub const THE_CLASSES: Self = Self("the classes");
+    /// After a seat whose identity's entry holds no address.
+    pub const THE_ENTRY_OF_ITS_IDENTITY_HOLDS_NO_ADDRESS: Self =
+        Self("works under an identity whose entry holds no address, so none is posted");
+    /// Ahead of a removal row's id.
+    pub const THE_REMOVAL: Self = Self("the removal");
     /// Ahead of a role's id.
     pub const THE_ROLE: Self = Self("the role");
     /// Ahead of the roles there are, where the role a start takes answers no
@@ -162,6 +181,8 @@ impl Said {
     pub const THE_ROLE_VARIABLE_NAMES: Self = Self("the variable `[session] role_var` names");
     /// Ahead of a seat's id.
     pub const THE_SEAT: Self = Self("the seat");
+    /// Ahead of a start step row's id.
+    pub const THE_START_STEP: Self = Self("the start step");
     /// Ahead of a surface key row's id.
     pub const THE_SURFACE_KEY: Self = Self("the surface key");
     /// The variable's role is taken over the key's.
@@ -178,6 +199,9 @@ impl Said {
     /// After a seat's id whose identity no entry of the catalogue answers.
     pub const WORKS_UNDER_AN_IDENTITY_NO_ENTRY_ANSWERS: Self =
         Self("works under an identity no entry of the catalogue answers");
+    /// After a seat, or the classes a role forms one of, that names no identity.
+    pub const WORKS_UNDER_NO_IDENTITY_SO_NONE_IS_POSTED: Self =
+        Self("works under no identity, so none is posted");
     /// After a seat's id whose identity is the king's.
     pub const WORKS_UNDER_THE_KING_S_IDENTITY: Self =
         Self("works under the king's identity, and a seat's identity is an agent's");

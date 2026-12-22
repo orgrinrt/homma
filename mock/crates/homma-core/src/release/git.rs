@@ -60,9 +60,14 @@ pub struct Subject {
 }
 
 mod ignored;
+mod message;
+mod remote;
 mod vars;
 pub mod work_tree;
 pub use ignored::not_ignored;
+pub use message::tag_message;
+pub(crate) use remote::bounded;
+pub use remote::remote_tags;
 use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
@@ -408,55 +413,6 @@ pub fn files_on(cwd: &Path, branch: &str) -> Result<Vec<(String, String)>, GitEr
 pub fn parent_count(cwd: &Path, rev: &str) -> Result<usize, GitError> {
     let out = trimmed(cwd, &["rev-list", "--parents", "-n", "1", rev])?;
     Ok(out.split_whitespace().count().saturating_sub(1))
-}
-
-/// The tags on `remote` with the commit each points at, peeled through the
-/// tag object, so an annotated tag reports its commit the way `tag_target`
-/// does locally.
-pub fn remote_tags(cwd: &Path, remote: &str) -> Result<Vec<(String, String)>, GitError> {
-    // a remote that stops answering is given up on in the same order of time
-    // the registry client allows, rather than for as long as the network
-    // takes. git has no wall bound of its own, so each transport gets the
-    // bound it does have: the low-speed pair covers http, and the ssh command
-    // covers ssh, which is what every remote in this workspace speaks. a
-    // caller that already names an ssh command keeps it
-    let ssh = std::env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| {
-        "ssh -o ConnectTimeout=15 -o ServerAliveInterval=5 -o ServerAliveCountMax=3".into()
-    });
-    let out = named(
-        cwd,
-        &["ls-remote", "--tags", remote],
-        &[
-            ("GIT_HTTP_LOW_SPEED_LIMIT", "1000"),
-            ("GIT_HTTP_LOW_SPEED_TIME", "15"),
-            ("GIT_SSH_COMMAND", ssh.as_str()),
-        ],
-        None,
-    )?;
-    if !out.ok() {
-        return Err(GitError::Failed {
-            command: out.command_line(),
-            stderr:  out.stderr,
-        });
-    }
-    let out = out.stdout.trim().to_string();
-    let mut peeled: Vec<(String, String)> = Vec::new();
-    let mut plain: Vec<(String, String)> = Vec::new();
-    for line in out.lines() {
-        let Some((sha, r)) = line.split_once('\t') else { continue };
-        let Some(name) = r.strip_prefix("refs/tags/") else { continue };
-        match name.strip_suffix("^{}") {
-            Some(n) => peeled.push((n.to_string(), sha.to_string())),
-            None => plain.push((name.to_string(), sha.to_string())),
-        }
-    }
-    for (name, sha) in plain {
-        if !peeled.iter().any(|(n, _)| *n == name) {
-            peeled.push((name, sha));
-        }
-    }
-    peeled.sort();
-    Ok(peeled)
 }
 
 /// Whether `branch` on `remote` holds every commit of the local `branch`.

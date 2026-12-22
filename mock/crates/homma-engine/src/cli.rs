@@ -46,10 +46,12 @@ pub struct Cli {
     /// The launcher always passes this, resolved absolutely, so which
     /// directory the command was typed in never changes which clone it reads.
     /// The start verbs write and judge the tree they run in, the innermost
-    /// one git resolves from `CLAUDE_PROJECT_DIR` where it is set and from
-    /// the working directory where not, and keep their records in that tree's
-    /// own git directory; this names the clone whose rows and steps they use.
-    /// Typed by hand it does the same thing for the same reason.
+    /// one git resolves from the directory the variable `[start]
+    /// project_variable` names where it is set, else from this directory, and
+    /// from the working directory where this is not given, and keep their
+    /// records in that tree's own git directory; this names the clone whose
+    /// rows and steps they use. Typed by hand it does the same thing for the
+    /// same reason.
     #[arg(long, global = true)]
     pub dir: Option<PathBuf>,
 
@@ -255,6 +257,15 @@ pub enum Command {
         op: MilestoneOp,
     },
 
+    /// The engine a repository's manifest pins: moving its exact pin to a release.
+    ///
+    /// The launcher answers every call whose first word is `pin` itself, before an engine runs,
+    /// so the verb that moves the pin is `homma engine pin`.
+    Engine {
+        #[command(subcommand)]
+        op: EngineOp,
+    },
+
     /// The git hooks: one entrypoint per event in the repository's own hooks
     /// directory, or an entry registered with git-shook where that owns the
     /// hooks path, running the entries `[hooks]` in `homma.toml` and in the
@@ -327,8 +338,8 @@ pub enum Command {
         #[arg(long)]
         title:    String,
         /// A session id, or a transcript's path. Defaults to the session the
-        /// command runs inside, `CLAUDE_CODE_SESSION_ID`, and outside one to
-        /// the newest transcript the agent harness keeps for this workspace.
+        /// command runs inside, named by the variable `[start] session_variable`
+        /// names, and outside one to the newest transcript the agent harness keeps for this workspace.
         #[arg(long)]
         session:  Option<String>,
         /// Take nothing stamped at or before this instant (RFC 3339), for the
@@ -500,8 +511,16 @@ pub enum ToolsOp {
         format: LineFormat,
     },
     /// Every command a rule names that no tool row and no line of any seat covers: one line a
-    /// command, the rule's name and the command; non-zero while there is any.
-    Uncovered {},
+    /// command, the rule's name and the command; then a `homma` command of a rule, a principle, a
+    /// skill or a mode that a seat which loads it is not offered. Non-zero while there is any. The
+    /// principles and the modes are read by the options `rules load` takes for them.
+    Uncovered {
+        #[command(flatten)]
+        principles: PrinciplesArgs,
+
+        #[command(flatten)]
+        modes: ModesArgs,
+    },
     /// Run a tool by name, promoted or not, and whatever built-in holds the name.
     Run {
         /// The tool.
@@ -737,16 +756,22 @@ pub enum RulesOp {
         principles: PrinciplesArgs,
     },
 
-    /// The cards a session loads, with their sizes.
+    /// What a session loads, of every corpus, with sizes.
     ///
-    /// With `--all`, the count and bytes for each role row and a session of no
-    /// role, at each place, instead.
+    /// One row a kind, the cards, the principles, the skills and the modes,
+    /// each item with its bytes. With `--all`, the count and bytes of each kind
+    /// for each role row and a session of no role, at each place, instead. The
+    /// skills are read where `skills render` reads them, and the modes by the
+    /// options it takes.
     Load {
         #[command(flatten)]
         session: SessionArgs,
 
         #[command(flatten)]
         principles: PrinciplesArgs,
+
+        #[command(flatten)]
+        modes: ModesArgs,
 
         /// Every role row and a session of no role, at each place, one line
         /// each.
@@ -799,6 +824,10 @@ pub struct ModesArgs {
     /// The most characters a mode's body may hold.
     #[arg(long, requires = "modes")]
     pub mode_body_max: Option<usize>,
+
+    /// Take every `effort` key out and leave no mode skill.
+    #[arg(long)]
+    pub no_effort: bool,
 }
 
 /// `skills` subcommands.
@@ -818,13 +847,17 @@ pub enum SkillsOp {
     /// its `effort` key as written, unless `--no-effort` says a change of
     /// effort would not keep the cache: then every effort key is taken out and
     /// no mode skill is left.
+    ///
+    /// Only the skills and modes the session loads are written, by the role the
+    /// binding record names or `--role` and by the place the cloud variable
+    /// says or `--place`; one an earlier run wrote that the session now
+    /// excludes is taken away.
     Render {
         #[command(flatten)]
-        modes: ModesArgs,
+        session: SessionArgs,
 
-        /// Take every `effort` key out and leave no mode skill.
-        #[arg(long)]
-        no_effort: bool,
+        #[command(flatten)]
+        modes: ModesArgs,
     },
 }
 
@@ -852,6 +885,21 @@ pub enum StartOp {
     /// pass, one line and exit 2 where they are held.
     Held {},
 
+    /// The one check of a seat a session's agent runs inside a turn: the
+    /// session's id against the record's, whether the calls are held, the
+    /// steps of the record, the surface check in this environment, the agents
+    /// directory and the check rows run again under the clone's run lock. One
+    /// line a fault, printed and written beside the record: exit 0 where it
+    /// names nothing, 1 where it names anything, 2 where the tree has no start
+    /// record. With `--plant`, a drift and a missing key of each miss rule
+    /// are planted in its own memory over the live rows, and each must be
+    /// named by the check.
+    Rehearse {
+        /// Plant a fault of each rule over the live rows, in memory only.
+        #[arg(long)]
+        plant: bool,
+    },
+
     /// The host's prompt event, its payload on the input. Reads the prompt for
     /// the role of a session with no binding and for the fields the bound
     /// seat asks for, and accepts it where it binds the session or finds it
@@ -878,13 +926,32 @@ pub enum StartOp {
         name: String,
     },
 
-    /// Run the steps named, one at a time, in the order given. Called by a
-    /// start in a process of its own.
+    /// Run the steps the tree's record holds pending, one at a time, each
+    /// taken from the record before it runs. Called by a start in a process of
+    /// its own.
     #[command(hide = true)]
     Run {
-        /// The ids of the steps, in the plan's order.
-        ids: Vec<String>,
+        /// The open descriptor of the tree's queue lock a start hands on,
+        /// held until this process holds the tree's run lock.
+        #[arg(long)]
+        queue: Option<i32>,
     },
+
+    /// Take away the paths of one removal of the bound seat, reading its row from the binding
+    /// record and the tree from the variable the process of the steps hands every child. Run by
+    /// the process of the steps as a child of its own, under the removal's limit.
+    #[command(hide = true)]
+    Removal {
+        /// The removal row's id.
+        id: String,
+    },
+
+    /// List the entries found directly in each root a removal may reach that no removal and no
+    /// keep of the bound seat names, into the record of the tree the process of the steps hands
+    /// every child. Run by the process of the steps as a child of its own, under `[start]
+    /// found_seconds`.
+    #[command(hide = true)]
+    Found,
 }
 
 /// `seat` subcommands.
@@ -923,6 +990,36 @@ pub enum SeatOp {
     /// reason and its allowed form as one line on standard error and exit 2; where none does or no
     /// seat is bound, print nothing and exit 0. A line in parentheses is matched against no call.
     Denied {},
+
+    /// Print the verbs a seat is offered: a line a verb, the row's id, its verb and its reach, from
+    /// the tool rows the seat's classes give that no deny line of the seat matches. With no id the
+    /// bound seat, answered from the binding record; with a seat's or a role's id, that seat
+    /// composed from the checked-out head with nothing written. `--denied` prints the verbs its
+    /// classes give that a deny line takes off, each with the id of the denial whose line matched.
+    /// With no seat bound it says so on standard error and prints the listing of nothing.
+    Offered {
+        /// How the verbs are printed: a line each, or one JSON array.
+        #[arg(long, value_enum, default_value_t = LineFormat::Text)]
+        format: LineFormat,
+        /// The verbs taken off, with the denial of each, in place of the verbs offered.
+        #[arg(long)]
+        denied: bool,
+        /// A seat's or a role's id; none means the bound seat.
+        id:     Option<String>,
+    },
+
+    /// Print the handle of the identity the bound seat works under, which is who a session posts as,
+    /// answered from the binding record as the bind resolved it and from nothing a session writes for
+    /// itself. With `--address`, print the entry's agent address with the session's id the tree's
+    /// start record holds as its mark after a plus; where the record holds none, print the address
+    /// with no mark and say so on standard error. One line on standard error and exit 1 where no
+    /// seat is bound, the seat names no identity, a seat formed of a role's classes among them, or
+    /// the binding record does not read.
+    Identity {
+        /// The entry's agent address, marked with the session's id, in place of the handle.
+        #[arg(long)]
+        address: bool,
+    },
 
     /// Print what a seat is given, through the printer: the bound seat from the binding record, or
     /// the seat or role named, composed from the checked-out head with nothing written. `--format
@@ -1025,26 +1122,35 @@ pub enum AgentsOp {
     /// Every persona, and the sentence saying when to reach for it.
     List {},
 
-    /// Generate one agent file a class with an agent facet, from the template
-    /// the class names.
+    /// Generate the agent files of the bound seat: one a class with an agent facet that the seat
+    /// may dispatch or whose facet its main thread runs, from the template the class names. A
+    /// session with no binding is given none.
     ///
     /// Each generated file is rewritten whole, so editing one by hand loses the
     /// edit on the next run. A template no class names is reported and not
-    /// generated; a generated file whose template is gone is named and left
-    /// where it is.
+    /// generated; a generated file the bound seat is not given, or whose
+    /// template is gone, is taken away where the generation wrote it and
+    /// otherwise named and left where it is.
     ///
-    /// With `--against <dir>` nothing is written: the files the classes give
-    /// are compared with the agent files of the directory, which lies under the
-    /// workspace root or the host's config directory. One line each file that
-    /// differs, `missing` or `extra`, an identity's definition not counted
-    /// extra, no text of a file printed; a file whose name does not end in
-    /// `.md` or begins with a dot is not compared. Exit 1 where any line is
+    /// With `--against <dir>` nothing is written: the files the bound seat is
+    /// given, or those of the seat or role named, are compared with the agent
+    /// files of the directory, which lies under the workspace root or the
+    /// host's config directory. One line each file that differs, `missing`
+    /// where the seat is given it and the directory lacks it, or `extra` where
+    /// the seat is not given it, an identity's definition not counted extra, no
+    /// text of a file printed; a file whose name does not end in `.md` or
+    /// begins with a dot is not compared. With no binding and no seat named,
+    /// every file of the directory is `extra`. Exit 1 where any line is
     /// printed, 0 with nothing printed where the two are equal.
     Render {
         /// Compare the generated files with this directory instead of writing
         /// them.
         #[arg(long)]
         against: Option<PathBuf>,
+        /// The id of a seat or a role whose files are compared; none means the
+        /// bound seat.
+        #[arg(requires = "against")]
+        seat:    Option<String>,
     },
 }
 
@@ -1330,6 +1436,27 @@ pub enum EstateOp {
     Jumps,
     /// Only what is tagged and not published.
     Missing,
+}
+
+/// `engine` subcommands: the engine a repository's manifest pins.
+#[derive(Debug, Subcommand)]
+pub enum EngineOp {
+    /// Move the exact engine pin to a release and copy that release's rows into the manifest.
+    ///
+    /// The release is the version a tag pin or a version pin is moved to, which for this engine is
+    /// its tag. The pin is rewritten in its own key, and every whole row the release's annotated
+    /// tag holds is written under `homma_built` in the same write of the manifest, every other
+    /// byte kept and no layer written. The tag is fetched alone from the url the launcher told
+    /// the engine its pin resolved against.
+    ///
+    /// It moves no lock and commits nothing: the launcher's next run writes the lock for the
+    /// changed pin, and `homma pin update` does at once. It refuses a range, a branch and a
+    /// revision pin, a pin held by a layer the untracked words name or by a tracked layer above
+    /// the manifest, and a row of a target the release names held by such a layer.
+    Pin {
+        /// The release's version, which for this engine is its tag.
+        release: Option<String>,
+    },
 }
 
 /// `milestone` subcommands: one record, the steps that write it and four

@@ -1,12 +1,14 @@
 [package]
 name = "homma-core"
 version = "0.0.0"
-description = "Core library for homma: workspace management for multi-repo Rust workspaces."
+description = "The mechanism layer of homma: git, the forges, the filesystem, the release and the milestone"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-rust-version.workspace = true
+# On unix the pin is read by `renki`'s readers, and `renki` declares 1.89, above the workspace's
+# floor, so the floor is stated here and a toolchain older than that fails at this manifest.
+rust-version = "1.89"
 publish = false
 
 [dependencies]
@@ -39,6 +41,16 @@ gix = { version = "0.87", default-features = false, features = [
     "worktree-mutation",
     "revision",
 ] }
+
+# The engine's pin is read the way the launcher reads it, by renki's own readers, for the words an
+# unread manifest entry is answered with. renki builds on unix only, so this crate reaches it
+# there only; elsewhere it reads neither the table nor the pin, and the words name no pin form.
+[target.'cfg(unix)'.dependencies]
+# At the exact versions the launcher takes, so the launcher and the engine build one renki;
+# `tests/one_renki.rs` of the engine fails while they differ.
+renki = "=0.0.5-rc.8"
+renki-config = "=0.0.3-rc.2"
+renki-manifest = "=0.0.1-rc.2"
 
 [dev-dependencies]
 tempfile = "3"

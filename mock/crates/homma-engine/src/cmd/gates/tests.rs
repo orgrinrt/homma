@@ -31,7 +31,8 @@ fn install_writes_executable_script_and_returns_entry() {
         ("acre".to_string(), "acre".to_string()),
         ("notch".to_string(), "notch".to_string()),
     ];
-    let entry = install_workspace_gate(&test_root(workspace), &repos).unwrap();
+    let entry =
+        install_workspace_gate(&test_root(workspace), "CLAUDE_PROJECT_DIR", &repos).unwrap();
     assert_eq!(entry.matcher, "Bash");
     assert_eq!(
         entry.command, "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/_workspace--mockspace-gate.sh",
@@ -77,7 +78,7 @@ fn a_manifest_path_carrying_a_curdir_component_resolves_to_the_repo() {
     // normalisation inside the function.
     let dir = tempfile::tempdir().unwrap();
     let ws = dir.path();
-    install_workspace_gate(&test_root(ws), &[(
+    install_workspace_gate(&test_root(ws), "CLAUDE_PROJECT_DIR", &[(
         "acre".to_string(),
         "./acre".to_string(),
     )])

@@ -13,7 +13,8 @@ use std::path::PathBuf;
 
 use common::{cards, fixture, session, write};
 use homma_api::session::{Place, Session};
-use homma_org::rules::{Corpus, CorpusError, admits};
+use homma_org::admit::admits;
+use homma_org::rules::{Corpus, CorpusError};
 
 /// A session that binds every rule that is not tied to a place it is not in.
 fn every() -> Session {

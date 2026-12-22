@@ -21,6 +21,7 @@
 use serde::Serialize;
 
 use crate::frontmatter::{self, FrontmatterError};
+use crate::session::{self, Audience, Place, RoleName};
 
 /// Every field a skill may declare.
 ///
@@ -36,7 +37,12 @@ const KNOWN: &[&str] = &[
     "license",
     "disable-model-invocation",
     "effort",
+    "roles",
+    "where",
 ];
+
+/// The fields the corpus reads for itself and never hands on to the host.
+const OWN: &[&str] = &["name", "description", "roles", "where"];
 
 /// What a skill declares about itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -46,8 +52,24 @@ pub struct SkillMeta {
     /// When to reach for it, which is the whole of what the listing carries.
     pub description: String,
     /// Any host field the skill also declares, kept as written so generation
-    /// round-trips it rather than dropping what it does not interpret.
+    /// round-trips it rather than dropping what it does not interpret. Never
+    /// `roles` or `where`, which the corpus reads for itself.
     pub extra:       Vec<(String, String)>,
+    /// The roles the skill is for, each the id of a role row, empty for every
+    /// role.
+    pub roles:       Vec<RoleName>,
+    /// The one place the skill is for, `None` for both.
+    pub place:       Option<Place>,
+}
+
+impl Audience for SkillMeta {
+    fn roles(&self) -> &[RoleName] {
+        &self.roles
+    }
+
+    fn place(&self) -> Option<Place> {
+        self.place
+    }
 }
 
 /// Why a skill could not be read.
@@ -107,9 +129,11 @@ pub fn parse(source: &str) -> Result<Parsed, SkillError> {
         })?;
     }
 
+    let (roles, place) = session::read_audience(&block)?;
+
     let extra = KNOWN
         .iter()
-        .filter(|k| !matches!(**k, "name" | "description"))
+        .filter(|k| !OWN.contains(k))
         .filter_map(|k| block.optional(k).map(|v| ((*k).to_string(), v)))
         .collect();
 
@@ -118,6 +142,8 @@ pub fn parse(source: &str) -> Result<Parsed, SkillError> {
             name,
             description,
             extra,
+            roles,
+            place,
         },
         body: block.body,
     })

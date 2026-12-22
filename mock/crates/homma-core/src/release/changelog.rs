@@ -4,8 +4,11 @@
 //--------------------------------------------------------------------------------------------------
 //! One changelog block per release: the version and the date, then the
 //! commits since the previous tag grouped by prefix in a fixed order, in the
-//! commit's own words. The same text is the GitHub release body.
+//! commit's own words. The GitHub release body is that text where it fits the
+//! bound, and its head and a closing line where it does not.
 
+use std::fmt;
+use std::num::NonZeroU64;
 use std::path::Path;
 
 use homma_api::Version;
@@ -160,6 +163,97 @@ pub fn block_of(root: &Path, version: &Version) -> std::io::Result<Option<String
     Ok(Some(block.trim_end().to_string()))
 }
 
+/// What a forge release's body is made of a changelog block under a bound.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Body {
+    /// The body as the forge is given it, its bytes at most the bound.
+    pub text: String,
+    /// Whether the block was cut, so the body is the head of it and a closing line.
+    pub cut:  bool,
+}
+
+/// A bound that cannot hold a block's heading and the line that closes a cut body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundTooSmall {
+    /// The bound, in bytes.
+    pub bound: u64,
+    /// The bytes the heading, a blank line and the closing line take.
+    pub needs: u64,
+}
+
+impl fmt::Display for BoundTooSmall {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "`[release] body_max_bytes` is {} bytes, and a release body cut at a line takes at \
+             least {}: the block's heading, a blank line and the line that says where the whole \
+             block is",
+            self.bound, self.needs
+        )
+    }
+}
+
+impl std::error::Error for BoundTooSmall {}
+
+/// The changelog file in `dir`, a directory relative to the repository's root where `.` is the
+/// root, as the closing line of a cut body names it from the root.
+pub fn file_in(dir: &str) -> String {
+    if dir == "." {
+        "CHANGELOG.md".to_string()
+    } else {
+        format!("{dir}/CHANGELOG.md")
+    }
+}
+
+/// The line that closes a cut body: where the whole block is.
+fn closing(file: &str, tag: &str) -> String {
+    format!("The whole block is in `{file}` at `{tag}`.")
+}
+
+/// The forge release body of `block`, the changelog block of `tag`, which `file`, the changelog
+/// file's path from the repository's root, holds whole: the block with its trailing blank lines
+/// dropped where its bytes are at most `bound`, and otherwise its longest run of whole lines from
+/// the top that fits with a blank line and the closing line, counted in bytes. The file is never
+/// cut, so a rerun over a fixed block gets the same body.
+///
+/// # Errors
+/// The bound cannot hold the block's heading, a blank line and the closing line.
+pub fn body(block: &str, file: &str, tag: &str, bound: NonZeroU64) -> Result<Body, BoundTooSmall> {
+    let bound = bound.get();
+    let block = block.trim_end();
+    let closing = closing(file, tag);
+    let heading = block.lines().next().unwrap_or_default();
+    let needs = (heading.len() + 2 + closing.len()) as u64;
+    if bound < needs {
+        return Err(BoundTooSmall {
+            bound,
+            needs,
+        });
+    }
+    if block.len() as u64 <= bound {
+        return Ok(Body {
+            text: block.to_string(),
+            cut:  false,
+        });
+    }
+    // the head ends where the last non-blank line it holds ends, so the blank line before the
+    // closing line is the one the body makes
+    let (mut head, mut end) = (heading.len(), 0);
+    for (i, line) in block.split('\n').enumerate() {
+        end += line.len() + usize::from(i > 0);
+        if !line.trim().is_empty() {
+            if (end + 2 + closing.len()) as u64 > bound {
+                break;
+            }
+            head = end;
+        }
+    }
+    Ok(Body {
+        text: format!("{}\n\n{closing}", &block[.. head]),
+        cut:  true,
+    })
+}
+
 /// The newest block in `CHANGELOG.md`, for the release body when the file
 /// already carries it.
 pub fn newest_block(text: &str) -> Option<&str> {
@@ -282,3 +376,7 @@ mod tests {
         assert_eq!(newest_block(""), None);
     }
 }
+
+#[cfg(test)]
+#[path = "changelog_body_tests.rs"]
+mod body_tests;

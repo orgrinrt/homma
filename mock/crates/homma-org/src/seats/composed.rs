@@ -30,12 +30,32 @@ pub enum SeatOf {
     Formed(String),
 }
 
+/// The identity a seat works under as `resolve` gave it at the check: the handle of the catalogue's
+/// entry the seat's identity names, and the entry's agent address, the first the catalogue's index
+/// of agent addresses holds for it, none for an entry that holds no address. Made by the check
+/// alone, and what the binding record holds, so a later verb answers from it and resolves nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ResolvedIdentity {
+    handle:  String,
+    address: Option<String>,
+}
+
+impl ResolvedIdentity {
+    /// The identity of the entry `handle`, with `address`. Not public: the check is the only maker.
+    pub(crate) const fn new(handle: String, address: Option<String>) -> Self {
+        Self {
+            handle,
+            address,
+        }
+    }
+}
+
 /// What a seat's classes add up to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ComposedSeat {
     of:              SeatOf,
     classes:         ClassList,
-    identity:        Option<String>,
+    identity:        Option<ResolvedIdentity>,
     agent:           Option<Given<String>>,
     dispatches:      Items<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -45,6 +65,9 @@ pub struct ComposedSeat {
     // Written where empty too, as the start's fields are: a record with no calls is one an earlier
     // build wrote.
     calls:           Items<String>,
+    // The removals its classes give, the kept ones on the denying side; written where empty too, as
+    // the calls are: a record with none is one an earlier build wrote.
+    removals:        Items<String>,
     // The fields a start reads back are always written, empty or not: a record that holds none of
     // them is one an earlier build wrote, and the read refuses it.
     plan:            Vec<PlannedStep>,
@@ -98,7 +121,7 @@ impl ComposedSeat {
     pub(crate) const fn new(
         of: SeatOf,
         classes: ClassList,
-        identity: Option<String>,
+        identity: Option<ResolvedIdentity>,
         agent: Option<Given<String>>,
         dispatches: Items<String>,
         values: BTreeMap<String, Given<SurfaceValue>>,
@@ -112,6 +135,10 @@ impl ComposedSeat {
             values,
             lists: Vec::new(),
             calls: Items {
+                allowed: BTreeMap::new(),
+                denied:  BTreeMap::new(),
+            },
+            removals: Items {
                 allowed: BTreeMap::new(),
                 denied:  BTreeMap::new(),
             },
@@ -196,6 +223,19 @@ impl ComposedSeat {
         &self.calls
     }
 
+    /// The same seat with the removals its classes give. Not public, as `new`.
+    pub(crate) fn with_removals(mut self, removals: Items<String>) -> Self {
+        self.removals = removals;
+        self
+    }
+
+    /// The removals its classes give: each removal row a start of the seat takes away, with the
+    /// classes that gave it, and each removal a class keeps, on the denying side, with the classes
+    /// that keep it. A removal both given and kept is on the denying side alone.
+    pub const fn removals(&self) -> &Items<String> {
+        &self.removals
+    }
+
     /// The lines under `permissions.allow` the seat is given: the allow lines of its guarded lists
     /// with its allowed calls, less every denied line, sorted.
     pub fn permission_allow(&self) -> Vec<String> {
@@ -216,18 +256,25 @@ impl ComposedSeat {
     /// guarded key, how its items are spelled, and the items given and
     /// denied, whichever classes gave them.
     pub fn allows_as(&self, other: &Self) -> bool {
-        fn spelled(
-            seat: &ComposedSeat,
-        ) -> Vec<(&[String], &ListShape, Vec<&String>, Vec<&String>)> {
+        /// One guarded list as it is compared: its key, how its items are spelled, and the
+        /// items given and denied.
+        #[derive(PartialEq)]
+        struct Spelled<'a> {
+            key:     &'a [String],
+            shape:   &'a ListShape,
+            allowed: Vec<&'a String>,
+            denied:  Vec<&'a String>,
+        }
+        fn spelled(seat: &ComposedSeat) -> Vec<Spelled<'_>> {
             seat.lists
                 .iter()
                 .map(|l| {
-                    (
-                        l.key.as_slice(),
-                        &l.shape,
-                        l.allowed.keys().collect(),
-                        l.denied.keys().collect(),
-                    )
+                    Spelled {
+                        key:     l.key.as_slice(),
+                        shape:   &l.shape,
+                        allowed: l.allowed.keys().collect(),
+                        denied:  l.denied.keys().collect(),
+                    }
                 })
                 .collect()
         }
@@ -260,7 +307,13 @@ impl ComposedSeat {
 
     /// The handle of the identity its sessions work under, where it has one.
     pub fn identity(&self) -> Option<&str> {
-        self.identity.as_deref()
+        self.identity.as_ref().map(|i| i.handle.as_str())
+    }
+
+    /// The agent address of the entry its identity names, the address a session posts under before
+    /// any mark; none where the seat has no identity or the entry holds no address.
+    pub fn address(&self) -> Option<&str> {
+        self.identity.as_ref().and_then(|i| i.address.as_deref())
     }
 
     /// The agent facet its main thread runs, where a class gives one.

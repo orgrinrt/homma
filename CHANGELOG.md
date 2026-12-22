@@ -1,0 +1,2041 @@
+# Changelog
+
+## 0.0.2-rc.1 (2026-12-15)
+
+### feat
+
+- feat: warn on a first tag no run began and bound a forge release body `d5a3793f`
+- feat: make the release body of a block under the bound `3a3c7ade`
+- feat: make a release body of a block under a byte bound `71e7332c`
+- feat: bound a release body in bytes by a key of the release table `054b5f1d`
+- feat: block the newest tag only where a run began it `59e9627c`
+- feat: write built rows into a release tag and move an engine pin to it `0aec53ca`
+- feat: declare the engine as a built file of the release `48ede092`
+- feat: finish a release its tag began from the rows of its tag `4df26980`
+- feat: add the engine pin verb to the command line `c89721f0`
+- feat: move an engine pin to a release with its rows `508e71d4`
+- feat: write the rows of built files into the release tag `cb1a87e7`
+- feat: read the built-file table through the launcher library readers `0c4f51ac`
+- feat: move the launcher and engine to renki 0.0.5-rc.7 `ea7b363e`
+- feat: compose the address of a file on a forge release `c883cafa`
+- feat: read the bound seat once and take away what its rows name `c8f6968c`
+- feat: count removals in the record and list what lies under the roots `cb53680b`
+- feat: walk a removal's paths by held handles past what is protected `f4869cf9`
+- feat: run each removal as a child of its own under its limit `c98c0601`
+- feat: answer whether an entry a removal reaches is protected `43c2970a`
+- feat: ask principles and modes of a seat for verbs not offered `536c40ad`
+- feat: name a verb a rule or skill asks of a seat not offered it `f4e6e4b6`
+- feat: give a session the agent files of its bound seat `e37918d9`
+- feat: record the resolved identity and print who a session posts as `3a1c1e09`
+- feat: admit skills and modes by audience and load every corpus `f44e3b0a`
+- feat: record the tool rows and list the verbs a seat is offered `7b71e76a`
+- feat: guard the removal roots, floor programs and catalogue tables `76724399`
+- feat: add the removal kind and the check of its paths and keeps `a1d2f0b8`
+- feat: hold a seat's calls by one answer and rehearse its start `63d0c395`
+- feat: say each step's outcome and times in a rehearsal's third area `889af656`
+- feat: read the verdict of `wait` and `show` through `held::answer` `fbed0a10`
+- feat: plant a fault of each miss rule in a rehearsal `74e2a428`
+- feat: add the rehearsal of a start run inside a session `62482395`
+- feat: write the session's id into the start record `832e055f`
+- feat: hand a drift on as a kind and list it in the record `75530aff`
+- feat: hand a failure on once a kind until its kind passes `904ab314`
+- feat: keep a check's pass by its inputs and skip it while they hold `6aebe7a1`
+- feat: record a failed step of report as reported and say it once `7cdc9c26`
+- feat: run a check row and bound a check by its own key `86746144`
+- feat: let the call that is the named repair through held `373864a2`
+- feat: end each held line on one repair or on that none passes `440d1f97`
+- feat: judge the tree a start's verb names by dir below the variable `a2408949`
+- feat: name the host's variables by two keys of the start table `b61d681c`
+- feat: install what a seat declares and check each step it runs `eb6a43fa`
+- feat: ask a remote for its references before a clone, under a limit `31b64d15`
+- feat: refuse a seat whose plan lacks a step every seat runs `fb9bd9f5`
+- feat: end each program of a step at its limit `9df1ce2e`
+- feat: run a step from the clone its within names `ebc6c733`
+- feat: run a step's check before and after its run `768bc509`
+- feat: end the group a run that ended left, and keep its steps owed `f45d1549`
+- feat: refuse a start, a prompt or a wait from inside its own steps `a4e1078f`
+- feat: hold the start lock in the prompt verb while it hands steps on `d3f052f2`
+- feat: hold a clone's steps to one run at a time by four locks `6ba72cc7`
+- feat: give each step of a start its group, its time and its file `6d2d38d8`
+- feat: build, check and attach a declared file at a release `9878a1cf`
+- feat: write the seat and agent files of the tree a start runs in `fb459b81`
+- feat: bind a role as the option where the own file is not ignored `32144c48`
+- feat: write the tree a start runs in and refuse a changed binding `231720ef`
+- feat: accept a prompt where the surface refuses and run part 3 again `d34ca02c`
+- feat: refuse a start at the surface and write its agent files `fd73dc05`
+- feat: keep a start's records in the tree it judges `23f0040d`
+- feat: ask git of each path before a writer writes it `fc8ecc69`
+- feat: record a tree's local settings in its own git directory `ee6aa9a9`
+- feat: generate the agent files by record and take away what no class names `faa77ae7`
+- feat: compare the generated agent files with a directory `4926b652`
+- feat: sweep the shared file on a flag and write wrappers on a difference `276d5b32`
+- feat: refuse an unauthored template and an unmade comparison `c9a5a3a2`
+- feat: say what a class gives a seat, its tool rows and denials `6e9c48c6`
+- feat: refuse a start that keeps the binding at the surface `a0d24c36`
+- feat: print a seat and the tool rows by the verb's own format flag `103fdb94`
+- feat: count a difference under the levels a read of keys names `3a4cfdda`
+- feat: add the verb seat denied for the lines with no parentheses `493b336b`
+- feat: refuse a second command for one tool row `59488cdd`
+- feat: type the record refusal and the tool row reach `a306f26a`
+- feat: record lists and calls from a composed seat alone `f5851a81`
+- feat: give the writer place types only homma-org builds `c7d0c9e6`
+- feat: compare a seat with a settings file by seat given against `b88df07d`
+- feat: print what a seat is given with `seat given` `1e0bc70a`
+- feat: name the commands a rule names that nothing covers `085718f2`
+- feat: list the tool rows with homma tools rows `015f1e3c`
+- feat: check a tool row against the command that runs `04c20614`
+- feat: read the levels of a payload field through one reader `e46f0f75`
+- feat: pass the start table's shell tool to the composed seat `47abab97`
+- feat: read the host keys of the shell and the call in start `66cd77ed`
+- feat: compare a seat's settings with a settings file `fb621078`
+- feat: match a permission line under the host's rule language `13d27da4`
+- feat: give a line a denial's reason and allowed form `8272665e`
+- feat: record the denial rows in their row form `e664a608`
+- feat: list a seat's permission lines from its calls `14c43a7b`
+- feat: give permission lines a route of their own `c4333098`
+- feat: add the calls family with a denying side `fbb476b2`
+- feat: add the tool and denial kinds and check their rows `d62f684e`
+- feat: attach built files at step seven and write their rows in the tag `b219168b`
+- feat: read the host version a vendor list was taken at `31bd3b7a`
+- feat: compare a produced key between its two places `c11f2273`
+- feat: say a start that binds writes the binding record again `118231cd`
+- feat: attach a built file to a forge release by client and route `1ec8bc90`
+- feat: read the release table that says whether a release attaches `3c3ae210`
+- feat: name the way on in the refusal of a write record `8bcad60c`
+- feat: build and check a declared file before the merge `a1dbbbe9`
+- feat: declare a start as steps a seat gives `13910f5b`
+- feat: read the declaration of a built file and plan it `c616566b`
+- feat: refuse a settings write with no seat bound `2f1d8fcb`
+- feat: read the regen's registrations from the wrappers homma wrote `07392de2`
+- feat: work out a write record's update in homma-org from a place's set `6ce9d792`
+- feat: read a member's own registrations in homma-org `eeaa8300`
+- feat: open a repository through gix reading no variable of git's `0e40b692`
+- feat: write changes anew over each side read under its own commit `0517f0b6`
+- feat: print every line of homma seat through the printer by row ids `7dccc487`
+- feat: write unlisted anew over the vendor's list read `05cdd347`
+- feat: build a key's levels and what changes takes only by their reads `a86451cf`
+- feat: sweep the shared file and write the regen through the writer `4582ac34`
+- feat: register a user hook row naming no matcher with none `1fb8736f`
+- feat: give a place one set of homma-org's and each key its route `1291b8ea`
+- feat: lock a place's directory and leave no file beside it `3a6f7408`
+- feat: pass the binding record's list keys through the guard again `4b137466`
+- feat: write a bound seat from the rows its binding record holds `77c19050`
+- feat: check with no seat bound only what the rows alone give `58674fb9`
+- feat: refuse a put with no seat bound before any row is read `7c56015a`
+- feat: refuse a write with no seat bound before any row is read `78c7fcab`
+- feat: refuse a test's own write of its process's shared state `bd770a1f`
+- feat: a seat and its surface are rows of homma's own kinds `a112ad03`
+- feat: print the refusal under `env` last on the guarded list `6347491b`
+- feat: list each seat whose guarded lines change and the user hooks `d3eca67e`
+- feat: list the rows a commit changes and check its message by them `1cb0a121`
+- feat: clear the variables of a repository for a git read by directory `f232a8b9`
+- feat: refuse two answers at one key and an answer no class gives `71e365a3`
+- feat: refuse a seat or a role whose id is `formed` or `any` `38468902`
+- feat: read the digest first, over the row and list files `f973ec90`
+- feat: remove the record on a refused bind and pass a bind with no role `78ebc7a7`
+- feat: name the clone and seat of the home's last write and say so `3fd15983`
+- feat: read the vendor's list of keys against the rows with `unlisted` `60d6a5e3`
+- feat: put a produced value with `surface put` and keep it on a write `ff74ceab`
+- feat: write the regen's registrations through the place writer `52b78491`
+- feat: name a stale key, a list key and a hook drift by row or entry `96368ad5`
+- feat: stop or report each miss of a start with `surface check` `1a71e5c8`
+- feat: name each drift, stale key and unread place with `surface check` `937557ce`
+- feat: write the guarded lists and user hook rows of a seat `c225cd9c`
+- feat: write the bound seat's rows and values with `surface write` `e42a6fc7`
+- feat: lay an account setting in the account, a person's place `e6f34032`
+- feat: record the keys a write set and take away those no row gives `8cc48b1c`
+- feat: write a settings place under its lock and by the replacing write `4badd46e`
+- feat: print the surface verbs, json and refusals with no held value `c1593ebb`
+- feat: lay a write out from the rows to the keys of each place `4de55ef9`
+- feat: declare the surface values and the guarded lists as families `cea1e7fb`
+- feat: guard a surface row by homma's list and print it whole `4bc5a4d2`
+- feat: add the surface's kinds to homma's layer and read their rows `b2bd4dc9`
+- feat: read homma's kinds from its layer and print a refusal without its value `b8ef01a3`
+- feat: read a hook row's place with what the user place takes `662e405c`
+- feat: read the surface table of guarded entries, lists and blessing `f910c8c5`
+- feat: replace a file under a root by a new file renamed over it `6a068200`
+- feat: pass a key through the guard into the only key a writer takes `177051f6`
+- feat: type the places of a key by who writes them `1246825b`
+- feat: add the printed line and the names only a row read makes `88644bb5`
+- feat: read the binding record in a typed form and the role as a name `ebdbedbe`
+- feat: refuse a seat check of a name no seat or role row answers `d7183333`
+- feat: keep a seat's classes sorted and without repeats `810671da`
+- feat: judge a registry file by the rows its head and tree copies hold `f69dfa7d`
+- feat: read `[session] role` through the layers and bind from the config `410a1e18`
+- feat: refuse at the load a role or seat no `RoleTarget` or list holds `ab38c853`
+- feat: bring back `homma agents render`, generating by class `4b14dff0`
+- feat: render and load the rule cards for the bound role `ac715575`
+- feat: add `homma seat check` over every seat and role or those named `c3bf538e`
+- feat: answer `homma seat may-dispatch` from the binding record `bd3f684c`
+- feat: add `homma seat bind` writing the binding record `bfa70881`
+- feat: refuse a guarded table carried by an untracked layer `a7d58db3`
+- feat: refuse a binding while its rows differ from the checked-out head `3efd4f95`
+- feat: load the cards of a session by its role row and refuse unknowns `157193cb`
+- feat: generate the agent files from the classes that name them `882c6105`
+- feat: resolve a seat's identity to an agent's entry in the check `08177090`
+- feat: compose a seat by the law over its families of one list `c2dad34e`
+- feat: give each line of the seat check over the rows it reads `0b778dc5`
+- feat: refuse a reference of the seat kinds that no row answers `63ecb88f`
+- feat: refuse a retype of the seat kinds found by comparing folds `00e63750`
+- feat: read the seat kinds through the registry of the content repo `e33e5c32`
+- feat: read the role and its variable from `[session]` `7f12491c`
+- feat: name a session role by its role row and a rule by role names `c1b2cbc8`
+- feat: add the composed seat and the check that alone makes it `8a4013c5`
+- feat: add the contracts of composition to `homma-api` `600efc57`
+- feat: run a stopped call again in the place of its marker call `c6b6bead`
+- feat: run a stopped call again from a short marker call `ef4be171`
+- feat: move the version lines a readme names with the release bump `b670c77f`
+- feat: move the lines naming the version in the release bump `da5a7b70`
+- feat: read a capture transcript through its own copy `3b68a0de`
+- feat: read a capture's transcript through its own copy `f95a4539`
+- feat: let a nudge row hold the end of a turn `028c5e67`
+- feat: keep a turn's end free of a call and of a held reminder `6dd981a2`
+- feat: reach a member index a question names without --members `ea99f46b`
+- feat: let a nudge hold the turn with the host's block on `Stop` `7e90325f`
+- feat: ask a member `in` names without `members` on `d7d1cb25`
+- feat: compose `homma search` of presets and the index filters `7da4253f`
+- feat: compose `homma search` of presets and the index filters `c9e373bd`
+- feat: read a virtual workspace primary off its dependency edges `1699bf4a`
+- feat: read a virtual workspace's primary off its dependency edges `dc4a91ae`
+- feat: release one member of a workspace on its own version line `9f5c1121`
+- feat: release one member of a workspace on its own version line `6ce92912`
+- feat: let a named release run with no level for own lines `84f239de`
+- feat: release a member on a version line of its own `2a2962f6`
+- feat: a manifest entry an engine does not know is named `e7ec6401`
+- feat: a manifest entry an engine does not know is named `97fd3b89`
+- feat: the engine takes the launcher's renki `f8bc30ae`
+- feat: the engine takes the launcher's renki `a526c549`
+- feat: take a manifest entry an engine does not know out of the parse `a47e1557`
+- feat: brief an agent once on what bears on its work `d6054658`
+- feat: brief an agent once on what bears on its work `b85caa6f`
+- feat: brief a unit of work on what bears on it `e7ff6851`
+- feat: declare a nudge as a row of the agent table `43de91cf`
+- feat: declare a nudge as a row of the agent table `9221faae`
+- feat: run declared nudges through `homma agent nudge` `964827e9`
+- feat: join a workspace's own synonym groups to the what table `efd3e5e1`
+- feat: join a workspace's own synonym groups to the what table `ba98e53a`
+- feat: say what moves an index cut by another chunker `ae540ff0`
+- feat: join a workspace's own synonym groups to the what table `ecf43535`
+- feat: name the paths keys the engine does not read in status `b654f4e9`
+- feat: name the paths keys the engine does not read in status `233e26ea`
+- feat: name the paths keys an engine does not read in status `a0cf5965`
+- feat: derive the keys status says the engine reads from the config `378bad25`
+- feat: derive the keys status says the engine reads from the config `7deee187`
+- feat: derive the status key list from the configuration types `8418043e`
+- feat: list every key a type reads with no manifest `b5c4fc5a`
+- feat: read the role file, speaker, cloud mark and prefix from config `6ed4d6f0`
+- feat: read the role file, speaker, cloud mark and prefix from config `fab155d0`
+- feat: read the live defaults from the manifest without moving them `66ad2c27`
+- feat: expire a cached answer by age and cap the ask cache `4ba21836`
+- feat: expire a cached answer by age and cap the ask cache `413de63d`
+- feat: render the modes and principles kinds and pass effort through `96680aa2`
+- feat: render the modes and principles kinds and pass effort through `8a316de5`
+- feat: expire the ask cache by last read and cap it by size `35cab1b4`
+- feat: expire the ask cache by last read and cap it by size `e9c504d1`
+- feat: render effort, modes and principles through one path `444956bc`
+- feat: list what changed in the last days across the indexes `95afd37e`
+- feat: list what changed in the last days across the indexes `20ce30ac`
+- feat: list what changed in the last days with search --fresh `cad9be58`
+- feat: say how far a member index is behind and bring it current `0afca6cb`
+- feat: say how far a member index is behind and bring it current `dc6407c2`
+- feat: note what a search's refresh skipped, test its other cases `c5bd6f79`
+- feat: bring each index current before search asks it `10583db2`
+- feat: summarise long output and answer questions about piped text `bfef9a8f`
+- feat: summarise long output and answer questions about piped text `3b126ba5`
+- feat: answer a question over a command's output through the pass `8af148a1`
+- feat: summarise a large output through one isolated model call `26fa480f`
+- feat: search the indexes of a repository and its members as one `8df82c0d`
+- feat: search the indexes of a repository and its members as one `f93fdcbe`
+- feat: ask one question across every index of the workspace `8e9af31e`
+- feat: take search from the lint pack in place of muisti's ask `2a4f6bb8`
+- feat: take search from the lint pack in place of muisti's ask `0ea1aabc`
+- feat: take `search` from the lint pack in place of muisti's `ask` `981a4202`
+- feat: release a nutshell package off its nut.toml version `e6e022f8`
+- feat: read one identity catalogue and hold one session per identity `fdff79bb`
+- feat: read one identity catalogue and hold one session per identity `f7ad9ad2`
+- feat: refuse a release whose history the byline scanner flags `8ea70b73`
+- feat: refuse a release whose history the byline scanner flags `3ed485d8`
+- feat: the identity catalogue, offices, the matcher and the lease `547cdcf5`
+- feat: release run refuses a history the workspace scan flags `fac1191d`
+- feat: release carries auth, versions, estate and hygiene checks `3cea5bd8`
+- feat: release carries auth, versions, estate and hygiene checks `205d3588`
+- feat: port the release auth, versions, estate and checks into homma `874a9d3c`
+- feat: land the release bump by pull request where dev is protected `830ef405`
+- feat: land the release bump on dev by a push, never a squash `c7ead96c`
+- feat: land the release bump on dev by a push, never a squash `0a289713`
+- feat: land the release bump on dev by a push, never a squash `0d31df96`
+- feat: run the workspace surfaces renderer from homma agent regen `a3caf61e`
+- feat: land a refused release push through a pull request `468a7863`
+- feat: release a virtual workspace of independently versioned crates `0c3b53b8`
+- feat: route a release's tag and forge release through forge-route `4ce0eac3`
+- feat: list the workspace tools in help and suggest the nearest name `3f029dca`
+- feat: run every generated hook wrapper through hookdedup `7255ab39`
+- feat: milestone rows carry base, freeze, head and tip `673b4cc1`
+- feat: let a clone inherit its project config `1058fe85`
+- feat: keep every command to the repos the instance names `63d40448`
+- feat: give each agent a character file as its identity `8588cdf5`
+- feat: render only the rule cards that bind the session role and place `408bd44e`
+- feat: a console answer lands in one call `e7333d99`
+- feat: homma what answers tool questions from their readmes `3cd9cffd`
+- feat: no dashboard where a console is named `6693f2c5`
+- feat: chain homma's hooks through git-shook and its layers `75e1eb92`
+- feat: add `homma what` to find the tool for a task `1aa8c830`
+- feat: report agent surfaces by adoption and ask homma in the gate `b8d373a6`
+- feat: add homma milestone base, mark, partition and stand-ins `b09d0c95`
+- feat: dispatch the content repository's tools as homma subcommands (#74) `7e4139f4` #74
+- feat: install a stored local config by name (#73) `a5dc5d9f` #73
+- feat: list build directories other than the workspace one in status `98a9e10c`
+- feat: write generated hooks per clone and render the personas `70933718`
+- feat: add `homma capture` to copy what the person said verbatim `7a13711b`
+- feat: add `homma local` for a clone's own `homma.local.toml` `f8215624`
+- feat: carry every agent hook at its event and drop none `20384f2c`
+- feat: declare homma's hooks in a shook.toml `de5f6a1b`
+- feat: homma owns the rule and skill corpora and generates their cards `eef56431`
+- feat: the person's settings, and `homma workspace` on the launcher `39011783`
+- feat: the pre-push gate leaves a poster and gates a tag's commit once `30302a7d`
+- feat: the release gate holds the description to the readme tagline `5055158d`
+- feat: one entrypoint per git event, read off a hooks table `eb26e808`
+- feat: read a repo's kind off root markers declared in homma.toml `c853079b`
+- feat: build a crate on its declared feature sets alone `3390cf06`
+- feat: gate commits on the shared tool configs and widen homma status `a6c16b59`
+- feat: `homma release`, the gate, merge, tag and publish off one command `6b05830d`
+- feat: carry the workspace's own tools' output in homma status `47978c03`
+
+### fix
+
+- fix: make the finishing body before the tag is held `d530b09e`
+- fix: box the plan of a dry run in what a finishing run came to `17b9cb99`
+- fix: name what a finishing run came to and pin its order `4bc5c63f`
+- fix: state the floor of the crates that reach renki as 1.89 `a22d84f1`
+- fix: word a refused layer above the base by the untracked words `111b67f4`
+- fix: refuse a target that comes back with no url once given one `90d05b89`
+- fix: walk and word built rows once, naming the file of the layer `9f851e56`
+- fix: read a signed tag's message without its signature `50847727`
+- fix: keep the pin keys plain strings and list the built table `f2d8dd2d`
+- fix: read a file's device on apple targets as the library does `3300ac62`
+- fix: read the apple device sign-extended as std does `9f4a5d96`
+- fix: read the device of a file as unsigned on apple targets `a949a743`
+- fix: ask a removal root and those above it of the guarded files `7b3f36bb`
+- fix: hold the children to their run count and leave an ended listing `fd17610a`
+- fix: refuse every removal under a root that is or lies in a git tree `7bd0307b`
+- fix: ask the protection of the directory handle the walk opened `3f734377`
+- fix: refuse an unset of the guarded keys of start in an untracked layer `10b70ae7`
+- fix: read a session id that is no handle as no id `2a9c7ab4`
+- fix: pass no agent file kind where the agents area is not checked `7a36257e`
+- fix: write the hook commands with the key's project variable `0fa62262`
+- fix: plant a drift only over rows the check names at a place `fa26a4d8`
+- fix: leave the check of a step not run alone in a rehearsal `0eb0b47f`
+- fix: empty the record's list of part 3 at a refused start `1bdb8a71`
+- fix: permit the home record under the host config directory `7000601c`
+- fix: permit the home record's root by the config directory `d86cec73`
+- fix: keep the waiting starts' entries through a prompt's bind `754b2df9`
+- fix: begin the record afresh at a prompt's bind as a start does `2edd1657`
+- fix: read the prompt's input before taking the start lock `ef48cfb9`
+- fix: read a configured hooks directory as the directory it names `5f5b9627`
+- fix: say what holds the calls where the host named no directory `ae2ccfce`
+- fix: let a git directory of the clone answer as no work tree `ceef65d2`
+- fix: judge a manifest in a subdirectory as its repository's `257deedc`
+- fix: let git's answer of no repository stand above a ceiling `6bdd857a`
+- fix: say a generation record that cannot be read as what it is `7c5fbeaf`
+- fix: refuse a tree that is no work tree any more inside a start `e393d108`
+- fix: let a prompt through where the host named no directory `7b51e1af`
+- fix: hold a tree of the clone that git can no longer read `cf6fccd0`
+- fix: begin a generation record that does not read afresh `7d066606`
+- fix: tell git failing apart from no work tree in one place `2ce41cfb`
+- fix: refuse a record digest that is no digest on read `8a545d85`
+- fix: ask git of every agent file before the corpus is loaded `a3e5522f`
+- fix: judge a directory in no work tree as another repository's `68d10ecd`
+- fix: ask git of every wrapper before the regen writes one `4138d8c3`
+- fix: ask git of every agent file path before rendering any `34a5e751`
+- fix: hold the calls on an unreadable binding record and say why `2f540cc1`
+- fix: go on over a platform that gives no lock on a directory `ca81b2f2`
+- fix: take the binding digest from the bytes the bind wrote `501d5ea8`
+- fix: record a prompt accepted at a refusal so later prompts exit 0 `23b90545`
+- fix: write nothing in a tree that is not the clone's `ce4f018c`
+- fix: refuse a start that keeps the binding only over an unread record `4464287d`
+- fix: read a denial's text only from the binding record's file `4e6a4eb6`
+- fix: read the code spans of a rule through a markdown reader `af124a17`
+- fix: record only the denials of the seat's classes at a bind `b1cb053e`
+- fix: bring the refusal text to the file as the formatter wrote it `ba7d1821`
+- fix: give a denial's text only through the rows a record holds `f0fa9a86`
+- fix: compare a bound seat by the kinds its own record holds `96372ea1`
+- fix: count the items a seat gives by the side they were on `323d894c`
+- fix: refuse a revision_var of the wrong type as what it is `1593f89f`
+- fix: give a tool row the one line the design names `280e5c17`
+- fix: take a built file's kept copy away once it is attached `cec0ade1`
+- fix: read the declared built files before the own lines plan returns `1e0a6062`
+- fix: take the hand-written pin rows out of the release `f07cceb6`
+- fix: refuse a binding record that lacks a field of the start `8117c13f`
+- fix: let a start go on where a surface verb exits one `14b5aee7`
+- fix: settle a step the binding record does not plan as not run `2be0c341`
+- fix: stop a start that keeps the binding over an unreadable record `9425514f`
+- fix: check the catalogue after the start's first write `89ce43ab`
+- fix: read the gate's hooks path as the directory it names `0398b555`
+- fix: read a hooks path as the directory it names `76d17d2f`
+- fix: read every spelling of a test's process write, one witness `10062a92`
+- fix: give a renamed write's name the hint a bare call has `b72f5a57`
+- fix: close only the groups around a name before a bare call's arguments `ba72fbce`
+- fix: read an import inside a macro body in every spelling `4d99b0f0`
+- fix: read a shared name, no cast as an import, and nested parentheses `db592eba`
+- fix: say the witness is made once and drop a line that cannot fail `d3d18788`
+- fix: read every spelling of a path and the error regions it reads `31b942b2`
+- fix: refuse a read of git whose list of local variables fails `f4dce041`
+- fix: say a stub's connection ends with each answer it gives `4342cdb3`
+- fix: refuse a read of git when its list of local variables fails `76a415a0`
+- fix: read aliases, macros, use groups and gates, and fail on no read `d5913bee`
+- fix: give one witness to a test process and refuse a second `df3e5a81`
+- fix: read a marker comment on its own line and name a worktree index `0e16d2c5`
+- fix: name the main checkout's index in a linked worktree's search `24fb2ead`
+- fix: read a marker comment alone on the last line as the answer `61839a48`
+- fix: read a host version part as a number only where it is digits `4caa671c`
+- fix: record a kept produced key only where the record held it `21301830`
+- fix: compare the host's version number by number and refuse no version `2a5971a3`
+- fix: hold each key in a write record by its levels and its form `82a972a9`
+- fix: refuse a lock off unix before a place's directory is made `21a68a21`
+- fix: keep a produced key a write was handed no value for `5233b005`
+- fix: build every writable key of every route through the guard `915c3350`
+- fix: send the last text lines of homma seat through the printer `fc9ec04b`
+- fix: read the binding record's key rows only from its file in homma-org `03c78771`
+- fix: refuse a binding record that holds no field of rows `8ae8ca54`
+- fix: name the home's last write in the run that writes the user settings `f3560dcc`
+- fix: read every file and form of a write the test code reaches `80d32585`
+- fix: compare a first commit with no rows and name the registry once `35b5c093`
+- fix: check a list key against the setting entries of the guard only `433f5417`
+- fix: read the rows of `put` as a start checked them and say the digest `628bb439`
+- fix: serialise only the printer's lines under `--format json` `2ba125bc`
+- fix: read the role before the rows and the head in a bind `9f25dec6`
+- fix: name a formed seat by its role and say the home's line in any verb `51c17c0d`
+- fix: print the digest's line in every verb that answers from the record `e058b65c`
+- fix: start every git homma names by its directory through its reader `bec09ada`
+- fix: refuse a binding record that does not read by line and column `73caa32e`
+- fix: record what a write sets before the file and narrow it after `d89e8e8f`
+- fix: write the hook rows the bind recorded and the rows at the head `22ef5c07`
+- fix: keep the registrations of a repository a regen did not rewrite `6c39fcfb`
+- fix: take a printed sentence and mark only from a closed set `fb157161`
+- fix: make a guard entry only from homma's list and `[surface]` `48875dc9`
+- fix: refuse a key row with no level or a variable of several `ba096626`
+- fix: read a guarded list under the guard and refuse an unguarded key `9164dda9`
+- fix: refuse a setting under `env`, where every variable is written `c6d095f3`
+- fix: drop an object a key's removal left empty `2895016d`
+- fix: report every generated persona that no class names `c447cb5d`
+- fix: refuse a bind while a layer of the config does not read `2ae9f6fe`
+- fix: list each file of an ignored registry directory in the head check `6ee7f5ed`
+- fix: read the kinds of a registry file as the registry folds them `03759ef6`
+- fix: refuse a bad variable, say the option, keep fold refusals `ba7aefaf`
+- fix: drop the tests that called the taken down render verbs `c4bbfa1e`
+- fix: read and run the swap's guards as the host does `1630c322`
+- fix: name an unread `release.toml` in a blocking check finding `0c9dc696`
+- fix: commit every version line file the bump wrote, odd names too `d6687655`
+- fix: read a `shared-version` group name as shared `1395c41e`
+- fix: move only the lines of versions the release bump writes `1bb48259`
+- fix: raise the engine's floor to 1.89 for its file locks `d97c34f3`
+- fix: hold the shared lock as the system's, freed when its holder dies `96729bcb`
+- fix: lock the capture's copy and say each warning once `a9956646`
+- fix: say a listing's cut beside the summary note and only for a listing `6dbbb7c2`
+- fix: drop `--fresh` and say search filters and cuts as given `2540aa4f`
+- fix: clear every clippy finding the release gate refuses `3756cbf0`
+- fix: read every registry row only at the tags that hold the crate `adc16561`
+- fix: read every registry row only at the tags that hold the crate `d8b109da`
+- fix: read a package at the tags that hold it in every registry row `e23507d0`
+- fix: keep nudges cheap and working outside a repository `bb90ec96`
+- fix: keep nudges cheap and working outside a repository `0d557cfd`
+- fix: pipe the nudge payload on and print the built revision `6daaa68d`
+- fix: read every shipped package in the release check `00d4292b`
+- fix: read every shipped package in the release check `17b398cc`
+- fix: keep the nudge record as state and screen escaped payloads `642e8b58`
+- fix: read every shipped package in the registry rows `c087369b`
+- fix: read a member only at the release tags whose tree holds it `9f339640`
+- fix: read a member only at the release tags whose tree holds it `95292244`
+- fix: hold a package at a tag by its name, read from the tag's tree `bcfcd36b`
+- fix: read a member only at the tags whose tree holds it `c8da9d35`
+- fix: run the nudges outside git and screen the wrapper's calls `ca4c01d4`
+- fix: read each line's commits and paths in one walk of the log `9ead885a`
+- fix: check own-line tags, read commits by their first parent `0e7d5aa0`
+- fix: say what a nudge row's programs print `4cecc46e`
+- fix: say what a nudge row's programs print `40b0ec0a`
+- fix: read the index format the indexes are written in `b87a6a8c`
+- fix: read the index format the indexes are written in `b7da0b32`
+- fix: say and keep what a nudge's programs print `73fafcc4`
+- fix: say no index could be asked of a listing too `49076e79`
+- fix: say no index could be asked where none was `61228b97`
+- fix: pin the index crate to the trunk its indexes are written by `519ae6da`
+- fix: require the renki crates exactly and test it `feb51460`
+- fix: refuse retired and misspelt manifest entries and say unread ones `8e8dd764`
+- fix: take the launcher's renki in the engine as well `551a171d`
+- fix: say a brief once a ttl, keep whole lines and bound its size `b0db6d94`
+- fix: let a marker answer only in its two exact shapes `c76f9d36`
+- fix: name the command that rebuilds a member index of another format `54d20124`
+- fix: name the command that rebuilds a member index of another format `b5d98a61`
+- fix: say what moves an index of another extraction too `9bae0860`
+- fix: read the unread paths keys in status alone `404eb921`
+- fix: read the unread paths keys in status alone `06486e67`
+- fix: refuse a `[what]` table that does not read in `homma what` `337b597e`
+- fix: graft the what table into the key list again `8b24da83`
+- fix: pin the index crate to a trunk whose indexes search reads `b8447302`
+- fix: pin the index crate to a trunk whose indexes search reads `86d6ea14`
+- fix: pin the index crate to its trunk so search reads today's indexes `1bf6d36d`
+- fix: point the git-shook install message at the tool again `9a48728e`
+- fix: plant every run script one way and pin the cache tests `0ab973e8`
+- fix: plant invented names in tests and close five small gaps `d9679e91`
+- fix: let the caller name the kinds and the effort verdict `b5f4fe80`
+- fix: refuse a principle's clash and plant invented names `3935e3d8`
+- fix: take a listing's days as non-zero and mark what waits on the layer `da7d1701`
+- fix: choose a listing's pass in one tested place and say its line `805ebfd2`
+- fix: name the build command for every index with no definition `c44b95b0`
+- fix: move only muisti in the lock, as the changelist says `23e24c00`
+- fix: refuse a terminal on the ask's stdin and ignore a slow test `94ae8135`
+- fix: take the command out of `homma ask` and cap every chunk `809a0a99`
+- fix: give the bounded run its whole grace and reap after the group `2efe85f7`
+- fix: take `rustix` past its xattr advisory `6a554750`
+- fix: fail an empty summary and run every bounded child one way `c2812b76`
+- fix: close the ask's guard holes and keep its places true `450192a2`
+- fix: end a summary call's whole group and test the verb end to end `4c008c6e`
+- fix: say a member with no clone in the place's own words `2b20c527`
+- fix: say every member asked for and refuse an index outside `787b8a0f`
+- fix: count git-shook's dispatcher as a set hooks key `1d6c84e8`
+- fix: count git-shook's dispatcher as a set hooks key `bbcd9c1c`
+- fix: count git-shook's hooks path in a repo that adopted mockspace `12a43ace`
+- fix: release reads nut.toml and refuses a flagged history `aeb3744e`
+- fix: release reads nut.toml and refuses a flagged history `bcb21355`
+- fix: aliases resolve, lease lengths bounded, bad lease records refused `247265b6`
+- fix: hand the history scan an absolute root, and test the order `7eeecda8`
+- fix: group the auth flow capabilities in one ports struct `beb728e3`
+- fix: stop a walk the store refuses and test every warn row `065fc5e2`
+- fix: land a release bump through the forge when dev is protected `586670a9`
+- fix: land a release bump through the forge when dev is protected `db815d79`
+- fix: take a landed bump only where it was made on the merge's parent `b5eb626a`
+- fix: release with the changelog block dev already holds `35ee7f62`
+- fix: lease the drop of a landed bump's branch on the bump it landed `b939511a`
+- fix: give the test's squash a body so it is never the bump itself `e4757079`
+- fix: take `url` 2.5.9 so the advisory check passes `6bb9e885`
+- fix: take renki at 15b1dd2 so a moved pin builds its own engine `0b10cf6b`
+- fix: look up the gate run after a leftover release bump is set aside `4c13eccc`
+- fix: regenerate agent files without building the member `0f6831dd`
+- fix: let homma release reach the forge from a cloud container `cf2c3e57`
+- fix: take a capture from a transcript that a compaction has cut `f405aa0d`
+- fix: neutralise the git template dir for every test repository `a3e732a2`
+- fix: pin git's identity and default branch in the tests that run it (#76) `84f79c38` #76
+- fix: name the org registry, remote and finding apart from the core (#75) `41f7d2a4` #75
+- fix: read the object that ends a cut transcript line `61f07b18`
+- fix: take a tool's paste with line breaks round it as the tool's `ca3c9eab`
+- fix: read the request body in the stub forges before answering `b4e95488`
+- fix: check the readme's launcher commands against the launcher `6dd0a1c1`
+- fix: clear the thirteen clippy findings the engine workspace carried `bfb2260c`
+- fix: the hook takes git's two arguments, and a worktree finds its clone `da848334`
+- fix: hook install refuses a tracked hooks dir and a hook not its own `c6ab6122`
+- fix: the release's gate, plan, sweep and hook after the first merge `d9615abb`
+
+### docs
+
+- docs: bring the source plan to the tree after the checks `6f49ed2d`
+- docs: bring the source plan to the source built `ca3dd81e`
+- docs: write the source plan of the first candidate round `ec1c211b`
+- docs: warn on a newest tag no run began and cut a long release body `e5cf0233`
+- docs: write the doc changelist of the first candidate round `efec00be`
+- docs: open a round on what a first release candidate needs `9ab03b45`
+- docs: bring source changelist counts and table line to the tree `81d61738`
+- docs: bring the source changelist to the changed source `29ea65f0`
+- docs: say the pin verb writes rows, not built files `159cc33b`
+- docs: bring the source changelist to the tree after the reading `ffd24efb`
+- docs: bring the engine at a pin and the groups to the built source `db2355a5`
+- docs: write the doc changelist of the fourth reopening `336e200f`
+- docs: file what the built source makes untrue of the engine at a pin `3454dfca`
+- docs: record part five of the source in the open changelist `16dea19e`
+- docs: name the engine group in the readme's command table `11786fd5`
+- docs: record part four of the source in the open changelist `e9292ed8`
+- docs: record part three of the source in the open changelist `6f6e6437`
+- docs: say part 2 waits on the mockspace trunk's renki pin `fe57de3b`
+- docs: bring the source changelist to the locked design `20bb223a`
+- docs: bring the published prose to what the trunk does `c7d44135`
+- docs: refuse a tracked overlay and rewrite a tag pin before the lock `6a1d47ae`
+- docs: bring the doc changelist to the last reading before the lock `379f0cfa`
+- docs: file the tracked overlay, the tag pin and the core crate edge `5ce8cd05`
+- docs: read the pin through renki and write it through its store `9e17bc45`
+- docs: write the doc changelist on renki's readers and the store `671d001d`
+- docs: file the given reader, the store's writer and the next release `4ceb85bf`
+- docs: write the source changelist of the lint step round `e3902d5f`
+- docs: open the round on the engine under the lint step `82a5d5c7`
+- docs: read rows through renki and move the pin with its rows `c5e792d4`
+- docs: write the doc changelist on one reader and the pin's verb `1bbb88d2`
+- docs: file the one reader and the pin moved with its rows `7c302543`
+- docs: design the verb that takes a release's rows into a manifest `7f47fb33`
+- docs: write the doc changelist again with the verb that takes rows `9911d586`
+- docs: file how a consumer takes a release's rows by an engine verb `2cf32971`
+- docs: bring the pinned engine's design to renki and the release order `c8a975bf`
+- docs: write the doc changelist of the pinned engine against renki `88037381`
+- docs: bring the topics of the pinned engine to the head `55980026`
+- docs: list what was built after part 10 in the source changelist `bd3fea69`
+- docs: put the counts of the mount sketch's run back in its findings `14f3d99f`
+- docs: bring the texts of part 10 to what the source and its tests do `01ba474f`
+- docs: list the second half of part 10 in the source changelist `5b143568`
+- docs: bring the source changelist to the tree and list part 10 `d062ae3f`
+- docs: state the mount sketch's observation in general terms `1cbfdbae`
+- docs: carry the verb options and the scoped principle row in the design `d1556142`
+- docs: write the doc changelist with the verb options and part 10 `ed4c92d3`
+- docs: name the options of three verbs and the scoped principle row `cceabe17`
+- docs: write out part 8 of the source changelist as built `7cfb89cd`
+- docs: write out the built steps of part 8 and what is left `c499fed1`
+- docs: sketch what the mount table names to a process with no privilege `8d50c078`
+- docs: name the trunk tests part 5 changes `a6341d16`
+- docs: write out part 5 and the tests owed to parts 2 and 3 `b6e80e20`
+- docs: add the source changelist of the seat's classes `188cfbb0`
+- docs: expect the bound seat's agent files in the start's tests `d92e590f`
+- docs: add the doc changelist bringing the start's tests to the bound seat `742baf88`
+- docs: record the start's agent-file tests brought to the bound seat `7753c4ce`
+- docs: say the start's design once with the landed check of a seat `b627c91d`
+- docs: add the doc changelist of the design consolidated with the trunk `2744d93b`
+- docs: record the design consolidated with the landed check of a seat `cc0126b4`
+- docs: name the two added tests in the part 14 section `d16994d5`
+- docs: write part 14 into the source changelist whole `ebc0c275`
+- docs: write part 14 into the source changelist as built so far `3d92996e`
+- docs: say a cached step, the agents kinds and the hand-on lock file `e97668bd`
+- docs: open the doc changelist that answers the third lock `a8fe812a`
+- docs: record a cached step, the agents kinds and the hand-on lock file `14c8ca9a`
+- docs: write out parts twelve and thirteen of the source changelist `331e39c6`
+- docs: write out part eleven of the source changelist `c5950682`
+- docs: open a round for the home record under the config dir `9ed7980f`
+- docs: regenerate the documents for the corrected seat readers design `5cc648b0`
+- docs: correct the seat readers design a second time `cc220396`
+- docs: restate the seat readers changelist whole against the trunk `bc6984c4`
+- docs: append the second corrections of the seat readers round `8e60e5fc`
+- docs: regenerate the documents for the seat readers design `dc980bf8`
+- docs: correct the design of what a seat reads of its classes `72072388`
+- docs: write the corrected doc changelist of the seat readers round `a11c7454`
+- docs: append the corrections of the seat readers round to its topics `ef8a8d0b`
+- docs: name the removal refusals the seat check makes `f387a50d`
+- docs: design what a seat reads of its classes `fa787993`
+- docs: write the doc changelist of the seat readers round `4c6c2ae0`
+- docs: file the topic on where the round on seat readers stops `056848ea`
+- docs: file the topic on what a start removes `beae0ba3`
+- docs: file the topic on one read of the bound seat `c6f914c3`
+- docs: open the round on what a seat reads of its classes `4af5d958`
+- docs: write the source changelist of the stood-up check `1b283b25`
+- docs: correct the stood-up check's design again and regenerate it `02391cf2`
+- docs: write the twice corrected doc changelist of the stood-up check `239ebad7`
+- docs: append the second corrections of the stood-up check to its topics `8b0d4045`
+- docs: correct the stood-up check's design and regenerate its documents `550956af`
+- docs: write the corrected doc changelist of the stood-up check `76d67853`
+- docs: append the corrections of the stood-up check to its topics `738ab6c1`
+- docs: write the findings of the probe of a session's call `f88a96fb`
+- docs: design one stood-up seat, its repair, its checks and a rehearsal `c7ffdb7d`
+- docs: write the doc changelist of the stood-up check `e1207d4d`
+- docs: open the round on the check of a stood-up seat `5f94c96e`
+- docs: probe what a program a session's call runs is given `c0f0b901`
+- docs: wrap part 3 and say the two tests as they now are `7c0fe910`
+- docs: bring parts 3 and 8 of the changelist to the source `de5819f6`
+- docs: list what the source leaves to a later round `cde66243`
+- docs: say what the hand-over and the probe loop hold `29fb4bad`
+- docs: say what held and wait read after the last step `190bb014`
+- docs: write the source changelist of the install round `9c548ee6`
+- docs: say the record afresh, the clone lock file and the start lock `33fb1171`
+- docs: write the fourth doc changelist of the install round `186056a2`
+- docs: record what the lock sketch found of a hand-over `609d8e25`
+- docs: carry an ended group in the clone lock and write the record first `b1203369`
+- docs: write the third doc changelist of the install round `8d15014b`
+- docs: append what the third reading of the install round changes `5804070c`
+- docs: widen the lock sketch to the hand-over and a leaderless group `cd26264e`
+- docs: record what the widened lock sketch found `356ccdbe`
+- docs: correct the install design after its second reading `8a7c1b0d`
+- docs: write the corrected doc changelist of the install round `9e654d2f`
+- docs: widen the lock sketch to a step's own group and its leader `281fb5bc`
+- docs: file what the second reading of the install round changes `71851625`
+- docs: record what the two sketches of the install round found `ee9f4798`
+- docs: say a checked step passes on its check in the running section `b27a925a`
+- docs: give each step a process group of its own in the design `a0cea420`
+- docs: design the checked install and one run of a clone's steps `b61bbb24`
+- docs: write the doc changelist of the install round `840e8f2b`
+- docs: append what the two sketches settled to their topics `9c408ba4`
+- docs: add the sketches of a run asked nothing and a lock of a run `325f0134`
+- docs: open the round on what a seat declares installed `83ab37d1`
+- docs: list the appended section of the topic in the changelist `e8ba2f69`
+- docs: put the topic back and append what it withdraws `a8032e78`
+- docs: file what the pinned engine round leaves as topics `5c6e952e`
+- docs: put section 2 back and append what it was settled to `cb8e2d56`
+- docs: bring the source changelist to the tree of the second fix `3996d3c0`
+- docs: bring the source changelist to the fixed tree `08623cf9`
+- docs: bring the source changelist to the mended tree `908c2912`
+- docs: bring the source changelist to the tree as built `852c4eb1`
+- docs: make the source changelist true of the tree as built `35203691`
+- docs: record what the widened sketch of a tree's git directory found `399f7eaa`
+- docs: widen the sketch of a tree's git directory to other cuts `bae4ab85`
+- docs: record what the sketch of a tree's git directory found `36e8d000`
+- docs: sketch what git says of the files a start writes in a tree `8962b98e`
+- docs: bring the source changelist to the tree as it stands `5d8a410f`
+- docs: write the findings of the two shell parser sketches `4959296f`
+- docs: split the shell backlog by crate and settle two matching cases `21ece753`
+- docs: move the held shell sketch to a directory of its own `98c3df77`
+- docs: write the findings of the widened shell sketch `fe552383`
+- docs: record what ships and what waits for a reader of shell text `297cdcbd`
+- docs: hold the shell sketch to the host's page and keep its output `ea67ef64`
+- docs: ship the verb by the lines it reads and backlog the shell half `33503716`
+- docs: write the findings of the shell parser sketch `080aecff`
+- docs: list what the amendment changes in the built source `56d21490`
+- docs: read shell text through a reader made for it and amend the design `baf94d82`
+- docs: settle where a shell command is read and amend the doc changelist `1fa35c5e`
+- docs: sketch what two shell parsers read of the cases a deny line meets `9b8fff5b`
+- docs: say a file attached is no longer kept `932e3a3f`
+- docs: make the source changelist true of the tree `093f70ef`
+- docs: record the built seat given in the changelist and the runs `a8a9e81b`
+- docs: write the entries of part 7 of the source changelist `7345eaf8`
+- docs: write parts 5 to 7 of the source changelist `0a56373f`
+- docs: bring part 4 of the source changelist in line with the tree `135cd5e1`
+- docs: list the steps of part 4 in the source changelist `56afa842`
+- docs: say how the check of tool and denial rows is tested `7401bbbf`
+- docs: say what the probes of the writer's types found `e664a0de`
+- docs: keep the probes of the writer's types as a sketch `3c370ffb`
+- docs: say what the rows and the attach step are built from `db01952a`
+- docs: say the writer's place types cannot be hidden from homma-api `39122e7b`
+- docs: say where the release table is read and probed `a3c031bd`
+- docs: write the source changelist of the class and denial round `8f8b106b`
+- docs: say how the build takes its digest and its environment `6ade3031`
+- docs: say the second reading's changes in the source changelist `b8a14b00`
+- docs: add the source changelist of the pinned engine round `ea2710b1`
+- docs: say which gate tests were seen failing `9377b8d8`
+- docs: take a built file by its release and finish a stopped release `2df8c5d1`
+- docs: settle which pin takes a built file and how a release ends `22a6ee6c`
+- docs: say both test records `b00e15ab`
+- docs: say the topic cut and the canonical comparison `31fa63ca`
+- docs: cut the process wording from the round's topic `0d36aafb`
+- docs: list the gate, the install route and the test record `62807888`
+- docs: list the move of the install tests `521bd3fe`
+- docs: list the source change for the hooks path `08c41b0b`
+- docs: lock how the hooks path is read `09a51f9e`
+- docs: open a round on how the hooks path is read `0ac6bb99`
+- docs: write the findings of the build path sketch `81fbc399`
+- docs: name homma start in the command table of the readme `5a727dc2`
+- docs: write the findings of the widened deny line sketch `fb86c259`
+- docs: widen the deny line sketch to wrappers and option lines `467211e4`
+- docs: reword one sentence of the deny line sketch's findings `fa11e4fa`
+- docs: keep the findings of the sketch of a deny line by leading words `f57da825`
+- docs: sketch a deny line made from a command's leading words `24fcde26`
+- docs: regenerate the documents after the third read `09b480ee`
+- docs: regenerate the documents after the second read of the round `1a6c4b91`
+- docs: regenerate the documents after the first read of the round `f55ebe70`
+- docs: regenerate the documents of the third seat round `387c2ad6`
+- docs: regenerate the design document of the seat `383340e7`
+- docs: regenerate the design documents of the seat `55c0a35a`
+- docs: design the binding writer, the guard as said, and records `b5c5bba3`
+- docs: extend the registry sketch to a retype and a subdirectory `fe1fef60`
+- docs: design the seat and its surface as one, against the registry `4a34dc7f`
+- docs: sketch a kind of homma loaded through the registry `6ead63fc`
+- docs: design the seat, its classes and how they are summed `fa65248d`
+- docs: say the two designs of the organisational roles disagree `7d5be7ea`
+- docs: note what stands for a seat and its classes today `4c6f0b7c`
+- docs: design the surface key row and its one generator `46ff5495`
+- docs: note what stands for a surface key today `35f8d803`
+- docs: file the guards topic `8933e170`
+- docs: file the short marker topic `1bc79a29`
+- docs: read member inheritance through `tomlfuse-parse` `2eaa6449`
+- docs: open topic for member inheritance through `tomlfuse-parse` `6cb5893b`
+- docs: name `tomlfuse-parse` as the reader of the release toml `d7693174`
+- docs: open topic for reading release toml through `tomlfuse-parse` `a2ccebca`
+- docs: regenerate the release docs and record the area green `0a542499`
+- docs: say what the release check and bump do with an odd `release.toml` `b3ed574f`
+- docs: read the moving packages off what the bump writes `879603b8`
+- docs: file the review of the release moving its version lines `82a71b72`
+- docs: design the release moving the lines that name its version `6e0808f2`
+- docs: open a round on a release moving the versions readmes name `735dfeb2`
+- docs: say why a killed run's making directory stays `92b52f74`
+- docs: hold the shared lock as one the holder's death releases `97e32cd3`
+- docs: file the copy's test helper round `3239541c`
+- docs: lock the capture's copy and say each warning once `40790a16`
+- docs: design a capture that keeps its own copy of the transcript `7c87cc6d`
+- docs: say the pin round changes no design text `3fdb6d52`
+- docs: file the topic on moving the renki pins to rc.6 `00cb3175`
+- docs: say a turn's end carries no call and informs the person `98dd7c81`
+- docs: file the topic on a turn's end carrying no call `686d4688`
+- docs: say a member named in `in` is asked without `members` `1c0adbc9`
+- docs: let a nudge stop on `Stop` and `SubagentStop` `58f49ce1`
+- docs: record the topic of naming a member in `in` `deb7a5de`
+- docs: file the topic on a nudge holding the turn `f7ddd525`
+- docs: regenerate the design and api for the listing's cut line `7afc05e1`
+- docs: design the cut line as a listing's beside the summary note `9dfa5c55`
+- docs: open the search presets second review round `ab2c1d54`
+- docs: design the search presets review fixes `f924fad9`
+- docs: open the search presets review round `772f1454`
+- docs: design search presets over the index crate's narrowing `e8cd15e6`
+- docs: open the search presets round `f638b47a`
+- docs: read a virtual workspace's primary off its dependency edges `04f4f778`
+- docs: file the topic of a workspace with no member named as the repo `c57eb967`
+- docs: open a round for a jsr or npm package beside a crate `46be340c`
+- docs: record the first review of the registry rows at held tags `6b6c928a`
+- docs: read a package at the tags that hold it in every registry row `f25f15c1`
+- docs: keep the third pass of the nudge upkeep review `08ae3055`
+- docs: pipe the nudge payload on and print the built revision `c57a7faa`
+- docs: name the dispatcher note after its subject `ac06f139`
+- docs: keep the second pass of the nudge upkeep review `7437e302`
+- docs: record the third review of the unseen package check `6e59953b`
+- docs: keep the nudges' record as state and screen escapes too `f0d22bbd`
+- docs: record the second review of the unseen package check `dcc14681`
+- docs: say a partial clone reads a tag as a full one `6f146fec`
+- docs: record the first review of the unseen package check `1e87d81e`
+- docs: read every shipped package in the registry rows `efb94d6b`
+- docs: keep the review's finding on outside names free of them `4f7e14d0`
+- docs: cite only what the repository holds and name no one `5f083728`
+- docs: record the second review of the member check `8902cc71`
+- docs: hold a package at a tag by its name, not its path `bbf6917a`
+- docs: record the first review of the member check `28f3665a`
+- docs: read a member only at the tags whose tree holds it `2c384b78`
+- docs: keep the nudges' record outside git and screen the wrapper `019f4c99`
+- docs: make five research notes stand alone in homma `83ac896a`
+- docs: report the second round on own lines `1dd2dee2`
+- docs: say each line is read in one walk of the log `3fcb9661`
+- docs: read the range once whatever the number of lines `6aa1b650`
+- docs: open a second round on own lines `c050415d`
+- docs: report the fixes to own lines in the check, lockfile and merges `5bbb1cdb`
+- docs: regenerate docs `5d762866`
+- docs: check every release tag, read a commit by its first parent `92f79a6e`
+- docs: open the topic of own lines in the check, the lockfile and merges `8cc63996`
+- docs: report a member on a version line of its own `7d945493`
+- docs: regenerate docs `2a7ddc11`
+- docs: design a member on a version line of its own `8d7e0091`
+- docs: open the topic of a member on a version line of its own `12d5e2b8`
+- docs: open the src changelist of 202611291325-t6fu `05992317`
+- docs: keep what a nudge's evidence found with the answer `5bce8e80`
+- docs: file the topic of what a nudge's programs print `46774eec`
+- docs: regenerate the design for the listing line `21b70564`
+- docs: say a listing no index could be asked for says so `afe93fc1`
+- docs: rewrite the index pin report to stand alone `c90939e1`
+- docs: report the index pin against the installed index format `12fc6fc2`
+- docs: say a search no index could answer says so `624b4082`
+- docs: land the records of the unlanded branches `6b70254c`
+- docs: land the records of the unlanded branches `ca3beed7`
+- docs: land the records of the unlanded branches `1c93bee4`
+- docs: say the renki crates are required exactly `b7a1d644`
+- docs: file the topic of the exact renki requirement `8841db51`
+- docs: refuse retired and misspelt entries and say the rest on stderr `2613181e`
+- docs: open the round fixing the unread entries a review found `f319d17f`
+- docs: give the engine and the launcher one renki `2e85e77e`
+- docs: open the round on one renki for the engine and the launcher `7b618b23`
+- docs: take a manifest entry an engine does not know out of the parse `7309408e`
+- docs: open the round on a manifest entry an engine does not know `c66411cb`
+- docs: say a brief once a ttl, keep whole lines and bound its size `5f85d32c`
+- docs: open a round on saying a brief once and bounding it `12697106`
+- docs: design a brief of what bears on a unit of work `a7464bca`
+- docs: open the round on a brief of what bears on the work `1ddc5d43`
+- docs: let a marker count only in its two exact shapes `fa01caad`
+- docs: open the round on what a marked call may carry `cdfa8365`
+- docs: say an index of another extraction as one of another chunker `6526f753`
+- docs: name what cuts again an index of another chunker `1b7ca72f`
+- docs: keep the unread path keys off the workspace `6a175ffa`
+- docs: refuse a `[what]` table that does not read `6de51bdf`
+- docs: open the round that grafts the what table into the key list `f8e2ae81`
+- docs: regenerate the rendered design with the workspace synonym groups `f48806d4`
+- docs: read a workspace's own synonym groups from its manifest `dd4cd47f`
+- docs: regenerate the rendered design with the unread paths keys `9274be09`
+- docs: report the paths keys an engine does not read before refusing `c0cbc69c`
+- docs: build search against the index crate trunk `80654704`
+- docs: derive the status key list from the configuration types `9fcc0ba0`
+- docs: regenerate the rendered design with the status key list `40c0674d`
+- docs: design the status list of keys an older engine refuses `d4ff188d`
+- docs: file the round for a hook the install writes `a910661a`
+- docs: regenerate the rendered design for the live defaults `2405aa9c`
+- docs: regenerate the rendered design with the fixture crate `abdb09ca`
+- docs: regenerate the rendered design `a02887dc`
+- docs: regenerate the rendered api design `a4c71803`
+- docs: name the planted handle in the address sample `99d2cdba`
+- docs: open the round that puts a live link back `80caccbf`
+- docs: name an invented repository in the readme examples `aad24cda`
+- docs: regenerate the rendered design `f1b2f4de`
+- docs: replace the real names in the design's samples `416f0747`
+- docs: open the round on planted scripts and invented names `50b1a8b9`
+- docs: open the round that cuts two test files under the limit `56d1ca62`
+- docs: open the round on the regen launcher's planted script `706583b4`
+- docs: open the round on what the review of the fixtures found `e91527f1`
+- docs: add the src changelist of 202611251422-cqgk `529eab89`
+- docs: open the round on test fixtures and four small fixes `df14bb32`
+- docs: render the design of the caller naming the kinds `4815311c`
+- docs: list the source changes of the caller round `68896b87`
+- docs: let the caller name the kinds and the effort verdict `ea46351f`
+- docs: open the round on the caller naming the kinds and the verdict `232f8c92`
+- docs: render the design of the planted what acceptance `e037f386`
+- docs: list the source changes of the what tests round `da6216b4`
+- docs: design the what acceptance over a planted workspace `5bf41eaa`
+- docs: open the round on the what tests planting what they read `462e48f7`
+- docs: render the design of the ask cache's expiry and cap `bd73e016`
+- docs: list the source changes of the ask cache round `d1f53bc3`
+- docs: design the ask cache's expiry by last read and its cap `4e8b077d`
+- docs: open the round on the ask cache's expiry and cap `7b3d426e`
+- docs: render the designs of the kinds, the ask cache and the tests `fdcca7df`
+- docs: list the source changes of the review round `e54307fe`
+- docs: refuse a principle's clash and name no workspace tool `55ac3a28`
+- docs: open the round on the review of the kinds `a7343602`
+- docs: list the source changes of the what tests round `144a543a`
+- docs: design the what acceptance over a planted workspace `0e056ebc`
+- docs: open the round on the what tests planting what they read `04319b5b`
+- docs: list the source changes of the ask cache round `5bc9c6da`
+- docs: design the ask cache's expiry by last read and its cap `a87ed16d`
+- docs: open the round on the ask cache's expiry and cap `b6adfddb`
+- docs: list the source changes of the kinds round `45c4b32e`
+- docs: design effort, the mode and principle kinds and one path `0f9ac36e`
+- docs: open the round on effort, modes and principles `6a945357`
+- docs: render the design of a listing's line, json and days `06c355cf`
+- docs: file the src changelist of 202611250846-mzpu `76e7d85a`
+- docs: say a listing's line, its json and its days `dcc3e943`
+- docs: file the topic of a listing's line and json as they are `4b5b4e77`
+- docs: render the design of search listing what changed lately `c94f3aa9`
+- docs: file the src changelist of 202611250648-ylo2 `aac663b8`
+- docs: say the search lists what changed in the last days `028efac9`
+- docs: file the topic of listing what changed in the last days `ee0e9d3e`
+- docs: file the src changelist of 202611250313-zuva `a054551f`
+- docs: file the doc changelist of 202611250313-zuva `94b01467`
+- docs: file the topic of pinning a refused refresh to its path `13143582`
+- docs: file the src changelist of 202611250221-elcd `79e73283`
+- docs: file the doc changelist of 202611250221-elcd `74d4e5c0`
+- docs: file the topic of the search currency tests the review asked for `d4241a9a`
+- docs: file the src changelist of 202611250003-qpms `bf0322fc`
+- docs: say the engine's search brings each index current `6a6c080f`
+- docs: file the doc changelist of 202611250003-qpms `f9884053`
+- docs: file the topic of an index of no definition naming its command `ed16fca0`
+- docs: render the design of what a search's refresh writes and skips `69b8a2be`
+- docs: file the src changelist of 202611242346-js3a `6c0270ca`
+- docs: say the search writes each index and notes what it skipped `b1a81cee`
+- docs: file the doc changelist of 202611242346-js3a `859cf072`
+- docs: file the topic of what a refresh writes and skips `73f6d8bd`
+- docs: render the design of search bringing each index current `073df5f9`
+- docs: file the src changelist of 202611242203-jxpf `40fb7e61`
+- docs: bring each index current before search asks it `cfa06557`
+- docs: file the topic of search bringing each index current `cc5049fd`
+- docs: write the src changelist of 202611241721-znwy `ec279ac4`
+- docs: say what the ask prints and refuse a terminal on stdin `3029c4f6`
+- docs: open the round on the ask's last line and a terminal `a3262c14`
+- docs: write the src changelist of 202611241631-bolh `e4852873`
+- docs: have `homma ask` read piped output and run no command `cc04f1cf`
+- docs: open the round taking the command out of `homma ask` `9c36b9c6`
+- docs: write the src changelist of 202611241611-nl0h `8f21a05d`
+- docs: give the bounded run its whole grace and its own group only `68b28139`
+- docs: open the bounded run's grace and group round `4892226d`
+- docs: write the src changelist of 202611241541-y562 `de290a92`
+- docs: design the summarising call failing loudly and running bounded `10b637c0`
+- docs: close the ask's guard holes and keep its places true `9316d2cc`
+- docs: cut the ask's output into chunks by content `4a48758e`
+- docs: design the ask verb over a command's output `a520ba90`
+- docs: topic for answering a question over a command's output `8b84d9f0`
+- docs: name homma summarise in the readme's command table `1d8ba55e`
+- docs: design the summarising pass and its opt-in table `31d59751`
+- docs: topic for summarising a large output through one isolated call `9146209f`
+- docs: name homma search in the readme's command table `df1dbc1d`
+- docs: say a member with no clone reads no clone `4f4c5cb5`
+- docs: say every member asked for and what the feature leaves out `b372d638`
+- docs: design one search across the workspace `d9c292cf`
+- docs: open the review round of the nut signal `6dbe2ed6`
+- docs: design the nut signal, a versioned nutshell package `f0d3c241`
+- docs: regenerate API and ORG after the round's second doc pass `5cacbba5`
+- docs: regenerate API and ORG from the identity round's design `a2ec3721`
+- docs: aliases resolve, lease lengths bounded, bad records refused `2e6fdc66`
+- docs: file the review fixes of the release history scan `a29a6c52`
+- docs: design release run refusing a history the scan flags `0470bd2e`
+- docs: design the identity catalogue, offices, the matcher and the lease `5644d08c`
+- docs: name the suppression in the auth flow round without its attribute `5950ab57`
+- docs: write the source changelist of the auth flow ports `0bdcc76a`
+- docs: write the doc changelist of the auth flow ports `045ce714`
+- docs: write the source changelist of the release review fixes `f59f5538`
+- docs: state the refusing store, bare first tag and estate json rule `78271111`
+- docs: write the doc changelist of the release review fixes `4849b32e`
+- docs: write the source changelist of the release port `c627647e`
+- docs: design the release auth, versions and estate verbs `1ca38b68`
+- docs: open the round porting the release python `b26f8880`
+- docs: a bump landed onto a dev that moved is not taken on a rerun `c88dfd3a`
+- docs: name the route's branch delete as it is called today `50f3aa11`
+- docs: a release lands dev through a pull request where dev is protected `942424d8`
+- docs: a landing into dev is a local push, never a squashed pull request `4683cb67`
+- docs: file the topic for dev taking local landings `1cbc8977`
+- docs: draft homma's include patterns for the data-ref migration `229feb17`
+- docs: plan one copy of every built byte `77b34d19`
+- docs: land the review of the two release forge-route branches `5feab37e`
+- docs: land the record from every unmerged branch `0967e74e`
+- docs: give the launcher its own `README.md` and cut the root one `aee843fd`
+- docs: take the second person out of the readme `c3a43fb2`
+- docs: bring the readme onto the shared shape `860773cf`
+- docs: file the repo scope every command keeps to as a topic `b66343ae`
+- docs: drop the coding-agents notice from the readme `69e87659`
+
+### refactor
+
+- refactor: move the newest tag tests under the check's tests `9c8980ec`
+- refactor: hold the plan's bodies and its refusal in the plan `eba14151`
+- refactor: read the release table in a module of its own `f6a51b5f`
+- refactor: move a plan's printing and finishing off the plan file `036aa22c`
+- refactor: spell a row's header and key check by the manifest store `4eea7df9`
+- refactor: read a tag's rows beside the writer of its message `71f65f9a`
+- refactor: move the bounded git asks of a remote into their own file `d3dc83a8`
+- refactor: pass the lint step over the engine with warnings denied `e2aedcaa`
+- refactor: make the engine pass the lint step unchanged in behaviour `8baca27e`
+- refactor: name the types the lint step refuses in the org crate `4edf7e35`
+- refactor: type the record digests and revision, fix the cli doc line `d4b055d3`
+- refactor: keep the generation record in homma-org `a2d1735b`
+- refactor: make a tool row's command once at the row `015b26b8`
+- refactor: take the keys of a shell text out of the start table `7e41b20f`
+- refactor: match a command's text as written and whole `c40366bb`
+- refactor: drop the release address that nothing reads `0c515b2c`
+- refactor: take the laying of a set out of the place writer `4ed025ee`
+- refactor: split the seat verbs by concern `184fcd04`
+- refactor: move the install tests into a file of their own `67a2f9ba`
+- refactor: hold the shared file's place in a module of its own `5995cb86`
+- refactor: give the shared settings file a type the writer only sweeps `503e6188`
+- refactor: take down the write with no binding and what it inverts `4df2e1ad`
+- refactor: give the tests over the present fixture a binary of their own `53767a64`
+- refactor: take down the settings merge and the hook rows as they stand `372ea5ef`
+- refactor: read git for the seat through the one reader `homma-core` has `fb7dc8a0`
+- refactor: take down the closed session role and the session filter `3f74c2e0`
+- refactor: read member inheritance through `tomlfuse-parse` `e9d05335`
+- refactor: read the release toml through `tomlfuse-parse` `b5058b71`
+- refactor: keep the copy's one-call helper in its tests `ecf209d9`
+- refactor: drop `paths_unread` from the workspace `d108c5b2`
+- refactor: split the gate tests into a module per concern `fc70a3dd`
+
+### chore
+
+- chore: close design round 202612150320-t60r `8cef5061`
+- chore: lock src changelist 202612150320-t60r `eeb14755`
+- chore: lock doc changelist 202612150320-t60r `87bc1299`
+- chore: close design round 202612112151-dkxs `06db37a3`
+- chore: lock src changelist 202612112151-dkxs `1883bcdf`
+- chore: lock doc changelist 202612112151-dkxs `f77898f0`
+- chore: unlock design round, deprecate its locked design `ac7b5a9b`
+- chore: close design round 202612141615 `8e5ff7e4`
+- chore: lock src changelist 202612141615 `a87cdddc`
+- chore: lock doc changelist `cfc409c1`
+- chore: open a round for the device read `b60cc04a`
+- chore: close design round 202612141605 `409c5fb3`
+- chore: lock src changelist 202612141605 `62c4a539`
+- chore: lock doc changelist 202612141605 `3674c066`
+- chore: open a round for the apple device identity `4bf6fdbb`
+- chore: close design round 202612141516-kaiu `858acd0b`
+- chore: lock src changelist 202612141516-kaiu `30f0c4f4`
+- chore: lock doc changelist 202612141516-kaiu `cca0433b`
+- chore: close design round 202612141404-meg6 `9945f8bb`
+- chore: lock src changelist 202612141404-meg6 `17414874`
+- chore: lock doc changelist 202612112151-dkxs `46c36ed6`
+- chore: record the whole test run of the lint step round `ca501430`
+- chore: unlock design round, deprecate its locked design `ca46f146`
+- chore: lock doc changelist 202612141404-meg6 `34e10b27`
+- chore: lock doc changelist 202612112151-dkxs `f097e517`
+- chore: unlock design round, deprecate its locked design `30485265`
+- chore: lock doc changelist 202612112151-dkxs `a69d3110`
+- chore: unlock design round, deprecate its locked design `82bb63a2`
+- chore: lock doc changelist 202612112151-dkxs `1672a399`
+- chore: close design round 202612131159-m1vd `52594441`
+- chore: lock src changelist 202612131159-m1vd `41489040`
+- chore: lock doc changelist 202612131159-m1vd `de94dbdf`
+- chore: unlock design round, deprecate its locked design `d1fa44f0`
+- chore: record the suites with the listing and the removals counted `a6a012ea`
+- chore: record the suites with the removals of a start `405b0326`
+- chore: record the suites with principles and modes not offered `070105dd`
+- chore: record the suites with the not offered question `7fe0dbfd`
+- chore: record the suites with the agent files of a bound seat `3d045fb6`
+- chore: record the suites with the identity tests `23005bb1`
+- chore: record the suites with the audience tests `f4bca777`
+- chore: record the suites at the formatted sources `5e7d6b06`
+- chore: lock doc changelist 202612131159-m1vd `e5e1c7ac`
+- chore: unlock design round, deprecate its locked design `e46bdafc`
+- chore: lock doc changelist 202612131159-m1vd `c6e9f390`
+- chore: unlock design round, deprecate its locked design `eaa76820`
+- chore: close design round 202612121023-mbrp `db9fc1a4`
+- chore: lock src changelist 202612121023-mbrp `09bad821`
+- chore: lock doc changelist 202612121023-mbrp `5007f443`
+- chore: unlock design round, deprecate its locked design `93463fc4`
+- chore: record the test history of parts twelve and thirteen `22f67f6a`
+- chore: record the test history of part eleven `d420ca4d`
+- chore: record the test history of part ten `04d4d357`
+- chore: close design round 202612131820 `32cf838c`
+- chore: lock src changelist 202612131820 `8573dd5c`
+- chore: lock doc changelist 202612131820 `403c4e32`
+- chore: record the test history of part nine `bc851f87`
+- chore: record the test history of part eight `c374001e`
+- chore: record the test history of part seven `6027bd49`
+- chore: lock doc changelist 202612131159-m1vd `19af11f6`
+- chore: unlock design round, deprecate its locked design `67773015`
+- chore: record the test history of parts five and six `13e5c6b2`
+- chore: lock doc changelist 202612131159-m1vd `5dc1988c`
+- chore: unlock design round, deprecate its locked design `2655821a`
+- chore: lock doc changelist 202612131159-m1vd `4268d984`
+- chore: record the test history of the first four parts `47d84a68`
+- chore: lock doc changelist 202612121023-mbrp `7cfb48d9`
+- chore: unlock design round, deprecate its locked design `0dbae3f9`
+- chore: lock doc changelist 202612121023-mbrp `e8e4ec63`
+- chore: unlock design round, deprecate its locked design `6d9c75d4`
+- chore: lock doc changelist 202612121023-mbrp `4e3ee74a`
+- chore: close design round 202612120158-rkyb `669ed0e5`
+- chore: lock src changelist 202612120158-rkyb `afcee60a`
+- chore: lock doc changelist 202612120158-rkyb `1dfdcf81`
+- chore: unlock design round, deprecate its locked design `4e87e133`
+- chore: lock doc changelist 202612120158-rkyb `f39f0242`
+- chore: unlock design round, deprecate its locked design `710bc81c`
+- chore: lock doc changelist 202612120158-rkyb `3deb88dc`
+- chore: unlock design round, deprecate its locked design `8d7535ae`
+- chore: lock doc changelist 202612120158-rkyb `78d25b68`
+- chore: record the whole run of homma-org on the closed tree `c7eb1317`
+- chore: close design round 202612090433-enhd `cc324648`
+- chore: lock src changelist 202612090433-enhd `441da481`
+- chore: record the whole runs of the two crates on the merge `5ef59bfa`
+- chore: regenerate generated files after merge `47f599f5`
+- chore: record the test history of the closed tree `4bf9dde4`
+- chore: close design round 202612090325-l3aw `e94fc40c`
+- chore: lock src changelist 202612090325-l3aw `fa5c7385`
+- chore: record the test history of the merged tree `d2d7fc50`
+- chore: regenerate the documents `168627c2`
+- chore: close design round 202612100501-cw0r `26310fc0`
+- chore: lock src changelist 202612100501-cw0r `8dd916ce`
+- chore: lock doc changelist 202612100501-cw0r `93ead4e8`
+- chore: unlock doc changelist 202612100501-cw0r a third time `2aa3bb49`
+- chore: lock doc changelist 202612100501-cw0r `7b75c2e3`
+- chore: unlock doc changelist 202612100501-cw0r again `2c79d59a`
+- chore: lock doc changelist 202612100501-cw0r `c40c6246`
+- chore: unlock doc changelist 202612100501-cw0r `9c61303f`
+- chore: lock doc changelist 202612100501-cw0r `aa36c0ca`
+- chore: close design round 202612090118-zg8l `84243684`
+- chore: lock src changelist 202612090118-zg8l `27d801d2`
+- chore: record the runs of the two crates `096d4699`
+- chore: record the runs of the three crates `d38c7946`
+- chore: lock doc changelist 202612090118-zg8l `dbe184a4`
+- chore: regenerate the documents `de00aa3e`
+- chore: unlock design round, deprecate src and unlock doc `fb172b3f`
+- chore: record the test history of homma-core and homma-engine `e33f32b8`
+- chore: record the test history of homma-core and homma-engine `a58e8615`
+- chore: record the test history of homma-engine `6a924da1`
+- chore: record the test history of homma-core and homma-api `b8c30921`
+- chore: regenerate generated files after merge `28dc43f8`
+- chore: lock the digest crate in the root lock `d827f74e`
+- chore: record the test history of homma-core `57d6effc`
+- chore: regenerate generated files after merge `51a5edce`
+- chore: close design round 202612090001-vpcd `6e723d6f`
+- chore: lock src changelist 202612090001-vpcd `6880cbb5`
+- chore: record the test history of homma-core `8490b886`
+- chore: regenerate the documents `fe3d9745`
+- chore: lock doc changelist 202612090325-l3aw `cc24a1ca`
+- chore: record the whole runs of the two crates `0e9ccdd4`
+- chore: unlock doc changelist 202612090325-l3aw `0a1423b3`
+- chore: record the test history of the engine run `b9e854fc`
+- chore: lock doc changelist 202612090325-l3aw `36dfe614`
+- chore: sketch whether a release build names its build path `210a5cf9`
+- chore: record the test history of the runs of the engine and core `1cfdfb03`
+- chore: lock doc changelist 202612090118-zg8l `d445bc78`
+- chore: unlock doc changelist 202612090118-zg8l `402926bc`
+- chore: record the test history of the runs of api and core `ca32a127`
+- chore: lock doc changelist 202612090118-zg8l `5433b2ee`
+- chore: lock doc changelist 202612090001-vpcd `ed9de950`
+- chore: unlock design round, deprecate src and unlock doc `67b56249`
+- chore: lock doc changelist 202612090001-vpcd `4cc8c714`
+- chore: unlock design round, deprecate src and unlock doc `1ebc46cb`
+- chore: lock doc changelist 202612090001-vpcd `9f73a9e9`
+- chore: close design round 202612080131-iads `5c7f0c82`
+- chore: lock src changelist 202612080131-iads `e4407849`
+- chore: record the test history of the full runs `f412b46a`
+- chore: lock doc changelist 202612080131-iads `fafc601f`
+- chore: unlock design round, deprecate src and unlock doc `154d733f`
+- chore: close design round 202612080232-bz94 `a63509a0`
+- chore: lock src changelist 202612080232-bz94 `5c37889f`
+- chore: record the test history of the full runs of core and engine `79fdb7e6`
+- chore: move the list of git's local variables to a file of its own `4f0c42ff`
+- chore: lock doc changelist 202612080232-bz94 `7716f2af`
+- chore: record the test history of the full run `c0e572ee`
+- chore: lock doc changelist 202612080131-iads `897534c0`
+- chore: close design round 202612080010-pqk5 `a4b9a5b3`
+- chore: lock src changelist 202612080010-pqk5 `d3d5af5b`
+- chore: record the test history of the full run of the engine `5d2f7462`
+- chore: lock doc changelist 202612080010-pqk5 `291b8093`
+- chore: close design round 202612070926-dnrq `a7f46bac`
+- chore: lock src changelist 202612070926-dnrq `ea6488c7`
+- chore: record the test history of the full runs of the touched crates `c9ebbf71`
+- chore: record the test history of the full runs of the touched crates `bf9d2080`
+- chore: record the test history of the whole workspace run `5e897ea0`
+- chore: record the test history of changes written anew `2f6bc937`
+- chore: record the test history of homma seat through the printer `9b6e0ffb`
+- chore: record the test history of the key reads and unlisted `4fda9fbe`
+- chore: record the test history of the writer's set and the sweep `a7b847ae`
+- chore: record the test history of the write record `af47fd75`
+- chore: record the test history of the record and the lock `7c299d75`
+- chore: record the test history of the sentence of no seat bound `80c23fd6`
+- chore: lock doc changelist 202612070926-dnrq `e98b6aa0`
+- chore: close design round 202612071339-pel1 `6133d23f`
+- chore: lock src changelist 202612071339-pel1 `22db1c5e`
+- chore: lock doc changelist 202612071339-pel1 `8983e581`
+- chore: close design round 202612071136-kkuw `a8ba418e`
+- chore: lock src changelist 202612071136-kkuw `cdba0c61`
+- chore: lock doc changelist 202612071136-kkuw `8e81eaed`
+- chore: unlock design round, deprecate src and unlock doc `f169bbe0`
+- chore: lock doc changelist 202612071136-kkuw `511be9e8`
+- chore: deprecate doc changelist 202612070926-dnrq `d9f4b459`
+- chore: update serde_json and pin-project-lite in both locks `3192388c`
+- chore: update serde_json and pin-project-lite in both locks `6250c7e0`
+- chore: close design round 202612062124-cfkg `d8f52624`
+- chore: lock src changelist 202612062124-cfkg `2c5365e6`
+- chore: record the test history of the deny item case `0fdda11f`
+- chore: record the test history of the seat lines and the first commit `cc8e5224`
+- chore: record the test history of the changes verb and the checks `4d8fff72`
+- chore: record the test history of the readers and the printer `17059367`
+- chore: record the test history of the write path `7b6fee55`
+- chore: record the test history of the guard and the printer `01e34318`
+- chore: record the test history of the answers and the reader of git `a0531205`
+- chore: record the test history of put, unlisted, the home and the bind `a701ca00`
+- chore: record the test history of the lists, hook rows and the check `9c7cf939`
+- chore: record the test history of the account place and the write `8c2fc188`
+- chore: record the test history of the layout, printer and writer `d0673f6d`
+- chore: record the test history of the surface's kinds and guard `df04e5dc`
+- chore: record the test history of the surface half so far `30d1fe2f`
+- chore: lock doc changelist 202612062124-cfkg `3406b54a`
+- chore: close design round 202612061520-q9u4 `9326e3e6`
+- chore: lock src changelist 202612061520-q9u4 `9f362dcb`
+- chore: record the test history of the last seat fixes `068385b1`
+- chore: record the test history of the fixed seat source `009a901e`
+- chore: record the test history of the seat check, binding and rules `b471e9b9`
+- chore: record the test history of the first source half `7172ef31`
+- chore: regenerate the design pages after the second reading `295d5b50`
+- chore: lock doc changelist 202612061520-q9u4 `3dca6b7a`
+- chore: deprecate doc changelist 202612061520-q9u4 `ee303a0c`
+- chore: unlock design round, deprecate src and unlock doc `78673953`
+- chore: regenerate the design pages for the seat and surface round `41a31f1c`
+- chore: lock doc changelist 202612061520-q9u4 `528edf27`
+- chore: archive abandoned round 202612061346-cubn-abandoned `ce6ccd91`
+- chore: merge the surface key round into the seat branch `275f4b5e`
+- chore: archive abandoned round 202612061418-o6l4-abandoned `fbd384c1`
+- chore: regenerate the design pages for the seat round `95be4abe`
+- chore: lock doc changelist 202612061418-o6l4 `53ef52b3`
+- chore: regenerate the design pages for the surface key round `fdcecfb8`
+- chore: lock doc changelist 202612061346-cubn `42dcc371`
+- chore: close design round 202611301517 `381351b3`
+- chore: lock src changelist 202611301517 `489de259`
+- chore: lock doc changelist 202611301517 `17dce4e5`
+- chore: close design round 202611301428 `c64a292e`
+- chore: lock src changelist 202611301430 `34299d56`
+- chore: lock doc changelist 202611301428 `49fe7d23`
+- chore: close design round 202611301357 `5f163a60`
+- chore: lock src changelist 202611301358 `838cc8db`
+- chore: lock doc changelist 202611301358 `df9ce182`
+- chore: close design round 202611301345 `ceba7b70`
+- chore: lock src changelist 202611301346 `b1c1a488`
+- chore: lock doc changelist 202611301345 `6eb47e5e`
+- chore: close design round 202611301323 `fecf9036`
+- chore: lock src changelist 202611301324 `0ddf3e77`
+- chore: lock doc changelist 202611301323 `b3e69c57`
+- chore: open design round for the release version lines review `52e89b83`
+- chore: close design round 202611301247 `d7e329df`
+- chore: lock src changelist 202611301248 `6434e023`
+- chore: lock doc changelist 202611301247 `8d79c703`
+- chore: close design round 202611301217 `390a7025`
+- chore: lock src changelist 202611301218 `7c1738de`
+- chore: lock doc changelist 202611301217 `1587093d`
+- chore: close design round 202611301054 `ae62f45d`
+- chore: lock src changelist 202611301055 `e74ae675`
+- chore: lock doc changelist 202611301054 `83dd8fe8`
+- chore: close design round 202611301042 `36855a9f`
+- chore: lock src changelist 202611301043 `fb9263b0`
+- chore: lock doc changelist 202611301042 `f0f4ef56`
+- chore: close design round 202611301028 `a0f35d55`
+- chore: lock src changelist 202611301028 `d34cb66e`
+- chore: lock doc changelist 202611301028 `962cd007`
+- chore: close design round 202611301017 `610c0e32`
+- chore: lock src changelist 202611301017 `f65af7c4`
+- chore: lock doc changelist 202611301017 `aab7bb4d`
+- chore: regenerate generated files after merge `c03f1a14`
+- chore: close design round 202611300942 `f9bf4333`
+- chore: lock src changelist 202611300944 `9b959ad1`
+- chore: lock doc changelist 202611300942 `b0fa9e3e`
+- chore: move the renki pins to rc.6 `ee5efb08`
+- chore: close design round 202611300911 `ed04e832`
+- chore: lock src changelist 202611300911 `16058350`
+- chore: move the renki pins to rc.6 `4bd2f1a6`
+- chore: lock doc changelist 202611300911 `bcee84da`
+- chore: close design round 202611300719 `d6d006d3`
+- chore: lock src changelist 202611300721 `70c604dd`
+- chore: lock doc changelist 202611300719 `4a44d667`
+- chore: close design round 202611300600 `d1df8fb9`
+- chore: lock src changelist 202611300603 `bec941f8`
+- chore: close design round 202611300603 `0ea77048`
+- chore: lock src changelist 202611300605 `32980efd`
+- chore: lock doc changelist 202611300603 `c0247669`
+- chore: lock doc changelist 202611300600 `b9bf53e6`
+- chore: close design round 202611300515 `1e330147`
+- chore: lock src changelist 202611300518 `63d98a9c`
+- chore: lock doc changelist 202611300515 `a3502611`
+- chore: close design round 202611300450 `e49ba71a`
+- chore: lock src changelist 202611300451 `750ea511`
+- chore: lock doc changelist 202611300450 `1fd0e986`
+- chore: close design round 202611300413 `8a3a2534`
+- chore: lock src changelist 202611300415 `be283fce`
+- chore: lock doc changelist 202611300413 `265c1c72`
+- chore: close design round 202611300328 `1d7608e3`
+- chore: lock src changelist 202611300328 `d4f9bf2d`
+- chore: lock doc changelist 202611300328 `492657a4`
+- chore: close design round 202611300020 `ff878ecb`
+- chore: lock src changelist 202611300026 `fe640600`
+- chore: lock doc changelist 202611300020 `f4be77c6`
+- chore: lock doc changelist 202611300020 `e632b15c`
+- chore: raise the engine workspace floor to 1.88 `e6c27ff1`
+- chore: move the renki pins to rc.5 and its contracts `bbea4673`
+- chore: move the renki pins to rc.5 and its contracts `373afc2d`
+- chore: close design round 202611292150 `afb3d6b4`
+- chore: lock src changelist 202611292150 `1a9cd62a`
+- chore: lock doc changelist 202611292150 `91cba682`
+- chore: regenerate generated files after merge `17706666`
+- chore: close design round 202611292118 `775c0505`
+- chore: lock src changelist 202611292119 `a1cede87`
+- chore: lock doc changelist 202611292118 `2aaef399`
+- chore: close design round 202611292056 `5b0c8b3d`
+- chore: close design round 202611291926 `d9241eec`
+- chore: close design round 202611291919 `23649382`
+- chore: lock src changelist 202611291920 `42c7b76e`
+- chore: close design round 202611291856 `cf8eb1ff`
+- chore: lock src changelist 202611291857 `02fdb463`
+- chore: lock doc changelist 202611291856 `d7167e6a`
+- chore: close design round 202611291838 `02eef4b6`
+- chore: lock src changelist 202611291839 `186410c2`
+- chore: lock doc changelist 202611291838 `1365708f`
+- chore: close design round 202611291751 `bb0d1a24`
+- chore: lock src changelist 202611291752 `62333d95`
+- chore: lock doc changelist 202611291751 `23cde7a7`
+- chore: close design round 202611291722 `62481658`
+- chore: lock src changelist 202611291724 `fcc21f4c`
+- chore: lock doc changelist 202611291722 `ff93631c`
+- chore: record homma-engine's test history after the nudge round `6292d82f`
+- chore: regenerate generated files after merge `6719b3b2`
+- chore: close design round 202611291652 `a51dd9c5`
+- chore: drop the stray empty src changelist of the nudge round `f5fd4d9f`
+- chore: record the test history of dev after its merges `41db4b8c`
+- chore: record the test history of the merged tree `ec5c535c`
+- chore: regenerate generated files after merge `22014d6c`
+- chore: close round 202611281948 `176184cc`
+- chore: lock src changelist 202611281950 `039cd688`
+- chore: lock doc changelist 202611281948 `133766cb`
+- chore: unlock the round to say one walk a line `df962087`
+- chore: lock doc changelist 202611281948 `353da0e9`
+- chore: close design round 202611281719 `912094d0`
+- chore: lock src changelist 202611281720 `a2aad9a8`
+- chore: open src changelist `62cbbb13`
+- chore: lock doc changelist 202611281719 `8c0ba540`
+- chore: close design round 202611281607 `187a2660`
+- chore: lock src changelist 202611281610 `10c9d3fd`
+- chore: open src changelist 202611281610 `111fc9e7`
+- chore: lock doc changelist 202611281607 `c5a10bbb`
+- chore: close design round 202611291325-t6fu `2c99386d`
+- chore: lock src changelist 202611291325-t6fu `975a65c0`
+- chore: record the test history of the nudge tests `9141900c`
+- chore: lock doc changelist 202611291325-t6fu `57f0dd33`
+- chore: close design round 202611291246-e82c `844bc6ee`
+- chore: lock src changelist 202611291246-e82c `95f87a7a`
+- chore: write the src changelist `56872a9c`
+- chore: lock doc changelist 202611291246-e82c `b73133f0`
+- chore: write the doc changelist `e0e8ac80`
+- chore: close design round 202611290944-j6g2 `a0fb1bd4`
+- chore: lock src changelist 202611290944-j6g2 `3a4a4ff2`
+- chore: write the src changelist `dfe50640`
+- chore: lock doc changelist 202611290944-j6g2 `fe1305e9`
+- chore: take renki from crates.io at 0.0.5-rc.4 `4f78b231`
+- chore: take renki from crates.io at 0.0.5-rc.4 `86f5c6f3`
+- chore: record the test history of the renki requirement tests `a8c8a010`
+- chore: close design round 202611272316 `75a329e7`
+- chore: lock src changelist 202611272316 `f5eeaa0a`
+- chore: lock doc changelist 202611272316 `7119ffa2`
+- chore: record the test history of the renki pin move `cac8c08f`
+- chore: take renki from crates.io at 0.0.5-rc.4 `b37357d3`
+- chore: record the test history of the unread entries fix `56252332`
+- chore: regenerate generated files `0349218c`
+- chore: close design round 202611270134 `2dc9996f`
+- chore: lock src changelist 202611270135 `40128676`
+- chore: lock doc changelist 202611270134 `75dbc16e`
+- chore: record the test history of the one renki `4a03e183`
+- chore: regenerate generated files `cdc2bc4e`
+- chore: close design round 202611270023 `c8f3b45f`
+- chore: lock src changelist 202611270023 `b4f3388f`
+- chore: lock doc changelist 202611270023 `6da8de2b`
+- chore: record the test history of the unread entries `7bf9d4b7`
+- chore: regenerate generated files `796c3392`
+- chore: close design round 202611270005 `0d68ef32`
+- chore: lock src changelist 202611270006 `cf96db76`
+- chore: lock doc changelist 202611270005 `d3021617`
+- chore: record the test history of the brief fix `10f51b75`
+- chore: regenerate generated files `c560196f`
+- chore: close design round 202611262325 `e334bd48`
+- chore: lock src changelist 202611262326 `0c371dd4`
+- chore: lock doc changelist 202611262325 `509c7d8f`
+- chore: record the test history of the merged tree `0a763875`
+- chore: regenerate generated files `24717839`
+- chore: close design round 202611262245 `f335a861`
+- chore: lock src changelist 202611262246 `98887b28`
+- chore: lock doc changelist 202611262245 `4d395998`
+- chore: record the test history of the fix `859636a2`
+- chore: regenerate generated files `ea23a9b4`
+- chore: close design round 202611262230 `dd1ca449`
+- chore: lock src changelist 202611262231 `d42a2cbf`
+- chore: lock doc changelist 202611262230 `f29c87ef`
+- chore: record the test history of the merged tree `8fb2114e`
+- chore: record `regex` in the root lockfile `a61672e2`
+- chore: close design round 202611262158 `79aceadb`
+- chore: lock src changelist 202611262200 `edcee98e`
+- chore: regenerate generated files `1d9f08da`
+- chore: lock doc changelist 202611262158 `1ce6f885`
+- chore: record the test history of the merged tree `2066a4df`
+- chore: regenerate generated files `072e3683`
+- chore: close design round 202611262124 `e4ad0708`
+- chore: lock src changelist 202611262134 `a3344f79`
+- chore: lock doc changelist 202611262124 `698cc640`
+- chore: record the test history of the merged tree `683c3e62`
+- chore: record the test history of the merged tree `96cbc7ce`
+- chore: regenerate generated files `57f618a7`
+- chore: close design round 202611262058 `2576e847`
+- chore: lock src changelist 202611262059 `8c01a458`
+- chore: lock doc changelist 202611262058 `cf57391a`
+- chore: regenerate generated files `a42cdf06`
+- chore: close design round 202611262043 `d7aaea28`
+- chore: lock src changelist 202611262044 `79444c07`
+- chore: lock doc changelist 202611262043 `8ce569c4`
+- chore: regenerate generated files `4b341659`
+- chore: close design round 202611262034 `93bf9d5d`
+- chore: lock src changelist 202611262035 `15ff911e`
+- chore: lock doc changelist 202611262034 `d17dfaa5`
+- chore: close design round 202611262017 `af7227dd`
+- chore: lock src changelist 202611262018 `d1ce9dad`
+- chore: lock doc changelist 202611262017 `4278ed7b`
+- chore: close design round 202611261956 `66c3a374`
+- chore: lock src changelist 202611261957 `daeaefcb`
+- chore: close design round 202611261948 `8a035556`
+- chore: lock src changelist 202611261959 `9da85563`
+- chore: open src changelist 202611261956 `424b3776`
+- chore: lock doc changelist 202611261956 `a676b57a`
+- chore: lock doc changelist 202611261948 `6da232a5`
+- chore: record the test history of the merged tree `3bd162cc`
+- chore: close design round 202611261903 `50d0a7f5`
+- chore: lock src changelist 202611261905 `39cccd90`
+- chore: close design round 202611261916 `f0ada85e`
+- chore: lock src changelist 202611261919 `866a76b6`
+- chore: lock doc changelist 202611261916 `c21a6757`
+- chore: lock doc changelist 202611261903 `a1bede7a`
+- chore: close design round 202611261807 `c611804c`
+- chore: lock src changelist 202611261834 `ccb98d5a`
+- chore: lock doc changelist 202611261807 `6c501128`
+- chore: close design round 202611261812 `2b2bed36`
+- chore: lock src changelist 202611261815 `cc5235c3`
+- chore: lock doc changelist 202611261812 `207aad3b`
+- chore: lock doc changelist 202611261807 `30f092f3`
+- chore: close design round 202611261744 `94f7c627`
+- chore: lock src changelist 202611261748 `cbb22870`
+- chore: lock doc changelist 202611261744 `e14a4c0d`
+- chore: close design round 202611261716 `2c1d46b7`
+- chore: lock src changelist 202611261717 `abaa5ab4`
+- chore: lock doc changelist 202611261716 `1dd50f6b`
+- chore: close design round 202611261626 `cff5c0f1`
+- chore: lock src changelist 202611261626 `63377f7e`
+- chore: lock doc changelist 202611261626 `8585e7d7`
+- chore: close design round 202611261602 `fa5792c5`
+- chore: lock src changelist 202611261604 `0f781552`
+- chore: lock doc changelist 202611261602 `61c3d0fc`
+- chore: close design round 202611251551-itcw `1c008079`
+- chore: lock src changelist 202611251551-itcw `a02524d0`
+- chore: lock doc changelist 202611251551-itcw `0a7995d8`
+- chore: close design round 202611251452-ojtm `d6110acd`
+- chore: lock src changelist 202611251452-ojtm `1335062d`
+- chore: lock doc changelist 202611251452-ojtm `223a2d61`
+- chore: close design round 202611251443-nfvz `5cc400ba`
+- chore: lock src changelist 202611251443-nfvz `974ff6ab`
+- chore: lock doc changelist 202611251443-nfvz `afedf049`
+- chore: close design round 202611251422-cqgk `4f7568f2`
+- chore: lock src changelist 202611251422-cqgk `5de4b92a`
+- chore: lock doc changelist 202611251422-cqgk `433f9f61`
+- chore: close design round 202611251121-mtgb `9c3e8256`
+- chore: lock src changelist 202611251121-mtgb `bf949853`
+- chore: lock doc changelist 202611251121-mtgb `8d3074c1`
+- chore: close design round 202611251118-jvwb `04c4683f`
+- chore: lock src changelist 202611251118-jvwb `379dc8f5`
+- chore: lock doc changelist 202611251118-jvwb `3b30e9d8`
+- chore: close design round 202611251112-x6lw `d7dafa20`
+- chore: lock src changelist 202611251112-x6lw `0b576b7c`
+- chore: lock doc changelist 202611251112-x6lw `bcf02420`
+- chore: close design round 202611251044-dnk6 `a3654468`
+- chore: lock src changelist 202611251044-dnk6 `fba6ac16`
+- chore: lock doc changelist 202611251044-dnk6 `da5f4a8c`
+- chore: close design round 202611251034-l741 `a0292477`
+- chore: lock src changelist 202611251034-l741 `bd7e0853`
+- chore: lock doc changelist 202611251034-l741 `78fce6b1`
+- chore: close design round 202611251031-ky2j `12b70ebe`
+- chore: lock src changelist 202611251031-ky2j `b1e30ee8`
+- chore: lock doc changelist 202611251031-ky2j `e02e2259`
+- chore: close design round 202611251020-u09e `23cc4bc4`
+- chore: lock src changelist 202611251020-u09e `969d375a`
+- chore: lock doc changelist 202611251020-u09e `47378a45`
+- chore: close design round 202611250846-mzpu `e75bf117`
+- chore: lock src changelist 202611250846-mzpu `27de9a9a`
+- chore: lock doc changelist 202611250846-mzpu `390e09e0`
+- chore: close design round 202611250648-ylo2 `65dbb923`
+- chore: lock src changelist 202611250648-ylo2 `5f0280d6`
+- chore: lock doc changelist 202611250648-ylo2 `3394fd40`
+- chore: close design round 202611250313-zuva `0f430f1d`
+- chore: lock src changelist 202611250313-zuva `c4e73a58`
+- chore: lock doc changelist 202611250313-zuva `02a1a706`
+- chore: record the test history of the accept tests run `97bf724b`
+- chore: close design round 202611250221-elcd `7c4705f8`
+- chore: lock src changelist 202611250221-elcd `0047bf53`
+- chore: lock doc changelist 202611250221-elcd `5492f0ef`
+- chore: close design round 202611250003-qpms `42067a25`
+- chore: lock src changelist 202611250003-qpms `788048b8`
+- chore: lock doc changelist 202611250003-qpms `44832972`
+- chore: close design round 202611242346-js3a `1133487d`
+- chore: lock src changelist 202611242346-js3a `ea186614`
+- chore: lock doc changelist 202611242346-js3a `84e1f9e8`
+- chore: close design round 202611242203-jxpf `f93ec4e2`
+- chore: lock src changelist 202611242203-jxpf `53d82524`
+- chore: lock doc changelist 202611242203-jxpf `a7832a2c`
+- chore: close design round 202611241721-znwy `38f3ecbc`
+- chore: lock src changelist 202611241721-znwy `ed0512b7`
+- chore: lock doc changelist 202611241721-znwy `c6c57b10`
+- chore: close design round 202611241631-bolh `a7d34227`
+- chore: lock src changelist 202611241631-bolh `5fd20ed2`
+- chore: lock doc changelist 202611241631-bolh `4f7ef4bd`
+- chore: close design round 202611241611-nl0h `c3e2e8fb`
+- chore: lock src changelist 202611241611-nl0h `340fe0eb`
+- chore: lock doc changelist 202611241611-nl0h `9133d5d7`
+- chore: close design round 202611241541-y562 `6db92245`
+- chore: lock src changelist 202611241541-y562 `73e95a8b`
+- chore: reopen the src changelist of 202611241541-y562 for its source `c52c83e5`
+- chore: lock src changelist 202611241541-y562 `180513c3`
+- chore: lock doc changelist 202611241541-y562 `16acd39b`
+- chore: record the engine suite run `8c1c9a6a`
+- chore: close design round 202611241445-jfkk `0077d569`
+- chore: lock src changelist 202611241445-jfkk `28553c71`
+- chore: lock doc changelist 202611241445-jfkk `59ac0875`
+- chore: deprecate src changelist 202611241445-jfkk and unlock doc `116ca8fb`
+- chore: lock doc changelist 202611241445-jfkk `fdd745b0`
+- chore: deprecate src changelist 202611241445-jfkk and unlock doc `bf01d448`
+- chore: lock doc changelist 202611241445-jfkk `caece148`
+- chore: close design round 202611241355-edoa `9f7a8b40`
+- chore: lock src changelist 202611241355-edoa `990ec426`
+- chore: lock doc changelist 202611241355-edoa `4c4e26d3`
+- chore: close design round 202611241108 `30febb15`
+- chore: close design round 202611241014 `bcda5de0`
+- chore: lock src changelist 202611241016 `79ef3a89`
+- chore: lock doc changelist 202611241014 `28ff782a`
+- chore: file the topic of an index not built being said `bb938783`
+- chore: close design round 202611240919 `bba5d46d`
+- chore: lock src changelist 202611240919 `997dcbbb`
+- chore: lock doc changelist 202611240919 `8a353157`
+- chore: file the topic of one search across the workspace `10ef505b`
+- chore: close design round 202611231749 `ccfbeff5`
+- chore: close design round 202611231717 `f0dd7a31`
+- chore: lock src changelist 202611231718 `8052a98b`
+- chore: lock doc changelist 202611231717 `c62a86e6`
+- chore: record the test history of the merged tree `24a070ba`
+- chore: close design round 202611231633 `1f6b5d32`
+- chore: lock src changelist 202611231646 `6b7e8511`
+- chore: lock doc changelist 202611231633 `4d42b9ad`
+- chore: close design round 202611231429 `8b2e368c`
+- chore: lock src changelist 202611231513 `9b850e18`
+- chore: close design round 202611231509 `fa5babd8`
+- chore: lock doc changelist 202611231429 `5b97757d`
+- chore: unlock design round, deprecate src and unlock doc `6906c21f`
+- chore: lock src changelist 202611231431 `aeac6118`
+- chore: close design round 202611231434 `086c5c31`
+- chore: lock doc changelist 202611231434 `c9dca66b`
+- chore: lock doc changelist 202611231429 `afabd8fd`
+- chore: close design round 202611230914-fx00 `e6a3cf2b`
+- chore: lock src changelist 202611230914-fx00 `59b71d9f`
+- chore: lock doc changelist 202611230914-fx00 `684eb981`
+- chore: close design round 202611230833-tgxe `17b3fa05`
+- chore: lock src changelist 202611230833-tgxe `f7369270`
+- chore: reopen the src changelist for its implementation `3e25b410`
+- chore: lock src changelist 202611230833-tgxe `2137ad8a`
+- chore: lock doc changelist 202611230833-tgxe `22e2364d`
+- chore: close design round 202611230755-j2eh `05df211a`
+- chore: lock src changelist 202611230755-j2eh `a9b4b460`
+- chore: lock doc changelist 202611230755-j2eh `f20a2a8f`
+- chore: close design round 202611230400 `64b2336d`
+- chore: lock src changelist 202611230455 `58c57ab7`
+- chore: lock doc changelist 202611230400 `03b6c9b5`
+- chore: lock doc changelist 202611230400 `a58183c9`
+- chore: lock doc changelist 202611230400 `ba01a081`
+- chore: close design round 202611230020 `2aa8b9af`
+- chore: lock src changelist 202611230021 `0ce2b2af`
+- chore: lock doc changelist 202611230020 `a70fc580`
+- chore: prepare homma for its v2 migration `a152b8fe`
+- chore: prepare homma for its v2 migration `a6052d28`
+- chore: move the mockspace lock entries to the head of dev `0eb8c53f`
+- chore: take renki at cbcdbe3 from git until rc.3 is published `a75ab8e6`
+- chore: configure the `commit-subject` gate `f8fa8e77`
+- chore: take `renki` 0.0.5-rc.2 so the engine builds in the shared dir `6964b2bf`
+- chore: refresh `mock/Cargo.lock` for renki 0.0.5-rc.1 `aabfae4e`
+- chore: take `renki` 0.0.5-rc.1 so the launcher rebuilds in its cache `76f427e0`
+- chore: move the mockspace lock entries to the head of dev `b7c22d0d`
+- chore: bump the rustls family past its advisories `207a09b0`
+- chore: regenerate the structure graph `23f9b942`
+- chore: track the generated merge attributes (#77) `75001499` #77
+- chore: take the ask tool from muisti under lint-crates `6808e9af`
+- chore: the launcher takes `renki` 0.0.3 from the registry `42d470b3`
+
+### test
+
+- test: record the passes of the first candidate source again `9e666aed`
+- test: hold the bound the engine hands the plan and the run `de41025c`
+- test: hold the changelog file a cut body names on an own line `20d2f832`
+- test: hold a bump a pull request landed under the newest tag `28433746`
+- test: record the passes of the first candidate source `e8c95584`
+- test: record the whole run of the suites `6ade4501`
+- test: hold each sentence of a test and wait on what it starts `38f495e8`
+- test: read this repository's own declaration of its built file `f3d5abf3`
+- test: name the engine group in the list of built-in groups `262f4c4a`
+- test: tighten the quoting and listing checks of the pin verb `ff3570f2`
+- test: hold the engine pin verb to the rows a release wrote `db0f4830`
+- test: hold a repository declaring no file to the tag alone `b87aecc6`
+- test: read the regen refusal's pin words from a manifest file `111d6c0d`
+- test: record the full run of the suites `fb46512e`
+- test: record the engine suite `05413075`
+- test: hold a row file added alone at a start that keeps the binding `1454cccf`
+- test: end a sandbox process only through a handle read again `a9782dc6`
+- test: record the engine suite `b9f51c0d`
+- test: end what a sandbox start runs where a test fails before its wait `74149d81`
+- test: hold the removal bullets of a start that no test held `c74fc7bf`
+- test: record the suites of the engine and the org crate `24a53ffd`
+- test: name two tests for what they hold `37dc0f66`
+- test: run the identity verb in the list of verbs that print no denial `5903e510`
+- test: bring the forged seat expectation to the resolved identity `598894a3`
+- test: guard both record reads and a kept-only removal row `9ba7e67c`
+- test: record the whole run of the merged tree `fe6d6736`
+- test: hand the seat and rules runs a config directory of their own `1ae64b5c`
+- test: record the whole run of the engine again `83adb1fb`
+- test: hold the tree git cannot judge in the one-answer test `257f0973`
+- test: show the nudges' command name the key's variable `f9ae4f49`
+- test: record the whole runs of the engine and the org crate `aa454ae5`
+- test: end the handed program's group check without a vacuous pass `d51a8a84`
+- test: show part 3 run at the compaction `591da6b0`
+- test: hold every existing file in the untouched test `058e1125`
+- test: compare the configuration directory and the start's files `c99cd150`
+- test: hold the record and the commits in the planting test `759667b6`
+- test: end the group of a rehearsal killed in a check at the next holder `1833efb8`
+- test: make the files of a rehearsal part of the untouched set `de1becae`
+- test: record the engine run over the home record changes `0d2f3fbe`
+- test: assert the refusal lines of the home record's place `f3003752`
+- test: record the engine run over the home record `c77c3081`
+- test: record the whole run of the engine's tests `f11d4114`
+- test: pin the exit of a start refusing a seat that lacks a step `6b7343b1`
+- test: fail the ask program clone where git has no http-backend `1beb9c05`
+- test: record the passing runs of the engine `25b8d49c`
+- test: pin a start refusing a seat that lacks an every-seat step `5feb3703`
+- test: count the check's runs and pin a check that exits two `a6c3cad7`
+- test: pin a clone through an ask program that answers `1d3a0710`
+- test: signal a left process only while it is the one written `1995e7da`
+- test: record the passing runs of the start crates `6050afb9`
+- test: pin the files a start makes in the git directory `6a6093c9`
+- test: record the engine's suite after parts 4 and 5 `59da7db7`
+- test: record the engine's suite after the first three parts `2403e9c2`
+- test: hold each lock alone and the clone file by its lock `43f354d6`
+- test: record the whole run of the four crates `575f57b4`
+- test: record the whole run of the four crates `775a224f`
+- test: keep a place writer fixture's record out of its tree `c58d887a`
+- test: hold an untrusted owner, a missing git, an empty variable `6184ccc1`
+- test: record the whole run of the four crates `02704a8e`
+- test: hold the home, the other tree and a binding that is no digest `bb70e7ff`
+- test: record the whole run of the four crates `137697df`
+- test: hold the sparse tree, the put, the stopped key and the prompt tree `8aa23420`
+- test: hold the unopened template and row file and the lone layer `e02ed0c0`
+- test: show the audited tests failing under their mutations `3fb3ea87`
+- test: hold the trees, the cause lines and the same-seat bind `a840852e`
+- test: follow the record write's answer and record the runs `ea5b6d14`
+- test: record the runs of the crates after parts 8 and 9 `5e09b9c1`
+- test: cover a second start and the trees of one clone `0fb3bf7f`
+- test: cover the misses of a linked worktree and free a lock wait `662578c5`
+- test: mend the comments of the mutations that were shown `b8c3c5f9`
+- test: record the runs of the four crates `a61dea89`
+- test: fail a seat or surface run the argument parser refuses `46fc6f1f`
+- test: record the runs of homma-org and homma-engine `f517bc3a`
+- test: hold every verb to print no denial's text but seat denied `c908e98a`
+- test: record the mutations that fail the count below a named key `7c3fe29f`
+- test: cover tool and denial rows in what changes lists `b03468ef`
+- test: hold the span of a command a rule names taken whole `0f71b86a`
+- test: record the runs of the writer types and the tool row `fed8aa07`
+- test: cover the dry run, the tag on stderr and the trees of the merge `db172ea8`
+- test: cover a wrong type in a declaration, drop a test restating a constant `320018e8`
+- test: move the earlier seat comparisons onto seat given against `0dd9f9f6`
+- test: hold the permission lines a write puts in the user settings `6ebc1147`
+- test: show a repeated item counted once in a set comparison `fdc143f9`
+- test: show a wrapper without its words staying on the command `9f501f43`
+- test: record the runs of the engine and the org crate `781c5232`
+- test: refresh the stderr of the hand-built place set `e5c95f1a`
+- test: print the attach lines from the files, not a whole run `3c379972`
+- test: carry the version line in the fixtures and record the runs `8a6882b7`
+- test: record the green runs of the engine and the org crate `585e675a`
+- test: assert the line said where the role sources differ `fb17894c`
+- test: say what the two starts on one clone test holds `c960dc8f`
+- test: show what two starts on one clone do while one runs `68007105`
+- test: take out red records of filtered runs that now pass `165a9f1e`
+- test: compare the record across both timings of the prompt `6b82201c`
+- test: hold the plan over every order of the step rows `94238d33`
+- test: hold the hooks path through a link, outside and in a worktree `a4273a57`
+- test: hold the install route through git-shook for a linked clone `1b815052`
+- test: compare the hooks path with the canonical temporary directory `a9510909`
+- test: show the gate reading spellings of the dispatcher directory `a455b35b`
+- test: read a hooks path through a link to the clone `9e0518e7`
+- test: hold a start to leave the tree as it found it `cf5bcc7c`
+- test: clone the repositories a start's seat needs `55a6be7e`
+- test: ask a start's role at a terminal of the tests `f916ade9`
+- test: ask for a start's prompt, its role, its fields and its bind `7e48aad8`
+- test: list start among the commands that take verbs `f39f4a35`
+- test: count a step not run by the line that opens with its name `4099bac8`
+- test: ask for a start's plan, steps, wait, show and held `b4307c4a`
+- test: ask for a start's source, record, surface and filed misses `3213ce57`
+- test: move the session key tests of local set into a file of their own `2f6b08fa`
+- test: ask for a start's kinds, its check and the order of its steps `f6629205`
+- test: ask for a start table and a session role to set `c7229bcd`
+- test: ask a renamed write's name to carry the hint to rename it `339e1bea`
+- test: hold a call of a function's result as no bare call in tokens `83a1932a`
+- test: ask the check to read an import inside a macro body `c6e5abdf`
+- test: ask the check to read a shared name, a cast, nested parentheses `88bef747`
+- test: hold an alias declared before the alias it renames `b03b28dd`
+- test: ask the check to read spellings, macros and error regions `ac57bf6b`
+- test: hold a wire stub to the connection it leaves to the client `c7b6ce93`
+- test: hold a read of git to the list of variables it clears `6383db0d`
+- test: ask the check on a test's process to read what it misses `5dba2f6d`
+- test: hold what a search says in a linked worktree of its indexes `8a4d08d7`
+- test: hold a comment on a line of its own as the marker's answer `c4584989`
+- test: hold what a write record of an earlier build meets `85198325`
+- test: show which configuration files the git library's open reads `957c8090`
+- test: hold the regen's refusal of a wrapper over a file of somebody's `761d0624`
+- test: refuse a host version part carrying a sign as no number `a02a4d6d`
+- test: hold a person's key at a produced row no put wrote as theirs `728a382f`
+- test: ask unlisted to read the host's version as numbers at its dots `96577897`
+- test: ask that a stale variable whose row is gone is named by its name `8dc90e4c`
+- test: ask that a lock off unix is refused before a place is made `ef704579`
+- test: ask that a write reads the user settings only under the lock `6bc8a532`
+- test: hold that a write cut at its record leaves nothing unrecorded `8dbfccca`
+- test: ask that the check names a seat of the king's identity alone `ddcea9d6`
+- test: ask that homma seat prints no name that is not a row's id `615d042d`
+- test: ask that a key row form is read only from the binding record `a1616331`
+- test: ask that a wrapper's registration is built from the wrappers read `8619a9f7`
+- test: ask that a binding record holding no key rows is refused `783d8e5a`
+- test: ask that the home names the seat of its last write `610cb97a`
+- test: ask that a write record is made and widened only by its read `97135854`
+- test: ask homma-org for the read of a member's own registrations `6aff7d27`
+- test: set every local variable for the reads of git and its library `9132368a`
+- test: ask a put on another seat's home to leave the home named `93bc1108`
+- test: ask put for each type a form takes and show for one row alone `6542d24c`
+- test: hold every setting under env and a list key under an added entry `0050cb27`
+- test: ask changes for each line and registration exactly and the words `27a3a46d`
+- test: read each side of changes under its own commit and name the head `521917df`
+- test: name only the ids rows answer in every line of homma seat `16e6c225`
+- test: name what unlisted and check counted, and say a newer host `a4b835bf`
+- test: build a key's levels and what changes takes only by their reads `66fd90d2`
+- test: give the present chain's greeting hook no matcher `2e38fade`
+- test: pin the refusal of a place's set built by hand as formatted `18d2a1d6`
+- test: sweep homma's registrations out of the shared file `80d4eb7e`
+- test: keep a person's registration and register no matcher for none `345ff678`
+- test: hold a place's set and each route's key to their own types `c4c50a04`
+- test: leave no file of homma's beside a place and the clone clean `00f2d4d0`
+- test: refuse a hand-edited list key of the binding record by name `4d825d28`
+- test: read a registration as homma's only where its record holds it `24fb3c9f`
+- test: refuse a produced row the start did not read until a new start `85f3d48f`
+- test: hold the record to the key and hook rows a start read `c7b665aa`
+- test: hold a regen with no binding to its registrations and record `4a646715`
+- test: hold a check with no binding to what the rows alone give `a8bb7bd5`
+- test: hold a put with no binding to writing nothing and saying so `5a2c6dbb`
+- test: hold a write with no binding to writing nothing and saying so `4d2f5e98`
+- test: run a test that changes its process state in its own process `10682f5d`
+- test: refuse a removal outside `unsafe` as a write is refused `0f342e70`
+- test: make an `OwnProcess` write of the environment unsafe to call `7c40d905`
+- test: write a test's process state only through its `OwnProcess` `db52ff8a`
+- test: keep a test's variables and panic hook out of the test process `317e56e3`
+- test: run a test in a process of its own with `own_process` `bf9797ad`
+- test: hold a deny item of a list file changed alone `64782fca`
+- test: hold `changes` and its check on a first commit `33abfa7c`
+- test: refuse a list key named as a guarded variable `8366da6a`
+- test: print the refusal under `env` with the guarded list `fe11d1e6`
+- test: run every next verb of the other clone for the home line `b10b6852`
+- test: list and check each route by which a seat is allowed otherwise `9f1c55aa`
+- test: hold `put` to the rows a start checked and the digest line `a23ca3a6`
+- test: run `changes` among the verbs that print no text value `72eab64b`
+- test: list the rows a commit changes and check its message `7f62826c`
+- test: keep the json of a refused run to the printer's lines `a64c9622`
+- test: let a bind that finds no role pass a row file off the head `a27cf521`
+- test: tell two formed seats apart and say the home's line in any verb `ced7b047`
+- test: read the digest first in every verb that answers from the record `175a9cc1`
+- test: ask every repository homma names by its directory and no other `4061c329`
+- test: refuse a binding record that does not read by its place alone `7e572f20`
+- test: leave no key a write set unrecorded when the write is cut `890b2592`
+- test: write only the hook and key rows the start checked `8c80ab68`
+- test: keep the registrations of a repository a regen did not rewrite `36b24623`
+- test: refuse a printed sentence or mark made from a text `ca56c222`
+- test: refuse a guard entry made from a text or added as bare levels `050915fd`
+- test: refuse an empty key and a variable of more than one level `0eff098a`
+- test: refuse a list key that lies under no guarded entry `30abf6a4`
+- test: refuse a setting row that lies under `env` `69c5697e`
+- test: read a repository by its directory under another's variables `e962d507`
+- test: refuse two answers at one key and an answer no class gives `d66bbfae`
+- test: refuse a seat or a role whose id is `formed` or `any` `78138c76`
+- test: read the digest first and cover the list files with it `c84ddbbe`
+- test: leave no record after a bind with no role or a refused one `bb07ab31`
+- test: refuse a surface value holding `produced` or `secret` by name `5b955cd1`
+- test: take away every recorded key with no binding and nothing else `7ebb6bee`
+- test: let the last start win the home and the other clone say so `b27a1cde`
+- test: name each row the vendor's list lacks and count its new keys `9a14b6a8`
+- test: put a produced value, refuse any other row, never echo it `0a6b76a2`
+- test: keep the regen's registrations and a write's keys in either order `4211e3cd`
+- test: name a stale key, a list key and a hook drift by row or entry `5f6464a5`
+- test: stop or report each miss by its rule, with an id stable over runs `a51f7fbf`
+- test: name each key changed at each place, and nothing else, by `check` `03c7c948`
+- test: trace every leaf a write lays over an empty home to the fixture `ed48efd0`
+- test: write over a seat the present chain wrote, keeping its own keys `3aa9bfbd`
+- test: hold a fixture seat equal to what the present chain wrote for it `a1d1be12`
+- test: give the forged composed seat its values, failing on privacy only `6780638c`
+- test: write a fixture seat twice to the same bytes, renaming nothing `36ce57bf`
+- test: list an account setting with no by-hand place as the person's `c2ae812a`
+- test: take away a key homma set that no row gives, never another `15a5dbf7`
+- test: write a place with its lock, its whole lists and others kept `e739e6ed`
+- test: print no text value or secret from any surface verb or refusal `4ce83678`
+- test: lay every row out at every place and a secret at none `63b015eb`
+- test: compose the surface values and the guarded lists by the law `bd8332d3`
+- test: refuse a row under every guarded entry and print the list `a554d457`
+- test: read every form of a surface row into its types or refuse it `ef2fc411`
+- test: run the checks over every kind of the layer and hide a written value `02b8f884`
+- test: read where a hook row is registered and what each place takes `ffc8a753`
+- test: read the surface table and refuse a key it does not know `a98bd304`
+- test: hold the replacing write of a root over its five cases `222bbf72`
+- test: match the writable key case to its formatted source `d5b27992`
+- test: refuse a writable key built by hand beside the guard's value `9fc78511`
+- test: refuse a place only a person writes handed to the place writer `91644dcd`
+- test: refuse the names of a printed line made from a text or by default `75a2f085`
+- test: run the order of a class's items over every set family `db6acf63`
+- test: give the layers read through a config a file of their own `1d760f4e`
+- test: assert exact lines and cover the cases the seat tests left out `d8519e58`
+- test: refuse a non-unicode variable, a layer not folding, and more `d28d75a1`
+- test: read the binding record by its shape and the role flag as a name `272b769f`
+- test: refuse a seat check of a name no row answers `46129097`
+- test: compose and record one seat for every order of its classes `58eec5e7`
+- test: share the seat fixture and give the seat check its own binary `77f9d16e`
+- test: read renames, the common directory and the index through git `d5afc0c0`
+- test: refuse a registry file by what its head and tree copies hold `89cff6d6`
+- test: read the session role through the layers of the manifest `bf633645`
+- test: hold a role as a `RoleTarget` and classes as a non-empty list `c7ca7d6b`
+- test: restore the card and persona tests of behaviour that stands `3b44d5d5`
+- test: generate the agent files by class through `homma agents render` `3ec72c98`
+- test: render and count the cards of the bound role `6674a909`
+- test: answer may-dispatch for listed, unlisted, unbound and formed `5caeb5a5`
+- test: print one line a refusal of `homma seat check` and exit 1 `1c4cf4ee`
+- test: bind every combination of key, variable and option twice equal `a2510d5f`
+- test: answer dispatch from the record after the rows change `479d607c`
+- test: bind a seat and keep its record under the common git directory `2700a7d4`
+- test: refuse a guarded table in a layer git does not track `314acbde`
+- test: refuse rows and tracked layers that differ from the head `c248a4b9`
+- test: hold that the seat kinds are declared by homma's layer alone `c4b90873`
+- test: choose the cards a session loads by its role row `091dcd3d`
+- test: generate one agent file a class with an agent facet `8cfb37fa`
+- test: hold a seat's identity to an agent's entry of the catalogue `4222ed15`
+- test: run the law of composition over every family it declares `2058df94`
+- test: refuse each line of the seat check from a fixture of its own `3f6b957e`
+- test: refuse every reference of the seat kinds naming no row `219bf41b`
+- test: refuse a layer retyping or un-requiring a field of the kinds `bc778931`
+- test: load a row of each seat kind through the registry `bee087af`
+- test: read `role` and `role_var` from `[session]` `dce50e0c`
+- test: read a role as a role row name and a rule by role names `c0bdc23c`
+- test: hold that only the check makes a composed seat `499858c0`
+- test: refuse an answer of a set family at compile time `bf058c5d`
+- test: record the release area green `c79c5e8a`
+- test: record the release area green `22af4911`
+- test: make the killed lock holder the test itself `b17bd6b5`
+- test: take a lock whose holder died at once `e4533bb4`
+- test: hold the capture's copy under a lock and say each loss once `558a0940`
+- test: read a cut transcript whole from the capture's own copy `624b39c8`
+- test: record the core suite's test history `0af847a6`
+- test: record the release area's test history `823f266c`
+- test: plan a virtual workspace with no member named as the repo `4ac84d84`
+- test: read a jsr or npm package beside a crate at every tag `eb05755b`
+- test: run the partial-clone checks over the check itself `66febd41`
+- test: pin a partial clone and a jsr or npm package in the check `e2329951`
+- test: hold the engine manifest to the exact renki requirement `32f988d8`
+- test: plant scripts through one fixture crate every binary reaches `23623a43`
+- test: plant scripts through one fixture crate every binary reaches `8694a9f2`
+- test: install the shook hook in a child and read the libtest summary `6767d300`
+- test: plant scripts through one fixture crate every test binary reaches `46a91fd7`
+- test: plant test scripts through a child and name no real tree `efed0fce`
+- test: plant test scripts through a child and name no real tree `7a8f895e`
+- test: replace the samples the sweep left with invented names `d2505efa`
+- test: name invented trees, handles and owners in every test `474ac2bf`
+- test: plant every script a test runs through a child `954e764e`
+- test: clear the what and ask test debts and split the config file `1948afcb`
+- test: cut the ask and what source tests under the size limit `812008c9`
+- test: plant the regen stub launcher through the one helper `503b5a0d`
+- test: plant the what acceptance set in a fixture `49b88c8a`
+- test: plant the what acceptance set in a fixture `c0553ee6`
+- test: run the what acceptance over a planted workspace `cd64f9be`
+- test: run the what acceptance over a planted workspace `a64f1d4e`
+- test: pin a refused refresh's line to its header, not its model `1f3ea307`
+- test: pin a refused refresh, three lines at once and a commit read `accff798`
+- test: keep a test corpus's index beside the corpus, not in it `2266ed70`
+- test: prove a summary call ends what it started `368a0552`
+- test: record the engine's test history `0044b727`
+- test: hold a nut release's bump commit and tag check to nut.toml `b47f2560`
+
+### other
+
+- Merge remote-tracking branch 'origin/dev' into work/what-the-pinned-engine-leaves `be02a766`
+- Merge remote-tracking branch 'origin/dev' into work/what-the-pinned-engine-leaves `4afc3eb2`
+- doc: name the engine package in the launcher readme without a path `f3655c10`
+- src: say what is so in the comments the launcher ships `bb2b7fae`
+- src: list the comments of the launcher made to say what is so `11da02ee`
+- doc: bring the pages a reader meets to what the trunk does `43969848`
+- doc: list the changes to the pages a reader meets `0fb9ff40`
+- topic: list what a first candidate publishes and what is stale `a614984d`
+- Merge remote-tracking branch 'origin/dev' into work/what-the-pinned-engine-leaves `347fc134`
+- research: write the findings of the borrowed row sketch `79b2dfa5`
+- research: sketch a borrowed row read through the manifest toml reader `903a69ad`
+- Merge remote-tracking branch 'origin/dev' into work/what-the-pinned-engine-leaves `f87cf71a`
+- Merge remote-tracking branch 'origin/dev' into work/what-a-seat-reads-of-its-classes `55c4dabf`
+- Merge remote-tracking branch 'origin/dev' into work/the-check-of-a-stood-up-seat `7d0c207f`
+- Merge branch 'dev' of https://github.com/orgrinrt/homma into work/hook-faults-fixed-where-they-lie `8f365e31`
+- Merge branch 'dev' of https://github.com/orgrinrt/homma into work/b-the-pinned-engine `9fd799c6`
+- doc: add the source changelist of the round `54f6599c`
+- topic: append what the round settled after its third lock `d83b2d77`
+- doc: accept a prompt after a refused start and record the build `79583a90`
+- doc: revise the doc changelist after its third lock `6fb3a157`
+- topic: append what the round settled after its second lock `a9c27045`
+- doc: judge a tree from where its session started `86168955`
+- doc: revise the doc changelist after its second lock `6f4cf129`
+- topic: append what the round settled after its first lock `f3e5fcea`
+- doc: give each tree its own records and a start one order `513e1bd7`
+- doc: revise the doc changelist of a start writing its tree `98cfc614`
+- doc: design a start writing its tree's own files and agent files `307f2dd5`
+- doc: open the doc changelist of a start writing its tree `6a8c62d9`
+- topic: file a start writing the tree it runs in and its agent files `0c12020d`
+- Merge remote-tracking branch 'origin/dev' into work/b-the-pinned-engine `aa479b31`
+- Merge remote-tracking branch 'origin/dev' into work/d-what-a-class-gives `9a0d1c4f`
+- src: tighten the low items of the start's source `1d7722a8`
+- src: keep the unix dev-dependency header after the others `37fcff8c`
+- src: read a clone's origin as its own configuration writes it `57e7c7b8`
+- src: exit a wait over steps no process runs at two `c0027a24`
+- src: run a start's clones from the repositories its record holds `89d7347c`
+- src: take the role option on a start and on its prompt `427e2927`
+- src: keep the start record true under writers and failures `e7ed69ec`
+- src: amend the source changelist for the start's fixes `bc56c378`
+- src: clone the repositories a start's seat needs and say what lacks `708db2b0`
+- doc: say where the two added sentences of the release sit `7a78a495`
+- doc: design the engine at a pin and the built file a release makes `a94dc8e4`
+- doc: add the doc changelist of the pinned engine `faf572c9`
+- topic: file the pinned engine, its rows, its install and its release `5bf3215b`
+- src: ask a person for a role where a start's input is a terminal `8ced7446`
+- src: state the record lock and what parts six and seven write `128cd239`
+- src: hold the start record's lock while a verb changes it `511d5504`
+- src: read a start's prompt, bind its role and start the steps it frees `688eac73`
+- src: state what a prompt writes and tighten parts five and six `ba348b3d`
+- src: add the group list and the readme row of start to the changelist `1a02440d`
+- src: run a start's steps in a process of its own with the verbs on it `56403ea9`
+- src: add the binding record's read of a plan to the source changelist `5dc8503f`
+- src: name the files of part four and how its runner is called `a0b5a315`
+- doc: write every denial to the host and name what guards `5c96e988`
+- doc: carry every deny line and name what guards in the changelist `3ed217d4`
+- src: run a start's payload, bind, surface and filed misses and record `f32442b4`
+- src: name the files of part three and the list unlisted is left without `37cf9a0d`
+- src: state the shape of a start's record in the source changelist `fa258fe4`
+- src: declare a start's kinds, check its rows and order its steps `337148f9`
+- doc: design the tool row, the denial and what a seat is given `f2998064`
+- doc: add the doc changelist of what a class gives a seat `4d1e226a`
+- topic: what a class gives a seat, the tool row and the denial `c6656a5a`
+- src: read the start table and let local set write the role `72cc643c`
+- doc: add the source changelist of a start of homma's own `8e26859b`
+- doc: settle the second reading of the design of a start `4b55486e`
+- doc: answer the reading of the design of a start of homma's own `4bcd74b1`
+- research: write the findings of the terminal sketch `b24b6342`
+- doc: design a start of homma's own as steps a seat's classes give `82c4b641`
+- doc: open the doc changelist of a start of homma's own `686eef91`
+- topic: file a start of homma's own, its rows and its sources `ad250cf0`
+- doc: bring the source changelist in line with the third fix `624cd055`
+- doc: bring the source changelist in line with the second fix `1c9ffcd4`
+- doc: bring the source changelist in line with the fix as it stands `225a0bff`
+- doc: add the source changelist for the check and witness fixes `d7b5bdbb`
+- doc: say what the check reads of a spelling and of a syntax error `e41318eb`
+- topic: file what the check says of a file it cannot parse `76dc1dea`
+- doc: write the source changelist of the round on local variables `35be498c`
+- doc: open a round on git's local variables and the wire stub `8202092e`
+- doc: bring the source changelist in line with the source as it stands `1debaf7f`
+- doc: add the source changelist of the check and witness round `2b715a67`
+- doc: render the fixture design with the check's reading `48aeda50`
+- doc: say what the check reads and that a process has one witness `6cdce6b3`
+- topic: file the check on a test's process and the one witness `287c551d`
+- doc: bring the source changelist in line with the common directory `ed295323`
+- doc: add the source changelist of the marker and search round `166e5d45`
+- doc: say how a search in a linked worktree names the indexes `20224800`
+- doc: add the topics and doc changelist of a marker and search round `088d685a`
+- doc: say the refusal test of the source changelist runs only off unix `65426b31`
+- doc: bring the source changelist in line with the kept keys and sweep `38c4862a`
+- doc: bring the source changelist in line with the source as it stands `a35bdd28`
+- doc: say the git library's open reads no variable naming a config file `0b4a406d`
+- doc: say in the source changelist what is built short and where `0a1bcf8b`
+- src: name the tests the take-down keeps failing `aaef98b3`
+- src: list the source of the third seat round `27484f13`
+- doc: record the test helper as done on the trunk `be30dd5b`
+- Merge remote-tracking branch 'origin/dev' into work/job-rw-05d-a-settings-write-with-no-seat-bound-is-refused-an `8bfa5a5f`
+- src: say what the hook helper carries and name the removal case `c320627b`
+- src: name the control of the refused write `bc2d6c85`
+- src: list the unsafe writes and their callers `377bef9d`
+- doc: make the witness's writes unsafe and say the check plainly `09707f07`
+- doc: list the unsafe writes and the check said without its name `cdebacbf`
+- topic: say a test's own process truly and in plain terms `f3e6df49`
+- src: name what the lint reads and refuses beyond a plain call `ef246f5d`
+- src: list the witness, the mark and the lint for the source `bc3ecf79`
+- doc: hold a test's own process by a witness, a mark and a lint `5aa49321`
+- src: list the tests that move into a process of their own `a5b85871`
+- doc: say which tests keep calling alone and passed themselves `a78c6a70`
+- doc: regenerate the fixture document `05ce2df6`
+- doc: a test changing its process's state runs in its own process `25b5300c`
+- doc: list the fixture design's gain for a test's own process `96306f25`
+- topic: no test changes what the other tests of its binary share `877dace3`
+- doc: state the no-lock refusal and tidy two entries `8c3ea94a`
+- doc: correct the claims of the round's doc changelist `becb95d1`
+- doc: take verb rows as tool rows and answer the second read `ebc114dc`
+- doc: claim the third seat round again after the second read `e45f98a1`
+- topic: answer the second read and take verb rows as tool rows `62060589`
+- doc: answer the first read and write the allow lines for verbs `bd34b12a`
+- doc: claim the sections the first read of the round changes `21bd1bf3`
+- topic: answer the first read and write the allow lines for verbs `6cb1c64f`
+- Merge remote-tracking branch 'origin/dev' into work/job-rw-05d-a-settings-write-with-no-seat-bound-is-refused-an `6d1cdf52`
+- doc: refuse a write with no seat bound and say what the reads left `80644a0e`
+- doc: claim the sections the third seat round changes `8eb0b27d`
+- topic: refuse a write with no seat bound and take up the reads `fb71c257`
+- doc: say the role retarget and the hook rows' config in the changelist `6fb43b00`
+- doc: bring the source changelist in line with the seat and its lines `5f7a05e3`
+- doc: say the safety of the hook variables helper rests on nextest `757a3c02`
+- doc: bring the source changelist in line with the readers and changes `27b84230`
+- doc: bring the source changelist in line with the write path `1e2b1939`
+- doc: bring the source changelist in line with the guard and the printer `f9c0c644`
+- doc: bring the source changelist in line with what the tree holds `919ff387`
+- doc: write the source changelist of the surface half `35897651`
+- doc: keep the commit index for a read of the commit being made `c30980ef`
+- doc: say the two kinds of git read in the doc changelist `b77fca61`
+- topic: append the reads a commit hook makes of its own index `95739126`
+- doc: add the sentences of round `202612062124-cfkg` to the seat `069448a8`
+- doc: name the head check test in the doc changelist `bdb2b094`
+- doc: add the doc changelist of round `202612062124-cfkg` `5b083bb0`
+- topic: open round `202612062124-cfkg` on a binding and an answer `bbf1aa8b`
+- doc: bring the source changelist up to the last fixes `e6a4bdd4`
+- doc: name the split layer tests in the source changelist `ea16f399`
+- doc: bring the source changelist up to the fixed seat source `1a6abe84`
+- build: take the registry crate by branch as its siblings are `82846ee5`
+- src: write the first source half of the seat and surface round `3e9085e8`
+- doc: list every template the seat and surface round changes `d4d24fac`
+- topic: answer the second reading of the seat and surface round `db36185a`
+- doc: list the templates of the one seat and surface round `c1978c25`
+- topic: one round for the seat, its classes and its surface `d94379fc`
+- doc: name what the seat design leaves open in its changelist `2f978310`
+- doc: list the templates the seat round changes `1abb6dc1`
+- topic: a seat and its classes are rows, summed before a start `7a5ae163`
+- doc: list the templates the surface key round changes `849a8beb`
+- topic: a surface key is one row and one generator writes it `215967e7`
+- Merge remote-tracking branch 'origin/dev' into work/homma-nudge-replays-a-stopped-call `c0cbc6b2`
+- Merge remote-tracking branch 'origin/dev' into work/capture-reads-a-cut-transcript `c014fb01`
+- src: clear the clippy findings of the engine workspace `4d714181`
+- Merge remote-tracking branch 'origin/dev' into work/homma-release-check-sandwiched `c9e7e485`
+- Merge remote-tracking branch 'origin/dev' into work/homma-nudge-upkeep `a89eaad2`
+- Merge remote-tracking branch 'origin/dev' into work/homma-nudge-upkeep `4ced5729`
+- Merge remote-tracking branch 'origin/work/homma-research-standalone' into work/homma-nudge-upkeep `6770aa30`
+- Merge remote-tracking branch 'origin/dev' into work/homma-release-clean `711150cd`
+- Merge remote-tracking branch 'origin/dev' into work/homma-nudges `2befa4ee`
+- Merge remote-tracking branch 'origin/dev' into work/homma-nudges `08ea541d`
+- design: declare a nudge as a row of the agent table `820fbee8`
+- design: open the round on a nudge as a declared row `720a04f1`
+- Merge remote-tracking branch 'origin/dev' into work/homma-answers-2 `bc22b23e`
+- Merge remote-tracking branch 'origin/dev' into work/homma-tail-2 `a6f068ce`
+- Merge remote-tracking branch 'origin/dev' into work/homma-answers-2 `d6165886`
+- Merge remote-tracking branch 'origin/dev' into work/homma-tail-1 `1880790c`
+- Merge remote-tracking branch 'origin/dev' into work/homma-tail-2 `aa085f1a`
+- Merge remote-tracking branch 'origin/dev' into work/homma-tail-3 `a2db5c23`
+- Merge remote-tracking branch 'origin/dev' into work/homma-live `7bf33f7d`
+- Merge branch 'live-job1-fix' into work/homma-live `119c1116`
+- doc: design the live defaults as configuration in three landings `da344f0c`
+- doc: design a fixture crate every test binary reaches `de6351b7`
+- build: follow muisti dev and pin its head `00d5c618`
+- Merge remote-tracking branch 'origin/dev' into work/hooks-lane-gate `1d16848b`
+- Merge remote-tracking branch 'origin/dev' into work/guards-lane `b5d359f9`

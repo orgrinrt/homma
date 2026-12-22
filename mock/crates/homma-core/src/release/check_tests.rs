@@ -298,6 +298,9 @@ fn the_working_version_must_be_above_the_published_and_the_smallest_step_at_the_
 #[test]
 fn the_registry_must_ascend_skip_nothing_and_match_the_tags_both_ways() {
     let f = Fixture::crate_at("0.1.0");
+    // the tagged commit is a run's bump, so the tag is a release half done
+    f.commit("chore: release 0.1.0");
+    f.git(&["push", "--quiet", "origin", "main"]);
     f.tag("v0.1.0");
     let findings = run(&f, &published(&["0.1.0", "0.3.0", "0.2.0"]), None);
     let ids = ids(&findings);
@@ -415,30 +418,6 @@ fn packages_are_read_off_a_workspace_and_a_private_member_is_skipped() {
 }
 
 #[test]
-fn the_tag_name_follows_the_repos_convention() {
-    let v = Version::new(1, 2, 3);
-    assert_eq!(tag_name(&[], &v), "v1.2.3");
-    assert_eq!(tag_name(&["v0.1.0".into()], &v), "v1.2.3");
-    assert_eq!(tag_name(&["0.1.0".into()], &v), "1.2.3");
-    assert_eq!(tag_name(&["0.1.0".into(), "v0.2.0".into()], &v), "v1.2.3");
-    assert_eq!(tag_version("v0.1.0"), Some(Version::new(0, 1, 0)));
-    assert_eq!(tag_version("0.1.0"), Some(Version::new(0, 1, 0)));
-    assert_eq!(tag_version("light"), None);
-}
-
-#[test]
-fn a_repo_with_no_tags_gets_the_style_the_caller_names_and_one_with_tags_keeps_its_own() {
-    let v = Version::new(0, 1, 0);
-    assert_eq!(tag_name_or(&[], &v, ""), "0.1.0");
-    assert_eq!(tag_name_or(&[], &v, "v"), "v0.1.0");
-    assert_eq!(tag_name_or(&["v0.0.1".into()], &v, ""), "v0.1.0");
-    assert_eq!(tag_name_or(&["0.0.1".into()], &v, "v"), "0.1.0");
-    // tags that are no version say nothing of the style
-    assert_eq!(tag_name_or(&["archive/old".into()], &v, ""), "0.1.0");
-    assert_eq!(tag_name_or(&["archive/old".into()], &v, "v"), "v0.1.0");
-}
-
-#[test]
 fn adjacency_is_one_step_at_any_level_and_zero_to_one_counts() {
     let v = |s: &str| s.parse::<Version>().unwrap();
     assert!(is_adjacent(&v("0.1.0"), &v("0.1.1")));
@@ -549,3 +528,6 @@ fn a_nut_toml_bump_on_main_carries_a_tag() {
     f.tag("v0.2.0");
     assert!(!ids(&findings(&p)).contains(&"tag.bump.tagged"));
 }
+
+#[path = "check_newest_tests.rs"]
+mod newest;

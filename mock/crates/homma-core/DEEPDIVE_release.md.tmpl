@@ -10,8 +10,9 @@ and on the badge a reader lands on afterwards.
 A release is a merge of `dev` into `main`, and every such merge is one. Four
 things travel together and a release is half done until all four exist: the
 merge commit on `main`, an annotated tag on that commit named for the version,
-a GitHub release on that tag whose body is the changelog block, and the registry
-publish of the version the manifest names. Nothing is released off `dev`, and a
+a GitHub release on that tag whose body is the changelog block, cut where it is
+longer than the workspace bounds a body, as the section on the changelog says,
+and the registry publish of the version the manifest names. Nothing is released off `dev`, and a
 release tag on any commit `main` cannot reach is a defect the check below names.
 A repository may also declare files its release builds, and they travel with
 the forge release, as the section on a built file says.
@@ -350,7 +351,9 @@ skip no number (`semver.gaps`; a pre-release of a legal next version, a later
 pre-release of the same version and its release are each one step), every published version has a tag
 (`reg.orphan`), the newest tag has a published version (`reg.unpublished`,
 which blocks on the newest tag and warns on older ones, since a tag from before
-the package was ever published is history and not a release nobody finished),
+the package was ever published is history and not a release nobody finished,
+and where the registry holds no version of the package, live or yanked, and no
+release run began the tag, the newest tag warns as an older one does),
 and where a package ships on both jsr and npm the two hold the same set
 (`both.sameset`). A crate whose versions are the repository's tags, the root's
 package, a member of a workspace whose root carries the version, or the primary
@@ -370,7 +373,12 @@ the root manifest that carried it. A jsr or npm package is read against every
 tag. These rows read every package the repository ships, as its manifests name
 them, and every package the registry answered for. A package the registry has
 no answer for reads as one with nothing published, so it is reported at the
-tags it is read against however the answers were gathered.
+tags it is read against however the answers were gathered. A release run began
+a tag where a bump, a commit with one parent whose subject is `chore: release
+<version>` naming the tag's version, as the run reads one below, lies at or
+under the tag's commit; a commit of two parents under that subject is none. A
+shallow clone, which may not hold the bump, reads every tag as one a run began.
+A rider's and an own line's newest tag are read as their sections say.
 
 The tree: clean, on a branch, nothing unpushed, no untracked file
 (`tree.clean`, `tree.attached`, `tree.pushed`, `tree.untracked`), and no
@@ -455,7 +463,11 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    refuses with both numbers rather than picking one. With `--dry-run` it stops
    here. The plan also names every built file the repository declares, which
    the run builds and checks between steps 4 and 5, as the section on a built
-   file says.
+   file says. Where a block is longer than the workspace bounds a release
+   body, the plan says the forge release's body is cut and at how many bytes,
+   as the section on the changelog says; a bound that cannot hold the block's
+   heading and the line that closes a cut body refuses the plan, naming the
+   key, the bound and the bytes those two take, before anything moves.
 4. Bumps the manifest on `dev`, moves the lines that name its version,
    prepends the block to `CHANGELOG.md`, commits them
    as one commit, and pushes `dev`. A `dev` that takes the push gets the
@@ -502,9 +514,10 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    declares built files, the tag's message is the tag followed by their rows,
    as the section on a built file says, and it is the last argument the route
    is given.
-7. Creates the forge release on the tag with the changelog block as its body.
-   Where the route took the tag, the release is asked of it too,
-   `forge_route release <repo root> <tag>` with the block as `FR_NOTES`, and a
+7. Creates the forge release on the tag with the body the section on the
+   changelog makes of the block. Where the route took the tag, the release is
+   asked of it too, `forge_route release <repo root> <tag>` with that body as
+   `FR_NOTES`, and a
    release that exists is made already; the command makes a pre-release that
    is never the latest for a version with a pre-release part, and the latest
    for a stable one. Where the workspace declares that it attaches, every built
@@ -888,16 +901,26 @@ before step 5. The file is kept under homma's cache directory, in
 ### The rows, and the tag that holds them
 
 A file's row is what a pinning repository's manifest takes under
-`[<pin_key>.<target>]`: `rev`, the commit the tag names, `url`, the forge
-release's address of the file where it is attached, and `sha256`, its digest.
-The rows are written through the manifest's own type for them, the one the
-engine's manifest parses, so the release keeps no second shape of a row.
+`[<pin_key>.<target>]`: `rev`, the commit the tag names; `url`, where the
+run attaches, the address the file will have on the forge release, the
+repository's web address followed by `/releases/download/<tag>/<file>`, the one
+form both forges serve a release's file at; and `sha256`, its digest. Each
+field is written through the kind the launcher library's crate of contracts
+holds for it, the kinds the engine's manifest reads a row with, so the release
+keeps no second shape of a field.
 
 Step 6 writes the rows into the tag's message, after the tag's name, so the
 release's rows are read from the repository itself by anyone who can read its
 tags, and a repository that copies a row from there trusts whoever may write
-those tags. The run prints the same rows last. A row of a file the run does not
-attach leaves `url` out, for whoever holds the file to add.
+those tags; such a repository copies them into its manifest with `homma engine
+pin`, as the design's section on the engine at a pin says. The run prints the same rows
+last. A row of a file the run does not
+attach, or whose address is not https, leaves `url` out, for whoever holds the
+file to add; such a row is no whole row, and every reader of a manifest refuses
+it until its `url` is added. The `url` is written at step 6, before step 7
+attaches, so a file whose attach fails is named by an address that serves
+nothing until a run naming the tag's version attaches it, and the launcher
+builds from source meanwhile.
 
 ### Whether a workspace attaches
 
@@ -913,8 +936,12 @@ leaves the files on the release; `--no-attach` keeps one run from attaching.
 ### A release the tag began
 
 A run naming the version of a tag that is already on the release line
-finishes the release that tag began. It reads the rows from the tag, makes the
-forge release where there is none, and, where the workspace attaches, attaches
+finishes the release that tag began. It reads the rows from the tag, a row
+without `url` among them, makes the
+forge release where there is none, its body made as the section on the
+changelog says from the block the tag's own changelog file holds for its
+version, the plan's where the file holds none, and a bound too small for that
+block's heading and closing line refusing before the tag is held, and, where the workspace attaches, attaches
 each file the tag names that the release lacks: the kept copy where its digest
 is the tag's, and otherwise a build of the tag's tree made as above, attached
 only where its digest is the tag's, the file left off and named where it is
@@ -986,9 +1013,25 @@ per release, kept forever. A block opens with the version and the date and
 carries the commits since the previous tag grouped by their conventional prefix,
 `feat`, `fix`, `docs`, `refactor`, `chore`, `test`, in that order, one line each
 in the commit's own words with its short sha, and the pull request number where
-the merge commit carries one. Commits with no prefix land under `other`. The
-same block, verbatim, is the GitHub release body. There is no summary paragraph
-and no prose the tool writes on its own.
+the merge commit carries one. Commits with no prefix land under `other`.
+
+The release body is the block where it fits the bound. Otherwise it is the
+block's longest run of whole lines from its top that fits with a blank line and
+one closing line, `` The whole block is in `<file>` at `<tag>`. ``, the file
+being the changelog file's path from the repository's root, so `CHANGELOG.md`
+for the repository's line and the member's own for a line of its own. The
+changelog file keeps the whole block. The bound is `body_max_bytes` of the
+workspace manifest's `[release]` table, counted in bytes of the body as UTF-8,
+which no count of its characters exceeds. Its default, 120000, lies under the
+125000 characters GitHub takes as a release body and under the 131072 bytes
+Linux takes for the one environment string the route is handed the body in. A
+value that is no whole number above zero makes the table not read, and the run
+refuses before any repository runs, as it does for `attach`; a bound above
+either wall is taken as given, since the walls are the route's and the forge's.
+The cut is made where the body is made, by the run and by the run that
+finishes a release its tag began alike, never in the file, so a rerun over a
+tag whose block is fixed gets the same body. There is no summary paragraph, and
+the closing line is the one line of prose the tool writes into a body.
 
 ## Badges
 

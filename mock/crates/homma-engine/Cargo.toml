@@ -1,7 +1,7 @@
 [package]
 name = "homma-engine"
 version = "0.0.0"
-description = "Workspace management CLI for multi-repo Rust workspaces. Native git/forge ops, replaces gh-CLI usage."
+description = "One command for a directory of repositories that belong together. Speaks git and the forge apis itself, no shelling out to a provider cli."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -53,12 +53,13 @@ muisti = { git = "ssh://git@github.com/orgrinrt/muisti", branch = "dev", default
 [target.'cfg(unix)'.dependencies]
 # renki and renki-dirs at the exact version the launcher takes, so the two halves build one renki;
 # `tests/one_renki.rs` fails while they differ.
-renki = "=0.0.5-rc.6"
+renki = "=0.0.5-rc.8"
 renki-dirs = "=0.0.3-rc.1"
 notko = { version = "0.0.1", default-features = false }
 # A child the engine may have to end leads a process group, and the group is ended by a signal sent
-# from homma, never by whatever `kill` is on `PATH`.
-rustix = { version = "1.1.6", features = ["process"] }
+# from homma, never by whatever `kill` is on `PATH`. A removal walks its paths by held directory
+# handles, opening each level from the one above it and following no link.
+rustix = { version = "1.1.6", features = ["fs", "process"] }
 
 [dev-dependencies]
 assert_cmd = "2"

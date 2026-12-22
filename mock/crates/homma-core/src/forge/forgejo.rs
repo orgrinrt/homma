@@ -331,6 +331,27 @@ impl Forge for ForgejoClient {
             .map(|_| ())
             .map_err(|e| map_ureq_error(e, owner, name))
     }
+
+    fn release_files(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+    ) -> Result<Option<Vec<String>>, ForgeError> {
+        let url = format!("{}/releases/tags/{tag}", self.repo_path(owner, name));
+        match self.get(&url) {
+            Ok(response) => {
+                let held: ReleaseHeld = response.into_json().map_err(box_backend)?;
+                Ok(Some(held.names()))
+            },
+            Err(e) => {
+                match *e {
+                    ureq::Error::Status(404, _) => Ok(None),
+                    e => Err(map_ureq_error(e, owner, name)),
+                }
+            },
+        }
+    }
 }
 
 /// A multipart boundary no part of `bytes` holds: the boundary is lengthened

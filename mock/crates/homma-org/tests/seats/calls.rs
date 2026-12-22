@@ -154,6 +154,30 @@ fn a_seat_s_permission_allow_is_its_lists_allow_lines_and_its_allowed_calls_less
     assert_eq!(seat.permission_deny(), keys(&seat.calls().denied));
 }
 
+// Mutation that fails it: `allows_as` leaving the items of a list, or the key a list lies under,
+// out of what it compares fails the cases that differ in one of them; one comparing the order the
+// items were written in fails the case that only reorders them.
+#[test]
+fn a_seat_allows_as_another_when_its_guarded_lists_spell_the_same_lines() {
+    let rows = ROWS.replace("denies =", "lists = [\"base\"]\ndenies =");
+    let composed = |list: &str| {
+        seat(
+            checked_with(&rows, Some("Bash"), &[("base", list)]).unwrap(),
+            "giving",
+        )
+    };
+    let base = composed(r#"{ "permissions": { "allow": ["Read", "Bash(ls)"] } }"#);
+    let reordered = composed(r#"{ "permissions": { "allow": ["Bash(ls)", "Read"] } }"#);
+    let other_item = composed(r#"{ "permissions": { "allow": ["Read", "Bash(pwd)"] } }"#);
+    let fewer = composed(r#"{ "permissions": { "allow": ["Read"] } }"#);
+    let other_key = composed(r#"{ "enabledPlugins": { "a@b": false } }"#);
+    assert!(base.allows_as(&base));
+    assert!(base.allows_as(&reordered) && reordered.allows_as(&base));
+    for different in [&other_item, &fewer, &other_key] {
+        assert!(!base.allows_as(different) && !different.allows_as(&base));
+    }
+}
+
 #[test]
 fn a_seat_with_no_class_giving_a_call_has_no_calls() {
     let seats = checked(
@@ -257,4 +281,40 @@ fn a_row_no_class_gives_needs_no_shell_tool() {
     );
     assert_ne!(unused, ROWS);
     checked_with(&unused, None, &[]).unwrap();
+}
+
+// Fails where a tool row naming the verb a start runs a removal by is not refused, or where one
+// naming another verb of `start` is.
+#[test]
+fn a_tool_row_naming_the_removal_s_child_verb_is_refused_and_another_start_verb_is_not() {
+    for verb in [r#"["start", "removal"]"#, r#"["start", "removal", "x"]"#] {
+        let rows = ROWS.replace(r#"verb = ["tools", "run"]"#, &format!("verb = {verb}"));
+        assert_ne!(rows, ROWS);
+        let refused = checked(&rows).expect_err("refused");
+        assert_eq!(refused.len(), 1, "{refused:?}");
+        assert!(
+            refused[0].contains("the tool `runs`") && refused[0].contains("`homma start removal`"),
+            "{refused:?}"
+        );
+    }
+    let wait = ROWS.replace(r#"verb = ["tools", "run"]"#, r#"verb = ["start", "wait"]"#);
+    checked(&wait).unwrap();
+}
+
+// Mutation: the listing's verb left out of the verbs the check refuses passes both rows; a refusal
+// that names the removal's verb for it fails the words. The control, `["start", "show"]`, passes.
+#[test]
+fn a_tool_row_naming_the_found_listing_s_child_verb_is_refused_and_another_start_verb_is_not() {
+    for verb in [r#"["start", "found"]"#, r#"["start", "found", "x"]"#] {
+        let rows = ROWS.replace(r#"verb = ["tools", "run"]"#, &format!("verb = {verb}"));
+        assert_ne!(rows, ROWS);
+        let refused = checked(&rows).expect_err("refused");
+        assert_eq!(refused.len(), 1, "{refused:?}");
+        assert!(
+            refused[0].contains("the tool `runs`") && refused[0].contains("`homma start found`"),
+            "{refused:?}"
+        );
+    }
+    let show = ROWS.replace(r#"verb = ["tools", "run"]"#, r#"verb = ["start", "show"]"#);
+    checked(&show).unwrap();
 }

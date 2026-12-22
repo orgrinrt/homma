@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use homma_core::Config;
+use homma_org::agents::Facets;
 use homma_org::seats;
 
 use super::generation::{self, Gathered, Loaded, Report, Where};
@@ -84,15 +85,47 @@ fn dirs_listed(
     dirs
 }
 
-/// The agent files of the tree of `cfg`'s workspace generated: only what moved where the tree's
-/// generation record holds, every file otherwise. Where `write` is not set the run reads, renders
-/// and asks git of every path, and writes, makes and takes away nothing.
+/// The files the seat bound in the clone at `root` is given: the classes it may dispatch and its
+/// main thread's facet, from the binding record, and none where no seat is bound. A directory that
+/// is no git work tree holds no binding record, so it is bound to no seat.
+///
+/// # Errors
+/// The binding record does not read ([`crate::cmd::seat::RecordUnread`]), or git cannot say which
+/// tree `root` is.
+pub(crate) fn bound(root: &Path) -> Result<Facets> {
+    let tree = homma_core::release::git::work_tree::locate(root)
+        .with_context(|| format!("git cannot say which tree {} is", root.display()))?;
+    if tree.is_none() {
+        return Ok(Facets::default());
+    }
+    Ok(crate::cmd::seat::bound_record(root)?
+        .map(|record| record.facets())
+        .unwrap_or_default())
+}
+
+/// The files `seat` is given, composed as a bind composes it: the classes it may dispatch and its
+/// main thread's facet.
+pub(crate) fn of_seat(seat: &homma_org::seats::ComposedSeat) -> Facets {
+    Facets::of(
+        seat.dispatches().allowed.keys().cloned(),
+        seat.agent().map(|a| a.value.clone()),
+    )
+}
+
+/// The agent files of the tree of `cfg`'s workspace generated, the ones `given` names: only what
+/// moved where the tree's generation record holds, every file otherwise. Where `write` is not set
+/// the run reads, renders and asks git of every path, and writes, makes and takes away nothing.
 ///
 /// # Errors
 /// The rows do not load ([`RowsRefused`]), a path is not ignored (`NotIgnored`), a template does
 /// not render, a class names a template that is not authored or two classes one, or a write is
 /// refused.
-pub(crate) fn generate(cfg: &Config, manifest: &Path, write: bool) -> Result<Generated> {
+pub(crate) fn generate(
+    cfg: &Config,
+    manifest: &Path,
+    given: &Facets,
+    write: bool,
+) -> Result<Generated> {
     let src = authored_dir(cfg);
     let dst = cfg.workspace.path.join(GENERATED);
     let root = &cfg.workspace.path;
@@ -109,6 +142,7 @@ pub(crate) fn generate(cfg: &Config, manifest: &Path, write: bool) -> Result<Gen
         dst: &dst,
         record: record.as_deref(),
         denied: &denied,
+        given,
     };
     let report = generation::generate(
         &at,

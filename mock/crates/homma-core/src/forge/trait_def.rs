@@ -122,6 +122,23 @@ pub trait Forge {
         file: &str,
         bytes: &[u8],
     ) -> Result<(), ForgeError>;
+
+    /// The names of the files the release of `tag` holds, or none where the forge has no release
+    /// on that tag: `GET /repos/{owner}/{name}/releases/tags/{tag}` on both forges, a 404 being a
+    /// release that is not there.
+    fn release_files(
+        &self,
+        owner: &str,
+        name: &str,
+        tag: &str,
+    ) -> Result<Option<Vec<String>>, ForgeError>;
+}
+
+impl ReleaseHeld {
+    /// The names of the files the release holds.
+    pub(crate) fn names(&self) -> Vec<String> {
+        self.assets.iter().map(|a| a.name.clone()).collect()
+    }
 }
 
 /// `text` made safe to put in a query string: every byte but an unreserved

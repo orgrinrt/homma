@@ -9,7 +9,14 @@
 use std::fs;
 use std::path::Path;
 
+use homma_api::session::{Place, Session};
 use homma_org::modes::{Modes, ModesError};
+
+/// A session of no role in a place of its own: what a mode that declares no
+/// audience is rendered for.
+fn everyone() -> Session {
+    Session::every(Place::Local)
+}
 
 fn mode(dir: &Path, file: &str, kind: &str, body: &str) {
     fs::write(
@@ -42,7 +49,7 @@ fn a_mode_is_written_as_a_skill_with_its_frontmatter_built_from_the_meta() {
     let m = Modes::load(&d.path().join("modes"), "mode-", 500).unwrap();
     assert_eq!(m.modes.len(), 1, "the settings file is not a mode");
     let out = d.path().join("skills");
-    let written = m.render(&out).unwrap();
+    let written = m.render(&out, &everyone()).unwrap();
     assert_eq!(written, [out.join("mode-review/SKILL.md")]);
     assert_eq!(
         fs::read_to_string(&written[0]).unwrap(),
@@ -83,7 +90,7 @@ fn remove_takes_out_an_earlier_mode_skill_and_nothing_else() {
     let d = tree();
     let m = Modes::load(&d.path().join("modes"), "mode-", 500).unwrap();
     let out = d.path().join("skills");
-    m.render(&out).unwrap();
+    m.render(&out, &everyone()).unwrap();
     fs::create_dir_all(out.join("other")).unwrap();
     assert_eq!(m.remove(&out).unwrap(), ["mode-review"]);
     assert!(!out.join("mode-review").exists());

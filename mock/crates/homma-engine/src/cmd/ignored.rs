@@ -146,6 +146,18 @@ fn remember(tree: &Path, paths: &[&str]) {
     });
 }
 
+/// The same for the one file `target` that `root` proved, asked by its path under `root`.
+///
+/// # Errors
+/// As [`require`].
+pub(crate) fn require_target(root: &Root, target: &ContainedPath) -> Result<()> {
+    let tree = root.as_abs().as_path();
+    let Ok(rel) = target.as_path().strip_prefix(tree) else {
+        return Ok(());
+    };
+    require(tree, &[&rel.to_string_lossy()])
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Scope, require};
@@ -168,16 +180,4 @@ mod tests {
         }
         assert!(require(plain.path(), &[".claude/settings.local.json"]).is_ok());
     }
-}
-
-/// The same for the one file `target` that `root` proved, asked by its path under `root`.
-///
-/// # Errors
-/// As [`require`].
-pub(crate) fn require_target(root: &Root, target: &ContainedPath) -> Result<()> {
-    let tree = root.as_abs().as_path();
-    let Ok(rel) = target.as_path().strip_prefix(tree) else {
-        return Ok(());
-    };
-    require(tree, &[&rel.to_string_lossy()])
 }

@@ -50,24 +50,6 @@ fn say_nothing_is_written(failure: &anyhow::Error) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use super::{NoDirectoryLock, no_lock};
-
-    // Mutation: a start that takes a platform with no lock for any other refusal of a write refuses
-    // where the design has it go on, and one that takes every refusal for it goes on over a write
-    // that failed; the platform itself is not one a test can stand in for without a seam.
-    #[test]
-    fn only_a_platform_with_no_lock_is_a_refusal_a_start_goes_on_over() {
-        let none = anyhow::Error::from(NoDirectoryLock::of(Path::new("/a/place"), "place writer"))
-            .context("writing the place");
-        assert!(no_lock(&none));
-        assert!(!no_lock(&anyhow::anyhow!("a write that failed")));
-    }
-}
-
 /// The start refused at the surface for `causes`: written into the record, printed, exit 1.
 fn refuse(path: &Path, causes: Vec<String>) -> Result<Result<(), Outcome>> {
     for line in &causes {
@@ -75,7 +57,6 @@ fn refuse(path: &Path, causes: Vec<String>) -> Result<Result<(), Outcome>> {
     }
     Record::update(path, |rec| {
         rec.refused = Some(Refused::Surface);
-        rec.running = false;
         rec.causes = causes;
     })?;
     Ok(Err(Outcome::Exit(1)))
@@ -120,7 +101,13 @@ pub(super) fn lay(
     // met again.
     let local: &[&str] = if read.is_some() { &[".claude/settings.local.json"] } else { &[] };
     asked.also(local);
-    match agent_files::generate(cfg, manifest, false) {
+    // The files this start gives: the bound seat's, read from the very record whose bytes were
+    // digested above, and none for a start that binds nothing.
+    let given = read
+        .as_ref()
+        .map(|(record, _)| record.facets())
+        .unwrap_or_default();
+    match agent_files::generate(cfg, manifest, &given, false) {
         Err(failure) if failure.downcast_ref::<NotIgnored>().is_some() => {
             return refuse(path, lines(&failure));
         },
@@ -144,8 +131,9 @@ pub(super) fn lay(
         Err(failure) if no_lock(&failure) => say_nothing_is_written(&failure),
         Err(failure) => return refuse(path, lines(&failure)),
     }
-    // 3.3 The agent files, bound or not.
-    match agent_files::generate(cfg, manifest, true) {
+    // 3.3 The agent files of the bound seat; a start with no binding writes none and takes away
+    // the ones the record holds.
+    match agent_files::generate(cfg, manifest, &given, true) {
         Err(failure) if no_lock(&failure) => say_nothing_is_written(&failure),
         Ok(generated) => {
             let report = generated.report;
@@ -183,4 +171,22 @@ pub(super) fn lay(
         rec.causes.clear();
     })?;
     Ok(Ok(()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::{NoDirectoryLock, no_lock};
+
+    // Mutation: a start that takes a platform with no lock for any other refusal of a write refuses
+    // where the design has it go on, and one that takes every refusal for it goes on over a write
+    // that failed; the platform itself is not one a test can stand in for without a seam.
+    #[test]
+    fn only_a_platform_with_no_lock_is_a_refusal_a_start_goes_on_over() {
+        let none = anyhow::Error::from(NoDirectoryLock::of(Path::new("/a/place"), "place writer"))
+            .context("writing the place");
+        assert!(no_lock(&none));
+        assert!(!no_lock(&anyhow::anyhow!("a write that failed")));
+    }
 }

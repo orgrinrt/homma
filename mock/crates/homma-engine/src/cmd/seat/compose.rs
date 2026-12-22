@@ -26,6 +26,10 @@ pub(crate) enum Composing {
     Refused(Vec<String>),
 }
 
+/// The rows read and the seats composed from them, or the lines refusing the rows, the tool rows
+/// or the composing.
+pub(crate) type Composition = Result<(Rows, Vec<ComposedSeat>), Vec<String>>;
+
 /// The seat the role `role` gives, composed as a bind composes it and nothing written: the
 /// layers, the rows at the head and the check.
 ///
@@ -95,7 +99,7 @@ pub(crate) fn composed(
     manifest: &Path,
     ws: &Workspace,
     names: &[String],
-) -> Result<Result<(Rows, Vec<ComposedSeat>), Vec<String>>> {
+) -> Result<Composition> {
     let src = source(cfg, manifest)?;
     let rows = match seats::load(&src.content) {
         Ok(rows) => rows,
@@ -121,6 +125,30 @@ pub(crate) fn composed(
         Err(refused) => lines.extend(refused.iter().map(ToString::to_string)),
     }
     Ok(Err(lines))
+}
+
+/// The seat or the role `id` names, composed from the checked-out head with nothing written, and
+/// the rows it was composed from; otherwise every line refusing the rows or the composing.
+pub(crate) fn named(
+    cfg: &Config,
+    manifest: &Path,
+    ws: &Workspace,
+    id: &str,
+) -> Result<Result<(Rows, ComposedSeat), Vec<String>>> {
+    let (rows, seats) = match composed(cfg, manifest, ws, &[id.to_string()])? {
+        Ok(c) => c,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let seat = match seats.into_iter().find(|s| s.row_id().as_str() == id) {
+        Some(seat) => seat,
+        None => {
+            match of_role(&rows, ws, id) {
+                Ok(seat) => seat,
+                Err(refused) => return Ok(Err(refused)),
+            }
+        },
+    };
+    Ok(Ok((rows, seat)))
 }
 
 /// The lines refusing the tool rows that name no command that runs, the workspace's tools read from

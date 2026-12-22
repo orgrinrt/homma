@@ -7,7 +7,7 @@ use homma_api::ContainedPath;
 use homma_org::surface_keys::Wrappers;
 
 fn from_a_text(dir: &ContainedPath) {
-    let read = Wrappers::read(dir);
+    let read = Wrappers::read(dir, "CLAUDE_PROJECT_DIR");
     let _ = read.registration(
         "PreToolUse",
         "SENTINEL",

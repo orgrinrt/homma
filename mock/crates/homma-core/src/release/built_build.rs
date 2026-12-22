@@ -15,7 +15,7 @@ use super::built::Built;
 use super::landing::Landed;
 use super::plan::Plan;
 use super::run::{ReleaseError, Setup};
-use super::{git, sh};
+use super::{built_rows, git, sh};
 
 /// The variables a build does not inherit: the flags and the target and the
 /// target directory the caller chose, and the ones that choose a toolchain, so
@@ -245,23 +245,29 @@ pub fn step_build(
         return Ok(None);
     }
     let tree = merged_tree(setup, root, landed)?;
-    let held = setup.cache.join("release").join(setup.repo);
-    let work = held.join(format!("{}.build", plan.tag));
-    let kept = held.join(&plan.tag);
-    let built = build_in(
-        setup.builder,
-        root,
-        &plan.tag,
-        &plan.built,
-        &tree,
-        &work,
-        &kept,
-    );
-    let _ = std::fs::remove_dir_all(&work);
+    let files = build_tree(setup, root, &plan.tag, &plan.built, &tree)?;
     Ok(Some(BuiltRun {
         tree,
-        files: built?,
+        files,
     }))
+}
+
+/// `declared` built from `tree` for the release of `tag`, each in a checkout that is gone again
+/// when the call ends, and kept under the cache where the release's own files are kept. A run that
+/// finishes a release builds the tag's tree again by this.
+pub(super) fn build_tree(
+    setup: &Setup<'_>,
+    root: &Path,
+    tag: &str,
+    declared: &[Built],
+    tree: &str,
+) -> Result<Vec<BuiltFile>, ReleaseError> {
+    let held = setup.cache.join("release").join(setup.repo);
+    let work = held.join(format!("{tag}.build"));
+    let kept = held.join(tag);
+    let built = build_in(setup.builder, root, tag, declared, tree, &work, &kept);
+    let _ = std::fs::remove_dir_all(&work);
+    Ok(built?)
 }
 
 /// `declared` built from `tree` of the repository at `root`, in a checkout
@@ -318,6 +324,9 @@ fn one(
     let mut cleared: Vec<String> = CLEARED.iter().map(|k| k.to_string()).collect();
     cleared.extend(b.revision_var.clone());
     let target = host(builder, &dir, &cleared, &b.bin)?;
+    // a file whose row could not be written is refused before it is built, and before anything
+    // is merged
+    built_rows::refuse_unwritable(&b.bin, &b.pin_key, &target)?;
     let target_dir = checkout.join("target");
     let flags = [
         format!("--remap-path-prefix={}={CHECKOUT_AS}", checkout.display()),

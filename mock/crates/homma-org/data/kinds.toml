@@ -1,5 +1,5 @@
 # homma's one declaration layer of kinds, `seat`, `seat_class`, `role`, `surface_key`,
-# `surface_value`, `start_step`, `repository`, `tool` and `denial`, in the form the registry takes a declaration in.
+# `surface_value`, `start_step`, `repository`, `removal`, `tool` and `denial`, in the form the registry takes a declaration in.
 #
 # It lies above the registry's shipped kinds and below the content repository's own declarations,
 # and declares only the kinds and fields homma's code reads.
@@ -57,6 +57,16 @@ description = "The verbs a seat holding this class offers, each a tool row."
 name = "denies"
 type = "denial[]"
 description = "The denials a seat holding this class gives, each a denial row."
+
+[[registry.namespace.field]]
+name = "removes"
+type = "removal[]"
+description = "What a start of a seat holding this class takes away, each a removal row."
+
+[[registry.namespace.field]]
+name = "keeps"
+type = "removal[]"
+description = "The removals a seat holding this class needs left undone."
 
 [[registry.namespace.field]]
 name = "description"
@@ -119,8 +129,7 @@ description = "A program a start runs for a seat whose classes give it."
 [[registry.namespace.field]]
 name = "run"
 type = "string[]"
-required = true
-description = "The program and its arguments, never a line handed to a shell."
+description = "The program and its arguments, never a line handed to a shell; absent in a check row, a step with a check and no run."
 
 [[registry.namespace.field]]
 name = "after"
@@ -143,6 +152,36 @@ type = "boolean"
 description = "It waits for the session's first accepted prompt."
 
 [[registry.namespace.field]]
+name = "within"
+type = "repository"
+description = "The repository whose clone the step runs from; the clone is one the step names, cloned before it runs."
+
+[[registry.namespace.field]]
+name = "limit"
+type = "integer"
+description = "The seconds each program of the step, its check and its run, may run; absent, none has a limit."
+
+[[registry.namespace.field]]
+name = "every_seat"
+type = "boolean"
+description = "Every seat runs this step: the check refuses a seat whose plan lacks it."
+
+[[registry.namespace.field]]
+name = "miss"
+type = "string"
+description = "What a failure of the step does: stop, which holds the session's calls and is the word where absent, or report, which lets it pass and says so."
+
+[[registry.namespace.field]]
+name = "inputs"
+type = "string[]"
+description = "The paths its check reads, each a file or a directory: where they are as at the check's last pass, the check is not run."
+
+[[registry.namespace.field]]
+name = "check"
+type = "string[]"
+description = "A program that shows whether what the step puts in place is there and current: exit 0 says it is, anything else that the step's run is owed."
+
+[[registry.namespace.field]]
 name = "description"
 type = "string"
 required = true
@@ -161,6 +200,27 @@ description = "The address git clones it from."
 name = "directory"
 type = "string"
 description = "The directory under the content repository's root its clone lies in, one plain name."
+
+[[registry.namespace.field]]
+name = "description"
+type = "string"
+required = true
+
+[[registry.namespace]]
+key = "removal"
+description = "Paths a start takes away for a seat whose classes give it."
+
+[[registry.namespace.field]]
+name = "paths"
+type = "string[]"
+required = true
+description = "What is taken away, each a path beginning `~/`, read under the home of the process reading it, or an absolute one, with no wildcard."
+
+[[registry.namespace.field]]
+name = "limit"
+type = "integer"
+required = true
+description = "The seconds the removal may take, a whole number above zero."
 
 [[registry.namespace.field]]
 name = "description"

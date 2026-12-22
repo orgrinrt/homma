@@ -11,10 +11,9 @@
 //! workspace the cwd is in or makes one in place; `spawn`, `reap` and `list`
 //! are the forms that name one.
 //!
-//! This is the session's throwaway clone and knows nothing about identities.
-//! The org design's workspace lifecycle, which stands a participant's
-//! workspace up from a registry entry inside a root, is the engine's and
-//! stays there.
+//! It makes a plain clone of a content repository and knows nothing about
+//! identities. Standing a participant's workspace up from a registry entry
+//! inside a root is the engine's.
 
 pub mod git;
 pub mod reap;

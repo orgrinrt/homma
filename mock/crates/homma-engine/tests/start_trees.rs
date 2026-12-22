@@ -139,7 +139,13 @@ fn a_start_in_the_main_tree_takes_away_nothing_of_a_worktrees_files() {
     // The class that gives `reviewing` loses its facet at the main tree's head only.
     let classes = d.path().join("registry/classes.toml");
     let rows = std::fs::read_to_string(&classes).unwrap();
-    std::fs::write(&classes, rows.replace("agent = \"reviewing\"\n", "")).unwrap();
+    // The seat dispatches the class that loses its facet no more, which a class cannot do.
+    std::fs::write(
+        &classes,
+        rows.replace("agent = \"reviewing\"\n", "")
+            .replace("[\"voicing\", \"checking\"]", "[\"voicing\"]"),
+    )
+    .unwrap();
     run_git(d.path(), &["commit", "-qam", "a class without its facet"]);
     let out = at(d.path(), "startup");
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));

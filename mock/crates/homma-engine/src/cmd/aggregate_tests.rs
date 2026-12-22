@@ -33,6 +33,72 @@ fn matcher_detection_from_hook_body_directive() {
     assert_eq!(m, vec!["Write".to_string(), "Edit".to_string()]);
 }
 
+// Mutation: a command written with the host's own variable name wherever the key is set to another
+// name, which fails the three assertions that name the other variable.
+#[test]
+fn project_variable_key_names_the_variable_every_hook_command_is_written_with() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path();
+    let repo_abs = workspace.join("acre");
+    fs::create_dir_all(repo_abs.join(".claude/hooks")).unwrap();
+    homma_fixture::script(
+        &repo_abs.join(".claude/hooks/no-alloc.sh"),
+        "#!/usr/bin/env bash\n# @matchers: Write, Edit\necho hi\n",
+        0o755,
+    );
+    fs::write(
+        repo_abs.join(".claude/settings.json"),
+        r#"{"hooks":{"PreToolUse":[{"matcher":"Edit","hooks":[{"type":"command","command":".claude/hooks/no-alloc.sh"}]}]}}"#,
+    )
+    .unwrap();
+    homma_fixture::script(
+        &workspace.join("scripts/guard"),
+        "#!/usr/bin/env bash\ncat > /dev/null\n",
+        0o755,
+    );
+    let mut settings = Vec::new();
+    aggregate_repo(
+        &test_root(workspace),
+        "GLADE_PROJECT",
+        "acre",
+        &repo_abs,
+        &mut settings,
+    )
+    .unwrap();
+    let gate = crate::cmd::gates::install_workspace_gate(
+        &test_root(workspace),
+        "GLADE_PROJECT",
+        &[("acre".to_string(), "acre".to_string())],
+    )
+    .unwrap();
+    let declared = crate::cmd::declared::install_declared(
+        &test_root(workspace),
+        "GLADE_PROJECT",
+        &homma_api::AgentTable {
+            hooks:  homma_api::AgentHooks::new(std::collections::BTreeMap::from([(
+                "PreToolUse".to_string(),
+                vec![homma_api::AgentHook::new("", "scripts/guard", Vec::new()).unwrap()],
+            )]))
+            .unwrap(),
+            nudges: homma_api::Nudges::default(),
+        },
+        &[],
+        &homma_core::scope::Scope::everything(),
+    )
+    .unwrap();
+    let mut commands: Vec<&str> = settings.iter().map(|e| e.command.as_str()).collect();
+    commands.push(&gate.command);
+    commands.extend(declared.entries.iter().map(|e| e.command.as_str()));
+    assert_eq!(commands.len(), 3, "{commands:?}");
+    for command in commands {
+        assert!(
+            command.starts_with("\"${GLADE_PROJECT}\"/.claude/hooks/"),
+            "{command}"
+        );
+        assert!(!command.contains("CLAUDE_PROJECT_DIR"), "{command}");
+    }
+}
+
 #[test]
 fn aggregate_repo_end_to_end_against_synthetic_workspace() {
     let dir = tempfile::tempdir().unwrap();
@@ -70,7 +136,14 @@ fn aggregate_repo_end_to_end_against_synthetic_workspace() {
     .unwrap();
 
     let mut settings = Vec::new();
-    let a = aggregate_repo(&test_root(workspace), "acre", &repo_abs, &mut settings).unwrap();
+    let a = aggregate_repo(
+        &test_root(workspace),
+        "CLAUDE_PROJECT_DIR",
+        "acre",
+        &repo_abs,
+        &mut settings,
+    )
+    .unwrap();
     assert_eq!(a.hooks, 1);
     assert!(a.problems.is_empty(), "{:?}", a.problems);
 

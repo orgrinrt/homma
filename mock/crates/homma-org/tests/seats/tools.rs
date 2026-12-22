@@ -102,7 +102,7 @@ fn a_tool_row_and_a_denial_row_load_with_their_fields() {
 }
 
 #[test]
-fn homma_s_layer_has_nine_kinds_and_the_class_gains_tools_and_denies() {
+fn homma_s_layer_has_ten_kinds_and_the_class_gains_tools_and_denies() {
     let kinds = seats::kinds().unwrap();
     assert!(kinds.get("tool").is_some() && kinds.get("denial").is_some());
     let class: Vec<String> = kinds
@@ -113,7 +113,7 @@ fn homma_s_layer_has_nine_kinds_and_the_class_gains_tools_and_denies() {
         .map(|f| f.name.clone())
         .collect();
     assert!(class.contains(&"tools".to_string()) && class.contains(&"denies".to_string()));
-    assert_eq!(seats::homma_kinds().len(), 9, "{:?}", seats::homma_kinds());
+    assert_eq!(seats::homma_kinds().len(), 10, "{:?}", seats::homma_kinds());
 }
 
 /// A rows fixture that adds `extra` to the good one's tool and denial and
@@ -228,7 +228,7 @@ fn two_tool_rows_with_one_verb_or_a_shared_stands_for_entry_are_refused_naming_b
             .any(|l| l.contains("search") && l.contains("second")),
         "{same_verb:?}"
     );
-    let first = format!("{TOOL}").replace("reach", "stands_for = [\"Grep\"]\nreach");
+    let first = TOOL.replace("reach", "stands_for = [\"Grep\"]\nreach");
     let shared = refused_with(&format!("{first}{}{denial}", other("\"find\"", "\"Grep\"")));
     assert!(
         shared

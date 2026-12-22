@@ -167,6 +167,15 @@ impl Forge for MockForge {
     ) -> Result<(), ForgeError> {
         self.create_release(owner, name, "", "")
     }
+
+    fn release_files(
+        &self,
+        _owner: &str,
+        _name: &str,
+        _t: &str,
+    ) -> Result<Option<Vec<String>>, ForgeError> {
+        Ok(None)
+    }
 }
 
 fn sample_source() -> RepoMetadata {

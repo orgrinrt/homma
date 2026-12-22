@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! `homma`: the launcher for the workspace harness engine.
+//! `homma`: the launcher for the homma engine.
 //!
 //! The launcher machinery is `renki` and is shared with other tools built the
 //! same way: finding the root, reading the pin, building that engine once into
@@ -16,7 +16,15 @@
 //! are the person's, read through renki's configuration surface, and the
 //! command is `homma workspace`, which runs where there is no workspace yet
 //! and so cannot be the engine's. Everything else a tool can hook is left
-//! alone, which is the thing the extraction was for.
+//! alone.
+//!
+//! The repository's `homma.toml` is the engine's manifest as much as the
+//! launcher's, and the descriptor says so: the launcher reads its pin and rows
+//! from it and leaves every other key, in the file or in its layers, to the
+//! engine. It refuses a setting of the person's set there, which belongs in
+//! the person's own file, and a manifest it cannot read: a malformed
+//! `homma_built` row, an unknown key under `[meta]`, or layers that do not
+//! merge.
 
 pub mod settings;
 pub mod workspace;
@@ -24,17 +32,17 @@ pub mod workspace;
 use std::path::Path;
 use std::process::ExitCode;
 
-use renki::{Anchor, Hooks, Locate, Tool, pin_keys};
+use renki::{Anchor, Hooks, Locate, RepoFile, Tool, pin_keys};
 
 /// The canonical repository: the engine source when a config sets no
 /// `homma_git`.
 ///
 /// Over https, because this is the url every installed launcher hands to
-/// `git ls-remote` and `cargo install --git` on a machine that is not the
-/// author's. The repository is public and an ssh url turns that into a
-/// permission error for anybody without a key registered on the forge, which
-/// is a failure on first run rather than a failure at some later step. A
-/// consumer who does want ssh sets `homma_git` and gets it.
+/// `git ls-remote` and `cargo install --git`, on machines that have no say in
+/// which keys they hold. The repository is public and an ssh url turns that
+/// into a permission error for anybody without a key registered on the forge,
+/// which is a failure on first run rather than at some later step. Somebody
+/// who does want ssh sets `homma_git` and gets it.
 pub const CANONICAL_URL: &str = "https://github.com/orgrinrt/homma.git";
 
 /// homma, as a launcher.
@@ -60,6 +68,12 @@ pub const TOOL: Tool = Tool {
     // The person's file, and the one command that reads it before there is
     // a workspace to run the engine in.
     settings: settings::SETTINGS,
+    // `homma.toml` is the engine's manifest whole, so every key of it beside
+    // the pin and the rows is the engine's to read and to judge. Left to the
+    // convention, each of them would be refused as a setting this tool does
+    // not have, before the engine ever ran. A setting of the person's scope
+    // written there is still refused, and the person's file is checked whole.
+    repo_file: RepoFile::EngineReadsToo,
     commands: workspace::COMMANDS,
     hooks: Hooks {
         verify_engine_dir: Some(engine_dir_holds_the_engine),
@@ -75,9 +89,9 @@ pub const TOOL: Tool = Tool {
 /// The descriptor is answerable at build time, so it is answered here.
 ///
 /// `..Tool::CONVENTIONS` is a base of empty names, which is safe only because
-/// `Tool::defect` refuses every one of them and is const. Writing the literal
-/// out gave this for free: a missing field was a missing field. The spread
-/// trades that away, and this one line buys it back.
+/// `Tool::defect` refuses every one of them and is const. A literal written out
+/// whole has a missing field as a build error, which a spread does not, and this
+/// line makes the same refusal.
 const _: () = assert!(TOOL.defect().is_none());
 
 /// The engine package inside a checkout of this repo.
@@ -90,12 +104,10 @@ pub const ENGINE_SUBDIR: &str = "mock/crates/homma-engine";
 /// as a virtual manifest complaint naming neither the flag that caused it nor
 /// the directory that would have worked.
 fn engine_dir_holds_the_engine(dir: &Path) -> Result<(), String> {
-    // `renki::package_name` rather than a reader of this crate's own. There was
-    // one here, a text scan, and it had the defect renki's documentation names:
-    // it knew one of TOML's spellings of an assignment and refused a manifest
-    // written in another, so `[ package ]` with spaces was reported as not
-    // being this engine at all. Reading the document as a document is what
-    // makes that go away, and renki already parses TOML for the build registry.
+    // `renki::package_name` reads the manifest as a document. A text scan knows
+    // one of TOML's spellings of an assignment and refuses a manifest written in
+    // another, so `[ package ]` with spaces would be reported as not being this
+    // engine at all, and renki already parses TOML for the build registry.
     let declared = renki::package_name(dir);
     if declared.as_deref() == Ok(TOOL.engine_crate) {
         return Ok(());

@@ -115,6 +115,7 @@ pub(crate) struct Aggregated {
 /// `settings_entries` accumulates the per-hook registrations of the run.
 pub(crate) fn aggregate_repo(
     root: &Root,
+    variable: &str,
     repo_name: &str,
     repo_abs_path: &Path,
     settings_entries: &mut Vec<HookEntry>,
@@ -162,13 +163,18 @@ pub(crate) fn aggregate_repo(
     let mut written = Vec::new();
     out.hooks = aggregate_hooks(
         root,
-        &claude_dir,
-        &ws_hooks,
-        repo_name,
-        &repo_rel,
-        settings_entries,
-        &mut out.problems,
-        &mut written,
+        HookRepo {
+            variable,
+            claude_dir: &claude_dir,
+            dst_dir: &ws_hooks,
+            name: repo_name,
+            rel_path: &repo_rel,
+        },
+        HookSinks {
+            settings_entries,
+            problems: &mut out.problems,
+            written: &mut written,
+        },
     )?;
     // A wrapper of this side that this run did not write is one whose hook is gone: removed after
     // the writes, so one that is written is never removed and made again.
@@ -231,22 +237,44 @@ fn clean_stale(
     Ok(())
 }
 
+/// The repository whose hooks are walked: the variable the wrappers name, its `.claude`
+/// directory, the directory its wrappers are written to, its name and its path from the workspace.
+#[derive(Clone, Copy)]
+struct HookRepo<'a> {
+    variable:   &'a str,
+    claude_dir: &'a Path,
+    dst_dir:    &'a ContainedPath,
+    name:       &'a str,
+    rel_path:   &'a str,
+}
+
+/// What the walk of a repository's hooks adds to: the registrations for the settings, the problems
+/// reported and the names of the wrappers written.
+struct HookSinks<'a> {
+    settings_entries: &'a mut Vec<HookEntry>,
+    problems:         &'a mut Vec<String>,
+    written:          &'a mut Vec<String>,
+}
+
 /// Walk the repository's `.claude/hooks/`, write a wrapper for every hook
 /// something calls, and collect a registration for every event and matcher it
 /// is called under. A file the host could not run, one nothing registers, one
 /// two registrations run two different ways, and one whose wrapper would land
 /// on a file homma did not write are each reported in `problems` and carried
 /// nowhere.
-fn aggregate_hooks(
-    root: &Root,
-    repo_claude_dir: &Path,
-    dst_dir: &ContainedPath,
-    repo_name: &str,
-    repo_rel_path: &str,
-    settings_entries: &mut Vec<HookEntry>,
-    problems: &mut Vec<String>,
-    written: &mut Vec<String>,
-) -> Result<usize> {
+fn aggregate_hooks(root: &Root, repo: HookRepo<'_>, into: HookSinks<'_>) -> Result<usize> {
+    let HookRepo {
+        variable,
+        claude_dir: repo_claude_dir,
+        dst_dir,
+        name: repo_name,
+        rel_path: repo_rel_path,
+    } = repo;
+    let HookSinks {
+        settings_entries,
+        problems,
+        written,
+    } = into;
     let src_dir = repo_claude_dir.join("hooks");
     if !src_dir.is_dir() {
         return Ok(0);
@@ -362,7 +390,7 @@ fn aggregate_hooks(
         // replaces named the workspace that
         // generated the file, so every other clone either could not find the
         // command at all or, on the same machine, ran somebody else's copy.
-        let command = wrapper_command(&target_name);
+        let command = wrapper_command(variable, &target_name);
         for r in registrations {
             let command = if r.args.is_empty() {
                 command.clone()

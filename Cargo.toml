@@ -11,6 +11,19 @@ members = ["launcher"]
 exclude = ["mock"]
 resolver = "3"
 
+# The engine is a file this repository's release builds. A repository that pins
+# the engine takes the file's row under `homma_built`, the key the launcher reads
+# the table by; `launcher/tests/the_built_key_is_the_one_the_root_declares.rs`
+# holds the two equal. The release builds it after the bump and before the tag,
+# from the tree it tags, and runs it with `--version`, which must say the tag.
+[[workspace.metadata.homma.built]]
+dir          = "mock"
+package      = "homma-engine"
+bin          = "homma-engine"
+pin_key      = "homma_built"
+revision_var = "RENKI_REVISION"
+answers      = ["--version"]
+
 [profile.release]
 opt-level = 3
 lto = "fat"

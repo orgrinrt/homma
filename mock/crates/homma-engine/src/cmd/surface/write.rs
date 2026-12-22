@@ -302,7 +302,7 @@ pub(crate) fn register(
     let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
     let denied = agent::denied_for_aggregating(cfg, &clone)?;
     let writer = ClonePlaces::new(&clone, None, &denied)?;
-    let wrappers = Wrappers::read(&writer.hooks()?);
+    let wrappers = Wrappers::read(&writer.hooks()?, cfg.start.project_variable());
     writer.regen(
         wrappers.local(rewritten),
         wrappers.shared_file(),

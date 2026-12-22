@@ -8,10 +8,10 @@
 //! plans its primary's version and names each rider as staying or moving, and
 //! a member on a line of its own is planned against its own tags.
 
-use std::fmt;
+use std::num::NonZeroU64;
 use std::path::Path;
 
-use homma_api::{Level, Markers, RepoKind, Target, Version};
+use homma_api::{Level, Markers, ReleaseConfig, RepoKind, Target, Version};
 
 use super::built::{self, Built};
 use super::check::{self, Packages};
@@ -105,6 +105,8 @@ pub struct Plan {
     /// after the bump and before the merge. None where the repo's own line
     /// stays, though the declarations are read and refused there too.
     pub built:         Vec<Built>,
+    /// The most bytes of a forge release's body, which a block over it is cut to.
+    pub body_max:      NonZeroU64,
 }
 
 impl Plan {
@@ -131,132 +133,55 @@ impl Plan {
         out.extend(self.lines.iter().map(|l| l.tag.clone()));
         out
     }
-}
 
-impl fmt::Display for Plan {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if !self.repo_moves {
-            writeln!(
-                f,
-                "the repo's own line has nothing since `{}` and stays at {}",
-                self.last_tag.as_deref().unwrap_or_default(),
-                self.current
-            )?;
-        } else {
-            self.fmt_repo(f)?;
-        }
-        for l in &self.lines {
-            match &l.from {
-                Some(from) if l.last_tag.is_some() => {
-                    writeln!(
-                        f,
-                        "`{}` moves from {from} to {}, tagged `{}`",
-                        l.name, l.to, l.tag
-                    )?
-                },
-                _ => {
-                    writeln!(
-                        f,
-                        "`{}` is new on its own line at {}, tagged `{}`",
-                        l.name, l.to, l.tag
-                    )?
-                },
-            }
-        }
-        if self.repo_moves {
-            writeln!(f)?;
-            f.write_str(&self.changelog)?;
-        }
-        for l in &self.lines {
-            writeln!(f)?;
-            writeln!(f, "into {}/CHANGELOG.md:", l.dir())?;
-            f.write_str(&l.changelog)?;
-        }
-        writeln!(f)?;
-        if self.publishes.is_empty() {
-            writeln!(f, "nothing publishes")?;
-        } else {
-            writeln!(f, "publishes, in order:")?;
-            for (reg, name, v) in &self.publishes {
-                writeln!(f, "  {name} {v} to {reg}")?;
-            }
-        }
-        if !self.built.is_empty() {
-            writeln!(f, "builds and checks, after the bump and before the merge:")?;
-            for b in &self.built {
-                writeln!(f, "  {b}")?;
-            }
-        }
-        Ok(())
+    /// This plan with its release bodies bounded at `body_max` bytes, refused where that cannot
+    /// hold the heading of a block and the line that closes a cut body.
+    pub(super) fn bounded(self, body_max: NonZeroU64) -> Result<Plan, PlanError> {
+        let plan = Plan {
+            body_max,
+            ..self
+        };
+        plan.bodies().map_err(PlanError::Body)?;
+        Ok(plan)
     }
-}
 
-impl Plan {
-    fn fmt_repo(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.last_tag {
-            Some(t) => writeln!(f, "{} commit(s) since `{t}`:", self.commits.len())?,
-            None => {
-                writeln!(
-                    f,
-                    "{} commit(s), and no release tag yet:",
-                    self.commits.len()
-                )?
-            },
+    /// The body each tag of the plan makes of the plan's own block under its bound, the repo's
+    /// first, each with the changelog file it says holds the whole block.
+    ///
+    /// # Errors
+    /// The bound cannot hold a block's heading and the line that closes a cut body.
+    pub fn bodies(&self) -> Result<Vec<(String, changelog::Body)>, changelog::BoundTooSmall> {
+        let mut out = Vec::new();
+        if self.repo_moves {
+            let file = changelog::file_in(".");
+            let body = changelog::body(&self.changelog, &file, &self.tag, self.body_max)?;
+            out.push((self.tag.clone(), body));
         }
-        for c in &self.commits {
-            writeln!(f, "  {} {}", c.sha, c.subject)?;
+        for l in &self.lines {
+            let file = changelog::file_in(l.dir());
+            out.push((
+                l.tag.clone(),
+                changelog::body(&l.changelog, &file, &l.tag, self.body_max)?,
+            ));
         }
-        match &self.layout {
-            Layout::Set {
-                primary,
-                ..
-            } => {
-                writeln!(
-                    f,
-                    "`{}` {} becomes {}, tagged `{}`",
-                    primary.name, self.current, self.next, self.tag
-                )?
-            },
-            Layout::Single => {
-                writeln!(
-                    f,
-                    "version {} becomes {}, tagged `{}`",
-                    self.current, self.next, self.tag
-                )?
-            },
-        }
-        for r in &self.riders {
-            match (&r.from, r.moves()) {
-                (Some(from), true) => writeln!(f, "`{}` moves from {from} to {}", r.name, r.to)?,
-                (None, _) => writeln!(f, "`{}` is new at {}", r.name, r.to)?,
-                (Some(_), false) if r.changed => {
-                    writeln!(
-                        f,
-                        "warning: `{}` changed since `{}` and stays at {}; its change publishes \
-                         only once its version moves",
-                        r.name,
-                        self.last_tag.as_deref().unwrap_or_default(),
-                        r.to
-                    )?
-                },
-                (Some(_), false) => writeln!(f, "`{}` stays at {}", r.name, r.to)?,
-            }
-        }
-        if !self.version_lines.is_empty() {
-            writeln!(f, "lines moving with the version:")?;
-            for m in &self.version_lines {
-                writeln!(f, "  {m}")?;
-            }
-        }
-        Ok(())
+        Ok(out)
     }
 }
 
 /// The newest release tag by version, with its version.
 pub fn last_tag(root: &Path) -> Result<Option<(String, Version)>, GitError> {
+    last_tag_below(root, None)
+}
+
+/// The newest release tag by version below `ceiling`, or the newest of all with none.
+fn last_tag_below(
+    root: &Path,
+    ceiling: Option<&Version>,
+) -> Result<Option<(String, Version)>, GitError> {
     let mut versioned: Vec<(String, Version)> = git::tags(root)?
         .into_iter()
         .filter_map(|t| check::tag_version(&t).map(|v| (t, v)))
+        .filter(|(_, v)| ceiling.is_none_or(|c| v < c))
         .collect();
     versioned.sort_by(|a, b| a.1.cmp(&b.1));
     Ok(versioned.pop())
@@ -281,7 +206,8 @@ pub fn working_version(
     }
 }
 
-/// The plan for releasing `head` as `aim` asks, dated `date`.
+/// The plan for releasing `head` as `aim` asks, dated `date`, with a release body bounded at the
+/// workspace table's default.
 pub fn plan(
     root: &Path,
     repo: &str,
@@ -289,6 +215,38 @@ pub fn plan(
     head: &str,
     aim: impl Into<Aim>,
     date: &str,
+) -> Result<Plan, PlanError> {
+    plan_within(root, repo, markers, head, aim, date, default_body_max())
+}
+
+/// The same plan with a release body bounded at `body_max` bytes, refused where that cannot hold
+/// the heading of a block and the line that closes a cut body.
+pub fn plan_within(
+    root: &Path,
+    repo: &str,
+    markers: &Markers,
+    head: &str,
+    aim: impl Into<Aim>,
+    date: &str,
+    body_max: NonZeroU64,
+) -> Result<Plan, PlanError> {
+    plan_below(root, repo, markers, head, aim, date, None)?.bounded(body_max)
+}
+
+fn default_body_max() -> NonZeroU64 {
+    ReleaseConfig::default().body_max_bytes
+}
+
+/// The plan for releasing `head` as `aim` asks, dated `date`, with the last tag and the commits
+/// taken below `ceiling` where one is given, and the newest tag and every commit with none.
+pub(super) fn plan_below(
+    root: &Path,
+    repo: &str,
+    markers: &Markers,
+    head: &str,
+    aim: impl Into<Aim>,
+    date: &str,
+    ceiling: Option<&Version>,
 ) -> Result<Plan, PlanError> {
     let aim = aim.into();
     let repo_kind = kind::detect(root, markers).map_err(PlanError::NoManifest)?;
@@ -299,7 +257,7 @@ pub fn plan(
         return Err(PlanError::OwnPrimary(name));
     }
     let current = working_version(root, repo_kind, &layout)?;
-    let last = last_tag(root)?;
+    let last = last_tag_below(root, ceiling)?;
     // the repo's own line is what lies outside the own lines; with none, every
     // commit, read as it always was
     let from = last.as_ref().map(|(t, _)| t.as_str());
@@ -341,6 +299,7 @@ pub fn plan(
             lines,
             publishes,
             built: Vec::new(),
+            body_max: default_body_max(),
         });
     };
     let next = next_version(&current, last.as_ref().map(|(_, v)| v), &target)?;
@@ -388,6 +347,7 @@ pub fn plan(
         lines,
         publishes,
         built,
+        body_max: default_body_max(),
     })
 }
 

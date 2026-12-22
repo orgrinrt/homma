@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use homma_api::{Level, Step, StepOutcome, Version};
 
 use super::*;
+use crate::config::ForgeKind;
 use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, RepoMetadata};
 use crate::release::git::GitError;
 use crate::release::sh;
@@ -46,6 +47,8 @@ struct Recorder {
     /// Each file attached: the tag, its name and its bytes.
     attached:     RefCell<Vec<(String, String, Vec<u8>)>>,
     attach_fails: std::cell::Cell<bool>,
+    /// The files the release on the tag holds as the forge answers, none where it holds no release.
+    holds:        RefCell<Option<Vec<String>>>,
 }
 
 impl Forge for Recorder {
@@ -110,6 +113,10 @@ impl Forge for Recorder {
             .push((tag.into(), file.into(), bytes.to_vec()));
         Ok(())
     }
+
+    fn release_files(&self, _: &str, _: &str, _: &str) -> Result<Option<Vec<String>>, ForgeError> {
+        Ok(self.holds.borrow().clone())
+    }
 }
 
 struct Fixture {
@@ -146,11 +153,8 @@ impl Fixture {
     fn with_manifest(file: &str, text: &str) -> Self {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
-        assert!(
-            sh::run(bare.path(), "git", &["init", "--quiet", "--bare"])
-                .unwrap()
-                .ok()
-        );
+        let init = sh::run(bare.path(), "git", &["init", "--quiet", "--bare"]);
+        assert!(init.unwrap().ok());
         let f = Fixture {
             work,
             _bare: bare,
@@ -241,7 +245,29 @@ fn setup<'a>(
         // a repository declaring nothing builds nothing, so nothing is kept here
         cache: Path::new("/nonexistent-cache"),
         attach: false,
+        body_max: homma_api::ReleaseConfig::default().body_max_bytes,
+        profile: profile("https://forge.test"),
+        owner: "o",
     }
+}
+
+/// A forge profile whose web address is `base_url`, kept for the rest of the run of the tests so
+/// a `Setup` can borrow it.
+fn profile(base_url: &str) -> &'static ForgeConfig {
+    static HELD: std::sync::Mutex<Vec<&'static ForgeConfig>> = std::sync::Mutex::new(Vec::new());
+    let mut held = HELD.lock().unwrap();
+    if let Some(known) = held.iter().find(|p| p.base_url == base_url) {
+        return known;
+    }
+    let made: &'static ForgeConfig = Box::leak(Box::new(ForgeConfig {
+        kind:      ForgeKind::Github,
+        base_url:  base_url.to_string(),
+        api_url:   format!("{base_url}/api"),
+        token_env: None,
+        token_cmd: None,
+    }));
+    held.push(made);
+    made
 }
 
 #[test]
@@ -385,13 +411,10 @@ fn the_whole_release_bumps_merges_tags_releases_publishes_and_writes_badges() {
     assert_eq!(releases.len(), 1);
     assert_eq!(releases[0].0, "v0.1.1");
     assert!(releases[0].1.starts_with("## 0.1.1 (2026-09-02)"));
-    // the same block, verbatim, is the release body: what went into the
-    // changelog on the trunk is what the forge got, every commit line included
-    assert!(
-        log.contains(releases[0].1.as_str()),
-        "the release body is not the changelog's block:\n{}\n---\n{log}",
-        releases[0].1
-    );
+    // a block within the bound is the release body byte for byte: what went into the changelog
+    // on the trunk is what the forge got, every commit line included and nothing added
+    let block = changelog::newest_block(&log).expect("the changelog holds the block");
+    assert_eq!(releases[0].1, block);
     assert!(releases[0].1.contains("feat: the thing"));
     let ran = runner.0.borrow();
     assert!(
@@ -765,129 +788,8 @@ fn a_second_release_through_the_route_from_the_same_clone_plans_the_next_version
     assert_eq!(git::tag_target(f.root(), "v0.1.2").unwrap(), second.tag_sha);
 }
 
-#[test]
-fn a_tag_the_remote_holds_on_another_commit_refuses_the_release() {
-    // Mutation: the fetched tag taken as made wherever it points, which
-    // reports a release whose tag names some other commit as done.
-    let f = Fixture::new();
-    let tip = f.git(&["rev-parse", "dev"]);
-    let elsewhere = f.git(&["rev-parse", "v0.1.0^{commit}"]);
-    let made = sh::run(f.origin(), "git", &[
-        "-c",
-        "user.name=t",
-        "-c",
-        "user.email=t@t",
-        "tag",
-        "-a",
-        "v0.1.1",
-        &elsewhere,
-        "-m",
-        "v0.1.1",
-    ])
-    .unwrap();
-    assert!(made.ok(), "{}", made.log());
-    let mut runner = Routed::new(&f);
-    runner.makes_tag = false;
-    let p = published();
-    let writes = ByRoute {
-        route:  Path::new(ROUTE),
-        runner: &runner,
-    };
-    let s = setup(&runner, &writes, &p, "dev");
-    let err = release(&s, f.root(), Level::Patch, Some(&green_run(&tip)), false).unwrap_err();
-    assert!(
-        matches!(&err, ReleaseError::TagElsewhere { tag, at, .. } if tag == "v0.1.1" && *at == elsewhere),
-        "{err}"
-    );
-    assert!(
-        !runner
-            .calls
-            .borrow()
-            .iter()
-            .any(|(c, _)| c.starts_with(&format!("{ROUTE} release"))),
-        "no release was asked for on a tag that names another commit"
-    );
-    assert!(
-        git::tag_target(f.root(), "v0.1.1").is_err(),
-        "the clone keeps no version tag on the wrong commit"
-    );
-    assert_eq!(
-        git::current_branch(f.root()).unwrap().as_deref(),
-        Some("dev")
-    );
-}
-
-#[test]
-fn a_route_that_answers_done_and_made_no_tag_stops_the_release() {
-    // Mutation: the route's answer taken on its word, which reports a release
-    // with no tag anywhere as done.
-    let f = Fixture::new();
-    let tip = f.git(&["rev-parse", "dev"]);
-    let mut runner = Routed::new(&f);
-    runner.makes_tag = false;
-    let p = published();
-    let writes = ByRoute {
-        route:  Path::new(ROUTE),
-        runner: &runner,
-    };
-    let s = setup(&runner, &writes, &p, "dev");
-    let err = release(&s, f.root(), Level::Patch, Some(&green_run(&tip)), false).unwrap_err();
-    assert!(
-        matches!(&err, ReleaseError::Git(GitError::Failed { command, .. }) if command.contains("refs/tags/v0.1.1")),
-        "the fetch of the tag is what refuses: {err}"
-    );
-    let root = f.root().to_string_lossy().into_owned();
-    let calls = runner.calls.borrow();
-    assert!(
-        calls
-            .iter()
-            .any(|(c, _)| c.starts_with(&format!("{ROUTE} tag {root} v0.1.1 "))),
-        "the route was asked for the tag: {calls:?}"
-    );
-    assert!(
-        !calls
-            .iter()
-            .any(|(c, _)| c.starts_with(&format!("{ROUTE} release"))),
-        "no release was asked for on a tag nobody made: {calls:?}"
-    );
-    assert!(git::tag_target(f.root(), "v0.1.1").is_err());
-    assert_eq!(
-        git::current_branch(f.root()).unwrap().as_deref(),
-        Some("dev")
-    );
-}
-
-#[test]
-fn a_forge_route_that_fails_every_way_stops_the_release_with_its_words() {
-    // Mutation: the route's refusal ignored, which reports a release with no
-    // tag as done.
-    let f = Fixture::new();
-    let tip = f.git(&["rev-parse", "dev"]);
-    let mut runner = Routed::new(&f);
-    runner.said = Some("forge-route: tag o/x v0.1.1: git: HTTP 403; forge-write: 401 unauthorized");
-    let p = published();
-    let writes = ByRoute {
-        route:  Path::new(ROUTE),
-        runner: &runner,
-    };
-    let s = setup(&runner, &writes, &p, "dev");
-    let err = release(&s, f.root(), Level::Patch, Some(&green_run(&tip)), false).unwrap_err();
-    assert!(
-        matches!(&err, ReleaseError::Route(said) if said.contains("forge-write: 401 unauthorized")),
-        "{err}"
-    );
-    let calls = runner.calls.borrow();
-    assert!(
-        !calls.iter().any(|(c, _)| {
-            c.starts_with(&format!("{ROUTE} release")) || c.starts_with("cargo publish")
-        }),
-        "nothing after the tag ran: {calls:?}"
-    );
-    assert_eq!(
-        git::current_branch(f.root()).unwrap().as_deref(),
-        Some("dev")
-    );
-}
+#[path = "run_route_refusal_tests.rs"]
+mod route_refusal;
 
 #[path = "workspace_tests.rs"]
 mod workspace;

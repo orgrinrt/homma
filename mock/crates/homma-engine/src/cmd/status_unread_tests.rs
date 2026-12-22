@@ -4,11 +4,11 @@
 
 //! The entries of the manifest this engine does not read, on the workspace line.
 
-use super::tests::{rendered, report_of};
+use super::tests::{rendered, report_of, report_of_file};
 
 #[test]
 fn an_entry_this_engine_does_not_read_is_named_with_what_to_do() {
-    let r = report_of(
+    let r = report_of_file(
         "homma_branch = \"dev\"\n[workspace]\nname = \"w\"\n[later]\nx = 1\n[[agent.later]]\na = 1\n",
     );
     assert_eq!(r.workspace.unread, ["agent.later", "later"]);
@@ -17,6 +17,7 @@ fn an_entry_this_engine_does_not_read_is_named_with_what_to_do() {
         text.contains("  not read by this engine: agent.later later\n"),
         "{text}"
     );
+    #[cfg(unix)]
     assert!(text.contains("the branch `dev`"), "{text}");
     let doc = serde_json::to_value(&r).unwrap();
     assert_eq!(

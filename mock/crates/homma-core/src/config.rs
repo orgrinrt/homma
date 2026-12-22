@@ -186,15 +186,28 @@ pub struct Config {
     #[serde(default)]
     pub status: crate::inject::StatusConfig,
 
-    /// The engine pin, which belongs to the launcher and not to this program.
+    /// The manifest file this config was loaded from, made absolute, set by
+    /// [`Config::from_path`] and empty for a config built from a string. What
+    /// is said of an unread entry reads the engine pin out of it, with its
+    /// layers, as the launcher does.
+    #[serde(skip)]
+    pub manifest: PathBuf,
+
+    /// The engine pin and the table of built files, which belong to the
+    /// launcher and not to this program.
     ///
     /// The launcher reads this same file to decide which engine to build and
-    /// run, and it looks for exactly these five keys. They are declared here so
-    /// `deny_unknown_fields` does not reject the file the launcher just used to
-    /// find this binary, which is the same reason `paths` and `org` are above.
+    /// run, and it looks for exactly these five pin keys and for the table of
+    /// built files beside them. They are declared here so `deny_unknown_fields`
+    /// does not reject the file the launcher just used to find this binary,
+    /// which is the same reason `paths` and `org` are above.
     ///
-    /// Nothing here reads them. They are the launcher's answer to a question
-    /// that was already settled by the time a command body runs.
+    /// Nothing here reads them, and the table is held as the value it was
+    /// written as. They are the launcher's answer to a question that was
+    /// already settled by the time a command body runs; what is said of the
+    /// pin is read through the launcher library's own reader of the manifest,
+    /// and the table is only refused where [`Config::from_path`] loads it and
+    /// the launcher library's readers refuse a row of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homma_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -205,6 +218,8 @@ pub struct Config {
     pub homma_tag:     Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homma_git:     Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homma_built:   Option<toml::Value>,
 }
 
 impl Config {
@@ -274,6 +289,12 @@ impl Config {
         let here = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let absolute = if path.is_absolute() { path.to_path_buf() } else { here.join(path) };
         let beside = absolute.parent().unwrap_or(Path::new("."));
+        // The table of built files is read as the launcher reads it, every layer beside the
+        // manifest included, so a row the launcher refuses stops the load of whoever loads it.
+        // Nothing of a row is kept: the type holds the table as the value it was written as.
+        if let Some(line) = built::refusal(&absolute) {
+            return Err(ConfigError::Built(line));
+        }
         if cfg.workspace.path.is_relative() {
             cfg.workspace.path = normalise(&beside.join(&cfg.workspace.path));
         }
@@ -292,6 +313,7 @@ impl Config {
             .map(crate::layers::LayerError::report)
             .collect();
         cfg.layers_dir = beside.to_path_buf();
+        cfg.manifest = absolute.clone();
         // The workspace root rather than the manifest's own directory. The two
         // are the same thing whenever `workspace.path` is left at `.`, which is
         // the ordinary case, and they are not when it is set. Detecting beside
@@ -713,6 +735,9 @@ pub enum ConfigError {
         path:   PathBuf,
         source: std::io::Error,
     },
+    /// The table of built files, read as the launcher reads it, holds a row the launcher refuses:
+    /// the line names the file and the key.
+    Built(String),
 }
 
 impl std::fmt::Display for ConfigError {
@@ -733,6 +758,7 @@ impl std::fmt::Display for ConfigError {
             } => {
                 write!(f, "failed to read {}", path.display())
             },
+            Self::Built(line) => f.write_str(line),
         }
     }
 }
@@ -745,17 +771,24 @@ impl std::error::Error for ConfigError {
                 source,
                 ..
             } => Some(source),
+            Self::Built(_) => None,
         }
     }
 }
 
 #[cfg(test)]
+mod built_tests;
+#[cfg(test)]
 mod keys_tests;
+#[cfg(test)]
+mod pin_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod unread_tests;
 
+pub(crate) mod built;
 mod keys;
+pub(crate) mod pin;
 mod unread;
 pub use keys::{KeysUnread, keys};

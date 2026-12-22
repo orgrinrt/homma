@@ -86,14 +86,28 @@ pub fn content(local: Option<&str>) -> tempfile::TempDir {
     d
 }
 
+/// The fixture's seat rows added to the git work tree at `root`, everything in it committed, and the
+/// seat the role `role` names bound there: the record of a start that binds, which the agent files
+/// are generated from. The fixture's role `coordinator` binds a seat that dispatches the class
+/// `reviewer` and runs the facet of the class `coordinator`, so it is given both files.
+pub fn bind_as(root: &Path, role: &str) {
+    put(root, "registry/seats.toml", SEATS);
+    run_git(root, &["add", "."]);
+    run_git(root, &["commit", "-q", "-m", "rows"]);
+    let out = seat(root, Some(role), &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+}
+
 /// `homma seat <args>` over the content repository at `root`, the variable set
-/// to `var` where it is given and removed where not.
+/// to `var` where it is given and removed where not, and the host's config
+/// directory under `root`, so no run reads the machine's own.
 pub fn seat(root: &Path, var: Option<&str>, args: &[&str]) -> std::process::Output {
     let mut cmd = bin();
     cmd.arg("--config")
         .arg(root.join("homma.toml"))
         .arg("seat")
         .args(args)
+        .env("CLAUDE_CONFIG_DIR", super::surface::config(root))
         .env_remove(VAR);
     if let Some(v) = var {
         cmd.env(VAR, v);

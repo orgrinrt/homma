@@ -29,6 +29,15 @@ pub fn normalise(address: &str) -> String {
     }
 }
 
+/// An address with `mark` as a plus tag on its local part, the form [`normalise`] strips back to the
+/// address it was made from. An address with no `@` takes the tag at its end.
+pub fn tagged(address: &str, mark: &str) -> String {
+    match address.rsplit_once('@') {
+        Some((local, domain)) => format!("{local}+{mark}@{domain}"),
+        None => format!("{address}+{mark}"),
+    }
+}
+
 /// Why a string cannot be a handle, or nothing when it can.
 ///
 /// A handle becomes a directory name, a file name and a reference target, so

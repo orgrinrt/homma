@@ -18,6 +18,7 @@ use super::rows::{ClassRow, DenialRow, Rows, ToolRow};
 pub(crate) fn rows_refusals(rows: &Rows) -> Vec<Refusal> {
     let mut refused: Vec<Refusal> = rows.denials.values().flat_map(shape).collect();
     refused.extend(rows.tools.values().filter_map(verb));
+    refused.extend(rows.tools.values().filter_map(child_verb));
     refused.extend(pairs(rows));
     refused.extend(unset_shell_tool(rows));
     refused
@@ -34,7 +35,7 @@ pub fn tool_lines(shell: &str, t: &ToolRow) -> Vec<String> {
 /// matches the bare command, and each option beside them is three lines, the
 /// option right after the words, later with more after it, and last. Nothing
 /// where the form is a shell rule and `shell` is unset.
-fn denial_lines(shell: Option<&str>, d: &DenialRow) -> Vec<String> {
+pub(crate) fn denial_lines(shell: Option<&str>, d: &DenialRow) -> Vec<String> {
     if let Some(tool) = &d.tool {
         return vec![tool.clone()];
     }
@@ -157,6 +158,34 @@ fn verb(t: &ToolRow) -> Option<Refusal> {
         Refusal::new(format!(
             "the tool `{}` in {} has an empty `verb`, and a verb is the words that run it",
             t.id, t.file
+        ))
+    })
+}
+
+/// The words after `homma` of the verb a start runs each removal by, as a child of its own: no session
+/// is offered it.
+pub const REMOVAL_VERB: [&str; 2] = ["start", "removal"];
+
+/// The words after `homma` of the verb a start lists what is found under the roots by, as a child of
+/// its own: no session is offered it.
+pub const FOUND_VERB: [&str; 2] = ["start", "found"];
+
+/// A tool row whose verb is, or begins with, a verb a start runs a child of its own by: the
+/// removal's or the listing's.
+fn child_verb(t: &ToolRow) -> Option<Refusal> {
+    [
+        (REMOVAL_VERB, "a removal"),
+        (FOUND_VERB, "the listing of what is found under the roots"),
+    ]
+    .into_iter()
+    .find(|(verb, _)| t.verb.len() >= verb.len() && t.verb.iter().zip(verb).all(|(w, r)| w == r))
+    .map(|(verb, what)| {
+        Refusal::new(format!(
+            "the tool `{}` in {} names `homma {}`, the verb a start runs {what} by, which no \
+             session is offered",
+            t.id,
+            t.file,
+            verb.join(" ")
         ))
     })
 }

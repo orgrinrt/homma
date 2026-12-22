@@ -13,7 +13,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use homma_api::session::{Place, Session};
 use homma_org::skills::{Skills, SkillsError};
+
+/// A session of no role in a place of its own: what a skill that declares no
+/// audience is rendered for.
+fn everyone() -> Session {
+    Session::every(Place::Local)
+}
 
 /// A corpus of two skills, one of them with a reference document and a script.
 ///
@@ -184,7 +191,7 @@ fn a_template_loses_its_suffix_and_is_rendered() {
     let dir = fixture();
     let corpus = load(&dir);
     let out = dir.join("out");
-    corpus.render(&out, true).unwrap();
+    corpus.render(&out, true, &everyone()).unwrap();
 
     let flow = out.join("pr-review/reference/the-flow.md");
     assert!(flow.is_file(), "the suffix comes off");
@@ -201,7 +208,7 @@ fn a_script_is_copied_untouched_braces_and_all() {
     let dir = fixture();
     let corpus = load(&dir);
     let out = dir.join("out");
-    corpus.render(&out, true).unwrap();
+    corpus.render(&out, true, &everyone()).unwrap();
 
     let src = fs::read_to_string(dir.join("skills/pr-review/scripts/scan.sh")).unwrap();
     let dst = fs::read_to_string(out.join("pr-review/scripts/scan.sh")).unwrap();
@@ -222,7 +229,7 @@ fn the_executable_bit_survives_the_copy() {
 
     let corpus = load(&dir);
     let out = dir.join("out");
-    corpus.render(&out, true).unwrap();
+    corpus.render(&out, true, &everyone()).unwrap();
 
     let mode = fs::metadata(out.join("pr-review/scripts/scan.sh"))
         .unwrap()
@@ -254,7 +261,7 @@ fn a_symlink_is_recreated_and_never_walked_through() {
 
     let corpus = load(&dir);
     let out = dir.join("out");
-    corpus.render(&out, true).unwrap();
+    corpus.render(&out, true, &everyone()).unwrap();
 
     let link = out.join("pr-review/lib/vendored");
     assert!(
@@ -282,11 +289,11 @@ fn a_symlink_is_recreated_and_never_walked_through() {
 fn a_file_dropped_from_the_authored_side_does_not_survive_regeneration() {
     let dir = fixture();
     let out = dir.join("out");
-    load(&dir).render(&out, true).unwrap();
+    load(&dir).render(&out, true, &everyone()).unwrap();
     assert!(out.join("pr-review/reference/the-flow.md").is_file());
 
     fs::remove_file(dir.join("skills/pr-review/reference/the-flow.md.tmpl")).unwrap();
-    load(&dir).render(&out, true).unwrap();
+    load(&dir).render(&out, true, &everyone()).unwrap();
     assert!(
         !out.join("pr-review/reference/the-flow.md").exists(),
         "the generated directory is rewritten whole, so a dropped file goes"
@@ -298,7 +305,7 @@ fn a_generated_directory_nothing_authors_is_reported_and_left_alone() {
     let dir = fixture();
     let corpus = load(&dir);
     let out = dir.join("out");
-    corpus.render(&out, true).unwrap();
+    corpus.render(&out, true, &everyone()).unwrap();
     fs::create_dir_all(out.join("came-from-somewhere-else")).unwrap();
 
     let stray = corpus.unclaimed(&out).unwrap();
@@ -319,7 +326,7 @@ fn a_template_naming_something_the_meta_does_not_have_is_refused() {
     .unwrap();
     let corpus = load(&dir);
     let err = corpus
-        .render(&dir.join("out"), true)
+        .render(&dir.join("out"), true, &everyone())
         .expect_err("strict undefined handling is the point");
     assert!(matches!(err, SkillsError::Render { .. }), "{err}");
 }
@@ -371,7 +378,7 @@ fn a_skill_keeps_its_effort_where_the_gate_keeps_it() {
     let dir = fixture();
     effort_skill(&dir);
     let out = dir.join("out");
-    load(&dir).render(&out, true).unwrap();
+    load(&dir).render(&out, true, &everyone()).unwrap();
     let text = fs::read_to_string(out.join("deep/SKILL.md")).unwrap();
     assert!(text.contains("\neffort: xhigh\n---\n"), "{text}");
 }
@@ -382,7 +389,7 @@ fn a_skill_loses_its_effort_line_and_only_it_where_the_gate_strips() {
     let dir = fixture();
     effort_skill(&dir);
     let out = dir.join("out");
-    load(&dir).render(&out, false).unwrap();
+    load(&dir).render(&out, false, &everyone()).unwrap();
     let text = fs::read_to_string(out.join("deep/SKILL.md")).unwrap();
     assert_eq!(
         text,

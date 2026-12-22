@@ -25,7 +25,7 @@ use std::fmt;
 use serde::Serialize;
 
 use crate::frontmatter::{self, FrontmatterError};
-use crate::session::{Place, RoleName};
+use crate::session::{self, Audience, Place, RoleName};
 
 /// Every field a rule may declare.
 const KNOWN: &[&str] = &["topics", "fires", "kind", "paths", "roles", "where"];
@@ -52,6 +52,16 @@ pub struct RuleMeta {
     pub roles:  Vec<RoleName>,
     /// The one place the rule binds, `None` for the rules that bind both.
     pub place:  Option<Place>,
+}
+
+impl Audience for RuleMeta {
+    fn roles(&self) -> &[RoleName] {
+        &self.roles
+    }
+
+    fn place(&self) -> Option<Place> {
+        self.place
+    }
 }
 
 /// Whether a rule is one move, a practice, or a table to look something up in.
@@ -192,29 +202,7 @@ pub fn parse(source: &str) -> Result<Parsed, MetaError> {
 
     let paths = block.list("paths")?;
 
-    let roles = block
-        .list("roles")?
-        .iter()
-        .map(|word| {
-            RoleName::new(word).map_err(|e| {
-                MetaError::BadValue {
-                    key:    "roles".into(),
-                    reason: e.to_string(),
-                }
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let place = block
-        .optional("where")
-        .map(|word| {
-            word.parse::<Place>().map_err(|e| {
-                MetaError::BadValue {
-                    key:    "where".into(),
-                    reason: e.to_string(),
-                }
-            })
-        })
-        .transpose()?;
+    let (roles, place) = session::read_audience(&block)?;
 
     Ok(Parsed {
         meta: RuleMeta {

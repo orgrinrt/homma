@@ -9,6 +9,7 @@ use std::fmt;
 use homma_api::{Finding, Verdict};
 
 use super::built_build::BuildError;
+use super::changelog::BoundTooSmall;
 use super::git::GitError;
 use super::plan::PlanError;
 use super::publish::PublishError;
@@ -35,6 +36,9 @@ pub enum ReleaseError {
     Publish(PublishError),
     /// A line naming the version that could not be written.
     VersionLines(version_lines::LinesError),
+    /// The bound of a forge release body cannot hold a block's heading and the line that closes
+    /// a cut body.
+    Body(BoundTooSmall),
     /// The workspace's forge route made neither the tag nor the release by
     /// any of its routes, or could not be run; its own words.
     Route(String),
@@ -79,6 +83,19 @@ pub enum ReleaseError {
         merge: String,
         has:   String,
         built: String,
+    },
+    /// A run finishing a release was given a version no tag names.
+    NoTag(String),
+    /// The tag a run was to finish is not on the release line.
+    NotOnTheLine {
+        tag:  String,
+        line: String,
+    },
+    /// The rows the tag's message holds could not be read, or name a file the tag's tree does not
+    /// declare.
+    TagRows {
+        tag: String,
+        why: String,
     },
 }
 
@@ -125,6 +142,7 @@ impl fmt::Display for ReleaseError {
             ReleaseError::Forge(e) => write!(f, "{e}"),
             ReleaseError::Publish(e) => write!(f, "{e}"),
             ReleaseError::VersionLines(e) => write!(f, "{e}"),
+            ReleaseError::Body(e) => write!(f, "{e}"),
             ReleaseError::Route(said) => write!(f, "{said}"),
             ReleaseError::TagElsewhere {
                 tag,
@@ -186,6 +204,25 @@ impl fmt::Display for ReleaseError {
                     "the merge {merge} holds the tree {has}, and the built files were built from {built}, so nothing is tagged"
                 )
             },
+            ReleaseError::NoTag(version) => {
+                write!(
+                    f,
+                    "no tag names the version {version}, so there is no release to finish"
+                )
+            },
+            ReleaseError::NotOnTheLine {
+                tag,
+                line,
+            } => {
+                write!(
+                    f,
+                    "the tag {tag} is not on {line}, and only a release on the release line is finished"
+                )
+            },
+            ReleaseError::TagRows {
+                tag,
+                why,
+            } => write!(f, "the rows of the tag {tag}: {why}"),
         }
     }
 }
@@ -200,4 +237,4 @@ macro_rules! from_err {
     )*};
 }
 
-from_err!(PlanError => Plan, GitError => Git, version::VersionError => Version, std::io::Error => Io, ForgeError => Forge, PublishError => Publish, version_lines::LinesError => VersionLines, BuildError => Built);
+from_err!(PlanError => Plan, GitError => Git, version::VersionError => Version, std::io::Error => Io, ForgeError => Forge, PublishError => Publish, version_lines::LinesError => VersionLines, BuildError => Built, BoundTooSmall => Body);

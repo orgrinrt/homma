@@ -59,6 +59,7 @@ fn denied(root: &Path, payload: &str) -> std::process::Output {
         .arg(root.join("homma.toml"))
         .args(["seat", "denied"])
         .env_remove(VAR)
+        .env("CLAUDE_CONFIG_DIR", root.join("host-config"))
         .write_stdin(payload)
         .output()
         .unwrap()
@@ -258,6 +259,8 @@ fn runs(family: &str, verb: &str) -> Vec<Vec<&'static str>> {
         ("seat", "check") => vec![vec![], vec!["closed"]],
         ("seat", "may-dispatch") => vec![vec!["reviewer"]],
         ("seat", "given") => vec![vec![], vec!["closed"], vec!["--against", "against.json"]],
+        ("seat", "offered") => vec![vec![], vec!["--denied"], vec!["closed"]],
+        ("seat", "identity") => vec![vec![], vec!["--address"]],
         ("surface", "guarded" | "by-hand" | "write" | "check") => vec![vec![]],
         ("surface", "show") => vec![vec![], vec!["no_fetch"]],
         ("surface", "put") => vec![vec!["handed"]],

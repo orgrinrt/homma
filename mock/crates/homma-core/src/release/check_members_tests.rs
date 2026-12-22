@@ -183,7 +183,7 @@ fn a_member_is_read_only_against_the_tags_whose_tree_holds_it() {
         ),
     );
     r.write("m-macros/Cargo.toml", &package("m-macros", "0.1.1"));
-    r.commit_all("feat: add the macros");
+    r.commit_all("chore: release 0.1.1");
     r.release("v0.1.1");
     r.dev();
     r.write(
@@ -228,7 +228,7 @@ fn a_package_the_registry_never_answered_for_is_read_against_the_tags_that_hold_
         ),
     );
     r.write("m-macros/Cargo.toml", &package("m-macros", "0.1.1"));
-    r.commit_all("feat: add the macros");
+    r.commit_all("chore: release 0.1.1");
     r.release("v0.1.1");
     r.dev();
     r.write(
@@ -260,6 +260,8 @@ fn a_member_moved_since_its_tag_is_still_read_at_the_tag() {
     r.write("Cargo.toml", &workspace_root("0.1.0", &["a"]));
     r.write("a/Cargo.toml", &inheriting("a"));
     r.commit_all("feat: first");
+    r.write("CHANGELOG.md", "0.1.0\n");
+    r.commit_all("chore: release 0.1.0");
     r.release("v0.1.0");
     r.dev();
     r.remove("a");
@@ -308,7 +310,7 @@ fn a_root_manifest_at_a_tag_without_its_package_is_not_read_as_it() {
         "Cargo.toml",
         &format!("{}\n{}", inheriting("m"), workspace_root("0.1.1", &["a"])),
     );
-    r.commit_all("feat: the root is a package");
+    r.commit_all("chore: release 0.1.1");
     r.release("v0.1.1");
     r.dev();
     r.push_dev();
@@ -333,7 +335,7 @@ fn a_root_carrying_the_version_in_its_workspace_reads_only_the_members_each_tag_
     r.release("v0.1.0");
     r.write("Cargo.toml", &workspace_root("0.1.1", &["crates/*"]));
     r.write("crates/b/Cargo.toml", &inheriting("b"));
-    r.commit_all("feat: add b");
+    r.commit_all("chore: release 0.1.1");
     r.release("v0.1.1");
     r.dev();
     r.write("crates/c/Cargo.toml", &inheriting("c"));

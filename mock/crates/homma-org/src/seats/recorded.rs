@@ -16,8 +16,15 @@ use serde::Serialize;
 
 use super::check::Refusal;
 use super::composed::ComposedSeat;
-use super::rows::Rows;
-use crate::surface_keys::{AllowedForm, DenialReason, DenialRowForm, KeyRowForm};
+use super::rows::{ClassRow, Rows};
+use crate::surface_keys::{
+    AllowedForm,
+    DenialReason,
+    DenialRowForm,
+    KeyRowForm,
+    RemovalRowForm,
+    ToolRowForm,
+};
 
 /// The rows a binding record holds, read back from their row forms.
 ///
@@ -45,7 +52,39 @@ impl RecordedRows {
     pub fn recorded_in(file: &ContainedPath) -> Result<Self, RecordUnread> {
         let keys = KeyRowForm::recorded_in(file).map_err(RecordUnread::File)?;
         let denials = DenialRowForm::recorded_in(file).map_err(RecordUnread::File)?;
-        Self::read(&keys, &denials).map_err(RecordUnread::Refused)
+        let tools = ToolRowForm::recorded_in(file).map_err(RecordUnread::File)?;
+        let removals = RemovalRowForm::recorded_in(file).map_err(RecordUnread::File)?;
+        let mut held = Self::read(&keys, &denials).map_err(RecordUnread::Refused)?;
+        held.read_calls(&tools, &removals)
+            .map_err(RecordUnread::Refused)?;
+        Ok(held)
+    }
+
+    /// The tool rows and the removal rows read back into the rows held, or each refusal of them.
+    fn read_calls(
+        &mut self,
+        tools: &[ToolRowForm],
+        removals: &[RemovalRowForm],
+    ) -> Result<(), Vec<Refusal>> {
+        let rows = &mut self.0;
+        let mut refused = Vec::new();
+        for form in tools {
+            match form.read() {
+                Ok(row) => {
+                    rows.tools.insert(row.id.clone(), row);
+                },
+                Err(r) => refused.extend(r),
+            }
+        }
+        for form in removals {
+            match form.read() {
+                Ok(row) => {
+                    rows.removals.insert(row.id.clone(), row);
+                },
+                Err(r) => refused.extend(r),
+            }
+        }
+        if refused.is_empty() { Ok(()) } else { Err(refused) }
     }
 
     /// The rows of `keys` and `denials` read back, or each refusal of them. Nothing else of the
@@ -86,17 +125,37 @@ impl RecordedRows {
         seat: &ComposedSeat,
     ) -> Result<String, String> {
         let refused = |what: &str| format!("the binding record {}: {what}", file.display());
-        let given: BTreeSet<&str> = seat
+        let held: Vec<&ClassRow> = seat
             .classes()
             .iter()
             .filter_map(|c| rows.classes().get(c.as_str()))
-            .flat_map(|c| c.denies.iter().map(String::as_str))
             .collect();
+        let given = |pick: fn(&ClassRow) -> &Vec<String>| -> BTreeSet<&str> {
+            held.iter()
+                .flat_map(|c| pick(c).iter().map(String::as_str))
+                .collect()
+        };
+        let denied = given(|c| &c.denies);
+        let offered = given(|c| &c.tools);
+        let removable = given(|c| &c.removes);
+        let kept = given(|c| &c.keeps);
         let forms: Vec<DenialRowForm> = rows
             .denials()
             .values()
-            .filter(|d| given.contains(d.id.as_str()))
+            .filter(|d| denied.contains(d.id.as_str()))
             .map(DenialRowForm::of)
+            .collect();
+        let tools: Vec<ToolRowForm> = rows
+            .tools()
+            .values()
+            .filter(|t| offered.contains(t.id.as_str()))
+            .map(ToolRowForm::of)
+            .collect();
+        let removals: Vec<RemovalRowForm> = rows
+            .removals()
+            .values()
+            .filter(|r| removable.contains(r.id.as_str()) || kept.contains(r.id.as_str()))
+            .map(RemovalRowForm::of)
             .collect();
         let toml::Value::Table(mut table) =
             toml::Value::try_from(record).map_err(|_| refused("is no table"))?
@@ -105,6 +164,11 @@ impl RecordedRows {
         };
         let denials = toml::Value::try_from(&forms).map_err(|_| refused("does not write"))?;
         table.insert("denials".into(), denials);
+        // Written where there are none too, so a record that lacks them is of another shape.
+        let tools = toml::Value::try_from(&tools).map_err(|_| refused("does not write"))?;
+        table.insert("tools".into(), tools);
+        let removals = toml::Value::try_from(&removals).map_err(|_| refused("does not write"))?;
+        table.insert("removals".into(), removals);
         let text = toml::to_string(&table).map_err(|_| refused("does not write"))?;
         let dir = file.parent().ok_or_else(|| refused("has no directory"))?;
         std::fs::create_dir_all(dir).map_err(|e| refused(&e.to_string()))?;

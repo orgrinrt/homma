@@ -144,6 +144,16 @@ macro_rules! seat_families {
                     ::std::string::String::from("WebFetch"),
                 ),
             }
+            set Removals {
+                name: "removals",
+                item: ::std::string::String,
+                denies: true,
+                samples: (
+                    ::std::string::String::from("caches"),
+                    ::std::string::String::from("scratch"),
+                    ::std::string::String::from("logs"),
+                ),
+            }
             set GuardedLists {
                 name: "guarded lists",
                 item: $crate::surface_keys::ListItem,

@@ -17,7 +17,8 @@ use homma_org::modes::Modes;
 use homma_org::skills::Skills;
 use serde::Serialize;
 
-use crate::cli::{ModesArgs, OutputFormat};
+use crate::cli::{ModesArgs, OutputFormat, SessionArgs};
+use crate::cmd::rules;
 use crate::output::{HumanRender, emit};
 
 /// Where the corpus is authored, relative to the workspace root.
@@ -31,6 +32,16 @@ pub fn authored_dir(cfg: &Config) -> PathBuf {
 
 pub fn load(dir: &Path) -> Result<Skills> {
     Skills::load(dir).with_context(|| format!("reading the skill corpus at {}", dir.display()))
+}
+
+/// The skills authored where `skills render` reads them, none where there is no such directory: a
+/// content repository may have rules and no skills.
+pub(crate) fn authored(cfg: &Config) -> Result<Skills> {
+    let dir = authored_dir(cfg);
+    if !dir.is_dir() {
+        return Ok(Skills::default());
+    }
+    load(&dir)
 }
 
 pub mod list {
@@ -108,6 +119,9 @@ pub mod render {
         pub skills:    Vec<String>,
         /// The mode skills written, empty where the gate is off.
         pub modes:     Vec<String>,
+        /// The skills and the mode skills this session does not load, no
+        /// directory written for them.
+        pub withheld:  Vec<String>,
         /// Whether the effort keys and the mode skills were kept.
         pub effort:    bool,
         pub files:     usize,
@@ -137,6 +151,14 @@ pub mod render {
                     "\n\neffort keys taken out and no mode skill written, as --no-effort asked"
                 )?;
             }
+            if !self.withheld.is_empty() {
+                write!(
+                    out,
+                    "\n\n{} skills not for this session, nothing written: {}",
+                    self.withheld.len(),
+                    self.withheld.join(", ")
+                )?;
+            }
             if !self.unclaimed.is_empty() {
                 // Named rather than removed: one is either a skill not moved to
                 // the authored side yet or something else entirely, and this
@@ -151,10 +173,18 @@ pub mod render {
         }
     }
 
-    /// Render the skills, and the modes the caller names, keeping the effort
-    /// keys and the mode skills where `effort` is true and taking them out where
-    /// it is false.
-    pub fn run(cfg: &Config, args: &ModesArgs, effort: bool, format: OutputFormat) -> Result<()> {
+    /// Render the skills and the modes the caller names that the session loads,
+    /// keeping the effort keys and the mode skills unless `--no-effort` asked
+    /// for them out. A skill or a mode the session does not load is taken away
+    /// where an earlier run wrote it.
+    pub fn run(
+        cfg: &Config,
+        manifest: &Path,
+        session: &SessionArgs,
+        args: &ModesArgs,
+        format: OutputFormat,
+    ) -> Result<()> {
+        let effort = !args.no_effort;
         let src = authored_dir(cfg);
         let dst = cfg.workspace.path.join(GENERATED);
         let corpus = load(&src)?;
@@ -166,28 +196,61 @@ pub mod render {
                 clash.name
             );
         }
+        let session = rules::current_session(cfg, manifest, session)?;
+        // The role rows are read only where something names a role, so a
+        // corpus that declares none needs no content repository to render.
+        let names_a_role = session.role.is_some()
+            || corpus.skills.iter().any(|s| !s.meta.roles.is_empty())
+            || modes.modes.iter().any(|m| !m.meta.roles.is_empty());
+        if names_a_role {
+            let roles = rules::role_rows(cfg, manifest)?;
+            rules::known_role(&session, &roles)?;
+            let known: Vec<&str> = roles.iter().map(String::as_str).collect();
+            corpus.check_roles(&known)?;
+            modes.check_roles(&known)?;
+        }
         let mut written = corpus
-            .render(&dst, effort)
+            .render(&dst, effort, &session)
             .with_context(|| format!("generating skills into {}", dst.display()))?;
         let mode_names = if effort {
             written.extend(
                 modes
-                    .render(&dst)
+                    .render(&dst, &session)
                     .with_context(|| format!("generating mode skills into {}", dst.display()))?,
             );
-            modes.modes.iter().map(|m| modes.skill_name(m)).collect()
+            modes
+                .admitted(&session)
+                .map(|m| modes.skill_name(m))
+                .collect()
         } else {
             modes.remove(&dst)?;
             Vec::new()
         };
+        let withheld = corpus
+            .withheld(&session)
+            .map(|s| s.name.clone())
+            .chain(
+                modes
+                    .modes
+                    .iter()
+                    .filter(|m| !homma_org::admit::admits(&session, &m.meta))
+                    .map(|m| modes.skill_name(m)),
+            )
+            .collect();
         let mut unclaimed = corpus.unclaimed(&dst)?;
         unclaimed.retain(|n| !modes.claims(n));
         emit(
             &RenderReport {
                 authored: src.display().to_string(),
                 generated: dst.display().to_string(),
-                skills: corpus.skills.iter().map(|s| s.name.clone()).collect(),
+                skills: corpus
+                    .skills
+                    .iter()
+                    .filter(|s| homma_org::admit::admits(&session, &s.meta))
+                    .map(|s| s.name.clone())
+                    .collect(),
                 modes: mode_names,
+                withheld,
                 effort,
                 files: written.len(),
                 unclaimed,

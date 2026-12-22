@@ -69,9 +69,10 @@ pub fn registered_line(event: &str, matcher: &str, args: &str) -> String {
 
 /// The command that runs the wrapper `name` under the clone's
 /// `.claude/hooks/`, through the host's project-root placeholder, so a
-/// registration stays right where the clone is moved or copied.
-pub fn wrapper_command(name: &str) -> String {
-    format!("\"${{CLAUDE_PROJECT_DIR}}\"/.claude/hooks/{name}")
+/// registration stays right where the clone is moved or copied. `variable` is the host's variable
+/// of the project directory, `[start] project_variable`, which is written here and nowhere else.
+pub fn wrapper_command(variable: &str, name: &str) -> String {
+    format!("\"${{{variable}}}\"/.claude/hooks/{name}")
 }
 
 /// The file name `command` runs under `.claude/hooks/`, where it runs one.
@@ -108,14 +109,17 @@ enum Ours {
 /// The wrappers homma wrote, as read from a clone's `.claude/hooks/`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wrappers {
-    dir: PathBuf,
+    dir:      PathBuf,
+    variable: String,
 }
 
 impl Wrappers {
-    /// The wrappers in `dir`, a clone's `.claude/hooks/` proven under its root.
-    pub fn read(dir: &ContainedPath) -> Self {
+    /// The wrappers in `dir`, a clone's `.claude/hooks/` proven under its root, whose commands
+    /// name the host's project variable `variable`.
+    pub fn read(dir: &ContainedPath, variable: &str) -> Self {
         Self {
-            dir: dir.as_path().to_path_buf(),
+            dir:      dir.as_path().to_path_buf(),
+            variable: variable.to_string(),
         }
     }
 
@@ -150,7 +154,7 @@ impl Wrappers {
                 else {
                     continue;
                 };
-                let base = wrapper_command(&name);
+                let base = wrapper_command(&self.variable, &name);
                 let command =
                     if carried.args.is_empty() { base } else { format!("{base} {}", carried.args) };
                 let matcher = Some(carried.matcher).filter(|m| !m.is_empty());

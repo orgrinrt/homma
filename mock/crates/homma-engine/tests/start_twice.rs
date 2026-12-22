@@ -125,11 +125,14 @@ fn a_second_start_over_the_same_inputs_asks_git_once_and_changes_nothing_of_part
     assert_eq!(runs, 1, "git is asked once: {asked}");
 }
 
-// Mutation: a start that reads no row file or does not list the directories misses the row file
-// added alone, which fails the first assertion; one that skips by the record where the engine's
-// entry differs fails the third.
+// Mutation: a start that reads no row file misses the class the row file gives, which fails the
+// first assertion. A start that does not list the directories still makes every file here, since
+// the bind gives the seat another set of files and that alone makes a full run; the row file added
+// alone is held by the test of it after this one. A start that names no file put by hand fails the
+// second assertion, and one that skips by the record where the engine's entry differs leaves the
+// file changed by hand and fails the assertion that it is written back.
 #[test]
-fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_found() {
+fn a_row_file_given_with_its_dispatch_a_file_put_by_hand_and_a_record_of_another_build_are_found() {
     let d = started();
     // A row file of its own gives a class that names the template no class named.
     put(
@@ -137,10 +140,30 @@ fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_f
         "registry/more.toml",
         "[[seat_class]]\nid = \"sparing\"\ndescription = \"d\"\nagent = \"spare\"\n",
     );
-    assert_eq!(at(d.path(), "resume").status.code(), Some(0));
+    // A file is given to the seat that dispatches its class, and the seat is bound at a start that
+    // binds, so the class the row file gives is dispatched by the class row of the fixture, whose
+    // file changes with it.
+    let classes = d.path().join("registry/classes.toml");
+    let rows = std::fs::read_to_string(&classes).unwrap();
+    std::fs::write(
+        &classes,
+        rows.replace(
+            "[\"voicing\", \"checking\"]",
+            "[\"voicing\", \"checking\", \"sparing\"]",
+        ),
+    )
+    .unwrap();
+    run_git(d.path(), &["add", "registry"]);
+    run_git(d.path(), &[
+        "commit",
+        "-qm",
+        "a row file and the dispatch of its class",
+    ]);
+    assert_eq!(at(d.path(), "startup").status.code(), Some(0));
+    assert_eq!(wait(d.path()).status.code(), Some(0));
     assert!(
         d.path().join(".claude/agents/spare.md").is_file(),
-        "the row file added alone gives its file"
+        "the row file given with its dispatch gives its file"
     );
     // A file put into the agents directory by hand is named and left.
     put(d.path(), ".claude/agents/by-hand.md", "mine\n");
@@ -178,6 +201,38 @@ fn a_row_file_added_alone_a_file_put_by_hand_and_a_record_of_another_build_are_f
     assert!(
         std::fs::read_to_string(&record).unwrap().contains(&entry),
         "the record is written anew with this engine's entry"
+    );
+}
+
+// Mutation: a generation record that holds no listing of the registry's directory, or a start that
+// keeps the binding and compares no listing, leaves the row file added alone unread, which fails
+// the first assertion; a start that gives the bound seat the file of every class a row file
+// declares, not only of the classes its own rows list, writes the row file's file and fails the
+// second.
+#[test]
+fn a_row_file_added_alone_is_read_at_a_start_that_keeps_the_binding_and_gives_no_file() {
+    let d = started();
+    let record = d.path().join(".git/homma/generated.toml");
+    let was: toml::Value = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    assert!(
+        was["read"].get("registry/more.toml").is_none(),
+        "the row file is not there before: {was:?}"
+    );
+    put(
+        d.path(),
+        "registry/more.toml",
+        "[[seat_class]]\nid = \"sparing\"\ndescription = \"d\"\nagent = \"spare\"\n",
+    );
+    let out = at(d.path(), "resume");
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    let kept: toml::Value = toml::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+    assert!(
+        kept["read"].get("registry/more.toml").is_some(),
+        "the row file added alone is read and kept in the record: {kept:?}"
+    );
+    assert!(
+        !d.path().join(".claude/agents/spare.md").exists(),
+        "the class it gives is dispatched by no row of the bound seat, so no file is written"
     );
 }
 
@@ -267,6 +322,17 @@ fn a_second_start_opens_no_row_file_whose_entry_is_as_recorded() {
         "registry/more.toml",
         "[[seat_class]]\nid = \"sparing\"\ndescription = \"d\"\nagent = \"aaaaa\"\n",
     );
+    // The seat that the start binds dispatches the class, so it is given the file.
+    let classes = d.path().join("registry/classes.toml");
+    let rows = std::fs::read_to_string(&classes).unwrap();
+    std::fs::write(
+        &classes,
+        rows.replace(
+            "[\"voicing\", \"checking\"]",
+            "[\"voicing\", \"checking\", \"sparing\"]",
+        ),
+    )
+    .unwrap();
     run_git(d.path(), &["add", ".shared", "registry"]);
     run_git(d.path(), &[
         "commit",

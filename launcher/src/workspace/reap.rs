@@ -27,7 +27,7 @@ use crate::settings::Prefs;
 /// leaves that shell where every later command fails for no visible reason.
 /// Worktrees, a `.git` file rather than a directory, are what the survey
 /// cannot see, so any found one level down or under `.worktrees/` refuse
-/// too, whatever `force` says: a worktree is somebody's seat.
+/// too, whatever `force` says: a worktree is somebody's checkout.
 pub fn reap(
     prefs: &Prefs,
     home: Option<&Path>,
@@ -57,13 +57,13 @@ pub fn reap(
             root.display()
         ));
     }
-    let seats = worktrees_in(root)?;
-    if !seats.is_empty() {
+    let trees = worktrees_in(root)?;
+    if !trees.is_empty() {
         return Err(format!(
-            "{} holds worktrees, which are somebody's seats and which the survey cannot \
+            "{} holds worktrees, which are somebody's checkouts and which the survey cannot \
              see:\n{}remove them with `git worktree remove` first",
             root.display(),
-            seats
+            trees
                 .iter()
                 .map(|s| format!("  {}\n", s.display()))
                 .collect::<String>()
@@ -104,8 +104,8 @@ pub fn reap(
 }
 
 /// Every worktree in a workspace: an entry one level down whose `.git` is a
-/// file, and every entry under `.worktrees/`, where the workspace rules put
-/// agent seats.
+/// file, and every entry under `.worktrees/`, where a workspace keeps the
+/// worktrees it makes.
 fn worktrees_in(root: &Path) -> Result<Vec<std::path::PathBuf>, String> {
     let mut found = Vec::new();
     let entries = |dir: &Path| -> Result<Vec<std::path::PathBuf>, String> {

@@ -33,9 +33,11 @@ use serde::Serialize;
 use crate::seats::Rows;
 
 mod compare;
+mod facets;
 mod record;
 
 pub use self::compare::{Difference, How, compare, is_agent_file};
+pub use self::facets::Facets;
 pub use self::record::{
     Digest,
     Error as RecordError,
@@ -130,6 +132,12 @@ pub struct Rendered {
     /// The templates no class names, reported and not written.
     pub unnamed: Vec<String>,
 }
+
+/// The name and the bytes of each agent file a generation gives, in the order of their names.
+pub type AgentFiles = Vec<(String, String)>;
+
+/// What a generation gives without writing it: the agent files, and the templates no class names.
+pub type Generation = (AgentFiles, Vec<String>);
 
 /// What a persona's template renders against.
 #[derive(Debug, Serialize)]
@@ -364,36 +372,8 @@ impl Personas {
     /// The one rendering the generation writes and `--against` compares, so the two cannot differ.
     /// Two classes naming one template are refused, and so is a class naming a template that is not
     /// authored.
-    pub fn files(&self, rows: &Rows) -> Result<(Vec<(String, String)>, Vec<String>), AgentsError> {
-        let mut named: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-        for class in rows.classes().values() {
-            if let Some(t) = &class.agent {
-                named.entry(t).or_default().push(class.id.clone());
-            }
-        }
-        let mut rendered = Vec::new();
-        for (template, classes) in &named {
-            if classes.len() > 1 {
-                return Err(AgentsError::Shared {
-                    template: (*template).to_string(),
-                    classes:  classes.clone(),
-                });
-            }
-            let Some(p) = self.personas.iter().find(|p| p.name == *template) else {
-                return Err(AgentsError::NoTemplate {
-                    class:    classes[0].clone(),
-                    template: (*template).to_string(),
-                });
-            };
-            rendered.push((p.name.clone(), p.rendered()?));
-        }
-        let unnamed = self
-            .personas
-            .iter()
-            .filter(|p| !named.contains_key(p.name.as_str()))
-            .map(|p| p.name.clone())
-            .collect();
-        Ok((rendered, unnamed))
+    pub fn files(&self, rows: &Rows) -> Result<Generation, AgentsError> {
+        self.files_of(rows, &Facets::every(rows))
     }
 
     /// Generated personas in `dst` that no class of `rows` names, or whose
@@ -403,38 +383,7 @@ impl Personas {
     /// put there, and a persona left in the directory is offered to every
     /// session until somebody says so.
     pub fn unclaimed(&self, rows: &Rows, dst: &Path) -> Result<Vec<String>, AgentsError> {
-        if !dst.is_dir() {
-            return Ok(Vec::new());
-        }
-        let unreadable = |cause| {
-            AgentsError::Unreadable {
-                path: dst.to_path_buf(),
-                cause,
-            }
-        };
-        let mut stray = Vec::new();
-        for entry in fs::read_dir(dst).map_err(unreadable)? {
-            let path = entry.map_err(unreadable)?.path();
-            if !path.is_file() {
-                continue;
-            }
-            let Some(name) = path
-                .file_name()
-                .and_then(|f| f.to_str())
-                .and_then(|f| f.strip_suffix(GENERATED_SUFFIX))
-            else {
-                continue;
-            };
-            let named = rows
-                .classes()
-                .values()
-                .any(|c| c.agent.as_deref() == Some(name));
-            if !named || !self.personas.iter().any(|p| p.name == name) {
-                stray.push(name.to_string());
-            }
-        }
-        stray.sort();
-        Ok(stray)
+        self.unclaimed_of(rows, dst, &Facets::every(rows))
     }
 }
 

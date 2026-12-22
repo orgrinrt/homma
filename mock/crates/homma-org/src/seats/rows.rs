@@ -98,10 +98,36 @@ pub struct ClassRow {
     pub tools:         Vec<String>,
     /// The denials it gives, ids of `denial` rows.
     pub denies:        Vec<String>,
+    /// What a start of a seat holding it takes away, ids of `removal` rows.
+    pub removes:       Vec<String>,
+    /// The removals a seat holding it needs left undone, ids of `removal` rows.
+    pub keeps:         Vec<String>,
     /// What it gives.
     pub description:   String,
     /// The file the row was read from.
     pub file:          String,
+}
+
+/// What a failure of a step does: the two words a row's `miss` holds, `stop` where it is absent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StepMiss {
+    /// The failure holds the session's calls.
+    #[default]
+    Stop,
+    /// The failure is reported and lets the session's calls pass.
+    Report,
+}
+
+impl StepMiss {
+    /// The miss a row's word names, none for any other word.
+    pub fn read(word: &str) -> Option<Self> {
+        match word {
+            "stop" => Some(Self::Stop),
+            "report" => Some(Self::Report),
+            _ => None,
+        }
+    }
 }
 
 /// A `start_step` row.
@@ -109,7 +135,8 @@ pub struct ClassRow {
 pub struct StepRow {
     /// The row's id.
     pub id:           String,
-    /// The program and its arguments, never empty.
+    /// The program and its arguments; empty in a check row, a step with a `check` and no `run`,
+    /// which the check refuses where `check` is empty as well.
     pub run:          Vec<String>,
     /// The steps that must have passed before it, ids of `start_step` rows.
     pub after:        Vec<String>,
@@ -119,10 +146,41 @@ pub struct StepRow {
     pub repositories: Vec<String>,
     /// It waits for the session's first accepted prompt.
     pub prompt:       bool,
+    /// The program that shows whether what the step puts in place is there and current; none says
+    /// the step runs at every start that selects it.
+    pub check:        Vec<String>,
+    /// The repository whose clone it runs from, none for a step that runs from the content
+    /// repository's root.
+    pub within:       Option<String>,
+    /// The seconds each program of the step may run, as the row wrote them: the check refuses one
+    /// that is not above zero. None says no program of the step has a limit.
+    pub limit:        Option<i64>,
+    /// Every seat runs it: the check refuses a seat whose plan lacks it.
+    pub every_seat:   bool,
+    /// What a failure of it does.
+    pub miss:         StepMiss,
+    /// The paths its check reads, each a file or a directory, from the directory the step runs
+    /// from or absolute; none says the check runs at every start that selects the step.
+    pub inputs:       Vec<String>,
     /// What it does.
     pub description:  String,
     /// The file the row was read from.
     pub file:         String,
+}
+
+impl StepRow {
+    /// The repositories the step needs cloned before it runs: those it names and the one it runs
+    /// within, each once.
+    #[must_use]
+    pub fn clones(&self) -> Vec<String> {
+        let mut all = self.repositories.clone();
+        if let Some(within) = &self.within {
+            if !all.contains(within) {
+                all.push(within.clone());
+            }
+        }
+        all
+    }
 }
 
 /// A `repository` row.
@@ -136,6 +194,22 @@ pub struct RepositoryRow {
     /// the one written, or the remote's last segment without `.git`. Whether it
     /// is one plain name is the check's to say.
     pub directory:   String,
+    /// What it is.
+    pub description: String,
+    /// The file the row was read from.
+    pub file:        String,
+}
+
+/// A `removal` row: paths a start takes away, as the row wrote them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemovalRow {
+    /// The row's id.
+    pub id:          String,
+    /// The paths, each beginning `~/` or absolute as the row wrote it: the check refuses one that
+    /// does not, one with a wildcard and one with a `..` among its levels.
+    pub paths:       Vec<String>,
+    /// The seconds it may take, as the row wrote them: the check refuses one that is not above zero.
+    pub limit:       i64,
     /// What it is.
     pub description: String,
     /// The file the row was read from.
@@ -280,6 +354,9 @@ pub struct Rows {
     pub(crate) repositories: BTreeMap<String, RepositoryRow>,
     pub(crate) tools:        BTreeMap<String, ToolRow>,
     pub(crate) denials:      BTreeMap<String, DenialRow>,
+    pub(crate) removals:     BTreeMap<String, RemovalRow>,
+    /// What the check of a removal reads beside the rows.
+    pub(crate) facts:        super::removals::Facts,
     /// The words `[start] sources` lists, or none where the key is unset.
     pub(crate) sources:      Option<Vec<String>>,
     /// The name the host gives its shell tool in a permission line, or none
@@ -336,6 +413,11 @@ impl Rows {
     /// The denial rows, by id.
     pub const fn denials(&self) -> &BTreeMap<String, DenialRow> {
         &self.denials
+    }
+
+    /// The removal rows, by id.
+    pub const fn removals(&self) -> &BTreeMap<String, RemovalRow> {
+        &self.removals
     }
 
     /// The words `[start] sources` lists, or none where the key is unset.

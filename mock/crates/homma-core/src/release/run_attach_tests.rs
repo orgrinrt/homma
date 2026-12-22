@@ -6,19 +6,21 @@ use super::*;
 const TWO: &str = "\n[[package.metadata.homma.built]]\ndir = \"mock\"\npackage = \"eng\"\nbin = \"eng2\"\n\
 pin_key = \"eng2_built\"\n";
 
-fn two() -> Run {
+pub(super) fn two() -> Run {
     Run::on(declaring(&format!("{MANIFEST}{TWO}")), Calls::new())
 }
 
 /// The whole message of the tag the clone holds.
-fn contents(f: &Fixture) -> String {
+pub(super) fn contents(f: &Fixture) -> String {
     f.git(&["for-each-ref", "--format=%(contents)", "refs/tags/v0.1.1"])
 }
 
+#[cfg(unix)]
 #[test]
-fn with_no_declaration_nothing_is_attached_and_the_files_are_kept_and_the_tag_is_the_tag_alone() {
+fn with_no_declaration_nothing_is_attached_and_the_files_are_kept_and_the_tag_holds_rows_with_no_url()
+ {
     // Mutation: attaching where nothing declares it records an attach here; a tag message
-    // that holds anything after the tag fails the message.
+    // that holds the tag alone, or a `url` for a file nothing attaches, fails the message.
     let r = two();
     let done = r.release().unwrap();
     assert!(!done.attached);
@@ -27,7 +29,17 @@ fn with_no_declaration_nothing_is_attached_and_the_files_are_kept_and_the_tag_is
     for f in &done.built {
         assert!(f.kept.is_file(), "{} is kept", f.kept.display());
     }
-    assert_eq!(contents(&r.f).trim_end(), "v0.1.1");
+    let digest = built_build::sha256_hex(BYTES);
+    let rows = |key: &str| {
+        format!(
+            "[{key}.x86_64-test]\nrev = \"{}\"\nsha256 = \"{digest}\"\n",
+            done.tag_sha
+        )
+    };
+    assert_eq!(
+        contents(&r.f),
+        format!("v0.1.1\n\n{}{}", rows("eng_built"), rows("eng2_built")).trim_end()
+    );
 }
 
 #[test]
@@ -75,10 +87,11 @@ fn a_failing_attach_stops_the_run_before_the_publish_with_what_the_forge_said() 
     );
 }
 
+#[cfg(unix)]
 #[test]
-fn through_the_route_the_tag_message_is_the_tag_and_each_file_is_attached_after_the_release() {
-    // Mutation: the route's last argument at the tag being more than the tag, or an attach
-    // asked before the release or not at all, fails the calls.
+fn through_the_route_the_tag_message_holds_the_rows_and_each_file_is_attached_after_the_release() {
+    // Mutation: the route's last argument being the tag alone or rows other than the file's, or an
+    // attach asked before the release or not at all, fails the calls.
     let r = Run::on(declaring(MANIFEST), Calls::new());
     let tip = r.f.git(&["rev-parse", "dev"]);
     let route = Routed::new(&r.f);
@@ -115,10 +128,17 @@ fn through_the_route_the_tag_message_is_the_tag_and_each_file_is_attached_after_
         .position(|c| *c == format!("{ROUTE} attach {root} v0.1.1 {kept}"))
         .unwrap_or_else(|| panic!("{calls:?}"));
     assert!(tag < rel && rel < attach, "{calls:?}");
-    assert!(
-        calls[tag].ends_with(&format!("{} v0.1.1", done.tag_sha)),
-        "{}",
-        calls[tag]
+    // the route's last argument is the tag's name, then the file's row with the address the
+    // file will have on the forge release
+    assert_eq!(
+        calls[tag],
+        format!(
+            "{ROUTE} tag {root} v0.1.1 {sha} v0.1.1\n\n[eng_built.x86_64-test]\nrev = \"{sha}\"\nurl = \
+             \"https://forge.test/o/x/releases/download/v0.1.1/eng-v0.1.1-x86_64-test\"\nsha256 = \
+             \"{digest}\"\n",
+            sha = done.tag_sha,
+            digest = built_build::sha256_hex(BYTES)
+        )
     );
 }
 
@@ -284,6 +304,9 @@ fn the_route_is_asked_to_attach_with_the_root_the_tag_and_the_file() {
         "{refused}"
     );
 }
+
+#[path = "run_body_tests.rs"]
+mod body;
 
 #[test]
 fn the_client_attaches_the_files_bytes_under_the_files_own_name() {

@@ -48,6 +48,29 @@ pub fn web(forge: &ForgeConfig, owner: &str, name: &str) -> String {
     )
 }
 
+/// Address a file attached to a release has on the forge:
+/// `{web}/releases/download/{tag}/{file}`, with `{web}` as [`web`] composes it.
+///
+/// GitHub and Forgejo / Gitea both serve a release's file at this one form, so
+/// a single composer covers both and the forge's kind plays no part. The
+/// address is the one the file will have once attached, so it can be composed
+/// before the attach is made.
+///
+/// Gives nothing where the forge's `base_url` is not https: such an address
+/// cannot be read by a reader that takes https alone, and a row carrying it
+/// would be refused. The scheme is judged as written, lowercase.
+pub fn release_download(
+    forge: &ForgeConfig,
+    owner: &str,
+    name: &str,
+    tag: &str,
+    file: &str,
+) -> Option<String> {
+    let web = web(forge, owner, name);
+    web.starts_with("https://")
+        .then(|| format!("{web}/releases/download/{tag}/{file}"))
+}
+
 /// API URL for the repo resource: `{api_url}/repos/{owner}/{name}`.
 ///
 /// GitHub (`https://api.github.com`) and Forgejo / Gitea
@@ -353,5 +376,63 @@ mod tests {
     fn api_root_trims_trailing_slash() {
         let f = cfg("https://api.github.com/", "https://api.github.com/");
         assert_eq!(api_root(&f), "https://api.github.com");
+    }
+
+    fn cfg_of(kind: ForgeKind, base: &str) -> ForgeConfig {
+        ForgeConfig {
+            kind,
+            ..cfg(base, base)
+        }
+    }
+
+    #[test]
+    fn a_release_download_has_the_one_form_in_each_forge() {
+        // Each forge kind with the base its own deployment uses.
+        for (kind, base) in [
+            (ForgeKind::Github, "https://github.com"),
+            (ForgeKind::Forgejo, "https://codeberg.org"),
+        ] {
+            let f = cfg_of(kind, base);
+            assert_eq!(
+                release_download(&f, "woodland", "homma", "1.2.3", "homma-1.2.3-x86_64"),
+                Some(format!(
+                    "{base}/woodland/homma/releases/download/1.2.3/homma-1.2.3-x86_64"
+                )),
+            );
+        }
+    }
+
+    #[test]
+    fn a_release_download_ignores_a_trailing_slash_of_the_base() {
+        for kind in [ForgeKind::Github, ForgeKind::Forgejo] {
+            let f = cfg_of(kind, "https://codeberg.org/");
+            assert_eq!(
+                release_download(&f, "woodland", "homma", "1.2.3", "homma-1.2.3-x86_64"),
+                Some(
+                    "https://codeberg.org/woodland/homma/releases/download/1.2.3/homma-1.2.3-x86_64"
+                        .to_string()
+                ),
+            );
+        }
+    }
+
+    #[test]
+    fn a_release_download_gives_nothing_where_the_base_is_not_https() {
+        for base in [
+            "http://localhost:3000",
+            "http://codeberg.org/",
+            "codeberg.org",
+            "ssh://codeberg.org",
+            "",
+        ] {
+            for kind in [ForgeKind::Github, ForgeKind::Forgejo] {
+                let f = cfg_of(kind, base);
+                assert_eq!(
+                    release_download(&f, "woodland", "homma", "1.2.3", "homma-1.2.3-x86_64"),
+                    None,
+                    "composed an address from base {base:?}",
+                );
+            }
+        }
     }
 }
