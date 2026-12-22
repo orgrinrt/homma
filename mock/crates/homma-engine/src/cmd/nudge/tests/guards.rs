@@ -182,11 +182,11 @@ fn a_guard_runs_in_the_calls_cwd_with_the_project_as_its_project_dir() {
     );
 }
 
-/// What a marker card gets where the card it answers was stopped and the settings hold `hook` on
+/// What a marker card gets where the card it answers was stopped and the settings hold `hooks` on
 /// the tool: the card swapped in, or the refusal.
-fn marked_card_past(hook: &Value) -> Result<Value, String> {
+fn marked_card_past(hooks: &[Value]) -> Result<Value, String> {
     let ws = Ws::new(ASKED_MARKED);
-    ws.guards(json!([{"matcher": "AskUserQuestion", "hooks": [hook]}]));
+    ws.guards(json!([{"matcher": "AskUserQuestion", "hooks": hooks}]));
     denied(&ws.ask(0, "AskUserQuestion", card("which of the three?")));
     let out = ws.ask(1, "AskUserQuestion", card(": asked-before not asked yet"));
     let specific = &out.as_ref().unwrap()["hookSpecificOutput"];
@@ -211,7 +211,7 @@ fn a_card_is_swapped_in_past_a_server_tool_asked_with_nothing_of_the_call() {
     let fixed = json!({"id": "task_1", "enabled": false, "cost": "$5 {or so}", "days": [1, "two"]});
     for input in [Some(fixed), Some(json!({})), None] {
         assert_eq!(
-            marked_card_past(&server_tool(input.clone())),
+            marked_card_past(&[server_tool(input.clone())]),
             Ok(card("which of the three?")),
             "{input:?}"
         );
@@ -219,7 +219,8 @@ fn a_card_is_swapped_in_past_a_server_tool_asked_with_nothing_of_the_call() {
 }
 
 // Mutation: a server's tool passed over whatever it is asked lets the card past a guard that judged
-// the marker; one whose strings are read at the top alone does so for the list and the table.
+// the marker; one whose strings are read at the top alone does so for the list and the table, and
+// one whose condition is not read does so where the host never asked it.
 #[test]
 fn a_server_tool_asked_with_a_part_of_the_call_or_with_what_does_not_read_keeps_the_swap() {
     for input in [
@@ -231,7 +232,7 @@ fn a_server_tool_asked_with_a_part_of_the_call_or_with_what_does_not_read_keeps_
         json!(["a", "list"]),
         json!(null),
     ] {
-        let refused = marked_card_past(&server_tool(Some(input.clone())));
+        let refused = marked_card_past(&[server_tool(Some(input.clone()))]);
         assert!(
             refused
                 .as_ref()
@@ -239,9 +240,21 @@ fn a_server_tool_asked_with_a_part_of_the_call_or_with_what_does_not_read_keeps_
             "{input}: {refused:?}"
         );
     }
+    // one with a condition is asked only where the host reads the condition to hold of the marker
+    for when in [json!("AskUserQuestion"), json!("Bash(git push *)"), json!(""), json!(null)] {
+        let mut hook = server_tool(Some(json!({"id": "task_1"})));
+        hook["if"] = when.clone();
+        let refused = marked_card_past(&[hook]);
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("`mcp_tool`")),
+            "{when}: {refused:?}"
+        );
+    }
     // a hook of another type is handed the call, whatever it writes
     for kind in ["http", "prompt", "agent"] {
-        let refused = marked_card_past(&json!({"type": kind, "input": {}}));
+        let refused = marked_card_past(&[json!({"type": kind, "input": {}})]);
         assert!(refused.is_err(), "{kind}: {refused:?}");
     }
 }
@@ -260,14 +273,20 @@ fn a_hook_the_host_does_not_wait_for_is_not_run_and_refuses_nothing() {
         hook
     };
     for mark in ["async", "asyncRewake"] {
-        let got = marked_card_past(&hook(&[(mark, true)]));
+        let got = marked_card_past(&[hook(&[(mark, true)])]);
         assert_eq!(got, Ok(card("which of the three?")), "{mark}");
         assert!(!ran.exists(), "{mark}: it was run");
     }
     // the control: the same hook the host waits for, unmarked and marked as waited for
     for marks in [&[][..], &[("async", false), ("asyncRewake", false)]] {
-        let got = marked_card_past(&hook(marks));
+        let got = marked_card_past(&[hook(marks)]);
         assert!(got.is_err() && ran.exists(), "{marks:?}: {got:?}");
+        std::fs::remove_file(&ran).unwrap();
+    }
+    // one command written both ways is waited for in the one, whichever is written first
+    for pair in [[true, false], [false, true]] {
+        let got = marked_card_past(&pair.map(|on| hook(&[("async", on)])));
+        assert!(got.is_err() && ran.exists(), "{pair:?}: {got:?}");
         std::fs::remove_file(&ran).unwrap();
     }
 }
