@@ -1479,7 +1479,7 @@ dependencies = [
 
 [[package]]
 name = "homma"
-version = "0.0.2-rc.1"
+version = "0.0.2-rc.2"
 dependencies = [
  "homma-core",
  "notko",
