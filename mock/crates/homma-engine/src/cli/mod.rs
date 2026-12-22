@@ -203,13 +203,20 @@ pub fn commands() -> &'static List<Described> {
     <<Homma as Command>::Sub as CommandSet>::LIST
 }
 
-/// The first of `words` past the command they name, one word a command, where that command holds none.
-/// Nothing where the words end on a command or leave the built-in ones, as the words of a tool do.
+/// The first of `words` that has no place in the name of a command, one word a command: one that opens
+/// with a dash, which no name does, or one after a command that holds none. Nothing where the words end
+/// on a command, or leave the built-in ones for the words of a tool.
 pub fn past_a_command<'a>(words: &[&'a str]) -> Option<&'a str> {
+    let dashed = |word: &&str| word.starts_with('-');
     let mut within = commands();
     let mut words = words.iter().copied();
     while let Some(word) = words.next() {
-        let named = within.iter().find(|c| c.name == word)?;
+        if dashed(&word) {
+            return Some(word);
+        }
+        let Some(named) = within.iter().find(|c| c.name == word) else {
+            return words.find(dashed);
+        };
         if named.sub.iter().next().is_none() {
             return words.next();
         }

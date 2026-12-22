@@ -293,6 +293,11 @@ fn help_of_words_past_a_command_is_refused_and_runs_nothing() {
     ] {
         refused(args, &format!("homma: `{word}` is one word too many"));
     }
+    // The line is the reader's own for a word it has no place for.
+    assert_eq!(
+        line(&["help", "status", "x"]).err,
+        line(&["status", "x"]).err
+    );
     // THE CONTROL: the command itself has its screen.
     for args in [&["help", "hook", "run"][..], &["help", "identity", "launch"]] {
         let ran = nowhere(args);

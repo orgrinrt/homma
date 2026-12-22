@@ -22,8 +22,7 @@ fn width(to: &impl IsTerminal) -> Width {
 }
 
 /// The usage screen `help` asks for, as it goes to `to`. The root's ends with the `Tools:` section of the
-/// workspace
-/// `config` or `dir` names.
+/// workspace `config` or `dir` names.
 pub fn usage(
     help: &Help,
     config: Option<&Path>,
