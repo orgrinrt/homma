@@ -20,10 +20,11 @@
 //!
 //! The repository's `homma.toml` is the engine's manifest as much as the
 //! launcher's, and the descriptor says so: the launcher reads its pin and rows
-//! from it, and refuses no key of it or of its layers for naming no setting.
-//! It refuses a setting of the person's set there, which belongs in the
-//! person's own file, and a manifest it cannot read: a malformed `homma_built`
-//! row, an unknown key under `[meta]`, or layers that do not merge.
+//! from it and leaves every other key, in the file or in its layers, to the
+//! engine. It refuses a setting of the person's set there, which belongs in
+//! the person's own file, and a manifest it cannot read: a malformed
+//! `homma_built` row, an unknown key under `[meta]`, or layers that do not
+//! merge.
 
 pub mod settings;
 pub mod workspace;
