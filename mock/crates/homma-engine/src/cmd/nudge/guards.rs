@@ -33,8 +33,11 @@ const SERVER_TOOL: &str = "mcp_tool";
 /// The marks of a command hook the host starts and does not wait for.
 const BACKGROUND: [&str; 2] = ["async", "asyncRewake"];
 
-/// The shell the host runs a command hook's line in where its row names none, as `sh -c`.
-const SHELL: &str = "bash";
+/// The shell a command hook's line is run in where its row names none.
+const SHELL: &str = "sh";
+
+/// The one shell a row may name that the verb runs.
+const NAMED_SHELL: &str = "bash";
 
 /// The failure rule under which a hook that fails decides nothing, which is also what no rule says.
 const GOES_ON: &str = "continue";
@@ -150,6 +153,8 @@ struct Hook {
     /// Its argument list, with which `command` is a program started with no shell; none where
     /// `command` is a shell's line.
     args:    Option<Vec<String>>,
+    /// The shell a line is run in, read only where there is no list.
+    shell:   &'static str,
     timeout: Duration,
     /// Whether the call is refused where the hook fails.
     blocks:  bool,
@@ -237,17 +242,20 @@ fn hooks(settings: &Settings, event: &str, tool: &str) -> Result<Vec<Hook>, Stri
                     },
                 };
                 // the host reads no shell where there is a list
-                let shell = hook.get("shell").filter(|_| args.is_none());
-                if shell.is_some_and(|s| s.as_str() != Some(SHELL)) {
-                    return Err(unlike("names a shell homma does not run"));
-                }
+                let shell = match hook.get("shell").filter(|_| args.is_none()) {
+                    None => SHELL,
+                    Some(named) if named.as_str() == Some(NAMED_SHELL) => NAMED_SHELL,
+                    Some(_) => return Err(unlike("names a shell homma does not run")),
+                };
                 let timeout = hook
                     .get("timeout")
-                    .and_then(serde_json::Value::as_u64)
-                    .map_or(HOST_TIMEOUT, Duration::from_secs);
+                    .and_then(serde_json::Value::as_f64)
+                    .and_then(|s| Duration::try_from_secs_f64(s).ok())
+                    .unwrap_or(HOST_TIMEOUT);
                 let hook = Hook {
                     command: command.to_string(),
                     args,
+                    shell,
                     timeout,
                     blocks: hook
                         .get("onFailure")
@@ -328,7 +336,7 @@ pub(crate) fn run(
     let said: Vec<Said> = std::thread::scope(|scope| {
         let running: Vec<_> = hooks
             .iter()
-            .map(|hook| scope.spawn(|| one(settings, &cwd, hook, &stdin)))
+            .map(|hook| scope.spawn(|| one(settings, event, &cwd, hook, &stdin)))
             .collect();
         running
             .into_iter()
@@ -340,7 +348,7 @@ pub(crate) fn run(
     });
     let mut context = Vec::new();
     let mut ask = None;
-    let mut rewrote = None;
+    let mut unseen = None;
     for (hook, s) in hooks.iter().zip(said) {
         match s {
             Said::Nothing => {},
@@ -355,8 +363,16 @@ pub(crate) fn run(
             },
             // a non-blocking error on the host
             Said::Failed(_) => {},
+            Said::Unread(why) => {
+                unseen = unseen.or_else(|| {
+                    Some(format!(
+                        "`{}` said what homma cannot read: {why}",
+                        hook.command
+                    ))
+                });
+            },
             Said::Rewrote => {
-                rewrote = rewrote.or_else(|| {
+                unseen = unseen.or_else(|| {
                     Some(format!(
                         "`{}` rewrites the call's input itself",
                         hook.command
@@ -365,7 +381,7 @@ pub(crate) fn run(
             },
         }
     }
-    if let Some(why) = rewrote {
+    if let Some(why) = unseen {
         return Guarded::Unseen(why);
     }
     match ask {
@@ -374,13 +390,13 @@ pub(crate) fn run(
     }
 }
 
-/// One guard run through the engine's bounded child, in a group of its own, so
+/// One guard of `event` run through the engine's bounded child, in a group of its own, so
 /// nothing it leaves running holds the swap past its limit and `GRACE`. One with an argument list is
 /// started with it as it is written, the project put for its variable's `${}` in each text.
-fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
+fn one(settings: &Settings, event: &str, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
     let mut command = match &hook.args {
         None => {
-            let mut shell = Command::new("sh");
+            let mut shell = Command::new(hook.shell);
             shell.arg("-c").arg(&hook.command);
             shell
         },
@@ -416,14 +432,25 @@ fn one(settings: &Settings, cwd: &Path, hook: &Hook, stdin: &str) -> Said {
             format!("`{}` refused it: {reason}", hook.command)
         }
     };
-    let output = Output::of(&out);
-    match (ran.status.code(), output) {
-        (Some(2), _) => Said::Refused(named(&err)),
-        (_, Output::Broken(why)) => Said::Failed(why),
+    let output = Output::of(&out, event);
+    let suspect = ran.held && !matches!(output, Output::Text);
+    let said = match (ran.status.code(), output) {
+        (Some(2), _) => return Said::Refused(named(&err)),
+        (_, Output::Unparsed(why)) if !hook.blocks => Said::Unread(why),
+        (_, Output::Unparsed(why)) => Said::Failed(why),
+        // a refusal in one the host would not take is a refusal here
+        (_, Output::Misshapen(json, _)) if !hook.blocks => read(&json, named),
+        (_, Output::Misshapen(_, why)) => Said::Failed(why),
         (Some(0), Output::Text) => Said::Nothing,
         (Some(0), Output::Fields(json)) => read(&json, named),
         // the fields alone decide on any other end, unless a failure is what refuses
         (_, Output::Fields(json)) if !hook.blocks => read(&json, named),
         _ => Said::Failed(format!("it ended with {}", ran.status)),
+    };
+    match said {
+        Said::Refused(_) => said,
+        // the host does not honour an object while something else may still be writing beside it
+        _ if suspect => Said::Refused(named("it left a process holding its output")),
+        _ => said,
     }
 }
