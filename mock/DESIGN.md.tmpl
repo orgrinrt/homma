@@ -159,6 +159,57 @@ its place is still read from the cloud variable.
 The report of what each kind of session loads lists the role rows there are,
 and a session of no role.
 
+**Whom an item is for is one expression, and the two keys are two forms of it.**
+The expression is a condition of the reference standard: `any`, `all` and `not`
+over queries, nested as its author likes. `roles: [a, b]` is
+`any(role::{a, b})`, `where: cloud` is `place::cloud`, both together are `all` of
+the two, and neither, or an empty `roles`, is no expression, which is for every
+session. The standard fixes how the answers of a condition combine, and homma
+writes none of that: it says of one query at a time whether the session holds
+what the query names. Nothing is refused at a load for want of an audience.
+
+A path in it is a root and one name, either of them a set, or a root and `*`.
+The roots are what a session is:
+
+| Root | What a session holds of it | Read from |
+|---|---|---|
+| `role` | the role its start bound | the binding record |
+| `seat` | its seat's id, nothing under a formed seat | the binding record |
+| `seat_class` | each class of its seat | the binding record |
+| `identity` | the identity of its seat, by handle, nothing for a seat of none | the binding record |
+| `place` | `cloud` or `local` | the cloud variable |
+
+A command's `--role` puts the seat that role's row gives in the record's place,
+and `--place` the place in the variable's, for that command. An identity is named
+as the standard folds a name, an alias reaching its entry through `resolve`, and
+two entries folding to one name are refused by both handles where an audience
+names it.
+
+A session no start bound is asked as every role there is. An item is for it
+where the item is for a session of some role row, with the seat that row gives,
+or for a session of no role at all, each at the session's own place; a role whose
+seat does not compose is asked with its role and its place alone. So it takes
+what any role takes: an item naming a role is for it, and so is an item for every
+role but one, where there is another.
+
+A name that answers to nothing is refused when a corpus is read, for every
+session alike, and is never read as a name the session does not hold: a role, a
+seat or a class no row answers, an identity the catalogue lacks, a place that is
+not one of the two, a root that is none of these, a further step, a shape, an
+ordinal, a range, `**`, and an operation that is no condition. `not` over a
+misspelt name would otherwise be for everybody. The refusal gives the file, the
+query, and the names its root has. A wildcard names whatever there is, so
+`not(identity::*)` is for a seat of no identity, and is no refusal where the
+catalogue holds none.
+
+There is no root for the body of work an item belongs to. Whether an audience
+names it or the place of the item's file says it is open, and the two differ in
+one row of the table above: under the first there is a root `unit`, a session
+holding the unit its local configuration names, and a name no unit answers is
+refused as any other; under the second there is none, and what a unit's sessions
+load is settled before an audience is asked. Until it is settled a query naming
+`unit` is refused as an unknown root.
+
 A card the session excludes is not written. One that an earlier pass wrote for
 an authored rule and that this session excludes is removed, because the rule
 claims it and the pass owns it, which is not the case of a card nothing claims.
@@ -201,8 +252,9 @@ answers refused by name, and a mode's the same; neither passes into the
 rendered skill. One function admits an item of any corpus for a session, a
 rule, a principle, a skill or a mode, over the audience it declares and the
 session as the rule corpus reads it, its role from the binding record and its
-place from the cloud variable. The audience is roles and places only, by the
-rule's law, so an item that declares neither is every session's. `homma skills
+place from the cloud variable. These kinds carry their audience in the two keys
+and in no other, by the rule's law, so an item that declares neither is every
+session's. `homma skills
 render` writes only the skills and modes the session
 admits, and takes away one an earlier render wrote for an authored skill the
 session now excludes, since the skill claims it and the render owns it; a
@@ -906,6 +958,21 @@ Each law, and the test that holds it, over every member of its family:
   prints `not offered`; the same rule withheld from that seat prints nothing; a
   skill the same; a guarded list's allow line covering the command does not
   make it offered.
+- An audience against a session, as a matrix written out by hand: two roles, one
+  naming a seat and one a formed seat, a seat of each of two identities and one
+  of none, both places, and a session of no role, against each root alone, a set
+  of names, a set of roots, a wildcard, `any`, `all` and `not`, `not` of several,
+  a nested condition, and none. A reader that takes `not` for nothing turns cells
+  of it red.
+- The two keys through the expression give what they gave as keys, for every
+  combination below and for a session of no role, one of whose roles has a seat
+  that does not compose; and a corpus rendered for each session of the matrix
+  equals, file by file, the corpus the two keys render.
+- Each name that answers to nothing, one a root, a root there is not, `unit`
+  among them, and each form an audience does not take is refused with its file
+  and the names there are, also under `not`, and also after an argument that
+  settles the answer; two entries folding to one name are refused by both
+  handles.
 - One function admits a rule, a principle, a skill and a mode: every
   combination of `roles` absent, empty, naming the bound role and naming
   another, and of `where` both ways, the same matrix for each kind; `skills
