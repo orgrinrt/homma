@@ -29,9 +29,43 @@ pub const fn version_of(revision: Option<&'static str>) -> &'static str {
     }
 }
 
+pub mod agent;
+pub mod agents;
+pub mod answers;
+pub mod archive;
+pub mod ask;
+pub mod bounds;
+pub mod capture;
+pub mod docs;
+pub mod engine;
+pub mod forge;
+pub mod help;
+pub mod hook;
+pub mod identity;
 #[cfg(test)]
 #[path = "cli/tests.rs"]
 mod line_tests;
+pub mod local;
+pub mod migrate;
+pub mod milestone;
+pub mod org;
+pub mod release;
+pub mod repo;
+mod root;
+pub mod rules;
+pub mod search;
+pub mod seat;
+pub mod shared;
+pub mod skills;
+pub mod start;
+pub mod status;
+pub mod summarise;
+pub mod surface;
+pub mod tools;
+pub mod values;
+pub mod verify;
+pub mod what;
+
 /// A handler that records what a line ran, for the tests that read one.
 #[cfg(test)]
 pub(crate) mod recording;

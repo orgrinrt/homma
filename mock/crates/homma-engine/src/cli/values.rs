@@ -1,0 +1,221 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The values the command line reads that are not plain text, each refused in its own words.
+
+use std::cell::RefCell;
+use std::fmt;
+use std::path::PathBuf;
+use std::str::FromStr;
+
+use kolli::{FromArg, Outcome};
+
+use super::{LineFormat, OutputFormat, RoleArg};
+
+/// Why a text is no value of a type that says so in fixed words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotOne(&'static str);
+
+impl fmt::Display for NotOne {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+/// A value type over a closed set of words.
+macro_rules! words {
+    ($(#[$meta:meta])* $name:ident : $value:ty = $shown:literal, $refused:literal, {
+        $($word:literal => $of:expr),+ $(,)?
+    }) => {
+        $(#[$meta])*
+        #[derive(Debug)]
+        pub struct $name;
+
+        impl FromArg for $name {
+            type Err = NotOne;
+            type Value<'a> = $value;
+
+            const NAME: &'static str = $shown;
+
+            fn from_arg(text: &str) -> Outcome<$value, NotOne> {
+                match text {
+                    $($word => Outcome::Ok($of),)+
+                    _ => Outcome::Err(NotOne($refused)),
+                }
+            }
+        }
+    };
+}
+
+words! {
+    /// How a command's result is printed.
+    Format: OutputFormat = "format", "it is `human` or `json`", {
+        "human" => OutputFormat::Human,
+        "json" => OutputFormat::Json,
+    }
+}
+
+words! {
+    /// How a printer's lines are printed.
+    Lines: LineFormat = "format", "it is `text` or `json`", {
+        "text" => LineFormat::Text,
+        "json" => LineFormat::Json,
+    }
+}
+
+words! {
+    /// The role of an identity of the registry.
+    Kin: RoleArg = "role", "it is `king`, `hand`, `expert`, `general` or `journeyman`", {
+        "king" => RoleArg::King,
+        "hand" => RoleArg::Hand,
+        "expert" => RoleArg::Expert,
+        "general" => RoleArg::General,
+        "journeyman" => RoleArg::Journeyman,
+    }
+}
+
+/// A value type that reads the text by the type's own `FromStr`, and refuses in its error's words.
+macro_rules! parsed {
+    ($(#[$meta:meta])* $name:ident : $value:ty = $shown:literal) => {
+        $(#[$meta])*
+        #[derive(Debug)]
+        pub struct $name;
+
+        impl FromArg for $name {
+            type Err = <$value as FromStr>::Err;
+            type Value<'a> = $value;
+
+            const NAME: &'static str = $shown;
+
+            fn from_arg(text: &str) -> Outcome<$value, Self::Err> {
+                match text.parse() {
+                    Ok(value) => Outcome::Ok(value),
+                    Err(why) => Outcome::Err(why),
+                }
+            }
+        }
+    };
+}
+
+parsed!(
+    /// A release level.
+    LevelName: homma_api::Level = "level"
+);
+parsed!(
+    /// A release version.
+    VersionNumber: homma_api::Version = "version"
+);
+parsed!(
+    /// A role row's id.
+    RoleId: homma_api::session::RoleName = "role"
+);
+parsed!(
+    /// Where a session runs.
+    PlaceName: homma_api::session::Place = "place"
+);
+parsed!(
+    /// An instant, RFC 3339.
+    Instant: jiff::Timestamp = "instant"
+);
+parsed!(
+    /// A number of minutes.
+    Minutes: u32 = "n"
+);
+parsed!(
+    /// A number that counts places or characters.
+    Size: usize = "n"
+);
+parsed!(
+    /// An open file descriptor's number.
+    Descriptor: i32 = "fd"
+);
+
+/// A count of at least one.
+#[derive(Debug)]
+pub struct AtLeastOne;
+
+impl FromArg for AtLeastOne {
+    type Err = NotOne;
+    type Value<'a> = u32;
+
+    const NAME: &'static str = "count";
+
+    fn from_arg(text: &str) -> Outcome<u32, NotOne> {
+        match text.parse::<u32>() {
+            Ok(n) if n > 0 => Outcome::Ok(n),
+            _ => Outcome::Err(NotOne("a count is a whole number of at least one")),
+        }
+    }
+}
+
+/// A path, which is never empty.
+#[derive(Debug)]
+pub struct FilePath;
+
+impl FromArg for FilePath {
+    type Err = NotOne;
+    type Value<'a> = &'a str;
+
+    const NAME: &'static str = "path";
+
+    fn from_arg(text: &str) -> Outcome<&str, NotOne> {
+        if text.is_empty() {
+            return Outcome::Err(NotOne("a path is never empty"));
+        }
+        Outcome::Ok(text)
+    }
+}
+
+/// The manifest and the directory the root's flags named.
+#[derive(Debug, Default, Clone)]
+struct Named {
+    config: Option<PathBuf>,
+    dir:    Option<PathBuf>,
+}
+
+thread_local! {
+    static NAMED: RefCell<Named> = RefCell::default();
+}
+
+/// The manifest and the directory the root's flags of the line read on this thread named.
+///
+/// A stop for help hands no flag back, and the root's screen lists the tools of the workspace the
+/// line names, so the two value types below note what the reader bound.
+pub fn named() -> (Option<PathBuf>, Option<PathBuf>) {
+    NAMED.with_borrow(|named| (named.config.clone(), named.dir.clone()))
+}
+
+/// A [`FilePath`] that notes what it bound.
+macro_rules! noted {
+    ($(#[$meta:meta])* $name:ident => $field:ident) => {
+        $(#[$meta])*
+        #[derive(Debug)]
+        pub struct $name;
+
+        impl FromArg for $name {
+            type Err = NotOne;
+            type Value<'a> = &'a str;
+
+            const NAME: &'static str = FilePath::NAME;
+
+            fn from_arg(text: &str) -> Outcome<&str, NotOne> {
+                let bound = FilePath::from_arg(text);
+                if let Outcome::Ok(path) = bound {
+                    NAMED.with_borrow_mut(|named| named.$field = Some(PathBuf::from(path)));
+                }
+                bound
+            }
+        }
+    };
+}
+
+noted!(
+    /// The manifest `--config` names.
+    ManifestFile => config
+);
+noted!(
+    /// The directory `--dir` names.
+    WorkspaceDir => dir
+);

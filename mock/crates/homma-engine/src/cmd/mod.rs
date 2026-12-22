@@ -79,6 +79,7 @@ pub mod stray_targets;
 pub mod summary;
 pub mod surface;
 pub mod tools;
+pub mod unfit;
 pub(crate) mod util;
 pub mod verify;
 pub mod what;
