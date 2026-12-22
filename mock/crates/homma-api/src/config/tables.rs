@@ -68,19 +68,31 @@ impl Default for SearchConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct SummaryConfig {
     /// Whether the verbs that offer a summary make one.
-    pub enabled: bool,
+    pub enabled:     bool,
     /// The command run in print mode for each call.
-    pub command: String,
+    pub command:     String,
     /// The model the command is asked to use.
-    pub model:   String,
+    pub model:       String,
+    /// The command asked before `command`, which takes the call where this one cannot serve.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first:       Option<String>,
+    /// The model `first` is asked for, `model` where unset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_model: Option<String>,
 }
+
+/// The variable the command homma ships for `first` finds its key in. homma takes it off the run of
+/// `command` by this name and reads nothing of it.
+pub const ONESHOT_KEY_VAR: &str = "HOMMA_ONESHOT_KEY";
 
 impl Default for SummaryConfig {
     fn default() -> Self {
         Self {
-            enabled: false,
-            command: "claude".to_string(),
-            model:   "haiku".to_string(),
+            enabled:     false,
+            command:     "claude".to_string(),
+            model:       "haiku".to_string(),
+            first:       None,
+            first_model: None,
         }
     }
 }
