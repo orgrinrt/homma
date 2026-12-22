@@ -47,10 +47,11 @@ fn key() -> Key {
 }
 
 // Mutation: a value with a line break taken as a key is quoted by the client library's refusal of
-// the header, up to the break; one taken as unset goes on to the next command in silence.
+// the header, up to the break; one taken as unset goes on to the next command in silence; one with a
+// quotation mark or a backslash is written in another form by an error that quotes an answer.
 #[test]
 fn a_value_that_is_no_header_is_no_key_and_is_not_repeated() {
-    for inside in ["\n", "\r\n", "\t", " ", "\u{7f}", "\u{e9}"] {
+    for inside in ["\n", "\r\n", "\t", " ", "\u{7f}", "\u{e9}", "\"", "\\"] {
         let got = Key::of(&format!("made-up-first{inside}made-up-second"));
         let Err(Reply::Fault(why)) = got else {
             panic!("{inside:?}: {got:?}");
@@ -124,23 +125,32 @@ fn an_address_that_does_not_answer_cannot_serve() {
     assert!(matches!(got, Reply::CannotServe(_)), "{got:?}");
 }
 
-// Mutation: an answer cut off read as an API that is not reached goes to the next command.
+// Mutation: an answer cut off read as an API that is not reached goes to the next command; an error
+// cut off read as a fault, whatever its status, keeps the next command from a spent account.
 #[test]
-fn an_answer_that_is_cut_off_is_a_fault() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("http://{}", listener.local_addr().unwrap());
-    let served = std::thread::spawn(move || {
-        let (mut sock, _) = listener.accept().unwrap();
-        read_request(&sock);
-        sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"stop_reason\":")
+fn an_answer_that_is_cut_off_is_a_fault_and_an_error_means_what_its_status_means() {
+    for (status, fault) in [("200 OK", true), ("401 x", true), ("429 x", true), ("402 x", false)] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let served = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            read_request(&sock);
+            write!(
+                sock,
+                "HTTP/1.1 {status}\r\nContent-Length: 500\r\n\r\n{{\"stop"
+            )
             .unwrap();
-    });
-    let got = ask(&address, &key(), &question());
-    served.join().unwrap();
-    assert!(
-        matches!(&got, Reply::Fault(why) if why.contains("cut off")),
-        "{got:?}"
-    );
+        });
+        let got = ask(&address, &key(), &question());
+        served.join().unwrap();
+        let (is_fault, why) = match &got {
+            Reply::Fault(why) => (true, why),
+            Reply::CannotServe(why) => (false, why),
+            Reply::Answer(text) => panic!("{status}: {text}"),
+        };
+        assert_eq!(is_fault, fault, "{status}: {why}");
+        assert!(why.contains("cut off"), "{status}: {why}");
+    }
 }
 
 // Mutation: another host, or one asked with no encryption, is handed the key.

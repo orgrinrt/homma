@@ -252,10 +252,17 @@ fn a_server_tool_asked_with_a_part_of_the_call_or_with_what_does_not_read_keeps_
             "{when}: {refused:?}"
         );
     }
-    // a hook of another type is handed the call, whatever it writes
-    for kind in ["http", "prompt", "agent"] {
-        let refused = marked_card_past(&[json!({"type": kind, "input": {}})]);
-        assert!(refused.is_err(), "{kind}: {refused:?}");
+    // a hook of another type is handed the call, whatever it writes, and a mark that only a command
+    // takes makes neither it nor a server's tool one the host does not wait for
+    for hook in [
+        json!({"type": "http", "input": {}}),
+        json!({"type": "prompt", "input": {}}),
+        json!({"type": "agent", "input": {}}),
+        json!({"type": "http", "async": true}),
+        json!({"type": "mcp_tool", "input": {"text": "${tool_input}"}, "async": true}),
+    ] {
+        let refused = marked_card_past(&[hook.clone()]);
+        assert!(refused.is_err(), "{hook}: {refused:?}");
     }
 }
 

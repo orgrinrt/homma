@@ -80,18 +80,28 @@ fn a_call_it_cannot_read_is_a_fault() {
     }
 }
 
-// Mutation: arguments taken as text by the call that panics end the program with no line of its own.
+// Mutation: arguments taken as text by the call that panics end the program with no line of its own;
+// one read with what is not text replaced is another model, or a file that is there.
 #[cfg(unix)]
 #[test]
 fn an_argument_that_is_not_text_is_a_fault() {
     use std::os::unix::ffi::OsStrExt;
     let not_text = std::ffi::OsStr::from_bytes(b"no\xfftext");
-    for before in [&[][..], &["--model", "m", "--system-prompt-file"]] {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("no\u{fffd}text"), "the rules").unwrap();
+    std::fs::write(dir.path().join("content"), "a\n").unwrap();
+    for (before, after) in [
+        (&[][..], &[][..]),
+        (&["--model", "m", "--system-prompt-file"], &[]),
+        (&["--model"], &["--system-prompt-file", "content"]),
+    ] {
         let out = Command::new(env!("CARGO_BIN_EXE_homma-oneshot"))
             .env_clear()
+            .current_dir(dir.path())
             .args(before)
             .arg(not_text)
-            .stdin(Stdio::null())
+            .args(after)
+            .stdin(std::fs::File::open(dir.path().join("content")).unwrap())
             .output()
             .unwrap();
         let err = String::from_utf8(out.stderr).unwrap();
@@ -99,6 +109,20 @@ fn an_argument_that_is_not_text_is_a_fault() {
         assert!(
             out.stdout.is_empty() && err.lines().count() == 1,
             "{before:?}: {err}"
+        );
+    }
+}
+
+// Mutation: a line that repeats what holds a break is two lines.
+#[test]
+fn a_break_in_an_argument_or_a_path_makes_no_second_line() {
+    for args in [&["a\nb"][..], &["--model", "m", "--system-prompt-file", "/no\r\nsuch"]] {
+        let out = run(args, "a\n", None);
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(1), "{args:?}: {err}");
+        assert!(
+            err.lines().count() == 1 && !err.contains('\r'),
+            "{args:?}: {err:?}"
         );
     }
 }
