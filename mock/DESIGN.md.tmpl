@@ -1633,11 +1633,11 @@ command writes the file and stops. Committing it is the caller's, who is on a
 branch in the content repository already.
 
 `homma answers take` is the same kind of command for words left on a page rather
-than typed into a session. Its source is `--dir`, a directory holding `answers/`
+than typed into a session. Its source is `--documents`, a directory holding `answers/`
 and `notes/` of JSON documents, or `--channel`, which runs the workspace's `msg`
 tool for the messages of kind `answer` and `note` from `--from` (by default the
 handle of the catalogue's king, and required where the catalogue has none)
-and takes each body that is a JSON document. A document is checked before
+and takes each body that is a JSON document. One of the two is given, and never both. A document is checked before
 anything is derived from it, because whoever can open the page wrote it: a
 timestamp in `at`, an identifier of plain characters in `id`, `key` and `where`,
 a `kind` of plain characters (`registry` is the one the engine reads: a bare id on it names the `question` row of that id), text in `asks`, `choice` and `text`, a list
@@ -1649,7 +1649,7 @@ with nothing new writes nothing. What is new is one capture, `kind` being
 `answers`, `notes` or `mixed`, with the questions, every option offered and the
 choice in plain words, and what was written as a blockquote, each copied as the
 page holds it. Where the words were left is said in the capture and not assumed:
-the `tags` and the line under the title read the dashboard page for `--dir`, the
+the `tags` and the line under the title read the dashboard page for `--documents`, the
 channel for `--channel` and the `registry-append` for the delegate, and the title
 names who spoke, the king's handle for a directory, since the page is the
 person's, `--from` for a channel and `someone` for the delegate and for a page
@@ -1953,6 +1953,10 @@ under the group may spell a flag of its own the same way, as `start prompt --rol
 --version` do, and a line that gives a flag of the group alone and then names a verb is refused naming
 the flag, so nothing on a line is accepted and left unread.
 
+No command spells a flag as one read from above is spelled, and the build refuses the declaration: one
+spelling on one line would be two flags. So the directory `answers take` reads is `--documents`, since
+`--dir` is the workspace on every line.
+
 A value that is not plain text has a value type beside the declarations, and a value the type refuses
 is refused in the type's words: the output format and the line format, a role, a kind of answer, a
 release level and a version, a session's role and place, an instant, a count of at least one. Where a
@@ -1960,7 +1964,8 @@ flag is given bare or with a value written onto it, `--spoken` and `--spoken=fal
 is never its value.
 
 Every list has a bound, written where it is declared and above what a caller writes: 64 words of a
-question, 32 names, 16 values of a flag that repeats. A line over a bound is refused naming it.
+question, 32 names, 32 words git hands the release gate, 16 values of a flag that repeats. A line over
+a bound is refused naming it.
 
 ### What runs a command
 
@@ -1989,14 +1994,15 @@ no verb.
 
 A line that cannot be read is refused in one line on standard error and exit 2: `homma:`, then what was
 wrong with the flag or the word as it was written, and for an unknown flag or verb the nearest declared
-one where one is near. A flag missing its value, a flag given twice, a value its type refused, a
+one where one is near. A flag missing its value, a flag given twice, before a verb and again after it
+included, a value its type refused, a
 required flag or operand left out, a flag of a group alone given before a verb, a word too many and a
 list over its bound each have their line.
 
 A rule between flags is the command's own and is refused by the command, as an `Unfit`, in the same
 place and with the same exit: two flags of which at most one may be given, a flag read only beside
 another, a set given whole or not at all, and a set of which one must be given. The line names each
-flag by its long spelling.
+flag by its long spelling, and an operand by its name in angle brackets.
 
 A name that is no built-in and no promoted tool keeps the refusal the tools section gives it.
 
@@ -2008,7 +2014,8 @@ summaries, its operands, its flags, and the flags of the commands above it. A fl
 is written out on the usage line. Whatever stops a line first wins, so a refusal earlier on the line is
 reported and the help is not.
 
-The screen is laid out by kolli and worded from the declarations, so a command that exists is on its
+The screen is laid out by kolli at the terminal's width, 100 columns where there is no terminal, and
+worded from the declarations, so a command that exists is on its
 group's screen and a flag that is read is on its command's. The commands the engine runs as children
 of its own are the exception: they are declared, run and refused like any other, and left off the
 screen and out of what `homma what` finds.
