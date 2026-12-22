@@ -79,7 +79,7 @@ Where a credential lives somewhere other than an environment variable, a forge c
 What goes on `PATH` is a small launcher. It finds the workspace, reads the engine version the workspace pins, builds that once into a shared cache and hands over, so the workspace decides which homma runs in it.
 
 ```bash
-cargo install homma
+cargo install homma --version 0.0.2-rc.2
 ```
 
 The engine is a separate package and isn't installed by hand. The pin is one key at the top of the manifest, and which key you use decides where the engine is fetched from:
