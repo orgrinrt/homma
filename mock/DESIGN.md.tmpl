@@ -1160,7 +1160,8 @@ place; its reason says which.
 A workspace may put another command before that run, named by `first` under
 `[summary]` and unset by default: one that asks the model's API on a key of its
 own. It is asked with `--model` set to `first_model`, or to `model` where that is
-unset, and `--system-prompt-file`, the content on stdin and the answer read from
+unset, so one that takes full model ids is named together with `first_model`,
+and `--system-prompt-file`, the content on stdin and the answer read from
 the same JSON result by the same checks. Its exit status tells three answers
 apart, and no text is matched. `0` with a result is the answer. `69`, a service
 not available, says it cannot serve, and so does a command that does not start:
