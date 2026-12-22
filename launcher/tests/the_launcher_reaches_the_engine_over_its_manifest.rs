@@ -10,7 +10,7 @@
 //! judge, and the launcher refuses none of them for naming no setting of its
 //! own. What it still refuses is about its own settings: a key of the person's
 //! file that is no setting, and a setting of the person's scope written into
-//! the manifest.
+//! the manifest. Both hold for a layer of the manifest as for the manifest.
 //!
 //! The engine here is a script standing in for one, named by a row of
 //! `homma.local.toml` with a `file:` address and its digest, so the launcher
@@ -43,7 +43,11 @@ fn sha256_of(path: &Path) -> String {
         .arg(path)
         .output()
         .expect("sha256sum runs");
-    assert!(out.status.success(), "sha256sum failed on {}", path.display());
+    assert!(
+        out.status.success(),
+        "sha256sum failed on {}",
+        path.display()
+    );
     String::from_utf8(out.stdout)
         .unwrap()
         .split_whitespace()
@@ -128,6 +132,11 @@ impl Fixture {
     fn manifest(&self) -> String {
         std::fs::read_to_string(self.repo.join("homma.toml")).unwrap()
     }
+
+    /// The `defaults` layer of the manifest, which is always read.
+    fn write_layer(&self, text: &str) {
+        std::fs::write(self.repo.join("homma.defaults.toml"), text).unwrap();
+    }
 }
 
 fn said(out: &Output) -> String {
@@ -141,7 +150,11 @@ fn said(out: &Output) -> String {
 
 /// The run reached the stand-in engine and ended well.
 fn assert_reached(out: &Output) {
-    assert!(out.status.success(), "the launcher did not reach the engine: {}", said(out));
+    assert!(
+        out.status.success(),
+        "the launcher did not reach the engine: {}",
+        said(out)
+    );
     assert!(
         String::from_utf8_lossy(&out.stdout).contains(REACHED),
         "the engine did not run: {}",
@@ -152,7 +165,11 @@ fn assert_reached(out: &Output) {
 /// The run was refused before the engine ran, with a line holding every one of
 /// `words`.
 fn assert_refused(out: &Output, words: &[&str]) {
-    assert!(!out.status.success(), "the launcher did not refuse: {}", said(out));
+    assert!(
+        !out.status.success(),
+        "the launcher did not refuse: {}",
+        said(out)
+    );
     assert!(
         !String::from_utf8_lossy(&out.stdout).contains(REACHED),
         "the engine ran though the launcher refused: {}",
@@ -160,7 +177,11 @@ fn assert_refused(out: &Output, words: &[&str]) {
     );
     let err = String::from_utf8_lossy(&out.stderr);
     for word in words {
-        assert!(err.contains(word), "the refusal does not say {word:?}: {}", said(out));
+        assert!(
+            err.contains(word),
+            "the refusal does not say {word:?}: {}",
+            said(out)
+        );
     }
 }
 
@@ -213,5 +234,26 @@ fn a_setting_of_the_persons_scope_in_the_manifest_is_refused() {
     ]);
     // The control: the same manifest without the setting runs.
     f.write_manifest(&engines);
+    assert_reached(&f.run(&["status"]));
+}
+
+#[test]
+fn a_key_of_the_engine_in_a_layer_of_the_manifest_reaches_the_engine() {
+    let f = fixture("");
+    f.write_layer("content_repo = \"https://example.invalid/content.git\"\n");
+    assert_reached(&f.run(&["status"]));
+}
+
+#[test]
+fn a_setting_of_the_persons_scope_in_a_layer_is_refused() {
+    let f = fixture("");
+    let engines = "content_repo = \"https://example.invalid/content.git\"\n";
+    f.write_layer(&format!("{engines}workspaces_root = \"/elsewhere\"\n"));
+    assert_refused(&f.run(&["status"]), &[
+        "\"workspaces_root\"",
+        "user setting",
+    ]);
+    // The control: the same layer without the setting runs.
+    f.write_layer(engines);
     assert_reached(&f.run(&["status"]));
 }

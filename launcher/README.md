@@ -4,12 +4,12 @@
 
 > One command for a directory of repositories that belong together. Speaks git and the forge apis itself, no shelling out to a provider cli.
 
-This package is the launcher, the small binary that goes on `PATH`. It finds the workspace, reads the engine version the workspace pins in its manifest, builds that engine once into a shared cache and hands over to it. The commands themselves are the engine's, and they are listed in the [repository readme](https://github.com/orgrinrt/homma). Three are the launcher's own and run with no engine, so they work before there is a workspace to pin one in: `homma workspace`, `homma config` and `homma locate`, the last of which prints the root, the manifest and the working directory as `key=value` lines for scripts to read.
+This package is the launcher, the small binary that goes on `PATH`. It finds the workspace, reads the engine version the workspace pins in its manifest, builds that engine once into a shared cache and hands over to it. The commands themselves are the engine's, and they are listed in the [repository readme](https://github.com/orgrinrt/homma). Four are the launcher's own and run with no engine. `homma workspace` and `homma config` work before there is a workspace to pin one in. `homma locate`, which prints the root, the manifest and the working directory as `key=value` lines for scripts to read, and `homma pin`, which shows what the pin resolves to and with `update` moves it, need a workspace.
 
 ## Usage
 
 ```bash
-cargo install homma
+cargo install homma --version 0.0.2-rc.2
 ```
 
 Pin the engine at the top of the workspace's `homma.toml` with one of `homma_version`, `homma_tag`, `homma_rev` or `homma_branch`, and `homma_git` names another repository to fetch it from. A version can be a range like `^0.4`, which takes the highest release inside it. The commit a pin of the committed manifest resolves to is kept in `homma.lock` beside it, which you commit, and it moves where the pin's text changes. `homma pin update` moves it to the newest engine of a range or a branch, and `homma engine pin <release>` moves a tag or a version pin to a release and writes the rows that release holds into the manifest beside the pin. A row sits under `homma_built`, one for each target, and names the built file of that target, and a machine with a row for its own target runs that file instead of building the engine. With no pin the launcher stops and says where to add one. `--engine <path>` points the launcher at the engine's own package directory in a checkout instead, the directory of the `homma-engine` package and not the top of the repository, which the launcher names when it is given the top, and which is for working on the engine itself.
