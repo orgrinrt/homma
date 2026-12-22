@@ -361,8 +361,8 @@ fn the_screen_of_start_wait_names_its_four_codes() {
     let summary = text.lines().nth(2).unwrap_or_default();
     for code in [
         "0 where every step passed",
-        "1 where one failed",
-        "2 where the start stopped",
+        "1 where one or a removal failed",
+        "2 where the start stopped, was refused or never ran",
         "3 where they wait on a prompt",
     ] {
         assert!(summary.contains(code), "no `{code}`: {text}");

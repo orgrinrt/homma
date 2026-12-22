@@ -118,7 +118,7 @@ fn a_first_that_is_the_engines_command_is_the_file_that_is_running() {
 
 // Mutation: a child started without the environment finds no key, and `command` answers.
 #[test]
-fn it_is_handed_the_variable_of_its_key() {
+fn oneshot_is_handed_the_variable_of_its_key() {
     let world = World::new();
     let out = world.summarise(Some("made-up-first\nmade-up-second"));
     let err = String::from_utf8(out.stderr).unwrap();

@@ -56,8 +56,8 @@ command! {
     /// steps that ended before them, are 2 as a refused bind is.
     pub Wait = "wait",
     "Block until the steps of the start end or wait on a prompt, print how they ended, and exit 0 where \
-     every step passed, 1 where one failed, 2 where the start stopped or was refused, 3 where they wait \
-     on a prompt" {
+     every step passed, 1 where one or a removal failed, 2 where the start stopped, was refused or never \
+     ran, 3 where they wait on a prompt" {
         flags: [],
         operands: [],
         sub: [],
