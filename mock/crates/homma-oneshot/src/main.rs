@@ -15,32 +15,44 @@ const CANNOT_SERVE: u8 = 69;
 
 fn main() -> ExitCode {
     // `std::env::args` panics at one that is not text
-    let args = std::env::args_os()
+    let args: Result<Vec<String>, _> = std::env::args_os()
         .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned());
-    let reply = question(args).map_or_else(Reply::Fault, |question| {
-        let value = std::env::var_os(ONESHOT_KEY_VAR).unwrap_or_default();
-        Key::of(&value.to_string_lossy())
-            .map_or_else(|none| none, |key| ask(ADDRESS, &key, &question))
-    });
+        .map(|arg| {
+            arg.into_string()
+                .map_err(|arg| format!("`{}` is not text", arg.display()))
+        })
+        .collect();
+    let reply = args
+        .and_then(question)
+        .map_or_else(Reply::Fault, |question| {
+            let value = std::env::var_os(ONESHOT_KEY_VAR).unwrap_or_default();
+            Key::of(&value.to_string_lossy())
+                .map_or_else(|none| none, |key| ask(ADDRESS, &key, &question))
+        });
     match reply {
         Reply::Answer(text) => {
             println!("{}", serde_json::json!({"is_error": false, "result": text}));
             ExitCode::SUCCESS
         },
         Reply::CannotServe(why) => {
-            eprintln!("{why}");
+            say(&why);
             ExitCode::from(CANNOT_SERVE)
         },
         Reply::Fault(why) => {
-            eprintln!("{why}");
+            say(&why);
             ExitCode::FAILURE
         },
     }
 }
 
+/// Says `why` on standard error in one line, a break in what it repeats as a space.
+fn say(why: &str) {
+    eprintln!("{}", why.replace(['\n', '\r'], " "));
+}
+
 /// The question the arguments and standard input give, or why they give none.
-fn question(mut args: impl Iterator<Item = String>) -> Result<Question, String> {
+fn question(args: Vec<String>) -> Result<Question, String> {
+    let mut args = args.into_iter();
     let (mut model, mut prompt) = (None, None);
     while let Some(arg) = args.next() {
         let taken = match arg.as_str() {

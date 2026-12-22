@@ -68,12 +68,29 @@ pub fn read(status: u16, body: &str) -> Reply {
         .unwrap_or_default()
         .error;
     let code = error.details.and_then(|d| d.error_code);
-    let why = format!("the API answered {status}: {}", error.message);
+    meaning(
+        status,
+        code.as_deref(),
+        format!("the API answered {status}: {}", error.message),
+    )
+}
+
+/// What the answer of `status` means whose body was cut off, as `how` says.
+pub(crate) fn cut_off(status: u16, how: &std::io::Error) -> Reply {
+    meaning(
+        status,
+        None,
+        format!("the API's answer of {status} was cut off: {how}"),
+    )
+}
+
+/// What an answer that is no whole message means by its status and its code, said as `why`.
+fn meaning(status: u16, code: Option<&str>, why: String) -> Reply {
     match status {
         // A spend limit the account set is a 400 like a request the API cannot take, and only the
         // message, which is said, tells them apart.
         400 | 402 => Reply::CannotServe(why),
-        429 if code.is_some_and(|c| SPENT.contains(&c.as_str())) => Reply::CannotServe(why),
+        429 if code.is_some_and(|c| SPENT.contains(&c)) => Reply::CannotServe(why),
         _ => Reply::Fault(why),
     }
 }

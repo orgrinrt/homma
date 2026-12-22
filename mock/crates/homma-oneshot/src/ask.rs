@@ -12,6 +12,7 @@ use homma_api::{ONESHOT_KEY_VAR, SUMMARY_LIMIT};
 use homma_core::tls::agent_builder;
 use serde_json::json;
 
+use crate::reply::cut_off;
 use crate::{Reply, read};
 
 /// Where the API answers. No option, variable or file has this program send the key elsewhere.
@@ -25,6 +26,11 @@ const MAX_TOKENS: u32 = 16_000;
 
 /// How long the API is given, a minute under what the pass gives this program.
 const LIMIT: Duration = Duration::from_secs(SUMMARY_LIMIT.as_secs() - 60);
+
+const _: () = assert!(
+    LIMIT.as_secs() < SUMMARY_LIMIT.as_secs(),
+    "the pass ends this program before it can say that the API did not answer"
+);
 
 /// How many characters of a line said are kept.
 const LINE: usize = 200;
@@ -45,8 +51,12 @@ impl Key {
                 "no key is set in {ONESHOT_KEY_VAR}"
             )));
         }
-        // The client library refuses such a header by a text that quotes it.
-        if !value.bytes().all(|b| b.is_ascii_graphic()) {
+        // The client library refuses a header of any other by a text that quotes it, and an error that
+        // quotes an answer writes these two in another form, in which the key is not found.
+        if !value
+            .bytes()
+            .all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'\\'))
+        {
             return Err(Reply::Fault(format!(
                 "the value of {ONESHOT_KEY_VAR} is no key: it holds a character no key has"
             )));
@@ -100,7 +110,7 @@ pub fn ask(address: &str, key: &Key, question: &Question) -> Reply {
             let status = answer.status();
             match answer.into_string() {
                 Ok(body) => read(status, &body),
-                Err(e) => Reply::Fault(format!("the API's answer was cut off: {e}")),
+                Err(e) => cut_off(status, &e),
             }
         },
         Err(ureq::Error::Transport(e)) => {
