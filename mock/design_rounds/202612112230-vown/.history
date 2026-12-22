@@ -1,0 +1,50 @@
+c32354a2 chore: lock src changelist 202612112230-vown
+bf944f40 test: record the engine suite
+d80f4f63 test: hold the one line of another tool's marker call
+2fc66f56 feat: name in a stop what its marker's reason cannot hold
+b5cc2289 test: ask a stop for the characters its marker cannot hold
+9cdbac83 doc: list the source of what a stop says of its marker
+05e6722f chore: lock doc changelist 202612112230-vown
+af4fef32 doc: say what a stop tells of its marker's reason
+efea1545 doc: list the change to what a stop says of its marker
+b69c741e topic: name the characters in the stop message
+66a03c8e Merge remote-tracking branch 'origin/dev' into work/what-the-hook-round-leaves
+8ebaf5f3 chore: move homma to the second candidate with its readme true
+4df8a5f8 chore: close design round 202612221009-sgb4
+62bd179d chore: lock src changelist 202612221009-sgb4
+460323ee doc: say the launcher leaves a layer's other keys to the engine
+e1be36be test: record the readme's examples over the candidate
+81fbb219 fix: keep the manifest's other keys the engine's
+d41274ce test: hold the engine's keys and the person's settings in a layer
+ad2ec82c chore: move `homma` to `0.0.2-rc.2`
+373487d3 doc: say what the launcher refuses of the manifest it shares
+a77b8cbc doc: list the source of the second candidate's published lines
+0df437ca chore: lock doc changelist 202612221009-sgb4
+fc6668d1 doc: name the candidate where `homma` is installed
+c6d63bfc doc: list the published lines of the second candidate
+ac6bf5a7 doc: open a round on the published lines of the second candidate
+4a930119 fix: let the launcher leave its engine's manifest keys to the engine
+a517c51c chore: close design round 202612151026-xdqq
+6f34b835 chore: lock src changelist 202612151026-xdqq
+4685b06a test: record the whole run over renki 0.0.5-rc.8
+462d559b doc: say how the tests failed and where they landed
+cf8e48ba fix: leave the keys of the engine's manifest to the engine
+d5158597 feat: move the launcher and engine to renki 0.0.5-rc.8
+4caa040c doc: list the source of the launcher over the engine's manifest
+27c3ab09 chore: lock doc changelist 202612151026-xdqq
+53dbefe6 doc: say the launcher leaves the engine's manifest keys to the engine
+39d49086 doc: list the changes to the launcher over the engine's manifest
+7162f691 topic: say why the launcher refuses the engine's own manifest
+b0f2d1c8 fix: bring the engine workspace's lock to the launcher's version
+9d67ed69 fix: bring the engine workspace's lock to the launcher's version
+33677132 chore: release 0.0.2-rc.1
+d5a3793f feat: warn on a first tag no run began and bound a forge release body
+8cef5061 chore: close design round 202612150320-t60r
+eeb14755 chore: lock src changelist 202612150320-t60r
+9e666aed test: record the passes of the first candidate source again
+6f49ed2d docs: bring the source plan to the tree after the checks
+9c8980ec refactor: move the newest tag tests under the check's tests
+eba14151 refactor: hold the plan's bodies and its refusal in the plan
+f6a51b5f refactor: read the release table in a module of its own
+de41025c test: hold the bound the engine hands the plan and the run
+d530b09e fix: make the finishing body before the tag is held
