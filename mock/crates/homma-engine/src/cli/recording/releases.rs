@@ -99,7 +99,7 @@ records!(
 aimed!(release::Plan, "release plan", word release::Repo);
 aimed!(
     release::Run, "release run", switch release::DryRun, switch release::NoAttach,
-    word release::Repo
+    word release::RunRepo
 );
 records!(release::Badges, [release::Release, Homma], "release badges", word release::BadgeRepo);
 
@@ -124,7 +124,7 @@ records!(
 );
 versions_verb!(versions::Plan, "release versions plan", word release::Repo);
 versions_verb!(versions::Tag, "release versions tag", word release::Repo);
-versions_verb!(versions::Retag, "release versions retag", switch versions::Apply, word release::Repo);
+versions_verb!(versions::Retag, "release versions retag", switch versions::Apply, word versions::RetagRepo);
 
 records!(estate::Estate, [release::Release, Homma], "release estate", value estate::Json);
 records!(

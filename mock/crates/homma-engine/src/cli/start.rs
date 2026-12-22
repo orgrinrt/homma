@@ -36,7 +36,7 @@ flag! {
     "The open descriptor of the tree's queue lock a start hands on"
 }
 
-operand! { pub Named: Optional<Text> = "name", "a seat or a role, by id" }
+operand! { pub Named: Optional<Text> = "name", "a seat or a role, by id; none means the bound seat" }
 operand! { pub FieldName: One<Text> = "name", "the name of the field" }
 operand! { pub RemovalId: One<Text> = "id", "the removal row's id" }
 

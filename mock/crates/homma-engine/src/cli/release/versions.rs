@@ -5,7 +5,7 @@
 
 //! `homma release versions`.
 
-use kolli::{Switch, Text, Value, command, flag};
+use kolli::{Optional, Switch, Text, Value, command, flag, operand};
 
 use super::Repo;
 
@@ -17,6 +17,8 @@ flag! {
 }
 
 flag! { pub Apply: Switch = "apply", "Move them, journalling the undo line first" }
+
+operand! { pub RetagRepo: Optional<Text> = "repo", "one repository; every repository when omitted" }
 
 command! {
     pub Plan = "plan",
@@ -41,7 +43,7 @@ command! {
 command! {
     pub Retag = "retag", "Tags no trunk reaches, and the trunk commit each belongs on" {
         flags: [Apply],
-        operands: [Repo],
+        operands: [RetagRepo],
         sub: [],
     }
 }

@@ -88,7 +88,7 @@ impl Runs<cli::release::Run, set![cli::release::Release, Homma]> for Engine {
             args.flag::<cli::release::Version, _>(),
         );
         target.fits()?;
-        let repo = word(args.operand::<cli::release::Repo, _>());
+        let repo = word(args.operand::<cli::release::RunRepo, _>());
         let cfg = release::config_for(&g, release::Clones::for_run(repo))?;
         release::run_cmd(
             &g,
@@ -239,7 +239,7 @@ versions_verb!(versions::Tag, |args| {
 });
 versions_verb!(versions::Retag, |args| {
     VersionsOp::Retag {
-        repo:  text(args.operand::<cli::release::Repo, _>()),
+        repo:  text(args.operand::<versions::RetagRepo, _>()),
         apply: **args.flag::<versions::Apply, _>(),
     }
 });

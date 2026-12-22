@@ -26,8 +26,9 @@ operand! { pub Key: Optional<Text> = "key", "the id of the one row to print" }
 operand! { pub PutKey: One<Text> = "key", "the id of the produced row" }
 operand! { pub KeyList: One<FilePath> = "list", "the list, a file of the content repository" }
 operand! {
-    /// None means the head and the commit being made, read from the index it is made from.
-    pub Range: Optional<Text> = "range", "two commits, `<rev>..<rev>`"
+    /// The commit being made is read from the index it is made from.
+    pub Range: Optional<Text> = "range",
+    "two commits, `<rev>..<rev>`; none means the head and the commit being made"
 }
 
 command! {

@@ -12,8 +12,8 @@ use crate::cli::values::{AtLeastOne, FilePath};
 use crate::cmd::what::doc::Kind;
 
 flag! {
-    /// Or `-` for stdin, in place of the words.
-    pub Brief: Value<FilePath> = "brief", "The text of a unit of work to brief"
+    pub Brief: Value<FilePath> = "brief",
+    "The text of a unit of work to brief in place of the words, a file or `-` for stdin"
 }
 flag! {
     pub Limit: Value<AtLeastOne> = "limit",

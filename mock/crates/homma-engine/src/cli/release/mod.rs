@@ -60,6 +60,11 @@ operand! {
     "the repository's directory name; the working directory's when omitted"
 }
 
+operand! {
+    pub RunRepo: Optional<Text> = "repo",
+    "one repository; every repository with something unreleased when omitted"
+}
+
 operand! { pub BadgeRepo: One<Text> = "repo", "the repository's directory name" }
 
 operand! {
@@ -99,7 +104,7 @@ command! {
     "The release: check, the recorded green run, the plan, then the bump, the merge and tag, the \
      forge release, the publishes and the badges" {
         flags: [Level, Version, DryRun, NoAttach],
-        operands: [Repo],
+        operands: [RunRepo],
         sub: [],
     }
 }
