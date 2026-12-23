@@ -1226,9 +1226,40 @@ filter, `--in`, `--members` and `--summarise` are the indexes' alone: with a wor
 asked of it from anywhere, and with none they are refused. A run that names the manifest with `--config`
 asks its workspace from anywhere too.
 
-Where no workspace is above and `HOMMA_ROOT` names none, the launcher refuses before the engine runs,
-since it finds its engine by a workspace's pin. So the files are reached from a directory outside a
-workspace that is named, and by the engine run itself. Which engine runs where there is none is open.
+The launcher finds its engine by a workspace's pin. Where no workspace is above and `HOMMA_ROOT` names
+none, the engine is the one of the workspace the person names in `outside_workspace`, a setting of
+their own file, and the call runs as it would with `HOMMA_ROOT` set to that path. A workspace above and
+`HOMMA_ROOT` each stand before the setting, being nearer to the call.
+
+Four verbs are let through so: `search`, `read`, `more` and `diff`. Each is asked about what lies where
+the person stands, a file, a directory or a repository, or about what such a call kept. Every other verb
+is refused outside a workspace whatever the setting says, since one asked about a workspace would report
+on the named one, or change it, from a directory that has nothing to do with it. `save` and `replace` are
+asked about the directory too and write in it, and outside a workspace no gate says what may be written.
+
+The workspace named serves the call and is not what it is asked about, and what it does for one is what
+it does under `HOMMA_ROOT`. Its `[read]`, `[more]` and `[summary]` hold. The rest of an answer that was cut
+is kept in its store, where `more` finds it from any directory outside. With its `[summary]` on, the text
+of a long prose file that `read` is given goes to its model, and a change does where `diff --abstract` asks
+for that. A flag of `search` that only an index answers is asked of its indexes. A pin of it that has no
+lock yet is resolved and locked as on any run. The model is asked only where that manifest turns it on and
+the person has named the workspace, and the setting's own line says that it is.
+
+The four are rows of the launcher's process entry, which are tried before a root is asked for. With a
+root the run goes on to the engine as any other does. With none the launcher starts its own file again
+under the name it was started by, with `HOMMA_ROOT` set. The variable stays set for the engine and for
+what the engine starts, and none of the four starts a `homma`. A row is told by the first word that is no
+flag of the launcher's, so a flag of the engine's goes after the verb.
+
+The setting is empty until the person sets it, and then the call is refused with a line that names it,
+since a default would be a guess at a path on their machine. One that is not absolute and one with no
+`homma.toml` in it are refused naming it too.
+
+A `HOMMA_ROOT` that is set and names no directory is refused outside a workspace, naming it and what it
+holds, since the call would otherwise run with another workspace than the one it asks for. One that is set
+and empty counts as unset. The run the launcher starts always has it set, so where that run finds no
+root it is refused and starts no other. Inside a workspace such a variable is passed over, as it is for
+every verb.
 
 The search is of one of three forms:
 
@@ -1271,7 +1302,13 @@ not there is not searched. Bringing an index current is the index crate's and is
 Held by a test: each form over a tree with an ignored file, a hidden one and a binary one; each shape
 of question told as its form, and each told otherwise by the flag; a question from outside a
 workspace that has a manifest, and the same with a preset; and each of the three over a filtered
-clone whose missing objects are the same before and after, beside a read of one that fetches it.
+clone whose missing objects are the same before and after, beside a read of one that fetches it. Over the
+built launcher: the verbs let through are those four and no other, each a verb of the engine; each run in
+the directory outside with the engine of the workspace the setting names, its exit the engine's, a flag of
+the launcher's before and after it, and under a name that `renki` reads; verbs of a workspace refused
+there; the setting empty, relative and naming no workspace; a workspace above and `HOMMA_ROOT` before it; a
+`HOMMA_ROOT` naming no directory, and an empty one; and a refusal inside a workspace the same for a verb
+let through as for any other.
 
 ### A page of the web
 
@@ -2278,12 +2315,16 @@ deny, one the cwd is inside, or one holding a worktree, since a seat is
 somebody's; `list` names what is there. It is the session's throwaway clone and knows
 nothing about identities. The org design's workspace lifecycle, which stands
 a participant's workspace up from a registry entry inside a root, is a
-different thing and stays in the engine.
+different thing and stays in the engine. The four verbs of the engine that run
+outside every workspace, as "A question asked outside its workspace" says, pass
+through the launcher's rows and stay the engine's: the launcher answers none of
+them.
 
 What that command needs to know is the person's, not the workspace's, so it
 is the first thing homma reads out of a user settings file. The launcher's
-descriptor declares four keys through renki's configuration surface, all user
-scope: `disallowed_roots`, the directories a workspace may never be made in,
+descriptor declares five keys through renki's configuration surface, all user
+scope. `outside_workspace` is the workspace whose engine runs where there is
+none, and the other four are that command's: `disallowed_roots`, the directories a workspace may never be made in,
 defaulting to the home directory itself with a `/*` suffix denying a whole
 subtree; `workspaces_root`, where `spawn <slug>` puts one; `spawn.content_repo`,
 the git url a fresh workspace is a clone of, empty by default and refusing to
@@ -7695,6 +7736,29 @@ read, as `  not read by this engine: <entry> ...` and then what to do, printed
 only where there is one; the document carries `unread` always, empty where there
 is none. The next section has what an entry is and what the words say.
 
+An engine behind its pin is a state worth reporting, and the workspace's lines say
+it in one: the form of the pin and its value, the newest of it the launcher knows
+of, what `homma.lock` holds and the command that moves it. The document carries it
+as `behind`, with when the remote was asked, and has no such key where the engine
+is not behind. What is known is the launcher's last ask, so nothing here asks a
+remote. The words are read from `homma pin`, and it is run only where the call
+names no population, the manifest is the `homma.toml` that the launcher reads, and
+the lock beside it is of the pin and its url as the manifest has them and of the
+commit and the url the launcher told this engine, since with another lock it would
+ask one. It is run with rustup told to fetch no toolchain, since it asks the
+workspace's `rustc` for its version. An engine told no commit, one of `--engine` or
+one with no launcher before it, says nothing, and so does one whose launcher does
+not answer. A version outside the
+range of a pin is no part of it, since the pin itself is changed for that.
+
+A status is run by hooks, so it does not wait on the launcher for longer than
+`pin_limit_millis` under `[status]`, two seconds where not set and never nothing.
+Past it the query is ended with whatever it started, the status goes on, and it
+says nothing of the pin. The query waits on no lock that another launcher holds,
+that of a build under way among them. It does wait on the `rustc` it asks, and
+rustup may keep that waiting. It writes nothing, so ending it leaves nothing half
+made.
+
 Covered: the workspace and its forges, what this clone of it is for, the agent
 surfaces including whether the repository's git hooks are wired at all, the
 shared tool configs, the working tree, and the build directories under the
@@ -7941,6 +8005,30 @@ The file run is the engine whole, with every command it has. So an engine that
 starts its own file again, from whatever directory, starts the engine of the
 pin, and the launcher is not asked.
 
+### How an engine moves
+
+With the lock of the pin there, a run takes the commit the lock holds and asks
+no remote for it. A branch or a range that moved on builds nothing and is no
+matter of a query, and a head that does not build is not met by one. Moving is
+`homma pin update`, and it has the new engine before it writes the lock: a
+build that is refused is said, the lock stays, and the next run is of the
+engine before it.
+
+So an answer of a remote is believed until the lock is moved. What is newer is
+asked once a day by a run, which says it in one line on standard error, and at
+once by `homma pin check`. Both leave the lock.
+
+The daily line is said by the first run of the day, which may be a hook that
+nobody reads. `homma status` says it again until the lock is moved or an
+ask gets no answer, as the section on what a status answers has it. Its source is the launcher's own
+`homma pin`, whose lines are published. The engine keeps no reader of the
+record that the launcher library writes of the daily ask, a file whose form is
+the library's own.
+
+A run with no lock of its pin resolves it and has the engine first, so a
+checkout whose repository does not commit its lock builds in the foreground of
+its first call. What the library owes there is below.
+
 ### What homma needs of renki
 
 Reading a pin and materialising its engine are renki's, and homma's launcher
@@ -7983,6 +8071,24 @@ repository file is its engine's manifest:
 - one text, a tag's message, read by the store of renki's manifest crate into
   shelves its two sizing functions size, which every consumer of that crate
   writes the same way; renki offers no reader of one text, and none is asked.
+
+Four things are owed, and homma builds none for itself but the last, until it comes:
+
+- the engine in hand run where the commit resolved to has none and another of
+  the same pin is kept: with no lock, with a lock moved by a pull, and with a
+  pin of a layer git does not track, which follows its head on every run. One
+  line says that the engine is not the pin's, the build is apart from the run,
+  and a head that does not build is no refusal;
+- one directory for what a build leaves on the way, whichever checkout of a
+  repository the launcher was started in. It is read from cargo's settings at
+  the root that was found, so a relative one lies inside each linked worktree;
+- the last answer of a remote kept where a later ask got none. The record of an
+  ask is written over by the next, so a newer head that was known is forgotten
+  by a day with no network;
+- a root to fall back on for the verbs a tool names, where none is found and the
+  variable names none. Until then the rows of "A question asked outside its
+  workspace" do it, at the cost of a second start outside and a second reading of
+  the settings inside, and they go whole when it comes.
 
 homma takes all of them by the release of renki and of its crate of contracts
 that a registry serves with them, the launcher's requirement and the engine's
@@ -8175,6 +8281,16 @@ remote holding annotated and lightweight tags, with a recorder for builds:
 - the lock's bytes unchanged, nothing committed, and nothing read from standard
   input.
 
+The status, through the built binary with a stand-in for the launcher on the
+path: a branch pin with a newer head and a range with a newer version inside it
+each give one line and the document's `behind`; the same with nothing newer, with
+a version outside the range alone, with a launcher that fails and with a call that
+names a population give none. The stand-in records its calls: none is made for an
+engine told no commit, for a lock of another commit, another pin or another url,
+for a manifest that names another url or none, for one of another file name, for a
+missing lock, and for a pin of `homma.local.toml`. The call is made with rustup's
+fetching off, and the default url the engine holds is the launcher's.
+
 The launcher, in `launcher/tests/`: its descriptor's built pin key is
 `homma_built`, and it equals the `pin_key` this repository's root manifest
 declares for its engine. The built launcher, run over a manifest that holds
@@ -8188,6 +8304,12 @@ either. Over a repository that pins an engine by a built file, a stand-in that
 starts its own file again from an empty directory with the words `oneshot`
 takes reaches itself there, with the key's variable as it was given to the
 launcher, and nothing is built.
+
+The built launcher over a branch pin with its lock, git and cargo being stand-ins:
+where git answers a newer head, a query reaches the engine of the lock, the line
+names the head and `homma pin update`, and cargo is not run; where cargo refuses
+the build of that head, `homma pin update` fails with the lock as it was, and the
+next query reaches the same engine.
 
 ## What a clone is for
 

@@ -35,6 +35,7 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
         "more.max_bytes",
         "save.tries",
         "replace.written_by.*",
+        "status.pin_limit_millis",
         "wait.limit_seconds",
         "wait.poll_millis",
         "read.members",

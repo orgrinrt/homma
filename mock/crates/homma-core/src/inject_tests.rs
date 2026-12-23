@@ -94,6 +94,14 @@ fn no_status_table_at_all_is_no_injections() {
     assert!(cfg.inject.is_empty());
 }
 
+// Mutation that fails it: another default, or a bound of nothing taken.
+#[test]
+fn the_launcher_is_waited_on_for_two_seconds_unless_set_and_never_for_nothing() {
+    assert_eq!(parse("").pin_limit_millis.get(), 2000);
+    assert_eq!(parse("pin_limit_millis = 300").pin_limit_millis.get(), 300);
+    assert!(toml::from_str::<StatusConfig>("pin_limit_millis = 0").is_err());
+}
+
 #[test]
 fn declaration_order_is_kept() {
     // The whole of what the operator asked for: blocks appear in the order the
@@ -124,6 +132,7 @@ fn declaration_order_is_kept() {
 fn a_relative_path_anchors_at_the_workspace_root() {
     let mut cfg = StatusConfig {
         inject: vec![one(&["tools/rules/rules", "size"])],
+        ..StatusConfig::default()
     };
     settle(&mut cfg, Path::new("/srv/ws"));
     assert_eq!(cfg.inject[0].tool.words()[0], "/srv/ws/tools/rules/rules");
@@ -141,6 +150,7 @@ fn a_bare_program_name_is_left_for_the_path() {
     // `git` mean `<root>/git`, which does not exist.
     let mut cfg = StatusConfig {
         inject: vec![one(&["docket"])],
+        ..StatusConfig::default()
     };
     settle(&mut cfg, Path::new("/srv/ws"));
     assert_eq!(cfg.inject[0].tool.words()[0], "docket");
@@ -150,6 +160,7 @@ fn a_bare_program_name_is_left_for_the_path() {
 fn an_absolute_program_path_is_left_alone() {
     let mut cfg = StatusConfig {
         inject: vec![one(&["/usr/local/bin/thing"])],
+        ..StatusConfig::default()
     };
     settle(&mut cfg, Path::new("/srv/ws"));
     assert_eq!(cfg.inject[0].tool.words()[0], "/usr/local/bin/thing");
@@ -166,6 +177,7 @@ fn anchoring_a_bare_string_tool_works_too() {
             title:  None,
             format: None,
         }],
+        ..StatusConfig::default()
     };
     settle(&mut cfg, Path::new("/srv/ws"));
     assert_eq!(cfg.inject[0].tool.words()[0], "/srv/ws/tools/context");
@@ -175,6 +187,7 @@ fn anchoring_a_bare_string_tool_works_too() {
 fn anchoring_twice_lands_in_the_same_place() {
     let mut cfg = StatusConfig {
         inject: vec![one(&["tools/rules/rules"])],
+        ..StatusConfig::default()
     };
     settle(&mut cfg, Path::new("/srv/ws"));
     settle(&mut cfg, Path::new("/srv/ws"));
@@ -189,6 +202,7 @@ fn anchoring_an_empty_command_does_nothing_and_does_not_panic() {
             title:  None,
             format: None,
         }],
+        ..StatusConfig::default()
     };
     settle(&mut cfg, Path::new("/srv/ws"));
     assert!(cfg.inject[0].tool.words().is_empty());
@@ -201,6 +215,7 @@ fn anchoring_an_empty_command_does_nothing_and_does_not_panic() {
 fn run(entry: Inject) -> Injected {
     let cfg = StatusConfig {
         inject: vec![entry],
+        ..StatusConfig::default()
     };
     run_all(&cfg, Path::new("/"))
         .pop()
@@ -366,6 +381,7 @@ fn a_tool_reading_stdin_gets_end_of_input_rather_than_the_terminal() {
 fn every_block_comes_back_in_declaration_order() {
     let cfg = StatusConfig {
         inject: vec![sh("printf 'one\n'"), sh("printf 'two\n'"), sh("printf 'three\n'")],
+        ..StatusConfig::default()
     };
     let got = run_all(&cfg, Path::new("/"));
     let texts: Vec<&str> = got.iter().map(|b| b.text.as_str()).collect();
@@ -379,6 +395,7 @@ fn one_failing_block_does_not_stop_the_others() {
     // and it is not a reason to refuse to print the rest.
     let cfg = StatusConfig {
         inject: vec![sh("exit 1"), sh("printf 'still here\n'")],
+        ..StatusConfig::default()
     };
     let got = run_all(&cfg, Path::new("/"));
     assert!(got[0].failed.is_some());
@@ -391,6 +408,7 @@ fn the_tool_runs_in_the_directory_it_was_given() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let cfg = StatusConfig {
         inject: vec![sh("pwd")],
+        ..StatusConfig::default()
     };
     let got = run_all(&cfg, dir.path());
     // Through `canonicalize` because the temp root is a symlink on macOS and
@@ -409,6 +427,7 @@ fn the_format_runs_in_that_directory_too() {
     entry.format = Some("cat marker".into());
     let cfg = StatusConfig {
         inject: vec![entry],
+        ..StatusConfig::default()
     };
     assert_eq!(run_all(&cfg, dir.path())[0].text, "found");
 }

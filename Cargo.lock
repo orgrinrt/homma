@@ -1482,6 +1482,7 @@ name = "homma"
 version = "0.0.2-rc.2"
 dependencies = [
  "homma-core",
+ "homma-fixture",
  "notko",
  "renki",
  "renki-config",
@@ -1520,6 +1521,10 @@ dependencies = [
  "tomlfuse-parse",
  "ureq",
 ]
+
+[[package]]
+name = "homma-fixture"
+version = "0.0.0"
 
 [[package]]
 name = "homma-tls"
