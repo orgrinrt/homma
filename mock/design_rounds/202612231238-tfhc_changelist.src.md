@@ -15,7 +15,3 @@ The source of `202612231238-tfhc_changelist.doc.lock.md`, one part, its tests fi
 - `mock/crates/homma-core/src/engine_behind.rs`, `mock/crates/homma-core/src/lib.rs`: the lock held against what the engine was told, the launcher asked, its lines read.
 - `mock/crates/homma-core/src/engine_pin/mod.rs`: the name of the commit's variable beside the url's.
 - `mock/crates/homma-engine/src/cmd/status.rs`, `mock/crates/homma-engine/src/cmd/status/only.rs`: `behind` on the workspace's lines and in the document.
-
-## The record
-
-- `mock/test-history/`: the run's record.
