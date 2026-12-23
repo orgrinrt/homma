@@ -45,6 +45,8 @@ mod tests;
 #[cfg(test)]
 mod tests_alone;
 #[cfg(test)]
+mod tests_behind;
+#[cfg(test)]
 mod tests_beside;
 #[cfg(test)]
 mod tests_chunker;
@@ -65,17 +67,28 @@ mod tests_presets;
 #[cfg(test)]
 mod tests_spelled;
 #[cfg(test)]
+mod tests_waits;
+#[cfg(test)]
 mod tests_worktree;
 
-/// `homma search`: ask the indexes at `places`, and the groups `beside` holds, and print the answer
-/// through `frame`. Fails as a reported failure when no index answered.
+/// What bounds a run of `homma search`.
+#[derive(Debug, Clone, Copy)]
+pub struct Bounds {
+    /// The most hits it gives.
+    pub hits:      usize,
+    /// The most seconds it waits for other writers of its indexes.
+    pub wait_secs: u64,
+}
+
+/// `homma search`: ask the indexes at `places`, and the groups `beside` holds, within `bounds`, and print
+/// the answer through `frame`. Fails as a reported failure when no index answered.
 ///
 /// # Errors
 /// A name `only` gives that no index carries, or what the printing gives.
 pub fn run(
     places: Vec<Place>,
     asked: &Asked,
-    limit: usize,
+    bounds: Bounds,
     beside: &Beside,
     summarise: Option<&SummaryConfig>,
     uncited: Option<String>,
@@ -85,8 +98,16 @@ pub fn run(
     let model = summarise.map(summary::call::Asked::from);
     let summarise = summarise.zip(model.as_ref());
     let now = SystemTime::now();
-    let mut brought = Brought::default();
-    let mut out = answer(&places, asked, limit, beside, summarise, now, &mut brought);
+    let mut brought = Brought::waiting(bounds.wait_secs);
+    let mut out = answer(
+        &places,
+        asked,
+        bounds.hits,
+        beside,
+        summarise,
+        now,
+        &mut brought,
+    );
     out.uncited = uncited;
     let printed = frame.say(&out)?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
@@ -225,6 +246,11 @@ pub fn ask(
         })
         .collect::<Vec<HitOut>>();
     let cut = (lists && hits.len() == limit).then_some(limit);
+    // Each member is one place asked in its turn, so the three are of one length and one order.
+    debug_assert_eq!(
+        (across.members.len(), currencies.len()),
+        (places.len(), places.len())
+    );
     let indexes = across
         .members
         .into_iter()

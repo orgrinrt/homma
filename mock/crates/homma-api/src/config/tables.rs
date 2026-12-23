@@ -51,6 +51,9 @@ pub struct SearchConfig {
     pub beside_limit:   NonZeroUsize,
     /// How many bytes of a file a citation is looked for in.
     pub cite_max_bytes: NonZeroU64,
+    /// The most seconds a run waits, all its indexes together, for other writers of them. None is
+    /// waited for at 0.
+    pub wait_secs:      u64,
 }
 
 /// The most hits a listing gives where `[search]` sets no `listing_limit`.
@@ -62,6 +65,9 @@ pub const BESIDE_LIMIT: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 
 /// How many bytes of a file a citation is looked for in where `[search]` sets no `cite_max_bytes`.
 pub const CITE_MAX_BYTES: NonZeroU64 = NonZeroU64::new(8 * 1024 * 1024).unwrap();
+
+/// The most seconds a run waits for other writers of its indexes where `[search]` sets no `wait_secs`.
+pub const WAIT_SECS: u64 = 10;
 
 impl Default for SearchConfig {
     fn default() -> Self {
@@ -78,6 +84,7 @@ impl Default for SearchConfig {
             beside:         Vec::new(),
             beside_limit:   BESIDE_LIMIT,
             cite_max_bytes: CITE_MAX_BYTES,
+            wait_secs:      WAIT_SECS,
         }
     }
 }
@@ -434,6 +441,17 @@ mod tests {
         );
         assert!(toml::from_str::<ReleaseConfig>("attach = \"yes\"\n").is_err());
         assert!(toml::from_str::<ReleaseConfig>("attaches = true\n").is_err());
+    }
+
+    // Mutation that fails it: another default, 0 refused, or a time that is no whole number taken.
+    #[test]
+    fn a_search_waits_ten_seconds_unless_set_and_may_wait_for_nothing() {
+        let read = |s: &str| toml::from_str::<SearchConfig>(s);
+        assert_eq!(read("").unwrap().wait_secs, 10);
+        assert_eq!(read("wait_secs = 0\n").unwrap().wait_secs, 0);
+        for refused in ["wait_secs = -1\n", "wait_secs = \"10\"\n", "wait_secs = 1.5\n"] {
+            assert!(read(refused).is_err(), "{refused}");
+        }
     }
 
     // Mutation that fails it: another default, a limit of nothing taken, or a key not known passed over.

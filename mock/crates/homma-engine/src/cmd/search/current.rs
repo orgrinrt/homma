@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use muisti::layer::{self, Index};
 use muisti::repo::Words;
@@ -18,14 +19,63 @@ use super::discover::Place;
 /// could not read.
 pub type Opened = (Option<Currency>, Vec<String>);
 
+/// What a run waits for other writers of its indexes, all of them together.
+#[derive(Debug)]
+pub(super) struct Wait {
+    /// The most of it, as the run was given it.
+    most: Duration,
+    left: Duration,
+}
+
+impl Wait {
+    /// A run's that waits at most `secs` seconds and has waited for nothing.
+    pub(super) const fn of(secs: u64) -> Self {
+        let most = Duration::from_secs(secs);
+        Self {
+            most,
+            left: most,
+        }
+    }
+
+    /// What `refresh` gives with no wait; and where another writer holds the index, what it gives with a
+    /// wait of all that is left. What the second took is taken off what is left, the work after the wait
+    /// with it, and one that waited in vain leaves nothing.
+    pub(super) fn within<T>(
+        &mut self,
+        mut refresh: impl FnMut(Duration) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let tried = refresh(Duration::ZERO);
+        if !matches!(tried, Err(Error::Busy(_))) || self.left.is_zero() {
+            return tried;
+        }
+        let since = Instant::now();
+        let waited = refresh(self.left);
+        self.left = match waited {
+            Err(Error::Busy(_)) => Duration::ZERO,
+            _ => self.left.saturating_sub(since.elapsed()),
+        };
+        waited
+    }
+}
+
 /// The indexes a run has brought current, by their files, and how each was. One is brought current
-/// once, however many questions of the run ask it.
-#[derive(Debug, Default)]
+/// once, however many questions of the run ask it, and what is waited for them is one time for all.
+#[derive(Debug)]
 pub struct Brought {
     held: HashMap<PathBuf, Opened>,
+    wait: Wait,
 }
 
 impl Brought {
+    /// A run that has asked nothing yet, and waits at most `secs` seconds for other writers.
+    #[must_use]
+    pub fn waiting(secs: u64) -> Self {
+        Self {
+            held: HashMap::new(),
+            wait: Wait::of(secs),
+        }
+    }
+
     /// The place's index opened, and brought current where the run has not done so, or the error that
     /// kept it shut; and how current it was made. Every way a search reaches a place goes through here,
     /// so a question and a listing open, refresh and say a place alike.
@@ -37,8 +87,9 @@ impl Brought {
         };
         match opened {
             Ok(mut index) => {
+                let wait = &mut self.wait;
                 let how = self.held.entry(p.index.clone()).or_insert_with(|| {
-                    let (c, caveats) = bring(&mut index, &mut Words, p.build.as_deref());
+                    let (c, caveats) = bring(&mut index, &mut Words, p.build.as_deref(), wait);
                     (Some(c), caveats)
                 });
                 (Ok(index), how.clone())
@@ -106,6 +157,11 @@ impl Currency {
                 )
             },
             Self::Behind {
+                files: 0,
+                commits: 0,
+                why,
+            } => format!("current by its files, not refreshed: {why}"),
+            Self::Behind {
                 files,
                 commits,
                 why,
@@ -146,12 +202,13 @@ fn undefined(e: &Error, build: Option<&str>) -> String {
 /// say why. The index stays open and readable either way, so it is asked as it stands after. A
 /// file that records no definition is named with `build`, the command that writes one, where known.
 /// Beside the outcome, what the refresh could not read, one sentence each.
-pub fn bring<E: Embedder>(
+fn bring<E: Embedder>(
     index: &mut Index,
     embedder: &mut E,
     build: Option<&str>,
+    wait: &mut Wait,
 ) -> (Currency, Vec<String>) {
-    let why = match index.refresh(embedder) {
+    let why = match wait.within(|wait| index.refresh_within(embedder, wait)) {
         Ok(done) => {
             return (
                 Currency::Refreshed {
@@ -171,6 +228,13 @@ pub fn bring<E: Embedder>(
             format!(
                 "its vectors are `{stored}` and this search brings `{}`",
                 embedder.model()
+            )
+        },
+        Err(Error::Busy(_)) => {
+            format!(
+                "another writer holds it, and a search waits {} s for all of them (`wait_secs` under \
+                 `[search]`)",
+                wait.most.as_secs()
             )
         },
         Err(e @ Error::Undefined(_)) => {

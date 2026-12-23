@@ -344,6 +344,26 @@ impl AsRef<Path> for RelPath {
     }
 }
 
+impl RelPath {
+    /// The same place with no `.` and no `..` in its name: each `..` is taken with the part before it,
+    /// which is there, since a path that climbs past its root is none of these.
+    #[must_use]
+    pub fn plain(&self) -> Self {
+        use std::path::Component;
+        let mut out = PathBuf::new();
+        for part in self.0.components() {
+            match part {
+                Component::ParentDir => {
+                    out.pop();
+                },
+                Component::Normal(name) => out.push(name),
+                Component::CurDir | Component::RootDir | Component::Prefix(_) => {},
+            }
+        }
+        Self(out)
+    }
+}
+
 impl fmt::Display for RelPath {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.0.display())
@@ -395,6 +415,20 @@ impl std::error::Error for NotAbsolute {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Mutation that fails it: a part left in that a `..` takes back, or one taken that none does.
+    #[test]
+    fn a_contained_path_has_one_plain_name() {
+        for (written, plain) in [
+            ("near/../shared/near.sqlite", "shared/near.sqlite"),
+            ("a/b/../../c", "c"),
+            ("./a/./b", "a/b"),
+            ("a/b", "a/b"),
+        ] {
+            let path = RelPath::new(written).unwrap();
+            assert_eq!(path.plain(), RelPath::new(plain).unwrap(), "{written}");
+        }
+    }
 
     #[test]
     fn a_relative_path_cannot_become_one_without_saying_relative_to_what() {

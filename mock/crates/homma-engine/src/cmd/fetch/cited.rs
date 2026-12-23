@@ -54,7 +54,11 @@ pub fn of(root: &Path, cfg: &Config, table: &FetchConfig, url: &str) -> Result<V
         &[("phrase", "true")],
         discover::of_workspace(cfg, root, &content, &search),
     );
-    Ok(beside.of(&[], SystemTime::now(), &mut Brought::default()))
+    Ok(beside.of(
+        &[],
+        SystemTime::now(),
+        &mut Brought::waiting(search.wait_secs),
+    ))
 }
 
 /// None, since this engine asks no index.

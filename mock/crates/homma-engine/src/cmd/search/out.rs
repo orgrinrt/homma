@@ -147,10 +147,21 @@ impl SearchOut {
 
     fn render_hits(&self, out: &mut dyn Write) -> std::io::Result<()> {
         if self.hits.is_empty() {
-            let asked = self.indexes.iter().any(|i| i.answered);
+            let shut = self.indexes.iter().filter(|i| !i.answered).count();
+            let asked = shut < self.indexes.len();
+            let shut = match shut {
+                0 => String::new(),
+                n => {
+                    let were = if n == 1 { "was" } else { "were" };
+                    format!(
+                        "; {n} of the {} indexes {were} not asked, as said below",
+                        self.indexes.len()
+                    )
+                },
+            };
             let (said, question) = (spelled(&self.said()), spelled(&self.question));
             match (self.lists(), asked) {
-                (true, true) => writeln!(out, "nothing any index holds is kept by {said}")?,
+                (true, true) => writeln!(out, "nothing any index holds is kept by {said}{shut}")?,
                 (true, false) => {
                     writeln!(
                         out,
@@ -161,7 +172,7 @@ impl SearchOut {
                 (false, true) => {
                     writeln!(
                         out,
-                        "nothing in any index answers `{question}`{}",
+                        "nothing in any index answers `{question}`{}{shut}",
                         kept_by(&said)
                     )?;
                 },

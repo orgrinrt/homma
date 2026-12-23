@@ -206,7 +206,10 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         search::run(
             places(&composed.only)?,
             &composed,
-            composed.limit(limit, settings.listing_limit),
+            search::Bounds {
+                hits:      composed.limit(limit, settings.listing_limit),
+                wait_secs: settings.wait_secs,
+            },
             &beside,
             summary.as_ref(),
             uncited,

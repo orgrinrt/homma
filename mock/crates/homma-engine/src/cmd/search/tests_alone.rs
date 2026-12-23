@@ -11,7 +11,7 @@ use crate::cmd::summary::OneShot;
 
 /// [`super::ask`], as the first question of its run.
 pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> SearchOut {
-    super::ask(places, asked, limit, now, &mut Brought::default())
+    super::ask(places, asked, limit, now, &mut Brought::waiting(0))
 }
 
 /// [`super::answer`], as the first question of its run and with nothing beside it.
@@ -29,6 +29,6 @@ pub fn answer<M: OneShot>(
         &Beside::default(),
         summarise,
         now,
-        &mut Brought::default(),
+        &mut Brought::waiting(0),
     )
 }

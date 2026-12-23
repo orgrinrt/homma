@@ -181,7 +181,7 @@ fn corpora(root: &Path, content: &str, search: &SearchConfig) -> Result<Vec<Plac
         };
         let index = named.unwrap_or_else(|| search.corpus_index.as_path().to_path_buf());
         // The index is the config's own to place, inside the content repository and nowhere else.
-        let place = match RelPath::new(dir.join(&index)) {
+        let place = match RelPath::new(dir.join(&index)).map(|inside| inside.plain()) {
             Ok(inside) => {
                 let here = root.join(inside.as_path());
                 if !here.exists() {

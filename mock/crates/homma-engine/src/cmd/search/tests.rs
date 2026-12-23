@@ -102,7 +102,7 @@ fn a_corpus_index_leaving_the_repository_is_refused_and_a_config_that_does_not_r
     }
     let near = by("content/near");
     assert_eq!(near.shut, None);
-    assert_eq!(near.index, root.join("near/../shared/near.sqlite"));
+    assert_eq!(near.index, root.join("shared/near.sqlite"));
     let bad = by("content/bad");
     assert_eq!(bad.shut, None);
     assert_eq!(bad.index, root.join("bad/.muisti/index.sqlite"));
@@ -399,11 +399,10 @@ fn every_hit_names_its_index_and_an_index_not_built_is_a_line_under_the_answer()
     assert!(none.hits.is_empty());
     let mut text = Vec::new();
     none.render_human(&mut text).unwrap();
-    assert!(
-        String::from_utf8(text)
-            .unwrap()
-            .starts_with("nothing in any index answers")
-    );
+    assert!(String::from_utf8(text).unwrap().starts_with(
+        "nothing in any index answers `xylophone`; 1 of the 3 indexes was not asked, as said \
+                 below\n"
+    ));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-//! An index brought current before it is asked, and one that cannot be, said behind and why.
+//! An index brought current before it is asked, and what its line says of that.
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -12,13 +12,13 @@ use super::tests_alone::ask;
 use super::*;
 use crate::output::HumanRender;
 
-fn write(path: &Path, text: &str) {
+pub(super) fn write(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
 }
 
 /// An embedder of a model the verb does not bring.
-struct Other;
+pub(super) struct Other;
 
 impl Embedder for Other {
     fn model(&self) -> &str {
@@ -42,7 +42,7 @@ impl Embedder for Other {
 /// The index of the corpus over `dir`, built through the walk by `embedder`, so its file records
 /// the definition it was built from. It sits beside the corpus, not in it, so what the store
 /// writes next to its file is no document of the corpus.
-fn built<E: Embedder>(dir: &Path, embedder: &mut E) -> PathBuf {
+pub(super) fn built<E: Embedder>(dir: &Path, embedder: &mut E) -> PathBuf {
     let file = dir.with_extension("index").join("index.sqlite");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     let dimension = std::num::NonZeroUsize::new(embedder.dimension()).unwrap();
@@ -51,7 +51,7 @@ fn built<E: Embedder>(dir: &Path, embedder: &mut E) -> PathBuf {
     file
 }
 
-fn line(out: &SearchOut) -> String {
+pub(super) fn line(out: &SearchOut) -> String {
     let mut text = Vec::new();
     out.render_human(&mut text).unwrap();
     String::from_utf8(text).unwrap()
@@ -97,62 +97,6 @@ fn an_index_of_the_verbs_model_is_brought_current_before_it_is_asked() {
         !line(&again).contains("brought current"),
         "{}",
         line(&again)
-    );
-}
-
-#[test]
-fn an_index_of_another_model_is_asked_as_it_stands_and_said_behind() {
-    let t = tempfile::tempdir().unwrap();
-    let dir = t.path().join("c");
-    write(&dir.join("a.md"), "# A\n\nsaturation alpha\n");
-    let file = built(&dir, &mut Other);
-    write(&dir.join("b.md"), "# B\n\nsaturation beta\n");
-    let places = vec![Place::at("c".to_string(), file)];
-    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
-    let paths: Vec<&str> = out.hits.iter().map(|h| h.path.as_str()).collect();
-    // THE CONTROL: what the index held answers, so it was asked; what it did not hold does not.
-    assert_eq!(paths, vec!["a.md"]);
-    assert!(
-        matches!(
-            &out.indexes[0].currency,
-            Some(Currency::Behind {
-                files: 1,
-                ..
-            })
-        ),
-        "{:?}",
-        out.indexes[0].currency
-    );
-    let text = line(&out);
-    assert!(text.contains("behind by 1 file,"), "{text}");
-    assert!(text.contains("`other`"), "{text}");
-}
-
-#[test]
-fn an_index_recording_no_definition_says_how_far_behind_is_not_known() {
-    let t = tempfile::tempdir().unwrap();
-    let file = t.path().join("old.sqlite");
-    let mut store = Store::open(&file, Header::new("words", std::num::NonZeroUsize::MIN)).unwrap();
-    store
-        .upsert(
-            &muisti::Source::new("one.md", "# One\n\nsaturation\n".as_bytes()),
-            &mut Words,
-        )
-        .unwrap();
-    drop(store);
-    let places = vec![Place::at("old".to_string(), file)];
-    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
-    // THE CONTROL: it still answers from what it holds.
-    assert_eq!(out.hits.len(), 1);
-    assert!(
-        matches!(out.indexes[0].currency, Some(Currency::Unknown { .. })),
-        "{:?}",
-        out.indexes[0].currency
-    );
-    assert!(
-        line(&out).contains("how far behind is not known"),
-        "{}",
-        line(&out)
     );
 }
 
@@ -222,61 +166,6 @@ fn a_repository_index_is_brought_current_as_a_corpus_is() {
 }
 
 #[test]
-fn a_refresh_that_fails_gives_its_words_and_the_index_is_asked_as_it_stands() {
-    let t = tempfile::tempdir().unwrap();
-    let dir = t.path().join("c");
-    write(&dir.join("a.md"), "# A\n\nsaturation\n");
-    let file = built(&dir, &mut Words);
-    // The recorded root is gone, so the refresh under it cannot walk.
-    std::fs::rename(&dir, t.path().join("moved")).unwrap();
-    let places = vec![Place::at("c".to_string(), file)];
-    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
-    // THE CONTROL: what the index held still answers.
-    assert_eq!(out.hits.len(), 1);
-    // With its root gone the measure cannot walk either, so how far behind is not known, and the
-    // line gives both the refresh's words and the measure's.
-    let currency = out.indexes[0].currency.clone().unwrap();
-    assert!(matches!(currency, Currency::Unknown { .. }), "{currency:?}");
-    let text = line(&out);
-    assert!(text.contains("how far behind is not known"), "{text}");
-    assert!(text.contains("; and measuring it: "), "{text}");
-    assert!(
-        text.contains(&dir.display().to_string()),
-        "the crate's words name the root: {text}"
-    );
-}
-
-#[test]
-fn a_file_recording_no_definition_names_the_command_that_writes_one() {
-    let t = tempfile::tempdir().unwrap();
-    let file = t.path().join("old.sqlite");
-    let mut store = Store::open(&file, Header::new("words", std::num::NonZeroUsize::MIN)).unwrap();
-    store
-        .upsert(
-            &muisti::Source::new("one.md", "# One\n\nsaturation\n".as_bytes()),
-            &mut Words,
-        )
-        .unwrap();
-    drop(store);
-    let named =
-        Place::at("old".to_string(), file.clone()).built_by("`muisti index` in /c".to_string());
-    let out = ask(&[named], &Asked::words("saturation"), 10, SystemTime::now());
-    assert!(
-        line(&out).contains("`muisti index` in /c writes one"),
-        "{}",
-        line(&out)
-    );
-    // THE CONTROL: with no command known, none is named.
-    let bare = ask(
-        &[Place::at("old".to_string(), file)],
-        &Asked::words("saturation"),
-        10,
-        SystemTime::now(),
-    );
-    assert!(!line(&bare).contains("writes one"), "{}", line(&bare));
-}
-
-#[test]
 fn what_a_refresh_skipped_is_a_note_on_the_line() {
     let t = tempfile::tempdir().unwrap();
     let dir = t.path().join("c");
@@ -304,36 +193,6 @@ fn what_a_refresh_skipped_is_a_note_on_the_line() {
         "{:?}",
         again.indexes[0].notes
     );
-}
-
-#[test]
-fn an_index_of_another_model_recording_no_definition_names_the_command_that_writes_one() {
-    // The crate refuses the refresh for its model first, and only the measure after finds the
-    // file records no definition; the command is named all the same.
-    let t = tempfile::tempdir().unwrap();
-    let file = t.path().join("old.sqlite");
-    let mut store = Store::open(&file, Header::new("other", std::num::NonZeroUsize::MIN)).unwrap();
-    store
-        .upsert(
-            &muisti::Source::new("one.md", "# One\n\nsaturation\n".as_bytes()),
-            &mut Other,
-        )
-        .unwrap();
-    drop(store);
-    let named =
-        Place::at("old".to_string(), file.clone()).built_by("`muisti index` in /c".to_string());
-    let out = ask(&[named], &Asked::words("saturation"), 10, SystemTime::now());
-    let text = line(&out);
-    assert!(text.contains("`other`"), "{text}");
-    assert!(text.contains("`muisti index` in /c writes one"), "{text}");
-    // THE CONTROL: with no command known, none is named.
-    let bare = ask(
-        &[Place::at("old".to_string(), file)],
-        &Asked::words("saturation"),
-        10,
-        SystemTime::now(),
-    );
-    assert!(!line(&bare).contains("writes one"), "{}", line(&bare));
 }
 
 #[test]
@@ -379,71 +238,6 @@ fn every_count_on_the_line_is_said_in_its_number() {
     assert!(read(2).ends_with(", 2 commits read"), "{}", read(2));
     // THE CONTROL: nothing read, nothing said of commits.
     assert!(!read(0).contains("commit"), "{}", read(0));
-}
-
-/// The words embedder's model at a dimension the words embedder does not bring, so a writer of
-/// the verb's embedder is refused the file for its header and not for its model.
-struct WideWords;
-
-impl Embedder for WideWords {
-    fn model(&self) -> &str {
-        Words.model()
-    }
-
-    fn dimension(&self) -> usize {
-        2
-    }
-
-    fn fingerprint(&self) -> &str {
-        self.model()
-    }
-
-    fn embed(&mut self, _: &str, out: &mut [f32]) -> Result<(), muisti::Error> {
-        out.fill(0.0);
-        Ok(())
-    }
-}
-
-#[test]
-fn a_refresh_refused_while_the_measure_reads_is_said_behind_with_its_words() {
-    let t = tempfile::tempdir().unwrap();
-    let dir = t.path().join("c");
-    write(&dir.join("a.md"), "# A\n\nsaturation alpha\n");
-    let file = built(&dir, &mut WideWords);
-    write(&dir.join("b.md"), "# B\n\nsaturation beta\n");
-    let out = ask(
-        &[Place::at("c".to_string(), file)],
-        &Asked::words("saturation"),
-        10,
-        SystemTime::now(),
-    );
-    // THE CONTROL: what the index held answers, and the file written after it does not.
-    let paths: Vec<&str> = out.hits.iter().map(|h| h.path.as_str()).collect();
-    assert_eq!(paths, vec!["a.md"]);
-    assert!(
-        matches!(
-            &out.indexes[0].currency,
-            Some(Currency::Behind {
-                files: 1,
-                ..
-            })
-        ),
-        "{:?}",
-        out.indexes[0].currency
-    );
-    let text = line(&out);
-    assert!(
-        text.contains("behind by 1 file, not brought current: "),
-        "{text}"
-    );
-    assert!(
-        text.contains("dimension"),
-        "the crate's words on the header: {text}"
-    );
-    assert!(
-        !text.contains("its vectors are"),
-        "refused for its header, not its model: {text}"
-    );
 }
 
 #[test]
@@ -574,4 +368,94 @@ fn an_index_in_the_format_a_current_build_of_the_crate_writes_answers() {
     );
     let paths: Vec<&str> = out.hits.iter().map(|h| h.path.as_str()).collect();
     assert_eq!(paths, vec!["a.md"], "{}", line(&out));
+}
+
+// Mutation that fails it: a member's documents given one class when its index is brought current by its
+// record, or an edit made after the first question not read.
+#[test]
+fn a_member_index_of_several_listed_roots_keeps_each_class_and_reads_an_edit() {
+    use muisti::repo::{DocClass, Listed, RepoIndex, Root};
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path().join("r");
+    let files = [("round.md", DocClass::Design), ("note.md", DocClass::Research)];
+    for (name, _) in files {
+        write(&dir.join(name), &format!("# {name}\n\nsaturation\n"));
+    }
+    let file = t.path().join("r.git/mockspace/search.sqlite");
+    // As a repository's own command builds it: a root a class, all at the repository's root and shown as is.
+    let roots = files.map(|(name, class)| {
+        let listed = Listed {
+            rel:   name.to_string(),
+            token: "11-1".to_string(),
+        };
+        Root::listed(&dir, "", class, [listed])
+    });
+    RepoIndex::open(&file)
+        .unwrap()
+        .refresh(&roots, None)
+        .unwrap();
+    let places = vec![Place::at("r".to_string(), file)];
+    let classes = |word: &str| {
+        let out = ask(&places, &Asked::words(word), 10, SystemTime::now());
+        let mut hits: Vec<_> = out
+            .hits
+            .into_iter()
+            .map(|h| (h.path, h.class.unwrap_or_default()))
+            .collect();
+        hits.sort();
+        hits
+    };
+    let of = |path: &str, class: &str| (path.to_string(), class.to_string());
+    let both = [of("note.md", "research"), of("round.md", "design")];
+    assert_eq!(classes("saturation"), both);
+    write(
+        &dir.join("round.md"),
+        "# round.md\n\nsaturation of the lantern\n",
+    );
+    assert_eq!(classes("lantern"), [of("round.md", "design")]);
+    assert_eq!(classes("saturation"), both);
+}
+
+// Mutation that fails it: either command written into the code, or a place that is shut said to be built by
+// one.
+#[test]
+fn the_command_an_index_is_built_by_is_the_manifest_s_and_a_place_that_is_shut_names_none() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("ws");
+    write(&root.join("muisti.toml"), "");
+    write(
+        &root.join("away/muisti.toml"),
+        "corpus.index = \"/elsewhere/index.sqlite\"\n",
+    );
+    git(&root, &["init", "-q"]);
+    git(&root, &["add", "."]);
+    let member = t.path().join("m");
+    std::fs::create_dir_all(&member).unwrap();
+    git(&member, &["init", "-q"]);
+    let table: homma_api::SearchConfig = toml::from_str(
+        "members = true\ncorpus_build = \"index the notes\"\nmember_build = \"index the member\"\n",
+    )
+    .unwrap();
+    let members = [("m".to_string(), member.clone()), ("gone".to_string(), t.path().join("gone"))];
+    let places = discover::places(&root, "ws", &table, members, &[]).unwrap();
+    let out = ask(&places, &Asked::words("saturation"), 10, SystemTime::now());
+    let built_by = |name: &str| -> Vec<String> {
+        let index = out.indexes.iter().find(|i| i.name == name).unwrap();
+        let notes = index.notes.iter();
+        notes
+            .filter(|n| n.starts_with("built by "))
+            .cloned()
+            .collect()
+    };
+    assert_eq!(built_by("ws"), [format!(
+        "built by `index the notes` in {}",
+        root.display()
+    )]);
+    assert_eq!(built_by("m"), [format!(
+        "built by `index the member` in {}",
+        member.display()
+    )]);
+    for shut in ["ws/away", "gone"] {
+        assert_eq!(built_by(shut), Vec::<String>::new(), "{shut}");
+    }
 }
