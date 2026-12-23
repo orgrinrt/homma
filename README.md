@@ -51,6 +51,7 @@ Where a credential lives somewhere other than an environment variable, a forge c
 | `homma migrate` | mirror-clones a repo to another forge and pushes it |
 | `homma archive` | archives the source, as a step of its own after a migration |
 | `homma search` | in a workspace, brings each index of this repository and, when asked, of its members current, and asks them as one list, narrowed by the index filters given as flags or as a named preset of the manifest; with no words, lists what the filters keep, newest first, `--preset fresh` being the shipped one of what changed in the last days, with the top hits of the presets you name beside them; from a directory outside the workspace `HOMMA_ROOT` names, searches the files there for a pattern, a glob or plain words; and a single word that cites a place, `docs::search` or `docs/search.md:12`, gets that place |
+| `homma fetch` | tells you where a page of the web is in this repository, and only when it isn't there runs your own fetch command to get it and file it |
 | `homma summarise` | has a small model read a long text and hands back a summary that points at its places, when `[summary]` turns it on |
 | `homma ask` | answers a question over a command's output piped to it, or over the files you name with `--of`, through that same small model, and an answer over files stands on quotes that are looked up in them first |
 | `homma read` | prints a file, and for a long one written in prose says first what's in it and which lines, through that same small model, with the command that gives you the rest |
