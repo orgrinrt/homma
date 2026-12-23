@@ -78,7 +78,9 @@ mod merged;
 mod message;
 pub mod patch;
 mod paths;
+mod pushed;
 mod remote;
+mod status;
 mod vars;
 pub mod work_tree;
 pub use destination::PushedTo;
@@ -110,8 +112,10 @@ pub use paths::{
     under_at,
     unstage,
 };
+pub use pushed::{delete_branch, is_pushed, push};
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
+pub use status::{StatusEntry, modified, status_entries, untracked};
 pub(crate) use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
@@ -392,58 +396,6 @@ pub fn tag_annotated(cwd: &Path, name: &str, sha: &str, message: &str) -> Result
     git(cwd, &["tag", "-a", name, sha, "-m", message]).map(|_| ())
 }
 
-/// Push one refspec to `remote`; `force` for the badges branch only.
-pub fn push(cwd: &Path, remote: &str, refspec: &str, force: bool) -> Result<(), GitError> {
-    let mut args = vec!["push", "--quiet", "--porcelain"];
-    if force {
-        args.push("--force");
-    }
-    args.extend([remote, refspec]);
-    let out = named(cwd, &args, &[], None)?;
-    if out.ok() {
-        return Ok(());
-    }
-    let command = out.command_line();
-    Err(if out.stdout.lines().any(refuses_a_ref) {
-        GitError::Refused {
-            command,
-            said: out.log(),
-        }
-    } else {
-        GitError::Failed {
-            command,
-            stderr: out.log(),
-        }
-    })
-}
-
-/// Whether `line` of a push's `--porcelain` output says the remote refused a ref: the flag, the
-/// refs and the reason, a tab between each. A push that a hook of the clone stopped, or that lost
-/// its connection, has no such line, whatever either printed.
-fn refuses_a_ref(line: &str) -> bool {
-    let mut parts = line.split('\t');
-    parts.next() == Some("!")
-        && parts.next().is_some()
-        && parts
-            .next()
-            .is_some_and(|why| why.starts_with("[remote rejected]"))
-}
-
-/// Delete `branch` on `remote` where it is at `head`, and refuse where it has
-/// moved: the lease is the commit that was landed, never what the branch holds
-/// now.
-pub fn delete_branch(cwd: &Path, remote: &str, branch: &str, head: &str) -> Result<(), GitError> {
-    let lease = format!("--force-with-lease=refs/heads/{branch}:{head}");
-    git(cwd, &[
-        "push",
-        "--quiet",
-        &lease,
-        remote,
-        &format!(":refs/heads/{branch}"),
-    ])
-    .map(|_| ())
-}
-
 /// Stage exactly `paths` and commit them, and nothing else that may be staged,
 /// which is what naming the paths on the commit guarantees. A path in a directory git ignores is
 /// staged as any other: the caller named it.
@@ -505,79 +457,6 @@ pub fn files_on(cwd: &Path, branch: &str) -> Result<Vec<(String, String)>, GitEr
 pub fn parent_count(cwd: &Path, rev: &str) -> Result<usize, GitError> {
     let out = trimmed(cwd, &["rev-list", "--parents", "-n", "1", rev])?;
     Ok(out.split_whitespace().count().saturating_sub(1))
-}
-
-/// Whether `branch` on `remote` holds every commit of the local `branch`.
-/// A branch with no remote counterpart is unpushed by definition.
-pub fn is_pushed(cwd: &Path, remote: &str, branch: &str) -> Result<bool, GitError> {
-    let upstream = format!("{remote}/{branch}");
-    match sha(cwd, &upstream) {
-        Ok(_) => is_ancestor(cwd, branch, &upstream),
-        Err(GitError::Missing(_)) => Ok(false),
-        Err(e) => Err(e),
-    }
-}
-
-/// The paths `git status` reports as untracked.
-pub fn untracked(cwd: &Path) -> Result<Vec<String>, GitError> {
-    Ok(status(cwd, &["--untracked-files=all"])?
-        .into_iter()
-        .filter(|(xy, _)| xy == "??")
-        .map(|(_, p)| p)
-        .collect())
-}
-
-/// The paths `git status` reports as modified, staged or not, tracked only.
-pub fn modified(cwd: &Path) -> Result<Vec<String>, GitError> {
-    Ok(status(cwd, &[])?
-        .into_iter()
-        .filter(|(xy, _)| xy != "??")
-        .map(|(_, p)| p)
-        .collect())
-}
-
-/// One entry of `git status --porcelain -z`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StatusEntry {
-    /// The two status columns, the index's and the working tree's, as git
-    /// prints them, a space included.
-    pub xy:   String,
-    /// The path, as named and never quoted.
-    pub path: String,
-    /// Where a rename or a copy, in either column, came from.
-    pub from: Option<String>,
-}
-
-/// Each entry of `git status --porcelain -z` with `extra` after it, in the
-/// order git gives them.
-pub fn status_entries(cwd: &Path, extra: &[&str]) -> Result<Vec<StatusEntry>, GitError> {
-    let mut args = vec!["status", "--porcelain", "-z"];
-    args.extend_from_slice(extra);
-    let out = git(cwd, &args)?.stdout;
-    let mut fields = out.split('\0');
-    let mut entries = Vec::new();
-    while let Some(field) = fields.next() {
-        // the two columns may open with a space, so nothing is trimmed
-        let (Some(xy), Some(path)) = (field.get(.. 2), field.get(3 ..)) else {
-            continue;
-        };
-        let from = if xy.contains(['R', 'C']) { fields.next().map(str::to_string) } else { None };
-        entries.push(StatusEntry {
-            xy: xy.to_string(),
-            path: path.to_string(),
-            from,
-        });
-    }
-    Ok(entries)
-}
-
-/// Each entry of `git status --porcelain -z` as its two status columns and
-/// its path; a rename's or copy's source is passed over.
-fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError> {
-    Ok(status_entries(cwd, extra)?
-        .into_iter()
-        .map(|e| (e.xy, e.path))
-        .collect())
 }
 
 /// The common git directory of the clone at `cwd`, absolute, which a linked
@@ -648,8 +527,9 @@ pub fn made_show(cwd: &Path, path: &str) -> Result<Option<String>, GitError> {
 }
 
 /// The object the tag `tag` names on `remote`, the tag object for an annotated
-/// one, as the remote answers it, brought into the clone's objects without
-/// writing any ref, so a tag the clone should not hold is looked at and not kept.
+/// one, as the remote answers it. The tag is fetched by its name and the object
+/// answered looked for in the clone, missing where the tag moved in between, and no ref
+/// is written, so a tag the clone should not hold is looked at and not kept.
 /// What git writes of its last fetch is neither read nor written, since any other
 /// session's fetch writes it over.
 pub fn fetch_tag_object(cwd: &Path, remote: &str, tag: &str) -> Result<String, GitError> {
@@ -755,6 +635,10 @@ pub fn merge_of(cwd: &Path, line: &str, second: &str) -> Result<Option<String>, 
 #[cfg(test)]
 #[path = "git_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "git_pushed_tests.rs"]
+mod pushed_tests;
 
 #[cfg(test)]
 #[path = "git_named_tests.rs"]

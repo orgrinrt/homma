@@ -31,7 +31,7 @@ The source of the round `what-the-last-round-of-the-release-said-and-did-not-hol
 
 ## CREATE: `mock/crates/homma-core/src/release/history_retag_tests.rs`
 
-- What moved from `history_tests.rs`, unchanged.
+- What moved from `history_tests.rs`, the tag object a test writes and its text read back given a function each.
 - NEW `a_moved_tag_keeps_the_white_space_inside_its_message`.
 
 ## CHANGE: `mock/crates/homma-core/src/swap/tests.rs`
