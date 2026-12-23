@@ -2,6 +2,7 @@
 
 use std::time::SystemTime;
 
+use homma_api::SearchConfig;
 use muisti::repo::Words;
 use muisti::{Embedder, Header, Store};
 
@@ -10,6 +11,7 @@ use super::discover::Place;
 use super::tests_alone::ask;
 use super::tests_current::{Other, built, git, line, write};
 use super::*;
+use crate::output::HumanRender;
 
 #[test]
 fn an_index_of_another_model_is_asked_as_it_stands_and_said_behind() {
@@ -280,4 +282,56 @@ fn an_index_measured_to_hold_every_file_is_current_by_them_and_says_why_it_was_n
         why:     "why".to_string(),
     };
     assert!(behind.said().starts_with("behind by 0 files and 1 commit,"));
+}
+
+// Mutation that fails it: an index asked behind its files passed over in the line of an answer with no hit,
+// one that is current by its files counted, or one that was not asked counted with them.
+#[test]
+fn an_answer_with_no_hit_says_how_many_indexes_were_asked_as_they_stood() {
+    let t = tempfile::tempdir().unwrap();
+    let of = |name: &str, late: bool| {
+        let dir = t.path().join(name);
+        write(&dir.join("a.md"), "# A\n\nsaturation alpha\n");
+        let file = built(&dir, &mut Other);
+        if late {
+            write(&dir.join("b.md"), "# B\n\nxylophone\n");
+        }
+        Place::at(name.to_string(), file)
+    };
+    let (still, one, two) = (of("still", false), of("one", true), of("two", true));
+    let gone = Place::at("gone".to_string(), t.path().join("gone.sqlite"));
+    let words = Asked::words("xylophone");
+    let under = vec![("under", vec!["nowhere/".to_string()])];
+    let listed = Asked::compose(&[], None, &SearchConfig::default(), under, Vec::new()).unwrap();
+    for (places, said) in [
+        (
+            vec![still.clone(), one.clone()],
+            "; 1 of the 2 indexes was asked as it stood, as said below",
+        ),
+        (
+            vec![one.clone(), two.clone()],
+            "; 2 of the 2 indexes were asked as they stood, as said below",
+        ),
+        (
+            vec![gone, still.clone(), one, two],
+            "; 1 of the 4 indexes was not asked and 2 were asked as they stood, as said below",
+        ),
+        // THE CONTROL: one that holds every file as it is says nothing of itself there.
+        (vec![still], ""),
+    ] {
+        for (asked, opens) in [
+            (&words, "nothing in any index answers `xylophone`"),
+            (&listed, "nothing any index holds is kept by "),
+        ] {
+            let mut text = Vec::new();
+            ask(&places, asked, 10, SystemTime::now())
+                .render_human(&mut text)
+                .unwrap();
+            let text = String::from_utf8(text).unwrap();
+            let first = text.lines().next().unwrap();
+            assert!(first.starts_with(opens), "{first}");
+            assert!(first.ends_with(said), "{first}");
+            assert_eq!(first.contains("; "), !said.is_empty(), "{first}");
+        }
+    }
 }

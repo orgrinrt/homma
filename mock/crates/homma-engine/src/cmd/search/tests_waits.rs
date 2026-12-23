@@ -9,6 +9,7 @@ use muisti::{Corpus, Embedder, Error, Header, Store};
 
 use super::current::{Brought, Currency, Wait};
 use super::discover::Place;
+use super::tests_alone::a_run;
 use super::tests_framed::printed;
 use super::{Asked, ask};
 
@@ -101,8 +102,7 @@ fn an_index_another_writer_holds_is_asked_as_it_stands_and_its_line_says_so() {
         let (file, writer) = written(&dir, repository);
         write(&dir.join("b.md"), "# B\n\nsaturation beta\n");
         let places = [Place::at("c".to_string(), file)];
-        let asked = || {
-            let mut brought = Brought::waiting(0);
+        let asked = |mut brought: Brought| {
             ask(
                 &places,
                 &Asked::words("saturation"),
@@ -116,7 +116,7 @@ fn an_index_another_writer_holds_is_asked_as_it_stands_and_its_line_says_so() {
             paths.sort();
             paths
         };
-        let out = asked();
+        let out = asked(Brought::waiting(0));
         assert_eq!(paths(&out), ["a.md"], "{out:?}");
         assert!(
             matches!(
@@ -146,7 +146,7 @@ fn an_index_another_writer_holds_is_asked_as_it_stands_and_its_line_says_so() {
             Writer::Corpus(store) => drop(store),
             Writer::Repository(index) => drop(index),
         }
-        assert_eq!(paths(&asked()), ["a.md", "b.md"]);
+        assert_eq!(paths(&asked(a_run())), ["a.md", "b.md"]);
     }
 }
 

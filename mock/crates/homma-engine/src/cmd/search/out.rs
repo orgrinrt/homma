@@ -145,23 +145,38 @@ impl SearchOut {
         self.summary_note = pass.note;
     }
 
+    /// How many of the indexes were not asked, and how many were asked as they stood and are not known to
+    /// hold every file; empty where each was asked and is current.
+    fn unread(&self) -> String {
+        let all = self.indexes.len();
+        let shut = self.indexes.iter().filter(|i| !i.answered).count();
+        let behind = self
+            .indexes
+            .iter()
+            .filter(|i| i.answered && i.currency.as_ref().is_some_and(|c| !c.is_current()))
+            .count();
+        let not_asked = if shut == 1 { "was not asked" } else { "were not asked" };
+        let as_stood =
+            if behind == 1 { "was asked as it stood" } else { "were asked as they stood" };
+        match (shut, behind) {
+            (0, 0) => String::new(),
+            (_, 0) => format!("; {shut} of the {all} indexes {not_asked}, as said below"),
+            (0, _) => format!("; {behind} of the {all} indexes {as_stood}, as said below"),
+            _ => {
+                format!(
+                    "; {shut} of the {all} indexes {not_asked} and {behind} {as_stood}, as said below"
+                )
+            },
+        }
+    }
+
     fn render_hits(&self, out: &mut dyn Write) -> std::io::Result<()> {
         if self.hits.is_empty() {
-            let shut = self.indexes.iter().filter(|i| !i.answered).count();
-            let asked = shut < self.indexes.len();
-            let shut = match shut {
-                0 => String::new(),
-                n => {
-                    let were = if n == 1 { "was" } else { "were" };
-                    format!(
-                        "; {n} of the {} indexes {were} not asked, as said below",
-                        self.indexes.len()
-                    )
-                },
-            };
+            let asked = self.indexes.iter().any(|i| i.answered);
+            let unread = self.unread();
             let (said, question) = (spelled(&self.said()), spelled(&self.question));
             match (self.lists(), asked) {
-                (true, true) => writeln!(out, "nothing any index holds is kept by {said}{shut}")?,
+                (true, true) => writeln!(out, "nothing any index holds is kept by {said}{unread}")?,
                 (true, false) => {
                     writeln!(
                         out,
@@ -172,7 +187,7 @@ impl SearchOut {
                 (false, true) => {
                     writeln!(
                         out,
-                        "nothing in any index answers `{question}`{}{shut}",
+                        "nothing in any index answers `{question}`{}{unread}",
                         kept_by(&said)
                     )?;
                 },

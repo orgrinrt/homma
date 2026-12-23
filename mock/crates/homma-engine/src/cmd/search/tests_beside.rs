@@ -5,7 +5,7 @@ use homma_api::SearchConfig;
 
 use super::current::Brought;
 use super::discover::{self, Place};
-use super::tests_alone::ask;
+use super::tests_alone::{a_run, ask};
 use super::tests_fresh::{NOW, at, built, repository};
 use super::*;
 
@@ -45,7 +45,7 @@ fn notes_and_rules(t: &std::path::Path) -> Vec<Place> {
 fn run_over(places: &[Place], table: &SearchConfig, asked: &Asked) -> (SearchOut, String) {
     let beside = Beside::named(table, asked, |_| Ok(places.to_vec()));
     let main = discover::narrowed(places.to_vec(), &asked.only).unwrap();
-    let mut brought = Brought::waiting(0);
+    let mut brought = a_run();
     let mut out = super::ask(&main, asked, 10, at(NOW), &mut brought);
     out.beside = beside.of(&out.hits, &out.indexes, at(NOW), &mut brought);
     let mut text = Vec::new();
@@ -95,7 +95,7 @@ fn a_hit_of_the_main_list_is_not_given_again_and_the_group_is_filled_past_it() {
     let main = discover::narrowed(places, &question.only).unwrap();
     let one = ask(&main, &question, 1, at(NOW));
     let [held] = &one.hits[..] else { panic!("{:?}", one.hits) };
-    let groups = beside.of(&one.hits, &one.indexes, at(NOW), &mut Brought::waiting(0));
+    let groups = beside.of(&one.hits, &one.indexes, at(NOW), &mut a_run());
     assert_eq!(groups[0].hits.len(), 2, "{groups:?}");
     assert!(
         groups[0]
@@ -254,7 +254,7 @@ fn an_index_is_brought_current_once_in_a_run() {
         let groups = out.beside.iter().flat_map(|g| &g.hits);
         out.hits.iter().chain(groups).any(|h| h.path == name)
     };
-    let mut brought = Brought::waiting(0);
+    let mut brought = a_run();
     let answer = |brought: &mut Brought| {
         super::answer::<crate::cmd::summary::call::Asked>(
             &main,
@@ -278,7 +278,7 @@ fn an_index_is_brought_current_once_in_a_run() {
     let out = answer(&mut brought);
     assert!(!gives(&out, "later.md"), "{out:?}");
     // THE CONTROL: a run of its own reads all three.
-    let out = answer(&mut Brought::waiting(0));
+    let out = answer(&mut a_run());
     for name in ["late.md", "new.md", "later.md"] {
         assert!(gives(&out, name), "{name}: {out:?}");
     }

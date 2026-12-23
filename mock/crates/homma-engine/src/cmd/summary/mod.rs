@@ -8,8 +8,8 @@
 //!
 //! [`summarise`] is what a verb calls, generic over the [`OneShot`] model that reads the text;
 //! [`pass`] is the same with the model the manifest's `[summary]` names, or the reason there is no
-//! summary. Where there is none the caller prints its own output whole, with that reason as one
-//! line, so a summary is never the only way to the output.
+//! summary. Where there is none the caller prints its own output as it does when no summary is asked
+//! for, with that reason as one line, so a summary is never the only way to the output.
 
 use std::io::Write;
 use std::path::Path;

@@ -400,8 +400,8 @@ fn every_hit_names_its_index_and_an_index_not_built_is_a_line_under_the_answer()
     let mut text = Vec::new();
     none.render_human(&mut text).unwrap();
     assert!(String::from_utf8(text).unwrap().starts_with(
-        "nothing in any index answers `xylophone`; 1 of the 3 indexes was not asked, as said \
-                 below\n"
+        "nothing in any index answers `xylophone`; 1 of the 3 indexes was not asked and 2 were asked \
+         as they stood, as said below\n"
     ));
 }
 
@@ -430,7 +430,9 @@ fn a_listing_with_nothing_kept_says_how_many_indexes_were_not_asked() {
     let some = said(&[gone("two"), first.clone(), gone("three")]);
     assert!(
         some.starts_with("nothing any index holds is kept by ")
-            && some.ends_with("; 2 of the 3 indexes were not asked, as said below"),
+            && some.ends_with(
+                "; 2 of the 3 indexes were not asked and 1 was asked as it stood, as said below"
+            ),
         "{some}"
     );
     // THE CONTROL: with each asked nothing is said of it.
