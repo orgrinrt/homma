@@ -7446,10 +7446,13 @@ of, what `homma.lock` holds and the command that moves it. The document carries 
 as `behind`, with when the remote was asked, and has no such key where the engine
 is not behind. What is known is the launcher's last ask, so nothing here asks a
 remote. The words are read from `homma pin`, and it is run only where the call
-names no population and the lock beside the manifest is of the pin, of the url and
-of the commit the launcher told this engine, since with another lock it would ask
-one. An engine told no commit, one of `--engine` or one started by itself, says
-nothing, and so does one whose launcher does not answer. A version outside the
+names no population, the manifest is the `homma.toml` that the launcher reads, and
+the lock beside it is of the pin and its url as the manifest has them and of the
+commit and the url the launcher told this engine, since with another lock it would
+ask one. It is run with rustup told to fetch no toolchain, since it asks the
+workspace's `rustc` for its version. An engine told no commit, one of `--engine` or
+one with no launcher before it, says nothing, and so does one whose launcher does
+not answer. A version outside the
 range of a pin is no part of it, since the pin itself is changed for that.
 
 Covered: the workspace and its forges, what this clone of it is for, the agent
@@ -7712,8 +7715,8 @@ asked once a day by a run, which says it in one line on standard error, and at
 once by `homma pin check`. Both leave the lock.
 
 The daily line is said by the first run of the day, which may be a hook that
-nobody reads. `homma status` says it again for as long as it is so, as the
-section on what a status answers has it. Its source is the launcher's own
+nobody reads. `homma status` says it again until the lock is moved or an
+ask gets no answer, as the section on what a status answers has it. Its source is the launcher's own
 `homma pin`, whose lines are published. The engine keeps no reader of the
 record that the launcher library writes of the daily ask, a file whose form is
 the library's own.
@@ -7765,7 +7768,7 @@ repository file is its engine's manifest:
   shelves its two sizing functions size, which every consumer of that crate
   writes the same way; renki offers no reader of one text, and none is asked.
 
-Two things are owed, and homma builds neither for itself:
+Three things are owed, and homma builds none for itself:
 
 - the engine in hand run where the commit resolved to has none and another of
   the same pin is kept: with no lock, with a lock moved by a pull, and with a
@@ -7774,7 +7777,10 @@ Two things are owed, and homma builds neither for itself:
   and a head that does not build is no refusal;
 - one directory for what a build leaves on the way, whichever checkout of a
   repository the launcher was started in. It is read from cargo's settings at
-  the root that was found, so a relative one lies inside each linked worktree.
+  the root that was found, so a relative one lies inside each linked worktree;
+- the last answer of a remote kept where a later ask got none. The record of an
+  ask is written over by the next, so a newer head that was known is forgotten
+  by a day with no network.
 
 homma takes all of them by the release of renki and of its crate of contracts
 that a registry serves with them, the launcher's requirement and the engine's
@@ -7973,7 +7979,9 @@ each give one line and the document's `behind`; the same with nothing newer, wit
 a version outside the range alone, with a launcher that fails and with a call that
 names a population give none. The stand-in records its calls: none is made for an
 engine told no commit, for a lock of another commit, another pin or another url,
-for a missing lock, and for a pin of `homma.local.toml`.
+for a manifest that names another url or none, for one of another file name, for a
+missing lock, and for a pin of `homma.local.toml`. The call is made with rustup's
+fetching off, and the default url the engine holds is the launcher's.
 
 The launcher, in `launcher/tests/`: its descriptor's built pin key is
 `homma_built`, and it equals the `pin_key` this repository's root manifest
