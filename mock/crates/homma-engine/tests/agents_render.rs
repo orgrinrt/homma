@@ -12,7 +12,18 @@ use std::path::Path;
 
 mod support;
 
-use support::seats::{CLASSES, IGNORED, MANIFEST, bind_as, put, run_git, text};
+use support::seats::{
+    CLASSES,
+    IGNORED,
+    MANIFEST,
+    TEMPLATES,
+    bind_as,
+    put,
+    record_path,
+    run_git,
+    text,
+};
+use support::start;
 
 fn persona(name: &str) -> String {
     format!("---\nname: {name}\ndescription: The {name} persona.\n---\n\nBody of {{{{ name }}}}.\n")
@@ -45,12 +56,39 @@ fn content(names: &[&str]) -> tempfile::TempDir {
 }
 
 fn render(root: &Path) -> std::process::Output {
+    render_as(root, "human")
+}
+
+/// The same, answered in the output format `format`.
+fn render_as(root: &Path, format: &str) -> std::process::Output {
     support::bin()
         .arg("--config")
         .arg(root.join("homma.toml"))
-        .args(["agents", "render"])
+        .args(["--output", format, "agents", "render"])
         .output()
         .unwrap()
+}
+
+/// Holds a render at `root` to giving none of the templates that are there: exit 1, `why` in the first
+/// line it prints and in its document. What the first printed is handed back.
+fn none_rendered(root: &Path, why: &str) -> String {
+    let out = render(root);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let said = text(&out);
+    let first = said.lines().next().unwrap();
+    assert!(
+        first.starts_with("no agent file is given: ") && first.contains(why),
+        "{said}"
+    );
+    let out = render_as(root, "json");
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(document["agents"], serde_json::json!([]));
+    assert!(
+        first.ends_with(document["none"].as_str().unwrap()),
+        "{document}"
+    );
+    said
 }
 
 #[test]
@@ -73,15 +111,64 @@ fn render_writes_one_file_a_class_with_an_agent_facet_and_names_a_template_no_cl
 }
 
 // Mutation: a generation that gives every class's file whether or not a seat is bound writes both
-// files for a session with no binding.
+// files for a session with no binding. Or a render of none that ends as a good one does.
 #[test]
-fn a_session_with_no_binding_is_written_no_agent_file() {
+fn a_session_with_no_binding_is_written_no_agent_file_and_the_render_says_so_and_fails() {
     let d = content(&["coordinating", "reviewing", "loose"]);
-    fs::remove_file(d.path().join(".git/homma/seat.toml")).unwrap();
+    fs::remove_file(record_path(d.path())).unwrap();
+    let said = none_rendered(d.path(), "no seat is bound here");
+    assert!(said.contains("none of the 3 templates"), "{said}");
+    assert!(!d.path().join(".claude/agents").exists());
+}
+
+// Mutation that fails it: a render of none that ends before it takes away what another seat was given.
+#[test]
+fn a_render_of_none_takes_an_earlier_seat_s_files_away_all_the_same() {
+    let d = content(&["coordinating", "reviewing"]);
     let out = render(d.path());
     assert!(out.status.success(), "{}", text(&out));
-    assert!(text(&out).contains("0 agent files"), "{}", text(&out));
-    assert!(!d.path().join(".claude/agents").exists());
+    put(d.path(), ".claude/agents/own.md", "by hand\n");
+    fs::remove_file(record_path(d.path())).unwrap();
+    let out = render(d.path());
+    let said = text(&out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(
+        said.contains("taken away: coordinating, reviewing") && said.contains("left alone: own"),
+        "{said}"
+    );
+    let agents = d.path().join(".claude/agents");
+    assert!(!agents.join("coordinating.md").exists() && agents.join("own.md").is_file());
+    // The run after it finds nothing moved, and gives none still.
+    none_rendered(d.path(), "no seat is bound here");
+}
+
+// Mutation that fails it: no seat said where one is bound, or a start held to the exit of the verb.
+#[test]
+fn a_seat_that_is_given_none_is_told_so_and_a_start_goes_on_with_and_without_one() {
+    for bound in [true, false] {
+        let d = start::content(start::TABLE, "");
+        for (rel, body) in TEMPLATES {
+            put(d.path(), rel, body);
+        }
+        if !bound {
+            start::without_a_role(d.path());
+        }
+        let out = start::at(d.path(), "startup");
+        assert_eq!(out.status.code(), Some(0), "{}", start::said(&out));
+        assert_eq!(start::bound(d.path()), bound);
+        let why = if bound { "the bound seat is given none" } else { "no seat is bound here" };
+        none_rendered(d.path(), why);
+    }
+}
+
+// Mutation that fails it: a tree with no template held to giving one.
+#[test]
+fn a_render_with_no_template_there_is_a_good_one() {
+    let d = start::content(start::TABLE, "");
+    assert!(!d.path().join(".shared/agents").exists());
+    let out = render(d.path());
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).starts_with("0 agent files"), "{}", text(&out));
 }
 
 #[test]

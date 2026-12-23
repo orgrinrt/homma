@@ -135,6 +135,9 @@ pub mod render {
         /// afresh.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub unread:    Option<String>,
+        /// Why no agent file is given, where there are templates to give one from.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub none:      Option<String>,
     }
 
     /// The line saying the generation record `why` names did not read and was begun afresh.
@@ -147,13 +150,18 @@ pub mod render {
 
     impl HumanRender for RenderReport {
         fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
-            write!(
-                out,
-                "{} agent files, from {} into {}",
-                self.agents.len(),
-                self.authored,
-                self.generated
-            )?;
+            match &self.none {
+                Some(why) => write!(out, "no agent file is given: {why}")?,
+                None => {
+                    write!(
+                        out,
+                        "{} agent files, from {} into {}",
+                        self.agents.len(),
+                        self.authored,
+                        self.generated
+                    )?;
+                },
+            }
             if let Some(why) = &self.unread {
                 write!(out, "\n\n{}", unread_line(why))?;
             }
@@ -186,8 +194,9 @@ pub mod render {
 
     /// `homma agents render`: the class rows of the content repository at the manifest `manifest`
     /// and the seat bound in the clone say which personas are generated, none where no seat is
-    /// bound. With `against`, nothing is written and the files the bound seat is given, or those
-    /// of the seat or role `seat` names, are compared with that directory instead.
+    /// bound. Where there are templates and none is, the report says why and the exit is 1. With
+    /// `against`, nothing is written and the files the bound seat is given, or those of the seat or
+    /// role `seat` names, are compared with that directory instead.
     pub fn run(
         cfg: &Config,
         manifest: &Path,
@@ -198,10 +207,11 @@ pub mod render {
         if let Some(dir) = against {
             return against_dir(cfg, manifest, dir, seat);
         }
-        let given = match tree::bound(&cfg.workspace.path) {
-            Ok(given) => given,
+        let bound = match tree::bound(&cfg.workspace.path) {
+            Ok(bound) => bound,
             Err(failure) => return unread(failure),
         };
+        let given = bound.clone().unwrap_or_default();
         let generated = match tree::generate(cfg, manifest, &given, true) {
             Ok(generated) => generated,
             Err(e) => {
@@ -215,22 +225,42 @@ pub mod render {
             },
         };
         let (src, dst, report) = (generated.src, generated.dst, generated.report);
+        let none = if report.files.is_empty() { none_given(cfg, bound.is_some())? } else { None };
+        let ended = if none.is_some() { Outcome::Exit(1) } else { Outcome::Ok };
         emit(
             &RenderReport {
-                authored:  src.display().to_string(),
+                authored: src.display().to_string(),
                 generated: dst.display().to_string(),
-                agents:    report.files,
-                unnamed:   report.unnamed,
+                agents: report.files,
+                unnamed: report.unnamed,
                 unclaimed: report.unclaimed,
-                made:      report.made,
-                full:      report.full,
-                written:   report.written,
-                removed:   report.removed,
-                unread:    report.unread,
+                made: report.made,
+                full: report.full,
+                written: report.written,
+                removed: report.removed,
+                unread: report.unread,
+                none,
             },
             format,
         )?;
-        Ok(Outcome::Ok)
+        Ok(ended)
+    }
+
+    /// Why none of the templates that are there gave an agent file, a seat `bound` or none, and
+    /// nothing where there are no templates.
+    fn none_given(cfg: &Config, bound: bool) -> Result<Option<String>> {
+        let who = if bound {
+            "the bound seat"
+        } else {
+            "no seat is bound here, and a session with none"
+        };
+        let templates = held(cfg)?.len();
+        Ok((templates > 0).then(|| {
+            format!(
+                "{who} is given none of the {templates} templates of {}",
+                authored_dir(cfg).display()
+            )
+        }))
     }
 
     /// A binding record that does not read is its one line and exit 1, any other failure is the
@@ -257,7 +287,7 @@ pub mod render {
         let given = match seat {
             None => {
                 match tree::bound(&cfg.workspace.path) {
-                    Ok(given) => given,
+                    Ok(bound) => bound.unwrap_or_default(),
                     Err(failure) => return unread(failure),
                 }
             },
