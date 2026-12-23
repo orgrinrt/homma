@@ -23,6 +23,7 @@ use kolli::{
     Command,
     CommandSet,
     Cons,
+    Count,
     Empty,
     Flag,
     FromArg,
@@ -38,7 +39,7 @@ use kolli::{
     Value,
     Values,
 };
-use kolli_args::{FlagKind, FlagSet, Has, Here, OperandKind, There};
+use kolli_args::{FlagKind, FlagSet, Here, OperandKind, There};
 
 /// A text the value type `V` has read, which is the one way to make one: the reader reads it again
 /// when the line is typed, and takes it.
@@ -98,6 +99,8 @@ impl<V: FromArg> Word<V> {
 pub struct Open;
 /// The place of a flag that must be given, and was not.
 pub struct Owed;
+/// The place of a flag no line can give, nor leave out: a command that declares one has no line.
+pub struct Barred;
 /// The place of a flag the line was given.
 pub struct Given;
 
@@ -107,10 +110,7 @@ pub trait Free {}
 impl Free for Open {}
 impl Free for Owed {}
 
-/// A flag's kind that a line can hold: the place of such a flag before it is given.
-///
-/// A counted flag has none, so a command that declares one has no line.
-#[diagnostic::on_unimplemented(message = "a line holds no flag of the kind `{Self}`")]
+/// A flag's kind, and the place of such a flag before it is given.
 pub trait Placed: FlagKind {
     type Place;
 }
@@ -128,6 +128,9 @@ impl<V: FromArg, const N: usize> Placed for Values<V, N> {
 }
 impl<V: FromArg> Placed for Needed<V> {
     type Place = Owed;
+}
+impl Placed for Count {
+    type Place = Barred;
 }
 
 /// A flag given with no value.
@@ -154,6 +157,9 @@ impl<V: FromArg> Valued for Needed<V> {
     type Of = V;
 }
 
+/// The place of the flag `F`, in the state `S`.
+pub struct Place<F, S>(PhantomData<(F, S)>);
+
 /// The places of a command's flags before any is given, in the order they are declared.
 pub trait Places: FlagSet {
     type Fresh;
@@ -165,31 +171,34 @@ impl<F: Flag, T: Places> Places for Cons<F, T>
 where
     F::Kind: Placed,
 {
-    type Fresh = Cons<<F::Kind as Placed>::Place, T::Fresh>;
+    type Fresh = Cons<Place<F, <F::Kind as Placed>::Place>, T::Fresh>;
 }
 
-/// Giving the flag at the place `I`, the one the compiler finds it at in the command's set.
-pub trait Give<I> {
-    /// The place it is given at, as it was.
-    type At;
-    /// The places once it is.
+/// Giving the flag `F`, found at `I`, the place the compiler infers.
+#[diagnostic::on_unimplemented(message = "the command does not declare the flag `{F}`")]
+pub trait Give<F, I> {
+    /// How the place was before.
+    type Was;
+    /// The places once it is given.
     type After;
 }
-impl<S, T> Give<Here> for Cons<S, T> {
-    type After = Cons<Given, T>;
-    type At = S;
+impl<F, S, T> Give<F, Here> for Cons<Place<F, S>, T> {
+    type After = Cons<Place<F, Given>, T>;
+    type Was = S;
 }
-impl<S, T: Give<I>, I> Give<There<I>> for Cons<S, T> {
+impl<F, S, T: Give<F, I>, I> Give<F, There<I>> for Cons<S, T> {
     type After = Cons<S, T::After>;
-    type At = T::At;
+    type Was = T::Was;
 }
 
 /// Places with none owed.
-#[diagnostic::on_unimplemented(message = "a flag that must be given is left out of this line")]
+#[diagnostic::on_unimplemented(
+    message = "a flag that must be given, or that no line can give, is left out of this line"
+)]
 pub trait Settled {}
 impl Settled for Empty {}
-impl<T: Settled> Settled for Cons<Open, T> {}
-impl<T: Settled> Settled for Cons<Given, T> {}
+impl<F, T: Settled> Settled for Cons<Place<F, Open>, T> {}
+impl<F, T: Settled> Settled for Cons<Place<F, Given>, T> {}
 
 /// An operand that takes one word, and the type that reads it.
 #[cfg_attr(
@@ -232,22 +241,53 @@ impl<V: FromArg, const N: usize> Tail for Several<V, N> {
 }
 
 /// An operand a line may leave out.
-#[diagnostic::on_unimplemented(message = "an operand that must be given is left out of this line")]
+#[diagnostic::on_unimplemented(
+    message = "a line may not leave out an operand of the kind `{Self}`"
+)]
 pub trait Omitted {}
 impl<V> Omitted for Optional<V> {}
 impl<V, const N: usize> Omitted for Rest<V, N> {}
 
 /// Operands left of which none must be given.
+#[diagnostic::on_unimplemented(
+    message = "an operand that must be given, or that no line can give, is left of this line"
+)]
 pub trait Filled {}
 impl Filled for Empty {}
 impl<O: Operand, T: Filled> Filled for Cons<O, T> where O::Kind: Omitted {}
 
-/// A trail with a command on it, so what it reaches is under the root.
+/// The root command of a tool, whose name a line begins with.
+///
+/// Said of the root by the tool, since a command does not know what holds it.
+#[diagnostic::on_unimplemented(message = "the trail ends at `{Self}`, which is not the root")]
+pub trait Root: Command {}
+
+/// A set of commands that holds `C`, at the place `I` the compiler infers.
+#[diagnostic::on_unimplemented(message = "a command on the trail does not hold `{C}`")]
+pub trait Holds<C, I> {}
+impl<C, T> Holds<C, Here> for Cons<C, T> {}
+impl<C, H, T: Holds<C, I>, I> Holds<C, There<I>> for Cons<H, T> {}
+
+/// A trail that reaches `C`: its nearest command holds `C`, each command on it is held by the next,
+/// and the last is the root.
 #[diagnostic::on_unimplemented(
-    message = "a choice is a command under the root: the root's flags are the caller's to give"
+    message = "the trail does not reach `{C}` from the root, or it is the root, whose flags are the caller's to give"
 )]
-pub trait UnderRoot: Trail {}
-impl<C: Command, P: Trail> UnderRoot for Cons<C, P> where C::Flags: FlagSet {}
+pub trait Reaches<C, I>: Trail {}
+impl<C, R: Root, I> Reaches<C, I> for Cons<R, Empty>
+where
+    R::Flags: FlagSet,
+    R::Sub: Holds<C, I>,
+{
+}
+impl<C, N: Command, U: Command, P: Trail, I, J> Reaches<C, (I, J)> for Cons<N, Cons<U, P>>
+where
+    N::Flags: FlagSet,
+    U::Flags: FlagSet,
+    N::Sub: Holds<C, I>,
+    Cons<U, P>: Reaches<N, J>,
+{
+}
 
 /// The line that runs the command `C`, reached by the trail `P`, with the places of its flags in `G`
 /// and the operands left to give in `O`.
@@ -265,13 +305,16 @@ pub struct Line<
     of:       PhantomData<fn() -> (C, P, G, O)>,
 }
 
-impl<C: Command, P: UnderRoot> Line<C, P>
+impl<C: Command, P> Line<C, P>
 where
     C::Flags: Places,
 {
     /// The command named bare.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new<I>() -> Self
+    where
+        P: Reaches<C, I>,
+    {
         Self {
             flags:    Vec::new(),
             operands: Vec::new(),
@@ -302,8 +345,7 @@ where
     pub fn with<F: Flag, I>(mut self) -> Line<C, P, G::After, O>
     where
         F::Kind: Bare,
-        C::Flags: Has<F, I>,
-        G: Give<I, At: Free>,
+        G: Give<F, I, Was: Free>,
     {
         self.flags.push(format!("--{}", F::LONG));
         self.now()
@@ -318,8 +360,7 @@ where
     ) -> Line<C, P, G::After, O>
     where
         F::Kind: Valued,
-        C::Flags: Has<F, I>,
-        G: Give<I, At: Free>,
+        G: Give<F, I, Was: Free>,
     {
         self.flags.push(format!("--{}={}", F::LONG, value.text));
         self.now()
@@ -382,7 +423,7 @@ impl fmt::Display for Typed {
     }
 }
 
-impl<C: Command, P: Trail, G: Settled, O: Filled> Line<C, P, G, O>
+impl<C: Command, P: Trail, G, O> Line<C, P, G, O>
 where
     C::Flags: Places,
 {
@@ -407,7 +448,11 @@ where
 
     /// The line as it is typed into a shell.
     #[must_use]
-    pub fn typed(&self) -> Typed {
+    pub fn typed(&self) -> Typed
+    where
+        G: Settled,
+        O: Filled,
+    {
         let words: Vec<String> = self.words().iter().map(|word| quoted(word)).collect();
         Typed(words.join(" "))
     }
@@ -481,6 +526,53 @@ mod tests {
         assert!(seen.on("no-mock"));
         assert_eq!(seen.one("brief"), Some("a b"));
         assert_eq!(seen.all("word"), ["-x y", "land"]);
+    }
+
+    /// What the reader ran of `words`, the program's name first among them.
+    fn read_back(words: &[String]) -> crate::cli::recording::Seen {
+        let after: Vec<&str> = words[1 ..].iter().map(String::as_str).collect();
+        ran(&after)
+    }
+
+    // Mutation that fails it: a flag of either kind written with its value as a word of its own, or
+    // the operands written in another order than they were given.
+    #[test]
+    fn a_needed_and_an_attached_flag_and_each_kind_of_operand_are_read_back() {
+        use crate::cli::{ask, local, summarise};
+
+        let line = Line::<summarise::Summarise, set![Homma]>::new()
+            .with_value::<summarise::Brief, _>(text("what is kept"))
+            .operand(Word::read("-a file").unwrap());
+        let seen = read_back(&line.words());
+        assert_eq!(
+            (seen.ran, seen.one("brief")),
+            ("summarise", Some("what is kept"))
+        );
+        assert_eq!(seen.one("file"), Some("-a file"));
+
+        let line = Line::<local::Set, set![local::Local, Homma]>::new()
+            .operand(Word::read("tools.msg.as").unwrap())
+            .operand(Word::read("a name").unwrap());
+        let seen = read_back(&line.words());
+        assert_eq!(seen.ran, "local set");
+        assert_eq!(seen.one(local::Key::NAME), Some("tools.msg.as"));
+        assert_eq!(seen.one(local::Setting::NAME), Some("a name"));
+
+        let line = Line::<ask::Ask, set![Homma]>::new().operands([text("which"), text("one")]);
+        let seen = read_back(&line.words());
+        assert_eq!(seen.ran, "ask");
+        assert_eq!(seen.all("question"), ["which", "one"]);
+
+        #[cfg(feature = "search")]
+        {
+            use crate::cli::search;
+
+            let line = Line::<search::Search, set![Homma]>::new()
+                .with_value::<search::Spoken, _>(text("false"));
+            let seen = read_back(&line.words());
+            assert_eq!(seen.ran, "search");
+            assert_eq!(seen.search.unwrap().spoken.as_deref(), Some("false"));
+        }
     }
 
     // Mutation that fails it: `--` written only before a word that opens with a dash, under which an

@@ -36,4 +36,10 @@ fn main() {
     let _ = Line::<Read, set![Tool]>::new()
         .operands([text("a")])
         .typed();
+    // a command through the group that holds it, from the root
+    let _ = Line::<Leaf, set![Group, Tool]>::new().typed();
+    // a flag read with a value written onto it, one of many left out, and a tail of none
+    let _ = Line::<Say, set![Tool]>::new()
+        .with_value::<Kind, _>(text("k"))
+        .typed();
 }

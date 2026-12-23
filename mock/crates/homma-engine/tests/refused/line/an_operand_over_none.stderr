@@ -1,8 +1,8 @@
-error[E0599]: no method named `operand` found for struct `line::Line<tool::Plain, Cons<tool::Tool, kolli::Empty>, Cons<Open, Cons<Open, kolli::Empty>>, kolli::Empty>` in the current scope
+error[E0599]: no method named `operand` found for struct `line::Line<tool::Plain, Cons<tool::Tool, kolli::Empty>, Cons<line::Place<Loud, Open>, Cons<line::Place<Limit, Open>, kolli::Empty>>, kolli::Empty>` in the current scope
   --> tests/refused/line/an_operand_over_none.rs:14:46
    |
 14 |       let _ = Line::<Plain, set![Tool]>::new().operand(text("a")).typed();
-   |                                                ^^^^^^^ method not found in `line::Line<tool::Plain, Cons<tool::Tool, kolli::Empty>, Cons<Open, Cons<Open, kolli::Empty>>, kolli::Empty>`
+   |                                                ^^^^^^^ method not found in `line::Line<tool::Plain, Cons<tool::Tool, kolli::Empty>, Cons<line::Place<Loud, Open>, Cons<line::Place<Limit, Open>, kolli::Empty>>, kolli::Empty>`
    |
   ::: tests/refused/line/tool/../../../../src/cmd/more/line.rs
    |

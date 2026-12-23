@@ -1,0 +1,70 @@
+error[E0277]: a command on the trail does not hold `tool::Group`
+  --> tests/refused/line/a_trail_out_of_order.rs:14:13
+   |
+14 |     let _ = Line::<Group, set![Leaf, Tool]>::new().typed();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Holds<tool::Group, _>` is not implemented for `kolli::Empty`
+   |
+help: the following other types implement trait `Holds<C, I>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<C, T> Holds<C, Here> for Cons<C, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<C, T>` implements `Holds<C, Here>`
+   | impl<C, H, T: Holds<C, I>, I> Holds<C, There<I>> for Cons<H, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<H, T>` implements `Holds<C, There<I>>`
+note: required for `Cons<tool::Leaf, Cons<tool::Tool, kolli::Empty>>` to implement `Reaches<tool::Group, (_, There<There<There<There<There<There<There<There<_>>>>>>>>)>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<C, N: Command, U: Command, P: Trail, I, J> Reaches<C, (I, J)> for Cons<N, Cons<U, P>>
+   |                                                 ^^^^^^^^^^^^^^^^^^     ^^^^^^^^^^^^^^^^^^^
+...
+   |     N::Sub: Holds<C, I>,
+   |             ----------- unsatisfied trait bound introduced here
+note: required by a bound in `line::Line::<C, P>::new`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn new<I>() -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         P: Reaches<C, I>,
+   |            ^^^^^^^^^^^^^ required by this bound in `Line::<C, P>::new`
+
+error[E0277]: a command on the trail does not hold `tool::Leaf`
+  --> tests/refused/line/a_trail_out_of_order.rs:14:13
+   |
+14 |     let _ = Line::<Group, set![Leaf, Tool]>::new().typed();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Holds<tool::Leaf, _>` is not implemented for `kolli::Empty`
+   |
+help: the following other types implement trait `Holds<C, I>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<C, T> Holds<C, Here> for Cons<C, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<C, T>` implements `Holds<C, Here>`
+   | impl<C, H, T: Holds<C, I>, I> Holds<C, There<I>> for Cons<H, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<H, T>` implements `Holds<C, There<I>>`
+note: required for `Cons<tool::Group, kolli::Empty>` to implement `Holds<tool::Leaf, There<_>>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<C, H, T: Holds<C, I>, I> Holds<C, There<I>> for Cons<H, T> {}
+   |               -----------     ^^^^^^^^^^^^^^^^^^     ^^^^^^^^^^
+   |               |
+   |               unsatisfied trait bound introduced here
+   = note: 7 redundant requirements hidden
+   = note: required for `Cons<Plain, Cons<Owing, Cons<tool::Copy, Cons<tool::Read, Cons<Say, Cons<Counted, Cons<Passed, Cons<tool::Group, kolli::Empty>>>>>>>>` to implement `Holds<tool::Leaf, There<There<There<There<There<There<There<There<_>>>>>>>>>`
+note: required for `Cons<tool::Tool, kolli::Empty>` to implement `Reaches<tool::Leaf, There<There<There<There<There<There<There<There<_>>>>>>>>>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<C, R: Root, I> Reaches<C, I> for Cons<R, Empty>
+   |                     ^^^^^^^^^^^^^     ^^^^^^^^^^^^^^
+...
+   |     R::Sub: Holds<C, I>,
+   |             ----------- unsatisfied trait bound introduced here
+   = note: 1 redundant requirement hidden
+   = note: required for `Cons<tool::Leaf, Cons<tool::Tool, kolli::Empty>>` to implement `Reaches<tool::Group, (_, There<There<There<There<There<There<There<There<_>>>>>>>>)>`
+note: required by a bound in `line::Line::<C, P>::new`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn new<I>() -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         P: Reaches<C, I>,
+   |            ^^^^^^^^^^^^^ required by this bound in `Line::<C, P>::new`
