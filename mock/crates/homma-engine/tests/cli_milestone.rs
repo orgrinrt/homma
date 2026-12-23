@@ -221,6 +221,20 @@ fn the_files_in_conflict_are_counted_and_named_a_line_each_only_where_asked() {
     );
 }
 
+// Mutation that fails it: a name printed as git holds it, which gives one that has a line end in it two
+// lines, the second of which is no name.
+#[cfg(unix)]
+#[test]
+fn a_file_in_conflict_is_one_line_whatever_its_name_holds() {
+    let (_dir, cfg) = clashing(12000, &["one\ntwo.txt", "p\u{e4}iv\u{e4} 1.txt"]);
+    let (named, _) = said(&cfg, &["milestone", "branches", "--conflicts", "x"]);
+    let files: Vec<&str> = named.lines().skip(1).collect();
+    assert_eq!(files, ["    one\\ntwo.txt", "    p\u{e4}iv\u{e4} 1.txt"]);
+    let (json, _) = said(&cfg, &["--output", "json", "milestone", "branches", "x"]);
+    let doc: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(doc["branches"][0]["conflicts"][0], "one\ntwo.txt");
+}
+
 // Mutation that fails it: the answer printed past the frame, whole and with nothing kept, or the
 // choice written for another repository than the one asked of.
 #[test]
@@ -256,6 +270,18 @@ fn a_list_of_a_cap_is_offered_as_a_line_to_type_and_its_answer_is_cut_and_taken_
 /// repository does, two lines and exit 128, and hands every other call to the real one.
 #[cfg(unix)]
 fn git_that_fails(dir: &Path, sub: &str) -> String {
+    git_through(
+        dir,
+        &format!(
+            "case \"$1 $2\" in '{sub} '*)\n  echo 'fatal: shim refuses {sub}' >&2\n  echo 'fatal: and stops' >&2\n  exit 128\nesac"
+        ),
+    )
+}
+
+/// A directory holding a `git` that runs `lines` of shell and hands the call to the real one, as a
+/// search path that begins with it.
+#[cfg(unix)]
+fn git_through(dir: &Path, lines: &str) -> String {
     let real = std::process::Command::new("sh")
         .args(["-c", "command -v git"])
         .output()
@@ -264,9 +290,7 @@ fn git_that_fails(dir: &Path, sub: &str) -> String {
     let shim = dir.join("git");
     homma_fixture::script(
         &shim,
-        &format!(
-            "#!/bin/sh\nif [ \"$1\" = {sub} ] && [ \"$2\" != --is-ancestor ]; then\n  echo 'fatal: shim refuses {sub}' >&2\n  echo 'fatal: and stops' >&2\n  exit 128\nfi\nexec {real} \"$@\"\n"
-        ),
+        &format!("#!/bin/sh\n{lines}\nexec {real} \"$@\"\n"),
         0o755,
     );
     format!(
@@ -286,14 +310,14 @@ fn a_branch_git_cannot_compare_is_listed_unreadable_with_its_reason_shown() {
     commit_file(&root, "s.txt", "a\n");
     git_in(&root, &["switch", "-q", "main"]);
     let shims = tempfile::tempdir().unwrap();
-    let path = git_that_fails(shims.path(), "merge-base");
+    let path = git_that_fails(shims.path(), "diff-tree");
     bin()
         .env("PATH", &path)
         .args(["-c", &cfg, "milestone", "branches", "x"])
         .assert()
         .success()
         .stdout(predicate::str::contains(
-            "side  unreadable  0 lines  1 commits  reason: fatal: shim refuses merge-base\n",
+            "side  unreadable  0 lines  1 commits  reason: fatal: shim refuses diff-tree; fatal: and stops\n",
         ));
     bin()
         .env("PATH", &path)
@@ -302,7 +326,7 @@ fn a_branch_git_cannot_compare_is_listed_unreadable_with_its_reason_shown() {
         .success()
         .stdout(predicate::str::contains("\"call\": \"unreadable\""))
         .stdout(predicate::str::contains(
-            "\"reason\": \"fatal: shim refuses merge-base\"",
+            r#""reason": "fatal: shim refuses diff-tree\nfatal: and stops""#,
         ));
 }
 
@@ -317,14 +341,14 @@ fn a_merge_git_refuses_to_make_is_listed_unreadable_with_its_reason_and_its_line
     git_in(&root, &["switch", "-q", "main"]);
     let shims = tempfile::tempdir().unwrap();
     let path = git_that_fails(shims.path(), "merge-tree");
-    // merge-base is real here, so the branch is read as far as its merge
+    // every other call is real here, so the branch is read as far as its merge
     bin()
         .env("PATH", &path)
         .args(["-c", &cfg, "milestone", "branches", "x"])
         .assert()
         .success()
         .stdout(predicate::str::contains(
-            "side  unreadable  1 lines  1 commits  reason: fatal: shim refuses merge-tree\n",
+            "side  unreadable  1 lines  1 commits  reason: fatal: shim refuses merge-tree; fatal: and stops\n",
         ));
     bin()
         .env("PATH", &path)
@@ -333,7 +357,7 @@ fn a_merge_git_refuses_to_make_is_listed_unreadable_with_its_reason_and_its_line
         .success()
         .stdout(predicate::str::contains("\"call\": \"unreadable\""))
         .stdout(predicate::str::contains(
-            "\"reason\": \"fatal: shim refuses merge-tree\"",
+            r#""reason": "fatal: shim refuses merge-tree\nfatal: and stops""#,
         ));
 }
 
@@ -361,6 +385,100 @@ fn a_branch_whose_reason_is_of_several_lines_is_one_line_still() {
         text.ends_with("fatal: shim refuses rev-list; fatal: and stops\n"),
         "{text}"
     );
+}
+
+// Mutation that fails it: a start that fails taken for the answer of every branch it was given, or the
+// answers of the others handed out one place off.
+#[cfg(unix)]
+#[test]
+fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
+    let (dir, cfg) = workspace();
+    let root = dir.path().join("x");
+    commit_file(&root, "shared.txt", "line\n");
+    let mut tips = Vec::new();
+    for (name, file) in [("a", "own.txt"), ("b", "own.txt"), ("c", "shared.txt")] {
+        git_in(&root, &["switch", "-qc", name]);
+        tips.push(commit_file(&root, file, &format!("{name}\n")));
+        git_in(&root, &["switch", "-q", "main"]);
+    }
+    commit_file(&root, "shared.txt", "trunk\n");
+    let (a, c) = (
+        "a  land  1 lines  1 commits",
+        "c  merge-trunk  2 lines  1 commits  conflicts: 1 file",
+    );
+    for (sub, read) in [
+        ("rev-list", "0 lines  0 commits"),
+        ("rev-parse", "0 lines  1 commits"),
+        ("diff-tree", "0 lines  1 commits"),
+        ("merge-tree", "1 lines  1 commits"),
+    ] {
+        let shims = tempfile::tempdir().unwrap();
+        // It fails where the tip of `b` is among its words or in its input, and hands the input on.
+        let path = git_through(
+            shims.path(),
+            &format!(
+                "if [ \"$1\" = {sub} ]; then\n  case \"$*\" in *--stdin*) cat > \"$0.in\" ;; *) : > \"$0.in\" ;; esac\n  case \"$* $(cat \"$0.in\")\" in *{}*) echo 'fatal: not that one' >&2; exit 128 ;; esac\n  exec < \"$0.in\"\nfi",
+                tips[1]
+            ),
+        );
+        let out = bin()
+            .env("PATH", &path)
+            .args(["-c", &cfg, "milestone", "branches", "x"])
+            .output()
+            .unwrap();
+        let said = String::from_utf8(out.stdout).unwrap();
+        let b = format!("b  unreadable  {read}  reason: fatal: not that one");
+        assert_eq!(said.lines().collect::<Vec<_>>(), [a, &b, c], "{sub}");
+    }
+}
+
+// Mutation that fails it: a start of git for each branch, for any one thing that is asked of them.
+#[cfg(unix)]
+#[test]
+fn git_is_started_as_often_over_twenty_branches_as_over_two() {
+    let (dir, cfg) = workspace();
+    let root = dir.path().join("x");
+    commit_file(&root, "shared.txt", "line\n");
+    let shims = tempfile::tempdir().unwrap();
+    let starts = shims.path().join("starts");
+    let path = git_through(
+        shims.path(),
+        &format!("echo \"$1\" >> '{}'", starts.display()),
+    );
+    let mut made = 0;
+    let mut started_over = |many: usize| {
+        while made < many {
+            git_in(&root, &["switch", "-qc", &format!("b{made:02}")]);
+            // Every third is in conflict with the trunk, and the lines of each are its own count.
+            let file = if made % 3 == 0 { "shared.txt" } else { "own.txt" };
+            commit_file(&root, file, &"own\n".repeat(made + 1));
+            git_in(&root, &["switch", "-q", "main"]);
+            made += 1;
+        }
+        commit_file(&root, "shared.txt", &format!("trunk of {many}\n"));
+        std::fs::write(&starts, "").unwrap();
+        let out = bin()
+            .env("PATH", &path)
+            .args(["-c", &cfg, "milestone", "branches", "x"])
+            .output()
+            .unwrap();
+        let said = String::from_utf8(out.stdout).unwrap();
+        assert!(out.status.success(), "{said}");
+        let rows: Vec<String> = (0 .. many)
+            .map(|n| {
+                if n % 3 == 0 {
+                    let lines = n + 2;
+                    format!("b{n:02}  merge-trunk  {lines} lines  1 commits  conflicts: 1 file")
+                } else {
+                    format!("b{n:02}  land  {} lines  1 commits", n + 1)
+                }
+            })
+            .collect();
+        assert_eq!(said.lines().collect::<Vec<_>>(), rows);
+        std::fs::read_to_string(&starts).unwrap()
+    };
+    let over_two = started_over(2);
+    assert_eq!(started_over(20), over_two);
 }
 
 fn head_of(root: &Path) -> String {
