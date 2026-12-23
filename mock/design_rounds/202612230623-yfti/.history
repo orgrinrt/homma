@@ -1,0 +1,50 @@
+aaf5a3ac chore: lock src changelist 202612230623-yfti
+f3438c6a test: record the whole suite over the failure rule of a hook row
+eefe5426 chore: lock doc changelist 202612230623-yfti
+d6bd755c docs: hold a rule of refusal to the events where the host refuses
+4a8e25d3 docs: say on which events a failing hook refuses nothing
+66651731 chore: unlock design round, deprecate its locked design
+9cb5fbff fix: take a refusing rule only on events where the host refuses
+0c0851e8 chore: regenerate generated files after merge
+ce626909 chore: merge dev into work/homma-search-and-fetch
+ae81a2a5 chore: lock doc changelist 202612230623-yfti
+521c0828 docs: say what a failing hook refuses and where a rule on it is refused
+28ac88fd docs: open the correction on what the host holds a failure rule to
+b1cef7f6 chore: unlock design round, deprecate its locked design
+f6b28407 feat: carry a hook row's failure rule and move to kolli's trunk
+812ce2e2 feat: read the ecosystems as rows and give a shared config variants
+c7ee9218 docs: list the source of a hook that refuses where it fails
+52c31b44 chore: lock doc changelist 202612230623-yfti
+35c88901 docs: refuse a call whose hook failed where the hook's row says so
+aebc750e docs: open a round on a hook that fails
+a4f5e3dc chore: close design round 202612230433-s2gw
+94d5d5f0 chore: lock src changelist 202612230433-s2gw
+32e07c6f test: record the runs over the ecosystems as rows
+a314305a fix: name the refusal of a row apart from the seats' rows
+7bb02128 fix: refuse a date in a row of the ecosystems
+761ea6e6 chore: regenerate generated files after merge
+0155c657 chore: merge dev into work/homma-config-variants
+046c1870 fix: name the row at fault and stage in no repository but the member's
+7874f8b9 fix: refuse a blank row and say by the exit what was not placed
+64ad1979 chore: lock doc changelist 202612230433-s2gw
+79c134d4 docs: refuse a blank row and two copies neither of which is narrower
+6169dd75 docs: list the design as the reading of its source corrects it
+2ee9ce24 chore: unlock design round, deprecate its locked design
+f992f784 feat: count a branch's conflicts and narrow a status by population
+b2dbda3e feat: read a shared config's ecosystems as rows, place by one command
+aa76f708 chore: merge dev into work/homma-small-verbs
+f0f4bb78 chore: close design round 202612230430-b3yv
+d2bc0b82 chore: lock src changelist 202612230430-b3yv
+30d95661 test: record the whole suite
+32a583a8 docs: list the source of where a shared config belongs
+cd8cde90 test: hold that a population left out is not read
+7c24fbf9 chore: lock doc changelist 202612230430-b3yv
+9d897f9b docs: say what every status answer holds and what a selection leaves
+bda73b20 docs: open the correction on what every status answer holds
+21944ac0 chore: unlock design round, deprecate its locked design
+6c542013 test: record the suite over the selection of a status
+bb1e1755 chore: lock doc changelist 202612230433-s2gw
+4c5b4e70 docs: make an ecosystem a row of data and placing one command's
+0dda52c7 docs: list the design of where a shared config belongs
+7819e0b3 docs: open a round on where a shared config belongs and who places it
+14026139 feat: read only the populations a status is asked for
