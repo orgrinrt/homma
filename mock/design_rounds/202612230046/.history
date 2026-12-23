@@ -1,0 +1,50 @@
+b2a99163 chore: lock src changelist 202612230046
+81a22357 fix: say the line of a cut though the text could not be written
+2c906f19 fix: end the asking of a span at a quote and at a word for a command
+1c08d5a5 chore: lock doc changelist 202612230046
+8f50889a docs: correct the frame's design after the reading of its source
+4303caf0 docs: return to the frame's topic after the reading of its source
+e872afb1 chore: unlock design round, deprecate its locked design
+b2d68868 feat: answer through one frame and take a cut answer up with `more`
+41e44eb6 chore: lock doc changelist 202612230046
+6a2580e3 docs: design the frame again after its first reading
+568ec567 chore: deprecate doc changelist 202612230046
+5d7d7fba docs: design the frame every verb shares
+193b3c86 docs: open the round on the frame every verb shares
+6542d285 fix: refuse `--all` beside a repository in `release versions`
+52c7fdc7 test: record the suites over the merged tree
+9a77eb90 chore: merge dev into work/homma-oneshot-is-a-mode
+f43770f5 chore: close design round 202612222201-lx1d
+5fe77a1b chore: lock src changelist 202612222201-lx1d
+fd979f4c test: record the suites over the last of the round
+b74709b3 fix: keep the word of a hidden verb off the screen of start wait
+1ab05d4e fix: name what each exit of start wait covers
+f2e6abc7 chore: lock doc changelist 202612222201-lx1d
+25ef4aca docs: let an operand stand in any rule between flags
+c7e3aeeb docs: any rule between flags may name an operand
+dcb5f8c2 chore: unlock design round, deprecate its locked design
+4801cb11 test: record the suites over what the one reader left
+cc7ebedc fix: refuse --all beside a repository and say the codes of start wait
+4b3f68cc docs: src changelist on what the one reader left as it was
+1383ff9b chore: lock doc changelist 202612222201-lx1d
+1323ec14 docs: say what help runs and which rules take an operand
+6c7bfe87 docs: topic and changelist on what the one reader left as it was
+b6ea5212 feat: run a summary's first command as a mode of the engine
+b359d07b chore: close design round 202612222050-tsvu
+aed7e70b chore: lock src changelist 202612222050-tsvu
+d12b6681 test: record the suites over the first command as a mode of the engine
+1863e15f test: hold which stream and status each reply of the mode has
+b878d433 refactor: read a first command and an injected tool by one type
+76688ec7 chore: lock doc changelist 202612222050-tsvu
+88c8c5e3 docs: design a first command as an argv that names a program
+fbb4e50b docs: one type for a command, in the design of the first command
+a9b228b9 chore: unlock design round, deprecate its locked design
+b176d2bf feat: run the first command of a small call as a mode of the engine
+192d733c docs: src changelist for the first command as a mode of the engine
+496366ab chore: lock doc changelist 202612222050-tsvu
+c42f1922 docs: design the first command as a mode of the engine
+0b504ef2 docs: doc changelist for the first command as a mode of the engine
+ea97efcc feat: read every command line of the engine through kolli
+f293ee84 chore: close design round 202612221447-tpa1
+47dfa326 chore: lock src changelist 202612221447-tpa1
+34156700 test: record the suites over the command line read by kolli
