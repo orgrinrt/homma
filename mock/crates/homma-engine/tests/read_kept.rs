@@ -428,3 +428,26 @@ fn reading_an_entry_of_the_content_leaves_it_as_it_was() {
     space.read(&["long.md"]);
     assert_eq!(fs::metadata(&entry).unwrap().modified().unwrap(), old);
 }
+
+// Mutation that fails it: an entry written with no lock, so a run takes another's unfinished file away.
+#[test]
+fn a_run_that_keeps_an_entry_waits_while_another_does() {
+    let space = Space::new();
+    space.holds("long.md", &text_of(6000));
+    fs::create_dir_all(space.root.join(".git/homma")).unwrap();
+    let lock = fs::File::create(space.root.join(".git/homma/read.lock")).unwrap();
+    lock.lock().unwrap();
+    std::thread::scope(|scope| {
+        let run = scope.spawn(|| space.read(&["long.md"]));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while space.calls().is_empty() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(!run.is_finished() && space.entries().is_empty());
+        drop(lock);
+        let said = run.join().unwrap();
+        assert!(!said.err.contains("is not kept"), "{said:?}");
+    });
+    assert_eq!(space.entries().len(), 1);
+}

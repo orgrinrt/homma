@@ -124,7 +124,7 @@ impl Stores {
         // Read again for its stamp, by which the clone is swept; the content is not.
         let found = kept::read(&path).unwrap_or(found);
         let not_kept = if self.is_committed(text) {
-            self.content.keep(entry, &found).err()
+            self.keep_with_content(entry, &found).err()
         } else {
             None
         };
@@ -140,10 +140,30 @@ impl Stores {
     /// Why it could not be written, in a line.
     pub fn keep(&mut self, entry: &Kept, text: &str, made: &str) -> Result<(), String> {
         if self.is_committed(text) {
-            return self.content.keep(entry, made);
+            return self.keep_with_content(entry, made);
         }
         let dir = self.clone.as_ref().map_err(|why| first_line(why))?;
         kept::write(dir, &entry.name(made), made).map_err(|why| first_line(&why))
+    }
+
+    /// [`Content::keep`] one run at a time: the way homma writes a file gives the unfinished one a single
+    /// name, which two runs at once would take from each other. The lock is the system's on an open
+    /// file of the clone, so it ends with the run that holds it.
+    fn keep_with_content(&self, entry: &Kept, text: &str) -> Result<(), String> {
+        let dir = self.clone.as_ref().map_err(|why| first_line(why))?;
+        let path = dir.with_extension("lock");
+        let said = |e: std::io::Error| format!("{}: {e}", path.display());
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(said)?;
+        }
+        let lock = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)
+            .map_err(said)?;
+        lock.lock().map_err(said)?;
+        self.content.keep(entry, text)
     }
 
     /// Whether `text`, the bytes that were read, is what `HEAD` holds where the file resolves to, in
@@ -192,8 +212,7 @@ impl Content {
         let said = |e: &dyn std::fmt::Display| first_line(&e.to_string());
         let dir = self.root.join(&self.dir);
         let name = entry.name(text);
-        let there = || std::fs::read_to_string(dir.join(&name)).is_ok_and(|held| held == text);
-        if there() {
+        if std::fs::read_to_string(dir.join(&name)).is_ok_and(|held| held == text) {
             return Ok(());
         }
         let denied = self.denied.clone().map_err(|why| first_line(&why))?;
@@ -202,11 +221,7 @@ impl Content {
         let contained = root.contain(&at(dir.clone())?).map_err(|e| said(&e))?;
         root.create_dir_all(&contained).map_err(|e| said(&e))?;
         let file = root.contain(&at(dir.join(&name))?).map_err(|e| said(&e))?;
-        match root.write(&file, text) {
-            // Another run writing the same entry takes this one's unfinished file away, and leaves it.
-            Err(_) if there() => Ok(()),
-            written => written.map_err(|e| said(&e)),
-        }
+        root.write(&file, text).map_err(|e| said(&e))
     }
 }
 
