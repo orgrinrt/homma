@@ -12,6 +12,8 @@ use std::str::FromStr;
 
 use kolli::{FromArg, Outcome};
 
+use crate::cmd::status::only::Population;
+
 /// Output format for command results.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputFormat {
@@ -114,6 +116,20 @@ words! {
         "expert" => RoleArg::Expert,
         "general" => RoleArg::General,
         "journeyman" => RoleArg::Journeyman,
+    }
+}
+
+words! {
+    /// A population of a status, by its key in the document.
+    PopulationName: Population = "population",
+    "it is `forges`, `repos`, `injected`, `agent`, `configs`, `worktrees` or `stray_targets`", {
+        "forges" => Population::Forges,
+        "repos" => Population::Repos,
+        "injected" => Population::Injected,
+        "agent" => Population::Agent,
+        "configs" => Population::Configs,
+        "worktrees" => Population::Worktrees,
+        "stray_targets" => Population::StrayTargets,
     }
 }
 
