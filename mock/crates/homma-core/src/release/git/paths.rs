@@ -88,6 +88,16 @@ pub fn unstage(cwd: &Path, files: &[&str]) -> Result<(), GitError> {
     paths(cwd, &["reset", "--quiet"], &specs).map(|_| ())
 }
 
+/// Have the index hold the tree `tree` and nothing else, no file of the working tree touched.
+pub fn set_index(cwd: &Path, tree: &str) -> Result<(), GitError> {
+    git(cwd, &["read-tree", tree]).map(|_| ())
+}
+
+/// Write the files at `specs` as the index holds them, over what the working tree has there.
+pub fn from_index(cwd: &Path, specs: &[&str]) -> Result<(), GitError> {
+    paths(cwd, &["restore", "--quiet", "--worktree"], specs).map(|_| ())
+}
+
 /// What git lists under `specs`, tracked or new and not ignored, each from the top of the tree, in
 /// order and once. A repository of its own that is not tracked is listed as one name that ends in a
 /// slash.

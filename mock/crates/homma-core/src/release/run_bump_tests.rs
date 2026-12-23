@@ -1,0 +1,415 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+//! What the bump commit holds beside the manifest, the locks and the files a repository makes from
+//! others, and what a bump that is refused leaves.
+
+use super::*;
+
+/// The toolchain of this repository, so a fixture builds under one that is installed.
+const TOOLCHAIN: &str = include_str!("../../../../rust-toolchain.toml");
+
+/// Runs cargo's update and any program but cargo for real, and records the rest as `Fake` does.
+struct Updating {
+    fake:  Fake,
+    /// The directory, from the root, whose update fails with what cargo is made to say.
+    fails: Option<&'static str>,
+}
+
+/// What a failing update says.
+const SAID: &str = "error: no matching package named `far` found";
+
+impl Updating {
+    fn new() -> Self {
+        Self::failing(None)
+    }
+
+    fn failing(fails: Option<&'static str>) -> Self {
+        Updating {
+            fake: Fake(RefCell::new(Vec::new())),
+            fails,
+        }
+    }
+}
+
+impl Runner for Updating {
+    fn run(
+        &self,
+        cwd: &Path,
+        program: &str,
+        args: &[&str],
+        env: &[(&str, &str)],
+    ) -> Result<sh::Output, sh::Spawn> {
+        let update = args.first() == Some(&"update");
+        if update && self.fails.is_some_and(|dir| cwd.ends_with(dir)) {
+            return Ok(sh::Output {
+                program: program.into(),
+                args:    args.iter().map(|a| a.to_string()).collect(),
+                status:  Some(101),
+                stdout:  String::new(),
+                stderr:  SAID.into(),
+            });
+        }
+        if program == "cargo" && !update {
+            return self.fake.run(cwd, program, args, env);
+        }
+        sh::run_with_env(cwd, program, args, env)
+    }
+}
+
+fn put(f: &Fixture, path: &str, text: &str) {
+    let at = f.root().join(path);
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(at, text).unwrap();
+}
+
+fn read(f: &Fixture, path: &str) -> String {
+    std::fs::read_to_string(f.root().join(path)).unwrap()
+}
+
+/// Everything in the tree of `f` committed on `dev` and pushed.
+fn land(f: &Fixture) {
+    f.git(&["add", "."]);
+    f.git(&["commit", "--quiet", "-m", "feat: the rest of it"]);
+    f.git(&["push", "--quiet", "origin", "dev"]);
+}
+
+fn patch(
+    f: &Fixture,
+    runner: &dyn Runner,
+    dry: bool,
+) -> Result<Result<Released, Plan>, ReleaseError> {
+    let tip = f.git(&["rev-parse", "dev"]);
+    let forge = Recorder::default();
+    let p = published();
+    release(
+        &setup(runner, &client(&forge), &p, "dev"),
+        f.root(),
+        Level::Patch,
+        Some(&green_run(&tip)),
+        dry,
+    )
+}
+
+fn lock_of(packages: &[(&str, &str)]) -> String {
+    packages
+        .iter()
+        .fold("version = 3\n".to_string(), |lock, (name, rest)| {
+            format!("{lock}\n[[package]]\nname = \"{name}\"\nversion = \"0.1.0\"\n{rest}")
+        })
+}
+
+/// A lock naming a package of a registry this machine never fetched, kept beside its manifest.
+const APART: &str = "version = 3\n\n[[package]]\nname = \"apart\"\nversion = \"0.1.0\"\ndependencies = [\n \"never-fetched\",\n]\n\n[[package]]\nname = \"never-fetched\"\nversion = \"9.9.9\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\nchecksum = \"0000000000000000000000000000000000000000000000000000000000000000\"\n";
+
+/// The crate `x` at the root and a second cargo workspace under `mock/` whose `eng` takes it by
+/// path, each with its lock, beside a recorded experiment with a lock of its own.
+fn two_workspaces() -> Fixture {
+    let f = Fixture::with_manifest(
+        "Cargo.toml",
+        "[package]\nname = \"x\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    );
+    put(&f, "rust-toolchain.toml", TOOLCHAIN);
+    put(&f, "src/lib.rs", "pub fn x() {}\n");
+    put(&f, "Cargo.lock", &lock_of(&[("x", "")]));
+    put(
+        &f,
+        "mock/Cargo.toml",
+        "[workspace]\nmembers = [\"eng\"]\nresolver = \"2\"\n",
+    );
+    put(
+        &f,
+        "mock/eng/Cargo.toml",
+        "[package]\nname = \"eng\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nx = { path = \"../..\" }\n",
+    );
+    put(&f, "mock/eng/src/main.rs", "fn main() {\n    x::x();\n}\n");
+    put(
+        &f,
+        "mock/Cargo.lock",
+        &lock_of(&[("eng", "dependencies = [\n \"x\",\n]\n"), ("x", "")]),
+    );
+    put(
+        &f,
+        "notes/apart/Cargo.toml",
+        "[package]\nname = \"apart\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n[dependencies]\nnever-fetched = \"9\"\n",
+    );
+    put(&f, "notes/apart/src/lib.rs", "");
+    put(&f, "notes/apart/Cargo.lock", APART);
+    land(&f);
+    f
+}
+
+/// Asserts the tree, the index and the trunk are as they were at `tip`.
+fn as_found(f: &Fixture, tip: &str) {
+    assert_eq!(f.git(&["status", "--porcelain"]), "");
+    assert_eq!(f.git(&["rev-parse", "dev"]), tip);
+    assert_eq!(f.git(&["rev-parse", "origin/dev"]), tip);
+}
+
+#[test]
+fn a_trunk_of_two_cargo_workspaces_builds_locked_after_the_bump() {
+    // Mutation: an update at the root alone leaves `mock/Cargo.lock` naming x at 0.1.0, and the
+    // second build refuses; one over every lock fails on the experiment's.
+    let f = two_workspaces();
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let changed = f.git(&["show", "--name-only", "--format=", &done.bump_sha]);
+    let mut changed: Vec<&str> = changed.lines().collect();
+    changed.sort_unstable();
+    assert_eq!(changed, [
+        "CHANGELOG.md",
+        "Cargo.lock",
+        "Cargo.toml",
+        "mock/Cargo.lock"
+    ]);
+    assert_eq!(read(&f, "notes/apart/Cargo.lock"), APART);
+
+    let trunk = tempfile::tempdir().unwrap();
+    let origin = f.origin().to_str().unwrap();
+    let cloned = sh::run(trunk.path(), "git", &[
+        "clone", "--quiet", "-b", "dev", origin, ".",
+    ]);
+    assert!(cloned.unwrap().ok());
+    let target = trunk.path().join("target");
+    for dir in [".", "mock"] {
+        let built = sh::run_with_env(
+            &trunk.path().join(dir),
+            "cargo",
+            &["build", "--locked", "--offline"],
+            &[("CARGO_TARGET_DIR", target.to_str().unwrap())],
+        )
+        .unwrap();
+        assert!(built.ok(), "{dir}: {}", built.log());
+    }
+}
+
+#[test]
+fn a_lock_whose_update_fails_refuses_the_bump_and_leaves_the_tree_as_it_was() {
+    // Mutation: the answer dropped commits the lock at the old version beside the new manifest; a
+    // refusal without the tree put back leaves the manifest and the root's lock moved.
+    let f = two_workspaces();
+    let tip = f.git(&["rev-parse", "dev"]);
+    let said = patch(&f, &Updating::failing(Some("mock")), false)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        said.contains("mock/Cargo.lock") && said.contains(SAID),
+        "{said}"
+    );
+    as_found(&f, &tip);
+    assert!(!f.root().join("CHANGELOG.md").exists());
+}
+
+#[test]
+fn a_root_lock_whose_update_fails_refuses_the_bump() {
+    // Mutation: the answer of the root's update dropped, as it was, commits the old lock.
+    let f = two_workspaces();
+    let tip = f.git(&["rev-parse", "dev"]);
+    let root = f.root().file_name().unwrap().to_str().unwrap().to_string();
+    let runner = Updating::failing(Some(Box::leak(root.into_boxed_str())));
+    let said = patch(&f, &runner, false).unwrap_err().to_string();
+    assert!(said.contains("Cargo.lock") && said.contains(SAID), "{said}");
+    as_found(&f, &tip);
+}
+
+#[test]
+fn a_lock_the_root_ignores_moves_and_is_not_committed_and_goes_back_with_a_refusal() {
+    // Mutation: the lock named on the commit is refused by git, which ignores it; one left where
+    // it was refuses the publish under `--locked`; and one not looked at stays moved.
+    let f = two_workspaces();
+    f.git(&["rm", "--quiet", "--cached", "Cargo.lock"]);
+    put(&f, ".gitignore", "/Cargo.lock\n");
+    land(&f);
+    let was = read(&f, "Cargo.lock");
+    let tip = f.git(&["rev-parse", "dev"]);
+    patch(&f, &Updating::failing(Some("mock")), false).unwrap_err();
+    as_found(&f, &tip);
+    assert_eq!(read(&f, "Cargo.lock"), was);
+
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let changed = f.git(&["show", "--name-only", "--format=", &done.bump_sha]);
+    assert!(!changed.lines().any(|l| l == "Cargo.lock"), "{changed}");
+    assert!(read(&f, "Cargo.lock").contains("version = \"0.1.1\""));
+}
+
+/// `hook` as the commit hook of `f`, whatever hooks this machine runs for every repository.
+fn commit_hook(f: &Fixture, hook: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = f.root().join(".git/hooks");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("pre-commit"), hook).unwrap();
+    std::fs::set_permissions(
+        dir.join("pre-commit"),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    f.git(&["config", "core.hooksPath", dir.to_str().unwrap()]);
+}
+
+/// A commit hook that refuses `made/version.md` where it is behind the manifest, and says so.
+const HOLDS_IT_FRESH: &str = "#!/bin/sh\ngrep -qxF \"$(grep '^version' Cargo.toml)\" made/version.md && exit 0\necho 'made/version.md is behind its source' >&2\nexit 1\n";
+
+/// What makes `made/version.md`, a new file beside it, and one git ignores.
+const MAKE: &str = "set -e\ngrep '^version' Cargo.toml > made/version.md\necho \"$PREV_VERSION $NEW_VERSION $CRATE_NAME $DRY_RUN\" > made/moved.md\necho \"$CRATE_ROOT $WORKSPACE_ROOT\" > ignored.txt\n";
+
+/// The fixture crate with a file made from its manifest, a commit hook that refuses it stale, and
+/// `release.toml` holding `declared`.
+fn generated(declared: &str) -> Fixture {
+    let f = Fixture::new();
+    put(&f, "make.sh", MAKE);
+    put(&f, "made/version.md", "version = \"0.1.0\"\n");
+    put(&f, ".gitignore", "ignored.txt\n");
+    put(&f, "release.toml", declared);
+    commit_hook(&f, HOLDS_IT_FRESH);
+    land(&f);
+    f
+}
+
+#[test]
+fn a_file_made_from_the_manifest_is_made_again_before_the_commit_the_hook_judges() {
+    // Mutation: no command run, or one run after the commit, and the hook refuses the bump; the
+    // files it changed left out of the commit leave the new one in the tree.
+    let f = generated("pre-release-hook = [\"sh\", \"make.sh\"]\n");
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let changed = f.git(&["show", "--name-only", "--format=", &done.bump_sha]);
+    let changed: Vec<&str> = changed.lines().collect();
+    assert!(changed.contains(&"made/version.md"), "{changed:?}");
+    assert!(changed.contains(&"made/moved.md"), "{changed:?}");
+    assert_eq!(
+        f.git(&["show", "v0.1.1:made/version.md"]),
+        "version = \"0.1.1\""
+    );
+    // the variables cargo-release hands its own command
+    assert_eq!(
+        f.git(&["show", "v0.1.1:made/moved.md"]),
+        "0.1.0 0.1.1 x false"
+    );
+    let root = f.root().to_str().unwrap();
+    assert_eq!(read(&f, "ignored.txt"), format!("{root} {root}\n"));
+    assert!(git::is_clean(f.root()).unwrap());
+}
+
+#[test]
+fn a_commit_the_repositorys_hook_refuses_leaves_the_tree_as_it_was_and_says_what_it_said() {
+    // Mutation: the refusal returned with nothing put back leaves the manifest and the changelog
+    // changed and staged, and the check refuses the next run over them.
+    let f = generated("");
+    let tip = f.git(&["rev-parse", "dev"]);
+    let said = patch(&f, &Updating::new(), false).unwrap_err().to_string();
+    assert!(
+        said.contains("made/version.md is behind its source"),
+        "{said}"
+    );
+    as_found(&f, &tip);
+    // the cause settled, the same run goes through
+    put(
+        &f,
+        "release.toml",
+        "pre-release-hook = [\"sh\", \"make.sh\"]\n",
+    );
+    land(&f);
+    patch(&f, &Updating::new(), false).unwrap().unwrap();
+}
+
+#[test]
+fn a_command_that_fails_refuses_the_bump_and_what_it_made_is_gone() {
+    // Mutation: its exit passed over commits what it left half made; the untracked file it made
+    // left behind refuses the next run; and what git ignored before the command ran, listed as
+    // new once the command took it out of `.gitignore`, is a person's file and not the step's.
+    let f = generated("pre-release-hook = [\"sh\", \"broken.sh\"]\n");
+    put(
+        &f,
+        "broken.sh",
+        "echo half > made/half.md\nrm make.sh\n: > .gitignore\necho 'no such page' >&2\nexit 3\n",
+    );
+    land(&f);
+    put(&f, "ignored.txt", "kept\n");
+    let tip = f.git(&["rev-parse", "dev"]);
+    let said = patch(&f, &Updating::new(), false).unwrap_err().to_string();
+    assert!(
+        said.contains("sh broken.sh") && said.contains("no such page"),
+        "{said}"
+    );
+    as_found(&f, &tip);
+    assert!(!f.root().join("made/half.md").exists());
+    assert_eq!(read(&f, "make.sh"), MAKE);
+    assert_eq!(read(&f, "ignored.txt"), "kept\n");
+}
+
+#[test]
+fn a_change_that_was_there_before_the_step_outlives_its_refusal() {
+    // Mutation: the tree brought to the last commit takes with it what a run killed between its
+    // writes and its commit left, and what a person staged.
+    let f = generated("");
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    put(&f, "lib.rs", "// staged");
+    f.git(&["add", "lib.rs"]);
+    put(&f, "lib.rs", "// and edited");
+    put(&f, "new.rs", "// new");
+    let before = f.git(&["status", "--porcelain"]);
+    let runner = Updating::new();
+    let forge = Recorder::default();
+    let p = published();
+    step_bump(
+        &setup(&runner, &client(&forge), &p, "dev"),
+        f.root(),
+        &plan,
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(f.git(&["status", "--porcelain"]), before);
+    assert_eq!(f.git(&["show", ":lib.rs"]), "// staged");
+    assert_eq!(read(&f, "lib.rs"), "// and edited");
+    assert_eq!(read(&f, "new.rs"), "// new");
+}
+
+#[test]
+fn a_command_that_does_not_read_as_one_refuses_the_plan() {
+    // Mutation: a key of another shape, an empty command or a placeholder nothing fills, passed
+    // over or handed on, releases with the setting doing nothing or the wrong thing.
+    for (declared, why) in [
+        ("pre-release-hook = true\n", "neither"),
+        ("pre-release-hook = [\"sh\", 1]\n", "neither"),
+        ("pre-release-hook = []\n", "names no program"),
+        ("pre-release-hook = \"\"\n", "names no program"),
+        (
+            "pre-release-hook = [\"sh\", \"{{version}}\"]\n",
+            "{{version}}",
+        ),
+    ] {
+        let said = patch(&generated(declared), &Updating::new(), true)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            said.contains(why) && said.contains("pre-release-hook"),
+            "{declared}: {said}"
+        );
+    }
+}
+
+#[test]
+fn the_plan_names_the_locks_that_move_and_the_commands_that_run() {
+    // Mutation: a plan that keeps them to itself says nothing of a file the bump will commit.
+    let f = two_workspaces();
+    put(&f, "release.toml", "pre-release-hook = \"make-it\"\n");
+    land(&f);
+    let printed = patch(&f, &Updating::new(), true)
+        .unwrap()
+        .unwrap_err()
+        .to_string();
+    assert!(
+        printed.contains(
+            "lock files moving with the version:\n  Cargo.lock\n  mock/Cargo.lock\n\
+             run before the bump is committed:\n  `make-it` in .\n"
+        ),
+        "{printed}"
+    );
+    let bare = patch(&Fixture::new(), &Updating::new(), true)
+        .unwrap()
+        .unwrap_err()
+        .to_string();
+    assert!(
+        !bare.contains("lock files") && !bare.contains("run before"),
+        "{bare}"
+    );
+}

@@ -75,6 +75,24 @@ pub enum ReleaseError {
         found:   String,
         planned: String,
     },
+    /// A lock file that names a bumped package could not be moved with it.
+    Lock {
+        /// Relative to the repository's root.
+        lock: String,
+        said: String,
+    },
+    /// The command that makes a repository's generated files could not be run or
+    /// failed.
+    PreRelease {
+        hook: String,
+        said: String,
+    },
+    /// A step that was refused could not put the tree back as it found it.
+    NotAsFound {
+        why:     String,
+        /// The refusal that had stopped the step.
+        stopped: Box<ReleaseError>,
+    },
     /// A file the release builds could not be built, or was refused.
     Built(BuildError),
     /// The merge step 5 holds has another tree than the one the built files
@@ -191,6 +209,35 @@ impl fmt::Display for ReleaseError {
                 write!(
                     f,
                     "the trunk carries `{found}` from a run that stopped, and this run plans {planned}; it is left on the trunk"
+                )
+            },
+            ReleaseError::Lock {
+                lock,
+                said,
+            } => {
+                write!(
+                    f,
+                    "{lock} names a package the bump moves and could not be moved with it: {}",
+                    said.trim()
+                )
+            },
+            ReleaseError::PreRelease {
+                hook,
+                said,
+            } => {
+                write!(
+                    f,
+                    "{hook}, run before the bump is committed, failed: {}",
+                    said.trim()
+                )
+            },
+            ReleaseError::NotAsFound {
+                why,
+                stopped,
+            } => {
+                write!(
+                    f,
+                    "{stopped}\nand the tree could not be put back as it was: {why}"
                 )
             },
             ReleaseError::Built(e) => write!(f, "{e}"),

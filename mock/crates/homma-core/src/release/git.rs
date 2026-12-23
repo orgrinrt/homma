@@ -87,10 +87,12 @@ pub use message::tag_message;
 pub use paths::{
     changed,
     commit_staged,
+    from_index,
     in_conflict,
     listed_under,
     literal,
     not_tracked,
+    set_index,
     stage,
     staged,
     staged_tree,

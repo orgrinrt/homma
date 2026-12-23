@@ -821,3 +821,6 @@ mod version_lines;
 
 #[path = "run_built_tests.rs"]
 mod built;
+
+#[path = "run_bump_tests.rs"]
+mod bump;

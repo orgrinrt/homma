@@ -127,6 +127,8 @@ fn a_run_that_finished_a_release_says_each_step_and_the_rows_last() {
             lines:         Vec::new(),
             version_lines: Vec::new(),
             version_files: Vec::new(),
+            locks:         Vec::new(),
+            hooks:         Vec::new(),
             publishes:     Vec::new(),
             built:         Vec::new(),
             body_max:      homma_api::ReleaseConfig::default().body_max_bytes,

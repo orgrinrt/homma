@@ -18,9 +18,8 @@ use super::landing::{self, Landed, Pending};
 use super::plan::{self, Aim, Plan};
 use super::publish::{self, Served, TokenSource};
 use super::registry::Registry;
-use super::workspace::{self, Layout};
 use super::writes::ReleaseForge;
-use super::{badges, built_attach, changelog, git, version, version_lines};
+use super::{badges, built_attach, bump, changelog, git};
 use crate::config::ForgeConfig;
 
 /// Everything a release needs to know that is not in the tree.
@@ -129,8 +128,7 @@ pub fn step_gate_run(
     }
 }
 
-/// Step 4: bump the manifest and prepend the changelog on the trunk, as one
-/// commit of what the trunk lacks, and push it; a push the forge refuses is
+/// Step 4: the bump commit on the trunk, of what the trunk lacks, and its push; a push the forge refuses is
 /// landed through a pull request, merged with a merge commit, and one the forge
 /// cannot land stops the run, the commit left on the trunk. A `pending` bump a
 /// stopped run left, or a pull request landed, is taken back instead of a
@@ -148,88 +146,10 @@ pub fn step_bump(
     match pending {
         Some(p) => landing::resume_bump(setup, root, p, &plan.name()),
         None => {
-            let sha = write_bump(setup, root, plan)?;
+            let sha = bump::write(setup, root, plan)?;
             landing::push_bump(setup, root, &sha, &plan.name())
         },
     }
-}
-
-/// The bump commit itself: the manifest and the changelog, as one commit of
-/// what the trunk lacks. A trunk already at the planned version, with the
-/// changelog already holding its heading, gets no commit, and its tip is what
-/// is returned; a trunk with one half gets the other half alone. The block's
-/// own text is never compared, since the commits since the last tag include the
-/// bump itself once a run is resumed.
-fn write_bump(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, ReleaseError> {
-    // a repo whose line stays writes nothing of its own, its version or block
-    let has_block = !plan.repo_moves || changelog::holds(root, &plan.next)?;
-    let mut own_paths: Vec<String> = Vec::new();
-    for l in &plan.lines {
-        let dir = root.join(l.dir());
-        if !changelog::holds(&dir, &l.to)? {
-            changelog::prepend(&dir, &l.changelog)?;
-            own_paths.push(format!("{}/CHANGELOG.md", l.dir()));
-        }
-    }
-    if plan.current == plan.next && has_block && own_paths.is_empty() {
-        return Ok(git::head(root)?);
-    }
-    // the lines naming the version move with the manifest, and every file of
-    // them the trunk does not hold as it is now is committed with it, so a
-    // file a stopped run moved and never committed goes in too, beside every
-    // file this run wrote
-    let moved: Vec<String> = if plan.current != plan.next {
-        let mut moved = version_lines::apply(root, &plan.version_lines)?;
-        let modified = git::modified(root)?;
-        for f in &plan.version_files {
-            if modified.contains(f) && !moved.contains(f) {
-                moved.push(f.clone());
-            }
-        }
-        moved
-    } else {
-        Vec::new()
-    };
-    let mut paths: Vec<&str> = own_paths.iter().chain(&moved).map(String::as_str).collect();
-    if plan.current != plan.next {
-        match &plan.layout {
-            Layout::Single => version::write(root, plan.repo_kind, &plan.next)?,
-            Layout::Set {
-                primary,
-                ..
-            } => workspace::write_version(root, primary, &plan.next)?,
-        }
-        if plan.repo_kind.has_crate() {
-            paths.push(match &plan.layout {
-                Layout::Single => "Cargo.toml",
-                Layout::Set {
-                    primary,
-                    ..
-                } => primary.manifest.as_str(),
-            });
-            if root.join("Cargo.lock").is_file() {
-                // the lock names the workspace's own versions
-                let _ =
-                    setup
-                        .runner
-                        .run(root, "cargo", &["update", "--workspace", "--offline"], &[]);
-                paths.push("Cargo.lock");
-            }
-        }
-        // the cargo manifest is named above, by the layout
-        for file in version::manifests(plan.repo_kind).filter(|f| *f != "Cargo.toml") {
-            paths.push(file);
-        }
-    }
-    if !has_block {
-        changelog::prepend(root, &plan.changelog)?;
-        paths.push("CHANGELOG.md");
-    }
-    Ok(git::commit_paths(
-        root,
-        &paths,
-        &landing::bump_subject(&plan.name()),
-    )?)
 }
 
 /// Steps 5 and 6: merge the trunk into the release line with a merge commit
