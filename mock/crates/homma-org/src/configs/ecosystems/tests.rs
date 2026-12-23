@@ -214,6 +214,11 @@ fn a_row_that_could_not_mean_what_it_says_is_refused_by_its_name() {
             RowsError::WithinNothing("x".into(), "y".into()),
         ),
         (
+            // the row the bad `within` stands in, and not the one the walk began at
+            "[a]\nwithin = \"x\"\n[x]\nwithin = \"y\"\n".into(),
+            RowsError::WithinNothing("x".into(), "y".into()),
+        ),
+        (
             "[x]\nwithin = \"x\"\n".into(),
             RowsError::WithinItself("x".into()),
         ),
@@ -260,20 +265,37 @@ fn a_row_that_could_not_mean_what_it_says_is_refused_by_its_name() {
 }
 
 #[test]
-fn a_misspelt_key_is_refused_rather_than_read_as_every_repo() {
-    // The row would otherwise make no claim at all and be every repository.
-    for rows in [
-        "[x]\nhave = [\"Cargo.toml\"]\n",
-        "[x]\nwithn = \"y\"\n[y]\n",
-        "[x.holds]\nin = [\"f\"]\nat = \"k\"\nis = [\"v\"]\nbegins = [\"w\"]\n",
-        "x = 1\n",
-        "[x\n",
+fn a_misspelt_key_is_refused_by_its_row_rather_than_read_as_every_repo() {
+    // The row would otherwise make no claim at all and be every repository. The
+    // row's name is said, since the key stands under it and may stand under
+    // several.
+    for (rows, key) in [
+        ("[a]\n[x]\nhave = [\"Cargo.toml\"]\n", "have"),
+        ("[a]\n[x]\nwithn = \"a\"\n", "withn"),
+        (
+            "[x.holds]\nin = [\"f\"]\nat = \"k\"\nis = [\"v\"]\nbegins = [\"w\"]\n",
+            "begins",
+        ),
+        ("[x]\nholds = { in = [\"f\"], is = [\"v\"] }\n", "at"),
+        ("[x]\nholds = { at = \"k\", is = [\"v\"] }\n", "in"),
     ] {
-        assert!(
-            matches!(Ecosystems::parse(rows), Err(RowsError::Unread(_))),
-            "{rows}"
-        );
+        let Err(e @ RowsError::Misread(..)) = Ecosystems::parse(rows) else {
+            panic!("{rows} was read");
+        };
+        let line = e.to_string();
+        assert!(line.contains("`x`"), "{line}");
+        assert!(line.contains(&format!("`{key}`")), "{line}");
     }
+    // A row that is no table is misread as well, and a file that is no toml has
+    // no row to name.
+    assert!(matches!(
+        Ecosystems::parse("x = 1\n"),
+        Err(RowsError::Misread(row, _)) if row == "x"
+    ));
+    assert!(matches!(
+        Ecosystems::parse("[x\n"),
+        Err(RowsError::Unread(_))
+    ));
     // The control: no file and an empty one declare nothing, which is no fault.
     assert_eq!(Ecosystems::parse(""), Ok(Ecosystems::default()));
 }

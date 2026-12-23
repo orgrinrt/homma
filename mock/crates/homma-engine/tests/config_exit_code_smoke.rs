@@ -352,3 +352,49 @@ fn a_config_that_could_not_be_placed_exits_one() {
     assert!(text.contains("could not place deny.toml"), "{text}");
     assert_eq!(code, Some(1), "{text}");
 }
+
+#[test]
+fn a_member_with_no_repository_of_its_own_gets_the_file_and_no_index_does() {
+    // Mutation: the stage made in whichever repository the directory lies in,
+    // which is the workspace's own where the member's git directory is no
+    // repository.
+    let (_dir, ws) = workspace("rust_required");
+    let git_dir = ws.join("acre").join(".git");
+    std::fs::remove_dir_all(&git_dir).unwrap();
+    std::fs::create_dir(&git_dir).unwrap();
+    assert_eq!(findings(&ws, "init")[0]["kind"], "placed");
+    let placed = ws.join("acre").join("deny.toml");
+    assert!(placed.is_file());
+
+    std::fs::remove_file(&placed).unwrap();
+    git_init(&ws);
+    assert_eq!(findings(&ws, "init")[0]["kind"], "placed");
+    assert!(placed.is_file());
+    let out = std::process::Command::new("git")
+        .args(["diff", "--cached", "--name-only"])
+        .current_dir(&ws)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "", "{out:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_member_that_could_not_be_compared_is_a_finding_with_no_file_and_exits_one() {
+    // Mutation: the refusal of a whole member passed over by the exit, so a
+    // caller told to run this hears that it worked.
+    let (dir, ws) = workspace("rust_required");
+    let outside = tempfile::tempdir().unwrap();
+    let away = outside.path().join("acre");
+    std::fs::rename(ws.join("acre"), &away).unwrap();
+    std::os::unix::fs::symlink(&away, ws.join("acre")).unwrap();
+    let found = findings(&ws, "init");
+    assert_eq!(found[0]["kind"], "not_compared", "{found}");
+    assert!(found[0].get("file").is_none(), "{found}");
+    let says = found[0]["says"].as_str().unwrap();
+    assert!(says.starts_with("not compared: "), "{says}");
+    assert!(!away.join("deny.toml").exists(), "it was placed outside");
+    let (code, text) = run(&ws, "init");
+    assert_eq!(code, Some(1), "{text}");
+    drop(dir);
+}

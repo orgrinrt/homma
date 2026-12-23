@@ -56,8 +56,11 @@ pub struct Ecosystems(BTreeMap<String, Row>);
 /// Why the rows were refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RowsError {
-    /// The file is not toml, or a row has a key or a value rows do not have.
+    /// The file is not toml.
     Unread(String),
+    /// A row has a key or a value rows do not have, or lacks one they need: the
+    /// row, and what the reader said of it.
+    Misread(String, String),
     /// A row's name is one no tag directory could spell.
     Unspellable(String),
     /// A row is `within` a name that has no row.
@@ -73,6 +76,7 @@ impl std::fmt::Display for RowsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Unread(e) => write!(f, "{}", e.trim_end()),
+            Self::Misread(row, e) => write!(f, "`{row}`: {}", e.trim_end()),
             Self::Unspellable(row) => {
                 write!(
                     f,
@@ -94,8 +98,19 @@ impl std::error::Error for RowsError {}
 impl Ecosystems {
     /// Read the rows, refusing any that could not mean what it says.
     pub fn parse(text: &str) -> Result<Self, RowsError> {
-        let rows: BTreeMap<String, Row> =
+        let read: BTreeMap<String, toml::Value> =
             toml::from_str(text).map_err(|e| RowsError::Unread(e.to_string()))?;
+        // each row by itself, since the reader of the whole file says a line and
+        // not the row it is in
+        let rows = read
+            .into_iter()
+            .map(|(name, row)| {
+                match Row::deserialize(row) {
+                    Ok(row) => Ok((name, row)),
+                    Err(e) => Err(RowsError::Misread(name, e.to_string())),
+                }
+            })
+            .collect::<Result<BTreeMap<String, Row>, _>>()?;
         for (name, row) in &rows {
             if name.is_empty() || name.contains('+') || Severity::ends(name) {
                 return Err(RowsError::Unspellable(name.clone()));
@@ -104,15 +119,15 @@ impl Ecosystems {
                 return Err(RowsError::Empty(name.clone(), key));
             }
             let mut passed = BTreeSet::from([name]);
-            let mut at = row.within.as_ref();
+            let (mut from, mut at) = (name, row.within.as_ref());
             while let Some(wider) = at {
                 let Some(next) = rows.get(wider) else {
-                    return Err(RowsError::WithinNothing(name.clone(), wider.clone()));
+                    return Err(RowsError::WithinNothing(from.clone(), wider.clone()));
                 };
                 if !passed.insert(wider) {
                     return Err(RowsError::WithinItself(wider.clone()));
                 }
-                at = next.within.as_ref();
+                (from, at) = (wider, next.within.as_ref());
             }
         }
         Ok(Self(rows))
@@ -154,8 +169,8 @@ impl Ecosystems {
 
 impl Row {
     /// The key of the first claim with nothing to look for, an empty list or a
-    /// blank in one: every value starts with a blank and no file has it as a
-    /// name.
+    /// blank in one: every value starts with an empty text, and no file is named
+    /// by one or by spaces.
     fn empty(&self) -> Option<&'static str> {
         let blank = |texts: &[String]| texts.iter().any(|t| t.trim().is_empty());
         if self.has.as_ref().is_some_and(|h| h.is_empty() || blank(h)) {

@@ -500,32 +500,30 @@ fn a_pin_under_mock_counts_the_same_as_one_at_the_root() {
     )]);
 }
 
+/// Every kind there is, `Missing` at both of its severities.
+fn every_kind() -> [FindingKind; 10] {
+    let why = || String::from("why");
+    [
+        FindingKind::Matches,
+        FindingKind::Differs,
+        FindingKind::Missing(Severity::Required),
+        FindingKind::Missing(Severity::Suggested),
+        FindingKind::Placed,
+        FindingKind::Unstaged(why()),
+        FindingKind::CannotInfer,
+        FindingKind::NoVariantFits(why()),
+        FindingKind::Failed(why()),
+        FindingKind::Unread(why()),
+    ]
+}
+
 #[test]
 fn only_a_missing_required_config_blocks() {
     // Asserted over every variant rather than over the one a fix happens to
     // produce, so a variant added later cannot quietly start or stop blocking.
-    let cases = [
-        (about("x", "", FindingKind::Matches), false),
-        (about("x", "", FindingKind::Differs), false),
-        (
-            about("x", "", FindingKind::Missing(Severity::Required)),
-            true,
-        ),
-        (
-            about("x", "", FindingKind::Missing(Severity::Suggested)),
-            false,
-        ),
-        (about("x", "", FindingKind::Placed), false),
-        (about("x", "", FindingKind::CannotInfer), false),
-        (
-            about("x", "", FindingKind::NoVariantFits("why".into())),
-            false,
-        ),
-        (about("x", "", FindingKind::Failed("why".into())), false),
-        (about("x", "", FindingKind::Unstaged("why".into())), false),
-    ];
-    for (finding, want) in cases {
-        assert_eq!(finding.blocks(), want, "{finding:?}");
+    for kind in every_kind() {
+        let want = kind == FindingKind::Missing(Severity::Required);
+        assert_eq!(about("x", "", kind.clone()).blocks(), want, "{kind:?}");
     }
 }
 
@@ -534,22 +532,11 @@ fn everything_that_blocks_also_needs_a_human() {
     // The two predicates are separate and must not disagree: something that
     // stops a commit and is reported to nobody is a stop with no explanation
     // attached.
-    for finding in [
-        about("x", "", FindingKind::Matches),
-        about("x", "", FindingKind::Differs),
-        about("x", "", FindingKind::Missing(Severity::Required)),
-        about("x", "", FindingKind::Missing(Severity::Suggested)),
-        about("x", "", FindingKind::Placed),
-        about("x", "", FindingKind::CannotInfer),
-        about("x", "", FindingKind::NoVariantFits("why".into())),
-        about("x", "", FindingKind::Failed("why".into())),
-    ] {
-        if finding.blocks() {
-            assert!(
-                finding.needs_a_human(),
-                "{finding:?} blocks and is reported to nobody"
-            );
-        }
+    for finding in every_kind().map(|kind| about("x", "", kind)) {
+        assert!(
+            !finding.blocks() || finding.needs_a_human(),
+            "{finding:?} blocks and is reported to nobody"
+        );
     }
 }
 
@@ -735,30 +722,20 @@ fn a_repo_takes_the_narrowest_copy_whose_set_it_is_in() {
 
 #[test]
 fn every_kind_has_a_word_of_its_own_and_a_severity_only_where_it_is_missing() {
-    let why = || String::from("why");
-    let missing = [
-        FindingKind::Missing(Severity::Required),
-        FindingKind::Missing(Severity::Suggested),
-    ];
-    assert_eq!(missing[0].name(), missing[1].name());
-    assert_eq!(missing[0].severity(), Some(Severity::Required));
-    assert_eq!(missing[1].severity(), Some(Severity::Suggested));
-    let others = [
-        FindingKind::Matches,
-        FindingKind::Differs,
-        FindingKind::Placed,
-        FindingKind::Unstaged(why()),
-        FindingKind::CannotInfer,
-        FindingKind::NoVariantFits(why()),
-        FindingKind::Failed(why()),
-        FindingKind::Unread(why()),
-    ];
-    let mut words: Vec<_> = others.iter().map(FindingKind::name).collect();
-    words.push(missing[0].name());
-    words.sort_unstable();
-    words.dedup();
-    assert_eq!(words.len(), others.len() + 1, "{words:?}");
-    assert!(others.iter().all(|k| k.severity().is_none()));
+    let mut words = std::collections::BTreeSet::new();
+    for kind in every_kind() {
+        let severity = match &kind {
+            FindingKind::Missing(s) => Some(*s),
+            _ => None,
+        };
+        assert_eq!(kind.severity(), severity, "{kind:?}");
+        // A missing config is one kind at both of its severities.
+        assert_eq!(
+            words.insert(kind.name()),
+            severity != Some(Severity::Suggested),
+            "{kind:?}"
+        );
+    }
 }
 
 #[test]
@@ -783,23 +760,28 @@ fn a_near_miss_is_asked_of_every_copy_of_the_file() {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_copy_that_could_not_be_read_is_told_from_one_that_could_not_be_placed() {
     // A line saying that a config could not be placed, of a comparison that
-    // places nothing, sends a reader to the wrong half. A copy no reader may
-    // open is one the user running this may well open, so the reading is held
-    // by its line alone; a directory where the write goes stops a placing.
+    // places nothing, sends a reader to the wrong half. The copy is a link to a
+    // file no user can read from its start, so the user running this does not
+    // decide it; a directory where the write goes stops a placing.
     let f = Fixture::new(&[("rust_required", "deny.toml", DENY)]);
     let repo = f.repo("acre", true);
-    std::fs::create_dir(repo.as_path().join("deny.toml")).unwrap();
-    let placing = &ensure(&f.root, &repo, &f.shared())[0];
-    assert_eq!(placing.kind.name(), "failed");
-    assert!(placing.to_string().contains("could not place"), "{placing}");
-    let reading = about("deny.toml", "rust", FindingKind::Unread("why".into()));
+    let copy = repo.as_path().join("deny.toml");
+    std::os::unix::fs::symlink("/proc/self/mem", &copy).unwrap();
+    let reading = &inspect(repo.as_path(), &f.shared())[0];
+    assert_eq!(reading.kind.name(), "unread", "{reading}");
     assert!(
         reading.to_string().contains("could not read deny.toml"),
         "{reading}"
     );
     assert!(reading.needs_a_human());
     assert!(!reading.blocks());
+    std::fs::remove_file(&copy).unwrap();
+    std::fs::create_dir(&copy).unwrap();
+    let placing = &ensure(&f.root, &repo, &f.shared())[0];
+    assert_eq!(placing.kind.name(), "failed");
+    assert!(placing.to_string().contains("could not place"), "{placing}");
 }

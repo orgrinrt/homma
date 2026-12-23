@@ -402,7 +402,7 @@ fn regen_lists_a_missing_suggested_config_with_the_command_that_places_it() {
         .expect("the binary runs");
     let said = String::from_utf8_lossy(&out.stdout);
     let (_, list) = said
-        .split_once("configs somebody has to place")
+        .split_once("configs that want somebody")
         .unwrap_or_else(|| panic!("no list: {said}"));
     assert!(list.contains("homma repo config init"), "{list}");
     assert!(

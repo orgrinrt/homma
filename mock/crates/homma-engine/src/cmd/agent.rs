@@ -295,7 +295,8 @@ pub mod regen {
         /// **A warning, never a failure**: a difference may be deliberate.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub diverged:             Vec<String>,
-        /// Configs that are missing, or that no shared copy fits, and why the stage could not run at all.
+        /// Configs that are missing, that no shared copy fits, that nothing says who
+        /// wants or that could not be read, and why the stage could not run at all.
         /// These want somebody to act.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub needs_a_human:        Vec<String>,
@@ -886,7 +887,7 @@ pub mod regen {
             if !self.needs_a_human.is_empty() {
                 writeln!(
                     out,
-                    "\nconfigs somebody has to place (`homma repo config init` places a missing one):"
+                    "\nconfigs that want somebody (`homma repo config init` places a missing one):"
                 )?;
                 for d in &self.needs_a_human {
                     writeln!(out, "  {d}")?;

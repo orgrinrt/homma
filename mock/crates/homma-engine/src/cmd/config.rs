@@ -173,6 +173,7 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
                     findings:   vec![FindingLine::not_compared(&e)],
                     blocked:    false,
                 });
+                owed = true;
                 continue;
             },
         };
@@ -200,7 +201,8 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
         blocked: false,
     };
     emit(&report, format)?;
-    // A config that could not be placed or staged is said by the exit as well,
+    // A config that could not be placed or staged, a whole repo refused among
+    // them, is said by the exit as well,
     // since the next run finds a placed one there and has nothing to say of it.
     Ok(if owed { Outcome::ReportedFailure } else { Outcome::Ok })
 }
@@ -254,8 +256,14 @@ fn interesting(findings: &[ConfigFinding]) -> Vec<FindingLine> {
 /// Stage a config just placed in the repo at `local`.
 ///
 /// A path the repo ignores is left, since it is not untracked there, and a
-/// directory that is no git repository has nothing to stage it in.
+/// directory that is no git repository has nothing to stage it in: the one it
+/// may lie inside of is another's.
 fn stage_placed(local: &Path, file: &str) -> Result<(), git::GitError> {
+    let own = git::work_tree::locate(local)?
+        .is_some_and(|tree| tree.root().canonicalize().ok() == local.canonicalize().ok());
+    if !own {
+        return Ok(());
+    }
     match git::not_ignored(local, &[file])? {
         Some(kept) if !kept.is_empty() => git::stage(local, &[file]),
         _ => Ok(()),
