@@ -217,11 +217,41 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
         "beta is on lines 2 to 3 [1:3].",
         "beta (L3) [1:3].",
         "beta is on line\n3 [1:3].",
+        "beta is on lines 1 or 3 [1:3].",
+        "beta is on lines 1 \u{2013} 3 [1:3].",
+        "beta is on lines 1\u{2014}3 [1:3].",
+        "beta is on lines 1 through 3 [1:3].",
+        "beta is on lines 1 & 3 [1:3].",
+        "beta is on lines 1, 2, and 3 [1:3].",
+        "beta is on lines 1/3 [1:3].",
+        "beta is on lines from 1 to 3 [1:3].",
+        "beta is on lines 2 [1:3] and 3 [1:3].",
+        "beta is on lines `1` and `3` [1:3].",
+        "beta is on line 1-3 [1:3].",
+        "beta is on line **3** [1:3].",
+        "beta is on line `3` [1:3].",
+        "beta is on line number 3 [1:3].",
+        "beta is on line no. 3 [1:3].",
+        "beta is on line #3 [1:3].",
+        "beta is on line: 3 [1:3].",
+        "beta is on line-3 [1:3].",
+        "beta (L1-L3) [1:3].",
     ] {
         let why = miscounted(refused).expect_err(refused);
         assert!(why.contains("stands on another line"), "{refused}: {why}");
     }
-    for held in ["beta is on line 2", "line 30, line 13 and XL3", "a line of 3", "it has 3 lines"] {
+    for held in [
+        "beta is on line 2",
+        "line 30, line 13 and XL3",
+        "a line of 3",
+        "it has 3 lines",
+        "on line 2, 3 times",
+        "on line 1, 3 of 5 pass",
+        "on line 2\n- 3 others",
+        "other.rs:L3 and other.rs#L3",
+        "on L1/L3",
+        "the third line, line three and row 3",
+    ] {
         assert_eq!(
             miscounted(&format!("{held} [1:3].")),
             Ok(format!(
@@ -232,13 +262,18 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
     // Another quote is on a third line, so the words may be of that one.
     let said = "- 1:3: beta\n- 1:3: alpha again\nAnswer: it is again on line 3 [1:3].";
     assert!(printed(said, &inputs()).is_ok());
-    // A line of a text that says so is the text's own.
+    // A line of a text that says so is the text's own, in a quotation and out of one.
     let inputs = [Input {
         name: "log".to_string(),
-        text: "failed\nerror on line 3\n".to_string(),
+        text: "end at line 30\nerror on line 3\nfailed\n\nbeta\n".to_string(),
     }];
     let said = "- 1:3: error on line 3\nAnswer: it says \"error on line 3\" [1:3].";
     assert!(printed(said, &inputs).is_ok());
+    let own = "- 1:2: error on line 3\n- 1:3: beta\nAnswer: the error is on **Line 3** [1:2], and beta [1:3].";
+    assert!(printed(own, &inputs).is_ok());
+    let longer =
+        "- 1:1: end at line 30\n- 1:3: beta\nAnswer: it ends [1:1], and beta is on line 3 [1:3].";
+    assert!(printed(longer, &inputs).is_err());
 }
 
 // Mutation that fails it: a bracket read as a place only where the name of an input is in it.
@@ -255,6 +290,22 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[other.md:5](other.md)",
         "[kept 4:1]",
         "[example.org:443]",
+        "[`other.md:5`]",
+        "[**other.md:5**]",
+        "[`other.md`:5]",
+        "[other.md:5 and b.rs:7]",
+        "[b.rs; other.md:5]",
+        "[other.md:40:5]",
+        "[\"alpha\", other.md:5]",
+        "[other.md: 5]",
+        "[(other.md:5)]",
+        "[other.md:5 (the end)]",
+        "[other.md#L5]",
+        "[other.md, line 5]",
+        "[/a/Makefile:5]",
+        "[Kept 4:1]",
+        "`buf[self.at:10]`",
+        "[library/postgres:16]",
     ] {
         let why = over_paths(&format!("beta {refused} is so [1:1].")).expect_err(refused);
         assert!(why.contains("stands in it as a place"), "{refused}: {why}");
@@ -264,7 +315,10 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[127.0.0.1:8080] and [v1.2]",
         "[localhost:8080] and [06:30]",
         "[a note: 5] and [see other.md]",
-        "`x[a.len()]`",
+        "`x[a.len()]` and `x[n/8:9]`",
+        "[http://localhost:8080] and [10/Oct/2026:13:55:36 +0000]",
+        "[step 3/5:12] and [2026-12-23T06:30:00Z]",
+        "[other.md has 5 lines]",
     ] {
         let said = over_paths(&format!("{held} [1:1]."));
         assert!(
