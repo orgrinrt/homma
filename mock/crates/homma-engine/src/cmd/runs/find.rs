@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use kolli::{Bound, Runs, set};
 
 use super::{given, os, owned, path, tools_root, value};
@@ -109,7 +109,7 @@ impl Runs<cli::what::What, set![Homma]> for Engine {
             &words,
             limit.map_or(5, |n| n as usize),
             &kinds,
-            **args.flag::<NoMock, _>(),
+            args.flag::<NoMock, _>().get(),
             g.output,
         )
     }
@@ -122,8 +122,37 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
 
         let g = globals!(self, args);
         let asked = cli::search::search_args!(args);
-        let cfg = load_config(&g)?;
+        let words = asked.words.join(" ");
+        let limit = asked.limit.map(|n| n as usize);
         let root = tools_root(&g);
+        let found = config_path(&g).exists();
+        // A directory that is gone is outside no workspace that is there.
+        let here = match std::env::current_dir() {
+            Err(_) if found => root.clone(),
+            here => {
+                here.context("reading the working directory, which the question is asked in")?
+            },
+        };
+        let ws = search::route::Workspace {
+            found,
+            named: g.config.is_some(),
+            root: &root,
+        };
+        if search::route::of(&ws, &here, &asked)? == search::route::Route::Files {
+            let bases = search::cite::Bases {
+                here:      here.clone(),
+                root:      None,
+                corpora:   Vec::new(),
+                max_bytes: homma_api::SearchConfig::default().cite_max_bytes,
+            };
+            return match search::cited(&words, asked.form, &bases) {
+                Ok(places) => search::cite::print(&places, g.output),
+                Err(uncited) => {
+                    search::files::run(&here, &words, asked.form, limit, uncited, g.output)
+                },
+            };
+        }
+        let cfg = load_config(&g)?;
         let settings = search::discover::search_config(&cfg, asked.members)?;
         let one = |v: &Option<String>| v.iter().cloned().collect::<Vec<_>>();
         let flags = [
@@ -147,18 +176,42 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         )?;
         let summary = search::pass_for(&composed, asked.summarise, || summary::settings(&cfg))?;
         let content = search::discover::content_name(cfg.content_repo.as_deref(), &root);
-        let members = cfg.repos.iter().map(|(name, entry)| {
-            (
-                name.clone(),
-                util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
-            )
-        });
-        let places = search::discover::places(&root, &content, &settings, members, &composed.only)?;
+        let members = || {
+            cfg.repos.iter().map(|(name, entry)| {
+                (
+                    name.clone(),
+                    util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
+                )
+            })
+        };
+        let places =
+            |only: &[String]| search::discover::places(&root, &content, &settings, members(), only);
+        let uncited = if search::cite::written(&words)
+            && composed.preset.is_none()
+            && composed.fields.is_empty()
+            && composed.only.is_empty()
+        {
+            let bases = search::cite::Bases {
+                here,
+                corpora: search::discover::corpus_dirs(&root, &content, &places(&[])?),
+                root: Some(root.clone()),
+                max_bytes: settings.cite_max_bytes,
+            };
+            match search::cited(&words, None, &bases) {
+                Ok(found) => return search::cite::print(&found, g.output),
+                Err(uncited) => uncited,
+            }
+        } else {
+            None
+        };
+        let beside = search::Beside::named(&settings, &composed, places)?;
         search::run(
-            places,
+            places(&composed.only)?,
             &composed,
-            composed.limit(asked.limit.map(|n| n as usize), settings.listing_limit),
+            composed.limit(limit, settings.listing_limit),
+            &beside,
             summary.as_ref(),
+            uncited,
             g.output,
         )
     }

@@ -13,7 +13,7 @@ use crate::cli::commands;
 /// Whether a command is on its group's usage screen: the ones the engine runs as children of its
 /// own are not, and are not found either.
 fn listed(command: &&Described) -> bool {
-    *command.listed
+    command.listed.get()
 }
 
 pub fn gather() -> Gathered {

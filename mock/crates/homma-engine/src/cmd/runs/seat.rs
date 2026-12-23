@@ -94,7 +94,7 @@ impl Runs<cli::seat::Identity, set![cli::seat::Seat, Homma]> for Engine {
             &cfg,
             &manifest,
             g.dir.as_deref(),
-            **args.flag::<cli::seat::Address, _>(),
+            args.flag::<cli::seat::Address, _>().get(),
         )
     }
 }
@@ -113,7 +113,7 @@ impl Runs<cli::seat::Offered, set![cli::seat::Seat, Homma]> for Engine {
             &manifest,
             &ws,
             word(args.operand::<cli::seat::Id, _>()),
-            **args.flag::<cli::seat::DeniedOnly, _>(),
+            args.flag::<cli::seat::DeniedOnly, _>().get(),
             format,
         )
     }

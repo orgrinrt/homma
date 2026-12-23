@@ -106,7 +106,7 @@ impl Runs<cli::start::Rehearse, set![cli::start::Start, Homma]> for Engine {
         args: Bound<'a, cli::start::Rehearse, set![cli::start::Start, Homma]>,
     ) -> Result<Outcome> {
         let g = globals!(self, args);
-        let plant = **args.flag::<cli::start::Plant, _>();
+        let plant = args.flag::<cli::start::Plant, _>().get();
         of_the_tree(&g, |cfg| {
             start::rehearse(cfg, &config_path(&g), g.dir.as_deref(), plant)
         })
@@ -127,7 +127,7 @@ impl Runs<cli::start::Prompt, set![cli::start::Start, Homma]> for Engine {
             &manifest,
             g.dir.as_deref(),
             &ws,
-            **args.flag::<cli::start::AsText, _>(),
+            args.flag::<cli::start::AsText, _>().get(),
             word(args.flag::<cli::start::PromptRole, _>()),
         )
     }
@@ -251,7 +251,7 @@ impl Runs<cli::milestone::Mark, set![cli::milestone::Milestone, Homma]> for Engi
         milestone::run(&g, &MilestoneOp::Mark {
             repo: repo_of!(args),
             sha:  given(args.operand::<cli::milestone::MarkSha, _>(), "sha")?.to_string(),
-            tag:  **args.flag::<cli::milestone::Tag, _>(),
+            tag:  args.flag::<cli::milestone::Tag, _>().get(),
         })
     }
 }
@@ -309,7 +309,7 @@ impl Runs<cli::milestone::Branches, set![cli::milestone::Milestone, Homma]> for 
         let g = globals!(self, args);
         milestone::run(&g, &MilestoneOp::Branches {
             repo:      repo_of!(args),
-            conflicts: **args.flag::<cli::milestone::Conflicts, _>(),
+            conflicts: args.flag::<cli::milestone::Conflicts, _>().get(),
         })
     }
 }

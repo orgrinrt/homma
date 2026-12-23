@@ -318,7 +318,7 @@ impl Runs<cli::answers::Hook, set![cli::answers::Answers, Homma]> for Engine {
     ) -> Result<Outcome> {
         let g = globals!(self, args);
         answers::run(&g, &AnswersOp::Hook {
-            remove: **args.flag::<cli::answers::Remove, _>(),
+            remove: args.flag::<cli::answers::Remove, _>().get(),
         })
     }
 }

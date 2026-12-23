@@ -66,12 +66,7 @@ impl Asked {
     ) -> Result<Self> {
         let (mut indexes, mut fields) = match preset {
             Some(name) => {
-                let row = search.preset(name).ok_or_else(|| {
-                    anyhow!(
-                        "no preset is named `{name}`; the presets are: {}",
-                        search.preset_names().join(", ")
-                    )
-                })?;
+                let row = search.preset(name).ok_or_else(|| unnamed(name, search))?;
                 row_of(name, &row)?
             },
             None => (Vec::new(), Vec::new()),
@@ -132,17 +127,29 @@ impl Asked {
 }
 
 /// Check every preset `search` declares as a run taking it would: each value's TOML kind, and the
-/// row through the index crate's `Narrowing::from_row`, so a preset no run names is refused too.
+/// row through the index crate's `Narrowing::from_row`, so a preset no run names is refused too; and
+/// that each name of `beside` is a preset's.
 ///
 /// # Errors
-/// The first declared preset refused, named, with why.
+/// The first declared preset refused, named, with why, or a name of `beside` no preset carries.
 pub fn check_declared(search: &SearchConfig) -> Result<()> {
     for (name, row) in &search.presets {
         let (_, fields) = row_of(name, row)?;
         Narrowing::from_row(fields.iter().map(|(n, v)| (n.as_str(), v.clone())))
             .map_err(|e| anyhow!("the preset `{name}` does not read: {e}"))?;
     }
+    if let Some(name) = search.beside.iter().find(|n| search.preset(n).is_none()) {
+        return Err(unnamed(name, search).context("reading `beside` under `[search]`"));
+    }
     Ok(())
+}
+
+/// The refusal of the name `name`, which no preset of `search` carries, with the names there are.
+fn unnamed(name: &str, search: &SearchConfig) -> anyhow::Error {
+    anyhow!(
+        "no preset is named `{name}`; the presets are: {}",
+        search.preset_names().join(", ")
+    )
 }
 
 /// The preset and the filters of a search as said in a sentence: the preset by name and the
