@@ -1242,8 +1242,8 @@ rules ask for every line of the summary to begin with the place it summarises:
 the `path:line` or key the content names, or else `line <n>`. A summary line is
 one that starts `- `; the function counts those whose first word is neither
 `line` followed by a number nor a word holding a `:`, and where any are, the
-summary carries a last line saying how many, so a summary that lost its evidence
-says so. The rules are a constant of the module, and the first sixteen hex digits
+summary carries a last line saying how many and to look for those in the whole text, so a
+summary that lost its evidence says so. The rules are a constant of the module, and the first sixteen hex digits
 of their BLAKE3 digest are their version, which anything keeping summaries keys
 on.
 
@@ -1497,6 +1497,11 @@ first, in parts, and its abstract made of that summary, given without the headin
 with the places to be copied as they stand; both are kept. Where that summary does not fit one call
 either there is no abstract, and the reason says so.
 
+The whole text of the file is what the pass is sent, by the first of the two that is asked for, and that
+holds of a file git ignores and of one outside the workspace as of any other. What is prose is told by
+the name as it was typed, so a link sends whatever it leads to. `--whole`, a range and a short file send
+nothing.
+
 Where nothing is kept and the pass is off, or a call failed, the file is printed through the frame, the
 reason is one line on standard error, and the exit is 0. Nothing is kept of a failed call. Outside a
 workspace every value is its default, so the pass is off.
@@ -1509,6 +1514,9 @@ Three flags ask for one form of a file, and at most one is given:
 - `--summary` prints the summary, through the frame, and a file at or under the threshold whole, with
   no call. It is refused for a file that is not prose.
 - `--whole` prints the file.
+
+The rest of a file that was cut lies where the frame keeps every rest and for as long, a private file's
+too.
 
 A file printed whole and a range are never cut, and are the file's own bytes with nothing before a
 line, so a text found there is in the file. An abstract has one line on standard error: that it is one,
@@ -1535,7 +1543,10 @@ by a link that leads elsewhere, one edited or only staged, one git ignores, one 
 git's rewrites, one of a member not named so. Theirs are under `homma/read/` in the workspace root's git
 directory, untracked, and swept by the numbers `[ask]` has for what `homma ask` keeps. Both places are
 asked for an entry, the content repository's first, and one found in the clone for bytes that are
-committed by then is written to the content repository with no call. A store that cannot be written, and
+committed by then is written to the content repository with no call. An entry is read wherever the
+directory leads and is never written through a link out of the root. A member that is a link to a
+repository elsewhere is a member like any other. One run at a time writes an entry with the content,
+under a lock of the clone, so two at once keep one and neither says it is not kept. A store that cannot be written, and
 a workspace root in no repository, are said on standard error and do not fail the read.
 
 An entry of the content repository never changes, so a merge of two clones only adds. A model does not
@@ -1562,6 +1573,11 @@ The tests that hold it, each call a stand-in for the model's:
   staged, a tracked one with an edit, one outside the workspace, a tracked link to each, and a member's
   while `members` is false. A second read of each makes no call. A member's is kept there where it is
   true.
+- A repository inside the root that has the root for its work tree leaves nothing with the content of what
+  is committed in it.
+- A run that keeps an entry waits while another does.
+- A summary with no line of a place and one over a call refuse the abstract; an entry of the clone longer
+  unread than `[ask]` allows is taken away by a read.
 - An edited file read, committed and read again makes one call, and its entry is in the content
   repository after the second.
 - Two texts under one key both stand and the first by name is read; one whose text is not of its digest
