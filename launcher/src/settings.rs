@@ -12,11 +12,26 @@
 //! before there is a workspace at all, and the fifth names the workspace whose
 //! engine runs where there is none.
 
+use std::fmt;
 use std::path::{Path, PathBuf};
 
+use notko::Outcome;
 use renki::Invocation;
 use renki::config::Toml;
-use renki_config::{Declared, List, PathText, Setting, Text, TextItems, User};
+use renki_config::{
+    BadValue,
+    Declared,
+    Got,
+    Kind,
+    List,
+    Literal,
+    PathText,
+    Setting,
+    Store,
+    Text,
+    TextItems,
+    User,
+};
 
 /// Where a workspace may never be made. A plain entry denies exactly that
 /// directory; one ending in `/*` denies everything under it.
@@ -57,13 +72,44 @@ pub const SETTINGS: &[Declared<Toml>] = &[
         "Repositories every fresh workspace clones beside the content one, as owner/name or a url.",
     )
     .row(),
-    Setting::<Text, User>::new(
+    Setting::<FixedPath, User>::new(
         OUTSIDE_WORKSPACE,
         "",
         "The workspace whose engine, settings, store and model serve `homma search`, `read`, `more` and `diff` where there is none above; empty refuses them.",
     )
     .row(),
 ];
+
+/// A path that is one place whatever directory it is read in: an absolute one, `~` or one under it.
+/// Empty text is taken too, and names none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FixedPath;
+
+impl Kind for FixedPath {
+    type Value<'a, S: Store> = &'a str;
+
+    const NAME: &'static str = "an absolute path, a path from ~, or empty";
+    const QUOTED: bool = true;
+
+    fn from_text<'a, S: Store>(text: &'a str) -> Outcome<&'a str, BadValue<'a>> {
+        if text.is_empty() || from_home(text).is_some() || Path::new(text).is_absolute() {
+            Outcome::Ok(text)
+        } else {
+            Outcome::Err(BadValue::new(Self::NAME, Got::Text(text)))
+        }
+    }
+
+    fn from_literal<'a, S: Store>(lit: Literal<'a, S>) -> Outcome<&'a str, BadValue<'a>> {
+        match lit {
+            Literal::Str(text) => Self::from_text::<S>(text),
+            other => Outcome::Err(BadValue::new(Self::NAME, other.got())),
+        }
+    }
+
+    fn write<S: Store>(value: &str, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(value)
+    }
+}
 
 /// What `homma workspace` reads, off an invocation and typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,8 +139,8 @@ impl Prefs {
         let list = |key: &str| -> Result<Vec<String>, String> {
             let t = text(key)?;
             match TextItems::over(t) {
-                notko::Outcome::Ok(items) => Ok(items.map(str::to_owned).collect()),
-                notko::Outcome::Err(()) => Err(format!("{key} is not a list: {t:?}")),
+                Outcome::Ok(items) => Ok(items.map(str::to_owned).collect()),
+                Outcome::Err(()) => Err(format!("{key} is not a list: {t:?}")),
             }
         };
         let workspaces_root = expand_home(text(WORKSPACES_ROOT)?, home)?;
@@ -151,8 +197,7 @@ impl Prefs {
 /// setting's shape rather than a path that starts with a literal tilde, since
 /// the second is a directory nobody meant.
 pub fn expand_home(text: &str, home: Option<&Path>) -> Result<PathBuf, String> {
-    let rest = if text == "~" { Some("") } else { text.strip_prefix("~/") };
-    match rest {
+    match from_home(text) {
         Some(rest) => {
             let home = home.ok_or_else(|| {
                 format!("{text:?} starts with ~ and HOME is not set, so there is nothing to expand it against")
@@ -161,6 +206,11 @@ pub fn expand_home(text: &str, home: Option<&Path>) -> Result<PathBuf, String> {
         },
         None => Ok(PathBuf::from(text)),
     }
+}
+
+/// What of `text` is below the home directory, where it is written from `~`.
+fn from_home(text: &str) -> Option<&str> {
+    if text == "~" { Some("") } else { text.strip_prefix("~/") }
 }
 
 /// `canonicalize`, or the canonical form of the nearest existing ancestor with

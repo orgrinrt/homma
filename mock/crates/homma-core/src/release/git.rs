@@ -87,10 +87,13 @@ pub use message::tag_message;
 pub use paths::{
     changed,
     commit_staged,
+    from_index,
     in_conflict,
     listed_under,
     literal,
     not_tracked,
+    passed_over,
+    set_index,
     stage,
     staged,
     staged_tree,
@@ -99,7 +102,7 @@ pub use paths::{
 };
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
-use vars::local_vars;
+pub(crate) use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
 /// names as local to a repository is cleared before it starts, then `env` is
@@ -404,9 +407,15 @@ pub fn delete_branch(cwd: &Path, remote: &str, branch: &str, head: &str) -> Resu
 }
 
 /// Stage exactly `paths` and commit them, and nothing else that may be staged,
-/// which is what naming the paths on the commit guarantees.
+/// which is what naming the paths on the commit guarantees. A path in a directory git ignores is
+/// staged as any other: the caller named it.
 pub fn commit_paths(cwd: &Path, paths: &[&str], message: &str) -> Result<String, GitError> {
-    stage(cwd, paths)?;
+    let forced: Vec<&str> = ["add", "--force", "--"]
+        .iter()
+        .chain(paths)
+        .copied()
+        .collect();
+    git(cwd, &forced)?;
     commit_staged(cwd, paths, message)
 }
 

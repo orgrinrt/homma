@@ -17,10 +17,11 @@ use super::built::{self, Built};
 use super::check::{self, Packages};
 use super::git::{self, GitError, Subject};
 use super::lines::{self, Line};
+use super::pre_release::{self, Hook};
 use super::registry::Registry;
 use super::version_lines::{self, Moved};
 use super::workspace::{self, Layout};
-use super::{changelog, kind, publish, version};
+use super::{changelog, kind, locks, publish, version};
 
 /// What a run is asked to release: the repo's line at a target, every own
 /// line that moves riding it, or the own lines alone, the repo's staying.
@@ -99,6 +100,10 @@ pub struct Plan {
     /// Every file holding a line at the version moved from or to, which the
     /// bump commits where it differs from the trunk's.
     pub version_files: Vec<String>,
+    /// The lock files the bump moves, relative to the root, the root's first.
+    pub locks:         Vec<String>,
+    /// The commands run once the bump is written and before it is committed.
+    pub hooks:         Vec<Hook>,
     /// What publishes, in the order it publishes, at the version it publishes.
     pub publishes:     Vec<(Registry, String, Version)>,
     /// The files the repository declares its release builds, built and checked
@@ -296,6 +301,8 @@ pub(super) fn plan_below(
             riders: Vec::new(),
             version_lines: Vec::new(),
             version_files: Vec::new(),
+            locks: Vec::new(),
+            hooks: Vec::new(),
             lines,
             publishes,
             built: Vec::new(),
@@ -325,11 +332,15 @@ pub(super) fn plan_below(
         .collect();
     changelog::name_the_moves(&mut block, &moved);
     let publishes = publishes_of(root, repo_kind, &layout, &moved, &lines, Some(&next))?;
-    let planned_lines = if current == next {
-        version_lines::Planned::default()
+    let (planned_lines, locks, hooks) = if current == next {
+        (version_lines::Planned::default(), Vec::new(), Vec::new())
     } else {
         let moving = version_lines::moving(root, repo_kind, &layout)?;
-        version_lines::planned(root, &moving, &current, &next)?
+        (
+            version_lines::planned(root, &moving, &current, &next)?,
+            locks::moving(root, repo_kind, &layout, &current)?,
+            pre_release::planned(root, repo, repo_kind, &layout)?,
+        )
     };
     Ok(Plan {
         repo_kind,
@@ -344,6 +355,8 @@ pub(super) fn plan_below(
         riders,
         version_lines: planned_lines.moved,
         version_files: planned_lines.files,
+        locks,
+        hooks,
         lines,
         publishes,
         built,

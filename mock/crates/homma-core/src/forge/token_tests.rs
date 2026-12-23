@@ -160,3 +160,22 @@ fn a_registry_resolves_the_same_way_a_forge_does() {
     let none = RegistryConfig::default();
     assert_eq!(resolve_registry(&none), None);
 }
+
+#[test]
+fn every_variable_a_manifest_names_a_token_in_is_listed_set_or_not() {
+    // Mutation: a registry's left out, or one that is unset, hands on the token it holds once a
+    // machine sets it.
+    let config = Config::parse(
+        "[workspace]\nname = \"w\"\n\n\
+         [forges.one]\nkind = \"github\"\nbase_url = \"https://one.invalid\"\n\
+         api_url = \"https://one.invalid/api\"\ntoken_env = \"NAMED_BY_A_FORGE\"\n\n\
+         [forges.two]\nkind = \"github\"\nbase_url = \"https://two.invalid\"\n\
+         api_url = \"https://two.invalid/api\"\n\n\
+         [registries.npm]\ntoken_env = \"NAMED_BY_A_REGISTRY\"\n",
+    )
+    .unwrap();
+    assert_eq!(variables(&config), [
+        "NAMED_BY_A_FORGE",
+        "NAMED_BY_A_REGISTRY"
+    ]);
+}

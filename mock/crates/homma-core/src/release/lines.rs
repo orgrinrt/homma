@@ -18,7 +18,7 @@ use super::git::{self, GitError, Subject};
 use super::plan::PlanError;
 use super::registry::Registry;
 use super::workspace::{self, Layout, Member};
-use super::{changelog, packages, toml_doc, tree, version_lines};
+use super::{changelog, packages, pre_release, toml_doc, tree, version_lines};
 
 /// One own line as a plan reads it: the member, its last own tag and the
 /// version it carried there, its version now, the tag the release makes, and
@@ -68,8 +68,8 @@ pub fn own(root: &Path) -> Result<Vec<Member>, Unread> {
     Ok(out)
 }
 
-/// The file in a package's directory that can put it on a line of its own and
-/// name the lines that move with its version.
+/// The file in a package's directory that can put it on a line of its own, name
+/// the lines that move with its version and the command that makes its files again.
 pub const DECLARATION: &str = "release.toml";
 
 /// The key of `DECLARATION` that puts a member on a line of its own where it
@@ -80,8 +80,9 @@ pub const SHARED_VERSION: &str = "shared-version";
 /// does not name it. Keys of other tools in the same file are left alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Declaration {
-    pub shared_version: Option<SharedVersion>,
-    pub version_lines:  Option<Vec<version_lines::Entry>>,
+    pub shared_version:   Option<SharedVersion>,
+    pub version_lines:    Option<Vec<version_lines::Entry>>,
+    pub pre_release_hook: Option<pre_release::Command>,
 }
 
 impl Declaration {
@@ -136,7 +137,7 @@ pub fn declaration(root: &Path, dir: &str) -> Result<Declaration, Unread> {
     }
 }
 
-/// Both keys of a parsed `DECLARATION`, or why one does not read as it is
+/// Each key of a parsed `DECLARATION`, or why one does not read as it is
 /// described.
 fn read_declaration(doc: Document<'_, '_>) -> Result<Declaration, String> {
     let root = doc.root();
@@ -158,9 +159,14 @@ fn read_declaration(doc: Document<'_, '_>) -> Result<Declaration, String> {
         .child(version_lines::KEY)
         .map(|e| version_lines::read(&e))
         .transpose()?;
+    let pre_release_hook = root
+        .child(pre_release::KEY)
+        .map(|e| pre_release::read(&e))
+        .transpose()?;
     Ok(Declaration {
         shared_version,
         version_lines,
+        pre_release_hook,
     })
 }
 
@@ -219,7 +225,7 @@ pub fn strip(layout: Layout, own: &[Member]) -> (Layout, Option<String>) {
 
 /// The root lockfile, the one file outside the own lines that moving an own
 /// line's version changes by itself.
-const LOCK: &str = "Cargo.lock";
+pub const LOCK: &str = "Cargo.lock";
 
 /// Whether `path` lies under the directory `dir`.
 fn under(path: &str, dir: &str) -> bool {
