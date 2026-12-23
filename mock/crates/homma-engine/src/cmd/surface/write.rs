@@ -11,7 +11,7 @@
 //! refused before any row is read: nothing is written to either place or
 //! either record, and one line says so.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
@@ -34,6 +34,7 @@ use homma_org::surface_keys::{
     Said,
     Shown,
     SurfaceValue,
+    Word,
     Wrappers,
     Writable,
     WrittenBy,
@@ -296,19 +297,33 @@ pub(crate) fn register(
     rewritten: Vec<String>,
     sweeping: bool,
 ) -> Result<Vec<String>> {
-    // The regen leaves the record of the local file as it is and reads no
-    // record, so a workspace that is no git repository is regenerated all
-    // the same. The user settings are no file of the regen's.
-    let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
-    let denied = agent::denied_for_aggregating(cfg, &clone)?;
-    let writer = ClonePlaces::new(&clone, None, &denied)?;
-    let wrappers = Wrappers::read(&writer.hooks()?, cfg.start.project_variable());
+    let (writer, wrappers) = clone_wrappers(cfg)?;
     writer.regen(
         wrappers.local(rewritten),
         wrappers.shared_file(),
         &wrappers.shared(),
         sweeping,
     )
+}
+
+/// How the clone's local file holds the registrations of the wrappers homma
+/// wrote there otherwise than their lines give them, each word once.
+pub(crate) fn wrappers_otherwise(cfg: &Config) -> Result<BTreeSet<Word>> {
+    let (writer, wrappers) = clone_wrappers(cfg)?;
+    Ok(wrappers.held_otherwise(&writer.local()?))
+}
+
+/// The settings files of the clone at `cfg`'s workspace root and the wrappers
+/// homma wrote there.
+fn clone_wrappers(cfg: &Config) -> Result<(ClonePlaces, Wrappers)> {
+    // Neither the regen nor the comparison reads the record of the local file,
+    // so a workspace that is no git repository is served all the same. The
+    // user settings are no file of either.
+    let clone = AbsPath::new(std::path::absolute(&cfg.workspace.path)?)?;
+    let denied = agent::denied_for_aggregating(cfg, &clone)?;
+    let places = ClonePlaces::new(&clone, None, &denied)?;
+    let wrappers = Wrappers::read(&places.hooks()?, cfg.start.project_variable());
+    Ok((places, wrappers))
 }
 
 /// Whether the home's user settings were last written for another seat than

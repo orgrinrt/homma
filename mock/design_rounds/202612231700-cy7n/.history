@@ -1,0 +1,50 @@
+a9c7eaf2 chore: lock src changelist 202612231700-cy7n
+23386519 test: record the whole suite over the second read of the hook rows
+9cbd97b9 chore: regenerate generated files after merge
+2ba0d2df Merge remote-tracking branch 'origin/dev' into work/homma-hook-rows-and-choices
+8429e6d2 fix: hand every script of the host to bash and take a broken pipe
+366d23a2 fix: let a start with no seat go on over settings that do not parse
+76bdf771 docs: list the source of the second read of the hook rows
+ea9b7050 chore: lock doc changelist 202612231700-cy7n
+d8e9d2ea docs: say what a wrapper does not see and what an unseated start does
+0eb6db68 docs: list what the hook rows and their check are to say
+6d01a5f6 docs: open a round on what a second read of the hook rows found
+8d130b0b feat: run search, read, more and diff outside a workspace
+d8b09d91 chore: close design round 202612231433-a58g
+6104301c chore: lock src changelist 202612231433-a58g
+ed73750e test: record the whole suite over the engine outside a workspace
+fb2437d9 docs: say in the readme how a call outside a workspace is served
+fa054db1 fix: start the launcher again under the name it was started by
+f65e0123 docs: cover the engine's test in the source changelist
+7ff01485 chore: lock doc changelist 202612231433-a58g
+2251081f docs: say what the named workspace does for a call outside it
+72b1b97d docs: answer the second deprecated changelist
+0f37599e docs: take up what a diff takes of the named workspace
+7b7e9e41 docs: take up what the named workspace does for a call
+cc306a83 chore: unlock the design round and deprecate its second design
+7b39b499 docs: say what runs outside a workspace in the readmes
+24dd1a3a feat: run search, read, more and diff outside a workspace
+319cb700 chore: lock doc changelist 202612231433-a58g
+017cbb95 docs: rewrap what the outside engine's tests hold
+ca5d560d docs: refuse a HOMMA_ROOT that names no directory
+1cabc7a6 docs: answer the deprecated changelist of the outside engine
+b617934f docs: take up a HOMMA_ROOT that names no directory
+cc1dc0ed chore: unlock the design round and deprecate its locked design
+a379b372 chore: close design round 202612231246-d2hb
+b3bdcdc9 chore: lock src changelist 202612231246-d2hb
+2be445db test: record the whole suite over a hook row's failure rule
+1eb6e874 docs: open the source of the engine outside a workspace
+ba4ecedf chore: lock doc changelist 202612231433-a58g
+777c667d docs: name a workspace whose engine runs outside every one
+54df80b3 docs: say which engine runs outside a workspace
+25b673a6 docs: open the round on which engine runs outside a workspace
+49d1ed9c chore: regenerate generated files after merge
+c61c3ba7 chore: merge dev into work/homma-hook-rows-and-choices
+6c9ed6c1 fix: find a wrapper's workspace and read its call with nothing unheld
+bc6d3aa1 feat: say in homma status when the engine is behind its pin
+9a9166f9 chore: close design round 202612231356-x87n
+0692ee51 chore: lock src changelist 202612231356-x87n
+2908f144 test: record the whole suite over the bounded status
+fced0961 chore: lock the fixture crate for the launcher's tests
+d635680e fix: hold a wrapper to the programs it reads a call with
+9151a2ae fix: bound how long a status waits on the launcher

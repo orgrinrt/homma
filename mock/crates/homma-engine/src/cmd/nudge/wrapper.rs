@@ -9,9 +9,15 @@ use std::collections::BTreeSet;
 
 use anyhow::{Result, anyhow};
 use homma_api::agent_hooks::EVERY_TOOL;
-use homma_api::{ContainedPath, Nudges, Root};
+use homma_api::{ContainedPath, Handler, Nudges, Root};
 
-use crate::cmd::aggregate::{self, HookEntry, MANAGED_MARK, sh_single_quote_escape};
+use crate::cmd::aggregate::{
+    self,
+    HookEntry,
+    MANAGED_MARK,
+    NOTICES_IN_BASH_SH,
+    sh_single_quote_escape,
+};
 use crate::cmd::declared::Declared;
 
 /// The prefix of a nudge wrapper's file name, which no repository name can
@@ -42,7 +48,12 @@ pub(crate) fn install_wrappers(
             continue;
         }
         let matcher = matcher(nudges, event);
-        let script = aggregate::carrying(wrapper(nudges, event), [(event, matcher.as_str(), "")]);
+        let script = aggregate::carrying(wrapper(nudges, event), [(
+            event,
+            matcher.as_str(),
+            "",
+            &Handler::default(),
+        )]);
         crate::cmd::hold::write_executable(root, &target, script)?;
         out.entries.push(HookEntry {
             event: event.to_string(),
@@ -79,7 +90,7 @@ fn wrapper(nudges: &Nudges, event: &str) -> String {
         r##"#!/usr/bin/env bash
 # The nudges under `[agent.nudges]` on `{event}`, written {MANAGED_MARK}.
 
-set -u
+{NOTICES_IN_BASH_SH}set -u
 
 WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
 command -v homma >/dev/null 2>&1 || exit 0

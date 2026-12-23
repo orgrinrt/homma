@@ -17,16 +17,17 @@
 //! is gone; the sweep of the shared file takes away every one of homma's,
 //! whichever member it names, and sets nothing there.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use homma_api::ContainedPath;
+use homma_api::{ContainedPath, Handler};
 use serde_json::{Map, Value};
 
 use super::given::PlaceGiven;
-use super::record::{Registration, take_then_add};
+use super::registered::{Registration, held_otherwise, take_then_add};
 use super::route::Wrapper;
-use super::{Guarded, Registered, Writable};
+use super::{Guarded, Registered, Word, Writable};
 
 /// The words every file homma writes under `.claude/hooks/` carries in a
 /// comment near its top, and the only thing that makes such a file homma's. A
@@ -44,8 +45,8 @@ pub fn carries_the_mark(path: &Path) -> bool {
 }
 
 /// The words that start each line a wrapper homma writes carries for one way
-/// it is registered, followed by the registration's event, matcher and
-/// arguments as one JSON object.
+/// it is registered, followed by the registration's event, matcher, arguments
+/// and handler fields as one JSON object.
 pub const REGISTERED: &str = "# registered by homma: ";
 
 /// One way a wrapper is registered, as its line carries it.
@@ -57,13 +58,20 @@ struct Carried {
     matcher: String,
     #[serde(default)]
     args:    String,
+    #[serde(default)]
+    handler: Handler,
 }
 
 /// The line a wrapper homma writes carries for one way it is registered: on
 /// `event`, under `matcher`, none where it is empty, with `args`, whatever
-/// followed the hook's path on the command it wraps, after the wrapper's own.
-pub fn registered_line(event: &str, matcher: &str, args: &str) -> String {
-    let carried = serde_json::json!({ "event": event, "matcher": matcher, "args": args });
+/// followed the hook's path on the command it wraps, after the wrapper's own,
+/// and the host's handler fields `handler`, of which a wrapper given none says
+/// nothing.
+pub fn registered_line(event: &str, matcher: &str, args: &str, handler: &Handler) -> String {
+    let mut carried = serde_json::json!({ "event": event, "matcher": matcher, "args": args });
+    if !handler.is_empty() {
+        carried["handler"] = serde_json::json!(handler);
+    }
     format!("{REGISTERED}{carried}")
 }
 
@@ -123,19 +131,20 @@ impl Wrappers {
         }
     }
 
-    /// The registrations the wrappers of the `<repo>` sides `sides` carry, in
-    /// the order of their names, each as a writable key of the wrapper's
+    /// The registrations the wrappers of each `<repo>` side `of` takes carry,
+    /// in the order of their names, each as a writable key of the wrapper's
     /// route: only a file in homma's namespace that carries the mark is read,
     /// and each of its lines of [`REGISTERED`] gives one registration, its
-    /// command the wrapper's with the line's arguments after it.
-    fn carried(&self, sides: &[String]) -> Vec<Writable<Wrapper>> {
+    /// command the wrapper's with the line's arguments after it, and its
+    /// handler fields the line's.
+    fn carried(&self, of: impl Fn(&str) -> bool) -> Vec<Writable<Wrapper>> {
         let Ok(dir) = fs::read_dir(&self.dir) else {
             return Vec::new();
         };
         let mut names: Vec<String> = dir
             .flatten()
             .filter_map(|e| e.file_name().into_string().ok())
-            .filter(|n| namespace_of(n).is_some_and(|side| sides.iter().any(|s| s == side)))
+            .filter(|n| namespace_of(n).is_some_and(&of))
             .collect();
         names.sort();
         let mut given = Vec::new();
@@ -158,15 +167,9 @@ impl Wrappers {
                 let command =
                     if carried.args.is_empty() { base } else { format!("{base} {}", carried.args) };
                 let matcher = Some(carried.matcher).filter(|m| !m.is_empty());
-                let handler = serde_json::json!({ "type": "command", "command": command });
-                let mut group = Map::new();
-                if let Some(m) = &matcher {
-                    group.insert("matcher".into(), m.clone().into());
-                }
-                group.insert("hooks".into(), Value::Array(vec![handler]));
                 given.push(Guarded::pass_registration(Registered::new(
                     Registration::new(carried.event, matcher, command),
-                    Value::Object(group),
+                    &carried.handler,
                 )));
             }
         }
@@ -179,10 +182,20 @@ impl Wrappers {
     /// of the file touched. The record of the file is no part of it.
     pub fn local(&self, rewritten: Vec<String>) -> PlaceGiven {
         PlaceGiven::of_regen(WrapperSet {
-            given:    self.carried(&rewritten),
+            given:    self.carried(|side| rewritten.iter().any(|s| s == side)),
             wrappers: self.clone(),
             ours:     Ours::Rewritten(rewritten),
         })
+    }
+
+    /// How the local file's hooks `map` hold the registrations every wrapper
+    /// carries otherwise than its lines give them, each word once: `missing`
+    /// where one is not there, and `differs` where its handler is not the
+    /// line's in every field.
+    pub fn held_otherwise(&self, map: &Map<String, Value>) -> BTreeSet<Word> {
+        let given = self.carried(|_| true);
+        let given: Vec<&Registered> = given.iter().map(Writable::key).collect();
+        held_otherwise(map, &given)
     }
 
     /// What the sweep of the shared file takes away: every registration of

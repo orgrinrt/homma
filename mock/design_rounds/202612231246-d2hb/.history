@@ -1,0 +1,50 @@
+b3bdcdc9 chore: lock src changelist 202612231246-d2hb
+2be445db test: record the whole suite over a hook row's failure rule
+49d1ed9c chore: regenerate generated files after merge
+c61c3ba7 chore: merge dev into work/homma-hook-rows-and-choices
+6c9ed6c1 fix: find a wrapper's workspace and read its call with nothing unheld
+d635680e fix: hold a wrapper to the programs it reads a call with
+458f094b chore: lock doc changelist 202612231246-d2hb
+31b79b71 docs: hold a wrapper to the programs it reads a call with
+db0bdb19 chore: unlock design round, deprecate its locked design
+94b4af8b chore: regenerate generated files after merge
+506bc70c chore: merge dev into work/homma-hook-rows-and-choices
+b5ae8512 test: record the whole suite over a hook row's failure rule
+795082d0 fix: let nothing answer 0 for a hook that blocks
+e2783589 chore: lock doc changelist 202612231246-d2hb
+60c83e67 docs: let nothing answer 0 for a hook that blocks
+9da263f3 chore: unlock design round, deprecate its locked design
+63784c82 chore: regenerate the documents of the hook rows
+db87d9ed feat: hold a hook row of either place to its failure rule
+5ec52869 feat: add homma fetch, which asks the records before the web
+0e9714df chore: lock doc changelist 202612231246-d2hb
+189cecb9 docs: hold a hook row of either place to its failure rule
+58f76f02 chore: unlock design round, deprecate its locked design
+e5daa22b docs: list the source of a hook row held to its failure rule
+0c876266 chore: lock doc changelist 202612231246-d2hb
+337bf0e8 feat: read a long file of rust as its outline
+f84decf0 docs: hold a hook row of either place to its failure rule
+56ae557f docs: open a round on what a hook row is held to
+e8ab627d chore: close design round 202612231219-vpe9
+1ec5fb21 chore: lock src changelist 202612231219-vpe9
+d7f180b1 test: record the whole suite over fetch and save together
+089206f9 chore: merge dev into work/homma-fetch-asks-the-space
+8892f4f5 chore: open the source of fetch beside the tables of saving
+8c3e80e6 chore: lock doc changelist 202612231219-vpe9
+e26eaaf4 docs: name fetch, save, replace, wait and diff together
+9e4759f5 docs: name fetch beside the verbs of saving
+a3dafbce chore: close design round 202612231137-tmtw
+d311f83a chore: lock src changelist 202612231137-tmtw
+99004e87 test: record the suite with git's failure told from an empty store
+c9382c4b chore: regenerate generated files after merge
+88f04613 Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+c076e502 fix: ask no web while git cannot say what a store holds
+aa29f529 feat: add homma save, replace, wait and diff
+dc0c5c33 chore: lock doc changelist 202612231137-tmtw
+320adb07 docs: what holds a page is known before the web is asked
+c33ff0e8 docs: topic on what holds a page before the web is asked
+ecaa1e14 chore: regenerate the design's document
+dba1e356 feat: refuse a miscounted line in words and a bracket of no input
+3ff54d71 test: record the whole suite over the merged trunk
+37a57378 chore: close design round 202612231056-ksaa
+ce885832 chore: lock src changelist 202612231056-ksaa

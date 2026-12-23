@@ -43,6 +43,7 @@ pub use agent_hooks::{
     AgentHooks,
     AgentTable,
     HANDLER_FIELDS,
+    Handler,
     HandlerValue,
     HookPlace,
     InvalidAgentHooks,

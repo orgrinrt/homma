@@ -41,7 +41,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::{ContainedPath, Root};
+use homma_api::{ContainedPath, Handler, Root};
 use serde::Serialize;
 
 /// One registration destined for the clone's `settings.local.json`: the event it
@@ -60,19 +60,19 @@ pub(crate) struct HookEntry {
 pub(crate) use homma_org::surface_keys::{MANAGED_MARK, carries_the_mark, wrapper_command};
 
 /// The wrapper `script` carrying the line of each way it is registered in
-/// `registered`, its event, its matcher and the arguments after its path, so
-/// the read of the wrappers homma wrote, `homma-org`'s, builds its
-/// registrations from the file alone.
+/// `registered`, its event, its matcher, the arguments after its path and its
+/// handler fields, so the read of the wrappers homma wrote, `homma-org`'s,
+/// builds its registrations from the file alone.
 pub(crate) fn carrying<'a>(
     mut script: String,
-    registered: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>,
+    registered: impl IntoIterator<Item = (&'a str, &'a str, &'a str, &'a Handler)>,
 ) -> String {
     if !script.ends_with('\n') {
         script.push('\n');
     }
-    for (event, matcher, args) in registered {
+    for (event, matcher, args, handler) in registered {
         script.push_str(&homma_org::surface_keys::registered_line(
-            event, matcher, args,
+            event, matcher, args, handler,
         ));
         script.push('\n');
     }
@@ -374,11 +374,18 @@ fn aggregate_hooks(root: &Root, repo: HookRepo<'_>, into: HookSinks<'_>) -> Resu
         }
 
         let stem_path = format!(".claude/hooks/{name}");
+        // The read of a member's settings takes no handler field of a registration.
+        let handler = Handler::default();
         let wrapper = carrying(
             wrapper_script(repo_name, repo_rel_path, &stem_path, &runner),
-            registrations
-                .iter()
-                .map(|r| (r.event.as_str(), r.matcher.as_str(), r.args.as_str())),
+            registrations.iter().map(|r| {
+                (
+                    r.event.as_str(),
+                    r.matcher.as_str(),
+                    r.args.as_str(),
+                    &handler,
+                )
+            }),
         );
         crate::cmd::hold::write_executable(root, &target_path, wrapper)?;
         written.push(target_name.clone());
@@ -416,7 +423,15 @@ use homma_org::surface_keys::{MemberRegistration, matchers_named_in, member_regi
 
 #[path = "aggregate_wrapper.rs"]
 pub(in crate::cmd) mod wrapper;
-pub(crate) use wrapper::{LANDS_IN_SH, one_runner, sh_single_quote_escape, wrapper_script};
+pub(crate) use wrapper::{
+    HERE_SH,
+    IN_BASH_SH,
+    LANDS_IN_SH,
+    NOTICES_IN_BASH_SH,
+    one_runner,
+    sh_single_quote_escape,
+    wrapper_script,
+};
 
 #[cfg(test)]
 #[path = "aggregate_chains_tests.rs"]
@@ -429,3 +444,7 @@ pub(crate) mod tests;
 #[cfg(test)]
 #[path = "aggregate_registration_tests.rs"]
 mod registration_tests;
+
+#[cfg(test)]
+#[path = "aggregate_shell_tests.rs"]
+mod shell_tests;

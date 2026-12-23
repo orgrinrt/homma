@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use homma_api::{AgentHook, AgentHooks, AgentTable};
+use homma_api::AgentHooks;
 use homma_core::scope::Scope;
 
 use super::*;
@@ -321,7 +321,8 @@ fn a_declared_wrapper_no_row_wants_is_removed_and_one_homma_did_not_write_is_not
     let ws = tempfile::tempdir().unwrap();
     fs::create_dir_all(ws.path().join(".claude/hooks")).unwrap();
     let old = wrapper(ws.path(), "_declared--Stop--old.sh");
-    fs::write(&old, declared_wrapper("Stop", "old", &[])).unwrap();
+    let row = AgentHook::new("", "old", Vec::new()).unwrap();
+    fs::write(&old, declared_wrapper("Stop", &row, &[])).unwrap();
     let mine = wrapper(ws.path(), "_declared--Stop--mine.sh");
     fs::write(&mine, "#!/bin/sh\n").unwrap();
 

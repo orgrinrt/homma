@@ -227,6 +227,12 @@ impl ClonePlaces {
             .map_err(|e| anyhow!("{e}"))
     }
 
+    /// The object the local file holds now, an empty one where there is no
+    /// file, or its refusal by path, line and column.
+    pub(crate) fn local(&self) -> Result<Map<String, Value>> {
+        read(self.project.file.as_path())
+    }
+
     /// The regen's runs of the writer: the local file given `local`, and the
     /// shared file `file` swept by `sweep` only where `sweeping`, each under
     /// the lock for itself alone. Both files are read first, so one that does

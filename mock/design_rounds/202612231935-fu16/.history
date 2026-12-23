@@ -1,0 +1,50 @@
+c968420f chore: lock src changelist 202612231935-fu16
+d300afa6 chore: regenerate generated files after merge
+819d76ed Merge remote-tracking branch 'origin/dev' into HEAD
+70aeb187 fix: ask a `bash` whether it is one before giving it a script
+f22e6105 docs: changelist of a `bash` asked before it is given a script
+4b91e5ef chore: lock doc changelist 202612231935-fu16
+09c86974 docs: ask a `bash` whether it is one before a script is given to it
+6c65fd66 docs: topic on a shell asked before it is given a script
+c8a5955b chore: unlock design round, deprecate its locked design
+e5374fb7 docs: changelist of the hand-over to bash made once
+469f3372 chore: lock doc changelist 202612231935-fu16
+3c9fdd69 docs: hand a script of the host to bash once
+8a7885a8 docs: topic on a `bash` that is another shell
+99dfb690 fix: move every lock with a bump and put a refused bump back whole
+dcfc16f3 fix: refuse a named workspace by its directory and a setting by kind
+e2e0c8a7 chore: close design round 202612231808-drpc
+dfeb8e71 chore: lock src changelist 202612231808-drpc
+5696bb87 docs: changelist saying what a test file's round changed in it
+7f513454 chore: lock doc changelist 202612231808-drpc
+06e4179d docs: changelist of a round that moves no design
+adfd8c50 docs: topic of one line a closed changelist has wrong
+3ebbd569 test: record the suite over the merge
+27306cdf chore: close design round 202612231700-cy7n
+a9c7eaf2 chore: lock src changelist 202612231700-cy7n
+23386519 test: record the whole suite over the second read of the hook rows
+916fa151 chore: merge dev into work/homma-release-run-faults
+8eddaf9d chore: close design round 202612231731-jazq
+a7224ecd chore: lock src changelist 202612231731-jazq
+8685aeb5 fix: put a refused bump back whole and hold its command to it
+9cbd97b9 chore: regenerate generated files after merge
+2ba0d2df Merge remote-tracking branch 'origin/dev' into work/homma-hook-rows-and-choices
+8429e6d2 fix: hand every script of the host to bash and take a broken pipe
+04ddd95a docs: changelist of the source of what a refused bump still left
+366d23a2 fix: let a start with no seat go on over settings that do not parse
+f45a6013 chore: lock doc changelist 202612231731-jazq
+3ece4bdc docs: say what a refused bump leaves and what its command inherits
+42c5ae76 docs: changelist of what a refused bump still left
+32291b64 docs: topic of what a refused bump still left
+76bdf771 docs: list the source of the second read of the hook rows
+ea9b7050 chore: lock doc changelist 202612231700-cy7n
+d8e9d2ea docs: say what a wrapper does not see and what an unseated start does
+0eb6db68 docs: list what the hook rows and their check are to say
+6d01a5f6 docs: open a round on what a second read of the hook rows found
+645addef chore: close design round 202612231616-lsi3
+795f0b96 chore: lock src changelist 202612231616-lsi3
+f9bbba4f test: record the suite over the refusals of a named workspace
+90a469fb fix: refuse a named workspace by its directory and its setting
+3c1d3cde docs: open the src changelist on a refused named workspace
+23655edb chore: lock doc changelist 202612231616-lsi3
+a94bd02f docs: refuse a named workspace by its directory and its setting

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The root's flags are the caller's to give, so the root has no line.
+//! No verb gives a flag of the root, so the root has no line.
 
 #[path = "tool/mod.rs"]
 mod tool;

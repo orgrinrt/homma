@@ -1,0 +1,50 @@
+c28a04dd chore: lock src changelist 202612231802-nxno
+3e25b020 test: record the suite over the line of bash and the lines of `more`
+43861a50 chore: regenerate generated files after merge
+1370e599 Merge commit '68a054b3' into work/homma-hook-rows-and-choices
+68a054b3 chore: close design round 202612231935-fu16
+c968420f chore: lock src changelist 202612231935-fu16
+d300afa6 chore: regenerate generated files after merge
+819d76ed Merge remote-tracking branch 'origin/dev' into HEAD
+70aeb187 fix: ask a `bash` whether it is one before giving it a script
+f22e6105 docs: changelist of a `bash` asked before it is given a script
+4b91e5ef chore: lock doc changelist 202612231935-fu16
+09c86974 docs: ask a `bash` whether it is one before a script is given to it
+6c65fd66 docs: topic on a shell asked before it is given a script
+c8a5955b chore: unlock design round, deprecate its locked design
+e5374fb7 docs: changelist of the hand-over to bash made once
+469f3372 chore: lock doc changelist 202612231935-fu16
+3c9fdd69 docs: hand a script of the host to bash once
+8a7885a8 docs: topic on a `bash` that is another shell
+99dfb690 fix: move every lock with a bump and put a refused bump back whole
+c7fff34d test: type the line of a call that read no manifest in a workspace
+30d0b377 chore: lock doc changelist 202612231802-nxno
+f2008c98 docs: say it of every call that read no manifest
+211db703 docs: say what a printed line cannot name
+cce4e9bc chore: unlock design round, deprecate its locked design
+1fe1c3a4 fix: tell workspaces apart by directory and keep the flag to the frame
+dcfc16f3 fix: refuse a named workspace by its directory and a setting by kind
+9a9a7cac chore: lock doc changelist 202612231802-nxno
+a042a5cb docs: compare the directories of two manifests and name the exceptions
+69953019 docs: say where a printed line still reads another workspace
+aac05eee chore: unlock design round, deprecate its locked design
+3d8e6973 feat: name the workspace a call read on each line the frame prints
+e2e0c8a7 chore: close design round 202612231808-drpc
+dfeb8e71 chore: lock src changelist 202612231808-drpc
+5696bb87 docs: changelist saying what a test file's round changed in it
+7f513454 chore: lock doc changelist 202612231808-drpc
+06e4179d docs: changelist of a round that moves no design
+adfd8c50 docs: topic of one line a closed changelist has wrong
+74d39cf3 docs: list the source of a line that reads its workspace
+97071bc0 chore: lock doc changelist 202612231802-nxno
+072bf91c docs: have the frame name the manifest a line is to read
+c3ff6ffb docs: open a round on the workspace a printed line reads
+3ebbd569 test: record the suite over the merge
+27306cdf chore: close design round 202612231700-cy7n
+a9c7eaf2 chore: lock src changelist 202612231700-cy7n
+23386519 test: record the whole suite over the second read of the hook rows
+916fa151 chore: merge dev into work/homma-release-run-faults
+8eddaf9d chore: close design round 202612231731-jazq
+a7224ecd chore: lock src changelist 202612231731-jazq
+8685aeb5 fix: put a refused bump back whole and hold its command to it
+9cbd97b9 chore: regenerate generated files after merge
