@@ -3,7 +3,9 @@
 
 use homma_api::SearchConfig;
 
+use super::current::Brought;
 use super::discover::{self, Place};
+use super::tests_alone::ask;
 use super::tests_fresh::{NOW, at, built, repository};
 use super::*;
 
@@ -43,8 +45,9 @@ fn notes_and_rules(t: &std::path::Path) -> Vec<Place> {
 fn run_over(places: &[Place], table: &SearchConfig, asked: &Asked) -> (SearchOut, String) {
     let beside = Beside::named(table, asked, |_| Ok(places.to_vec()));
     let main = discover::narrowed(places.to_vec(), &asked.only).unwrap();
-    let mut out = ask(&main, asked, 10, at(NOW));
-    out.beside = beside.of(&out.hits, at(NOW));
+    let mut brought = Brought::default();
+    let mut out = super::ask(&main, asked, 10, at(NOW), &mut brought);
+    out.beside = beside.of(&out.hits, at(NOW), &mut brought);
     let mut text = Vec::new();
     crate::output::HumanRender::render_human(&out, &mut text).unwrap();
     (out, String::from_utf8(text).unwrap())
@@ -92,7 +95,7 @@ fn a_hit_of_the_main_list_is_not_given_again_and_the_group_is_filled_past_it() {
     let main = discover::narrowed(places, &question.only).unwrap();
     let one = ask(&main, &question, 1, at(NOW));
     let [held] = &one.hits[..] else { panic!("{:?}", one.hits) };
-    let groups = beside.of(&one.hits, at(NOW));
+    let groups = beside.of(&one.hits, at(NOW), &mut Brought::default());
     assert_eq!(groups[0].hits.len(), 2, "{groups:?}");
     assert!(
         groups[0]
@@ -229,6 +232,37 @@ fn two_groups_give_no_hit_twice_and_a_name_listed_twice_is_one_group() {
     given.dedup();
     assert_eq!((given.len(), all), (all, 2 + out.beside[1].hits.len()));
     assert!(!out.beside[1].hits.is_empty());
+}
+
+// Mutation that fails it: an index brought current again by a group, after the question or a group before it
+// did, or one that no question of the run has asked left as it stands.
+#[test]
+fn an_index_is_brought_current_once_in_a_run() {
+    let t = tempfile::tempdir().unwrap();
+    let places = notes_and_rules(t.path());
+    let table = search(
+        "beside = [\"one\", \"two\"]\nbeside_limit = 9\n[presets.one]\nin = [\"rules\"]\n\
+         [presets.two]\nin = [\"rules\", \"notes\"]\n",
+    );
+    let question = asked(&table, "lantern", None, &["notes"]);
+    let beside = Beside::named(&table, &question, |_| Ok(places.clone()));
+    let main = discover::narrowed(places.clone(), &question.only).unwrap();
+    let mut brought = Brought::default();
+    let out = super::ask(&main, &question, 10, at(NOW), &mut brought);
+    // Each index is behind by a document once the question has asked the notes and nothing the rules.
+    for (dir, name) in [("notes", "new-note.md"), ("rules", "new-rule.md")] {
+        let text = format!("# A new lantern of the {dir}\n\nlantern\n");
+        std::fs::write(t.path().join(dir).join(name), text).unwrap();
+    }
+    let gives = |groups: &[beside::BesideOut], name: &str| {
+        groups.iter().flat_map(|g| &g.hits).any(|h| h.path == name)
+    };
+    let groups = beside.of(&out.hits, at(NOW), &mut brought);
+    assert!(gives(&groups, "new-rule.md"), "{groups:?}");
+    assert!(!gives(&groups, "new-note.md"), "{groups:?}");
+    // THE CONTROL: a run of its own brings the notes current, and the document answers.
+    let groups = beside.of(&out.hits, at(NOW), &mut Brought::default());
+    assert!(gives(&groups, "new-note.md"), "{groups:?}");
 }
 
 // Mutation that fails it: the names of `beside` not checked where the table is read.

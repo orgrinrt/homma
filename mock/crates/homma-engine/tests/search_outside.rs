@@ -366,6 +366,59 @@ fn a_citation_is_answered_with_its_place_in_a_workspace_and_outside_one() {
     }
 }
 
+// Mutation that fails it: a flag dropped beside a citation in silence, or the limit said to have cut where
+// it did not.
+#[test]
+fn a_flag_beside_a_citation_is_heard() {
+    let d = workspace();
+    let root = d.path().join("ws");
+    put(&root, "deep/kept.txt", b"an oar\n");
+    // What only an index answers makes the question one of the indexes.
+    for flags in [&["--members"][..], &["--summarise"], &["--since", "2d"], &["--preset", "fresh"]]
+    {
+        let line = [&["search"], flags, &["deep::kept"]].concat();
+        let (_, answer, said) = asked(&root, &line);
+        assert!(
+            answer["indexes"].is_array() && answer.get("places").is_none(),
+            "{flags:?}: {answer} {said}"
+        );
+    }
+    let paths = |answer: &serde_json::Value| answer["places"].as_array().unwrap().len();
+    let (_, cut, _) = asked(&root, &["search", "--limit", "1", "deep::kept"]);
+    assert_eq!((paths(&cut), &cut["cut"]), (1, &serde_json::json!(1)));
+    let (_, whole, _) = asked(&root, &["search", "--limit", "2", "deep::kept"]);
+    assert_eq!((paths(&whole), whole.get("cut")), (2, None));
+    let (_, whole, _) = asked(&root, &["search", "deep::kept"]);
+    assert_eq!((paths(&whole), whole.get("cut")), (2, None));
+    let out = bin()
+        .args(["search", "--limit", "1", "deep::kept"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(said.contains("cut at the limit, 1: "), "{said}");
+}
+
+// Mutation that fails it: a call named in a sentence taken for an expression, or a brace for one it does not
+// read as.
+#[test]
+fn a_question_that_names_a_call_and_a_glob_of_a_brace_alone_find_what_they_ask() {
+    let d = tree();
+    for (question, form, takes) in [
+        ("fn main() lantern", "prose", &[][..]),
+        ("where the lantern() is", "prose", &["notes.md:2"]),
+        ("{notes,none}.md", "glob", &["notes.md"]),
+    ] {
+        let (exit, answer, _) = asked(d.path(), &["search", question]);
+        assert_eq!(
+            (exit, answer["form"].as_str()),
+            (Some(0), Some(form)),
+            "{question}"
+        );
+        assert_eq!(places(&answer), takes, "{question}");
+    }
+}
+
 /// A clone with no blob but the ones it checked out, of a repository whose file changed since its first
 /// commit, and the blob of the first.
 fn filtered() -> (tempfile::TempDir, String) {

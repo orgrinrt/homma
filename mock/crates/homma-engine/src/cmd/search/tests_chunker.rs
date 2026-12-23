@@ -9,6 +9,7 @@ use muisti::repo::index::EXTRACTION;
 use muisti::{CHUNKER_VERSION, Corpus, Embedder, Header, Store};
 
 use super::discover::Place;
+use super::tests_alone::ask;
 use super::*;
 use crate::output::HumanRender;
 

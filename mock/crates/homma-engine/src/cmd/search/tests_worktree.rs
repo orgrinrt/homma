@@ -10,8 +10,9 @@ use homma_api::SearchConfig;
 use muisti::repo::Words;
 use muisti::{Header, Source, Store};
 
+use super::Asked;
 use super::discover::places;
-use super::{Asked, ask};
+use super::tests_alone::ask;
 
 const INDEX: &str = ".muisti/index.sqlite";
 

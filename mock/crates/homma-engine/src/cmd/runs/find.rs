@@ -154,7 +154,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
                 OutputFormat::Human => super::more::manifest(&g)?,
             };
             let frame = Frame::of(&root, cfg.as_ref(), g.output)?;
-            return match search::cited(&words, asked.form, &bases) {
+            return match search::cited(&words, asked.form, limit, &bases) {
                 Ok(places) => frame.say(&places),
                 Err(uncited) => {
                     search::files::run(&here, &words, asked.form, limit, uncited, &frame)
@@ -187,24 +187,21 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         let summary = search::pass_for(&composed, asked.summarise, || summary::settings(&cfg))?;
         let content = search::discover::content_name(cfg.content_repo.as_deref(), &root);
         let places = search::discover::of_workspace(&cfg, &root, &content, &settings);
-        let uncited = if search::cite::written(&words)
-            && composed.preset.is_none()
-            && composed.fields.is_empty()
-            && composed.only.is_empty()
-        {
-            let bases = search::cite::Bases {
-                here,
-                corpora: search::discover::corpus_dirs(&root, &content, &places(&[])?),
-                root: Some(root.clone()),
-                max_bytes: settings.cite_max_bytes,
+        let uncited =
+            if search::cite::written(&words) && search::route::index_alone(&asked).is_none() {
+                let bases = search::cite::Bases {
+                    here,
+                    corpora: search::discover::corpus_dirs(&root, &content, &places(&[])?),
+                    root: Some(root.clone()),
+                    max_bytes: settings.cite_max_bytes,
+                };
+                match search::cited(&words, None, limit, &bases) {
+                    Ok(found) => return frame.say(&found),
+                    Err(uncited) => uncited,
+                }
+            } else {
+                None
             };
-            match search::cited(&words, None, &bases) {
-                Ok(found) => return frame.say(&found),
-                Err(uncited) => uncited,
-            }
-        } else {
-            None
-        };
         let beside = search::Beside::named(&settings, &composed, &places);
         search::run(
             places(&composed.only)?,

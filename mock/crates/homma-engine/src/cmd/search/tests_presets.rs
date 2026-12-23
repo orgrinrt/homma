@@ -7,6 +7,7 @@ use muisti::layer::Narrowing;
 use muisti::repo::DocClass;
 
 use super::discover::Place;
+use super::tests_alone::ask;
 use super::tests_fresh::{NOW, at, built, built_as, fresh, paths, planted, repository};
 use super::*;
 

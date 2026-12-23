@@ -8,6 +8,7 @@ use muisti::{Corpus, Embedder, Header, Store};
 
 use super::current::Currency;
 use super::discover::Place;
+use super::tests_alone::ask;
 use super::*;
 use crate::output::HumanRender;
 

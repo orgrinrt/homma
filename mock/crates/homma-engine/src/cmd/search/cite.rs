@@ -14,7 +14,7 @@ use std::num::{NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
 use letkajenkka::{Query, Selector, into_option, into_result};
-use pulldown_cmark::{Event, OffsetIter, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, OffsetIter, Options, Parser, Tag, TagEnd};
 use serde::Serialize;
 
 use super::framed::Answered;
@@ -54,6 +54,9 @@ pub struct Cited {
 pub struct CiteOut {
     pub question: String,
     pub places:   Vec<Cited>,
+    /// The limit, where there were more places than that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut:      Option<usize>,
 }
 
 impl Answered for CiteOut {}
@@ -63,6 +66,9 @@ impl HumanRender for CiteOut {
         for place in &self.places {
             writeln!(out, "{}:{}", spelled(&place.path), place.line)?;
             writeln!(out, "    {}", spelled(&place.text))?;
+        }
+        if let Some(n) = self.cut {
+            writeln!(out, "{}", super::cut_at(n))?;
         }
         Ok(())
     }
@@ -197,15 +203,33 @@ fn entries(dir: &Path, steps: &[Selector<'_>], bases: &Bases, found: &mut Vec<Ci
 }
 
 fn pathed(path: &Path, within: &Within, bases: &Bases) -> Vec<Cited> {
-    if path.iter().any(|part| part == GIT) {
+    if in_git(path) {
         return Vec::new();
     }
     std::iter::once(&bases.here)
         .chain(&bases.root)
-        .map(|dir| dir.join(path))
-        .find_map(|file| within_file(&file, within, bases))
+        .map(|dir| (dir, dir.join(path)))
+        .filter(|(dir, file)| !leads_into_git(dir, file))
+        .find_map(|(_, file)| within_file(&file, within, bases))
         .into_iter()
         .collect()
+}
+
+fn in_git(path: &Path) -> bool {
+    path.iter().any(|part| part == GIT)
+}
+
+/// Whether `file`, its links followed, is in git's own directory, but for one `dir` is itself in.
+fn leads_into_git(dir: &Path, file: &Path) -> bool {
+    let Ok(file) = file.canonicalize() else {
+        return false;
+    };
+    let below = dir.canonicalize().ok();
+    in_git(
+        below
+            .and_then(|dir| file.strip_prefix(dir).ok())
+            .unwrap_or(&file),
+    )
 }
 
 /// The place `within` the file `file`, none where it is no file that reads or holds no such line or
@@ -213,6 +237,11 @@ fn pathed(path: &Path, within: &Within, bases: &Bases) -> Vec<Cited> {
 /// kind of file begins as one does.
 fn within_file(file: &Path, within: &Within, bases: &Bases) -> Option<Cited> {
     let (text, line) = match within {
+        Within::Whole if is_markdown(file) => {
+            let text = text_of(file, None, bases.max_bytes)?;
+            let line = opening(&text);
+            (text, line)
+        },
         Within::Whole => (text_of(file, Some(NonZeroUsize::MIN), bases.max_bytes)?, 1),
         Within::Line(line) => (text_of(file, Some(*line), bases.max_bytes)?, line.get()),
         Within::Heading(name) if is_markdown(file) => {
@@ -269,9 +298,36 @@ fn is_markdown(file: &Path) -> bool {
     })
 }
 
-/// The line of the first heading of `text` whose words fold to `name`.
+/// Where the settings that `text` opens with end, which is its start where it opens with none.
+fn after_settings(text: &str) -> usize {
+    let blocks = Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
+        | Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS;
+    match Parser::new_ext(text, blocks).into_offset_iter().next() {
+        Some((Event::Start(Tag::MetadataBlock(_)), at)) => at.end,
+        _ => 0,
+    }
+}
+
+/// The line `text` is named at as a whole: the first that holds anything after the settings it opens
+/// with, and its first where it opens with none or holds nothing else.
+fn opening(text: &str) -> usize {
+    let settings = after_settings(text);
+    match text[settings ..].find(|c: char| !c.is_whitespace()) {
+        Some(at) if settings > 0 => line_at(text, settings + at),
+        _ => 1,
+    }
+}
+
+/// The line of `text` the byte `at` is on.
+fn line_at(text: &str, at: usize) -> usize {
+    text[.. at].matches('\n').count() + 1
+}
+
+/// The line of the first heading of `text` whose words fold to `name`, the settings it opens with left
+/// out.
 fn heading(text: &str, name: &str) -> Option<usize> {
-    let mut events: OffsetIter<'_, _> = Parser::new(text).into_offset_iter();
+    let settings = after_settings(text);
+    let mut events: OffsetIter<'_, _> = Parser::new(&text[settings ..]).into_offset_iter();
     while let Some((event, at)) = events.next() {
         if !matches!(event, Event::Start(Tag::Heading { .. })) {
             continue;
@@ -286,7 +342,7 @@ fn heading(text: &str, name: &str) -> Option<usize> {
             }
         }
         if step(&words) == name {
-            return Some(text[.. at.start].matches('\n').count() + 1);
+            return Some(line_at(text, settings + at.start));
         }
     }
     None
@@ -310,20 +366,28 @@ fn step(words: &str) -> String {
         .join("_")
 }
 
-/// The places `question` names where it is a citation of `bases`; and where it is not, or `form` says
-/// what it is, why it was not read as one, none where it is not written as one.
+/// The places `question` names where it is a citation of `bases`, at most `limit` of them; and where it is
+/// not, or `form` says what it is, why it was not read as one, none where it is not written as one.
 ///
 /// # Errors
 /// That it names no place here, for the answer to say.
-pub fn cited(question: &str, form: Option<Form>, bases: &Bases) -> Result<CiteOut, Option<String>> {
+pub fn cited(
+    question: &str,
+    form: Option<Form>,
+    limit: Option<usize>,
+    bases: &Bases,
+) -> Result<CiteOut, Option<String>> {
     if form.is_some() {
         return Err(None);
     }
     match read(question, bases) {
-        Read::Places(places) => {
+        Read::Places(mut places) => {
+            let cut = limit.filter(|limit| places.len() > *limit);
+            places.truncate(limit.unwrap_or(usize::MAX));
             Ok(CiteOut {
                 question: question.to_string(),
                 places,
+                cut,
             })
         },
         Read::Not => Err(None),

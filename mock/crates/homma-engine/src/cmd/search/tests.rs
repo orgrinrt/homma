@@ -10,6 +10,7 @@ use muisti::repo::Words;
 use muisti::{Header, Source, Store};
 
 use super::discover::{Place, content_name, narrowed, places};
+use super::tests_alone::{answer, ask};
 use super::*;
 use crate::output::HumanRender;
 

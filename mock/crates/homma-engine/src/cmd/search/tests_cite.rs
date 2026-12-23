@@ -22,7 +22,7 @@ fn workspace() -> (tempfile::TempDir, Bases) {
     put(
         d.path(),
         ".shared/rules/Search-First.md.tmpl",
-        "---\n---\n\n# Search first\n",
+        "---\npaths: all\n---\n\n# Search first\n",
     );
     put(d.path(), "docs/twice.md", "one\n");
     put(d.path(), "docs/twice.txt", "two\n");
@@ -61,7 +61,7 @@ fn a_reference_path_names_a_file_a_heading_of_it_or_a_line() {
         read("docs::pier::3", &bases),
         place("docs/pier.md", 3, "It is long.")
     );
-    let whole = place(".shared/rules/Search-First.md.tmpl", 1, "---");
+    let whole = place(".shared/rules/Search-First.md.tmpl", 5, "# Search first");
     assert_eq!(read("shared::rules::search_first", &bases), whole);
     // By the corpus's name alone.
     assert_eq!(read("rules::search_first", &bases), whole);
@@ -265,6 +265,72 @@ fn a_path_is_read_where_it_points_but_in_no_directory_of_gits() {
         place(&far, 1, "elsewhere")
     );
     assert!(matches!(read("../README.md:1", &bases), Read::Places(_)));
+}
+
+// Mutation that fails it: the file asked of by how it is typed alone, or a question asked in a directory of
+// git's refused what is under it.
+#[cfg(unix)]
+#[test]
+fn a_link_into_gits_directory_names_no_place() {
+    let (d, mut bases) = workspace();
+    let git = d.path().join(".git");
+    std::os::unix::fs::symlink(&git, d.path().join("docs/kept")).unwrap();
+    std::os::unix::fs::symlink(git.join("docs.md"), d.path().join("docs/one.md")).unwrap();
+    for question in ["kept/docs.md:1", "one.md:1", "docs/kept/docs.md:1"] {
+        assert_eq!(read(question, &bases), Read::Nowhere, "{question}");
+    }
+    // THE CONTROL: a link to anything else is followed, and so is a path under where the question is asked.
+    std::os::unix::fs::symlink(d.path().join("docs/pier.md"), d.path().join("docs/two.md"))
+        .unwrap();
+    assert_eq!(
+        read("two.md:1", &bases),
+        place("docs/two.md", 1, "# The pier")
+    );
+    bases.here = git;
+    assert_eq!(read("docs.md:1", &bases), place(".git/docs.md", 1, "git's"));
+}
+
+// Mutation that fails it: the block read as text, whose first line is `---` and whose last words are a
+// heading; one of the two forms left out; or a line between two rules further down taken for a block.
+#[test]
+fn a_file_is_named_after_the_settings_it_opens_with_and_no_heading_is_read_in_them() {
+    let (d, bases) = workspace();
+    for (name, rule) in [("dashes", "---"), ("pluses", "+++")] {
+        let text = format!("{rule}\ntitle = lit\n{rule}\n\nThe lamp.\n\n## Lit\n");
+        put(d.path(), &format!("docs/{name}.md"), &text);
+        let file = format!("docs/{name}.md");
+        assert_eq!(
+            read(&format!("docs::{name}"), &bases),
+            place(&file, 5, "The lamp.")
+        );
+        assert_eq!(
+            read(&format!("docs::{name}::title_lit"), &bases),
+            Read::Nowhere
+        );
+        assert_eq!(
+            read(&format!("docs::{name}::lit"), &bases),
+            place(&file, 7, "## Lit")
+        );
+        // THE CONTROL: a line of the block is named by its number.
+        assert_eq!(
+            read(&format!("docs::{name}::2"), &bases),
+            place(&file, 2, "title = lit")
+        );
+    }
+    put(d.path(), "docs/only.md", "---\na: b\n---\n");
+    assert_eq!(read("docs::only", &bases), place("docs/only.md", 1, "---"));
+    put(d.path(), "docs/late.md", "\nOne.\n\n---\nLate\n---\n");
+    assert_eq!(read("docs::late", &bases), place("docs/late.md", 1, ""));
+    assert_eq!(
+        read("docs::late::late", &bases),
+        place("docs/late.md", 5, "Late")
+    );
+    // Another kind of file has no such block.
+    put(d.path(), "docs/plain.txt", "---\na: b\n---\nlamp\n");
+    assert_eq!(
+        read("docs::plain", &bases),
+        place("docs/plain.txt", 1, "---")
+    );
 }
 
 // Mutation that fails it: a link followed out of the directory a step is looked for in.

@@ -84,7 +84,8 @@ command! {
     /// A search that asks no words, no preset and no filter is refused.
     ///
     /// One word that is a citation, `<step>::<step>` or `<path>:<line>` or `<path>#<heading>`, is
-    /// answered with its place. A question asked from outside the workspace root, or where there is
+    /// answered with its place, but beside a filter, a preset, `--in`, `--members` or `--summarise`,
+    /// which only an index answers. A question asked from outside the workspace root, or where there is
     /// no workspace, is asked of the files under the working directory: as an expression, a glob or
     /// words, by its shape or by `--form`.
     pub Search = "search", "One question, asked of every index of the workspace, or of the files here outside one" {

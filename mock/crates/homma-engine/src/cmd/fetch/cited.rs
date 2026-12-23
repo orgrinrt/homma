@@ -38,6 +38,7 @@ impl Group {
 pub fn of(root: &Path, cfg: &Config, table: &FetchConfig, url: &str) -> Result<Vec<Group>, String> {
     use std::time::SystemTime;
 
+    use crate::cmd::search::current::Brought;
     use crate::cmd::search::{Beside, discover};
 
     if table.beside.is_empty() {
@@ -53,7 +54,7 @@ pub fn of(root: &Path, cfg: &Config, table: &FetchConfig, url: &str) -> Result<V
         &[("phrase", "true")],
         discover::of_workspace(cfg, root, &content, &search),
     );
-    Ok(beside.of(&[], SystemTime::now()))
+    Ok(beside.of(&[], SystemTime::now(), &mut Brought::default()))
 }
 
 /// None, since this engine asks no index.

@@ -4,9 +4,52 @@
 //! Nothing here walks, lists or measures: the refresh and the measure are the index crate's, read
 //! off the file itself. What is homma's is which of the two is tried and how the outcome is said.
 
-use muisti::layer::Index;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use muisti::layer::{self, Index};
+use muisti::repo::Words;
 use muisti::{Embedder, Error};
 use serde::Serialize;
+
+use super::discover::Place;
+
+/// How current a place was made before it was asked, where its file opened, and what the refresh
+/// could not read.
+pub type Opened = (Option<Currency>, Vec<String>);
+
+/// The indexes a run has brought current, by their files, and how each was. One is brought current
+/// once, however many questions of the run ask it.
+#[derive(Debug, Default)]
+pub struct Brought {
+    held: HashMap<PathBuf, Opened>,
+}
+
+impl Brought {
+    /// The place's index opened, and brought current where the run has not done so, or the error that
+    /// kept it shut; and how current it was made. Every way a search reaches a place goes through here,
+    /// so a question and a listing open, refresh and say a place alike.
+    pub fn open(&mut self, p: &Place) -> (Result<Index, Error>, Opened) {
+        let opened = match &p.shut {
+            // Stands in for the place so it stays a member; its line is the reason, not this error.
+            Some(why) => Err(Error::Cache(why.clone())),
+            None => layer::open(&p.index),
+        };
+        match opened {
+            Ok(mut index) => {
+                let how = self.held.entry(p.index.clone()).or_insert_with(|| {
+                    let (c, caveats) = bring(&mut index, &mut Words, p.build.as_deref());
+                    (Some(c), caveats)
+                });
+                (Ok(index), how.clone())
+            },
+            Err(e) => {
+                let moves = other_format(&e, p.build.as_deref());
+                (Err(e), (None, moves.into_iter().collect()))
+            },
+        }
+    }
+}
 
 /// How current an index was made for the question, or how far from current it was asked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

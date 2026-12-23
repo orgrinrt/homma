@@ -10,6 +10,7 @@ use muisti::repo::Words;
 use muisti::{Header, Source, Store};
 
 use super::discover::{Place, narrowed, places};
+use super::tests_alone::ask;
 use super::*;
 
 /// A planted workspace: a content repository and two members, each member's index holding one

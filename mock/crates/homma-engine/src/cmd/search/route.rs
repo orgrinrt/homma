@@ -61,7 +61,7 @@ pub fn of(ws: &Workspace<'_>, here: &Path, asked: &SearchArgs) -> Result<Route> 
 }
 
 /// The first flag of `asked` that only an index answers.
-fn index_alone(asked: &SearchArgs) -> Option<&'static str> {
+pub fn index_alone(asked: &SearchArgs) -> Option<&'static str> {
     [
         ("preset", asked.preset.is_some()),
         ("under", !asked.under.is_empty()),

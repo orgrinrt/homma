@@ -15,6 +15,7 @@ use anyhow::Result;
 use homma_api::SearchConfig;
 use serde::Serialize;
 
+use super::current::Brought;
 use super::discover::{self, Place};
 use super::out::{HitOut, render_each};
 use super::{Asked, ask};
@@ -123,8 +124,9 @@ impl Beside {
         }
     }
 
-    /// Each group's top hits, less the ones `hits` holds and the ones a group before it gave.
-    pub fn of(&self, hits: &[HitOut], now: SystemTime) -> Vec<BesideOut> {
+    /// Each group's top hits, less the ones `hits` holds and the ones a group before it gave. An index
+    /// `brought` holds is asked as it stands.
+    pub fn of(&self, hits: &[HitOut], now: SystemTime, brought: &mut Brought) -> Vec<BesideOut> {
         let mut given: Vec<BesideOut> = Vec::with_capacity(self.groups.len());
         for group in &self.groups {
             let (asked, places) = match &group.asked {
@@ -140,7 +142,8 @@ impl Beside {
             };
             let held = || hits.iter().chain(given.iter().flat_map(|g| &g.hits));
             // Every hit left out may be one of the top.
-            let answer = ask(places, asked, self.limit + held().count(), now);
+            let most = self.limit + held().count();
+            let answer = ask(places, asked, most, now, brought);
             let own = answer
                 .hits
                 .into_iter()

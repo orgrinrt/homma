@@ -34,7 +34,7 @@ pub mod route;
 
 pub use beside::Beside;
 pub use cite::cited;
-use current::Currency;
+use current::{Brought, Opened};
 use discover::Place;
 use framed::Frame;
 pub use out::{HitOut, IndexOut, SearchOut};
@@ -42,6 +42,8 @@ pub use preset::Asked;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_alone;
 #[cfg(test)]
 mod tests_beside;
 #[cfg(test)]
@@ -83,8 +85,9 @@ pub fn run(
     let model = summarise.map(summary::call::Asked::from);
     let summarise = summarise.zip(model.as_ref());
     let now = SystemTime::now();
-    let mut out = answer(&places, asked, limit, summarise, now);
-    out.beside = beside.of(&out.hits, now);
+    let mut brought = Brought::default();
+    let mut out = answer(&places, asked, limit, summarise, now, &mut brought);
+    out.beside = beside.of(&out.hits, now, &mut brought);
     out.uncited = uncited;
     let printed = frame.say(&out)?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
@@ -100,6 +103,11 @@ const SHOWN: usize = 200;
 /// `line` as the text of a place: less the blanks at its ends, and at most [`SHOWN`] characters of it.
 fn shortened(line: &str) -> String {
     line.trim().chars().take(SHOWN).collect()
+}
+
+/// What is said of an answer that stopped at the limit `n` with more there.
+fn cut_at(n: usize) -> String {
+    format!("cut at the limit, {n}: there are more, so raise it with `--limit`")
 }
 
 /// How many hits a question gives where `--limit` is not given.
@@ -122,6 +130,7 @@ pub fn pass_for(
     }
     Ok(Some(settings()?).filter(|s| summarise || s.enabled))
 }
+
 /// [`ask`], and where `summarise` is given, its hits through the pass with that table and model.
 pub fn answer<M: OneShot>(
     places: &[Place],
@@ -129,8 +138,9 @@ pub fn answer<M: OneShot>(
     limit: usize,
     summarise: Option<(&SummaryConfig, &M)>,
     now: SystemTime,
+    brought: &mut Brought,
 ) -> SearchOut {
-    summarised(ask(places, asked, limit, now), summarise)
+    summarised(ask(places, asked, limit, now, brought), summarise)
 }
 
 /// `out` with its hits through the pass, where `summarise` is given; a search with no hits makes no
@@ -157,8 +167,15 @@ fn summarised<M: OneShot>(
 }
 
 /// Ask `asked` of every place, one open at a time, at most `limit` hits, and shape the answer: a
-/// question's hits by rank, a listing's by the day each last changed, with its age.
-pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> SearchOut {
+/// question's hits by rank, a listing's by the day each last changed, with its age. A place `brought`
+/// holds is asked as it stands.
+pub fn ask(
+    places: &[Place],
+    asked: &Asked,
+    limit: usize,
+    now: SystemTime,
+    brought: &mut Brought,
+) -> SearchOut {
     let today = today(now);
     let q = Question::new(&asked.words, limit, today, &asked.narrowing);
     let lists = q.lists();
@@ -167,7 +184,7 @@ pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> Se
     let mut currencies: Vec<Opened> = Vec::with_capacity(places.len());
     let across: Across = layer::across(
         places.iter().map(|p| {
-            let (opened, how) = open_current(p);
+            let (opened, how) = brought.open(p);
             currencies.push(how);
             (p.name.clone(), opened)
         }),
@@ -234,31 +251,6 @@ pub fn age(days: i64) -> String {
         0 => "today".to_string(),
         1 => "1 day ago".to_string(),
         n => format!("{n} days ago"),
-    }
-}
-
-/// How current a place was made before it was asked, where its file opened, and what the refresh
-/// could not read.
-pub type Opened = (Option<Currency>, Vec<String>);
-
-/// The place's index opened and brought current, or the error that kept it shut; and how current
-/// it was made. Every way a search reaches a place goes through here, so a question and a listing
-/// open, refresh and say a place alike.
-pub fn open_current(p: &Place) -> (Result<layer::Index, muisti::Error>, Opened) {
-    let opened = match &p.shut {
-        // Stands in for the place so it stays a member; its line is the reason, not this error.
-        Some(why) => Err(muisti::Error::Cache(why.clone())),
-        None => layer::open(&p.index),
-    };
-    match opened {
-        Ok(mut index) => {
-            let (c, caveats) = current::bring(&mut index, &mut Words, p.build.as_deref());
-            (Ok(index), (Some(c), caveats))
-        },
-        Err(e) => {
-            let moves = current::other_format(&e, p.build.as_deref());
-            (Err(e), (None, moves.into_iter().collect()))
-        },
     }
 }
 

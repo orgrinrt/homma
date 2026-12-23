@@ -25,7 +25,7 @@ use nucleo_matcher::{Config, Matcher, Utf32Str};
 use serde::Serialize;
 
 use super::framed::{Answered, Frame};
-use super::{QUESTION_LIMIT, shortened};
+use super::{QUESTION_LIMIT, cut_at, shortened};
 use crate::cli::values::Form;
 use crate::cmd::Outcome;
 use crate::cmd::more::quoted::spelled;
@@ -91,10 +91,7 @@ impl HumanRender for FilesOut {
             }
         }
         if let Some(n) = self.cut {
-            writeln!(
-                out,
-                "cut at the limit, {n}: there are more, so raise it with `--limit`"
-            )?;
+            writeln!(out, "{}", cut_at(n))?;
         }
         for why in self.unread.iter().take(UNREAD_SHOWN) {
             writeln!(out, "not read: {}", spelled(why))?;

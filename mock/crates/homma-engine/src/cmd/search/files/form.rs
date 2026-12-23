@@ -7,8 +7,11 @@
 
 use crate::cli::values::Form;
 
-/// What only an expression holds. A brace is none: a glob holds one as well.
-const SIGNS: [char; 7] = ['\\', '^', '$', '|', '(', ')', '+'];
+/// What only an expression holds, among several words as in one.
+const SIGNS: [char; 4] = ['\\', '^', '$', '|'];
+
+/// What is a sign of an expression in one word. Among several a sentence holds them as well.
+const SIGNS_OF_A_WORD: [char; 3] = ['(', ')', '+'];
 
 /// Any run of characters, as an expression writes it. A glob writes the star alone, and may write it
 /// after a dot, so it is a sign only where the whole reads as an expression.
@@ -17,17 +20,22 @@ const ANY: &str = ".*";
 /// What a glob holds in one word.
 const GLOBS: [char; 3] = ['*', '?', '['];
 
+/// What a glob holds in one word and an expression may: it counts repeats there, and the word reads.
+const BRACE: char = '{';
+
 /// The form of `question`: a pattern where it holds a sign of an expression, by `reads` for the one a
-/// glob may hold too; a glob where it is one
-/// word that holds a sign of one; prose where it is several words; and a pattern where it is one
-/// plain word.
+/// glob may hold too; prose where it is several words; a glob where it is one word that holds a sign of
+/// one, by `reads` for the brace; and a pattern where it is one plain word.
 pub fn told(question: &str, reads: impl Fn(&str) -> bool) -> Form {
     let several = question.trim().contains(char::is_whitespace);
-    if question.contains(SIGNS) || (question.contains(ANY) && reads(question)) {
+    if question.contains(SIGNS)
+        || (!several && question.contains(SIGNS_OF_A_WORD))
+        || (question.contains(ANY) && reads(question))
+    {
         Form::Pattern
     } else if several {
         Form::Prose
-    } else if question.contains(GLOBS) {
+    } else if question.contains(GLOBS) || (question.contains(BRACE) && !reads(question)) {
         Form::Glob
     } else {
         Form::Pattern
@@ -38,8 +46,9 @@ pub fn told(question: &str, reads: impl Fn(&str) -> bool) -> Form {
 mod tests {
     use super::*;
 
-    // Mutation that fails it: any one sign left out of the signs, a brace put among them, or several
-    // plain words taken for a pattern.
+    // Mutation that fails it: any one sign left out of the signs, a brace put among them or taken for a
+    // glob's where it counts repeats, a sign of a word taken for one among several, or several plain
+    // words taken for a pattern.
     #[test]
     fn each_shape_of_question_is_told_as_its_form() {
         for question in [
@@ -52,6 +61,9 @@ mod tests {
             "fn (main|run)",
             "\\bword",
             "x+",
+            "foo()",
+            "(lantern",
+            "x{2,3}",
             "fn main\\(",
         ] {
             assert_eq!(
@@ -60,15 +72,32 @@ mod tests {
                 "{question}"
             );
         }
-        for question in ["*.rs", "src/*.rs", "*.{rs,toml}", "a?.md", "[ab].md", "**/tests/*", "*.*"]
-        {
+        for question in [
+            "*.rs",
+            "src/*.rs",
+            "*.{rs,toml}",
+            "a?.md",
+            "[ab].md",
+            "{a,b}.md",
+            "src/{a,b}",
+            "**/tests/*",
+            "*.*",
+        ] {
             assert_eq!(
                 told(question, |q| super::super::expression(q).is_ok()),
                 Form::Glob,
                 "{question}"
             );
         }
-        for question in ["where is the lamp lit", "what is foo.rs?", "a * b"] {
+        for question in [
+            "where is the lamp lit",
+            "what is foo.rs?",
+            "a * b",
+            "where is foo() called",
+            "what does foo(bar) do",
+            "the C++ side",
+            "a {b} c",
+        ] {
             assert_eq!(
                 told(question, |q| super::super::expression(q).is_ok()),
                 Form::Prose,

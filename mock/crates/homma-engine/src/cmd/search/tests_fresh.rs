@@ -13,6 +13,7 @@ use muisti::{Header, Store};
 
 use super::current::Currency;
 use super::discover::Place;
+use super::tests_alone::{answer, ask};
 use super::*;
 use crate::output::HumanRender;
 

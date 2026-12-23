@@ -7,6 +7,7 @@ use homma_api::SummaryConfig;
 use muisti::repo::{DocClass, RepoIndex, Root};
 
 use super::discover::Place;
+use super::tests_alone::ask;
 use super::tests_fresh::{NOW, answer_fresh, at, built, list, paths, planted, render, repository};
 use super::*;
 
