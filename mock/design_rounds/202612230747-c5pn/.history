@@ -1,0 +1,50 @@
+f3169f5c chore: lock src changelist 202612230747-c5pn
+a9d967cd test: record the whole suite over the merged tree
+1370c04e chore: merge dev into work/homma-search-and-fetch
+c57a4457 test: refuse a call whose hook gives no answer, from row to refusal
+2d0f878b docs: list the test of a hook that gives no answer
+e74e7139 chore: lock doc changelist 202612230747-c5pn
+973aa31b docs: name the host's page a hook's failure rule is taken from
+452a4bda docs: open a round on a hook that does not answer
+d0c0d2da chore: close design round 202612230623-yfti
+aaf5a3ac chore: lock src changelist 202612230623-yfti
+f3438c6a test: record the whole suite over the failure rule of a hook row
+eefe5426 chore: lock doc changelist 202612230623-yfti
+d6bd755c docs: hold a rule of refusal to the events where the host refuses
+4a8e25d3 docs: say on which events a failing hook refuses nothing
+66651731 chore: unlock design round, deprecate its locked design
+9cb5fbff fix: take a refusing rule only on events where the host refuses
+0c0851e8 chore: regenerate generated files after merge
+ce626909 chore: merge dev into work/homma-search-and-fetch
+ae81a2a5 chore: lock doc changelist 202612230623-yfti
+521c0828 docs: say what a failing hook refuses and where a rule on it is refused
+28ac88fd docs: open the correction on what the host holds a failure rule to
+b1cef7f6 chore: unlock design round, deprecate its locked design
+f6b28407 feat: carry a hook row's failure rule and move to kolli's trunk
+9f9521d5 feat: add the read verb and hold a choice's line to its command
+812ce2e2 feat: read the ecosystems as rows and give a shared config variants
+12840e32 docs: regenerate the design with no list on a line
+37f3168c chore: close design round 202612230618-tz0e
+c4954bad chore: lock src changelist 202612230618-tz0e
+04ad0207 test: record the whole suite with no list on a line
+c7ee9218 docs: list the source of a hook that refuses where it fails
+52c31b44 chore: lock doc changelist 202612230623-yfti
+a47347e6 refactor: take the giving of a list out of a line of a choice
+35c88901 docs: refuse a call whose hook failed where the hook's row says so
+aebc750e docs: open a round on a hook that fails
+a4f5e3dc chore: close design round 202612230433-s2gw
+94d5d5f0 chore: lock src changelist 202612230433-s2gw
+32e07c6f test: record the runs over the ecosystems as rows
+4912495f docs: list the source of a line that gives no list
+70d56aa6 chore: lock doc changelist 202612230618-tz0e
+68ea733a docs: say that a line of a choice gives no list
+a314305a fix: name the refusal of a row apart from the seats' rows
+2a5d5549 chore: close design round 202612230558-ccvn
+bbe21493 chore: lock src changelist 202612230558-ccvn
+eca3b652 test: record the whole suite over the merged tree
+cbca6a78 fix: hold a read to its own repository by a test and bound its lock
+7bb02128 fix: refuse a date in a row of the ecosystems
+3d840fa0 chore: merge dev into work/homma-read-and-ask
+5b270bdf docs: list the source of what a read sends and leaves behind
+6b755d24 chore: lock doc changelist 202612230558-ccvn
+05d2c3e5 docs: say what a read sends and leaves behind
