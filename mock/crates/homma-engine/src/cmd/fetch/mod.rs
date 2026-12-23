@@ -24,6 +24,7 @@ use serde::Serialize;
 
 use crate::cli::{Homma, OutputFormat, fetch as cli};
 use crate::cmd::Outcome;
+use crate::cmd::more::quoted::spelled;
 use crate::cmd::more::{self, Answer, Cut, Line, Word};
 
 /// Where the pages of an answer came from.
@@ -41,7 +42,7 @@ enum From {
 struct FetchOut<'u> {
     url:       &'u str,
     from:      From,
-    /// Whether the web gave what was held already.
+    /// Whether the records of the address say what they said before the fetch.
     #[serde(skip_serializing_if = "Option::is_none")]
     unchanged: Option<bool>,
     pages:     Vec<Page>,
@@ -52,7 +53,7 @@ struct FetchOut<'u> {
 
 /// One line on standard error, and the exit `code`.
 fn refused(line: &str, code: u8) -> Outcome {
-    eprintln!("homma fetch: {line}");
+    eprintln!("homma fetch: {}", spelled(line));
     Outcome::Exit(code)
 }
 
@@ -79,10 +80,7 @@ pub fn run(
 ) -> Result<Outcome> {
     if !is_address(url) {
         return Ok(refused(
-            &format!(
-                "`{}` is no address of the web: one opens with `http://` or `https://`",
-                one_line(url)
-            ),
+            &format!("`{url}` is no address of the web: one opens with `http://` or `https://`"),
             1,
         ));
     }
@@ -99,7 +97,10 @@ pub fn run(
     let held = held::of(root, &table.stores, url);
     told(&held.unread);
     let cited = cited::of(root, cfg, &table, url).unwrap_or_else(|why| {
-        eprintln!("homma fetch: what cites the address was not asked: {why}");
+        eprintln!(
+            "homma fetch: what cites the address was not asked: {}",
+            one_line(&why)
+        );
         Vec::new()
     });
     if !again {
@@ -161,8 +162,9 @@ pub fn run(
             &cited,
             &format!(
                 "`{}` ended well and no record of {url} is in the stores: it may hold the same bytes \
-                 under another address, or file its pages elsewhere",
-                command.words().join(" ")
+                 under another address, or file its pages elsewhere{}",
+                command.words().join(" "),
+                held_near(&now.near)
             ),
             1,
         );
@@ -176,6 +178,19 @@ pub fn run(
         cited,
     };
     answered(root, cfg, &out, output)
+}
+
+/// The end of a refusal that names the pages `near` the address, nothing where there is none.
+fn held_near(near: &[Page]) -> String {
+    let named: Vec<String> = near
+        .iter()
+        .map(|page| format!("{} of {}", page.path, page.url))
+        .collect();
+    if named.is_empty() {
+        String::new()
+    } else {
+        format!("; held under an address near it: {}", named.join(", "))
+    }
 }
 
 /// Whether `url` is an address of the web with something after its scheme, and so nothing a program
@@ -223,7 +238,7 @@ fn fetched(root: &Path, command: &Argv, url: &str, words: &[String]) -> Result<(
 /// What could not be read, each a line on standard error.
 fn told<'w>(lines: impl IntoIterator<Item = &'w String>) {
     for why in lines {
-        eprintln!("homma fetch: not read: {why}");
+        eprintln!("homma fetch: not read: {}", spelled(why));
     }
 }
 
@@ -260,11 +275,16 @@ fn to_a_person(out: &FetchOut<'_>) -> Result<Answer> {
         (From::Near, _) => {
             writeln!(text, "not held, and held under an address near it:")?;
         },
-        (_, Some(true)) => writeln!(text, "the web gave what was held already:")?,
+        (_, Some(true)) => {
+            writeln!(
+                text,
+                "fetched again, and its records say what they said before:"
+            )?;
+        },
         _ => {},
     }
     for page in &out.pages {
-        writeln!(text, "{}", page.path)?;
+        writeln!(text, "{}", spelled(&page.path))?;
         let near = (out.from == From::Near).then(|| one_line(&page.url));
         let away = (!page.here).then(|| "in git and not checked out here".to_string());
         let said: Vec<&str> = [&near, &page.title, &page.fetched, &page.content_type, &away]

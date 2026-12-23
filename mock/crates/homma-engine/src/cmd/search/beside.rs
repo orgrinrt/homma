@@ -18,6 +18,7 @@ use serde::Serialize;
 use super::discover::{self, Place};
 use super::out::{HitOut, render_each};
 use super::{Asked, ask};
+use crate::cmd::more::quoted::{spelled, spelled_under};
 
 /// One group, as printed.
 #[derive(Debug, Serialize)]
@@ -38,10 +39,10 @@ impl BesideOut {
             return Ok(());
         }
         writeln!(out)?;
-        writeln!(out, "{heading}, by the preset `{}`", self.preset)?;
+        writeln!(out, "{heading}, by the preset `{}`", spelled(&self.preset))?;
         render_each(&self.hits, out)?;
         for note in &self.notes {
-            writeln!(out, "  not asked: {note}")?;
+            writeln!(out, "  not asked: {}", spelled_under(note, "    "))?;
         }
         Ok(())
     }

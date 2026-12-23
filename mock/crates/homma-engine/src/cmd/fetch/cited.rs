@@ -49,7 +49,7 @@ pub fn of(root: &Path, cfg: &Config, table: &FetchConfig, url: &str) -> Result<V
         &search,
         &table.beside,
         table.beside_limit,
-        super::held::loosely(url),
+        super::held::phrase(url),
         &[("phrase", "true")],
         discover::of_workspace(cfg, root, &content, &search),
     );

@@ -8,6 +8,8 @@
 //! way to the web the verb has, and the one here writes a line down each time it is started.
 #![cfg(unix)]
 
+#[path = "fetch/records.rs"]
+mod records;
 mod support;
 
 use std::os::unix::fs::PermissionsExt;
@@ -185,7 +187,9 @@ fn a_fetch_said_outright_is_made_whatever_is_held_and_says_where_nothing_changed
     );
     let (_, out, _) = fetch(same.path(), &["--again", URL]);
     assert!(
-        out.starts_with("the web gave what was held already:\npages/old.html\n"),
+        out.starts_with(
+            "fetched again, and its records say what they said before:\npages/old.html\n"
+        ),
         "{out}"
     );
     assert!(!out.contains("a new fetch"), "{out}");
