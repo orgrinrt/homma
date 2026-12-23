@@ -60,7 +60,7 @@ pub const SETTINGS: &[Declared<Toml>] = &[
     Setting::<Text, User>::new(
         OUTSIDE_WORKSPACE,
         "",
-        "The workspace whose engine answers a call outside one, `homma search` among them; empty refuses.",
+        "The workspace whose engine, settings, store and model serve `homma search`, `read`, `more` and `diff` where there is none above; empty refuses them.",
     )
     .row(),
 ];

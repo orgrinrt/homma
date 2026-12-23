@@ -11,10 +11,12 @@
 #[path = "support/placed.rs"]
 mod placed;
 
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use homma::settings::OUTSIDE_WORKSPACE;
+use homma::{outside, workspace};
 use placed::{Placed, said};
 
 const ENGINE: &str = "#!/bin/sh\necho \"in $(pwd -P)\"\nfor word; do echo \"word $word\"; done\n";
@@ -26,7 +28,12 @@ struct Outside(Placed);
 
 impl Outside {
     fn new() -> Outside {
-        let placed = Placed::new(ENGINE, "");
+        Outside::of(ENGINE)
+    }
+
+    /// The same with the script `engine` as its engine.
+    fn of(engine: &str) -> Outside {
+        let placed = Placed::new(engine, "");
         std::fs::create_dir(placed.path("elsewhere")).unwrap();
         Outside(placed)
     }
@@ -99,18 +106,28 @@ fn a_verb_about_the_directory_runs_there_with_the_engine_of_the_workspace_named(
 }
 
 // Mutation that fails it: every verb let through, with which a status outside is of a workspace
-// that has nothing to do with the directory.
+// that has nothing to do with the directory. The last is a verb let through behind a flag of the
+// engine's, which no row is told by.
 #[test]
 fn a_verb_about_a_workspace_is_refused_outside_one_whatever_is_named() {
     let outside = Outside::new();
     outside.names_the_workspace();
-    for args in [&["status"][..], &["release", "run"], &["save"], &["rules", "about", "x"], &[]] {
+    for args in [
+        &["status"][..],
+        &["release", "run"],
+        &["save"],
+        &["rules", "about", "x"],
+        &["replace", "x", "y"],
+        &[],
+        &["--output", "json", "search", "x"],
+    ] {
         assert_refused(&outside.run(args), &["no homma.toml found", "HOMMA_ROOT"]);
     }
 }
 
 // Mutation that fails it: a refusal that names no setting, a relative path read against the
-// directory asked in, or a workspace with no manifest gone on with, which starts itself for ever.
+// directory asked in, or a workspace with no manifest gone on with, which is then refused for a pin
+// nobody wrote and not for the setting.
 #[test]
 fn a_verb_let_through_is_refused_naming_the_setting_where_it_names_no_workspace() {
     let outside = Outside::new();
@@ -191,6 +208,54 @@ fn a_workspace_named_from_the_home_directory_is_found_there() {
     let out = outside
         .call(&["search", "x"])
         .env("HOME", outside.0.path(""))
+        .output()
+        .unwrap();
+    outside.assert_reached(&out, "elsewhere", &["search", "x"]);
+}
+
+// Mutation that fails it: a row more, for `replace` say, or a second command of the launcher's own
+// left out of the rows of the process entry.
+#[test]
+fn the_rows_are_the_launchers_own_commands_and_the_verbs_let_through() {
+    let own = workspace::COMMANDS.iter().map(|row| row.name);
+    let wanted: Vec<_> = own.chain(LET_THROUGH).collect();
+    let rows: Vec<_> = outside::COMMANDS.iter().map(|row| row.name).collect();
+    assert_eq!(rows, wanted);
+}
+
+// Mutation that fails it: the second run waited on and its exit made the launcher's own.
+#[test]
+fn the_exit_of_a_verb_let_through_is_the_engines() {
+    let outside = Outside::of("#!/bin/sh\nexit 7\n");
+    outside.names_the_workspace();
+    let out = outside.run(&["search", "x"]);
+    assert_eq!(out.status.code(), Some(7), "{}", said(&out));
+}
+
+// Mutation that fails it: the second run started with the words after the verb alone, with which
+// what the launcher was told before it is lost.
+#[test]
+fn a_flag_of_the_launchers_holds_before_the_verb_and_after_it() {
+    let outside = Outside::new();
+    let named = format!("{OUTSIDE_WORKSPACE}={}", outside.0.path("repo").display());
+    for args in [["--cfg", &named, "search", "x"], ["search", "x", "--cfg", &named]] {
+        outside.assert_reached(&outside.run(&args), "elsewhere", &["search", "x"]);
+    }
+    outside.names_the_workspace();
+    let missing = outside.0.path("no-engine");
+    let out = outside.run(&["--engine", missing.to_str().unwrap(), "search", "x"]);
+    assert_refused(&out, &[missing.to_str().unwrap()]);
+}
+
+// Mutation that fails it: the second run started under the name of the file, with which `renki` leaves
+// the word `homma` that cargo gives a command of its own before the verb.
+#[test]
+fn a_launcher_started_as_a_command_of_cargo_reaches_the_engine_with_the_same_words() {
+    let outside = Outside::new();
+    outside.names_the_workspace();
+    let out = outside
+        .call(&["homma", "search", "x"])
+        .arg0("cargo-homma")
         .output()
         .unwrap();
     outside.assert_reached(&out, "elsewhere", &["search", "x"]);

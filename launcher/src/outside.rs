@@ -6,10 +6,11 @@
 //! The engine's verbs that run outside every workspace.
 //!
 //! The launcher finds its engine by the pin of a workspace, and outside every one there is none.
-//! A verb that is about the directory it is asked in needs no workspace all the same, so it runs
-//! with the engine of the one the person names in [`OUTSIDE_WORKSPACE`], as it does where
-//! `HOMMA_ROOT` names one. A verb that is about a workspace is no row here, since it would act on
-//! that one from a directory that has nothing to do with it.
+//! A verb that is asked about what lies where the person stands runs there all the same, with the
+//! engine of the workspace the person names in [`OUTSIDE_WORKSPACE`], which serves it as it does
+//! where `HOMMA_ROOT` names one: with its settings, its store and its model. A verb that is asked
+//! about a workspace is no row here, since it would act on that one from a directory that has
+//! nothing to do with it.
 
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ pub const COMMANDS: &[Command] = &[
     crate::workspace::COMMANDS[0],
     let_through("search", "The files under this directory, searched."),
     let_through("read", "A file, by what it holds before it is read whole."),
-    let_through("more", "What an earlier call here kept."),
+    let_through("more", "What an earlier call kept."),
     let_through(
         "diff",
         "The change of the repository here, in its short form.",
@@ -67,10 +68,13 @@ fn run(inv: &Invocation<'_>) -> Result<(), String> {
         .ok_or_else(|| format!("the launcher declares no setting {OUTSIDE_WORKSPACE:?}"))?;
     let root = named(text, home.as_deref(), inv.cwd())?;
     let own = std::env::current_exe().map_err(|e| format!("the launcher's own file: {e}"))?;
-    let refused = std::process::Command::new(&own)
-        .args(std::env::args_os().skip(1))
-        .env(variable, root)
-        .exec();
+    let mut words = std::env::args_os();
+    let mut again = std::process::Command::new(&own);
+    // `renki` reads the name it was started by, so the second run has it too.
+    if let Some(name) = words.next() {
+        again.arg0(name);
+    }
+    let refused = again.args(words).env(variable, root).exec();
     Err(format!("{} did not start again: {refused}", own.display()))
 }
 
