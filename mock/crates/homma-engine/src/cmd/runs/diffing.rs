@@ -29,8 +29,8 @@ impl Runs<cli::diff::Diff, set![Homma]> for Engine {
         };
 
         let hunks: Vec<_> = args.flag::<cli::diff::Hunk, _>().iter().copied().collect();
-        let whole = **args.flag::<cli::diff::Whole, _>();
-        let gist = **args.flag::<cli::diff::Abstract, _>();
+        let whole = args.flag::<cli::diff::Whole, _>().get();
+        let gist = args.flag::<cli::diff::Abstract, _>().get();
         let given = [(!hunks.is_empty(), "--hunk"), (whole, "--whole"), (gist, "--abstract")];
         for (a, b) in [(0, 1), (0, 2), (1, 2)] {
             at_most_one(given[a], given[b])?;

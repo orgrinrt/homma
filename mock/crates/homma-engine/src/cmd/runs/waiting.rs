@@ -23,7 +23,7 @@ impl Runs<cli::wait::Wait, set![Homma]> for Engine {
         let lock = word(args.flag::<cli::wait::Lock, _>());
         let pid = value(args.flag::<cli::wait::Pid, _>());
         let file = word(args.flag::<cli::wait::File, _>());
-        let gone = **args.flag::<cli::wait::Gone, _>();
+        let gone = args.flag::<cli::wait::Gone, _>().get();
         let given =
             [(lock.is_some(), "--lock"), (pid.is_some(), "--pid"), (file.is_some(), "--file")];
         for (a, b) in [(0, 1), (0, 2), (1, 2)] {
