@@ -24,7 +24,9 @@ command! {
     /// A file up to `whole_bytes` under `[read]` in the manifest is printed as it is. A longer one of
     /// prose gives a short abstract made by a small model, whose places are lines of the file, and
     /// the lines to type for the longer summary, where the abstract does not hold it all, and for the
-    /// file. A longer one of anything else is printed to the cap, the rest by `homma more`.
+    /// file. A longer one of Rust gives an outline made by a parser: the lines of each item and what it is
+    /// declared as, and the lines to type for one item and for the file. A longer one of anything else is
+    /// printed to the cap, the rest by `homma more`.
     ///
     /// What the model made is kept by the file's bytes: with the content repository where they are
     /// committed, in this clone for any other. With the pass of `[summary]` off, or a call that

@@ -45,6 +45,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
+name = "arvo-bits"
+version = "0.0.0"
+source = "git+https://github.com/orgrinrt/arvo.git?branch=dev#65d10bb9a188040469c56b7335e7f8023715ef02"
+dependencies = [
+ "arvo-format",
+ "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
+ "notko-hlist",
+]
+
+[[package]]
 name = "arvo-contracts"
 version = "0.0.0"
 source = "git+https://github.com/orgrinrt/arvo.git?branch=dev#65d10bb9a188040469c56b7335e7f8023715ef02"
@@ -1835,6 +1845,8 @@ dependencies = [
  "letkajenkka",
  "mockspace-store",
  "muisti",
+ "murre-core",
+ "murre-rust",
  "notko 0.0.1 (registry+https://github.com/rust-lang/crates.io-index)",
  "nucleo-matcher",
  "predicates",
@@ -2567,6 +2579,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "murre-core"
+version = "0.0.1-rc.1"
+source = "git+ssh://git@github.com/orgrinrt/murre?branch=dev#99da2552e332573b11a5ea08f57e9fa47d77e7f6"
+dependencies = [
+ "arvo-bits",
+ "arvo-format",
+ "arvo-numeral",
+ "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
+]
+
+[[package]]
+name = "murre-rust"
+version = "0.0.1-rc.1"
+source = "git+ssh://git@github.com/orgrinrt/murre?branch=dev#99da2552e332573b11a5ea08f57e9fa47d77e7f6"
+dependencies = [
+ "murre-core",
+ "murre-rustc-lexer",
+ "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
+]
+
+[[package]]
+name = "murre-rustc-lexer"
+version = "0.0.1-rc.1"
+source = "git+ssh://git@github.com/orgrinrt/murre?branch=dev#99da2552e332573b11a5ea08f57e9fa47d77e7f6"
+dependencies = [
+ "memchr",
+ "unicode-ident",
+ "unicode-properties",
+]
+
+[[package]]
 name = "nonempty"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2586,6 +2629,11 @@ checksum = "4856ec4bc0c44e913b2f2ac9804a7ef71a56477c27d0534cab579d2fe0ae957a"
 
 [[package]]
 name = "notko"
+version = "0.0.1"
+source = "git+https://github.com/orgrinrt/notko.git?branch=dev#f73666dafb634e8591f2180717646efc3eefc78f"
+
+[[package]]
+name = "notko-hlist"
 version = "0.0.1"
 source = "git+https://github.com/orgrinrt/notko.git?branch=dev#f73666dafb634e8591f2180717646efc3eefc78f"
 
@@ -3837,9 +3885,9 @@ checksum = "7eec5d1121208364f6793f7d2e222bf75a915c19557537745b195b253dd64217"
 
 [[package]]
 name = "unicode-ident"
-version = "1.0.24"
+version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
+checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "unicode-normalization"
@@ -3849,6 +3897,12 @@ checksum = "5fd4f6878c9cb28d874b009da9e8d183b5abc80117c40bbd187a1fde336be6e8"
 dependencies = [
  "tinyvec",
 ]
+
+[[package]]
+name = "unicode-properties"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 
 [[package]]
 name = "unicode-segmentation"

@@ -161,6 +161,7 @@
     "homma-engine::diff_choices": "1b2e6ee6f94d6b148815e74dd1c371e5fdafb7887223e1c443308619de062720",
     "homma-engine::diff_settings": "7cd6f3bbdc3e3853de1778ef87d9ddbacd3ee7335ab7381b6b7aa42e5af88553",
     "homma-engine::diff_which": "7e6c1139a63a0890fd74fff199546373c795aa4e3085a37d78c3d3c39bb2c280",
+    "homma-engine::read_outline": "8812f2be9c429add8f83bc5a88ec1e5704f22ae433cd5489af1e5adb8bad62da",
     "homma-engine::replace": "97be9fa2f205fa935c69f5990244589be534cf6146991023ba9a3c0da41c4e05",
     "homma-engine::save": "bfd807671ad2c68db25452ed7df9b478f94353ee2a3d112f5d1b594bf4605da3",
     "homma-engine::save_beside_a_session": "b53c9f41e77f2c520a8ccfed63dc96d6840040b4262f4ee6b3fa3138bbb100bb",
