@@ -1,0 +1,50 @@
+fe79353f chore: lock src changelist 202612230220-b4ez
+6b8084f9 chore: merge dev into work/rw-08b-every-verb-shares-one-frame-a-call-continued-by-a
+cfcd0ad1 docs: list the source of the flag question's one reading
+88ee9b83 chore: lock doc changelist 202612230220-b4ez
+493d33d3 docs: ask the flag question of each command of a span
+776838e3 docs: open a round on one reading of a span for the flag question
+7fe02db7 chore: close design round 202612230046
+b2a99163 chore: lock src changelist 202612230046
+81a22357 fix: say the line of a cut though the text could not be written
+2c906f19 fix: end the asking of a span at a quote and at a word for a command
+1c08d5a5 chore: lock doc changelist 202612230046
+8f50889a docs: correct the frame's design after the reading of its source
+4303caf0 docs: return to the frame's topic after the reading of its source
+e872afb1 chore: unlock design round, deprecate its locked design
+b2d68868 feat: answer through one frame and take a cut answer up with `more`
+41e44eb6 chore: lock doc changelist 202612230046
+6a2580e3 docs: design the frame again after its first reading
+568ec567 chore: deprecate doc changelist 202612230046
+5d7d7fba docs: design the frame every verb shares
+193b3c86 docs: open the round on the frame every verb shares
+447e4b4b feat: read a shell call into its commands for `seat denied`
+03d8ea95 chore: close design round 202612222343
+02b4b7a6 chore: lock src changelist 202612222343
+80905225 test: record the suites over a shell call read into its commands
+87ab10ec fix: take a code span with a placeholder whole
+3a9bf98e chore: lock doc changelist 202612222343
+a719a271 docs: take a span with a placeholder whole
+cd60d2b9 chore: close design round 202612222326
+772a7dad chore: lock src changelist 202612222326
+6542d285 fix: refuse `--all` beside a repository in `release versions`
+ce78cc83 fix: judge an older answer to the gate by all it decides
+669f4ee5 chore: lock doc changelist 202612222326
+2c1f210e docs: judge what an older answer to the gate decides
+a23d2e04 chore: regenerate generated files after merge
+7660f5d0 chore: merge dev into work/rw-k1-a-crate-of-kolli-reads-a-shell-call-in
+3410cea4 chore: close design round 202612222103
+cee10c68 chore: lock src changelist 202612222103
+d2cf06fb test: hold a line that begins with a colon to a command
+52c7fdc7 test: record the suites over the merged tree
+9a77eb90 chore: merge dev into work/homma-oneshot-is-a-mode
+f43770f5 chore: close design round 202612222201-lx1d
+5fe77a1b chore: lock src changelist 202612222201-lx1d
+fd979f4c test: record the suites over the last of the round
+b74709b3 fix: keep the word of a hidden verb off the screen of start wait
+1ab05d4e fix: name what each exit of start wait covers
+f2e6abc7 chore: lock doc changelist 202612222201-lx1d
+25ef4aca docs: let an operand stand in any rule between flags
+c7e3aeeb docs: any rule between flags may name an operand
+dcb5f8c2 chore: unlock design round, deprecate its locked design
+4801cb11 test: record the suites over what the one reader left
