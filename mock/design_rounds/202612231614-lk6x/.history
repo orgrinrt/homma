@@ -1,0 +1,50 @@
+479efcbb chore: lock src changelist 202612231614-lk6x
+9a770aa8 test: record the whole suite over what a search waits
+00ac332d chore: regenerate generated files after merge
+0db599c8 chore: merge dev into work/homma-search-through-the-frame
+b47f71d8 fix: have a group say which of its indexes were asked behind
+c0bff958 chore: lock doc changelist 202612231614-lk6x
+45273f8f docs: have a group say which of its indexes are behind
+ba742467 chore: unlock design round, deprecate its locked design
+bb72290d feat: bound what a search waits for other writers of its indexes
+961c842e docs: open the source of how long a search waits
+1929637c chore: lock doc changelist 202612231614-lk6x
+e7a6f38d docs: bound what a search waits for other writers of its indexes
+6e0399a9 docs: open the round on how long a search waits
+7b23d14f chore: close design round 202612231538-ec2b
+09ba2e70 chore: lock src changelist 202612231538-ec2b
+ea5394ff test: record the whole suite over the shape of a question
+8d130b0b feat: run search, read, more and diff outside a workspace
+5fd87f12 fix: ask the groups with the question, and read past a byte order mark
+3f99dc4f chore: lock doc changelist 202612231538-ec2b
+b7dfc396 docs: name which blocks are settings and which directory is git's
+e27672aa chore: unlock design round, deprecate its locked design
+41cbc939 feat: tell a question's form and its place by what it says
+b77f0cae docs: open the source of what the shape of a question says
+62c5fc08 chore: lock doc changelist 202612231538-ec2b
+1bc0d48d docs: say what the shape of a question tells, and which places it names
+13fa6529 docs: open the round on what the shape of a question says
+9ceda4c5 chore: close design round 202612231452-pj53
+87081790 chore: lock src changelist 202612231452-pj53
+5f39c3eb test: record the whole suite over a search through the frame
+0e021021 fix: read no manifest for a document of files
+5fea110f chore: lock doc changelist 202612231452-pj53
+4aae1316 docs: put right what a search reads and where its rest is taken up
+b7e28a89 docs: put right what a search reads and where its rest is taken up
+dd7fd7a2 chore: unlock design round, deprecate its locked design
+d8b09d91 chore: close design round 202612231433-a58g
+6104301c chore: lock src changelist 202612231433-a58g
+ed73750e test: record the whole suite over the engine outside a workspace
+fb2437d9 docs: say in the readme how a call outside a workspace is served
+fa054db1 fix: start the launcher again under the name it was started by
+f65e0123 docs: cover the engine's test in the source changelist
+7ff01485 chore: lock doc changelist 202612231433-a58g
+2251081f docs: say what the named workspace does for a call outside it
+21422adc feat: print what a search answers through the frame
+72b1b97d docs: answer the second deprecated changelist
+0f37599e docs: take up what a diff takes of the named workspace
+7b7e9e41 docs: take up what the named workspace does for a call
+cc306a83 chore: unlock the design round and deprecate its second design
+5080b7e7 docs: open the source of a search that answers through the frame
+9ad634ac chore: lock doc changelist 202612231452-pj53
+39c6d8c0 docs: say how a search is printed, and where its rest is kept
