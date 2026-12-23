@@ -76,6 +76,7 @@ pub use config::surface::{AddedEntry, SurfaceConfig};
 pub use config::tables::{
     AskConfig,
     CANNOT_SERVE,
+    MoreConfig,
     ONESHOT_KEY_VAR,
     ReleaseConfig,
     SUMMARY_LIMIT,

@@ -1,0 +1,217 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! The third question of `homma tools uncovered`: a flag a rule, a principle, a skill or a mode
+//! gives a command of homma that the command does not declare.
+//!
+//! The reader is asked, through a handler whose every command does nothing. The unbroken run of
+//! words after `homma` that name commands is followed down the declarations, and each later word
+//! that opens with a dash is read after those words, alone and with `--help` after it. A flag the
+//! reader does not know is refused as unknown before the help is reached, and that refusal is the
+//! finding; any other stop is none.
+
+use std::collections::BTreeSet;
+
+use kolli::{Bound, Command, Handler, Outcome, Refusal, Runs, Shape, Stop, Trail};
+use kolli_args::{FlagSet, OperandSet};
+
+use super::not_offered::{Item, homma_command};
+use crate::cli::{self, Homma};
+
+/// A handler that runs nothing, whatever line it is given.
+struct Unrun;
+
+impl Handler for Unrun {
+    type Out = ();
+    type Root = Homma;
+}
+
+impl<C: Command, P: Trail> Runs<C, P> for Unrun
+where
+    C::Flags: FlagSet,
+    C::Operands: OperandSet,
+{
+    fn run<'a>(&mut self, _: Bound<'a, C, P>) {}
+}
+
+/// Whether `word` ends what homma is given in a span: a separator of the shell, a word that ends a
+/// command with `;`, or a redirection. A word in angle brackets, `<name>`, stands for an operand
+/// and is none.
+fn ends_the_command(word: &str) -> bool {
+    let stands_for_a_word = word.len() > 2 && word.starts_with('<') && word.ends_with('>');
+    matches!(word, "|" | "||" | "&&" | ";" | "&")
+        || word.ends_with(';')
+        || (word.contains(['<', '>']) && !stands_for_a_word)
+}
+
+/// How many words the command `run` names takes before a tail it hands on, where it hands one on.
+fn words_before_a_tail(run: &[&str]) -> Option<usize> {
+    let mut line = run.to_vec();
+    line.push("--help");
+    let Outcome::Err(Stop::Help(help)) = kolli::read(&line, &mut Unrun) else {
+        return None;
+    };
+    help.operands
+        .iter()
+        .position(|operand| operand.shape == Shape::Handed)
+}
+
+/// The reader's line for each flag of `command`, a span's text whose first word is `homma`, that
+/// the command it names does not declare, in the order they stand.
+fn unknown(command: &str) -> Vec<String> {
+    let mut words = command.split_whitespace().skip(1).peekable();
+    let mut within = cli::commands();
+    let mut run: Vec<&str> = Vec::new();
+    while let Some(named) = words
+        .peek()
+        .and_then(|word| within.iter().find(|c| c.name == *word))
+    {
+        run.push(named.name);
+        within = named.sub;
+        words.next();
+    }
+    let tail_after = words_before_a_tail(&run);
+    let mut plain = 0usize;
+    let mut found = Vec::new();
+    for word in words {
+        // A tail after an operand starts at the argument after it, whatever that is; a tail that is
+        // the first operand starts at the first word that is no flag, so the flags before it are
+        // this line's.
+        let in_the_tail = tail_after.is_some_and(|before| before > 0 && before == plain);
+        if in_the_tail || word == "--" || ends_the_command(word) {
+            break;
+        }
+        if word.starts_with('-') && word != "-" {
+            let mut line = run.clone();
+            line.extend([word, "--help"]);
+            if let Outcome::Err(Stop::Refused(
+                refusal @ Refusal::UnknownFlag {
+                    ..
+                },
+            )) = kolli::read(&line, &mut Unrun)
+            {
+                found.push(crate::screen::refused(&refusal));
+            }
+            continue;
+        }
+        // The flags after a word that names a command are that command's, and the words of a tail
+        // handed on are whatever takes the tail's.
+        if within.iter().any(|c| c.name == word) || tail_after == Some(0) {
+            break;
+        }
+        plain += 1;
+    }
+    found
+}
+
+/// One line a flag of a `homma` command of `items` that its command does not declare: the item's
+/// kind and name, the command as written and the reader's line for the flag, apart by tabs.
+pub(super) fn named(items: &[Item<'_>]) -> BTreeSet<String> {
+    let mut lines = BTreeSet::new();
+    for item in items {
+        for command in item.spans.iter().filter_map(|span| homma_command(span)) {
+            for refusal in unknown(command) {
+                lines.insert(format!(
+                    "{}\t{}\t{command}\t{refusal}",
+                    item.kind, item.name
+                ));
+            }
+        }
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether `command` has a finding, and that each names the flag `flag`.
+    fn finds(command: &str, flag: &str) -> bool {
+        let found = unknown(command);
+        assert!(found.iter().all(|line| line.contains(flag)), "{found:?}");
+        !found.is_empty()
+    }
+
+    // Mutation that fails it: the lists of the commands above left out, which names the root's
+    // `--dir`, or a flag that wants its value taken for one the reader does not know.
+    #[test]
+    fn a_flag_the_command_or_one_above_it_declares_is_no_finding() {
+        assert_eq!(
+            unknown("homma tools rows --format json"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unknown("homma tools rows --dir /w --format"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unknown("homma -vv status --output json"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            unknown("homma what <words> --limit 3 --no-mock"),
+            Vec::<String>::new()
+        );
+    }
+
+    // Mutation that fails it: nothing asked of the reader, or a refusal of another kind taken for
+    // this one.
+    #[test]
+    fn a_flag_no_command_on_the_trail_declares_is_found_with_the_readers_line() {
+        let found = unknown("homma tools rows --fromat json");
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("homma: "), "{}", found[0]);
+        assert!(found[0].contains("--fromat"), "{}", found[0]);
+        assert!(found[0].contains("--format"), "the near miss: {}", found[0]);
+        assert!(finds("homma what <words> --bogus", "--bogus"));
+        assert!(finds("homma --bogus", "--bogus"));
+        assert!(finds("homma status -Z", "-Z"));
+    }
+
+    // Mutation that fails it: the asking carried on past a word that ends it, which names the flag
+    // of another program, of a tool, of a tail handed on or of a later command.
+    #[test]
+    fn the_asking_ends_where_the_words_are_no_longer_the_commands_own() {
+        // a tool's own word at the root and under a group
+        assert!(!finds("homma msg kiosk --bogus", "--bogus"));
+        assert!(!finds("homma rules show --bogus", "--bogus"));
+        // a tail handed on after its operand, and the flag before the operand asked
+        assert!(!finds("homma tools run lint --bogus", "--bogus"));
+        assert!(finds("homma tools run --bogus lint", "--bogus"));
+        // the shell's words, and an operand written in angle brackets, which is none of them
+        assert!(!finds("homma tools | grep -i x", "-i"));
+        assert!(!finds("homma status 2>&1 | head -20", "-20"));
+        assert!(!finds("homma status; ls -la", "-la"));
+        assert!(!finds("homma status && ls -la", "-la"));
+        assert!(finds("homma seat offered <seat> --bogus", "--bogus"));
+        // after `--` the reader takes no flag, and a lone dash is a value
+        assert!(!finds("homma ask -- --bogus", "--bogus"));
+        assert!(!finds("homma summarise --brief b - ", "-"));
+        // a later command word, whose flags are its own
+        assert!(!finds(
+            "homma --output json tools rows --fromat json",
+            "--fromat"
+        ));
+    }
+
+    // Mutation that fails it: the line read through the engine, under which `homma ask -- --help`
+    // asks a model and `homma rules -- --help` starts a tool. Every line of these runs a command
+    // here, and each returns having done nothing.
+    #[test]
+    fn a_line_read_for_the_question_runs_nothing() {
+        for line in [
+            &["ask", "--", "--help"][..],
+            &["rules", "--", "--help"],
+            &["tools", "run", "lint", "--help"],
+            &["hook", "run", "pre-commit"],
+            &["status"],
+        ] {
+            assert!(
+                matches!(kolli::read(line, &mut Unrun), Outcome::Ok(())),
+                "{line:?}"
+            );
+        }
+    }
+}

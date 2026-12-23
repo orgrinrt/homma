@@ -38,11 +38,13 @@ pub mod identity;
 pub mod local;
 pub mod migrate;
 pub mod milestone;
+pub mod more;
 pub mod oneshot;
 pub mod org;
 pub mod release;
 pub mod repo;
 pub mod rules;
+pub mod sample;
 #[cfg(feature = "search")]
 pub mod search;
 pub mod seat;
@@ -163,8 +165,10 @@ homma!(
     what::What,
     search::Search,
     ask::Ask,
+    more::More,
     summarise::Summarise,
     oneshot::Oneshot,
+    sample::Sample,
     help::Help,
 );
 
@@ -196,8 +200,10 @@ homma!(
     tools::Tools,
     what::What,
     ask::Ask,
+    more::More,
     summarise::Summarise,
     oneshot::Oneshot,
+    sample::Sample,
     help::Help,
 );
 

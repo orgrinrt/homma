@@ -78,6 +78,10 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ask: Option<toml::Value>,
 
+    /// What bounds a call taken up by the next. Read as `homma_api::MoreConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub more: Option<toml::Value>,
+
     /// A workspace's own words for `homma what`. Read as `homma_api::WhatConfig`
     /// by that verb alone; same reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]

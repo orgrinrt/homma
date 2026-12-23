@@ -310,13 +310,26 @@ pub(crate) fn branches_for<'a>(cfg: &'a Config, root: &Path) -> (&'a str, &'a st
 /// # Errors
 /// Git's words where `root` is not in a repository.
 pub(crate) fn homma_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
-    let out = homma_core::release::git::named(
-        root,
-        &["rev-parse", "--absolute-git-dir"],
-        &[("LC_ALL", "C")],
-        None,
-    )
-    .map_err(|e| format!("git did not start: {e}"))?;
+    homma_under(root, name, &["rev-parse", "--absolute-git-dir"])
+}
+
+/// [`homma_dir`] under the common git directory, which every worktree of a clone shares, where a
+/// verb keeps what one worktree leaves for a call made in another.
+///
+/// # Errors
+/// Git's words where `root` is not in a repository.
+pub(crate) fn homma_common_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
+    homma_under(root, name, &[
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    ])
+}
+
+/// `homma/<name>` under the directory git answers `asked` with at `root`.
+fn homma_under(root: &Path, name: &str, asked: &[&str]) -> Result<PathBuf, String> {
+    let out = homma_core::release::git::named(root, asked, &[("LC_ALL", "C")], None)
+        .map_err(|e| format!("git did not start: {e}"))?;
     if !out.ok() {
         return Err(out.stderr.trim().to_string());
     }

@@ -169,6 +169,10 @@ parsed!(
     Size: usize = "n"
 );
 parsed!(
+    /// The number a rest is kept under.
+    KeptNumber: u64 = "n"
+);
+parsed!(
     /// An open file descriptor's number.
     Descriptor: i32 = "fd"
 );

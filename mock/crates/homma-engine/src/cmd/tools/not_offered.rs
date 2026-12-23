@@ -36,7 +36,7 @@ pub(super) struct Item<'a> {
 }
 
 /// The command `span` names where its first word is `homma`, its text trimmed.
-fn homma_command(span: &str) -> Option<&str> {
+pub(super) fn homma_command(span: &str) -> Option<&str> {
     (span.split_whitespace().next()? == "homma").then(|| span.trim())
 }
 

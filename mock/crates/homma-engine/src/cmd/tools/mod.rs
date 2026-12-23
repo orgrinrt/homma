@@ -27,6 +27,7 @@ pub mod cache;
 pub mod descriptor;
 #[cfg(unix)]
 pub mod dispatch;
+mod flags;
 #[cfg(unix)]
 mod host;
 pub mod listing;

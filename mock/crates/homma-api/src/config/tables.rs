@@ -135,6 +135,30 @@ impl Default for AskConfig {
     }
 }
 
+/// What bounds a call taken up by the next, the `[more]` table: where an answer is cut, and how long
+/// and how much of what was cut is kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MoreConfig {
+    /// Bytes of an answer printed where it is cut. An answer is cut only where its rest is at least
+    /// as many, so one of up to twice this prints whole.
+    pub cap_bytes:    NonZeroU64,
+    /// Hours after it was kept a rest is taken away.
+    pub expire_hours: u64,
+    /// Bytes what is kept is cut back under, the longest unwritten first.
+    pub max_bytes:    u64,
+}
+
+impl Default for MoreConfig {
+    fn default() -> Self {
+        Self {
+            cap_bytes:    NonZeroU64::new(12_000).expect("twelve thousand is above zero"),
+            expire_hours: 24,
+            max_bytes:    16 * 1024 * 1024,
+        }
+    }
+}
+
 /// A workspace's own words for `homma what`, the `[what]` table: groups of
 /// words that mean the same in that workspace, joined to the compiled table.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,6 +217,17 @@ mod tests {
         assert_eq!(w.synonyms, [vec!["a", "b"], vec!["c"]]);
         assert!(WhatConfig::default().synonyms.is_empty());
         assert!(toml::from_str::<WhatConfig>("synonym = [[\"a\"]]\n").is_err());
+    }
+
+    /// Failing control: a `u64` cap takes `0`, and a table that reads an unknown key takes `keep`.
+    #[test]
+    fn the_more_table_has_its_defaults_and_refuses_a_cap_of_nothing_and_an_unknown_key() {
+        let m: MoreConfig = toml::from_str("expire_hours = 1\n").unwrap();
+        assert_eq!(m.expire_hours, 1);
+        assert_eq!(m.cap_bytes.get(), 12_000);
+        assert_eq!(m.max_bytes, 16 * 1024 * 1024);
+        assert!(toml::from_str::<MoreConfig>("cap_bytes = 0\n").is_err());
+        assert!(toml::from_str::<MoreConfig>("keep = 1\n").is_err());
     }
 
     /// Failing control: a default of `true`, or a table that reads an unknown key, fails here.

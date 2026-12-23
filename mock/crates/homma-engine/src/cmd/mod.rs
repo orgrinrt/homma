@@ -46,6 +46,7 @@ pub mod lease;
 pub mod local;
 pub mod migrate;
 pub mod milestone;
+pub mod more;
 pub mod nudge;
 pub mod org;
 pub mod registry;
