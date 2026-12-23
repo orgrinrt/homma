@@ -22,7 +22,12 @@ fn the_readme_beside_the_templates_is_not_one() {
         ("rust_required", "README.md", "# the rust ones\n"),
         ("rust_required", "deny.toml", "x\n"),
     ]);
-    let names: Vec<_> = f.templates().into_iter().map(|t| t.file_name).collect();
+    let names: Vec<_> = f
+        .shared()
+        .templates
+        .into_iter()
+        .map(|t| t.file_name)
+        .collect();
     assert_eq!(names, vec!["deny.toml".to_string()]);
 }
 
@@ -32,7 +37,41 @@ fn a_directory_naming_an_unknown_ecosystem_is_refused_at_load() {
     // wrong would otherwise turn a required config into a silently unplaced
     // one, which is the failure this whole directory exists to prevent.
     let f = Fixture::new(&[("ruby_required", "gemfile", "a\n")]);
-    assert!(matches!(templates(&f.ws), Err(TemplateError::BadTag(..))));
+    assert!(matches!(
+        Shared::read(&f.ws),
+        Err(TemplateError::BadTag(..))
+    ));
+}
+
+#[test]
+fn a_directory_is_refused_where_the_workspace_has_no_row_for_it() {
+    // Mutation: a name read without the file of the rows, so a workspace that
+    // declares nothing is compared as if it did.
+    let f = Fixture::new(&[("", ECOSYSTEMS_FILE, ""), ("rust_required", "deny.toml", "a\n")]);
+    let Err(e @ TemplateError::BadTag(..)) = Shared::read(&f.ws) else {
+        panic!("a directory with no row was read");
+    };
+    let line = e.to_string();
+    assert!(line.contains("rust_required"), "{line}");
+    assert!(line.contains(ECOSYSTEMS_FILE), "{line}");
+    std::fs::remove_file(f.ws.join(CONFIGS_DIR).join(ECOSYSTEMS_FILE)).unwrap();
+    assert!(matches!(
+        Shared::read(&f.ws),
+        Err(TemplateError::BadTag(..))
+    ));
+}
+
+#[test]
+fn the_rows_are_no_config_and_a_refused_one_refuses_the_load_by_its_file() {
+    let f = Fixture::new(&[]);
+    assert!(f.shared().is_empty(), "the rows were read as a config");
+    let f = Fixture::new(&[("", ECOSYSTEMS_FILE, "[x]\nwithin = \"y\"\n")]);
+    let Err(e @ TemplateError::BadRow(..)) = Shared::read(&f.ws) else {
+        panic!("a row within nothing was read");
+    };
+    let line = e.to_string();
+    assert!(line.contains(ECOSYSTEMS_FILE), "{line}");
+    assert!(line.contains("`x` is within `y`"), "{line}");
 }
 
 #[test]
@@ -41,7 +80,10 @@ fn one_file_under_two_tag_directories_is_refused_at_load() {
         ("rust_required", "deny.toml", "a\n"),
         ("deno_suggested", "deny.toml", "b\n"),
     ]);
-    assert!(matches!(templates(&f.ws), Err(TemplateError::Conflict(..))));
+    assert!(matches!(
+        Shared::read(&f.ws),
+        Err(TemplateError::Conflict(..))
+    ));
 }
 
 #[test]
@@ -50,7 +92,7 @@ fn a_file_of_a_set_and_of_a_narrower_one_loads_whichever_is_read_first() {
     // the directories.
     for (wide, narrow) in [("rust_required", "rust_network_required"), ("rust", "rust_nightly")] {
         let f = Fixture::new(&[(wide, "deny.toml", "a\n"), (narrow, "deny.toml", "b\n")]);
-        let bodies: Vec<_> = f.templates().into_iter().map(|t| t.body).collect();
+        let bodies: Vec<_> = f.shared().templates.into_iter().map(|t| t.body).collect();
         assert_eq!(bodies.len(), 2, "{wide} and {narrow}");
     }
     // The controls: two parts of one set overlap with nothing to say which applies, and a
@@ -62,22 +104,51 @@ fn a_file_of_a_set_and_of_a_narrower_one_loads_whichever_is_read_first() {
     ] {
         let f = Fixture::new(&[(one, "deny.toml", "a\n"), (other, "deny.toml", "b\n")]);
         assert!(
-            matches!(templates(&f.ws), Err(TemplateError::Conflict(..))),
+            matches!(Shared::read(&f.ws), Err(TemplateError::Conflict(..))),
             "{one} and {other}"
         );
     }
 }
 
 #[test]
+fn two_copies_neither_of_which_is_the_narrower_are_refused() {
+    // Mutation: a variant asked for in one direction alone, so the copy of `b`
+    // stands in for one whose directory names `c`, a part of `b`.
+    let rows = "[a]\n[b]\nwithin = \"a\"\n[c]\nwithin = \"b\"\n";
+    let load = |one: &str, other: &str| {
+        let f = Fixture::new(&[
+            ("", ECOSYSTEMS_FILE, rows),
+            (one, "x.toml", "1\n"),
+            (other, "x.toml", "2\n"),
+        ]);
+        Shared::read(&f.ws)
+    };
+    for (one, other) in [("a+c", "b"), ("a+b", "b"), ("a+b", "b_suggested"), ("b", "b_suggested")] {
+        assert!(
+            matches!(load(one, other), Err(TemplateError::Conflict(..))),
+            "{one} and {other}"
+        );
+    }
+    // The control: a part and a part of a part of one set are both narrower.
+    assert!(load("a", "b+c").is_ok());
+}
+
+#[test]
 fn a_tagged_file_conflicts_with_an_untagged_one_of_the_same_name() {
     let f = Fixture::new(&[("", "deny.toml", "a\n"), ("rust_required", "deny.toml", "b\n")]);
-    assert!(matches!(templates(&f.ws), Err(TemplateError::Conflict(..))));
+    assert!(matches!(
+        Shared::read(&f.ws),
+        Err(TemplateError::Conflict(..))
+    ));
 }
 
 #[test]
 fn one_directory_naming_an_ecosystem_twice_is_refused_at_load() {
     let f = Fixture::new(&[("rust_required+rust_suggested", "deny.toml", "a\n")]);
-    assert!(matches!(templates(&f.ws), Err(TemplateError::BadTag(..))));
+    assert!(matches!(
+        Shared::read(&f.ws),
+        Err(TemplateError::BadTag(..))
+    ));
 }
 
 #[test]
@@ -86,7 +157,7 @@ fn a_missing_configs_directory_is_an_error_rather_than_an_empty_list() {
     // success because it could not run.
     let dir = tempfile::tempdir().unwrap();
     assert!(matches!(
-        templates(dir.path()),
+        Shared::read(dir.path()),
         Err(TemplateError::Missing(_))
     ));
 }
@@ -102,7 +173,9 @@ fn a_well_formed_directory_loads_rather_than_refusing() {
         ("any", "editorconfig", "c\n"),
         ("", "mystery.toml", "?\n"),
     ]);
-    let loaded = templates(&f.ws).expect("a well-formed directory must load");
+    let loaded = Shared::read(&f.ws)
+        .expect("a well-formed directory must load")
+        .templates;
     let names: Vec<_> = loaded.iter().map(|t| t.file_name.as_str()).collect();
     assert_eq!(names, vec![
         "deno-lint.json",

@@ -24,6 +24,9 @@ fn bin() -> Command {
 
 const DENY: &str = "[bans]\nmultiple-versions = \"deny\"\n";
 
+/// The rows of the ecosystems the fixtures name.
+const ROWS: &str = "[rust]\nhas = [\"Cargo.toml\"]\n";
+
 /// A workspace with one Rust member and the shared configs laid out under
 /// `tag_dir`, which is empty for the untagged case.
 ///
@@ -41,6 +44,11 @@ fn workspace(tag_dir: &str) -> (tempfile::TempDir, PathBuf) {
     };
     std::fs::create_dir_all(&configs).unwrap();
     std::fs::write(configs.join("deny.toml"), DENY).unwrap();
+    std::fs::write(
+        ws.join(".shared").join("configs").join("ecosystems.toml"),
+        ROWS,
+    )
+    .unwrap();
     // The `[workspace]` table is required, whatever the real manifest's own
     // comment says about `content_repo` being the only key homma needs. Without
     // it the parse fails, reported at line 1 column 1 rather than at the table
@@ -245,4 +253,148 @@ fn an_untagged_template_does_not_block() {
     );
     // Reported rather than passed over, because somebody still has to place it.
     assert!(text.contains("deny.toml"), "{text}");
+}
+
+/// What git answers in the member to `args`.
+fn git(ws: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(ws.join("acre"))
+        .output()
+        .expect("git would not start");
+    assert!(out.status.success(), "{args:?}: {out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// The findings of `repo config <verb> --output json` for `acre`.
+fn findings(ws: &Path, verb: &str) -> serde_json::Value {
+    let out = bin()
+        .args(["--dir", ws.to_str().unwrap(), "--output", "json"])
+        .args(["repo", "config", verb, "--repo", "acre"])
+        .output()
+        .expect("the binary runs");
+    let mut doc: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&out.stderr)));
+    doc["repos"][0]["findings"].take()
+}
+
+#[test]
+fn a_finding_is_read_by_its_fields_and_carries_the_line_beside() {
+    // Mutation: a field left inside the sentence, so a caller matches words.
+    let (_dir, ws) = workspace("rust_required");
+    assert_eq!(
+        findings(&ws, "check"),
+        serde_json::json!([{
+            "kind": "missing",
+            "file": "deny.toml",
+            "ecosystem": "rust",
+            "severity": "required",
+            "says": "deny.toml is missing, and is required here",
+        }])
+    );
+    std::fs::write(ws.join("acre").join("deny.toml"), "another\n").unwrap();
+    let differs = findings(&ws, "check");
+    assert_eq!(differs[0]["kind"], "differs");
+    assert_eq!(differs[0]["ecosystem"], "rust");
+    assert!(
+        differs[0].get("severity").is_none(),
+        "a copy that is there was given the severity of a missing one: {differs}"
+    );
+    std::fs::write(ws.join("acre").join("deny.toml"), DENY).unwrap();
+    assert_eq!(findings(&ws, "check"), serde_json::json!([]));
+}
+
+#[test]
+fn what_init_places_is_staged_and_nothing_else_is() {
+    // Mutation: the stage left out, or made of the whole tree.
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::write(ws.join("acre").join("notes.md"), "mine\n").unwrap();
+    assert_eq!(findings(&ws, "init")[0]["kind"], "placed");
+    let staged = git(&ws, &["diff", "--cached", "--name-only"]);
+    assert_eq!(staged, "deny.toml\n");
+    let untracked = git(&ws, &["ls-files", "--others", "--exclude-standard"]);
+    assert_eq!(untracked, "Cargo.toml\nnotes.md\n");
+}
+
+#[test]
+fn a_config_the_repo_ignores_is_placed_and_not_staged() {
+    // Mutation: the stage asked of git without asking what it ignores, which
+    // git refuses.
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::write(ws.join("acre").join(".gitignore"), "/deny.toml\n").unwrap();
+    assert_eq!(findings(&ws, "init")[0]["kind"], "placed");
+    assert!(ws.join("acre").join("deny.toml").is_file());
+    assert_eq!(git(&ws, &["diff", "--cached", "--name-only"]), "");
+}
+
+#[test]
+fn a_config_placed_and_not_staged_says_so_and_what_git_said() {
+    // Mutation: the refusal of git dropped, which reads as staged.
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::write(ws.join("acre").join(".git").join("index.lock"), "").unwrap();
+    let found = findings(&ws, "init");
+    assert_eq!(found[0]["kind"], "unstaged", "{found}");
+    let says = found[0]["says"].as_str().unwrap();
+    assert!(says.contains("index.lock"), "{says}");
+    assert!(ws.join("acre").join("deny.toml").is_file(), "it was placed");
+    // The next run finds the file there and matching and has nothing to say, so
+    // this one's exit is what tells a caller that it is in no commit.
+    std::fs::remove_file(ws.join("acre").join("deny.toml")).unwrap();
+    let (code, text) = run(&ws, "init");
+    assert_eq!(code, Some(1), "{text}");
+}
+
+#[test]
+fn a_config_that_could_not_be_placed_exits_one() {
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::create_dir(ws.join("acre").join("deny.toml")).unwrap();
+    let (code, text) = run(&ws, "init");
+    assert!(text.contains("could not place deny.toml"), "{text}");
+    assert_eq!(code, Some(1), "{text}");
+}
+
+#[test]
+fn a_member_with_no_repository_of_its_own_gets_the_file_and_no_index_does() {
+    // Mutation: the stage made in whichever repository the directory lies in,
+    // which is the workspace's own where the member's git directory is no
+    // repository.
+    let (_dir, ws) = workspace("rust_required");
+    let git_dir = ws.join("acre").join(".git");
+    std::fs::remove_dir_all(&git_dir).unwrap();
+    std::fs::create_dir(&git_dir).unwrap();
+    assert_eq!(findings(&ws, "init")[0]["kind"], "placed");
+    let placed = ws.join("acre").join("deny.toml");
+    assert!(placed.is_file());
+
+    std::fs::remove_file(&placed).unwrap();
+    git_init(&ws);
+    assert_eq!(findings(&ws, "init")[0]["kind"], "placed");
+    assert!(placed.is_file());
+    let out = std::process::Command::new("git")
+        .args(["diff", "--cached", "--name-only"])
+        .current_dir(&ws)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "", "{out:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_member_that_could_not_be_compared_is_a_finding_with_no_file_and_exits_one() {
+    // Mutation: the refusal of a whole member passed over by the exit, so a
+    // caller told to run this hears that it worked.
+    let (dir, ws) = workspace("rust_required");
+    let outside = tempfile::tempdir().unwrap();
+    let away = outside.path().join("acre");
+    std::fs::rename(ws.join("acre"), &away).unwrap();
+    std::os::unix::fs::symlink(&away, ws.join("acre")).unwrap();
+    let found = findings(&ws, "init");
+    assert_eq!(found[0]["kind"], "not_compared", "{found}");
+    assert!(found[0].get("file").is_none(), "{found}");
+    let says = found[0]["says"].as_str().unwrap();
+    assert!(says.starts_with("not compared: "), "{says}");
+    assert!(!away.join("deny.toml").exists(), "it was placed outside");
+    let (code, text) = run(&ws, "init");
+    assert_eq!(code, Some(1), "{text}");
+    drop(dir);
 }

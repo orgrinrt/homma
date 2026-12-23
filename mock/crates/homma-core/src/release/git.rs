@@ -359,12 +359,17 @@ pub fn delete_branch(cwd: &Path, remote: &str, branch: &str, head: &str) -> Resu
     .map(|_| ())
 }
 
+/// Stage exactly `paths`.
+pub fn stage(cwd: &Path, paths: &[&str]) -> Result<(), GitError> {
+    let mut add = vec!["add", "--"];
+    add.extend_from_slice(paths);
+    git(cwd, &add).map(|_| ())
+}
+
 /// Stage exactly `paths` and commit them, and nothing else that may be staged,
 /// which is what naming the paths on the commit guarantees.
 pub fn commit_paths(cwd: &Path, paths: &[&str], message: &str) -> Result<String, GitError> {
-    let mut add = vec!["add", "--"];
-    add.extend_from_slice(paths);
-    git(cwd, &add)?;
+    stage(cwd, paths)?;
     let mut commit = vec!["commit", "--quiet", "-m", message, "--"];
     commit.extend_from_slice(paths);
     git(cwd, &commit)?;

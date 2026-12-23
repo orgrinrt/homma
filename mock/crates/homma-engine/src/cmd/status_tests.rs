@@ -6,6 +6,7 @@
 use super::*;
 use crate::cmd::agent::status::{AgentState, Surfaces};
 use crate::cmd::config::RepoConfigState;
+use crate::cmd::config::tests::missing;
 
 fn block(title: &str, text: &str, failed: Option<&str>) -> Injected {
     Injected {
@@ -502,7 +503,7 @@ fn a_missing_config_shows_up_without_full_and_names_the_fix() {
             repos:      vec![RepoConfigState {
                 repo:       "thorn".into(),
                 local_path: "/ws/thorn".into(),
-                findings:   vec!["deny.toml is missing, and is required here".into()],
+                findings:   vec![missing()],
                 blocked:    true,
             }],
             unreadable: None,
@@ -575,7 +576,7 @@ fn json_is_never_summarised() {
                 RepoConfigState {
                     repo:       "thorn".into(),
                     local_path: "/ws/thorn".into(),
-                    findings:   vec!["deny.toml is missing, and is required here".into()],
+                    findings:   vec![missing()],
                     blocked:    true,
                 },
             ],
