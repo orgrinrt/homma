@@ -1491,7 +1491,10 @@ The answer is taken apart once, into what stands between double quotes and the p
 each has one rule:
 
 - What stands between double quotes, straight, curled, low, pointed or primed, is held by a line of some input,
-  whole, and nothing else is looked for in it.
+  whole, and nothing else is looked for in it. It is held with every letter and every stop inside the marks, so a
+  full stop of the answer's own sentence there, or a first letter raised, is refused where the line has none.
+  Words in any other marks, single quotes, a code span or the corner marks of another script, are the model's own
+  and held by nothing.
 - In the prose a place has two forms. One is what the model is asked for, the number of an input and of a
   line with a colon between them, neither with a zero before it. A square bracket that holds nothing but
   such pairs, or one of an input among other things, a round bracket that holds nothing but pairs of an
@@ -1500,6 +1503,13 @@ each has one rule:
   name of an input and a line. The last part of an input's path, in whatever case, with a line after it as
   `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks between them or none, is refused
   wherever it stands. A pair of numbers anywhere else, a time or a ratio or a port, is none.
+- A file that is no input, named with a line in a square bracket, reads as a place that was checked and is
+  refused: a name with a slash in it, or with a dot and a letter after that, or `kept <n>`, then a colon and a
+  number with no zero before it. A host with its port is of the same form there. Outside a square bracket such a
+  name stands, since a text may speak of other files' lines and an answer of what it says.
+- A line said in words, `line 3` or `L3`, is the model's own and stands, but for a number known to be wrong: one a
+  quote was named on that stands on another line, while no quote stands on a line of that number. The place beside
+  it is printed corrected, so the words are refused.
 
 What breaks a rule refuses the answer whole: a quote its input does not hold, a line above the answer
 that is no quote, an input that was not given, a quoted text no input holds, a place no quote names or
@@ -1536,6 +1546,12 @@ The tests that hold it, each call a stand-in for the model's:
   its text and a version in brackets each stand in an answer that is printed.
 - A quote that stands on another line than the one named is printed with its own, and two that name one
   line with both.
+- The line such a quote was named on is refused in words, alone, in a list or a range and as `L3`, and stands
+  where another quote is on a line of that number. Any other line in words stands.
+- A file that is no input is refused with a line in a square bracket, alone or beside a right place, and stands
+  outside one. An address in numbers with a port, a time and a version in brackets stand.
+- Words in single quotes, in a code span and in corner marks stand, whatever they say. A quoted text with a stop
+  or a comma inside its marks that its line has not, or with its first letter raised, is refused.
 - An answer over two files and a kept rest names each. The same again makes no call, and a byte changed
   makes one.
 - Inputs over one call are asked for in parts, a false quote in a part refuses, and the last call holds
