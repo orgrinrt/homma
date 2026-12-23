@@ -1,0 +1,50 @@
+795f0b96 chore: lock src changelist 202612231616-lsi3
+f9bbba4f test: record the suite over the refusals of a named workspace
+90a469fb fix: refuse a named workspace by its directory and its setting
+3c1d3cde docs: open the src changelist on a refused named workspace
+23655edb chore: lock doc changelist 202612231616-lsi3
+a94bd02f docs: refuse a named workspace by its directory and its setting
+02854ef5 docs: open the doc changelist on a refused named workspace
+00c23fc0 docs: record how a workspace named for a call outside is refused
+8d130b0b feat: run search, read, more and diff outside a workspace
+d8b09d91 chore: close design round 202612231433-a58g
+6104301c chore: lock src changelist 202612231433-a58g
+ed73750e test: record the whole suite over the engine outside a workspace
+fb2437d9 docs: say in the readme how a call outside a workspace is served
+fa054db1 fix: start the launcher again under the name it was started by
+f65e0123 docs: cover the engine's test in the source changelist
+7ff01485 chore: lock doc changelist 202612231433-a58g
+2251081f docs: say what the named workspace does for a call outside it
+72b1b97d docs: answer the second deprecated changelist
+0f37599e docs: take up what a diff takes of the named workspace
+7b7e9e41 docs: take up what the named workspace does for a call
+cc306a83 chore: unlock the design round and deprecate its second design
+7b39b499 docs: say what runs outside a workspace in the readmes
+24dd1a3a feat: run search, read, more and diff outside a workspace
+319cb700 chore: lock doc changelist 202612231433-a58g
+017cbb95 docs: rewrap what the outside engine's tests hold
+ca5d560d docs: refuse a HOMMA_ROOT that names no directory
+1cabc7a6 docs: answer the deprecated changelist of the outside engine
+b617934f docs: take up a HOMMA_ROOT that names no directory
+cc1dc0ed chore: unlock the design round and deprecate its locked design
+1eb6e874 docs: open the source of the engine outside a workspace
+ba4ecedf chore: lock doc changelist 202612231433-a58g
+777c667d docs: name a workspace whose engine runs outside every one
+54df80b3 docs: say which engine runs outside a workspace
+25b673a6 docs: open the round on which engine runs outside a workspace
+bc6d3aa1 feat: say in homma status when the engine is behind its pin
+9a9166f9 chore: close design round 202612231356-x87n
+0692ee51 chore: lock src changelist 202612231356-x87n
+2908f144 test: record the whole suite over the bounded status
+fced0961 chore: lock the fixture crate for the launcher's tests
+9151a2ae fix: bound how long a status waits on the launcher
+9d7c7409 docs: open the source of the status bound
+f4f5d72e chore: lock doc changelist 202612231356-x87n
+2e69758b docs: bound how long a status waits on the launcher
+5d0681a7 docs: answer the deprecated changelist of the status bound
+a892adb7 chore: unlock the design round and deprecate its locked design
+8e48ef99 chore: lock doc changelist 202612231356-x87n
+cd773aaf docs: open the round on how long a status waits on the launcher
+7cffdc2b chore: regenerate generated files after merge
+5a5e3bc4 chore: merge dev into work/homma-launcher-moves-its-engine
+5bf42660 chore: close design round 202612231311-g6fa
