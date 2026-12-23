@@ -17,8 +17,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context, Result};
 use homma_api::MoreConfig;
 use homma_core::Config;
-use kolli::{Command, Trail};
-use kolli_args::{FlagSet, OperandSet};
+use kolli::{Command, FlagSet, OperandSet, Trail};
 
 use crate::cmd::Outcome;
 

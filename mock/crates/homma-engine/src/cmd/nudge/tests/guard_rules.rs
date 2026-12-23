@@ -36,6 +36,11 @@ fn a_guard_whose_failure_blocks_refuses_the_swap_in_each_way_it_fails() {
             json!({}),
         ),
         (
+            "ends on a signal",
+            "cat > /dev/null; kill -ABRT $$",
+            json!({}),
+        ),
+        (
             "runs over",
             "cat > /dev/null; sleep 20",
             json!({"timeout": 1}),

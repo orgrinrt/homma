@@ -27,7 +27,8 @@ impl Runs<cli::more::More, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::more::More, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
         let n = given(args.operand::<cli::more::Kept, _>(), "n")?;
-        let whole = **args.flag::<cli::more::All, _>() || matches!(g.output, OutputFormat::Json);
+        let whole =
+            args.flag::<cli::more::All, _>().get() || matches!(g.output, OutputFormat::Json);
         let cut = if whole { Cut::Never } else { Cut::AtTheCap };
         let cfg = manifest(&g)?;
         more::run(&tools_root(&g), cfg.as_ref(), n, cut)

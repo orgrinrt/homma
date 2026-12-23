@@ -292,7 +292,7 @@ fn oneshot_takes_a_model_and_a_prompts_file_and_is_on_no_screen() {
     assert_eq!(seen.ran, "oneshot");
     assert_eq!(seen.one("model"), Some("full-id"));
     assert_eq!(seen.one("system-prompt-file"), Some("/tmp/p"));
-    let listed = |name: &str| commands().iter().any(|c| c.name == name && *c.listed);
+    let listed = |name: &str| commands().iter().any(|c| c.name == name && c.listed.get());
     assert!(listed("summarise") && !listed("oneshot"));
 }
 

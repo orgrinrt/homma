@@ -109,7 +109,7 @@ impl Runs<cli::what::What, set![Homma]> for Engine {
             &words,
             limit.map_or(5, |n| n as usize),
             &kinds,
-            **args.flag::<NoMock, _>(),
+            args.flag::<NoMock, _>().get(),
             g.output,
         )
     }

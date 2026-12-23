@@ -155,12 +155,12 @@ macro_rules! search_args {
                 .iter()
                 .map(|v| (*v).to_string())
                 .collect(),
-            members:   **$args.flag::<search::Members, _>(),
+            members:   $args.flag::<search::Members, _>().get(),
             limit:     match $args.flag::<search::Limit, _>() {
                 kolli::Maybe::Is(n) => Some(*n),
                 kolli::Maybe::Isnt => None,
             },
-            summarise: **$args.flag::<search::Summarise, _>(),
+            summarise: $args.flag::<search::Summarise, _>().get(),
         }
     }};
 }

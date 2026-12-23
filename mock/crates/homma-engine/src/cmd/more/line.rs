@@ -11,8 +11,7 @@
 
 use std::marker::PhantomData;
 
-use kolli::{Command, Cons, Flag, List, Takes, Trail};
-use kolli_args::{FlagKind, FlagSet, Has, OperandSet};
+use kolli::{Command, Cons, Flag, FlagKind, FlagSet, Has, List, OperandSet, Takes, Trail};
 
 /// The line that runs the command `C`, reached by the trail `P`.
 pub struct Line<C, P> {

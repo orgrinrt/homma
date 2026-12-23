@@ -114,7 +114,7 @@ macro_rules! held {
     ($args:ident, switch $f:ty) => {
         (
             <$f as Flag>::LONG,
-            if **$args.flag::<$f, _>() { vec![String::new()] } else { Vec::new() },
+            if $args.flag::<$f, _>().get() { vec![String::new()] } else { Vec::new() },
         )
     };
     ($args:ident, value $f:ty) => {

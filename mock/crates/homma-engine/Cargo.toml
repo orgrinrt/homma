@@ -27,10 +27,6 @@ homma-org = { path = "../homma-org" }
 # The stack's argument reader: the engine's flags, operands and commands are declared as types and
 # read through it, and its usage screen and refusal line are the ones every tool of the stack prints.
 kolli = { git = "ssh://git@github.com/orgrinrt/kolli", branch = "dev", features = ["std"] }
-# The reader's own crate, for the four names a bound over every command needs and `kolli` does not
-# export: `FlagSet`, `OperandSet`, `Has` and `FlagKind`.
-# FIXME(kolli_does_not_export_flagset_operandset_has_and_flagkind_fr): goes once `kolli` exports them.
-kolli-args = { git = "ssh://git@github.com/orgrinrt/kolli", branch = "dev" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"

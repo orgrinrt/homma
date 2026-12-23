@@ -94,7 +94,23 @@ impl HookPlace {
 
 /// The host's own fields of a handler a row of the user place carries onto
 /// its registration as they are.
-pub const HANDLER_FIELDS: &[&str] = &["async", "timeout", "asyncRewake", "rewakeSummary"];
+pub const HANDLER_FIELDS: &[&str] =
+    &["async", "timeout", "asyncRewake", "rewakeSummary", FAILURE_RULE];
+
+/// The field that says what the host makes of a call whose hook failed.
+pub const FAILURE_RULE: &str = "onFailure";
+
+/// The two words the host takes for it: the call goes on, or it is refused.
+pub const FAILURE_WORDS: [&str; 2] = ["continue", BLOCKS];
+
+/// The word under which a hook that fails refuses the call.
+const BLOCKS: &str = "block";
+
+/// The fields that have the host start a hook and not wait for it, under which it reads no failure.
+const UNWAITED: [&str; 2] = ["async", "asyncRewake"];
+
+/// The events on which the host reads no failure rule, by its own documentation.
+const UNRULED: [&str; 4] = ["Stop", "SubagentStop", "TaskCompleted", "TeammateIdle"];
 
 /// The value of one handler field, as the row wrote it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -106,6 +122,11 @@ pub enum HandlerValue {
     Number(i64),
     /// A text.
     Text(String),
+}
+
+/// Whether the handler fields `handler` say that a hook that fails refuses the call.
+fn blocks(handler: &BTreeMap<String, HandlerValue>) -> bool {
+    matches!(handler.get(FAILURE_RULE), Some(HandlerValue::Text(word)) if word == BLOCKS)
 }
 
 /// One row: where it is registered, which tools it fires for, the script it
@@ -142,6 +163,19 @@ impl AgentHook {
             .find(|f| !HANDLER_FIELDS.contains(&f.as_str()))
         {
             return Err(InvalidAgentHooks::HandlerField(f.clone()));
+        }
+        if let Some(rule) = handler.get(FAILURE_RULE) {
+            if !matches!(rule, HandlerValue::Text(word) if FAILURE_WORDS.contains(&word.as_str())) {
+                return Err(InvalidAgentHooks::FailureWord);
+            }
+        }
+        if blocks(&handler) {
+            if let Some(field) = UNWAITED
+                .into_iter()
+                .find(|f| handler.get(*f) == Some(&HandlerValue::Flag(true)))
+            {
+                return Err(InvalidAgentHooks::BlocksUnwaited(field));
+            }
         }
         let matcher = matcher.into();
         let named = !matcher.trim().is_empty();
@@ -293,11 +327,15 @@ pub struct AgentHooks(BTreeMap<String, Vec<AgentHook>>);
 
 impl AgentHooks {
     /// The declared rows, or the reason they are refused: an event the host
-    /// has no hook for. The rows themselves were checked when they were made.
+    /// has no hook for, or one on which it reads no failure rule and a row says that its failure
+    /// refuses. What a row says alone was checked when it was made.
     pub fn new(declared: BTreeMap<String, Vec<AgentHook>>) -> Result<Self, InvalidAgentHooks> {
-        for event in declared.keys() {
+        for (event, rows) in &declared {
             if !AGENT_EVENTS.contains(&event.as_str()) {
                 return Err(InvalidAgentHooks::Event(event.clone()));
+            }
+            if UNRULED.contains(&event.as_str()) && rows.iter().any(|row| blocks(&row.handler)) {
+                return Err(InvalidAgentHooks::BlocksUnruled(event.clone()));
             }
         }
         Ok(Self(declared))
@@ -363,6 +401,13 @@ pub enum InvalidAgentHooks {
     NotOnThePlace(&'static str, HookPlace),
     /// A handler field the host does not have.
     HandlerField(String),
+    /// A failure rule that is neither of the host's two words.
+    FailureWord,
+    /// A row that refuses where it fails and carries this field, under which the host waits for no
+    /// answer.
+    BlocksUnwaited(&'static str),
+    /// A row that refuses where it fails, on an event whose failures the host does not read.
+    BlocksUnruled(String),
 }
 
 impl fmt::Display for InvalidAgentHooks {
@@ -410,6 +455,28 @@ impl fmt::Display for InvalidAgentHooks {
                     "an agent hook row's handler carries `{field}`, which is no field of a \
                      handler the host has; the fields are {}",
                     HANDLER_FIELDS.join(", ")
+                )
+            },
+            InvalidAgentHooks::FailureWord => {
+                write!(
+                    f,
+                    "an agent hook row's `{FAILURE_RULE}` is no word the host has for it; the words \
+                     are {}",
+                    FAILURE_WORDS.join(", ")
+                )
+            },
+            InvalidAgentHooks::BlocksUnwaited(field) => {
+                write!(
+                    f,
+                    "an agent hook row says `{FAILURE_RULE} = \"{BLOCKS}\"` beside `{field}`, under \
+                     which the host waits for no answer and refuses nothing"
+                )
+            },
+            InvalidAgentHooks::BlocksUnruled(event) => {
+                write!(
+                    f,
+                    "an agent hook row under `[agent.hooks.{event}]` says `{FAILURE_RULE} = \
+                     \"{BLOCKS}\"`, which the host does not read on that event, so it refuses nothing"
                 )
             },
         }

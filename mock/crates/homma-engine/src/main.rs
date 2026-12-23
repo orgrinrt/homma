@@ -37,7 +37,7 @@ fn main() -> ExitCode {
         Outcome::Err(EnvError::NotText {
             at,
         }) => {
-            eprintln!("homma: argument {} is not text", *at + 1);
+            eprintln!("homma: argument {} is not text", at.host() + 1);
             return ExitCode::from(2);
         },
         Outcome::Err(EnvError::Exhausted(short)) => {
@@ -45,7 +45,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         },
     };
-    let mut slots = vec![""; *arguments.count()];
+    let mut slots = vec![""; arguments.count().host()];
     let line = match arguments.slices(&mut slots[..]) {
         Outcome::Ok(line) => line,
         Outcome::Err(short) => {
