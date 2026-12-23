@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! A flag that may be given more than once is left out.
+//! A flag that may be given more than once is given a value by a method of its own.
 
 #[path = "tool/mod.rs"]
 mod tool;

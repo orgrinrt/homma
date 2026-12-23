@@ -21,6 +21,7 @@ use serde::Serialize;
 use crate::cli::Homma;
 use crate::cli::diff::{Abstract, Commit, Diff, Hunk as HunkFlag, Range, Whole};
 use crate::cli::values::Place;
+use crate::cmd::more::quoted::spelled;
 use crate::cmd::more::{self, Answer, Cut, Line, Word};
 use crate::cmd::{Outcome, summary};
 
@@ -302,7 +303,7 @@ pub fn run(
     let change = match change::read(here, tree.root(), asked.of, asked.paths) {
         Ok(change) => change,
         Err(why @ Unread::Nowhere(_)) => {
-            tell(&why.to_string());
+            tell(&spelled(&why.to_string()));
             return Ok(Outcome::Exit(1));
         },
         Err(why) => return Err(why.into()),

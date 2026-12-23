@@ -103,7 +103,8 @@ use vars::local_vars;
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
 /// names as local to a repository is cleared before it starts, then `env` is
 /// set, so a variable git handed a hook of another repository, or the index a
-/// commit is made from, never reaches it. This is homma's reader of git, and
+/// commit is made from, never reaches it. The four that say how git reads a
+/// path are cleared too. This is homma's reader of git, and
 /// every git homma starts goes through it but the two reads of what a commit
 /// being made holds, which keep the variables. A `log` or a `show` is started
 /// with the person's `log.showSignature` off, since git writes its words on a

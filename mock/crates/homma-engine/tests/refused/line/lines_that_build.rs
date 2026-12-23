@@ -35,4 +35,10 @@ fn main() {
     let _ = Line::<Say, set![Tool]>::new()
         .with_value::<Kind, _>(text("k"))
         .typed();
+    // one value of a flag given many times, and the words of a list
+    let _ = Line::<Say, set![Tool]>::new()
+        .with_one_of::<Many, _>(text("a"))
+        .operands(vec![text("a"), text("b")])
+        .unwrap()
+        .typed();
 }

@@ -245,6 +245,42 @@ fn the_short_form_stands_in_for_an_abstract_there_is_none_of() {
     let (_, out, _) = on.diff(&["--abstract"]);
     assert_eq!(out, "> - a_file:17: twenty is written out\n");
     assert_eq!(std::fs::read_to_string(calls).unwrap().lines().count(), 2);
+
+    // one is kept now, and the pass is off
+    let manifest = std::fs::read_to_string(on.root.join("homma.toml")).unwrap();
+    let turned_off = dir.path().join("off.toml");
+    std::fs::write(
+        &turned_off,
+        manifest.replace("enabled = true", "enabled = false"),
+    )
+    .unwrap();
+    let out = support::bin()
+        .current_dir(&on.root)
+        .arg("--config")
+        .arg(&turned_off)
+        .args(["diff", "--abstract"])
+        .output()
+        .unwrap();
+    assert!(out.stdout.starts_with(b"short form of patch "), "{out:?}");
+}
+
+// Mutation that fails it: no more hunks taken than a flag given many times has elsewhere.
+#[test]
+fn as_many_hunks_are_given_as_a_change_has() {
+    let repo = Repo::new(8000);
+    let text = lines("line", 400);
+    repo.commit(&[("a", &text)]);
+    let changed: Vec<String> = (1 ..= 400)
+        .map(|at| if at % 20 == 10 { "x".to_string() } else { format!("{at} line") })
+        .collect();
+    repo.write("a", &(changed.join("\n") + "\n"));
+    let places: Vec<String> = (0 .. 20)
+        .map(|at| format!("--hunk=a:{}", at * 20 + 7))
+        .collect();
+    let places: Vec<&str> = places.iter().map(String::as_str).collect();
+    let all = repo.printed(&["--whole"]);
+    assert_eq!(all.matches("\n@@ ").count(), 20, "{all}");
+    assert_eq!(repo.printed(&places), all);
 }
 
 // Mutation that fails it: every hunk in the document of one, or the reason there is no abstract said on

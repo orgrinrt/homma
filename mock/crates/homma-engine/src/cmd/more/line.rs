@@ -139,7 +139,9 @@ pub trait Bare: FlagKind {}
 impl Bare for Switch {}
 
 /// A flag given with one value, and the type that reads it.
-#[diagnostic::on_unimplemented(message = "the flag takes no value a line can give")]
+#[diagnostic::on_unimplemented(
+    message = "the flag takes no value by `with_value`: one given many times is given it by `with_one_of`"
+)]
 pub trait Valued: FlagKind {
     type Of: FromArg;
 }
@@ -214,7 +216,9 @@ impl<F, T: Settled> Settled for Cons<Place<F, Open>, T> {}
 impl<F, T: Settled> Settled for Cons<Place<F, Given>, T> {}
 
 /// An operand that takes one word, and the type that reads it.
-#[diagnostic::on_unimplemented(message = "no line gives the words of a list")]
+#[diagnostic::on_unimplemented(
+    message = "the operand takes no single word: a list is given its words by `operands`"
+)]
 pub trait Single: OperandKind {
     type Of: FromArg;
 }

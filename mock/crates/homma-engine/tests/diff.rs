@@ -157,6 +157,26 @@ fn a_heading_is_cut_to_eighty_characters() {
     assert_eq!(form[1], format!("  a.txt:1 +1 -0 {}", "\u{e4}".repeat(80)));
 }
 
+// Mutation that fails it: a character of the change that moves what is printed, or ends a line, printed as
+// it is in a heading, or in the refusal of a name.
+#[test]
+fn what_is_told_of_a_change_is_on_one_line_whatever_it_holds() {
+    let repo = Repo::new(150);
+    repo.commit(&[("a.txt", "x\n")]);
+    let line = "b\u{1b}[2K\u{2028}a line of its own".to_string();
+    repo.write("a.txt", &format!("x\n{line}\n{}", "c\n".repeat(200)));
+    let (_, form) = short(&repo, &[]);
+    assert_eq!(
+        form[1],
+        "  a.txt:1 +201 -0 b\\u{1b}[2K\\u{2028}a line of its own"
+    );
+    let said = repo.refused(1, &["no\nwhere"]);
+    assert!(
+        said.contains("`no\\u{a}where`") && said.lines().count() == 1,
+        "{said}"
+    );
+}
+
 // Mutation that fails it: a new file passed over in silence, a directory of them named file by file,
 // or a conflict told as any other change.
 #[test]
@@ -477,9 +497,11 @@ fn files_not_tracked_alone_have_no_short_form_and_no_abstract() {
 // Mutation that fails it: a head whose commit is missing taken for one before the first commit, by which
 // every file is new.
 #[test]
-fn a_head_that_names_a_missing_commit_is_refused() {
+fn a_head_that_does_not_read_or_names_a_missing_commit_is_refused() {
     let repo = Repo::new(100);
-    let missing = "1234567890".repeat(4);
-    std::fs::write(repo.root.join(".git/refs/heads/main"), missing + "\n").unwrap();
-    repo.refused(2, &[]);
+    let missing = "1234567890".repeat(4) + "\n";
+    for broken in [missing.as_str(), "", "garbage\n"] {
+        std::fs::write(repo.root.join(".git/refs/heads/main"), broken).unwrap();
+        repo.refused(2, &[]);
+    }
 }

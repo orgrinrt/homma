@@ -439,7 +439,8 @@ mod tests {
     #[test]
     fn two_names_that_read_alike_keep_what_became_of_each() {
         let listing = ":100644 000000 aa 00 D\0a\u{fffd}\0:000000 100644 00 bb A\0a\u{fffd}\0\
-                       0\t1\ta\u{fffd}\01\t0\ta\u{fffd}\0\0";
+                       0\t1\ta\u{fffd}\0\
+                       1\t0\ta\u{fffd}\0\0";
         let became: Vec<_> = listed(listing)
             .unwrap()
             .into_iter()

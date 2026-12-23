@@ -165,9 +165,11 @@ fn empty_tree(cwd: &Path) -> Result<String, GitError> {
     Ok(name.trim().to_string())
 }
 
-/// Whether `HEAD` names no commit at all, which is before the first one, and not one that is missing.
+/// Whether `HEAD` is on a branch that is not there at all, which is so before the first commit. Git
+/// names no branch where the one there does not read, and has a name for a commit that is missing.
 fn is_unborn(cwd: &Path) -> bool {
-    said(cwd, &["rev-parse", "--verify", "--quiet", "HEAD"], None).is_err()
+    said(cwd, &["symbolic-ref", "--quiet", "HEAD"], None).is_ok()
+        && said(cwd, &["rev-parse", "--verify", "--quiet", "HEAD"], None).is_err()
 }
 
 /// The commit `a` and `b` parted at.
