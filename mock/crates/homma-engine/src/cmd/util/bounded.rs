@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub(crate) mod group;
+pub(crate) mod guard;
 #[cfg(test)]
 mod tests;
 
