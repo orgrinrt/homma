@@ -2865,8 +2865,9 @@ files and a line for each hunk, with a line to type for each thing left out.
 ### Which change
 
 - With nothing given, the working tree against the last commit, what is staged and what is not alike.
-  Before the first commit it is taken against nothing, so what is staged is new.
-- `--range <range>`: `a..b`, `a...b` for what `b` changed since the two parted, or one revision for the
+  Before the first commit it is taken against nothing, so what is staged is new. A `HEAD` that names a commit
+  the repository does not hold is no such one, and is refused.
+- `--range <range>`: `a..b`, `a...b` for what `b` changed from the commit the two parted at, or one revision for the
   working tree against it. An end left empty is `HEAD`. Each end is made a commit's name before git is
   given it, so nothing else is taken: not an option of git's, not a revision with a `^` before it.
 - `--commit <rev>`, what that commit changed against its first parent, and all of it where it has none. A
@@ -2875,9 +2876,10 @@ files and a line for each hunk, with a line to type for each thing left out.
 
 Paths narrow any of the three, are read from the directory the call is made in and mean themselves. A
 revision is never an operand: git reads one word as a revision or a path by what is there, and an
-operand here is always a path. One that names nothing at either end of the change, in the index or on the
+operand here is always a path. One that names nothing where the change begins or ends, in the index or on the
 disk is refused. A path narrows before moved files are looked for, so a moved file named by its new path
-alone is new.
+alone is new. A path means itself whatever the environment has git read paths as: the reader of git
+clears those variables for every call it makes.
 
 Where the change is one of the working tree, two kinds of file a patch does not tell of are named before
 it: `in conflict: <path>`, and `not tracked: <path>`, a directory of those as one line.
@@ -2897,28 +2899,32 @@ the verb's own: that is what the frame prints whole of any answer. Over that:
   first line the hunk changes, trimmed. It is cut to 80 characters.
 
 It is read from the patch with no model, and is one of the frame's answers: cut where it is itself of
-over two caps. Paths are named from the top of the repository, one with a control character in it
-escaped.
+over two caps. Paths are named from the top of the repository. A name and a heading are spelled out as the
+frame spells a line, so each is on one line, and a backslash in a name is written twice, so no two names
+are one. Where git wrote no patch, as with files not tracked and nothing else, there is no short form: they
+are given as they are.
 
 ### What it offers
 
 A short form offers each of these whatever it comes to. Each is the call again, its change and paths as
 given, with one flag more, and one of the three at most is given:
 
-- `--hunk <path>:<line>`, a hunk by the place the short form prints, given as many times as there are
-  hunks wanted. What is printed is a patch of those hunks, and of both sections of a file of another type.
-  A place that begins no hunk is refused with the places there are in that file, or the files there are.
+- `--hunk <path>:<line>`, a hunk by the place the short form prints, given up to 512 times for as many
+  hunks. What is printed is a patch of those hunks, and of both sections of a file of another type.
+  A place that begins no hunk is refused with the five nearest of that file, or five of the files where it
+  has none of that name, and how many more there are.
   After an edit above it a place may begin another hunk, which what is printed shows. The line offered
   names the largest hunk.
 - `--whole`, the patch, through the frame.
 - `--abstract`, the summarising pass over the patch, whole, asked to name hunks by their places. It is
   offered where the pass is on, and never made unasked: a compression is for choosing what to read. One
-  line on standard error says that it is one, of which patch, and whether it was kept.
+  line on standard error says that it is one, of which patch, and whether it was kept. It is quoted, as all a
+  model made is.
 
 An abstract is kept under `homma/diff/` in the git directory of the work tree, in the store `homma ask`
 keeps its answers in and swept by the numbers `[ask]` has. Its key is the patch's digest, the brief, the
 pass's rules and the names of what answers. It is never kept with the content repository: a working tree
-may hold what nobody meant to track. Where the pass is off or a call failed the short form is printed,
+may hold what nobody meant to track. Where the pass is off, whatever is kept, or a call failed the short form is printed,
 the reason is one line on standard error, the exit is 0 and nothing is kept.
 
 ### Reading a patch
@@ -2937,13 +2943,15 @@ is not read as one. A file of another type has two sections. Where the sections 
 the reader refuses: a guess would put hunks under another file's name.
 
 The person's settings and environment are not used where they change what is read. A call fixes git's own
-prefixes, no external program, no conversion to text, no colour, names from the top, the context, no hunks
+prefixes, no external program, no conversion to text, no colour, names from the top and quoted in a header
+as git quotes them unset, the context, the algorithm that finds the lines, a hunk moved to where a block
+begins, no hunks
 joined over the lines between them, the limit of the search for moved files, twelve digits of a blob's
 name, and submodules in their short form with their commits and edits. The order of the files and a blank
 line of context without its space are taken as they come.
 
 A byte of a patch that is not UTF-8 is replaced in what is printed, and one line on standard error says
-so, since the patch no longer applies there.
+so, under JSON too, since the patch no longer applies there.
 
 ### What it says
 
