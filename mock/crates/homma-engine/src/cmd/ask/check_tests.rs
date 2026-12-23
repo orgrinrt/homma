@@ -61,14 +61,19 @@ fn an_answer_is_prose_and_quoted_text_or_it_is_refused() {
 
 /// An answer of `prose` over two files in directories, resting on one quote of the first.
 fn over_paths(prose: &str) -> Result<String, String> {
-    let inputs = [("src/deep/one.md", "alpha\none.md:7 beta\n"), ("two.rs", "gamma\n")].map(
-        |(name, text)| {
-            Input {
-                name: name.to_string(),
-                text: text.to_string(),
-            }
-        },
-    );
+    let inputs = [
+        (
+            "src/deep/one.md",
+            "alpha\none.md:7 beta\nsee [other.md:5]\n",
+        ),
+        ("two.rs", "gamma\n"),
+    ]
+    .map(|(name, text)| {
+        Input {
+            name: name.to_string(),
+            text: text.to_string(),
+        }
+    });
     printed(
         &format!("- 1:1: alpha\n- 1:2: one.md:7\nAnswer: {prose}"),
         &inputs,
@@ -128,6 +133,8 @@ fn a_line_of_an_input_by_its_name_refuses_the_answer() {
         "one.md (lines 9 and 10)",
         "line 99 of one.md",
         "line 99 of the file one.md",
+        "lines 9 through 12 of one.md",
+        "line 99 of `one.md`",
         "one.md \u{2014} line 99",
         "one.md - line 99",
         "one.md L99",
@@ -196,5 +203,223 @@ fn an_answer_that_the_inputs_do_not_answer_may_open_with_a_capital() {
         "Answer: \u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}",
     ] {
         assert!(printed(said, &inputs()).is_err(), "{said}");
+    }
+}
+
+// Mutation that fails it: every line said in words refused, or a miscount let through beside the place it
+// was corrected in.
+#[test]
+fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
+    let miscounted = |answer: &str| {
+        printed(
+            &format!("- 1:3: beta\n- 2:1: gamma\nAnswer: {answer}"),
+            &inputs(),
+        )
+    };
+    for refused in [
+        "beta is on line 3 [1:3].",
+        "beta is on Line 3 [1:3].",
+        "beta is on lines 1 and 3 [1:3].",
+        "beta is on lines 3-4 [1:3].",
+        "beta is on lines 2 to 3 [1:3].",
+        "beta (L3) [1:3].",
+        "beta is on lines 1 or 3 [1:3].",
+        "beta is on lines 1 \u{2013} 3 [1:3].",
+        "beta is on lines 1\u{2014}3 [1:3].",
+        "beta is on lines 1 through 3 [1:3].",
+        "beta is on lines 1 & 3 [1:3].",
+        "beta is on lines 1, 2, and 3 [1:3].",
+        "beta is on lines 1/3 [1:3].",
+        "beta is on lines 2 [1:3] and 3 [1:3].",
+        "beta is on lines `1` and `3` [1:3].",
+        "beta is on line 1-3 [1:3].",
+        "beta is on line **3** [1:3].",
+        "beta is on line `3` [1:3].",
+        "beta is on line number 3 [1:3].",
+        "beta is on line no. 3 [1:3].",
+        "beta is on line #3 [1:3].",
+        "beta (L1-L3) [1:3].",
+        "beta is on line 1 to 3 [1:3].",
+        "beta is on line 1 through 3 [1:3].",
+        "beta is on line 1 - 3 [1:3].",
+        "beta is on line 1 \u{2013} 3 [1:3].",
+        "beta is on lines no. 1 and no. 3 [1:3].",
+        "beta is on lines #1 and #3 [1:3].",
+        "_beta is on line 3_ [1:3].",
+        "_lines 1 and 3_ hold beta [1:3].",
+        "beta is at _L3_, `L3` [1:3].",
+        "beta is on lines 1, 2 or 3 [1:3].",
+        "line 3 is beta [1:3].",
+        "a:line 3 is beta [1:3].",
+    ] {
+        let why = miscounted(refused).expect_err(refused);
+        assert!(why.contains("stands on another line"), "{refused}: {why}");
+    }
+    for held in [
+        "beta is on line 2",
+        "line 30, line 13 and XL3",
+        "a line of 3",
+        "it has 3 lines",
+        "on line 2, 3 times",
+        "on line 1, 3 of 5 pass",
+        "on line 2\n- 3 others",
+        "other.rs:L3 and other.rs#L3",
+        "on L1/L3, .L3, x-L3 and $L3",
+        "line 3,000 and line 3.2",
+        "line numbers 3 and 4, line no 3",
+        "the third line, line three, line 3rd and row 3",
+        "total lines: 3, line: 3",
+        "the last line `3 passed; 0 failed`",
+        "lines between 3 and 80 characters",
+        "reads lines from 3 files, several lines (3 of them)",
+        "`line3` and `line_3`",
+        "it holds one more line\n3. gamma ends it",
+        "it holds two lines\n- 3 others",
+    ] {
+        assert_eq!(
+            miscounted(&format!("{held} [1:3].")),
+            Ok(format!(
+                "- one:2: beta\n- two:1: gamma\n\nAnswer: {held} [one:2]."
+            ))
+        );
+    }
+    // Another quote is on a third line, so the words may be of that one.
+    let said = "- 1:3: beta\n- 1:3: alpha again\nAnswer: it is again on line 3 [1:3].";
+    assert!(printed(said, &inputs()).is_ok());
+    // A line of a text that says so is the text's own, in a quotation and out of one.
+    let inputs = [Input {
+        name: "log".to_string(),
+        text: "end at line 30\nerror on line 3\nfailed\n\nbeta\n".to_string(),
+    }];
+    let said = "- 1:3: error on line 3\nAnswer: it says \"error on line 3\" [1:3].";
+    assert!(printed(said, &inputs).is_ok());
+    let own = "- 1:2: error on line 3\n- 1:3: beta\nAnswer: the error is on **Line 3** [1:2], and beta [1:3].";
+    assert!(printed(own, &inputs).is_ok());
+    for (quote, words) in [
+        ("on line `3` here", "it is on line 3"),
+        ("on **line 3** here", "it is on line `3`"),
+    ] {
+        let marked = [Input {
+            name: "log".to_string(),
+            text: format!("{quote}\nbeta\n"),
+        }];
+        let said = format!("- 1:1: {quote}\n- 1:3: beta\nAnswer: {words} [1:1], and beta [1:3].");
+        assert!(printed(&said, &marked).is_ok(), "{words}");
+    }
+    for (quote, words) in [
+        ("html3 is on", "beta (L3)"),
+        ("the baseline 3 is ok", "beta is on line 3"),
+        ("on line 3a here", "beta is on line 3"),
+    ] {
+        let other = [Input {
+            name: "log".to_string(),
+            text: format!("{quote}\nbeta\n"),
+        }];
+        let said = format!("- 1:1: {quote}\n- 1:3: beta\nAnswer: {words} [1:3, 1:1].");
+        assert!(printed(&said, &other).is_err(), "{quote}");
+    }
+    let longer =
+        "- 1:1: end at line 30\n- 1:3: beta\nAnswer: it ends [1:1], and beta is on line 3 [1:3].";
+    assert!(printed(longer, &inputs).is_err());
+}
+
+// Mutation that fails it: a bracket read as a place only where the name of an input is in it.
+#[test]
+fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
+    for refused in [
+        "[other.md:5]",
+        "[ other.md:5 ]",
+        "[src/other:5]",
+        "[a b.rs:5]",
+        "[other.md:L5]",
+        "[other.md:5-7]",
+        "[1:1, other.md:5]",
+        "[other.md:5](other.md)",
+        "[kept 4:1]",
+        "[example.org:443]",
+        "[`other.md:5`]",
+        "[**other.md:5**]",
+        "[`other.md`:5]",
+        "[other.md:5 and b.rs:7]",
+        "[b.rs; other.md:5]",
+        "[other.md:40:5]",
+        "[\"alpha\", other.md:5]",
+        "[(other.md:5)]",
+        "[other.md:5 (the end)]",
+        "[other.md#L5]",
+        "[other.md, line 5]",
+        "[/a/Makefile:5]",
+        "[Kept 4:1]",
+        "`buf[self.at:10]`",
+        "[library/postgres:16]",
+        "[[1:1], other.md:5]",
+        "[other.md:5, [1:1]]",
+        "[src/app/[slug]/page.tsx:5]",
+        "[line 5 of other.md]",
+        "[see line 5 of other.md]",
+        "[beta (line 5 of other.md)]",
+        "[beta: line 5 of `src/other.md`]",
+        "[\"alpha\", line 5 of other.md]",
+        "[e.g. line 5 of other.md]",
+        "[[1:1], line 5 of kept 4]",
+        "[line 5 of [kept 4]]",
+        "[[kept 4]:1]",
+        "[line 5\u{2014}7 of other.md]",
+        "[lines 5 through 7 of \u{bb}other.md\u{ab}]",
+        "[lines 5-7 in `src/other.md`]",
+        "[line 5 of src/Makefile]",
+        "[line 5 of kept 4]",
+        "[\"other.md\":5]",
+        "[\"other.md\", line 5]",
+        "[\u{201c}other.md\u{201d}:5]",
+        "[https://example.org/a/other.md#L5]",
+        "[file:///a/other.md:5]",
+    ] {
+        let why = over_paths(&format!("beta {refused} is so [1:1].")).expect_err(refused);
+        assert!(why.contains("stands in it as a place"), "{refused}: {why}");
+    }
+    for held in [
+        "other.md:5 and (other.md:5)",
+        "[127.0.0.1:8080] and [v1.2]",
+        "[localhost:8080] and [06:30]",
+        "[a note: 5] and [see other.md]",
+        "`x[a.len()]` and `x[n/8:9]`",
+        "[http://localhost:8080] and [10/Oct/2026:13:55:36 +0000]",
+        "[step 3/5:12] and [2026-12-23T06:30:00Z]",
+        "[other.md has 5 lines] and line 5 of other.md",
+        "[Node.js: 20], [req/s: 120], [and/or: 2 of 3] and [Europe/Helsinki 13:55]",
+        "[i.e. line 1] and [e.g. line 2]",
+        "[https://example.org:443]",
+        "\"[other.md:5]\" and [see \"other.md:5\"]",
+    ] {
+        let said = over_paths(&format!("{held} [1:1]."));
+        assert!(
+            said.as_ref().is_ok_and(|said| said.contains(held)),
+            "{held}: {said:?}"
+        );
+    }
+}
+
+// Mutation that fails it: a stop inside the marks left out of what is held, or the marks of a code span or
+// an apostrophe held as a quotation.
+#[test]
+fn only_double_quotes_hold_a_text_and_they_hold_all_of_it() {
+    for refused in ["\"alpha.\"", "\"alpha,\"", "\"Alpha\"", "\u{201c}alpha.\u{201d}"] {
+        let why = over_paths(&format!("it says {refused} [1:1].")).expect_err(refused);
+        assert!(why.contains("which no input holds"), "{refused}: {why}");
+    }
+    for held in [
+        "'omega'",
+        "\u{2018}omega\u{2019}",
+        "`omega`",
+        "\u{300c}omega\u{300d}",
+        "\u{300e}omega\u{300f}",
+        "\"alpha\".",
+    ] {
+        let said = over_paths(&format!("it says {held} [1:1]."));
+        assert!(
+            said.as_ref().is_ok_and(|said| said.contains(held)),
+            "{held}: {said:?}"
+        );
     }
 }

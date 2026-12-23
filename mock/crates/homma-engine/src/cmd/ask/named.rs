@@ -1,0 +1,183 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! A place by the name of a file and a line, which is the form a checked place is printed in: that of an
+//! input wherever it stands, and that of any other file in a square bracket.
+
+use std::ops::Range;
+use std::sync::LazyLock;
+
+use regex::Regex;
+
+use super::{Input, Piece, SQUARE, stands_as_a_place};
+
+/// Marks that may close around the name of a file, then a line of it, by each way one is written.
+const AFTER_A_NAME: &str = r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##;
+
+/// A line of a file before its name, and marks that may open around that.
+const BEFORE_A_NAME: &str = r##"\blines?\s+\d+(?:\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*\d+)*\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##;
+
+/// How many brackets inside one another are looked at.
+const NESTED: usize = 8;
+
+/// Where the quoted texts of an answer stand in it, their marks with them.
+fn quoted(pieces: &[Piece<'_>]) -> Vec<Range<usize>> {
+    let mut quoted = Vec::new();
+    let mut at = 0;
+    for piece in pieces {
+        match piece {
+            Piece::Prose(text) => at += text.len(),
+            Piece::Quoted {
+                marked,
+                ..
+            } => {
+                quoted.push(at .. at + marked.len());
+                at += marked.len();
+            },
+        }
+    }
+    quoted
+}
+
+/// Whether `place` lies in one of the `quoted` texts whole, and is an input's own.
+fn in_one(quoted: &[Range<usize>], place: &Range<usize>) -> bool {
+    quoted
+        .iter()
+        .any(|quote| quote.start <= place.start && place.end <= quote.end)
+}
+
+/// Refuses an answer, given as the `pieces` it was taken apart into, with a line of an input named by
+/// that input's name, which is the form a checked place is printed in.
+///
+/// A name is the last part of an input's path, in any case, whatever stands before it. What lies in a
+/// quoted text alone is an input's own.
+///
+/// # Errors
+/// The place that stands there.
+pub(super) fn named_places(
+    answer: &str,
+    pieces: &[Piece<'_>],
+    inputs: &[Input],
+) -> Result<(), String> {
+    let mut names: Vec<String> = inputs
+        .iter()
+        .filter_map(|input| input.name.rsplit('/').next())
+        .map(regex::escape)
+        .collect();
+    // The longest first, since the pattern takes the first that fits.
+    names.sort_by_key(|name| std::cmp::Reverse(name.len()));
+    names.dedup();
+    let names = names.join("|");
+    let named = Regex::new(&format!(
+        r##"(?i)(?<name>{names}){AFTER_A_NAME}|{BEFORE_A_NAME}(?:[^\s`*'"]*/)?(?:{names})\b"##
+    ))
+    .map_err(|e| format!("the names of the inputs do not read as a pattern: {e}"))?;
+    let quoted = quoted(pieces);
+    let mut from = 0;
+    while let Some(found) = named.captures_at(answer, from) {
+        let whole = found.get(0).expect("a match is there");
+        let longer = found
+            .name("name")
+            .filter(|name| goes_on_from_a_word(&answer[.. name.start()]));
+        if let Some(name) = longer {
+            // Another file's name. What follows it may still be a line before one of an input's.
+            from = name.end();
+            continue;
+        }
+        if !in_one(&quoted, &whole.range()) {
+            return stands_as_a_place(whole.as_str());
+        }
+        from = whole.end();
+    }
+    Ok(())
+}
+
+/// Whether a name after `before` is the end of a longer one. A letter of a script with no cases, which is
+/// written with no space between words, is none of a name's.
+fn goes_on_from_a_word(before: &str) -> bool {
+    before
+        .trim_end_matches(['_', '-', '.'])
+        .ends_with(|c: char| c.is_ascii_alphanumeric() || c.is_lowercase() || c.is_uppercase())
+}
+
+/// Refuses an answer, given as the `pieces` it was taken apart into, with a file or a kept rest and a line
+/// of it in a square bracket, whether or not it was asked over. What lies in a quoted text alone is an
+/// input's own.
+///
+/// # Errors
+/// The bracket.
+pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<(), String> {
+    static NAMED: LazyLock<Regex> = LazyLock::new(|| {
+        let name = r##"[^\s:,;`*'"()\[\]{}<>#\u{201c}\u{201d}\u{ab}\u{bb}]+"##;
+        Regex::new(&format!(
+            r"(?i){BEFORE_A_NAME}(?:\bkept\s+\d+|(?<late>{name}))|(?:\bkept\s+\d+|(?<name>{name})){AFTER_A_NAME}"
+        ))
+        .expect("the pattern reads")
+    });
+    let quoted = quoted(pieces);
+    // The answer with the brackets of its quoted texts taken out, a byte for a byte.
+    let mut text: String = pieces
+        .iter()
+        .map(|piece| {
+            match piece {
+                Piece::Prose(text) => (*text).to_string(),
+                Piece::Quoted {
+                    marked,
+                    ..
+                } => marked.replace(['[', ']'], "'"),
+            }
+        })
+        .collect();
+    for _ in 0 .. NESTED {
+        for square in SQUARE.captures_iter(&text) {
+            let (whole, held) = (square.get(0), square.get(1));
+            let (whole, held) = whole.zip(held).expect("a match has both");
+            let mut from = 0;
+            while let Some(found) = NAMED.captures_at(held.as_str(), from) {
+                let place = found.get(0).expect("a match is there").range();
+                let name = found.name("late").or_else(|| found.name("name"));
+                if let Some(name) = name.filter(|name| !is_a_file(name.as_str())) {
+                    // A word. What follows it may still be a line before the name of a file.
+                    from = name.end();
+                    continue;
+                }
+                if !in_one(
+                    &quoted,
+                    &(held.start() + place.start .. held.start() + place.end),
+                ) {
+                    return stands_as_a_place(&answer[whole.range()]);
+                }
+                from = place.end;
+            }
+        }
+        // Each bracket read is then a part of the one around it, between marks a name may stand in.
+        let around = SQUARE.replace_all(&text, "'${1}'").into_owned();
+        if around == text {
+            break;
+        }
+        text = around;
+    }
+    Ok(())
+}
+
+/// Whether `name` is one a file has: with a letter after a dot, or in the part after its last slash. The
+/// host of a link is none, and nor is `e.g.`.
+fn is_a_file(name: &str) -> bool {
+    if name
+        .strip_prefix("//")
+        .is_some_and(|host| !host.contains('/'))
+    {
+        return false;
+    }
+    let short = name.ends_with('.') && name.split('.').all(|part| part.chars().count() < 2);
+    let after_a_dot = name
+        .split('.')
+        .skip(1)
+        .any(|part| part.starts_with(char::is_alphabetic));
+    let after_a_slash = name
+        .rsplit_once('/')
+        .is_some_and(|(_, last)| last.contains(char::is_alphabetic));
+    !short && (after_a_dot || after_a_slash)
+}
