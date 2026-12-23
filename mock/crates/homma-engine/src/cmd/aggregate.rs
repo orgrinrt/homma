@@ -427,6 +427,7 @@ pub(crate) use wrapper::{
     HERE_SH,
     IN_BASH_SH,
     LANDS_IN_SH,
+    NOTICES_IN_BASH_SH,
     one_runner,
     sh_single_quote_escape,
     wrapper_script,

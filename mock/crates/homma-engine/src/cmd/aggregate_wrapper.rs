@@ -59,8 +59,29 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// The first line of every script homma writes for the host, which any shell reads: one run by
 /// another shell than bash hands itself to bash, since that shell ends with 2 at the first line it
 /// cannot read, and 2 says that the hook refused.
-pub(crate) const IN_BASH_SH: &str = r#"[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
-"#;
+///
+/// The `bash` of the `PATH` is asked first whether it is one, and the shell that was asked is the one
+/// given the script. Where it is another shell under that name nothing can read the script, so it is
+/// not started, which would start it again without end, and `$otherwise` is what is done instead.
+macro_rules! in_bash {
+    ($otherwise:literal) => {
+        concat!(
+            r#"[ -n "${BASH_VERSION:-}" ] || exec bash -c '[ -n "${BASH_VERSION:-}" ] && exec "$BASH" "$0" "$@"; "#,
+            $otherwise,
+            r#"' "$0" "$@"
+"#
+        )
+    };
+}
+
+/// The first line of a guard, a row's script, a member's wrapper and the gate: with no bash to run
+/// it, it says so and refuses, since a call it did not judge is not one it let by.
+pub(crate) const IN_BASH_SH: &str = in_bash!(
+    r#"echo "homma: the \`bash\` on the PATH is another shell, so this hook cannot run and refuses" >&2; exit 2"#
+);
+
+/// The first line of the notices' script, which decides nothing where it cannot run.
+pub(crate) const NOTICES_IN_BASH_SH: &str = in_bash!("exit 0");
 
 /// Where a wrapper sits, put into `$HERE` by the shell alone: a program that names a directory and
 /// fails names none, and two directories up from none is the root of the disk.
