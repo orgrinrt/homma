@@ -131,6 +131,9 @@ fn the_range_reports_print_partitions_and_stand_ins_and_refuse_a_wrong_base() {
 fn branches_prints_each_branch_the_trunk_lacks_with_its_conflicts_and_call() {
     let (dir, cfg) = workspace();
     let root = dir.path().join("x");
+    // With every branch on the trunk there is nothing to say.
+    let (none, _) = said(&cfg, &["milestone", "branches", "x"]);
+    assert_eq!(none, "");
     commit_file(&root, "shared.txt", "line\n");
     git_in(&root, &["switch", "-qc", "clean"]);
     commit_file(&root, "c.txt", "a\n");
@@ -241,7 +244,7 @@ fn a_list_of_a_cap_is_offered_as_a_line_to_type_and_its_answer_is_cut_and_taken_
 }
 
 /// A directory holding a `git` that fails the subcommand `sub` the way a broken
-/// repository does, exit 128, and hands every other call to the real one.
+/// repository does, two lines and exit 128, and hands every other call to the real one.
 #[cfg(unix)]
 fn git_that_fails(dir: &Path, sub: &str) -> String {
     let real = std::process::Command::new("sh")
@@ -253,7 +256,7 @@ fn git_that_fails(dir: &Path, sub: &str) -> String {
     homma_fixture::script(
         &shim,
         &format!(
-            "#!/bin/sh\nif [ \"$1\" = {sub} ] && [ \"$2\" != --is-ancestor ]; then\n  echo 'fatal: shim refuses {sub}' >&2\n  exit 128\nfi\nexec {real} \"$@\"\n"
+            "#!/bin/sh\nif [ \"$1\" = {sub} ] && [ \"$2\" != --is-ancestor ]; then\n  echo 'fatal: shim refuses {sub}' >&2\n  echo 'fatal: and stops' >&2\n  exit 128\nfi\nexec {real} \"$@\"\n"
         ),
         0o755,
     );
@@ -281,7 +284,7 @@ fn a_branch_git_cannot_compare_is_listed_unreadable_with_its_reason_shown() {
         .assert()
         .success()
         .stdout(predicate::str::contains(
-            "side  unreadable  0 lines  1 commits  reason: fatal: shim refuses merge-base",
+            "side  unreadable  0 lines  1 commits  reason: fatal: shim refuses merge-base\n",
         ));
     bin()
         .env("PATH", &path)
@@ -312,7 +315,7 @@ fn a_merge_git_refuses_to_make_is_listed_unreadable_with_its_reason_and_its_line
         .assert()
         .success()
         .stdout(predicate::str::contains(
-            "side  unreadable  1 lines  1 commits  reason: fatal: shim refuses merge-tree",
+            "side  unreadable  1 lines  1 commits  reason: fatal: shim refuses merge-tree\n",
         ));
     bin()
         .env("PATH", &path)
@@ -323,6 +326,32 @@ fn a_merge_git_refuses_to_make_is_listed_unreadable_with_its_reason_and_its_line
         .stdout(predicate::str::contains(
             "\"reason\": \"fatal: shim refuses merge-tree\"",
         ));
+}
+
+// Mutation that fails it: the reason printed as git wrote it, which gives the branch a second line.
+#[cfg(unix)]
+#[test]
+fn a_branch_whose_reason_is_of_several_lines_is_one_line_still() {
+    let (dir, cfg) = workspace();
+    let root = dir.path().join("x");
+    git_in(&root, &["switch", "-qc", "side"]);
+    commit_file(&root, "s.txt", "a\n");
+    git_in(&root, &["switch", "-q", "main"]);
+    let shims = tempfile::tempdir().unwrap();
+    let path = git_that_fails(shims.path(), "rev-list");
+    let out = bin()
+        .env("PATH", &path)
+        .args(["-c", &cfg, "milestone", "branches", "x"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    assert!(text.starts_with("side  unreadable  "), "{text}");
+    assert!(
+        text.ends_with("fatal: shim refuses rev-list; fatal: and stops\n"),
+        "{text}"
+    );
 }
 
 fn head_of(root: &Path) -> String {

@@ -207,6 +207,8 @@ impl BranchReport {
                 text.push_str(&format!("  conflicts: {count} {files}"));
             }
             if let Some(why) = &b.reason {
+                // Git may say more than one line, and a branch is one.
+                let why = why.lines().collect::<Vec<_>>().join("; ");
                 text.push_str(&format!("  reason: {why}"));
             }
             text.push('\n');
@@ -235,6 +237,8 @@ impl BranchReport {
     }
 }
 
+/// What `emit` asks of every report. A person is answered by [`BranchReport::answer`], so nothing
+/// reaches this.
 impl HumanRender for BranchReport {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
         write!(out, "{}", self.lines(false).trim_end())
