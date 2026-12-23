@@ -193,22 +193,47 @@ fn the_project_s_registrations_are_compared_with_no_seat_bound() {
     assert_eq!(named, ["hooks project_settings differs"]);
 }
 
-// Mutation that fails it: a local file that does not parse passed over as one with no registration.
+/// `local` holding text that is no JSON, a word of which no line may repeat.
+fn spoiled(local: &Path) {
+    std::fs::write(local, "{\n  \"hooks\": SENTINEL\n}\n").unwrap();
+}
+
+/// Holds what `out` said to the place of the spoiled file and none of its text.
+fn names_the_place(out: &std::process::Output, case: &str) {
+    let said = text(out);
+    assert_eq!(
+        said.matches("settings.local.json:2:").count(),
+        1,
+        "{case}: {said}"
+    );
+    assert!(!said.contains("SENTINEL"), "{case}: {said}");
+}
+
+// Mutation that fails it: a local file that does not parse passed over as one with no registration,
+// or, with no seat, handed up as an error, which ends the check before its other lines.
 #[test]
-fn a_local_file_that_does_not_parse_is_refused_by_its_place_with_and_without_a_seat() {
+fn a_local_file_that_does_not_parse_is_named_by_its_place_with_and_without_a_seat() {
     let d = guarded();
     let [_, (_, local)] = places(d.path());
-    std::fs::write(&local, "{\n  \"hooks\": SENTINEL\n}\n").unwrap();
-    for bound in [true, false] {
-        if !bound {
-            std::fs::remove_file(record_path(d.path())).unwrap();
-        }
-        let out = over_in(d.path(), &["check"], &SESSION);
-        let said = text(&out);
-        assert!(!out.status.success(), "bound {bound}: {said}");
-        assert!(
-            said.contains("settings.local.json:2:") && !said.contains("SENTINEL"),
-            "bound {bound}: {said}"
-        );
-    }
+    std::fs::remove_file(record_path(d.path())).unwrap();
+    // A session that lacks a value whose row says to report it, so the check has a line of its own.
+    let lacks = &SESSION[1 ..];
+    let missing = "FIXTURE_REGION env_dialog missing";
+    let before = over_in(d.path(), &["check"], lacks);
+    assert_eq!(before.status.code(), Some(0), "{}", text(&before));
+    assert!(text(&before).contains(missing), "{}", text(&before));
+    let bytes = std::fs::read(&local).unwrap();
+    spoiled(&local);
+    let out = over_in(d.path(), &["check"], lacks);
+    names_the_place(&out, "no seat");
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(text(&out).contains(missing), "{}", text(&out));
+
+    std::fs::write(&local, bytes).unwrap();
+    let bound = seat(d.path(), None, &["bind"]);
+    assert!(bound.status.success(), "{}", text(&bound));
+    spoiled(&local);
+    let out = over_in(d.path(), &["check"], &SESSION);
+    names_the_place(&out, "a seat");
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
 }

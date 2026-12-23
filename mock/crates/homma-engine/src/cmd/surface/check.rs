@@ -8,12 +8,13 @@
 //! For a session with no binding nothing is composed, so no place is compared
 //! with a seat: no drift of a seat, no stale key and no produced miss is
 //! named. The registrations of the clone's own wrappers are compared all the
-//! same. What depends on the rows alone is still checked: a row's key found
-//! in the shared project file, one line each; once each place no session can
-//! read, as not checked; and each by-hand place of the rows against the
-//! session's environment, a secret by its name alone, one of `miss = stop`
-//! stopping the start with exit `2` and any other printing its line and
-//! passing. Each drift is handed back by its row and its place: one at a place
+//! same, and where they cannot be read that is a line of the check, which then
+//! exits `1` where nothing else stops it. What depends on the rows alone is
+//! still checked: a row's key found in the shared project file, one line each;
+//! once each place no session can read, as not checked; and each by-hand place
+//! of the rows against the session's environment, a secret by its name alone,
+//! one of `miss = stop` stopping the start with exit `2` and any other printing
+//! its line and passing. Each drift is handed back by its row and its place: one at a place
 //! the generator writes never stops, and one at a place a person writes, the
 //! session's environment and the shared project file, stops where its row says
 //! `miss = stop`.
@@ -62,8 +63,9 @@ pub(crate) struct Reported {
 /// What a check hands back beside the lines it printed: how it ended, and the misses and drifts it
 /// found by their kind, so no caller tells one from a word or a prefix of a printed line.
 pub(crate) struct Checked {
-    /// Exit 0, or 1 where the rows or lists of the seat did not read, or 2 where a stopping miss
-    /// or a drift that stops was found.
+    /// Exit 0, or 1 where the rows or lists of the seat did not read, or, with no seat, the
+    /// registrations of the clone's wrappers, or 2 where a stopping miss or a drift that stops was
+    /// found.
     pub(crate) outcome:  Outcome,
     /// The misses of `miss = report`, each key once.
     pub(crate) reported: Vec<Reported>,
@@ -127,10 +129,19 @@ pub(crate) fn checked_in(
         return Ok(Checked::ended(Outcome::Exit(1)));
     };
     let mut drifts = Drifts::default();
-    wrappers_drift(cfg, &mut drifts, out)?;
+    // With no seat no line of one was written, so a local file that cannot be read leaves no other
+    // seat's behind: it is a line of the check, and no error, which would stop a start over it.
+    let unread = wrappers_drift(cfg, &mut drifts, out).err();
+    if let Some(why) = &unread {
+        out.refusal(&format!("{why:#}"));
+    }
     shared(cfg, &rows, &mut drifts, out)?;
     not_checked(&rows, out);
-    Ok(misses(&rows, None, env, out).with(drifts))
+    let mut found = misses(&rows, None, env, out).with(drifts);
+    if unread.is_some() && matches!(found.outcome, Outcome::Ok) {
+        found.outcome = Outcome::Exit(1);
+    }
+    Ok(found)
 }
 
 /// The check of the seat `record` binds, from the key rows and the hook rows
