@@ -608,8 +608,8 @@ keeps no copy of it. A refusal of the push of `dev` or of the release line is
 read off the line `git push --porcelain` gives of the ref, the flag `!`, the refs and
 `[remote rejected]` with a tab between each, and never off the rest of what a push
 prints, where a hook of the clone and the far side write too. Any other failed
-push is the error it was, with all that was printed on either stream. No push of
-a release that git makes takes a tag along that it does not name, the one that
+push is the error it was, with all that was printed on either stream. No push a
+release makes through git takes a tag along that it does not name, the one that
 deletes a branch among them, whatever the person's `push.followTags` says: such a
 tag is public with no release of it, and a forge that refuses it reads as one that
 refused the branch. `drop_branch` is `forge_route delete-branch <repo root>
