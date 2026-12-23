@@ -314,6 +314,16 @@ workspace = "{}"
     );
 }
 
+/// The rows of the ecosystems the fixtures name, beside the shared configs of `ws`.
+fn declare_the_ecosystems(ws: &std::path::Path) {
+    std::fs::write(
+        ws.join(".shared").join("configs").join("ecosystems.toml"),
+        "[rust]\nhas = [\"Cargo.toml\"]\n\n[rust_nightly]\nwithin = \"rust\"\n\n[rust_nightly.holds]\nin = \
+         [\"rust-toolchain.toml\"]\nat = \"toolchain.channel\"\nstarts = [\"nightly\"]\n",
+    )
+    .unwrap();
+}
+
 /// A workspace with one Rust repo declared and one shared config to hand out.
 fn workspace_with_a_repo_and_a_config(dir: &std::path::Path) -> (std::path::PathBuf, String) {
     let ws = dir.join("workspace");
@@ -324,6 +334,7 @@ fn workspace_with_a_repo_and_a_config(dir: &std::path::Path) -> (std::path::Path
         "[bans]\nmultiple-versions = \"deny\"\n",
     )
     .unwrap();
+    declare_the_ecosystems(&ws);
 
     let repo = ws.join("acre");
     make_a_repo(&repo);
@@ -334,9 +345,10 @@ fn workspace_with_a_repo_and_a_config(dir: &std::path::Path) -> (std::path::Path
 }
 
 #[test]
-fn regen_places_a_missing_shared_config_and_leaves_it_there() {
-    // End to end through the built binary, because the unit tests exercise the
-    // stage and say nothing about whether `agent regen` actually calls it.
+fn regen_names_a_missing_shared_config_and_writes_none() {
+    // End to end through the built binary, because placing one is a command of
+    // its own and the regen runs for other reasons: a config it wrote would lie
+    // untracked in a repo whose people asked for nothing.
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path().join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
@@ -344,10 +356,10 @@ fn regen_places_a_missing_shared_config_and_leaves_it_there() {
     let cfg = dir.path().join("homma.toml");
     std::fs::write(&cfg, cfg_body).unwrap();
 
-    let placed = ws.join("acre").join("deny.toml");
-    assert!(!placed.exists(), "the fixture starts without the config");
+    let missing = ws.join("acre").join("deny.toml");
+    assert!(!missing.exists(), "the fixture starts without the config");
 
-    bin()
+    let out = bin()
         .env("HOME", &home)
         .args([
             "--config",
@@ -360,15 +372,17 @@ fn regen_places_a_missing_shared_config_and_leaves_it_there() {
         .output()
         .expect("the binary runs");
 
-    assert_eq!(
-        std::fs::read_to_string(&placed).unwrap(),
-        "[bans]\nmultiple-versions = \"deny\"\n",
-        "regen did not place the shared config"
+    assert!(!missing.exists(), "regen placed the shared config");
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        said.contains("acre: deny.toml is missing, and is required here"),
+        "{said}"
     );
+    assert!(said.contains("homma repo config init"), "{said}");
 }
 
 #[test]
-fn the_nightly_only_config_reaches_a_pinned_repo_and_is_withheld_from_a_stable_one() {
+fn the_nightly_only_config_is_asked_of_a_pinned_repo_and_not_of_a_stable_one() {
     // End to end, because the unit tests exercise the predicate and say nothing
     // about whether `agent regen` honours it. Both arms in one fixture so the
     // difference is the pin and nothing else.
@@ -383,6 +397,7 @@ fn the_nightly_only_config_reaches_a_pinned_repo_and_is_withheld_from_a_stable_o
         .join("rust_nightly_required");
     std::fs::create_dir_all(&tagged).unwrap();
     std::fs::write(tagged.join("rustfmt.toml"), "wrap_comments = true\n").unwrap();
+    declare_the_ecosystems(&ws);
 
     let body = config_at(&ws);
     for (name, pinned) in [("acre", true), ("renki", false)] {
@@ -417,58 +432,40 @@ fn the_nightly_only_config_reaches_a_pinned_repo_and_is_withheld_from_a_stable_o
         .output()
         .expect("the binary runs");
 
-    assert!(
-        ws.join("acre").join("rustfmt.toml").exists(),
-        "the pinned repo did not get the config"
-    );
-    assert!(
-        !ws.join("renki").join("rustfmt.toml").exists(),
-        "the nightly-only config was written into a stable repo"
-    );
     let said = String::from_utf8_lossy(&out.stdout);
     assert!(
-        said.contains("does not fit"),
+        said.contains("acre: rustfmt.toml is missing, and is required here"),
+        "the pinned repo was not asked for the config: {said}"
+    );
+    assert!(
+        said.contains("renki: rustfmt.toml is not there and the shared copy does not fit"),
         "the stable repo was skipped silently: {said}"
     );
 }
 
 #[test]
-fn a_second_regen_reports_the_config_as_matching_rather_than_placing_it_again() {
+fn a_regen_after_the_placing_reports_the_config_as_matching() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path().join("home");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
-    let (ws, cfg_body) = workspace_with_a_repo_and_a_config(dir.path());
+    let (_ws, cfg_body) = workspace_with_a_repo_and_a_config(dir.path());
     let cfg = dir.path().join("homma.toml");
     std::fs::write(&cfg, cfg_body).unwrap();
 
-    let run = || {
-        bin()
+    let run = |args: &[&str]| {
+        let out = bin()
             .env("HOME", &home)
-            .args([
-                "--config",
-                cfg.to_str().unwrap(),
-                "agent",
-                "regen",
-                "--skip-cargo-mock",
-                "--continue-on-error",
-            ])
+            .args(["--config", cfg.to_str().unwrap()])
+            .args(args)
             .output()
-            .expect("the binary runs")
+            .expect("the binary runs");
+        String::from_utf8_lossy(&out.stdout).to_string()
     };
 
-    let first = String::from_utf8_lossy(&run().stdout).to_string();
-    assert!(first.contains("placed deny.toml"), "first run: {first}");
-
-    let second = String::from_utf8_lossy(&run().stdout).to_string();
-    assert!(
-        second.contains("deny.toml matches"),
-        "second run should be a no-op: {second}"
-    );
-    assert!(
-        !second.contains("placed deny.toml"),
-        "the second run placed it again: {second}"
-    );
-    let _ = ws;
+    let placing = run(&["repo", "config", "init"]);
+    assert!(placing.contains("placed deny.toml"), "{placing}");
+    let after = run(&["agent", "regen", "--skip-cargo-mock", "--continue-on-error"]);
+    assert!(after.contains("deny.toml matches"), "{after}");
 }
 
 #[test]

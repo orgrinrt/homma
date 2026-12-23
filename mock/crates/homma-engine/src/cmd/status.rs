@@ -537,7 +537,7 @@ impl StatusReport {
             }
             writeln!(out, "  {}", r.repo)?;
             for f in &r.findings {
-                writeln!(out, "    {f}")?;
+                writeln!(out, "    {}", f.says)?;
             }
         }
         if self.configs.blocked {

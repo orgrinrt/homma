@@ -281,6 +281,8 @@ pub mod status {
 }
 
 pub mod regen {
+    use homma_org::configs::{self, FindingKind, Shared};
+
     use super::*;
     use crate::cmd::aggregate;
 
@@ -352,7 +354,7 @@ pub mod regen {
     }
 
     /// Full pipeline runner. Stage 1 runs `cargo mock` in each member
-    /// repo; stage 2 compares and places the shared tool configs; stage 3
+    /// repo; stage 2 compares the shared tool configs; stage 3
     /// aggregates per-repo rules and hooks into the workspace `.claude/`.
     /// After the per-repo loop it writes the workspace gate and the manifest's
     /// own rows.
@@ -466,12 +468,12 @@ pub mod regen {
         // the directory yet, and `agent regen`'s other two stages are useful
         // without it, so the stage reports that it could not run and the rest
         // proceeds.
-        let (templates, templates_err) = if opts.skip_configs {
-            (Vec::new(), None)
+        let (shared, shared_err) = if opts.skip_configs {
+            (Shared::default(), None)
         } else {
-            match homma_org::configs::templates(&ws_abs) {
-                Ok(t) => (t, None),
-                Err(e) => (Vec::new(), Some(e.to_string())),
+            match Shared::read(ws_abs.as_path()) {
+                Ok(s) => (s, None),
+                Err(e) => (Shared::default(), Some(e.to_string())),
             }
         };
 
@@ -537,31 +539,18 @@ pub mod regen {
                 continue;
             }
 
-            // Stage 2: the shared tool configs. A missing one whose home is
-            // known is placed; one that differs is reported and left, because a
-            // difference may be deliberate and nothing on disk says.
+            // Stage 2: the shared tool configs, compared and nothing more. Placing
+            // one turns a check on, which is `homma repo config init` and a
+            // person's to do.
             let mut config_findings: Vec<String> = Vec::new();
-            if !opts.skip_configs && !templates.is_empty() {
-                match homma_api::AbsPath::new(
-                    std::path::absolute(&local).unwrap_or_else(|_| local.clone()),
-                )
-                .map_err(|e| e.to_string())
-                .and_then(|abs| root.contain(&abs).map_err(|e| e.to_string()))
-                {
-                    Ok(contained) => {
-                        for f in homma_org::configs::ensure(&root, &contained, &templates) {
-                            if f.needs_a_human() {
-                                needs_a_human.push(format!("{name}: {f}"));
-                            } else if matches!(f, homma_org::configs::ConfigFinding::Differs(_)) {
-                                diverged.push(format!("{name}: {f}"));
-                            }
-                            config_findings.push(f.to_string());
-                        }
-                    },
-                    // A repo the workspace root cannot contain is not one this
-                    // stage may write into, and that is the containment
-                    // mechanism working rather than a fault to report loudly.
-                    Err(e) => config_findings.push(format!("not compared: {e}")),
+            if !shared.is_empty() {
+                for f in configs::inspect(&local, &shared) {
+                    if f.needs_a_human() {
+                        needs_a_human.push(format!("{name}: {f}"));
+                    } else if f.kind == FindingKind::Differs {
+                        diverged.push(format!("{name}: {f}"));
+                    }
+                    config_findings.push(f.to_string());
                 }
             }
 
@@ -725,7 +714,7 @@ pub mod regen {
             }
         }
 
-        if let Some(e) = templates_err {
+        if let Some(e) = shared_err {
             needs_a_human.push(format!("(configs): {e}"));
         }
 
@@ -895,7 +884,10 @@ pub mod regen {
                 }
             }
             if !self.needs_a_human.is_empty() {
-                writeln!(out, "\nconfigs somebody has to place:")?;
+                writeln!(
+                    out,
+                    "\nconfigs somebody has to place (`homma repo config init` places a missing one):"
+                )?;
                 for d in &self.needs_a_human {
                     writeln!(out, "  {d}")?;
                 }

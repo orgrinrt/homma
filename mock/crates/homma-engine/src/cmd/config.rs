@@ -7,7 +7,8 @@
 //!
 //! Two verbs. `check` compares and reports, writing nothing, and exits
 //! non-zero when a repo is missing a config that is required of it. `init`
-//! places what is missing.
+//! places what is missing and stages it, since the gate reads the tree: a config
+//! left untracked would pass it and stay out of the commit.
 //!
 //! They are separate because the commit path needs the first and must not have
 //! the second. Placing a config turns a check on, and a check that was not
@@ -21,20 +22,62 @@ use std::path::Path;
 
 use anyhow::{Result, anyhow};
 use homma_core::Config;
-use homma_org::configs;
+use homma_core::release::git;
+use homma_org::configs::{self, ConfigFinding, FindingKind, Shared};
 use serde::Serialize;
 
 use crate::cli::OutputFormat;
 use crate::cmd::{Outcome, util};
 use crate::output::{HumanRender, emit};
 
+/// One finding, as a program asks it and a person reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FindingLine {
+    pub kind:      &'static str,
+    /// None where the repo could not be compared at all.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file:      Option<String>,
+    /// The ecosystem whose copy the repo takes, where it takes one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ecosystem: Option<String>,
+    /// How hard a rule the config is, of a missing one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub severity:  Option<&'static str>,
+    /// The line a person reads.
+    pub says:      String,
+}
+
+impl From<&ConfigFinding> for FindingLine {
+    fn from(f: &ConfigFinding) -> Self {
+        Self {
+            kind:      f.kind.name(),
+            file:      Some(f.file.clone()),
+            ecosystem: f.ecosystem.clone(),
+            severity:  f.kind.severity().map(configs::Severity::name),
+            says:      f.to_string(),
+        }
+    }
+}
+
+impl FindingLine {
+    fn not_compared(why: &str) -> Self {
+        Self {
+            kind:      "not_compared",
+            file:      None,
+            ecosystem: None,
+            severity:  None,
+            says:      format!("not compared: {why}"),
+        }
+    }
+}
+
 /// What one repo owes, and what it has.
 #[derive(Debug, Clone, Serialize)]
 pub struct RepoConfigState {
     pub repo:       String,
     pub local_path: String,
-    /// One line per finding, in the order the templates sort.
-    pub findings:   Vec<String>,
+    /// In the order the templates sort.
+    pub findings:   Vec<FindingLine>,
     /// Whether anything here stops a commit.
     pub blocked:    bool,
 }
@@ -78,7 +121,7 @@ impl HumanRender for ConfigReport {
             }
             writeln!(out, "{}", r.repo)?;
             for f in &r.findings {
-                writeln!(out, "  {f}")?;
+                writeln!(out, "  {}", f.says)?;
             }
         }
         if self.blocked {
@@ -97,10 +140,10 @@ pub fn check(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<O
     Ok(if blocked { Outcome::ReportedFailure } else { Outcome::Ok })
 }
 
-/// Place what is missing, in every repo or one.
+/// Place what is missing and stage it, in every repo or one.
 pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Outcome> {
     let ws = workspace_root(cfg)?;
-    let templates = match configs::templates(ws.as_path()) {
+    let shared = match Shared::read(ws.as_path()) {
         Ok(t) => t,
         Err(e) => {
             let report = ConfigReport {
@@ -121,19 +164,27 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
     let mut repos = Vec::new();
     let mut blocked = false;
     for (name, local) in members(cfg, repo)? {
-        let findings = match contained(&root, &local) {
-            Ok(c) => configs::ensure(&root, &c, &templates),
+        let mut findings = match contained(&root, &local) {
+            Ok(c) => configs::ensure(&root, &c, &shared),
             Err(e) => {
                 repos.push(RepoConfigState {
                     repo:       name,
                     local_path: local.display().to_string(),
-                    findings:   vec![format!("not compared: {e}")],
+                    findings:   vec![FindingLine::not_compared(&e)],
                     blocked:    false,
                 });
                 continue;
             },
         };
-        blocked |= findings.iter().any(configs::ConfigFinding::blocks);
+        for f in findings
+            .iter_mut()
+            .filter(|f| f.kind == FindingKind::Placed)
+        {
+            if let Err(e) = stage_placed(&local, &f.file) {
+                f.kind = FindingKind::Unstaged(e.to_string());
+            }
+        }
+        blocked |= findings.iter().any(ConfigFinding::blocks);
         repos.push(RepoConfigState {
             repo:       name,
             local_path: local.display().to_string(),
@@ -155,7 +206,7 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
 /// The read-only pass, shared with `homma status`.
 pub fn collect(cfg: &Config, repo: Option<&str>) -> Result<ConfigReport> {
     let ws = workspace_root(cfg)?;
-    let templates = match configs::templates(ws.as_path()) {
+    let shared = match Shared::read(ws.as_path()) {
         Ok(t) => t,
         Err(e) => {
             return Ok(ConfigReport {
@@ -168,8 +219,8 @@ pub fn collect(cfg: &Config, repo: Option<&str>) -> Result<ConfigReport> {
     let mut repos = Vec::new();
     let mut blocked = false;
     for (name, local) in members(cfg, repo)? {
-        let findings = configs::inspect(&local, &templates);
-        let this_blocks = findings.iter().any(configs::ConfigFinding::blocks);
+        let findings = configs::inspect(&local, &shared);
+        let this_blocks = findings.iter().any(ConfigFinding::blocks);
         blocked |= this_blocks;
         repos.push(RepoConfigState {
             repo:       name,
@@ -190,12 +241,23 @@ pub fn collect(cfg: &Config, repo: Option<&str>) -> Result<ConfigReport> {
 /// A match is dropped, because a report listing every config that is fine is a
 /// report nobody reads to the end, and the whole point of this being on the
 /// commit path is that somebody reads it.
-fn interesting(findings: &[configs::ConfigFinding]) -> Vec<String> {
+fn interesting(findings: &[ConfigFinding]) -> Vec<FindingLine> {
     findings
         .iter()
-        .filter(|f| !matches!(f, configs::ConfigFinding::Matches(_)))
-        .map(ToString::to_string)
+        .filter(|f| f.kind != FindingKind::Matches)
+        .map(FindingLine::from)
         .collect()
+}
+
+/// Stage a config just placed in the repo at `local`.
+///
+/// A path the repo ignores is left, since it is not untracked there, and a
+/// directory that is no git repository has nothing to stage it in.
+fn stage_placed(local: &Path, file: &str) -> Result<(), git::GitError> {
+    match git::not_ignored(local, &[file])? {
+        Some(kept) if !kept.is_empty() => git::stage(local, &[file]),
+        _ => Ok(()),
+    }
 }
 
 fn workspace_root(cfg: &Config) -> Result<homma_api::AbsPath> {
@@ -237,31 +299,48 @@ fn members(cfg: &Config, repo: Option<&str>) -> Result<Vec<(String, std::path::P
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+
+    /// A required config a repo lacks, as the report carries it.
+    pub(in crate::cmd) fn missing() -> FindingLine {
+        FindingLine::from(&ConfigFinding {
+            file:      "deny.toml".into(),
+            ecosystem: Some("rust".into()),
+            kind:      FindingKind::Missing(configs::Severity::Required),
+        })
+    }
 
     #[test]
     fn a_matching_config_is_not_worth_printing_and_everything_else_is() {
         // The summary exists to be read on a commit path, so what it drops
         // matters as much as what it keeps.
+        let about = |file: &str, kind| {
+            ConfigFinding {
+                file: file.into(),
+                ecosystem: None,
+                kind,
+            }
+        };
         let all = [
-            configs::ConfigFinding::Matches("a".into()),
-            configs::ConfigFinding::Differs("b".into()),
-            configs::ConfigFinding::Missing("c".into(), configs::Severity::Required),
-            configs::ConfigFinding::Missing("d".into(), configs::Severity::Suggested),
-            configs::ConfigFinding::Placed("e".into()),
-            configs::ConfigFinding::CannotInfer("f".into()),
-            configs::ConfigFinding::NoVariantFits("g".into(), "why".into()),
-            configs::ConfigFinding::Failed("h".into(), "why".into()),
+            about("a", FindingKind::Matches),
+            about("b", FindingKind::Differs),
+            about("c", FindingKind::Missing(configs::Severity::Required)),
+            about("d", FindingKind::Missing(configs::Severity::Suggested)),
+            about("e", FindingKind::Placed),
+            about("e", FindingKind::Unstaged("why".into())),
+            about("f", FindingKind::CannotInfer),
+            about("g", FindingKind::NoVariantFits("why".into())),
+            about("h", FindingKind::Failed("why".into())),
         ];
         let kept = interesting(&all);
         assert_eq!(kept.len(), all.len() - 1, "exactly the match should drop");
         assert!(
-            !kept.iter().any(|s| s.contains("a matches")),
+            !kept.iter().any(|f| f.kind == "matches"),
             "a matching config reached the summary: {kept:?}"
         );
         // The control: a report of nothing but matches has nothing to say.
-        assert!(interesting(&[configs::ConfigFinding::Matches("a".into())]).is_empty());
+        assert!(interesting(&[about("a", FindingKind::Matches)]).is_empty());
     }
 
     #[test]
@@ -274,7 +353,7 @@ mod tests {
         };
         assert!(quiet.is_quiet());
         let loud = RepoConfigState {
-            findings: vec!["deny.toml is missing, and is required here".into()],
+            findings: vec![missing()],
             ..quiet.clone()
         };
         assert!(!loud.is_quiet());
@@ -310,7 +389,7 @@ mod tests {
             repos:      vec![RepoConfigState {
                 repo:       "acre".into(),
                 local_path: "/ws/acre".into(),
-                findings:   vec!["deny.toml is missing, and is required here".into()],
+                findings:   vec![missing()],
                 blocked:    true,
             }],
             unreadable: None,
