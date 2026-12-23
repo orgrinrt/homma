@@ -203,6 +203,29 @@ fn a_choice_is_a_line_of_homma_that_a_shell_runs_as_printed() {
     }
 }
 
+// Mutation that fails it: the choices left off an answer that is cut, or printed before its head,
+// or kept with its rest.
+#[test]
+fn a_cut_answer_prints_its_choices_after_its_head_and_keeps_its_rest_alone() {
+    let (_dir, root) = workspace(200);
+    let whole = sample_text(100);
+    let (code, out, err) = run(&root, &["sample", "--lines", "100", "--choices", "1"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (number, printed, _) = cut(&err);
+    let choice = "10 lines: homma sample --lines=10\n";
+    let head = out
+        .strip_suffix(choice)
+        .unwrap_or_else(|| panic!("{out:?}"));
+    assert_eq!(
+        head.len(),
+        printed,
+        "the line of the cut counts the text alone"
+    );
+    let (code, rest, err) = run(&root, &["more", &number, "--all"]);
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    assert_eq!(format!("{head}{rest}"), whole);
+}
+
 // Mutation that fails it: a verb found only by a function or an alias of a shell's start file,
 // which this shell reads none of; or a store found from the directory the first call ran in alone.
 #[cfg(unix)]

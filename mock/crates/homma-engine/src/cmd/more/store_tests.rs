@@ -94,8 +94,51 @@ fn past_its_size_the_store_loses_its_longest_unwritten_entries_first() {
     assert!(store.kept(third).unwrap().is_some());
 }
 
-// Mutation that fails it: the lock left out and an entry written over one that is there, in place
-// of made new, under which two of these take one number and one text is lost.
+// Mutation that fails it: the lock not taken, under which the call keeps at once and one call's
+// taking away can fall between another's count and its write.
+#[test]
+fn a_call_that_keeps_something_waits_while_another_holds_the_lock() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let (_dir, store) = store();
+    fs::create_dir_all(&store.dir).unwrap();
+    let held = fs::File::create(store.dir.join(LOCK)).unwrap();
+    held.lock().unwrap();
+    let kept = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let call = scope.spawn(|| {
+            let n = store.keep("text", SystemTime::now(), WIDE).unwrap();
+            kept.store(true, Ordering::SeqCst);
+            n
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            !kept.load(Ordering::SeqCst),
+            "it kept while the lock was held"
+        );
+        held.unlock().unwrap();
+        let n = call.join().unwrap();
+        assert_eq!(store.kept(n).unwrap().as_deref(), Some("text"));
+    });
+}
+
+// Mutation that fails it: git's two lines under a mount point said whole, which makes the one line
+// that says why nothing is kept two.
+#[test]
+fn the_reason_nothing_is_kept_is_the_first_line_git_said() {
+    let two = "fatal: not a git repository (or any parent up to mount point /tmp)\nStopping at \
+               filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).";
+    assert_eq!(
+        first_line(two),
+        "fatal: not a git repository (or any parent up to mount point /tmp)"
+    );
+    assert_eq!(first_line("\n  one  \n"), "one");
+    assert_eq!(first_line(""), "");
+}
+
+// Mutation that fails it: the lock not taken and an entry written over one that is there, both,
+// under which two of these take one number and one text is lost. Either alone holds the numbers
+// apart, and the test above holds the lock.
 #[test]
 fn calls_at_once_each_get_a_number_of_their_own() {
     let (_dir, store) = store();

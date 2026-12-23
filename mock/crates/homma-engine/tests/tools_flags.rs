@@ -152,8 +152,18 @@ fn a_rule_naming_such_a_flag_fails_the_same_way() {
 fn a_text_naming_flags_the_commands_have_prints_nothing_and_exits_0() {
     let body = "`homma tools rows --format json`, `homma tools rows --dir /w`, `homma status \
                 --output json`, `homma tools rows --format`, `homma tools rows | grep -i x`, `homma \
-                ask -- --bogus` and `homma status 2>&1`.";
+                ask -- --bogus`, `homma ask 'why is -x refused'`, `homma tools rows \
+                --format=<fmt>` and `homma status 2>&1`.";
     let d = fixture(&[(SKILL, skill(body)), (RULE, rule("Run `homma status -v`."))]);
     let (code, said) = uncovered(d.path());
     assert_eq!((code, said), (Some(0), Vec::new()));
+    // A span that was run would say so here: `ask` with no summarising pass says why on standard
+    // error, and `status` over this fixture its own lines.
+    let out = bin()
+        .arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["tools", "uncovered"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stderr), "", "{}", text(&out));
 }

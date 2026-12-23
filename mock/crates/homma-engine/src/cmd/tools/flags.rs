@@ -37,45 +37,48 @@ where
 }
 
 /// Whether `word` ends what homma is given in a span: a separator of the shell, a word that ends a
-/// command with `;`, or a redirection. A word in angle brackets, `<name>`, stands for an operand
-/// and is none.
+/// command with `;`, a redirection, or a word that holds a quote, which opens a quoted operand
+/// whose words are no flags. A word in angle brackets, `<name>`, alone or as a flag's value, stands
+/// for a word and is no redirection.
 fn ends_the_command(word: &str) -> bool {
-    let stands_for_a_word = word.len() > 2 && word.starts_with('<') && word.ends_with('>');
+    let value = word
+        .strip_prefix('-')
+        .and_then(|flag| flag.split_once('='))
+        .map_or(word, |(_, value)| value);
+    let stands_for_a_word = value.len() > 2 && value.starts_with('<') && value.ends_with('>');
     matches!(word, "|" | "||" | "&&" | ";" | "&")
         || word.ends_with(';')
-        || (word.contains(['<', '>']) && !stands_for_a_word)
+        || word.contains(['\'', '"'])
+        || (value.contains(['<', '>']) && !stands_for_a_word)
 }
 
-/// How many words the command `run` names takes before a tail it hands on, where it hands one on.
-fn words_before_a_tail(run: &[&str]) -> Option<usize> {
+/// What the command `run` names takes after its flags: how many words before a tail it hands on,
+/// where it hands one on, and whether it takes any operand at all.
+fn operands_of(run: &[&str]) -> (Option<usize>, bool) {
     let mut line = run.to_vec();
     line.push("--help");
     let Outcome::Err(Stop::Help(help)) = kolli::read(&line, &mut Unrun) else {
-        return None;
+        return (None, true);
     };
-    help.operands
+    let tail = help
+        .operands
         .iter()
-        .position(|operand| operand.shape == Shape::Handed)
+        .position(|operand| operand.shape == Shape::Handed);
+    (tail, help.operands.iter().next().is_some())
 }
 
 /// The reader's line for each flag of `command`, a span's text whose first word is `homma`, that
 /// the command it names does not declare, in the order they stand.
 fn unknown(command: &str) -> Vec<String> {
-    let mut words = command.split_whitespace().skip(1).peekable();
-    let mut within = cli::commands();
-    let mut run: Vec<&str> = Vec::new();
-    while let Some(named) = words
-        .peek()
-        .and_then(|word| within.iter().find(|c| c.name == *word))
-    {
-        run.push(named.name);
-        within = named.sub;
-        words.next();
-    }
-    let tail_after = words_before_a_tail(&run);
+    let words: Vec<&str> = command.split_whitespace().skip(1).collect();
+    let (run, within, named) = cli::down(&words);
+    let (tail_after, takes_operands) = operands_of(&run);
+    // Under a command that holds commands and takes no operand, a word that names none of them
+    // stands for one of them.
+    let stands_for_a_command = within.iter().next().is_some() && !takes_operands;
     let mut plain = 0usize;
     let mut found = Vec::new();
-    for word in words {
+    for word in words[named ..].iter().copied() {
         // A tail after an operand starts at the argument after it, whatever that is; a tail that is
         // the first operand starts at the first word that is no flag, so the flags before it are
         // this line's.
@@ -98,7 +101,7 @@ fn unknown(command: &str) -> Vec<String> {
         }
         // The flags after a word that names a command are that command's, and the words of a tail
         // handed on are whatever takes the tail's.
-        if within.iter().any(|c| c.name == word) || tail_after == Some(0) {
+        if within.iter().any(|c| c.name == word) || tail_after == Some(0) || stands_for_a_command {
             break;
         }
         plain += 1;
@@ -194,6 +197,18 @@ mod tests {
             "homma --output json tools rows --fromat json",
             "--fromat"
         ));
+        // a quoted operand, whose words are no flags
+        assert!(!finds("homma ask \"why is -x refused\"", "-x"));
+        assert!(!finds("homma what 'pass --foo on'", "--foo"));
+        // a word that stands for a command of a group that takes no operand
+        assert!(!finds("homma tools <verb> --bogus", "--bogus"));
+        assert!(finds("homma tools --bogus <verb>", "--bogus"));
+        // and of a group that hands its word on, whose tail it starts
+        assert!(!finds("homma release <verb> --level patch", "--level"));
+        // a flag's value in angle brackets is a value, and the asking goes on past it
+        assert!(!finds("homma tools rows --format=<fmt>", "--format"));
+        assert!(finds("homma tools rows --format=<fmt> --bogus", "--bogus"));
+        assert!(finds("homma tools rows --fromat=<fmt>", "--fromat"));
     }
 
     // Mutation that fails it: the line read through the engine, under which `homma ask -- --help`

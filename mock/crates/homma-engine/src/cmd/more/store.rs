@@ -6,15 +6,17 @@
 //! Where the rest of an answer is kept: a file named by its number under `homma/more/` in the common
 //! git directory of the workspace root's repository, which every worktree of a clone shares.
 //!
-//! A number is the next of one count, the file `next`. The count is read, the entry made and the
-//! count written back under an exclusive lock of the file `lock`, so no number is given twice while
-//! the store stands, and what is past its time or over the store's size is taken away under the same
-//! lock.
+//! A number is the next of one count, the file `next`, and an entry is made new, never written over
+//! one that is there, so no number is given twice while the store stands. The count is read, the
+//! entry made, the count written back and what is past its time or over the store's size taken away
+//! under an exclusive lock of the file `lock`, which holds those to one call at a time.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use crate::cmd::util::{KeptFile, sweep_kept};
 
 /// The file that holds the count.
 const NEXT: &str = "next";
@@ -52,9 +54,12 @@ impl Store {
     /// The store of the repository at `root`.
     ///
     /// # Errors
-    /// Git's words where `root` is not in a repository.
+    /// The first line of git's words where `root` is not in a repository: under a mount point git
+    /// says a second.
     pub fn of_workspace(root: &Path) -> Result<Self, String> {
-        crate::cmd::util::homma_common_dir(root, "more").map(Self::at)
+        crate::cmd::util::homma_common_dir(root, "more")
+            .map(Self::at)
+            .map_err(|why| first_line(&why))
     }
 
     /// Keep `text` and give the number it is kept under, taking away first what `bounds` no longer
@@ -156,32 +161,34 @@ impl Store {
     /// the lowest number first among those of one time, until the whole is at most `max_bytes`. An
     /// entry that cannot be removed is left where it is.
     fn sweep(&self, now: SystemTime, expire: Duration, max_bytes: u64) {
-        let mut kept: Vec<Entry> = Vec::new();
-        for entry in self.entries() {
-            if now
-                .duration_since(entry.written)
-                .is_ok_and(|age| age > expire)
-            {
-                let _ = fs::remove_file(&entry.path);
-            } else {
-                kept.push(entry);
-            }
-        }
-        let mut total: u64 = kept.iter().map(|e| e.bytes).sum();
-        kept.sort();
-        for entry in kept {
-            if total <= max_bytes {
-                break;
-            }
-            if fs::remove_file(&entry.path).is_ok() {
-                total -= entry.bytes;
-            }
-        }
+        let files = self
+            .entries()
+            .into_iter()
+            .map(|entry| {
+                KeptFile {
+                    stamped: entry.written,
+                    key:     entry.number,
+                    bytes:   entry.bytes,
+                    path:    entry.path,
+                    counted: true,
+                }
+            })
+            .collect();
+        sweep_kept(files, now, expire, max_bytes);
     }
 }
 
-/// An entry of the store, ordered by when it was written and then by its number.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+/// The first line of `why` that holds anything.
+fn first_line(why: &str) -> String {
+    why.lines()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+/// An entry of the store.
+#[derive(Debug)]
 struct Entry {
     written: SystemTime,
     number:  u64,

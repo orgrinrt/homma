@@ -168,6 +168,25 @@ mod tests {
         assert_eq!(seen.all("word"), ["-x y", "land"]);
     }
 
+    // Mutation that fails it: a quote inside a word closed and not opened again, or a `$` or a
+    // glob left where a shell expands it, under which the shell hands on other words.
+    #[cfg(unix)]
+    #[test]
+    fn a_typed_line_is_read_back_by_a_shell_as_the_words_it_was_built_of() {
+        let line = Line::<what::What, set![Homma]>::new()
+            .with_value::<what::Brief, _>("a b's $HOME *")
+            .operand("-x y")
+            .operand("it's \"so\"");
+        let script = format!("printf '%s\\n' {}", line.typed());
+        let out = std::process::Command::new("bash")
+            .args(["--noprofile", "--norc", "-c", &script])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let read: Vec<&str> = std::str::from_utf8(&out.stdout).unwrap().lines().collect();
+        assert_eq!(read, line.words());
+    }
+
     // Mutation that fails it: a word with a space, a quote or a `$` left bare, which a shell reads
     // as two words, an open string or a variable.
     #[test]

@@ -336,6 +336,53 @@ fn homma_under(root: &Path, name: &str, asked: &[&str]) -> Result<PathBuf, Strin
     Ok(Path::new(out.stdout.trim()).join("homma").join(name))
 }
 
+/// A file a verb keeps under its directory of the clone, as the sweep of what it keeps sees it.
+#[derive(Debug)]
+pub(crate) struct KeptFile<K> {
+    /// When it was last stamped: written, or read where the verb stamps a read.
+    pub stamped: std::time::SystemTime,
+    /// What orders the files of one stamp, the first going first.
+    pub key:     K,
+    pub bytes:   u64,
+    pub path:    PathBuf,
+    /// Whether it counts toward the size and may go for it. A write in flight does neither, and
+    /// goes only once past the expiry.
+    pub counted: bool,
+}
+
+/// Take away every one of `files` stamped more than `expire` before `now`, then of those that count
+/// the longest unstamped first until they are at most `max_bytes` together.
+///
+/// Silent: a file that cannot be removed is left where it is.
+pub(crate) fn sweep_kept<K: Ord>(
+    files: Vec<KeptFile<K>>,
+    now: std::time::SystemTime,
+    expire: std::time::Duration,
+    max_bytes: u64,
+) {
+    let mut kept = Vec::new();
+    for file in files {
+        if now
+            .duration_since(file.stamped)
+            .is_ok_and(|age| age > expire)
+        {
+            let _ = std::fs::remove_file(&file.path);
+        } else if file.counted {
+            kept.push(file);
+        }
+    }
+    let mut total: u64 = kept.iter().map(|file| file.bytes).sum();
+    kept.sort_by(|a, b| (a.stamped, &a.key).cmp(&(b.stamped, &b.key)));
+    for file in kept {
+        if total <= max_bytes {
+            break;
+        }
+        if std::fs::remove_file(&file.path).is_ok() {
+            total -= file.bytes;
+        }
+    }
+}
+
 /// Whether `why`, what [`homma_dir`] refused with, is git saying the root is in
 /// no repository: `not a git repository (or any of the parent directories)`, or
 /// `(or any parent up to mount point ...)` where a mount point stopped it. A

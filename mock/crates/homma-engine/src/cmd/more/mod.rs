@@ -120,6 +120,8 @@ pub fn say(
     let text = answer.text.as_str();
     let cap = usize::try_from(more.cap_bytes.get()).unwrap_or(usize::MAX);
     let mut printed = text;
+    // What standard error is told, once the text is written.
+    let mut told = None;
     if cut == Cut::AtTheCap && text.len() > cap.saturating_mul(2) {
         let (head, rest) = text.split_at(cut_at(text, cap));
         let bounds = Bounds {
@@ -128,23 +130,17 @@ pub fn say(
         };
         let kept =
             Store::of_workspace(root).and_then(|store| store.keep(rest, SystemTime::now(), bounds));
-        match kept {
+        told = Some(match kept {
             Ok(n) => {
                 printed = head;
-                writeln!(
-                    err,
+                format!(
                     "homma: {} of {} bytes; the rest: homma more {n}",
                     head.len(),
                     text.len()
-                )?;
+                )
             },
-            Err(why) => {
-                writeln!(
-                    err,
-                    "homma: nothing is cut, since nothing can be kept: {why}"
-                )?
-            },
-        }
+            Err(why) => format!("homma: nothing is cut, since nothing can be kept: {why}"),
+        });
     }
     out.write_all(printed.as_bytes())?;
     if !answer.choices.is_empty() && !printed.is_empty() && !printed.ends_with('\n') {
@@ -152,6 +148,10 @@ pub fn say(
     }
     for choice in &answer.choices {
         writeln!(out, "{}: {}", choice.gives, choice.typed)?;
+    }
+    if let Some(line) = told {
+        out.flush()?;
+        writeln!(err, "{line}")?;
     }
     Ok(())
 }
