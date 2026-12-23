@@ -11,5 +11,5 @@ mod tool;
 use tool::*;
 
 fn main() {
-    let _ = Line::<Group, set![Leaf, Tool]>::new().typed();
+    let _ = Line::<Leaf, set![Group, Plain, Tool]>::new().typed();
 }
