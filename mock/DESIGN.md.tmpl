@@ -3775,11 +3775,11 @@ it does not know each time a session opens. It is documented and unobserved here
 Every script homma writes for the host to run is bash. One run by another shell
 hands itself to bash with its arguments and its input before anything else, since
 a shell that cannot read a line of it ends with 2, which would say that the hook
-refused. It does so once: where the `bash` it finds is another shell under that
-name, the script goes on under it, so a guard ends with 2 at once and is never
-started again without end. What says that it was handed on is the number of its
-process in a variable, which bash takes away before the script does anything, so
-a script that a hook runs is handed to bash for itself.
+refused. The `bash` it finds is asked first whether it is one. Where it is another
+shell under that name nothing can read the script, so it is not started: a row's
+script, a member's wrapper and the gate end with 2 at once and one line that says
+so, whatever the row's rule, and the notices' script ends with 0, as it does where
+there is no `homma` to run.
 
 The registration of a row of the user place carries the row's matcher where the
 row gives one and none where it gives none, since the host reads no matcher as
@@ -5073,8 +5073,8 @@ Each runs over every member of its family, never a chosen few:
   a call it cannot read handed to the hook, each field of another type, each of the
   three fields beside the input and each program it reads with failing alone among
   them; each script homma writes for the host run by another shell and answering as
-  it does under bash, one run by a script that was itself handed on among them, and
-  ending at once, a guard with 2, where the `bash` it finds is another shell; a
+  it does under bash, and ending at once where the `bash` it finds is another shell,
+  the notices' with 0 and every other with 2 and its line; a
   row that blocks and is not written said to be not registered; a place
   spelled with a `.` and with a doubled `/`; the rule and the limit written onto the
   registration of a guard that stands already; and a
