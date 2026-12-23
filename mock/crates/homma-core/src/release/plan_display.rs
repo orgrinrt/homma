@@ -136,6 +136,18 @@ impl Plan {
                 writeln!(f, "  {m}")?;
             }
         }
+        if !self.locks.is_empty() {
+            writeln!(f, "lock files moving with the version:")?;
+            for lock in &self.locks {
+                writeln!(f, "  {lock}")?;
+            }
+        }
+        if !self.hooks.is_empty() {
+            writeln!(f, "run before the bump is committed:")?;
+            for hook in &self.hooks {
+                writeln!(f, "  {hook}")?;
+            }
+        }
         Ok(())
     }
 }

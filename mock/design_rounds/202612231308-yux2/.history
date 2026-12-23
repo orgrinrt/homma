@@ -1,0 +1,50 @@
+4b1a706e chore: lock src changelist 202612231308-yux2
+5d91aa48 fix: commit what the bump writes through a link where it lies
+21265750 fix: refuse a bump over a file git ignores or is told to pass over
+943e6141 chore: lock doc changelist 202612231308-yux2
+9036ad68 doc: say what refuses a bump before its first write
+5d953b31 doc: list the design of a bump past git's status
+40f18d46 topic: say what git's status does not list of a bump
+26d62b64 chore: unlock design round, deprecate its locked design
+ba1af0db test: hold a refused bump to every file on disk
+32b53961 fix: put back only what a refused bump changed
+1cbfbf61 chore: lock doc changelist 202612231308-yux2
+de2606e9 doc: say what a refused bump puts back and where its command is read
+c8ae244a doc: list the corrected design of the bump commit
+c44e988e topic: say what a refused step may put back
+f6e48b71 chore: unlock design round, deprecate its locked design
+1f7c47d1 feat: move every lock with the bump and put a refused bump back
+cd58fbb1 doc: list the source of what the bump commit holds
+46ccf0cc chore: lock doc changelist 202612231308-yux2
+3fd6b592 doc: say which files the bump moves and what a refused bump leaves
+0a24f52c doc: list the design of what the bump commit holds
+a3076615 topic: say what the bump commit holds
+aa29f529 feat: add homma save, replace, wait and diff
+ecaa1e14 chore: regenerate the design's document
+dba1e356 feat: refuse a miscounted line in words and a bracket of no input
+3ff54d71 test: record the whole suite over the merged trunk
+37a57378 chore: close design round 202612231056-ksaa
+ce885832 chore: lock src changelist 202612231056-ksaa
+8ca362a7 test: record the whole suite over the save
+a1dbd971 chore: regenerate generated files after merge
+353feb64 chore: merge dev into work/homma-ask-holds-its-words
+b2ed0d84 chore: close design round 202612230934-dxmd
+570cc01d chore: lock src changelist 202612230934-dxmd
+befcf47e fix: read a bracket on from a word that is no file
+53262ba8 fix: hold a save against the branch by git's own difference
+b9ef4506 fix: read a flag without a value as the argument reader gives it now
+e0f987d1 chore: lock doc changelist 202612230934-dxmd
+9ac64f98 docs: bound the brackets and the numbers an answer is read for
+a2bad0b9 docs: return to 202612230934-dxmd for its last bounds
+0a717b74 chore: unlock design round, deprecate its locked design
+87caee56 test: record the whole suite with the wider check
+a6809e31 docs: list the source of a save held by git's own difference
+07e0c999 chore: lock doc changelist 202612231056-ksaa
+f91f6142 docs: ask git what differs from the branch at a save's paths
+293d7a6c docs: hold a save against the branch by git itself
+56c431b4 chore: merge dev into work/homma-save-wait-diff
+4e5af78f feat: read a line in words by its named forms
+dbbe4ff2 chore: lock doc changelist 202612230934-dxmd
+77d66713 docs: name the forms a line in words is read in
+20ffd60b docs: return to 202612230934-dxmd for the forms of a line
+d73a3ae2 chore: unlock design round, deprecate its locked design

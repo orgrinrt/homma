@@ -15,7 +15,7 @@
 
 use std::process::Command;
 
-use crate::config::{ForgeConfig, RegistryConfig};
+use crate::config::{Config, ForgeConfig, RegistryConfig};
 
 /// The token for this forge, from whichever source has one.
 ///
@@ -35,6 +35,13 @@ pub fn resolve_registry(registry: &RegistryConfig) -> Option<String> {
         .and_then(|var| std::env::var(var).ok())
         .filter(|v| !v.is_empty())
         .or_else(|| from_command(registry.token_cmd.as_deref()))
+}
+
+/// Every variable `config` names a token in, a forge's or a registry's, whether it is set or not.
+pub fn variables(config: &Config) -> Vec<String> {
+    let forges = config.forges.values().map(|f| &f.token_env);
+    let registries = config.registries.values().map(|r| &r.token_env);
+    forges.chain(registries).flatten().cloned().collect()
 }
 
 /// The variable's value, when it names one and that one is not empty.

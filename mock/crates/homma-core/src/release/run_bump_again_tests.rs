@@ -1,0 +1,303 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+//! A bump whose staged files are edited again, one written through a link, what its command
+//! inherits, and what a command that ends well may leave of it.
+
+use super::*;
+
+#[test]
+fn a_commit_hook_that_edits_what_is_staged_and_refuses_leaves_the_tree_as_it_was() {
+    // Mutation: an index set by a merge that refuses an entry edited since leaves the whole bump
+    // staged, and the next run is refused over the tree.
+    for edit in ["echo '# formatted' >> Cargo.toml", "echo formatted >> CHANGELOG.md"] {
+        let f = generated("");
+        commit_hook(
+            &f,
+            &format!("#!/bin/sh\n{edit}\necho 'not as it is formatted' >&2\nexit 1\n"),
+        );
+        let before = stood(&f);
+        let said = refused(&f);
+        assert!(said.contains("not as it is formatted"), "{said}");
+        assert!(!said.contains("not all of the tree"), "{said}");
+        assert_eq!(stood(&f), before, "{edit}");
+    }
+}
+
+#[test]
+fn a_command_that_edits_what_it_staged_is_put_back_where_it_fails() {
+    // Mutation: as above, by the command: the file is left holding what was staged, and staged.
+    let f = commanded("echo one > lib.rs\ngit add lib.rs\necho two > lib.rs\nexit 3\n");
+    let before = stood(&f);
+    let said = refused(&f);
+    assert!(!said.contains("not all of the tree"), "{said}");
+    assert_eq!(stood(&f), before);
+}
+
+#[test]
+fn a_command_that_edits_what_it_staged_has_the_file_as_it_is_committed() {
+    // Mutation: a bump that is right refused over what its command staged on the way.
+    let f = commanded("sh make.sh\necho one > lib.rs\ngit add lib.rs\necho two > lib.rs\n");
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    assert_eq!(
+        f.git(&["show", &format!("{}:lib.rs", done.bump_sha)]),
+        "two"
+    );
+    assert!(git::is_clean(f.root()).unwrap());
+}
+
+#[test]
+fn an_entry_that_is_only_meant_to_be_added_is_named_where_a_refusal_loses_it() {
+    // Mutation: an index that comes back without the entry and a refusal that says nothing of it.
+    let f = commanded("exit 3\n");
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    put(&f, "meant.rs", "// meant");
+    f.git(&["add", "--intent-to-add", "meant.rs"]);
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    assert!(
+        said.contains("not all of the tree") && said.contains("meant.rs"),
+        "{said}"
+    );
+    assert_eq!(read(&f, "meant.rs"), "// meant");
+}
+
+/// The bump of `plan` made on `f` as it is, by a run whose manifest names a token in each of
+/// `secrets`.
+fn stepped(f: &Fixture, plan: &Plan, secrets: &[String]) -> Result<String, ReleaseError> {
+    let runner = Updating::new();
+    let forge = Recorder::default();
+    let p = published();
+    let writes = client(&forge);
+    let s = Setup {
+        secrets,
+        ..setup(&runner, &writes, &p, "dev")
+    };
+    step_bump(&s, f.root(), plan, None)
+}
+
+/// The fixture crate whose `name` is a tracked link to `to`, and whose command is `script`.
+fn linked(name: &str, to: &str, script: &str) -> Fixture {
+    let f = commanded(script);
+    let at = f.root().join(name);
+    let _ = std::fs::remove_file(&at);
+    std::os::unix::fs::symlink(to, at).unwrap();
+    put(&f, "docs/page.md", "x = \"0.1.0\"\n");
+    land(&f);
+    f
+}
+
+/// Refused before a write, whether its command would fail or not, over `name` and for `why`.
+fn refused_over_a_link(name: &str, to: &str, why: &str, prepare: impl Fn(&Fixture)) {
+    for script in ["exit 3\n", "sh make.sh\n"] {
+        let f = linked(name, to, script);
+        prepare(&f);
+        let before = stood(&f);
+        let said = refused(&f);
+        assert!(said.contains(name) && said.contains(why), "{to}: {said}");
+        assert!(said.contains("nothing was written"), "{to}: {said}");
+        assert_eq!(stood(&f), before, "{to}");
+    }
+}
+
+#[test]
+fn a_file_written_through_a_link_to_one_git_ignores_refuses_before_a_write() {
+    // Mutation: the name alone asked about writes the block where no commit holds it, and the
+    // release goes out without it.
+    refused_over_a_link("CHANGELOG.md", "ignored.txt", "ignores", |f| {
+        put(f, "ignored.txt", "# Changelog\n")
+    });
+    // one that is not there yet is made by the write
+    refused_over_a_link("CHANGELOG.md", "ignored.txt", "ignores", |_| {});
+    // and a file of the version lines is written the same way
+    refused_over_a_link("README.md", "ignored.txt", "ignores", |f| {
+        put(f, "ignored.txt", "x = \"0.1.0\"\n")
+    });
+}
+
+#[test]
+fn a_file_written_through_a_link_to_one_git_passes_over_refuses_before_a_write() {
+    // Mutation: as above, for a file whose owner has an edit in it that git lists nowhere.
+    for flag in ["--skip-worktree", "--assume-unchanged"] {
+        refused_over_a_link("CHANGELOG.md", "docs/page.md", "pass over", |f| {
+            f.git(&["update-index", flag, "docs/page.md"]);
+            put(f, "docs/page.md", "mine\n");
+        });
+    }
+}
+
+#[test]
+fn a_file_written_through_a_link_to_where_git_commits_nothing_refuses_before_a_write() {
+    // Mutation: a file outside the repository, or in one of its own inside it, or in git's own
+    // directory, written with nothing said.
+    let apart = tempfile::tempdir().unwrap();
+    let outside = apart.path().join("notes.md");
+    std::fs::write(&outside, "mine\n").unwrap();
+    refused_over_a_link(
+        "CHANGELOG.md",
+        outside.to_str().unwrap(),
+        "out of the repository",
+        |_| {},
+    );
+    assert_eq!(std::fs::read_to_string(&outside).unwrap(), "mine\n");
+    refused_over_a_link("CHANGELOG.md", ".git/notes.md", "git's own", |f| {
+        put(f, ".git/notes.md", "mine\n")
+    });
+    refused_over_a_link("CHANGELOG.md", "inner/notes.md", "of its own", |f| {
+        put(f, "inner/notes.md", "mine\n");
+        crate::testing::init_repo(&f.root().join("inner"));
+        // listed as new, it would stop the run before the step
+        put(f, ".git/info/exclude", "inner/\n");
+    });
+}
+
+#[test]
+fn a_file_written_through_links_to_one_not_there_yet_is_committed_where_it_lies() {
+    // Mutation: every link that names nothing refused, or read as a file that is there.
+    let f = linked("CHANGELOG.md", "docs/again", "sh make.sh\n");
+    std::os::unix::fs::symlink("CHANGES.md", f.root().join("docs/again")).unwrap();
+    land(&f);
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let held = f.git(&["show", &format!("{}:docs/CHANGES.md", done.bump_sha)]);
+    assert!(held.contains("## 0.1.1"), "{held}");
+    assert!(git::is_clean(f.root()).unwrap());
+}
+
+/// What the command below prints for a variable it was not handed.
+const NOT_HANDED: &str = "none";
+
+#[test]
+fn the_command_inherits_neither_gits_variables_nor_a_credential_of_the_run() {
+    // Mutation: homma's environment handed on whole has a git the command starts answer for the
+    // repository of whichever hook the run was started from, and gives a token the publish needs
+    // to a command that makes a page.
+    let Some(own) = homma_fixture::own_process() else {
+        return;
+    };
+    let lost = [
+        "GIT_DIR",
+        "GIT_INDEX_FILE",
+        "CARGO_REGISTRY_TOKEN",
+        "JSR_AUTH_TOKEN",
+        "NPM_CONFIG_USERCONFIG",
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "GH_ENTERPRISE_TOKEN",
+        "GITHUB_ENTERPRISE_TOKEN",
+        "NAMED_BY_THE_MANIFEST",
+    ];
+    let script: String = lost
+        .iter()
+        .chain(&["HANDED_ON"])
+        .map(|var| format!("echo \"{var} ${{{var}-{NOT_HANDED}}}\"\n"))
+        .collect();
+    let f = commanded(&format!(
+        "sh make.sh\n{{\n{script}git rev-parse --show-toplevel\n}} > made/handed.md\n"
+    ));
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    let other = tempfile::tempdir().unwrap();
+    crate::testing::init_repo(other.path());
+    let git_dir = other.path().join(".git");
+    for var in lost.iter().chain(&["HANDED_ON"]) {
+        let value = match *var {
+            "GIT_DIR" => git_dir.clone(),
+            "GIT_INDEX_FILE" => git_dir.join("index"),
+            _ => "handed".into(),
+        };
+        // SAFETY: this test's own process, and the test has started no thread.
+        unsafe { own.set_var(var, value) };
+    }
+    stepped(&f, &plan, &["NAMED_BY_THE_MANIFEST".to_string()]).unwrap();
+    let handed = read(&f, "made/handed.md");
+    for var in lost {
+        assert!(
+            handed.lines().any(|l| l == format!("{var} {NOT_HANDED}")),
+            "{var}: {handed}"
+        );
+    }
+    // the rest of the environment is the command's as it was
+    assert!(handed.contains("HANDED_ON handed"), "{handed}");
+    let root = f.root().canonicalize().unwrap();
+    assert!(handed.contains(root.to_str().unwrap()), "{handed}");
+}
+
+#[test]
+fn a_command_that_ends_well_and_undoes_the_bump_refuses_it() {
+    // Mutation: what the command left taken for the bump releases a version its own manifest does
+    // not hold, or a trunk with no lock.
+    for (script, why) in [
+        ("git show HEAD:Cargo.toml > Cargo.toml", "0.1.0"),
+        ("rm Cargo.toml", "Cargo.toml"),
+        ("rm CHANGELOG.md", "CHANGELOG.md"),
+        ("rm mock/Cargo.lock", "mock/Cargo.lock"),
+        (
+            "git show HEAD:mock/Cargo.lock > mock/Cargo.lock",
+            "mock/Cargo.lock",
+        ),
+        ("rm Cargo.lock", "Cargo.lock"),
+    ] {
+        let f = two_workspaces();
+        put(&f, "undo.sh", &format!("{script}\n"));
+        put(
+            &f,
+            "release.toml",
+            "pre-release-hook = [\"sh\", \"undo.sh\"]\n",
+        );
+        land(&f);
+        let before = stood(&f);
+        let said = refused(&f);
+        assert!(
+            said.contains("sh undo.sh") && said.contains("ended well") && said.contains(why),
+            "{script}: {said}"
+        );
+        assert_eq!(stood(&f), before, "{script}");
+    }
+}
+
+#[test]
+fn a_lock_git_ignores_that_the_command_took_away_refuses_the_bump() {
+    // Mutation: the locks the commit holds looked at alone let a publish run with none.
+    let f = commanded("rm Cargo.lock\n");
+    put(&f, ".gitignore", "ignored.txt\nCargo.lock\n");
+    put(&f, "rust-toolchain.toml", TOOLCHAIN);
+    put(&f, "src/lib.rs", "");
+    land(&f);
+    put(&f, "Cargo.lock", &lock_of(&[("x", "")]));
+    let before = stood(&f);
+    let said = refused(&f);
+    assert!(
+        said.contains("Cargo.lock") && said.contains("ended well"),
+        "{said}"
+    );
+    assert_eq!(stood(&f), before);
+}
+
+#[test]
+fn a_lock_the_command_made_again_is_taken() {
+    // Mutation: a lock held to the bytes the step left refuses a command that updates it itself.
+    let f = two_workspaces();
+    put(&f, "again.sh", "echo '# made again' >> mock/Cargo.lock\n");
+    put(
+        &f,
+        "release.toml",
+        "pre-release-hook = [\"sh\", \"again.sh\"]\n",
+    );
+    land(&f);
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let held = f.git(&["show", &format!("{}:mock/Cargo.lock", done.bump_sha)]);
+    assert!(held.contains("# made again"), "{held}");
+}
+
+#[test]
+fn a_command_that_commits_is_said_once_and_not_as_one_that_failed() {
+    // Mutation: the refusal and the list of what is left each say it whole, and an exit of 0 is
+    // reported as a failure.
+    let f = commanded("sh make.sh\ngit commit -q --allow-empty -m 'chore: mine'\n");
+    let said = refused(&f);
+    let is = f.git(&["rev-parse", "HEAD"]);
+    assert_eq!(said.matches(&is).count(), 1, "{said}");
+    assert!(
+        said.contains("ended well") && !said.contains("failed"),
+        "{said}"
+    );
+}
