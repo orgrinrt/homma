@@ -8,10 +8,40 @@ use kolli::{Number, Text, set};
 use super::*;
 use crate::cli::recording::ran;
 use crate::cli::values::{AtLeastOne, FilePath};
-use crate::cli::{Homma, local, sample, what};
+use crate::cli::{Config, Homma, local, sample, what};
 
 fn text(text: &str) -> Word<Text> {
     Word::read(text).unwrap()
+}
+
+impl<C: Command, P: Trail, G: Settled, O: Filled> Line<C, P, G, O>
+where
+    C::Flags: Places,
+{
+    /// Every word of the line, the program's name first.
+    fn words(&self) -> Vec<String> {
+        [Self::names(), self.after()].concat()
+    }
+}
+
+// Mutation that fails it: the flag put before the names, so the line no longer begins with the verb, or
+// after the line's own words, where the reader takes it for an operand past `--`.
+#[test]
+fn a_flag_of_the_root_stands_after_the_names_and_before_every_other_word() {
+    let flag = Above::of::<Homma, Config, _>(&Word::read("a b/homma.toml").unwrap());
+    let set = Line::<local::Set, set![local::Local, Homma]>::new()
+        .operand(text("-x y"))
+        .operand(text("land"));
+    assert_eq!(
+        set.typed().under(Some(&flag)).to_string(),
+        "homma local set '--config=a b/homma.toml' -- '-x y' land"
+    );
+    let bare = Line::<sample::Sample, set![Homma]>::new().typed();
+    assert_eq!(
+        bare.clone().under(Some(&flag)).to_string(),
+        "homma sample '--config=a b/homma.toml'"
+    );
+    assert_eq!(bare.clone().under(None), bare);
 }
 
 // Mutation that fails it: the trail written nearest first, which gives `sample homma`, or a

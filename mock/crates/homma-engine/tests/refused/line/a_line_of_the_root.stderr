@@ -1,4 +1,4 @@
-error[E0277]: the trail does not reach `tool::Tool` from the root, or it is the root, whose flags are the caller's to give
+error[E0277]: the trail does not reach `tool::Tool` from the root, or it is the root, whose flags no verb gives
   --> tests/refused/line/a_line_of_the_root.rs:14:13
    |
 14 |     let _ = Line::<Tool, set![]>::new().typed();

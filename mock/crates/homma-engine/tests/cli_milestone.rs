@@ -186,7 +186,12 @@ fn clashing(cap: usize, files: &[&str]) -> (tempfile::TempDir, String) {
 
 /// What `homma <args>` wrote to standard output and to standard error, the call having passed.
 fn said(cfg: &str, args: &[&str]) -> (String, String) {
-    let out = bin().args(["-c", cfg]).args(args).output().unwrap();
+    typed(&[&["-c", cfg], args].concat())
+}
+
+/// The same for the words `args` alone, as a line the engine printed has them.
+fn typed(args: &[&str]) -> (String, String) {
+    let out = bin().args(args).output().unwrap();
     assert!(out.status.success(), "{args:?}: {out:?}");
     (
         String::from_utf8(out.stdout).unwrap(),
@@ -230,12 +235,16 @@ fn a_list_of_a_cap_is_offered_as_a_line_to_type_and_its_answer_is_cut_and_taken_
         .strip_prefix(row)
         .and_then(|rest| rest.strip_prefix("the files in conflict: homma "))
         .unwrap_or_else(|| panic!("no choice after the row: {counted}"));
-    assert_eq!(offered, "milestone branches --conflicts x\n");
-    let typed: Vec<&str> = offered.split_whitespace().collect();
-    let (mut printed, mut err) = said(&cfg, &typed);
+    assert_eq!(
+        offered,
+        format!("milestone branches --config={cfg} --conflicts x\n")
+    );
+    let words: Vec<&str> = offered.split_whitespace().collect();
+    let (mut printed, mut err) = typed(&words);
     assert!(err.contains("; the rest: homma more "), "{err}");
-    while let Some((_, n)) = err.trim_end().split_once("homma more ") {
-        let (rest, more) = said(&cfg, &["more", n]);
+    while let Some((_, line)) = err.trim_end().split_once("; the rest: homma ") {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let (rest, more) = typed(&words);
         printed.push_str(&rest);
         err = more;
     }

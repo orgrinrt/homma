@@ -8,7 +8,8 @@
 //! A verb hands the frame an [`Answer`]: its text, and the choices it offers. The frame prints the
 //! text whole where it is of up to two caps, and else to the cap, keeping the rest under a number
 //! and saying so on standard error; then the choices, each a line to type. `homma more <n>` prints
-//! a rest by the same rule and runs nothing. What a model made is quoted ([`quoted`]), so no line of it
+//! a rest by the same rule and runs nothing. Each line it prints reads the workspace the call read
+//! ([`Caller`]). What a model made is quoted ([`quoted`]), so no line of it
 //! can be read as a choice.
 
 use std::io::Write;
@@ -21,10 +22,12 @@ use homma_core::Config;
 
 use crate::cmd::Outcome;
 
+mod caller;
 pub mod line;
 pub mod quoted;
 pub mod store;
 
+pub use caller::Caller;
 pub use line::{Line, Typed, Word};
 pub use quoted::quoted_whole;
 use quoted::{LEAST_WIDTH, quoted};
@@ -139,13 +142,25 @@ pub enum Cut {
     Never,
 }
 
-/// Print `answer` through the frame: its text on `out`, cut by `cut` and `more` with the rest kept
-/// in the store of the repository at `root`, the line of a cut on `err`, then its choices on `out`.
+/// The line that takes up the rest kept under `n`.
+fn rest_under(n: u64) -> Result<Typed> {
+    use kolli::set;
+
+    use crate::cli::Homma;
+    use crate::cli::more::More;
+
+    let n = Word::read(&n.to_string())?;
+    Ok(Line::<More, set![Homma]>::new().operand(n).typed())
+}
+
+/// Print `answer` to `caller` through the frame: its text on `out`, cut by `cut` and `more` with the
+/// rest kept in the store of the repository at the caller's root, the line of a cut on `err`, then
+/// its choices on `out`.
 ///
 /// # Errors
 /// `out` or `err` cannot be written.
 pub fn say(
-    root: &Path,
+    caller: &Caller<'_>,
     more: &MoreConfig,
     cut: Cut,
     answer: &Answer,
@@ -172,15 +187,16 @@ pub fn say(
             expire:    Duration::from_secs(more.expire_hours.saturating_mul(3600)),
             max_bytes: more.max_bytes,
         };
-        let kept =
-            Store::of_workspace(root).and_then(|store| store.keep(rest, SystemTime::now(), bounds));
+        let kept = Store::of_workspace(caller.root)
+            .and_then(|store| store.keep(rest, SystemTime::now(), bounds));
         told = Some(match kept {
             Ok(n) => {
                 printed = head;
                 format!(
-                    "homma: {} of {} bytes; the rest: homma more {n}",
+                    "homma: {} of {} bytes; the rest: {}",
                     head.len(),
-                    text.len()
+                    text.len(),
+                    rest_under(n)?.under(caller.manifest.as_ref())
                 )
             },
             Err(why) => format!("homma: nothing is cut, since nothing can be kept: {why}"),
@@ -192,7 +208,8 @@ pub fn say(
             out.write_all(b"\n")?;
         }
         for choice in &answer.choices {
-            writeln!(out, "{}: {}", choice.gives, choice.typed)?;
+            let line = choice.typed.clone().under(caller.manifest.as_ref());
+            writeln!(out, "{}: {line}", choice.gives)?;
         }
         out.flush()
     })();
@@ -226,13 +243,15 @@ pub fn run(root: &Path, cfg: Option<&Config>, n: u64, cut: Cut) -> Result<Outcom
     said(root, &more, cut, &Answer::of(text))
 }
 
-/// [`say`] onto the process's own streams. A reader that closed the pipe has what it wanted.
+/// [`say`] onto the process's own streams, to the call over `root` that the process was started
+/// with. A reader that closed the pipe has what it wanted.
 ///
 /// # Errors
 /// A stream cannot be written for another reason.
 pub fn said(root: &Path, more: &MoreConfig, cut: Cut, answer: &Answer) -> Result<Outcome> {
     let (out, err) = (std::io::stdout(), std::io::stderr());
-    match say(root, more, cut, answer, &mut out.lock(), &mut err.lock()) {
+    let caller = Caller::here(root);
+    match say(&caller, more, cut, answer, &mut out.lock(), &mut err.lock()) {
         Err(e)
             if e.downcast_ref::<std::io::Error>()
                 .is_some_and(|e| e.kind() == std::io::ErrorKind::BrokenPipe) =>
@@ -293,6 +312,14 @@ mod tests {
         assert_eq!(cut_at("\u{e9}xyz", 1), 2);
     }
 
+    /// A call over `root` whose lines need no flag.
+    fn plain(root: &Path) -> Caller<'_> {
+        Caller {
+            root,
+            manifest: None,
+        }
+    }
+
     /// What `say` wrote of `answer` outside any repository, where nothing can be kept.
     fn written(answer: &Answer, cap: u64, cut: Cut) -> (String, String) {
         let dir = tempfile::tempdir().unwrap();
@@ -301,7 +328,7 @@ mod tests {
             ..MoreConfig::default()
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        say(dir.path(), &more, cut, answer, &mut out, &mut err).unwrap();
+        say(&plain(dir.path()), &more, cut, answer, &mut out, &mut err).unwrap();
         (
             String::from_utf8(out).unwrap(),
             String::from_utf8(err).unwrap(),
@@ -373,7 +400,7 @@ mod tests {
         loop {
             let (mut out, mut err) = (Vec::new(), Vec::new());
             say(
-                dir.path(),
+                &plain(dir.path()),
                 &more,
                 Cut::AtTheCap,
                 &answer,
@@ -441,7 +468,7 @@ mod tests {
         let both = Shared::default();
         let (mut out, mut err) = (both.clone(), both.clone());
         say(
-            dir.path(),
+            &plain(dir.path()),
             &more,
             Cut::AtTheCap,
             &answer,
@@ -456,7 +483,7 @@ mod tests {
 
         let told = Shared::default();
         let failed = say(
-            dir.path(),
+            &plain(dir.path()),
             &more,
             Cut::AtTheCap,
             &answer,

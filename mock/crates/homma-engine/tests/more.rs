@@ -34,9 +34,16 @@ fn workspace(cap: usize) -> (tempfile::TempDir, PathBuf) {
     (dir, root)
 }
 
-/// What a run of the engine over `root` gave: its exit, and what it printed on each stream.
+/// What a run of the engine in `root` gave, handed the directory as the launcher hands it: its exit,
+/// and what it printed on each stream.
 fn run(root: &Path, args: &[&str]) -> (Option<i32>, String, String) {
-    let out = bin().arg("--dir").arg(root).args(args).output().unwrap();
+    let out = bin()
+        .current_dir(root)
+        .arg("--dir")
+        .arg(root)
+        .args(args)
+        .output()
+        .unwrap();
     (
         out.status.code(),
         String::from_utf8(out.stdout).unwrap(),
