@@ -1142,7 +1142,8 @@ function any verb calls with a text and a short brief, and gives back either a
 summary of the text or the reason there is none, in which case the caller prints
 its own output whole with that reason as one line. A summary is never the only
 way to the output. `homma summarise --brief <text> [<file>]` is the function as
-a verb: it reads the file, or stdin where none is named, prints the summary, quoted as what a model made, or
+a verb: it reads the file, or stdin where none is named, prints the summary,
+quoted as what a model made, or
 prints the text whole and the reason on stderr, and exits 0 either way.
 
 The pass is off unless the manifest turns it on, with `enabled = true` under
@@ -1455,7 +1456,8 @@ empty once trimmed, has no line starting `- `, or has no line starting
 `Answer:` is a failed call, and it is not kept. Output that is empty once
 trimmed makes no call at all: the ask says there was nothing to answer from.
 
-What is printed is the summary and the answer, quoted as what a model made, then one line with how many
+What is printed is the summary and the answer, quoted as what a model made, then
+one line with how many
 chunks of input there were and how many partials came from the cache, or that
 the whole answer did. The ask knows no exit status: a command's status belongs
 to the caller's pipeline, which sees it as it sees any, and output of a command
@@ -1485,7 +1487,8 @@ The abstract is one isolated call of the summarising pass's model under rules of
 what the file is, at most twelve lines each starting `- ` with the place it names, `line <n>` of the
 file and nothing else, and a last line `Holds: whole` or `Holds: part`, whether the lines say all a
 reader would need to know is in the file. An answer with no summary line, with no such last line or of
-over 4000 bytes is a failed call. The last line is kept and not printed, and the abstract is quoted as what a model made. Where it says `part` the first
+over 4000 bytes is a failed call. The last line is kept and not printed, and the abstract is quoted as
+what a model made. Where it says `part` the first
 choice is `the full summary`, `homma read --summary <path>`, offered whatever the summary comes to,
 since its length is not known before it is made; the last choice is always `the full raw file`, `homma
 read --whole <path>`. The path is as the caller wrote it.
@@ -2400,7 +2403,8 @@ without one.
 - Each line the build refuses is a fixture that does not compile, beside one that differs in that alone
   and does. A text its value type refuses, and one with a NUL, make no word.
 - A made text with a line in the shape of a choice, after each of the characters that end a line, has its
-  mark on it in `homma read`, `homma summarise`, `homma ask` and a summarised search, and the choices of
+  mark on it in `homma read`, `homma summarise`, by whichever command answered, `homma ask` and a
+  summarised search, and the choices of
   the answer are the only lines without one. An escape in it is spelled out. A made line longer than two
   caps is cut between two marked lines, and each rest taken up begins with a mark.
 - A call that keeps something waits while another holds the store's lock.
