@@ -2142,13 +2142,27 @@ a deny line of the verb behind it, nor a person asked to approve it would see mo
 a choice is taken by typing its line, a call of the verb it names and allowed as that verb.
 
 A choice's line is built from the declarations and not written as text. It names the command by its
-type under the trail of commands that reaches it, each flag of the command's own by its type, and
-takes the words of its operands as values, so its words are the names and spellings the declarations
-hold. A flag the command does not declare does not build, and neither does a flag of the root, which
-is the caller's to give. It is written out for a shell: `homma` and the names of the commands, a flag
-with its value written onto it, `--flag=value`, since the reader takes no separated value that opens
-with a dash, `--` before the operands where one of them opens with a dash, and a word a shell would
-read as more than itself in single quotes.
+type under the trail of commands that reaches it and each flag of the command's own by its type, so
+its words are the names and spellings the declarations hold, and it is a line the reader takes once
+it is typed. Whatever is known where a line is written is held by the build. These do not build: a flag
+the command does not declare, and one of the root, which is the caller's to give; a switch given a
+value, and a flag that takes one given bare; a flag given twice; a line that leaves out a flag or an
+operand that must be given; an operand more than the command takes; and a list longer than its bound,
+or an empty one where one word must be given. A command with a tail handed on unread has no line
+here, nor has one with a counted flag, and a flag that may be given more than once is one a line
+leaves out.
+
+A value and an operand are each a word that was read by the value type the declaration names, and
+there is no other way to make one, so a word read for one type is not taken for another. What the type
+refuses is refused there, in the type's own words, and so is a text with a NUL in it, which no argument
+of a process holds.
+
+A line is written out for a shell: `homma` and the names of the commands; a flag with its value written
+onto it, `--flag=value`, since the reader takes no separated value that opens with a dash; `--` before
+the operands where one of them opens with a dash, and where the command holds commands, so no operand
+is read as a flag or as a command. A word a shell would read as more than itself is in single quotes,
+and one with a control character in it, a newline or an escape among them, is written `$'...'` with the
+character spelled out, as bash and zsh read it, so a choice is always one line.
 
 Under `--output json` a verb prints its whole document: nothing is cut and nothing is kept, since a
 program reading it composes its own next line.
@@ -2221,8 +2235,11 @@ without one.
   nothing.
 - A sample's choices are lines that begin with `homma`, and each, run as printed by a shell, prints the
   lines of the count it names. A line built with an operand that opens with a dash is read back by the
-  reader as the same words, and one with a value that holds a space, a quote and a `$` by a shell. A
+  reader as the same words, and so is one whose operand is the name of a command beside it; one with a
+  value that holds a space, a quote, a `$` and a newline is read back by a shell, and is one line. A
   cut answer with choices prints them after its head.
+- Each line the build refuses is a fixture that does not compile, beside one that differs in that alone
+  and does. A text its value type refuses, and one with a NUL, make no word.
 - A call that keeps something waits while another holds the store's lock.
 - A number never kept, and one whose entry was taken away, exit 1 with the line; a number is not given
   again after its entry is gone.
