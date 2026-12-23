@@ -153,6 +153,7 @@ pub const fn over<
     'a,
     T: Copy,
 >(
+    /// The first.
     first: &'a T, // the first
     /* and */ second: T,
 ) -> &'a T
@@ -170,15 +171,86 @@ pub const LINES: [&str; 2] = [
 ];
 static ONE: u8 = 1;
 pub(crate) type Alias<T> = Result<T, ()>;
+pub struct Pair<T>(pub T, u8)
+where
+    T: Copy;
 ";
     assert_eq!(
         outline_of(items),
         "\
-1-16 pub const fn over<'a, T: Copy,>(first: &'a T, second: T,) -> &'a T where T: Send,
-18-19 unsafe impl<T> !Send for Held<T>
-20-23 pub const LINES: [&str; 2] = [\"a; b\", \"c\",]
-24 static ONE: u8 = 1
-25 pub(crate) type Alias<T> = Result<T, ()>
+2-17 pub const fn over<'a, T: Copy,>(first: &'a T, second: T,) -> &'a T where T: Send,
+19-20 unsafe impl<T> !Send for Held<T>
+21-24 pub const LINES: [&str; 2] = [\"a; b\", \"c\",]
+25 static ONE: u8 = 1
+26 pub(crate) type Alias<T> = Result<T, ()>
+27-29 pub struct Pair<T>(pub T, u8) where T: Copy
+"
+    );
+}
+
+// Mutation that fails it: an item's lines taken from the comments a parser keeps with it.
+#[test]
+fn an_item_begins_with_its_docs_and_attributes_and_never_with_a_plain_comment() {
+    let items = "\
+// The licence.
+
+const A: u8 = 1; // about the first
+const B: u8 = 2;
+// about the third
+/// Its docs.
+const C: u8 = 3;
+/* about the fourth */ const D: u8 = 4;
+";
+    let outline = "\
+3 const A: u8 = 1
+4 const B: u8 = 2
+6-7 const C: u8 = 3
+8 const D: u8 = 4
+";
+    assert_eq!(outline_of(items), outline);
+    assert_eq!(outline_of(&items.replace('\n', "\r\n")), outline);
+}
+
+// Mutation that fails it: a macro's call left out, so what it holds is missing with nothing said, or a call
+// inside a body taken for an item.
+#[test]
+fn a_macro_called_where_an_item_may_stand_has_a_line() {
+    let items = "\
+thread_local! {
+    static ONE: u8 = 1;
+}
+/// Its docs.
+a::made!(fn hidden() {});
+impl Of {
+    delegate! {
+        fn also();
+    }
+}
+extern \"C\" {
+    linked!();
+}
+mod inner {
+    held![];
+}
+fn body() -> u8 {
+    println!(\"a\");
+    local! { fn never() {} }
+    let _: typed!() = 1;
+    vec![1][0]
+}
+";
+    assert_eq!(
+        outline_of(items),
+        "\
+1-3 thread_local!
+4-5 a::made!
+6-10 impl Of
+7-9   delegate!
+11-13 extern \"C\"
+12   linked!
+14-16 mod inner
+15   held!
+17-22 fn body() -> u8
 "
     );
 }
@@ -240,8 +312,20 @@ fn a_declaration_of_over_160_characters_is_cut_there() {
 #[test]
 fn a_file_with_no_outline_goes_through_the_frame_and_one_line_says_why() {
     let broken = rust_of("fn whole() {}\nfn broken( {}\n", 6000);
-    assert_eq!(refused(&broken), "line 2 does not read as Rust");
-    assert_eq!(refused(&text_of(6000)), "line 1 does not read as Rust");
+    assert_eq!(refused(&broken), "line 2 does not read as Rust 2024");
+    assert_eq!(refused(&text_of(6000)), "line 1 does not read as Rust 2024");
+    for (open, line) in [("/* never closed", 2), ("/* /* */", 2), ("const A: &str = \"open;", 2)] {
+        let text = format!(
+            "fn a() {{}}\n{open}\nfn b() {{}}\n// {}\n",
+            "x".repeat(6000)
+        );
+        let why = format!("line {line} does not read as Rust 2024");
+        assert_eq!(refused(&text), why, "{open}");
+        assert_eq!(refused(text.trim_end()), why, "{open}");
+    }
+    // The parser counts the first of these and gives it no place in its tree.
+    let unplaced = rust_of("fn a() {}\nfn b {}\nfn c() {}\n)\n", 6000);
+    assert_eq!(refused(&unplaced), "line 2 does not read as Rust 2024");
     let nested = format!("const A: u8 = {}1{};\n", "(".repeat(400), ")".repeat(400));
     assert_eq!(
         refused(&rust_of(&nested, 6000)),
@@ -256,6 +340,16 @@ fn a_file_with_no_outline_goes_through_the_frame_and_one_line_says_why() {
         refused(&table),
         "its outline would leave out too little of it"
     );
+}
+
+// Mutation that fails it: the mark read as text, which refuses a file that is right.
+#[test]
+fn a_byte_order_mark_and_a_missing_last_newline_refuse_nothing() {
+    let space = Space::new();
+    let text = rust_of("fn a() {}\n", 6000);
+    space.holds("a.rs", &format!("\u{feff}{}", text.trim_end()));
+    let outline = document(&space, "a.rs");
+    assert_eq!(outline["text"], "1 fn a()\n2-4 fn last()\n");
 }
 
 // Mutation that fails it: an outline of over two caps printed whole.

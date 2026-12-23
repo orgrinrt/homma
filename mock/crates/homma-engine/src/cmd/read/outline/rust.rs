@@ -8,14 +8,15 @@
 //! murre reads a text into a tree in memory its caller lends, and a lend too small says how much was
 //! wanted, so each store is asked for once with none and then lent whole.
 
+use std::borrow::Cow;
+use std::collections::HashSet;
 use std::marker::PhantomData;
 
-use murre_core::count::{count, index};
+use murre_core::count::{count, count_of, index};
 use murre_core::{
     Count,
     Cut,
     EOF,
-    ERROR,
     Field,
     Flags,
     Fuel,
@@ -37,7 +38,19 @@ use murre_core::{
     outline,
     read,
 };
-use murre_rust::kind::{ATTR, DOC_COMMENT};
+use murre_rust::kind::{
+    ASSOC_ITEMS,
+    ATTR,
+    DOC_COMMENT,
+    EXTERN_ITEMS,
+    ITEMS,
+    MACRO_CALL,
+    NAME,
+    RECORD_FIELDS,
+    STRUCT,
+    TOKEN_TREE,
+};
+use murre_rust::tok::{INNER_DOC_COMMENT, OUTER_DOC_COMMENT, SHEBANG, WHITESPACE};
 use murre_rust::{Lexed, Rust as Table, Short, lex, outline as kinds};
 
 use super::{Declared, Lines, Outlined, Unread};
@@ -46,10 +59,17 @@ pub struct Rust;
 
 impl Outlined for Rust {
     const ENDINGS: &'static [&'static str] = &[".rs"];
-    const NAME: &'static str = "Rust";
+    const NAME: &'static str = "Rust 2024";
 
     fn declared(text: &str) -> Result<Vec<Declared>, Unread> {
-        let stores = Stores::of(text)?;
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        let text = if text.ends_with('\n') {
+            Cow::Borrowed(text)
+        } else {
+            Cow::Owned(format!("{text}\n"))
+        };
+        let stores = Stores::of(&text)?;
+        stores.closed()?;
         let mut slots = Vec::new();
         let tree = stores.tree(&mut slots)?;
         declared(&tree, stores.text)
@@ -69,7 +89,31 @@ impl<K: OutlineKind<Lang = Table>, const BODIED: bool> OutlineKind for Of<K, BOD
     const NAME: Field = K::NAME;
 }
 
-/// The items an outline has a line for.
+/// A struct, which a tuple one is to its end, since a `where` stands after its fields.
+struct Struct;
+
+impl OutlineKind for Struct {
+    type Lang = Table;
+
+    const BODY: Field = Field::First(&[RECORD_FIELDS]);
+    const DOCS: Field = Field::Absent;
+    const KIND: Kind = STRUCT;
+    const NAME: Field = Field::First(&[NAME]);
+}
+
+/// A macro called, wherever it stands. [`called`] tells the calls that are items.
+struct Call;
+
+impl OutlineKind for Call {
+    type Lang = Table;
+
+    const BODY: Field = Field::First(&[TOKEN_TREE]);
+    const DOCS: Field = Field::Absent;
+    const KIND: Kind = MACRO_CALL;
+    const NAME: Field = Field::Absent;
+}
+
+/// The items an outline has a line for, and the macro calls that are none.
 struct Declarations;
 
 impl Outline for Declarations {
@@ -77,7 +121,7 @@ impl Outline for Declarations {
 
     const MARKS: &'static [Mark<Table>] = &[
         Mark::of::<Of<kinds::Fn>>(),
-        Mark::of::<Of<kinds::Struct>>(),
+        Mark::of::<Of<Struct>>(),
         Mark::of::<Of<kinds::Union>>(),
         Mark::of::<Of<kinds::Enum>>(),
         Mark::of::<Of<kinds::Trait>>(),
@@ -89,6 +133,7 @@ impl Outline for Declarations {
         Mark::of::<Of<kinds::ExternBlock>>(),
         Mark::of::<Of<kinds::MacroRules>>(),
         Mark::of::<Of<kinds::MacroDef>>(),
+        Mark::of::<Of<Call>>(),
     ];
 }
 
@@ -137,6 +182,28 @@ impl<'t> Stores<'t> {
         Ok(stores)
     }
 
+    /// Refuses a text, which ends its last line, where something in it is never closed. murre takes a
+    /// comment and a string that go on to the end for whole ones, and then the end of the line is theirs and
+    /// not the last thing read.
+    fn closed(&self) -> Result<(), Unread> {
+        let [.., last, end] = &self.lexemes[..] else {
+            return Ok(());
+        };
+        let open = match self.trivia.last() {
+            Some(trivia) if index(end.trivia) < self.trivia.len() => {
+                if matches!(trivia.tok, WHITESPACE | SHEBANG) {
+                    return Ok(());
+                }
+                trivia.len
+            },
+            _ => last.len,
+        };
+        let text = self.text.str();
+        Err(Unread::Error(
+            Newlines::of(text).line(text.len() - index(open)),
+        ))
+    }
+
     /// The tree of the text, written in `slots`.
     fn tree<'s>(&self, slots: &'s mut Vec<Slot>) -> Result<Tree<'s>, Unread> {
         let input = Input::new(self.text, &self.lexemes, &self.trivia, &self.cuts);
@@ -155,23 +222,48 @@ impl<'t> Stores<'t> {
         if read.errors == NONE {
             return Ok(read.tree);
         }
-        let first = read
-            .tree
-            .slots()
-            .iter()
-            .filter(|slot| slot.is_missing().get() || is_node(slot, ERROR))
-            .map(|slot| slot.span().start.at())
-            .min();
-        Err(Unread::Error(
-            first.map(|at| Newlines::of(self.text.str()).line(at)),
-        ))
+        Err(Unread::Error(self.first_error(input)))
+    }
+
+    /// The line of the first error in `input`, which has one.
+    ///
+    /// murre counts every error and gives some no place in the tree, so what is asked is how much fuel the
+    /// first takes, and which token is at hand when that has run out.
+    fn first_error(&self, input: Input<'_>) -> usize {
+        let under = |fuel: u32| read::<Table>(input, &mut [][..], Fuel(count(fuel)));
+        let fails = |fuel: u32| under(fuel).errors != NONE;
+        let mut enough = 1;
+        while enough < u32::MAX && !fails(enough) {
+            enough = enough.saturating_mul(2);
+        }
+        let mut short = enough / 2;
+        while enough - short > 1 {
+            let half = short + (enough - short) / 2;
+            if fails(half) {
+                enough = half;
+            } else {
+                short = half;
+            }
+        }
+        // At the end there is no token to name, and the last one is where the text stopped short.
+        let last = self.lexemes.len().saturating_sub(2);
+        let at = index(under(enough).taken).min(last);
+        let bytes = |lens: &mut dyn Iterator<Item = Count>| lens.map(index).sum::<usize>();
+        let start = bytes(&mut self.lexemes[.. at].iter().map(|lexeme| lexeme.len))
+            + bytes(
+                &mut self.trivia[.. input.run(at).1]
+                    .iter()
+                    .map(|trivia| trivia.len),
+            );
+        Newlines::of(self.text.str()).line(start)
     }
 }
 
 fn why(stop: Option<Stop>) -> Unread {
     match stop {
         Some(Stop::TooDeep | Stop::Marks | Stop::Calls) => Unread::TooDeep,
-        Some(Stop::Full(_) | Stop::Fuel | Stop::Halted) | None => Unread::TooMuch,
+        Some(Stop::Halted) => Unread::NoForm,
+        Some(Stop::Full(_) | Stop::Fuel) | None => Unread::TooMuch,
     }
 }
 
@@ -197,11 +289,18 @@ impl Newlines {
 fn declared(tree: &Tree<'_>, text: Text<'_>) -> Result<Vec<Declared>, Unread> {
     let slots = tree.slots();
     let mut open = vec![NONE; slots.len()];
-    let mut lent = vec![Item::EMPTY; slots.len()];
-    let mut items = Items::new(&mut lent[..]);
-    Result::from(outline::<Declarations>(tree, &mut open[..], &mut items))
-        .map_err(|_| Unread::TooMuch)?;
-    let items = Result::from(items.written()).map_err(|_| Unread::TooMuch)?;
+    let mut lent = Vec::new();
+    // Once with none, for how many there are.
+    for _ in 0 .. 2 {
+        let mut items = Items::new(&mut lent[..]);
+        Result::from(outline::<Declarations>(tree, &mut open[..], &mut items))
+            .map_err(|_| Unread::TooMuch)?;
+        if let Err(short) = Result::from(items.written()) {
+            lent.resize(short.wanted, Item::EMPTY);
+        }
+    }
+    let called = called(tree);
+    lent.retain(|item| item.kind != MACRO_CALL || called.contains(&item.span.start.at()));
     let leaves: Vec<Slot> = slots
         .iter()
         .copied()
@@ -209,14 +308,18 @@ fn declared(tree: &Tree<'_>, text: Text<'_>) -> Result<Vec<Declared>, Unread> {
         .collect();
     let newlines = Newlines::of(text.str());
     // The outline gives an item before those inside it, and of two beside each other the later first.
-    let mut items = items.to_vec();
-    items.sort_by_key(|item| (item.span.start.at(), index(item.depth)));
-    Ok(items
+    lent.sort_by_key(|item| (item.span.start.at(), index(item.depth)));
+    Ok(lent
         .iter()
         .map(|item| {
+            // murre keeps the plain comments before an item with it.
+            let first = leaves[from(&leaves, item.span.start.at()) ..]
+                .iter()
+                .find(|leaf| !leaf.is_trivia().get())
+                .map_or(item.span.start, |leaf| leaf.span().start);
             Declared {
                 lines:       Lines {
-                    first: newlines.line(item.span.start.at()),
+                    first: newlines.line(first.at()),
                     last:  newlines.line(item.span.end.at()),
                 },
                 depth:       index(item.depth),
@@ -226,26 +329,51 @@ fn declared(tree: &Tree<'_>, text: Text<'_>) -> Result<Vec<Declared>, Unread> {
         .collect())
 }
 
+/// Where the macros called where an item may stand begin: in the text itself, a module, an impl, a trait or
+/// an extern block.
+fn called(tree: &Tree<'_>) -> HashSet<usize> {
+    let slots = tree.slots();
+    let holds = |at: usize| {
+        at + 1 == slots.len()
+            || [ITEMS, ASSOC_ITEMS, EXTERN_ITEMS]
+                .iter()
+                .any(|kind| is_node(&slots[at], *kind))
+    };
+    (0 .. slots.len())
+        .filter(|at| holds(*at))
+        .flat_map(|at| tree.children_back(count_of(at)))
+        .map(|child| &slots[index(child)])
+        .filter(|slot| is_node(slot, MACRO_CALL))
+        .map(|slot| slot.span().start.at())
+        .collect()
+}
+
+/// The place in `leaves` of the first that starts at the byte `at` or after it.
+fn from(leaves: &[Slot], at: usize) -> usize {
+    leaves.partition_point(|leaf| leaf.span().start.at() < at)
+}
+
 /// What `item` is declared as: its tokens after its docs and attributes and before its body, with a space
-/// where the text has one or a comment between two of them. A break of the line after an opening bracket
-/// and before a closing one is none.
+/// where the text has one or a comment or docs between two of them. A break of the line after an opening
+/// bracket and before a closing one is none, an angle bracket told from a comparison by what stands before it.
 fn declaration(item: &Item, leaves: &[Slot], text: Text<'_>) -> String {
     let (docs, body): (Option<Span>, Option<Span>) = (item.docs.into(), item.body.into());
-    let from = docs.map_or(item.span.start, |docs| docs.end).at();
-    let to = body.map_or(item.span.end, |body| body.start).at();
-    let start = |slot: &Slot| slot.span().start.at();
-    let leaves = &leaves[leaves.partition_point(|leaf| start(leaf) < from) ..];
-    let leaves = &leaves[.. leaves.partition_point(|leaf| start(leaf) < to)];
+    let start = docs.map_or(item.span.start, |docs| docs.end).at();
+    let end = body.map_or(item.span.end, |body| body.start).at();
+    let leaves = &leaves[from(leaves, start) .. from(leaves, end)];
     let mut said = String::new();
     // What stands between the last token and the next.
     let mut gap = String::new();
     for leaf in leaves {
         let token = leaf.span().of(text);
-        if leaf.is_trivia().get() {
+        if leaf.is_trivia().get() || matches!(leaf.tok(), OUTER_DOC_COMMENT | INNER_DOC_COMMENT) {
             gap.push_str(token);
             continue;
         }
-        let bracketed = said.ends_with(['(', '[', '<']) || token.starts_with([')', ']', '>']);
+        let bracketed = said.ends_with(['(', '['])
+            || (said.ends_with('<') && !said.ends_with(" <"))
+            || matches!(token, ")" | "]")
+            || (token == ">" && said.ends_with(','));
         if !gap.is_empty() && !said.is_empty() && !(gap.contains('\n') && bracketed) {
             said.push(' ');
         }

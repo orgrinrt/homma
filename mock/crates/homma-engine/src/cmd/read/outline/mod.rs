@@ -20,7 +20,7 @@ const LANGUAGES: &[Language] = &[Language::of::<rust::Rust>()];
 
 /// A language whose files have an outline, and what reads one.
 pub trait Outlined {
-    /// Its name.
+    /// Its name, and the edition its texts are read by where it has them.
     const NAME: &'static str;
     /// What the names of its files end with, each opening with a dot.
     const ENDINGS: &'static [&'static str];
@@ -63,10 +63,12 @@ impl fmt::Display for Lines {
 /// Why a text does not read as its language whole.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unread {
-    /// It has an error, the first on this line where the parser says where.
-    Error(Option<usize>),
+    /// It has an error, the first on this line.
+    Error(usize),
     /// It nests deeper than the parser holds.
     TooDeep,
+    /// It has a form the parser does not hold.
+    NoForm,
     /// It is more than the parser takes.
     TooMuch,
 }
@@ -112,9 +114,9 @@ impl Language {
     pub fn outline(&self, text: &str, least: usize) -> Result<Outline, String> {
         let declared = (self.declared)(text).map_err(|why| {
             match why {
-                Unread::Error(Some(line)) => format!("line {line} does not read as {}", self.name),
-                Unread::Error(None) => format!("it does not read as {}", self.name),
+                Unread::Error(line) => format!("line {line} does not read as {}", self.name),
                 Unread::TooDeep => "it nests deeper than the parser holds".to_string(),
+                Unread::NoForm => "it has a form the parser does not hold".to_string(),
                 Unread::TooMuch => "it is more than the parser takes".to_string(),
             }
         })?;
