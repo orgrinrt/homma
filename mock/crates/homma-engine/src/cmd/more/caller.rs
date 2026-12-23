@@ -16,7 +16,7 @@ use crate::cmd::manifest_path;
 /// The call an answer is said to.
 pub struct Caller<'a> {
     pub(super) root:     &'a Path,
-    /// The flag its lines carry, where one typed without it would read another workspace.
+    /// The flag its lines carry, where they are to name the workspace.
     pub(super) manifest: Option<Above>,
 }
 
@@ -35,19 +35,21 @@ impl<'a> Caller<'a> {
     }
 }
 
-/// The manifest that a call reads and a line typed in `cwd` with neither flag does not find:
-/// `config` as it was given, and that of `dir` where it is there and is not the nearest at or above
-/// `cwd`, which is the one the launcher hands on.
+/// The manifest a line typed in `cwd` is to name: `config` as it was given, and that of `dir` where it
+/// is there and the nearest at or above `cwd` lies in another directory. A workspace is a directory, so
+/// two that share a manifest by a link are two.
 fn unfound(config: Option<PathBuf>, dir: Option<&Path>, cwd: Option<&Path>) -> Option<PathBuf> {
     if config.is_some() {
         return config;
     }
-    let read = manifest_path(None, Some(dir?));
-    let is = read.canonicalize().ok()?;
-    let found = cwd?
-        .ancestors()
-        .map(|at| manifest_path(None, Some(at)))
-        .find(|path| path.is_file());
-    let finds = found.and_then(|path| path.canonicalize().ok()) == Some(is);
-    (!finds).then_some(read)
+    let dir = dir?;
+    let holds = |at: &Path| manifest_path(None, Some(at)).is_file();
+    if !holds(dir) {
+        return None;
+    }
+    let found = cwd.and_then(|cwd| cwd.ancestors().find(|at| holds(at)));
+    let same = found
+        .zip(dir.canonicalize().ok())
+        .is_some_and(|(at, dir)| at.canonicalize().is_ok_and(|at| at == dir));
+    (!same).then(|| manifest_path(None, Some(dir)))
 }

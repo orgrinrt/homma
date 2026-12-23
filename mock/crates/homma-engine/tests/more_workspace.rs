@@ -154,8 +154,8 @@ fn a_line_names_the_manifest_its_caller_gave() {
     }
 }
 
-// Mutation that fails it: the directory the engine was given passed over, or compared with the
-// working directory alone and not with what lies above it.
+// Mutation that fails it: the directory the engine was given passed over, or looked for among all that
+// lie above the working one and not compared with the nearest that holds a manifest.
 #[test]
 fn a_line_names_the_manifest_of_a_directory_the_working_one_does_not_find() {
     let d = tempfile::tempdir().unwrap();
@@ -179,7 +179,24 @@ fn a_line_names_the_manifest_of_a_directory_the_working_one_does_not_find() {
     assert!(out.contains(" of 100\n"), "{out}");
 }
 
-// Mutation that fails it: the flag written always, or two spellings of one directory taken for two.
+// Mutation that fails it: the manifests compared as files, each link followed, under which a link makes
+// two workspaces one.
+#[test]
+fn a_line_names_the_manifest_of_a_workspace_that_shares_it_by_a_link() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().canonicalize().unwrap();
+    let here = workspace(&dir, "here", READ);
+    let read = workspace(&dir, "read", OTHER);
+    std::fs::remove_file(read.join("homma.toml")).unwrap();
+    std::os::unix::fs::symlink("../here/homma.toml", read.join("homma.toml")).unwrap();
+    let bin = programs(&dir, &dir.join("none"));
+    let flag = format!(" --config={}", read.join("homma.toml").display());
+    let call = format!("engine --dir '{}' {ASKS}", read.display());
+    read_back(&bin, &here, &call, &flag);
+}
+
+// Mutation that fails it: the flag written always, the working directory alone compared and not what
+// lies above it, or two spellings of one directory taken for two.
 #[test]
 fn a_line_carries_no_path_where_its_directory_finds_the_workspace_itself() {
     let d = tempfile::tempdir().unwrap();
@@ -206,23 +223,26 @@ fn a_line_carries_no_path_where_its_directory_finds_the_workspace_itself() {
 
 // Mutation that fails it: a manifest named that is not there, which every verb but a few refuses.
 #[test]
-fn a_directory_with_no_manifest_gives_a_line_nothing_to_name() {
+fn a_directory_with_no_manifest_gives_a_line_nothing_to_name_wherever_it_is_typed() {
     let d = tempfile::tempdir().unwrap();
     let dir = d.path().canonicalize().unwrap();
     let empty = dir.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
+    let other = workspace(&dir, "other", OTHER);
     let bin = programs(&dir, &dir.join("none"));
     let call = format!(
         "engine --dir '{}' sample --lines 1 --choices 1",
         empty.display()
     );
-    let (code, out, err) = typed(&bin, &empty, &call);
-    assert_eq!(
-        (code, out.as_str(), err.as_str()),
-        (
-            Some(0),
-            "line 1 of 1\n10 lines: homma sample --lines=10\n",
-            ""
-        )
-    );
+    for cwd in [&empty, &other] {
+        let (code, out, err) = typed(&bin, cwd, &call);
+        assert_eq!(
+            (code, out.as_str(), err.as_str()),
+            (
+                Some(0),
+                "line 1 of 1\n10 lines: homma sample --lines=10\n",
+                ""
+            )
+        );
+    }
 }

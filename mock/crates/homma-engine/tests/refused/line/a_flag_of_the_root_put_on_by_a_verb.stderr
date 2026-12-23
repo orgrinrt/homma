@@ -1,0 +1,10 @@
+error[E0624]: method `under` is private
+  --> tests/refused/line/a_flag_of_the_root_put_on_by_a_verb.rs:14:54
+   |
+14 |     let _ = Line::<Plain, set![Tool]>::new().typed().under(None);
+   |                                                      ^^^^^ private method
+   |
+  ::: tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub(super) fn under(mut self, flag: Option<&Above>) -> Self {
+   |     ----------------------------------------------------------- private method defined here

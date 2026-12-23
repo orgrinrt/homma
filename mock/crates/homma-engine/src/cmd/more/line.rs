@@ -323,14 +323,14 @@ fn valued<F: Flag, V>(value: &Word<V>) -> String {
 }
 
 /// A flag of the root with its value, which a line is written out under and not built with: the root
-/// is on every trail, and what its flags say is the call's and no verb's.
+/// is on every trail, and what its flags say is the call's and no verb's, so the frame alone reaches it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Above(String);
+pub(super) struct Above(String);
 
 impl Above {
     /// The flag `F` of the root `R` with `value`.
     #[must_use]
-    pub fn of<R: Root, F: Flag, I>(value: &Word<<F::Kind as Valued>::Of>) -> Self
+    pub(super) fn of<R: Root, F: Flag, I>(value: &Word<<F::Kind as Valued>::Of>) -> Self
     where
         F::Kind: Valued,
         R::Flags: Places,
@@ -484,7 +484,7 @@ impl Typed {
     /// begins with the root and the verb, and before the words the line was built with, so before
     /// any `--` among them.
     #[must_use]
-    pub fn under(mut self, flag: Option<&Above>) -> Self {
+    pub(super) fn under(mut self, flag: Option<&Above>) -> Self {
         if let Some(Above(word)) = flag {
             self.after.insert(0, quoted(word));
         }

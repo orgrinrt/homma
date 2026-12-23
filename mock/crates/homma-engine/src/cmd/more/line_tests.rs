@@ -24,8 +24,35 @@ where
     }
 }
 
+// Mutation that fails it: the flag put after `--`, where the reader takes it for an operand, or a line
+// under it that the reader refuses beside the command's own flags.
+#[test]
+fn a_line_under_a_flag_of_the_root_is_read_back_with_its_own_words() {
+    use crate::cli::diff::{Diff, Hunk};
+
+    let flag = Above::of::<Homma, Config, _>(&Word::read("a b/homma.toml").unwrap());
+    let line = Line::<Diff, set![Homma]>::new()
+        .with_one_of::<Hunk, _>(Word::read("a b:3").unwrap())
+        .operands(
+            ["-x y", "land"]
+                .map(|path| Word::read(path).unwrap())
+                .into(),
+        )
+        .unwrap();
+    let typed = line.typed().under(Some(&flag));
+    assert_eq!(
+        typed.to_string(),
+        "homma diff '--config=a b/homma.toml' '--hunk=a b:3' -- '-x y' land"
+    );
+    let words = ["diff", "--config=a b/homma.toml", "--hunk=a b:3", "--", "-x y", "land"];
+    let seen = ran(&words);
+    assert_eq!(seen.ran, "diff");
+    assert_eq!(seen.all("hunk"), ["a b:3"]);
+    assert_eq!(seen.all("path"), ["-x y", "land"]);
+}
+
 // Mutation that fails it: the flag put before the names, so the line no longer begins with the verb, or
-// after the line's own words, where the reader takes it for an operand past `--`.
+// after the line's own words.
 #[test]
 fn a_flag_of_the_root_stands_after_the_names_and_before_every_other_word() {
     let flag = Above::of::<Homma, Config, _>(&Word::read("a b/homma.toml").unwrap());

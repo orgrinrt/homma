@@ -488,7 +488,9 @@ thread_local! {
 /// The manifest and the directory the root's flags of the line read on this thread named.
 ///
 /// A stop for help hands no flag back, and the root's screen lists the tools of the workspace the
-/// line names, so the two value types below note what the reader bound.
+/// line names, so the two value types below note what the reader bound. The frame of an answer asks it
+/// too, for the lines it prints. It is what was read last: a `Word` of either type notes its text as
+/// well.
 pub fn named() -> (Option<PathBuf>, Option<PathBuf>) {
     NAMED.with_borrow(|named| (named.config.clone(), named.dir.clone()))
 }
