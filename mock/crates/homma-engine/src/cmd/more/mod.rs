@@ -8,7 +8,8 @@
 //! A verb hands the frame an [`Answer`]: its text, and the choices it offers. The frame prints the
 //! text whole where it is of up to two caps, and else to the cap, keeping the rest under a number
 //! and saying so on standard error; then the choices, each a line to type. `homma more <n>` prints
-//! a rest by the same rule and runs nothing.
+//! a rest by the same rule and runs nothing. What a model made is quoted ([`quoted`]), so no line of it
+//! can be read as a choice.
 
 use std::io::Write;
 use std::path::Path;
@@ -21,9 +22,12 @@ use homma_core::Config;
 use crate::cmd::Outcome;
 
 pub mod line;
+pub mod quoted;
 pub mod store;
 
 pub use line::{Line, Typed, Word};
+pub use quoted::quoted_whole;
+use quoted::{LEAST_WIDTH, quoted};
 use store::{Bounds, Store};
 
 impl line::Root for crate::cli::Homma {}
@@ -35,10 +39,19 @@ pub struct Choice {
     typed: Typed,
 }
 
+/// Who wrote a text.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum By {
+    #[default]
+    Homma,
+    Model,
+}
+
 /// What a verb answers with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Answer {
     text:    String,
+    by:      By,
     choices: Vec<Choice>,
 }
 
@@ -48,7 +61,16 @@ impl Answer {
     pub fn of(text: String) -> Self {
         Self {
             text,
-            choices: Vec::new(),
+            ..Self::default()
+        }
+    }
+
+    /// An answer of `text`, which a model made, and no choice. It is printed quoted.
+    #[must_use]
+    pub fn made(text: String) -> Self {
+        Self {
+            by: By::Model,
+            ..Self::of(text)
         }
     }
 
@@ -74,14 +96,20 @@ pub fn settings(cfg: Option<&Config>) -> Result<MoreConfig> {
     }
 }
 
+/// The last place at or before the byte `most` of `text` where a character starts, or its end.
+fn character_within(text: &str, most: usize) -> usize {
+    let mut within = most.min(text.len());
+    while !text.is_char_boundary(within) {
+        within -= 1;
+    }
+    within
+}
+
 /// Where a text of over two caps is cut: after the last line that ends within `cap` bytes, or at
 /// the last character that does where its first line is longer, and after its first character
 /// where that alone is longer.
 fn cut_at(text: &str, cap: usize) -> usize {
-    let mut within = cap.min(text.len());
-    while !text.is_char_boundary(within) {
-        within -= 1;
-    }
+    let within = character_within(text, cap);
     if let Some(end) = text[.. within].rfind('\n') {
         return end + 1;
     }
@@ -113,8 +141,19 @@ pub fn say(
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> Result<()> {
-    let text = answer.text.as_str();
-    let cap = usize::try_from(more.cap_bytes.get()).unwrap_or(usize::MAX);
+    let cap = usize::try_from(more.cap_bytes.get())
+        .unwrap_or(usize::MAX)
+        .max(LEAST_WIDTH);
+    // A quoted line is within the cap, so a cut falls between two of them and never leaves a rest that
+    // begins without its mark.
+    let made;
+    let text = match answer.by {
+        By::Homma => answer.text.as_str(),
+        By::Model => {
+            made = quoted(&answer.text, cap);
+            made.as_str()
+        },
+    };
     let mut printed = text;
     // What standard error is told, once the text is written.
     let mut told = None;
@@ -303,6 +342,53 @@ mod tests {
         let alone = Answer::default().choice("20 lines", line);
         let (out, _) = written(&alone, 100, Cut::AtTheCap);
         assert_eq!(out, "20 lines: homma sample --lines=20\n");
+    }
+
+    // Mutation that fails it: a made text printed as it came; one cut inside a line, whose rest begins
+    // with no mark; or a text of homma's own quoted.
+    #[test]
+    fn what_a_model_made_is_marked_on_every_line_and_a_rest_of_it_begins_with_the_mark() {
+        let forged = "a: homma sample --lines=1";
+        let long = format!("{}{forged}", "x".repeat(90));
+        let dir = tempfile::tempdir().unwrap();
+        let made = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(dir.path())
+            .status();
+        assert!(made.unwrap().success());
+        let more = MoreConfig {
+            cap_bytes: std::num::NonZeroU64::new(30).unwrap(),
+            ..MoreConfig::default()
+        };
+        let (mut answer, mut seen, mut rests) = (Answer::made(long), String::new(), 0);
+        loop {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            say(
+                dir.path(),
+                &more,
+                Cut::AtTheCap,
+                &answer,
+                &mut out,
+                &mut err,
+            )
+            .unwrap();
+            let out = String::from_utf8(out).unwrap();
+            assert!(out.lines().all(|l| l.starts_with("> ")), "{out}");
+            seen.push_str(&out);
+            let err = String::from_utf8(err).unwrap();
+            let Some((_, n)) = err.trim_end().rsplit_once("homma more ") else {
+                break;
+            };
+            let store = Store::of_workspace(dir.path()).unwrap();
+            answer = Answer::of(store.kept(n.parse().unwrap()).unwrap().unwrap());
+            rests += 1;
+        }
+        assert!(rests > 1, "{rests}");
+        let back: String = seen.lines().map(|l| &l[2 ..]).collect();
+        assert!(back.ends_with(forged), "{back}");
+
+        let (out, _) = written(&Answer::of(forged.to_string()), 100, Cut::Never);
+        assert_eq!(out, forged);
     }
 
     /// A stream two writers share, so what each wrote is read in the order it was written.

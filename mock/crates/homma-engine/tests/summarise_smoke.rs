@@ -37,7 +37,7 @@ fn the_verb_prints_the_summary_with_the_pass_on_and_the_text_whole_with_it_off()
         .arg(&text)
         .assert()
         .success()
-        .stdout("- line 2: the second line\n");
+        .stdout("> - line 2: the second line\n");
 
     // THE CONTROL: the same manifest without the table prints the text whole and says why.
     let off = dir.path().join("off.toml");

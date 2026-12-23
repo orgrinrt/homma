@@ -102,7 +102,10 @@ fn what_is_not_committed_leaves_nothing_with_the_content() {
         outside.to_str().unwrap(),
     ] {
         let said = space.read(&[path]);
-        assert!(said.out.starts_with("A list of lines."), "{path}: {said:?}");
+        assert!(
+            said.out.starts_with("> A list of lines."),
+            "{path}: {said:?}"
+        );
         made += 1;
         assert_eq!(space.calls().len(), made, "{path}");
         space.read(&[path]);
@@ -111,7 +114,10 @@ fn what_is_not_committed_leaves_nothing_with_the_content() {
     }
     for link in ["link.md", "within.md"] {
         let said = space.read(&[link]);
-        assert!(said.out.starts_with("A list of lines."), "{link}: {said:?}");
+        assert!(
+            said.out.starts_with("> A list of lines."),
+            "{link}: {said:?}"
+        );
         assert!(!space.root.join(".data").exists(), "{link}");
     }
     assert_eq!(space.calls().len(), made);
@@ -215,7 +221,7 @@ fn a_store_that_cannot_be_written_fails_no_read() {
     space.holds("long.md", &text_of(6000));
     fs::write(space.root.join(".data"), "a file where the store goes").unwrap();
     let said = space.read(&["long.md"]);
-    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(said.out.starts_with("> A list of lines."), "{said:?}");
     assert_eq!(said.code, Some(0));
     assert!(
         said.err.contains("homma: the abstract is not kept: "),
@@ -226,7 +232,7 @@ fn a_store_that_cannot_be_written_fails_no_read() {
     bare.holds("long.md", &text_of(6000));
     fs::remove_dir_all(bare.root.join(".git")).unwrap();
     let said = bare.read(&["long.md"]);
-    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(said.out.starts_with("> A list of lines."), "{said:?}");
     assert_eq!(said.code, Some(0));
     assert!(
         said.err.contains("homma: the abstract is not kept: "),
@@ -295,7 +301,7 @@ fn another_repository_s_file_another_tree_s_and_a_filtered_one_stay_out_of_the_c
     ] {
         let said = space.read(&[path]);
         assert!(
-            said.out.starts_with("A list of lines."),
+            said.out.starts_with("> A list of lines."),
             "{path:?}: {said:?}"
         );
         assert!(space.entries().is_empty(), "{path:?}");
@@ -351,7 +357,7 @@ fn a_root_in_no_repository_keeps_no_member_s_file() {
     git_in(&member, &["commit", "-qm", "first"]);
     fs::remove_dir_all(space.root.join(".git")).unwrap();
     let said = space.read(&["notch/long.md"]);
-    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(said.out.starts_with("> A list of lines."), "{said:?}");
     assert!(
         said.err.contains("homma: the abstract is not kept: "),
         "{said:?}"
@@ -379,7 +385,7 @@ fn with_no_home_a_long_file_is_read_and_a_kept_one_too() {
     };
     let (code, out, err) = homeless();
     assert_eq!(code, Some(0), "{err}");
-    assert!(out.starts_with("A list of lines."), "{out}");
+    assert!(out.starts_with("> A list of lines."), "{out}");
     assert!(err.contains("homma: the abstract is not kept: "), "{err}");
     space.read(&["long.md"]);
     let (code, _, err) = homeless();
@@ -400,7 +406,7 @@ fn runs_at_once_over_one_file_each_answer_and_none_says_it_is_not_kept() {
             runs.into_iter().map(|run| run.join().unwrap()).collect()
         });
         for said in said {
-            assert!(said.out.starts_with("A list of lines."), "{said:?}");
+            assert!(said.out.starts_with("> A list of lines."), "{said:?}");
             assert!(!said.err.contains("is not kept"), "{said:?}");
         }
         assert_eq!(space.entries().len(), round);
@@ -479,7 +485,7 @@ fn a_repository_whose_work_tree_is_the_root_leaves_nothing_with_the_content() {
         "the file is committed where it stands: {held:?}"
     );
     let said = space.read(&["private/within/long.md"]);
-    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(said.out.starts_with("> A list of lines."), "{said:?}");
     assert!(space.entries().is_empty());
     space.read(&["private/within/long.md"]);
     assert_eq!(space.calls().len(), 1);
@@ -531,7 +537,7 @@ fn a_lock_that_is_never_let_go_costs_the_entry_and_not_the_answer() {
         assert!(run.is_finished(), "the run waits on a lock nobody lets go");
         run.join().unwrap()
     });
-    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(said.out.starts_with("> A list of lines."), "{said:?}");
     assert!(
         said.err.contains("homma: the abstract is not kept: "),
         "{said:?}"

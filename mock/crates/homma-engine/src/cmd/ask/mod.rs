@@ -20,6 +20,7 @@ use homma_api::AskConfig;
 use homma_core::Config;
 
 use crate::cmd::Outcome;
+use crate::cmd::more::quoted_whole;
 use crate::cmd::summary::{self, Budget, OneShot, call, version_of};
 
 pub mod cache;
@@ -346,7 +347,7 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
             for n in &asked.notes {
                 eprintln!("ask: {n}");
             }
-            println!("{}", asked.answer);
+            print!("{}", quoted_whole(&asked.answer));
             println!();
             let from = if asked.whole {
                 "the whole answer came from the cache".to_string()
