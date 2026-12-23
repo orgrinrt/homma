@@ -2590,13 +2590,14 @@ bound. The root command is `homma`, and its flags are the four read anywhere on 
 and `-c`, `--dir`, `--output`, and `-v` counted.
 
 A flag says whether it is read below the command that declares it. The root's four are, and so are
-three flags of groups, each declared once on its group and read by the verbs under it: the `--format`
-of `surface`, the `--no-browser` of `release auth`, the `--manifest` of `release versions`. Every other
-flag of a group is the group's alone, read where the group runs bare: the `--role` of `start`, the
-`--all` of `release versions`, the `--json` of `release estate`, and the root's `--version`. A verb
-under the group may spell a flag of its own the same way, as `start prompt --role` and `release run
---version` do, and a line that gives a flag of the group alone and then names a verb is refused naming
-the flag, so no flag of a group alone is accepted and left unread.
+two flags of groups, each declared once on its group and read by the verbs under it: the `--format`
+of `surface` and the `--no-browser` of `release auth`. Every other flag of a group is the group's
+alone, read where the group runs bare: the `--role` of `start`, the `--all` and the `--manifest` of
+`release versions`, the `--json` of `release estate`, and the root's `--version`. A verb under the
+group may spell a flag of its own the same way, as `start prompt --role`, `release run --version` and
+the `--manifest` of `release versions plan` and `release versions tag` do, and `retag`, which reads no
+manifest, takes none. A line that gives a flag of the group alone and then names a verb is refused
+naming the flag, so no flag of a group alone is accepted and left unread.
 
 No command spells a flag as one read from above is spelled, and the build refuses the declaration: one
 spelling on one line would be two flags. So the directory `answers take` reads is `--documents`, since
