@@ -105,7 +105,7 @@ fn a_first_that_is_the_engines_command_is_the_file_that_is_running() {
     assert!(out.status.success(), "{err}");
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        "- line 1: by the command\n"
+        "> - line 1: by the command\n"
     );
     assert_eq!(err.lines().count(), 1, "{err}");
     assert!(
