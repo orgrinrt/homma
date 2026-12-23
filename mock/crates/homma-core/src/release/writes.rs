@@ -7,7 +7,9 @@
 //! push of the release line the forge refused, as one contract with an
 //! implementation for each way they reach the forge.
 
-use std::path::Path;
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use homma_api::Version;
 
@@ -155,14 +157,41 @@ pub struct ByRoute<'a> {
     pub runner: &'a dyn Runner,
 }
 
+/// The body of a forge release as a file, taken away when this is dropped: an argument or a variable
+/// is bounded by the kernel and not by what a forge takes. It lies in the clone's git directory, so
+/// no status lists it.
+struct BodyFile(PathBuf);
+
+impl BodyFile {
+    /// `body` in a new file of the clone at `root`. One already there is refused, a link among them,
+    /// and never written through.
+    fn write(root: &Path, body: &str) -> Result<Self, ReleaseError> {
+        let name = format!("homma-release-body-{}", std::process::id());
+        let at = git::git_dir(root)?.join(name);
+        let named =
+            |e: std::io::Error| std::io::Error::new(e.kind(), format!("{}: {e}", at.display()));
+        let mut file = File::create_new(&at).map_err(named)?;
+        let held = Self(at.clone());
+        file.write_all(body.as_bytes()).map_err(named)?;
+        Ok(held)
+    }
+}
+
+impl Drop for BodyFile {
+    fn drop(&mut self) {
+        // one left behind is a stale file in the git directory and no failure of the release
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 impl ByRoute<'_> {
     /// One write asked of the route, in the repo's root. The route tries each
     /// way the machine has and is silent when one worked; where every one
     /// failed its one line is the error.
-    fn ask(&self, root: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<(), ReleaseError> {
+    fn ask(&self, root: &Path, args: &[&str]) -> Result<(), ReleaseError> {
         let out = self
             .runner
-            .run(root, &self.route.to_string_lossy(), args, env)
+            .run(root, &self.route.to_string_lossy(), args, &[])
             .map_err(|e| ReleaseError::Route(e.to_string()))?;
         if out.ok() {
             return Ok(());
@@ -179,7 +208,7 @@ impl ByRoute<'_> {
 impl ReleaseForge for ByRoute<'_> {
     fn tag(&self, root: &Path, tag: &str, sha: &str, message: &str) -> Result<(), ReleaseError> {
         let at = root.to_string_lossy();
-        self.ask(root, &["tag", &at, tag, sha, message], &[])
+        self.ask(root, &["tag", &at, tag, sha, message])
     }
 
     /// The route reads off the tag whether the release is a pre-release, so it is handed no version.
@@ -191,7 +220,8 @@ impl ReleaseForge for ByRoute<'_> {
         body: &str,
     ) -> Result<(), ReleaseError> {
         let at = root.to_string_lossy();
-        self.ask(root, &["release", &at, tag], &[("FR_NOTES", body)])
+        let file = BodyFile::write(root, body)?;
+        self.ask(root, &["release", &at, tag, &file.0.to_string_lossy()])
     }
 
     fn land(
@@ -203,18 +233,18 @@ impl ReleaseForge for ByRoute<'_> {
         sha: &str,
     ) -> Result<(), ReleaseError> {
         let at = root.to_string_lossy();
-        self.ask(root, &["pr", &at, head, base, title, "merge", sha], &[])
+        self.ask(root, &["pr", &at, head, base, title, "merge", sha])
     }
 
     /// The route queues a deletion the forge refuses for the workspace's sweep,
     /// and says so on a line of its own, which is no failure.
     fn drop_branch(&self, root: &Path, branch: &str, head: &str) -> Result<(), ReleaseError> {
         let at = root.to_string_lossy();
-        self.ask(root, &["delete-branch", &at, branch, head], &[])
+        self.ask(root, &["delete-branch", &at, branch, head])
     }
 
     fn attach(&self, root: &Path, tag: &str, file: &Path) -> Result<(), ReleaseError> {
         let at = root.to_string_lossy();
-        self.ask(root, &["attach", &at, tag, &file.to_string_lossy()], &[])
+        self.ask(root, &["attach", &at, tag, &file.to_string_lossy()])
     }
 }

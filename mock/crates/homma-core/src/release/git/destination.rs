@@ -100,10 +100,20 @@ impl PushedTo {
                 }
             },
         };
+        Self::named(cwd, &remote)
+    }
+
+    /// The remote `remote`, or the address it is, whatever branch is pushed there.
+    ///
+    /// # Errors
+    /// As for [`PushedTo::of`].
+    pub fn named(cwd: &Path, remote: &str) -> Result<Self, GitError> {
+        let remote = remote.to_string();
+        let remotes = trimmed(cwd, &["remote"])?;
         // a branch may name an address in the place of a remote, and a remote may be named by one
         let by_address = remote.contains([':', '/']);
         let name = if by_address { without_credential(&remote) } else { remote.clone() };
-        if !remotes.contains(&remote.as_str()) {
+        if !remotes.lines().any(|name| name == remote) {
             return if by_address {
                 Ok(Self {
                     name,

@@ -94,10 +94,11 @@ impl Prompt for Terminal {
             .is_ok_and(|s| s.success())
     }
 
-    fn hand_over(&self, argv: &[&str]) -> Result<(), String> {
+    fn hand_over(&self, argv: &[&str], vars: &[(&str, &str)]) -> Result<(), String> {
         let (program, args) = argv.split_first().ok_or("no command")?;
         std::process::Command::new(program)
             .args(args)
+            .envs(vars.iter().copied())
             .status()
             .map(|_| ())
             .map_err(|e| format!("{program} did not start: {e}"))

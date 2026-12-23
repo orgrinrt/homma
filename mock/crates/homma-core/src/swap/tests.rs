@@ -173,3 +173,132 @@ fn no_scratch_index_is_left_behind() {
         .collect();
     assert!(left.is_empty());
 }
+
+#[test]
+fn a_push_the_remote_refuses_is_no_lost_race_whatever_its_words_hold() {
+    // Mutation: the words of the push read for a race, which an address, a branch or what a server
+    // says may hold, has the caller read again and try again over a branch that never moved.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    let old = t._tmp.path().join("remote.git");
+    let new = t._tmp.path().join("non-fast-forward.git");
+    std::fs::rename(old, &new).unwrap();
+    git(&t.a, &[
+        "remote",
+        "set-url",
+        "origin",
+        new.to_str().unwrap(),
+    ]);
+    git(&new, &["config", "receive.maxInputSize", "1"]);
+    let said = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a")
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("remote rejected"), "{said}");
+    assert_eq!(git::fetch_branch(&t.a, "origin", "main").unwrap(), tip);
+}
+
+#[test]
+fn a_write_that_landed_is_landed_though_its_push_says_it_failed() {
+    // Mutation: the exit of the push alone believed, which is an error over a lease that is held.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    received_by(&t, "git-receive-pack \"$1\"\nexit 1\n");
+    let done = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a").unwrap();
+    let now = git::fetch_branch(&t.b, "origin", "main").unwrap();
+    assert_ne!(now, tip);
+    assert_eq!(done, Swapped::Landed(now));
+}
+
+/// A push from `a` met by `script`, handed the remote's directory, in the place of git's own.
+fn received_by(t: &Two, script: &str) {
+    let at = t._tmp.path().join("receive");
+    std::fs::write(&at, script).unwrap();
+    let receive = format!("sh {}", at.display());
+    git(&t.a, &["config", "remote.origin.receivepack", &receive]);
+}
+
+#[test]
+fn a_remote_that_does_not_answer_leaves_the_pushs_own_error() {
+    // Mutation: silence read as a branch that moved has the caller try again against nothing.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    received_by(&t, "mv \"$1\" \"$1.gone\"\nexit 1\n");
+    let said = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a")
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("git push"), "{said}");
+}
+
+#[test]
+fn a_branch_that_is_gone_has_moved() {
+    // Mutation: a branch the remote has not got read as one still at the tip.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    received_by(&t, "git -C \"$1\" update-ref -d refs/heads/main\nexit 1\n");
+    let done = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a").unwrap();
+    assert_eq!(done, Swapped::Moved);
+}
+
+#[test]
+fn a_remote_pushed_to_at_two_addresses_is_refused_with_nothing_pushed() {
+    // Mutation: the first address taken for both, whose answer says nothing of the other.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    let root = t._tmp.path();
+    git(root, &[
+        "clone",
+        "--quiet",
+        "--bare",
+        "remote.git",
+        "other.git",
+    ]);
+    for to in ["remote.git", "other.git"] {
+        let to = root.join(to);
+        git(&t.a, &[
+            "remote",
+            "set-url",
+            "--add",
+            "--push",
+            "origin",
+            to.to_str().unwrap(),
+        ]);
+    }
+    let said = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a")
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("push address"), "{said}");
+    for to in ["remote.git", "other.git"] {
+        assert_eq!(git(&root.join(to), &["rev-parse", "main"]), tip, "{to}");
+    }
+}
+
+#[test]
+fn where_a_push_goes_is_where_the_branch_is_asked_for() {
+    // Mutation: the address fetches come from asked, where the branch is somewhere else, so a
+    // refused push reads as a race.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    let root = t._tmp.path();
+    git(root, &[
+        "clone",
+        "--quiet",
+        "--bare",
+        "remote.git",
+        "other.git",
+    ]);
+    let other = root.join("other.git");
+    git(&other, &["config", "receive.maxInputSize", "1"]);
+    git(&t.a, &[
+        "remote",
+        "set-url",
+        "--push",
+        "origin",
+        other.to_str().unwrap(),
+    ]);
+    let Swapped::Landed(_) =
+        swap_file(&t.b, "origin", "main", &tip, PATH, Some("b\n"), "b").unwrap()
+    else {
+        panic!("the other clone's write lands where fetches come from");
+    };
+    swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a").unwrap_err();
+}

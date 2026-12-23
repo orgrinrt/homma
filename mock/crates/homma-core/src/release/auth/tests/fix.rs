@@ -15,6 +15,8 @@ struct Pasting {
     said:  RefCell<Vec<String>>,
     /// How many times a token was asked for.
     asked: Cell<usize>,
+    /// What the terminal was handed to, the variables first.
+    ran:   RefCell<Vec<String>>,
 }
 
 impl Prompt for Pasting {
@@ -35,7 +37,11 @@ impl Prompt for Pasting {
         panic!("a browser was opened with the browser off")
     }
 
-    fn hand_over(&self, _: &[&str]) -> Result<(), String> {
+    fn hand_over(&self, argv: &[&str], vars: &[(&str, &str)]) -> Result<(), String> {
+        let vars = vars.iter().map(|(name, value)| format!("{name}={value} "));
+        self.ran
+            .borrow_mut()
+            .push(vars.collect::<String>() + &argv.join(" "));
         Ok(())
     }
 }
@@ -46,6 +52,7 @@ fn drive(answer: Answer) -> (Status, Memory) {
         token: "pasted-token",
         said:  RefCell::default(),
         asked: Cell::default(),
+        ran:   RefCell::default(),
     };
     let e = entry("jsr").unwrap();
     let st = flow::fix_token(
@@ -89,6 +96,7 @@ fn pasting(token: &'static str) -> Pasting {
         token,
         said: RefCell::default(),
         asked: Cell::default(),
+        ran: RefCell::default(),
     }
 }
 
@@ -234,4 +242,34 @@ fn a_store_that_takes_writes_is_asked_for_the_paste_as_before() {
     );
     assert_eq!(prompt.asked.get(), 1);
     assert_eq!(st.state, State::Ok);
+}
+
+/// A tool that says it is logged in nowhere.
+struct LoggedOut;
+
+impl Probe for LoggedOut {
+    fn whoami(&self, url: &str, _: &str, _: bool) -> Answer {
+        panic!("a registry was asked: {url}")
+    }
+
+    fn cli(&self, _: &[&str]) -> Option<(bool, String)> {
+        Some((false, "logged in nowhere".into()))
+    }
+}
+
+#[test]
+fn a_cli_s_flow_is_told_to_open_no_browser_only_where_the_flag_is_given() {
+    let login = "gh auth login --web --git-protocol ssh";
+    for (browser, ran) in [(true, login.to_string()), (false, format!("GH_BROWSER=echo {login}"))] {
+        let prompt = pasting("");
+        let ports = Ports {
+            store:  &Memory::default(),
+            probe:  &LoggedOut,
+            prompt: &prompt,
+        };
+        flow::fix(entry("github").unwrap(), &ports, today(), browser);
+        assert_eq!(prompt.ran.borrow().join("\n"), ran, "browser: {browser}");
+        let said = prompt.said.borrow().join("\n");
+        assert!(said.contains(&format!("running: {ran}\n")), "{said}");
+    }
 }

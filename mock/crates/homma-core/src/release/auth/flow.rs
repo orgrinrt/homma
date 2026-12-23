@@ -22,8 +22,8 @@ pub trait Prompt {
     fn line(&self, ask: &str) -> String;
     /// Open `url` in a browser; `false` where none opened.
     fn open(&self, url: &str) -> bool;
-    /// Hand the terminal to `argv` and wait for it.
-    fn hand_over(&self, argv: &[&str]) -> Result<(), String>;
+    /// Hand the terminal to `argv`, run with `vars` set, and wait for it.
+    fn hand_over(&self, argv: &[&str], vars: &[(&str, &str)]) -> Result<(), String>;
 }
 
 /// The three capabilities a walk is handed: where a token is kept, how a
@@ -102,13 +102,20 @@ pub fn fix(entry: &Entry, ports: &Ports, today: Day, browser: bool) -> Status {
     match &entry.kind {
         Kind::Token(t) => fix_token(entry, t, ports, today, browser),
         Kind::Cli(cli) => {
+            let vars = if browser { &[] } else { cli.no_browser };
+            let ran = vars
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .chain(cli.fix.iter().map(|word| word.to_string()))
+                .collect::<Vec<_>>()
+                .join(" ");
             ports.prompt.say(&format!(
                 "\n  {}: {}\n    running: {}\n    this is that tool's own flow. answer its prompts.\n",
                 entry.key,
                 entry.what,
-                cli.fix.join(" ")
+                ran
             ));
-            if let Err(why) = ports.prompt.hand_over(cli.fix) {
+            if let Err(why) = ports.prompt.hand_over(cli.fix, vars) {
                 return Status::new(State::Unreachable, why);
             }
             check(entry, ports.store, ports.probe, today)

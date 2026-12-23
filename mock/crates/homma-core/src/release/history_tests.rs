@@ -552,3 +552,37 @@ fn a_glob_member_expands() {
     names.sort();
     assert_eq!(names, ["a", "b"]);
 }
+
+#[test]
+fn a_signed_orphan_is_tagged_again_with_its_message_and_not_its_signature() {
+    // Mutation: everything the tag holds carried over has the new tag's message end in a signature
+    // over another object; or git left to clean it, which takes a heading for a comment.
+    let d = rewritten();
+    let at = sh(d.path(), &["rev-list", "-n1", "v0.0.2"]);
+    let block = "-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n";
+    let object = format!(
+        "object {at}\ntype commit\ntag v0.0.2\ntagger t <t@t> 0 +0000\n\n0.0.2\n\n## feat\n\nWhat it holds.\n{block}"
+    );
+    let write = ["hash-object", "-t", "tag", "-w", "--stdin"];
+    let made = git::named(d.path(), &write, &[], Some(&object)).unwrap();
+    sh(d.path(), &[
+        "update-ref",
+        "refs/tags/v0.0.2",
+        made.stdout.trim(),
+    ]);
+    let orphan = Orphan {
+        tag:        "v0.0.2".into(),
+        old_sha:    at[.. 9].into(),
+        tree:       "bbbbbbbbb".into(),
+        candidates: vec![at[.. 9].into()],
+        held_by:    vec![],
+        matched:    Matched::Tree,
+    };
+    retarget(d.path(), &orphan, "now").unwrap();
+    let said = sh(d.path(), &[
+        "for-each-ref",
+        "--format=%(contents)",
+        "refs/tags/v0.0.2",
+    ]);
+    assert_eq!(said, "0.0.2\n\n## feat\n\nWhat it holds.");
+}
