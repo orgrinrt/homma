@@ -374,10 +374,26 @@ fn a_flag_beside_a_citation_is_heard() {
     let root = d.path().join("ws");
     put(&root, "deep/kept.txt", b"an oar\n");
     // What only an index answers makes the question one of the indexes.
-    for flags in [&["--members"][..], &["--summarise"], &["--since", "2d"], &["--preset", "fresh"]]
-    {
-        let line = [&["search"], flags, &["deep::kept"]].concat();
+    for flags in [
+        &["--members"][..],
+        &["--summarise"],
+        &["--preset", "fresh"],
+        &["--under", "deep/"],
+        &["--class", "human"],
+        &["--since", "2d"],
+        &["--until", "2026-12-01"],
+        &["--spoken"],
+        &["--phrase"],
+        &["--newest"],
+        &["--in", "nowhere"],
+    ] {
+        let line = [&["search"], flags, &["--", "deep::kept"]].concat();
         let (_, answer, said) = asked(&root, &line);
+        // No index carries the name, so the question is refused as one asked of the indexes.
+        if flags[0] == "--in" {
+            assert!(said.contains("no index is named `nowhere`"), "{said}");
+            continue;
+        }
         assert!(
             answer["indexes"].is_array() && answer.get("places").is_none(),
             "{flags:?}: {answer} {said}"

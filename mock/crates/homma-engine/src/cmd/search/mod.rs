@@ -86,8 +86,7 @@ pub fn run(
     let summarise = summarise.zip(model.as_ref());
     let now = SystemTime::now();
     let mut brought = Brought::default();
-    let mut out = answer(&places, asked, limit, summarise, now, &mut brought);
-    out.beside = beside.of(&out.hits, now, &mut brought);
+    let mut out = answer(&places, asked, limit, beside, summarise, now, &mut brought);
     out.uncited = uncited;
     let printed = frame.say(&out)?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
@@ -131,16 +130,20 @@ pub fn pass_for(
     Ok(Some(settings()?).filter(|s| summarise || s.enabled))
 }
 
-/// [`ask`], and where `summarise` is given, its hits through the pass with that table and model.
+/// [`ask`], with the groups of `beside`, and where `summarise` is given, its hits through the pass with
+/// that table and model.
 pub fn answer<M: OneShot>(
     places: &[Place],
     asked: &Asked,
     limit: usize,
+    beside: &Beside,
     summarise: Option<(&SummaryConfig, &M)>,
     now: SystemTime,
     brought: &mut Brought,
 ) -> SearchOut {
-    summarised(ask(places, asked, limit, now, brought), summarise)
+    let mut out = ask(places, asked, limit, now, brought);
+    out.beside = beside.of(&out.hits, now, brought);
+    summarised(out, summarise)
 }
 
 /// `out` with its hits through the pass, where `summarise` is given; a search with no hits makes no

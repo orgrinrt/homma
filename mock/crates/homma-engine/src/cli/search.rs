@@ -53,7 +53,7 @@ flag! {
 flag! {
     pub Limit: Value<AtLeastOne> = "limit",
     "How many hits to give, where not given: ten for a question, `listing_limit` under `[search]` \
-     for a listing, a hundred for a pattern or a glob"
+     for a listing, a hundred for a pattern or a glob; the places of a citation too, else all"
 }
 flag! {
     pub Summarise: Switch = "summarise",

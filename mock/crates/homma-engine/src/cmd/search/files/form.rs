@@ -48,7 +48,8 @@ mod tests {
 
     // Mutation that fails it: any one sign left out of the signs, a brace put among them or taken for a
     // glob's where it counts repeats, a sign of a word taken for one among several, or several plain
-    // words taken for a pattern.
+    // words taken for a pattern. A plain word is a pattern whatever it holds, so a sign of one word is
+    // held by one that is a glob's without it, and a sign of several by several.
     #[test]
     fn each_shape_of_question_is_told_as_its_form() {
         for question in [
@@ -63,6 +64,13 @@ mod tests {
             "x+",
             "foo()",
             "(lantern",
+            "[a-z]+",
+            "[ab](c",
+            "[ab]c)",
+            "^a foo",
+            "foo called$",
+            "a foo|bar",
+            "a \\w foo",
             "x{2,3}",
             "fn main\\(",
         ] {

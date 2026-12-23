@@ -269,7 +269,8 @@ fn within_file(file: &Path, within: &Within, bases: &Bases) -> Option<Cited> {
     })
 }
 
-/// The whole lines of `file` to its line `to`, or to its end, that end within its first `most` bytes;
+/// The whole lines of `file` to its line `to`, or to its end, that end within its first `most` bytes, less
+/// the byte order mark it may open with;
 /// none where it is no file that reads, or no line of it ends there. One that says it has no size is not
 /// opened: a system's own files say so, and the reading of one may not end.
 fn text_of(file: &Path, to: Option<NonZeroUsize>, most: NonZeroU64) -> Option<String> {
@@ -285,7 +286,8 @@ fn text_of(file: &Path, to: Option<NonZeroUsize>, most: NonZeroU64) -> Option<St
     if size > most.get() {
         text.truncate(text.iter().rposition(|b| *b == b'\n')? + 1);
     }
-    Some(String::from_utf8_lossy(&text).into_owned())
+    let text = String::from_utf8_lossy(&text);
+    Some(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string())
 }
 
 /// Whether `file` is of markdown: `md` among the extensions of its name, as `DESIGN.md.tmpl` has it.

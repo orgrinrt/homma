@@ -234,35 +234,54 @@ fn two_groups_give_no_hit_twice_and_a_name_listed_twice_is_one_group() {
     assert!(!out.beside[1].hits.is_empty());
 }
 
-// Mutation that fails it: an index brought current again by a group, after the question or a group before it
-// did, or one that no question of the run has asked left as it stands.
+// Mutation that fails it: a group handed a run of its own by the answer, or an index brought current again
+// by a group after the question or a group before it did.
 #[test]
 fn an_index_is_brought_current_once_in_a_run() {
     let t = tempfile::tempdir().unwrap();
     let places = notes_and_rules(t.path());
     let table = search(
-        "beside = [\"one\", \"two\"]\nbeside_limit = 9\n[presets.one]\nin = [\"rules\"]\n\
-         [presets.two]\nin = [\"rules\", \"notes\"]\n",
+        "beside = [\"one\"]\nbeside_limit = 9\n[presets.one]\nin = [\"rules\", \"notes\"]\n",
     );
     let question = asked(&table, "lantern", None, &["notes"]);
     let beside = Beside::named(&table, &question, |_| Ok(places.clone()));
     let main = discover::narrowed(places.clone(), &question.only).unwrap();
-    let mut brought = Brought::default();
-    let out = super::ask(&main, &question, 10, at(NOW), &mut brought);
-    // Each index is behind by a document once the question has asked the notes and nothing the rules.
-    for (dir, name) in [("notes", "new-note.md"), ("rules", "new-rule.md")] {
-        let text = format!("# A new lantern of the {dir}\n\nlantern\n");
+    let written = |dir: &str, name: &str| {
+        let text = format!("# A lantern of the {dir} in {name}\n\nlantern\n");
         std::fs::write(t.path().join(dir).join(name), text).unwrap();
-    }
-    let gives = |groups: &[beside::BesideOut], name: &str| {
-        groups.iter().flat_map(|g| &g.hits).any(|h| h.path == name)
     };
-    let groups = beside.of(&out.hits, at(NOW), &mut brought);
-    assert!(gives(&groups, "new-rule.md"), "{groups:?}");
-    assert!(!gives(&groups, "new-note.md"), "{groups:?}");
-    // THE CONTROL: a run of its own brings the notes current, and the document answers.
-    let groups = beside.of(&out.hits, at(NOW), &mut Brought::default());
-    assert!(gives(&groups, "new-note.md"), "{groups:?}");
+    let gives = |out: &SearchOut, name: &str| {
+        let groups = out.beside.iter().flat_map(|g| &g.hits);
+        out.hits.iter().chain(groups).any(|h| h.path == name)
+    };
+    let mut brought = Brought::default();
+    let answer = |brought: &mut Brought| {
+        super::answer::<crate::cmd::summary::call::Asked>(
+            &main,
+            &question,
+            10,
+            &beside,
+            None,
+            at(NOW),
+            brought,
+        )
+    };
+    super::ask(&main, &question, 10, at(NOW), &mut brought);
+    // The run has asked the notes, and not yet the rules.
+    written("notes", "late.md");
+    written("rules", "new.md");
+    let out = answer(&mut brought);
+    assert!(!gives(&out, "late.md"), "{out:?}");
+    assert!(gives(&out, "new.md"), "{out:?}");
+    // The group has asked the rules, so what comes to them after it is not read either.
+    written("rules", "later.md");
+    let out = answer(&mut brought);
+    assert!(!gives(&out, "later.md"), "{out:?}");
+    // THE CONTROL: a run of its own reads all three.
+    let out = answer(&mut Brought::default());
+    for name in ["late.md", "new.md", "later.md"] {
+        assert!(gives(&out, name), "{name}: {out:?}");
+    }
 }
 
 // Mutation that fails it: the names of `beside` not checked where the table is read.

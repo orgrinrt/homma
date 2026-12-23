@@ -237,6 +237,12 @@ fn a_file_is_read_no_further_than_the_bound() {
     assert_eq!(bound(3), [false; 5]);
     bases.max_bytes = NonZeroU64::new(24).unwrap();
     assert_eq!(read("long.md#three-m", &bases), Read::Nowhere);
+    // A block of settings that ends past the bound is read as text.
+    put(d.path(), "docs/set.md", "---\na: b\n---\nLamp.\n");
+    bases.max_bytes = NonZeroU64::new(12).unwrap();
+    assert_eq!(read("docs::set", &bases), place("docs/set.md", 1, "---"));
+    bases.max_bytes = NonZeroU64::new(19).unwrap();
+    assert_eq!(read("docs::set", &bases), place("docs/set.md", 4, "Lamp."));
 }
 
 // Mutation that fails it: a file opened whose size is said to be nothing, as those of `/proc` say, of
@@ -317,6 +323,29 @@ fn a_file_is_named_after_the_settings_it_opens_with_and_no_heading_is_read_in_th
             place(&file, 2, "title = lit")
         );
     }
+    // Closed by dots, and behind a byte order mark, with the ends of lines and the letters of others.
+    put(d.path(), "docs/dots.md", "---\na: b\n...\nLamp.\n");
+    assert_eq!(
+        read("docs::dots", &bases),
+        place("docs/dots.md", 4, "Lamp.")
+    );
+    put(
+        d.path(),
+        "docs/mark.md",
+        "\u{feff}---\r\nnimi: y\u{f6}\r\n---\r\n\r\n# Lamppu\r\n",
+    );
+    assert_eq!(
+        read("docs::mark", &bases),
+        place("docs/mark.md", 5, "# Lamppu")
+    );
+    assert_eq!(read("docs/mark.md#nimi-y\u{f6}", &bases), Read::Nowhere);
+    assert_eq!(
+        read("docs::mark::1", &bases),
+        place("docs/mark.md", 1, "---")
+    );
+    // One with no line in it is no block.
+    put(d.path(), "docs/none.md", "---\n---\n\nLamp.\n");
+    assert_eq!(read("docs::none", &bases), place("docs/none.md", 1, "---"));
     put(d.path(), "docs/only.md", "---\na: b\n---\n");
     assert_eq!(read("docs::only", &bases), place("docs/only.md", 1, "---"));
     put(d.path(), "docs/late.md", "\nOne.\n\n---\nLate\n---\n");
