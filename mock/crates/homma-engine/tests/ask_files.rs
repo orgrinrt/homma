@@ -88,6 +88,14 @@ fn a_quote_its_input_does_not_hold_refuses_the_answer() {
         "`one.md:7`",
     );
     refused(
+        "- 1:3: beta is second\nAnswer: beta is on line 3 [1:3].",
+        "`line 3`",
+    );
+    refused(
+        "- 1:1: alpha is first\nAnswer: it is first [1:1], and last [other.md:5].",
+        "`[other.md:5]`",
+    );
+    refused(
         "- 1:1: alpha is first\nAnswer: it says \"alpha \"is last and wrong\" first\" [1:1].",
         "cannot be paired",
     );

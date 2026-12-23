@@ -1,0 +1,50 @@
+570cc01d chore: lock src changelist 202612230934-dxmd
+befcf47e fix: read a bracket on from a word that is no file
+e0f987d1 chore: lock doc changelist 202612230934-dxmd
+9ac64f98 docs: bound the brackets and the numbers an answer is read for
+a2bad0b9 docs: return to 202612230934-dxmd for its last bounds
+0a717b74 chore: unlock design round, deprecate its locked design
+87caee56 test: record the whole suite with the wider check
+4e5af78f feat: read a line in words by its named forms
+dbbe4ff2 chore: lock doc changelist 202612230934-dxmd
+77d66713 docs: name the forms a line in words is read in
+20ffd60b docs: return to 202612230934-dxmd for the forms of a line
+d73a3ae2 chore: unlock design round, deprecate its locked design
+cfdb6995 chore: lock doc changelist 202612230934-dxmd
+f0198d4b docs: say no more of a slice than holds
+cc67d6e3 docs: return to 202612230934-dxmd for a slice
+bc970fa8 chore: unlock design round, deprecate its locked design
+1e0fc038 feat: search a bracket and a line in words for what they hold
+03c3909d chore: lock doc changelist 202612230934-dxmd
+faa90689 docs: search a bracket and a line in words for what they hold
+512941ff docs: return to 202612230934-dxmd for what its reading found
+6541c705 chore: unlock design round, deprecate its locked design
+e16d0b84 feat: refuse a miscount in words and a file no ask was over
+d45bc213 docs: open the src changelist of 202612230934-dxmd
+c518e951 chore: lock doc changelist 202612230934-dxmd
+d47bef0a docs: hold an answer over files to the places it prints
+c8249f21 docs: open round 202612230934-dxmd, what an answer lets by
+3cbacaa1 feat: answer over files by their quotes and mark what a model made
+aa5bb48d test: record the whole suite over the merged trunk
+cccedbe6 chore: regenerate generated files after merge
+736899b4 chore: merge dev into work/homma-read-and-ask
+5a1287e0 docs: regenerate the design with answers over files
+29936851 chore: close design round 202612230521-zqhy
+e2cc350b chore: lock src changelist 202612230521-zqhy
+b318cf76 test: record the whole suite with answers over files
+0a948061 fix: hold a name in any script and a reason to one line
+ea12cae5 fix: tell a place in an answer by the two forms it has
+9f9521d5 feat: add the read verb and hold a choice's line to its command
+bfa6b534 chore: lock doc changelist 202612230521-zqhy
+f19b8483 docs: tell a place in an answer by the two forms it has
+66447b29 chore: unlock design round, deprecate its locked design
+4d49859c chore: merge the quoting of what a model made
+56f4cafa docs: regenerate the design with what a model made quoted
+c8be84e7 chore: close design round 202612230650-gkq5
+cee4868d chore: lock src changelist 202612230650-gkq5
+b8e70dd8 test: record the whole suite over the quoted answers
+afe95966 test: hold a summary after a first command as it is printed
+e68cde25 docs: list the test of a quoted summary after a first command
+d136eef5 chore: lock doc changelist 202612230650-gkq5
+bfff051b docs: say that a summary is quoted whichever command answered
+ac5cedff chore: close design round 202612230635-f9za

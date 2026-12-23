@@ -40,10 +40,12 @@ Write first the quotes your answer rests on, and nothing else before it.
 
 const ANSWER_ENDS: &str = "\
 Then a line that starts `Answer:` and the answer, in a few sentences, naming after each claim the quotes \
-it rests on as `[<input>:<line>]`, that way alone: never write the name of a text with a line of it, and \
-never two numbers with a colon between them in brackets for anything else. Put between double \
-quotes only what a text says word for word, on one line of it and with no double quote inside, and use \
-double quotes for nothing else, an inch or a title among them. Write no list of quotes after the answer. \
+it rests on as `[<input>:<line>]`, that way alone: never write the name of a text with a line of it, \
+never the number of such a line in words, and never two numbers, or a file and a number, with a colon \
+between them in brackets for anything else. Put between double \
+quotes only what a text says word for word, on one line of it and with no double quote inside, each \
+letter as it is there and the full stop or comma of your own sentence after the mark that closes them, and \
+use double quotes for nothing else, an inch or a title among them. Write no list of quotes after the answer. \
 Where the texts do not answer the question write no quote and \
 start the answer `Answer: not in the files`, and say what they hold instead. Never add what the texts \
 do not say.
@@ -64,7 +66,7 @@ does, write the one line `none`.
 
 /// The version of the check below. A kept answer was checked when it was made and is printed as it is, so
 /// one is of the key of each: a check that refuses more is another.
-const CHECK: &str = "2";
+const CHECK: &str = "3";
 
 /// What an answer with no quote opens with.
 const NOT_HELD: &str = "not in the files";
