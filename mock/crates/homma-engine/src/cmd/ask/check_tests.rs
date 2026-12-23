@@ -103,7 +103,7 @@ fn a_place_as_it_is_asked_for_is_one_a_quote_names_or_the_answer_is_refused() {
 }
 
 // Mutation that fails it: a name looked for as it was typed alone, in its own letters alone, or with
-// nothing between it and its line.
+// nothing between it and its line; or what comes after a longer name passed over with it.
 #[test]
 fn a_line_of_an_input_by_its_name_refuses_the_answer() {
     for refused in [
@@ -127,6 +127,16 @@ fn a_line_of_an_input_by_its_name_refuses_the_answer() {
         "one.md's line 99",
         "one.md (lines 9 and 10)",
         "line 99 of one.md",
+        "line 99 of the file one.md",
+        "one.md \u{2014} line 99",
+        "one.md - line 99",
+        "one.md L99",
+        "one.md:**99**",
+        "one.md :99",
+        "\u{8a73}\u{7d30}\u{306f}one.md:99\u{306b}",
+        "x-one.md, line 3 of one.md",
+        "[\"alpha\", 1:99]",
+        "\r- 1:99: gamma",
         "lines 9-12 in `src/deep/one.md`",
         "two.rs:1",
     ] {
@@ -171,4 +181,20 @@ fn a_place_two_quotes_name_is_every_line_they_stand_on() {
         printed(said, &inputs()).unwrap(),
         "- one:2: beta\n- one:3: alpha again\n\nAnswer: beta [one:2, one:3]."
     );
+}
+
+// Mutation that fails it: the words the rules give held to their letters, so a capital one refuses an
+// answer that is right.
+#[test]
+fn an_answer_that_the_inputs_do_not_answer_may_open_with_a_capital() {
+    for said in ["Answer: not in the files.", "Answer: Not in the files; they name letters."] {
+        assert_eq!(printed(said, &inputs()), Ok(said.to_string()));
+    }
+    for said in [
+        "Answer: not in the filesystem.",
+        "Answer: not",
+        "Answer: \u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}",
+    ] {
+        assert!(printed(said, &inputs()).is_err(), "{said}");
+    }
 }

@@ -34,7 +34,10 @@ impl Guard {
             // `kill` are the shell's own, so nothing is looked up on the path, and `0` is
             // the group the shell is in.
             let guard = Command::new("/bin/sh")
-                .args(["-c", "trap '' HUP INT TERM QUIT; read -r _ || kill -KILL 0"])
+                .args([
+                    "-c",
+                    "trap '' HUP INT QUIT PIPE ALRM TERM USR1 USR2; read -r _ || kill -KILL 0",
+                ])
                 .stdin(reader)
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())

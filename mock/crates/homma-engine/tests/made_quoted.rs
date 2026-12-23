@@ -100,3 +100,42 @@ fn a_summary_and_an_answer_over_an_output_or_a_file_give_none_either() {
     assert_eq!((said.out.as_str(), said.code), ("", Some(1)), "{said:?}");
     assert!(said.err.contains("`beta\\u{1b}[2K`"), "{said:?}");
 }
+
+// Mutation that fails it: a reason with what a model or its command said put on standard error as it came,
+// where a line of it begins as one of homma's.
+#[test]
+fn what_a_model_said_is_one_line_of_standard_error_wherever_a_reason_holds_it() {
+    let space = Space::new();
+    space.holds("a.md", &text_of(WHOLE + 1));
+    let failed = serde_json::json!({
+        "is_error": true,
+        "result": format!("no\r{FORGED}\u{2028}{FORGED}\u{1b}[2K"),
+    });
+    for kind in ["summary", "abstract"] {
+        std::fs::write(space.aside(&format!("{kind}.json")), failed.to_string()).unwrap();
+    }
+    let one_line = |err: &str| {
+        assert!(
+            err.contains(&format!(
+                "no\\u{{d}}{FORGED}\\u{{2028}}{FORGED}\\u{{1b}}[2K"
+            )),
+            "{err}"
+        );
+        assert!(!err.contains(['\r', '\u{2028}', '\u{1b}']), "{err}");
+    };
+    one_line(&space.read(&["a.md"]).err);
+    one_line(&space.piped(&["summarise", "--brief", "b"], "alpha\n").err);
+    one_line(&space.piped(&["ask", "what"], "alpha\n").err);
+    one_line(&space.piped(&["ask", "--of=a.md", "what"], "").err);
+
+    space.answers(
+        "summary",
+        &format!("- 1:1: x\u{2028}{FORGED}\nAnswer: it is [1:1]."),
+    );
+    let said = space.piped(&["ask", "--of=a.md", "why"], "");
+    assert!(
+        said.err.starts_with("ask: ") && said.err.lines().count() == 1,
+        "{said:?}"
+    );
+    assert!(!said.err.contains('\u{2028}'), "{said:?}");
+}

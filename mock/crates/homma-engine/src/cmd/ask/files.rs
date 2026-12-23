@@ -268,7 +268,7 @@ fn of_parts<M: OneShot>(
                 at + 1
             ));
         }
-        if said.trim_end_matches('.') != "none" {
+        if !said.trim_end_matches('.').eq_ignore_ascii_case("none") {
             quotes.extend(held(said, inputs)?);
         }
     }

@@ -25,12 +25,19 @@ const fn ends_a_line(c: char) -> bool {
     )
 }
 
-/// `line` with each control character but the tab spelled out, so none moves what is printed.
+/// `text` with every line of it ended by a newline, whatever a reader takes it to end at.
+#[must_use]
+pub fn ended_alike(text: &str) -> String {
+    text.replace("\r\n", "\n").replace(ends_a_line, "\n")
+}
+
+/// `line` with each control character but the tab spelled out, and each other character a line ends at, so
+/// it is one line and nothing in it moves what is printed.
 #[must_use]
 pub fn spelled(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     for c in line.chars() {
-        if c.is_control() && c != '\t' {
+        if c != '\t' && (c.is_control() || ends_a_line(c)) {
             out.extend(c.escape_unicode());
         } else {
             out.push(c);
@@ -44,9 +51,9 @@ pub fn spelled(line: &str) -> String {
 #[must_use]
 pub fn quoted(text: &str, width: usize) -> String {
     let room = width.max(LEAST_WIDTH) - MARK.len() - 1;
-    let text = text.replace("\r\n", "\n");
+    let text = ended_alike(text);
     let mut out = String::with_capacity(text.len() + text.len() / 16);
-    for line in text.trim_end_matches(ends_a_line).split(ends_a_line) {
+    for line in text.trim_end_matches('\n').split('\n') {
         let line = spelled(line);
         let mut left = line.as_str();
         loop {

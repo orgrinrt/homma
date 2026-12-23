@@ -328,7 +328,7 @@ pub fn run(
     let settings = summary::settings(cfg)?;
     let question = question.join(" ");
     let refuse = |why: String| {
-        eprintln!("ask: {why}; no answer");
+        eprintln!("ask: {}; no answer", spelled(&why));
         Ok(Outcome::ReportedFailure)
     };
     // Swept on every ask, a refused one too, before anything is answered.

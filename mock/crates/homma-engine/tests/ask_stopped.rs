@@ -102,8 +102,8 @@ fn a_stopped_ask_leaves_no_process_of_its_call() {
     }
 }
 
-// Mutation that fails it: a guard that is never told, which ends what a call left on purpose, or one
-// never waited on.
+// Mutation that fails it: a guard that ends the group once the call has ended, and what a call left on
+// purpose with it.
 #[test]
 fn a_call_that_ends_as_it_should_leaves_no_guard_and_ends_nothing_it_left() {
     reaper();

@@ -1224,7 +1224,8 @@ for the end of a pipe. A process the child started that left the group for one o
 its own is not reached: its pipe is given up after the second, and what arrived is
 all there is. A caller that stops homma ends the call too, by whatever signal: a guard, a process
 of the system's own shell that joins the group, waits at the end of a pipe only homma holds, which the
-system closes however homma ends, and then ends the group from within. It ignores the signals a program can, since one sent to the whole group may be one the command handles. The guard is
+system closes however homma ends, and then ends the group from within. It ignores the signals that end a program and that a program can ignore, since one sent to the whole group may be one the command
+handles; a group that is stopped when homma ends stays stopped, the guard in it. The guard is
 ended before the pipe is closed once the call has ended, and what the call left running then is left. A
 signal between the start of the command and that of its guard is not covered, and neither is a call
 whose guard did not start, which runs without one, as every call does off unix. The call is a contract, a one-shot
@@ -1507,11 +1508,11 @@ straight one with a letter or a digit on its outer side. One line names it, the 
 kept. The answer was made with it in view, so nothing of it is printed.
 
 An answer with no quote is refused, unless it is that the inputs do not answer, which the rules have
-begin `Answer: not in the files`, the words ending there.
+begin `Answer: not in the files`, in any case, the words ending there.
 
 The inputs go into one call where they fit it, each headed `=== input <i>: <name> ===` with its lines
 numbered. Where they do not, they are cut at lines into parts that each fit, and each part is asked for
-the quotes that bear on the question alone, or the one line `none`. They are checked as above, a false
+the quotes that bear on the question alone, or the one line `none`, in any case. They are checked as above, a false
 one refusing the ask, and the last call is given the quotes in place of the inputs. What it quotes is
 checked against the inputs. Quotes that do not fit one call are a refusal that says so.
 
@@ -2370,6 +2371,9 @@ begins with its mark as well. For that a cap under 16 bytes counts as 16. The ve
 model made without the frame quote it the same way, by the same function: `homma summarise`, `homma ask`
 and `homma search --summarise`. A document of `--output json` has it as it was made, and so has what is
 kept of it.
+
+What a model or its command said is also in the reason of a call that failed and of an answer refused, on
+standard error. There it is one line, each character a line ends at spelled out as a control character is.
 
 The cut is said on standard error, in one line written once the text is: `homma: <printed> of <whole>
 bytes; the rest: homma more <n>`. An agent's shell is a pipe, and a filter the answer is piped through passes on what was
