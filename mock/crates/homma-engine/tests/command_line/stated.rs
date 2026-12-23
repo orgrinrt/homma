@@ -18,14 +18,6 @@ fn a_flag_read_below_and_given_on_both_sides_of_a_verb_is_given_twice() {
             &["surface", "--format", "json", "guarded", "--format", "text"],
             "--format",
         ),
-        (
-            &["release", "auth", "--no-browser", "status", "--no-browser"],
-            "--no-browser",
-        ),
-        (
-            &["release", "versions", "--manifest", "a", "plan", "--manifest", "b"],
-            "--manifest",
-        ),
     ] {
         refused(args, &format!("homma: `{flag}` was given twice"));
     }
@@ -169,18 +161,43 @@ fn a_screen_shows_the_flag_that_must_be_given_and_the_flags_from_above() {
         capture.starts_with("usage: homma capture --title <text> [flags]\n"),
         "{capture}"
     );
-    let plan = nowhere(&["release", "versions", "plan", "--help"]).out;
-    let (_, above) = plan
+    let guarded = nowhere(&["surface", "guarded", "--help"]).out;
+    let (_, above) = guarded
         .split_once("\nflags from above:\n")
-        .unwrap_or_else(|| panic!("{plan}"));
-    for flag in ["--manifest", "--config", "--dir", "--output", "--verbose"] {
-        assert!(above.contains(flag), "no {flag}: {plan}");
+        .unwrap_or_else(|| panic!("{guarded}"));
+    for flag in ["--format", "--config", "--dir", "--output", "--verbose"] {
+        assert!(above.contains(flag), "no {flag}: {guarded}");
     }
     // A flag of a group alone is not read here, so it is not on this screen.
+    let plan = nowhere(&["release", "versions", "plan", "--help"]).out;
     assert!(
         !plan.contains("--all") && !plan.contains("--version"),
         "{plan}"
     );
+}
+
+#[test]
+fn a_flag_a_verb_spells_as_its_group_does_is_on_the_screens_of_the_verbs_that_read_it() {
+    let verbs: [(&str, &str, &[&str], &[&str]); 2] = [
+        ("versions", "--manifest", &["plan", "tag"], &["retag"]),
+        ("auth", "--no-browser", &["fix"], &[
+            "status", "forget", "expiry", "token", "npmrc", "env", "diagnose",
+        ]),
+    ];
+    for (group, flag, reads, ignores) in verbs {
+        for verb in reads {
+            let screen = nowhere(&["release", group, verb, "--help"]).out;
+            let (own, above) = screen
+                .split_once("\nflags from above:\n")
+                .unwrap_or_else(|| panic!("{screen}"));
+            assert!(own.contains(flag) && !above.contains(flag), "{screen}");
+        }
+        for verb in ignores {
+            let screen = nowhere(&["release", group, verb, "--help"]).out;
+            assert!(screen.starts_with("usage: "), "{group} {verb}: {screen}");
+            assert!(!screen.contains(flag), "{group} {verb}: {screen}");
+        }
+    }
 }
 
 #[test]

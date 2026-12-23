@@ -9,10 +9,12 @@
 
 use std::path::Path;
 
+use homma_api::Version;
+
 use super::gate::Runner;
 use super::git;
 use super::run::ReleaseError;
-use crate::forge::Forge;
+use crate::forge::{Forge, ReleaseBody};
 
 /// The forge writes of steps 5 to 7. The run holds one of these and never
 /// asks which way the writes go.
@@ -20,8 +22,15 @@ pub trait ReleaseForge {
     /// The annotated tag `tag` on `sha`, with `message`, made on the remote.
     fn tag(&self, root: &Path, tag: &str, sha: &str, message: &str) -> Result<(), ReleaseError>;
 
-    /// The forge release on `tag`, with `body` as its notes.
-    fn release(&self, root: &Path, tag: &str, body: &str) -> Result<(), ReleaseError>;
+    /// The forge release of `version` on `tag`, with `body` as its notes. It is a pre-release
+    /// where the version has a pre-release part.
+    fn release(
+        &self,
+        root: &Path,
+        tag: &str,
+        version: &Version,
+        body: &str,
+    ) -> Result<(), ReleaseError>;
 
     /// A pull request: `head` landed into `base` by a merge commit at `sha`,
     /// `title` its subject and no body, never a squash. The open one from
@@ -81,9 +90,15 @@ impl ReleaseForge for ByClient<'_> {
         Ok(())
     }
 
-    fn release(&self, _root: &Path, tag: &str, body: &str) -> Result<(), ReleaseError> {
-        self.forge
-            .create_release(self.owner, self.name, tag, body)?;
+    fn release(
+        &self,
+        _root: &Path,
+        tag: &str,
+        version: &Version,
+        body: &str,
+    ) -> Result<(), ReleaseError> {
+        let release = ReleaseBody::new(tag, version, body);
+        self.forge.create_release(self.owner, self.name, &release)?;
         Ok(())
     }
 
@@ -167,7 +182,14 @@ impl ReleaseForge for ByRoute<'_> {
         self.ask(root, &["tag", &at, tag, sha, message], &[])
     }
 
-    fn release(&self, root: &Path, tag: &str, body: &str) -> Result<(), ReleaseError> {
+    /// The route reads off the tag whether the release is a pre-release, so it is handed no version.
+    fn release(
+        &self,
+        root: &Path,
+        tag: &str,
+        _version: &Version,
+        body: &str,
+    ) -> Result<(), ReleaseError> {
         let at = root.to_string_lossy();
         self.ask(root, &["release", &at, tag], &[("FR_NOTES", body)])
     }

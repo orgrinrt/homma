@@ -10,7 +10,8 @@
 
 use std::cell::RefCell;
 
-use homma_core::forge::{CommitStatus, CreateRepoSpec, ForgeError, RepoMetadata};
+use homma_api::Version;
+use homma_core::forge::{CommitStatus, CreateRepoSpec, ForgeError, ReleaseBody, RepoMetadata};
 use homma_core::release::sh;
 
 use super::*;
@@ -150,10 +151,11 @@ impl Forge for Releases {
         &self,
         owner: &str,
         name: &str,
-        tag: &str,
-        _: &str,
+        release: &ReleaseBody,
     ) -> std::result::Result<(), ForgeError> {
-        self.0.borrow_mut().push(format!("{owner}/{name} {tag}"));
+        self.0
+            .borrow_mut()
+            .push(format!("{owner}/{name} {}", release.tag_name));
         Ok(())
     }
 
@@ -193,7 +195,12 @@ fn ask_a_release(kind: ForgeKind, route: Option<&Path>) -> (Vec<String>, Vec<Str
         remote: "origin",
     });
     writes
-        .release(Path::new("/clone"), "v0.1.1", "## 0.1.1")
+        .release(
+            Path::new("/clone"),
+            "v0.1.1",
+            &Version::new(0, 1, 1),
+            "## 0.1.1",
+        )
         .unwrap();
     drop(writes);
     (runner.0.into_inner(), client.0.into_inner())
