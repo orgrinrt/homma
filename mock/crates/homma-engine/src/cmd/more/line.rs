@@ -134,10 +134,6 @@ impl Placed for Count {
 }
 
 /// A flag given with no value.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the frame's first caller offers no switch")
-)]
 #[diagnostic::on_unimplemented(message = "a flag that takes a value is given one, by `with_value`")]
 pub trait Bare: FlagKind {}
 impl Bare for Switch {}
@@ -201,10 +197,6 @@ impl<F, T: Settled> Settled for Cons<Place<F, Open>, T> {}
 impl<F, T: Settled> Settled for Cons<Place<F, Given>, T> {}
 
 /// An operand that takes one word, and the type that reads it.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the frame's first caller takes no operand")
-)]
 #[diagnostic::on_unimplemented(message = "the operand takes its words at once, by `operands`")]
 pub trait Single: OperandKind {
     type Of: FromArg;
@@ -217,10 +209,7 @@ impl<V: FromArg> Single for Optional<V> {
 }
 
 /// An operand that takes the words left, the type that reads them, and how many it takes.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the frame's first caller takes no operand")
-)]
+#[cfg_attr(not(test), expect(dead_code, reason = "no verb offers a line of a list"))]
 #[diagnostic::on_unimplemented(message = "the operand takes one word, by `operand`")]
 pub trait Tail: OperandKind {
     type Of: FromArg;
@@ -337,10 +326,6 @@ where
     }
 
     /// With the switch `F`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the frame's first caller offers no switch")
-    )]
     #[must_use]
     pub fn with<F: Flag, I>(mut self) -> Line<C, P, G::After, O>
     where
@@ -372,10 +357,6 @@ where
     C::Flags: Places,
 {
     /// With `word` as the next operand.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the frame's first caller takes no operand")
-    )]
     #[must_use]
     pub fn operand(mut self, word: Word<<O::Kind as Single>::Of>) -> Line<C, P, G, T>
     where
@@ -386,10 +367,7 @@ where
     }
 
     /// With `words` as the operands left, all of them.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the frame's first caller takes no operand")
-    )]
+    #[cfg_attr(not(test), expect(dead_code, reason = "no verb offers a line of a list"))]
     #[must_use]
     pub fn operands<const K: usize>(
         mut self,
