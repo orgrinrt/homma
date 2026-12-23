@@ -7614,6 +7614,14 @@ one with no launcher before it, says nothing, and so does one whose launcher doe
 not answer. A version outside the
 range of a pin is no part of it, since the pin itself is changed for that.
 
+A status is run by hooks, so it does not wait on the launcher for longer than
+`pin_limit_millis` under `[status]`, two seconds where not set and never nothing.
+Past it the query is ended with whatever it started, the status goes on, and it
+says nothing of the pin. The query waits on no lock that another launcher holds,
+that of a build under way among them. It does wait on the `rustc` it asks, and
+rustup may keep that waiting. It writes nothing, so ending it leaves nothing half
+made.
+
 Covered: the workspace and its forges, what this clone of it is for, the agent
 surfaces including whether the repository's git hooks are wired at all, the
 shared tool configs, the working tree, and the build directories under the
