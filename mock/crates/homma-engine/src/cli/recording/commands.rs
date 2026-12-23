@@ -270,6 +270,9 @@ records!(
     read::Read, [Homma], "read", choice read::Lines, switch read::Summary, switch read::Whole,
     word read::File
 );
+records!(
+    fetch::Fetch, [Homma], "fetch", switch fetch::Again, word fetch::Url, words fetch::Words
+);
 records!(more::More, [Homma], "more", switch more::All, word more::Kept);
 records!(save::Save, [Homma], "save", value save::Message, words save::Paths);
 records!(

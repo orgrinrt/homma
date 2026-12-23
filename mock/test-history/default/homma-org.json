@@ -23,6 +23,11 @@
         "passed": true,
         "passed_at": "1b64d58061dcbfb0a4c8d6b2548276378bb6f5c41228938e723a2b5b53a6a98e"
       },
+      "a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else": {
+        "secs": 5.1,
+        "passed": true,
+        "passed_at": "c84789d1e05cb2423358f3165043f1bea88fa108af2ed50333d993599a9dc66e"
+      },
       "a_place_built_outside_the_layout_does_not_compile": {
         "secs": 55.5,
         "passed": true,
@@ -32,6 +37,13 @@
         "secs": 61.0,
         "passed": true,
         "passed_at": "1b64d58061dcbfb0a4c8d6b2548276378bb6f5c41228938e723a2b5b53a6a98e"
+      }
+    },
+    "homma-org::seats_start": {
+      "start_order::the_plan_is_one_order_for_every_order_of_classes_and_rows": {
+        "secs": 6.7,
+        "passed": true,
+        "passed_at": "af443d6f77fb1af9af2f40a95ac022c0c1e0ce12f65801cc3f63fd08c8702e5a"
       }
     }
   },

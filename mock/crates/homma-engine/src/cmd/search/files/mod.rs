@@ -28,6 +28,7 @@ use super::{QUESTION_LIMIT, shortened};
 use crate::cli::OutputFormat;
 use crate::cli::values::Form;
 use crate::cmd::Outcome;
+use crate::cmd::more::quoted::spelled;
 use crate::output::{HumanRender, emit};
 
 /// The most hits a pattern or a glob gives where no limit is asked.
@@ -69,20 +70,22 @@ pub struct FilesOut {
 impl HumanRender for FilesOut {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
         if let Some(why) = &self.uncited {
-            writeln!(out, "{why}")?;
+            writeln!(out, "{}", spelled(why))?;
         }
         writeln!(
             out,
             "asked of the files under {}, as {}; `--form` says it otherwise",
-            self.dir, self.form
+            spelled(&self.dir),
+            self.form
         )?;
         if self.hits.is_empty() {
-            writeln!(out, "nothing there answers `{}`", self.question)?;
+            writeln!(out, "nothing there answers `{}`", spelled(&self.question))?;
         }
         for hit in &self.hits {
+            let path = spelled(&hit.path);
             match (hit.line, &hit.text) {
-                (Some(line), Some(text)) => writeln!(out, "{}:{line}: {text}", hit.path)?,
-                _ => writeln!(out, "{}", hit.path)?,
+                (Some(line), Some(text)) => writeln!(out, "{path}:{line}: {}", spelled(text))?,
+                _ => writeln!(out, "{path}")?,
             }
         }
         if let Some(n) = self.cut {
@@ -92,7 +95,7 @@ impl HumanRender for FilesOut {
             )?;
         }
         for why in self.unread.iter().take(UNREAD_SHOWN) {
-            writeln!(out, "not read: {why}")?;
+            writeln!(out, "not read: {}", spelled(why))?;
         }
         if let Some(more) = self
             .unread

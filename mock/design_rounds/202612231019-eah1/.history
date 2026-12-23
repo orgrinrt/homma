@@ -1,0 +1,50 @@
+f013edd1 chore: lock src changelist 202612231019-eah1
+5dcb8d14 test: record the whole suite with what cites a page
+8827811f feat: show a page with what of the workspace cites it
+34881ff2 chore: lock doc changelist 202612231019-eah1
+08aed3c4 docs: a page is shown with what cites it
+aa95e294 docs: topic on showing a page with what cites it
+3f490a00 chore: regenerate generated files after merge
+e996d439 Merge branch 'work/homma-search-routes' into work/homma-fetch-asks-the-space
+b9ef224f chore: close design round 202612230949-q6wc
+646625f2 chore: lock src changelist 202612230949-q6wc
+06a3e759 test: record the whole suite with the citation bounded
+6e8372fd fix: bound what a citation reads and give no copy of a hit twice
+43c0bbda chore: lock doc changelist 202612230949-q6wc
+cbb2e15e docs: bound what a citation reads and say when two hits are one
+c0c15b8b docs: topic on what a citation may read and a group may repeat
+c4cfc90c chore: close design round 202612230910-fbhg
+26eb2bf1 chore: lock src changelist 202612230910-fbhg
+765ecea8 chore: lock doc changelist 202612230910-fbhg
+f3b0f377 docs: answer every heading of the changelist this one replaces
+ae5e6878 chore: unlock design round, deprecate its locked design
+681bf8f4 test: record the whole suite with the fetch
+f7af48a0 docs: say in the help of a fetch when nothing is asked of the web
+20995d1e chore: lock doc changelist 202612230910-fbhg
+e1d9de55 docs: ask nothing of the web where a page may be held
+0e5c84b6 docs: say what the first source of the fetch showed
+49a4b1f5 chore: unlock design round, deprecate its locked design
+0cb472de fix: fetch nothing where it is not known whether the page is held
+997956a7 feat: give a page the workspace holds and fetch only what it lacks
+ad3cd453 docs: list the source of a fetch that asks the workspace first
+af891871 chore: lock doc changelist 202612230910-fbhg
+3d018f41 docs: ask the workspace for a page before the web
+9cec741d docs: open a round on a page the workspace holds already
+6d6d4a84 chore: close design round 202612230744-xzg4
+64918e70 chore: lock src changelist 202612230744-xzg4
+f40c8bc0 test: record the whole suite with the search routed
+9aa511fe chore: merge dev into work/homma-search-routes
+3bb131af test: record the run over the search of files
+46d17a7d chore: lock doc changelist 202612230744-xzg4
+fd88e8ac docs: say what a citation names and what a search outside asks
+166c00b3 docs: say what the first source of the search showed
+90839f45 chore: unlock design round, deprecate its locked design
+77579c22 fix: read a citation only where it is one and say what was not asked
+94b9ec44 feat: answer a citation, and ask the files where there is no workspace
+e6f69355 feat: show the top hits of named presets beside a question's own
+41604023 docs: list the source of a search that goes where it is asked
+7c827500 chore: lock doc changelist 202612230744-xzg4
+3567564f docs: search by the place a question is asked and show rules beside
+abff5076 docs: settle where a search goes and what stands beside its hits
+7582720a chore: merge the kolli bump into work/homma-search-routes
+a3910861 chore: close design round 202612230747-c5pn

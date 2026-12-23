@@ -1,0 +1,50 @@
+26eb2bf1 chore: lock src changelist 202612230910-fbhg
+765ecea8 chore: lock doc changelist 202612230910-fbhg
+f3b0f377 docs: answer every heading of the changelist this one replaces
+ae5e6878 chore: unlock design round, deprecate its locked design
+681bf8f4 test: record the whole suite with the fetch
+f7af48a0 docs: say in the help of a fetch when nothing is asked of the web
+20995d1e chore: lock doc changelist 202612230910-fbhg
+e1d9de55 docs: ask nothing of the web where a page may be held
+0e5c84b6 docs: say what the first source of the fetch showed
+49a4b1f5 chore: unlock design round, deprecate its locked design
+0cb472de fix: fetch nothing where it is not known whether the page is held
+997956a7 feat: give a page the workspace holds and fetch only what it lacks
+ad3cd453 docs: list the source of a fetch that asks the workspace first
+af891871 chore: lock doc changelist 202612230910-fbhg
+3d018f41 docs: ask the workspace for a page before the web
+9cec741d docs: open a round on a page the workspace holds already
+6d6d4a84 chore: close design round 202612230744-xzg4
+64918e70 chore: lock src changelist 202612230744-xzg4
+f40c8bc0 test: record the whole suite with the search routed
+9aa511fe chore: merge dev into work/homma-search-routes
+3bb131af test: record the run over the search of files
+46d17a7d chore: lock doc changelist 202612230744-xzg4
+fd88e8ac docs: say what a citation names and what a search outside asks
+166c00b3 docs: say what the first source of the search showed
+90839f45 chore: unlock design round, deprecate its locked design
+77579c22 fix: read a citation only where it is one and say what was not asked
+94b9ec44 feat: answer a citation, and ask the files where there is no workspace
+e6f69355 feat: show the top hits of named presets beside a question's own
+41604023 docs: list the source of a search that goes where it is asked
+7c827500 chore: lock doc changelist 202612230744-xzg4
+3567564f docs: search by the place a question is asked and show rules beside
+abff5076 docs: settle where a search goes and what stands beside its hits
+7582720a chore: merge the kolli bump into work/homma-search-routes
+a3910861 chore: close design round 202612230747-c5pn
+f3169f5c chore: lock src changelist 202612230747-c5pn
+a9d967cd test: record the whole suite over the merged tree
+1370c04e chore: merge dev into work/homma-search-and-fetch
+3cbacaa1 feat: answer over files by their quotes and mark what a model made
+aa5bb48d test: record the whole suite over the merged trunk
+c57a4457 test: refuse a call whose hook gives no answer, from row to refusal
+2d0f878b docs: list the test of a hook that gives no answer
+e74e7139 chore: lock doc changelist 202612230747-c5pn
+973aa31b docs: name the host's page a hook's failure rule is taken from
+cccedbe6 chore: regenerate generated files after merge
+736899b4 chore: merge dev into work/homma-read-and-ask
+452a4bda docs: open a round on a hook that does not answer
+c2c85f93 docs: open a round on a search that goes where it is asked
+d0c0d2da chore: close design round 202612230623-yfti
+aaf5a3ac chore: lock src changelist 202612230623-yfti
+f3438c6a test: record the whole suite over the failure rule of a hook row

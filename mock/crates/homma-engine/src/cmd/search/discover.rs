@@ -12,6 +12,8 @@ use homma_api::SearchConfig;
 use homma_api::path::RelPath;
 use homma_core::Config;
 
+use crate::cmd::util;
+
 /// One index the question can be put to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -101,6 +103,24 @@ pub fn places(
         }
     }
     Ok(out)
+}
+
+/// [`places`] of the workspace at `root` whose manifest is `cfg`, by the names a question gives.
+pub fn of_workspace<'w>(
+    cfg: &'w Config,
+    root: &'w Path,
+    content: &'w str,
+    search: &'w SearchConfig,
+) -> impl Fn(&[String]) -> Result<Vec<Place>> + 'w {
+    move |named| {
+        let members = cfg.repos.iter().map(|(name, entry)| {
+            (
+                name.clone(),
+                util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
+            )
+        });
+        places(root, content, search, members, named)
+    }
 }
 
 /// The places a question names, or every one where it names none.
