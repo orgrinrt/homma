@@ -2092,8 +2092,9 @@ is shown on, is left off the same way. An operand has no such exception, so the 
 `release gate` and `hook run` are on their screens.
 
 The width is the stream's. Where the screen goes to a terminal and `COLUMNS` says how wide, it is laid
-out to that and a summary that does not fit is cut. Everywhere else, a pipe, a file, a terminal that
-does not say, it is laid out whole and nothing on it is cut.
+out to that: a summary that does not fit goes on on the next line, set to its column, and a usage line, a
+heading or a spelling that does not is cut. Everywhere else, a pipe, a file, a terminal that does not
+say, it is laid out whole, and nothing on it is broken or cut.
 
 The root's screen ends with the `Tools:` section. A line stopped for help hands back no flag it read, so
 the value types of `--config` and `--dir` note what they read, and the section is listed from that. Bare
@@ -2592,10 +2593,22 @@ same place writer, with no wrapper: its command is `run` made absolute under the
 workspace root, followed by the row's `args`, a list of text, each quoted for
 the shell, and the host's own fields of a handler the row gives under `handler`
 (`async`, `timeout`, `asyncRewake`, `rewakeSummary`, `onFailure`) are carried
-onto it as they are. The host goes on with a call whose hook fails, by running
-past its `timeout`, by a crash or by any exit but 0 and 2; under `onFailure =
-"block"` it refuses that call, so a guard that must not be passed by failing
-says so on its row. Its registration carries the row's matcher where the row gives one and
+onto it as they are.
+
+`onFailure` says what the host makes of a call whose hook fails, and a host
+older than 2.1.295 does not read it. A hook fails where it cannot start, runs
+past its `timeout`, crashes, ends with an exit other than 0 and 2, or prints an
+object that does not read. Under `continue`, which is also what no rule says,
+the call goes on, unless the hook printed an object the host takes, which then
+decides. Under `block` the call is refused, so a guard that must not be passed
+by failing says so on its row. A rule the host would not hold the row to is
+refused when the manifest loads: any other value, and `block` beside a true
+`async` or `asyncRewake`, whose answer the host does not wait for, or on `Stop`,
+`SubagentStop`, `TaskCompleted` or `TeammateIdle`, on which it reads no rule. A
+row of the project carries no rule, and a call goes on where that row's hook
+fails.
+
+The registration of a row of the user place carries the row's matcher where the row gives one and
 none where it gives none, since the host reads no matcher as every call. `repos`
 narrows nothing
 there and is refused on such a row, as `args`
@@ -3147,8 +3160,12 @@ host cuts off at the hook's time, and one that ends the process it is in, out
 of stack for one, end with neither 0 nor 2 and may print nothing, so the host
 reads both as that error too. A content repository that wants a call refused
 where its text was not read says `onFailure = "block"` on the hook row. The host
-then refuses both of those, and with them an engine that does not start, a text
-that does not read and an unset key. The binding record holds the denial rows of the
+then refuses both of those, and with them an engine that does not start and each
+case above that exits 1: a text that does not read, a call that is no object or
+lacks its field, an unset key, and a binding record that does not read. A record
+an earlier build wrote may be one of the last, so where the engine moves under a
+session such a row can refuse every call its matcher takes, until a new start
+writes the record again. The binding record holds the denial rows of the
 seat's classes in their row form, as it holds the key rows, read back through
 the read of a row, so a denial committed after a start reaches no answer
 before a new start.
@@ -3171,8 +3188,8 @@ words can match, one that holds two blanks together, a tab or a separator
 outside quotes, or that is on a wrapper taken off, on an assignment or on a
 redirection; a line written whole while `[start] shell_tool` is unset, since it
 cannot be told from one on another tool; and a text the verb does not read, or
-is not done reading when the host ends it, the time a large array or a
-here-document of many substitutions takes growing faster than its text. The deny lines refuse every one of these at the host. What a line does not match, the host does not refuse either: it
+is not done reading when the host ends it, the time a here-document or a quoted
+word of many substitutions takes growing faster than its text. The deny lines refuse every one of these at the host. What a line does not match, the host does not refuse either: it
 matches text as it is written, so an option written in quotes, which the shell
 hands the program as the option, is matched by no option's line; nor a
 program's option before the leading words, a path to the program, or the
@@ -3821,10 +3838,13 @@ Each runs over every member of its family, never a chosen few:
   unset and the command's field missing, each one line and exit 1, and the key
   unset under a seat with no such line, nothing and exit 0. A reading that
   panics is a refusal.
-- A reading of a call cut off at the hook's time and one whose process runs out
-  of stack, each no exit of 0 and no refusal of its own, and each refused by a
-  row whose `onFailure` is `block`; the field carried onto the registration of a
-  row of the user place.
+- The failure rule of a hook row: each of the host's two words taken, any other
+  value refused naming them, and `block` refused beside each field and on each
+  event under which the host reads no rule, `continue` standing there; the rule
+  and the limit written onto the registration of a row of the user place; and a
+  hook failing in each way, its time and a signal among them, refusing the call
+  under `block` and letting it go on under `continue` and under no rule, by the
+  verb that runs a session's hooks as the host does.
 - The commit gate under an answer without the hooks: no path set, and one set
   beside another surface, judged as with the answer whole; one set with neither,
   one line on standard error and no refusal.
