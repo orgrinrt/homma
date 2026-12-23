@@ -1,0 +1,200 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+use super::super::tests::inputs;
+use super::*;
+
+// Mutation that fails it: marks taken two by two wherever they stand, so what one hides inside another
+// is held by nobody.
+#[test]
+fn an_answer_is_prose_and_quoted_text_or_it_is_refused() {
+    let quoted = |answer| {
+        pieces(answer).map(|pieces| {
+            pieces
+                .into_iter()
+                .filter_map(|piece| {
+                    match piece {
+                        Piece::Quoted {
+                            text,
+                            ..
+                        } => Some(text),
+                        Piece::Prose(_) => None,
+                    }
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(quoted("none"), Ok(vec![]));
+    assert_eq!(quoted("a \"b\" c \u{201c} d \u{201d}."), Ok(vec!["b", "d"]));
+    assert_eq!(
+        quoted("\u{ab}a\u{bb} \u{201e}b\u{201c} \u{201d}c\u{201d} \u{ff02}d\u{ff02}"),
+        Ok(vec!["a", "b", "c", "d"])
+    );
+    for unpaired in [
+        "a \"b",
+        "a 5\" pipe and a 6\" one",
+        "\"alpha \"is last\" first\"",
+        "\u{201c}alpha \"is last\" first\u{201d}",
+        "\u{201c}alpha \u{201c}is last\u{201d} first\u{201d}",
+        "print(\"hi\"x)",
+    ] {
+        assert!(quoted(unpaired).is_err(), "{unpaired}");
+    }
+    let answer = "a \"b\" c \u{201c}d\u{201d}";
+    let whole: String = pieces(answer)
+        .unwrap()
+        .iter()
+        .map(|piece| {
+            match piece {
+                Piece::Prose(text)
+                | Piece::Quoted {
+                    marked: text,
+                    ..
+                } => *text,
+            }
+        })
+        .collect();
+    assert_eq!(whole, answer);
+}
+
+/// An answer of `prose` over two files in directories, resting on one quote of the first.
+fn over_paths(prose: &str) -> Result<String, String> {
+    let inputs = [("src/deep/one.md", "alpha\none.md:7 beta\n"), ("two.rs", "gamma\n")].map(
+        |(name, text)| {
+            Input {
+                name: name.to_string(),
+                text: text.to_string(),
+            }
+        },
+    );
+    printed(
+        &format!("- 1:1: alpha\n- 1:2: one.md:7\nAnswer: {prose}"),
+        &inputs,
+    )
+}
+
+// Mutation that fails it: a pair in brackets let through where no quote names it, or where it stands
+// beside something else.
+#[test]
+fn a_place_as_it_is_asked_for_is_one_a_quote_names_or_the_answer_is_refused() {
+    let inputs = inputs();
+    let quotes = held("- 1:1: alpha", &inputs).unwrap();
+    let prose = |text| with_places(text, &quotes, &inputs);
+    assert_eq!(prose("so [1:1]."), Ok("so [one:1].".to_string()));
+    for refused in [
+        "[1:2]",
+        "[ 1:9 ]",
+        "[input 1:1]",
+        "[1:1-2]",
+        "[1:1; 1:1]",
+        "[1:1, 2:1]",
+        "[1:1",
+        "[7:1]",
+        "[2:3, see 9]",
+        "(1:1)",
+        "( 1:1, 2:9 )",
+        "- 1:1: alpha",
+        "so\n  * 2:1: gamma",
+    ] {
+        assert!(prose(refused).is_err(), "{refused}");
+    }
+}
+
+// Mutation that fails it: a name looked for as it was typed alone, in its own letters alone, or with
+// nothing between it and its line; or what comes after a longer name passed over with it.
+#[test]
+fn a_line_of_an_input_by_its_name_refuses_the_answer() {
+    for refused in [
+        "src/deep/one.md:99",
+        "one.md:99",
+        "./one.md:99",
+        "/home/a/src/deep/one.md:99",
+        "One.MD:99",
+        "`one.md`:99",
+        "**one.md**:99",
+        "_one.md_:99",
+        "[one.md](one.md):99",
+        "[one.md:99]",
+        "\"one.md\":99",
+        "one.md\u{ff1a}99",
+        "one.md:L99",
+        "one.md#L99",
+        "one.md, line 99",
+        "one.md line 99",
+        "one.md at line 99",
+        "one.md's line 99",
+        "one.md (lines 9 and 10)",
+        "line 99 of one.md",
+        "line 99 of the file one.md",
+        "one.md \u{2014} line 99",
+        "one.md - line 99",
+        "one.md L99",
+        "one.md:**99**",
+        "one.md :99",
+        "\u{8a73}\u{7d30}\u{306f}one.md:99\u{306b}",
+        "x-one.md, line 3 of one.md",
+        "[\"alpha\", 1:99]",
+        "\r- 1:99: gamma",
+        "lines 9-12 in `src/deep/one.md`",
+        "two.rs:1",
+    ] {
+        let said = over_paths(&format!("beta, {refused}, is so [1:1]."));
+        let why = said.expect_err(refused);
+        assert!(why.contains("stands in it as a place"), "{refused}: {why}");
+    }
+}
+
+// Mutation that fails it: every pair of numbers taken for a place, or every bracket with a digit in it.
+#[test]
+fn what_only_looks_like_a_place_stands_as_it_is() {
+    for held in [
+        "at 1:30 pm, 01:15 and 9:15",
+        "at 2026-12-23T06:30:00Z, [2026-12-23 06:30] and [01:15]",
+        "a ratio of 1:1 and 2:1",
+        "127.0.0.1:8080, [127.0.0.1:8080] and [::1]:8080",
+        "`[u8; 32]`, `x[0]` and `vec![1, 2]`",
+        "[RFC 9110](https://example.org/a:1) and [v1.2]",
+        "someone.md:7 and not-one.md:7",
+        "one.md: 7 of them",
+        "one.md has 3 lines, and two.rs 2 lines",
+        "\"one.md:7\"",
+        "\u{bb}alpha\u{ab} and \u{301d}beta\u{301e}",
+    ] {
+        let said = over_paths(&format!("{held} [1:1]."));
+        assert_eq!(
+            said,
+            Ok(format!(
+                "- src/deep/one.md:1: alpha\n- src/deep/one.md:2: one.md:7\n\nAnswer: {held} \
+                 [src/deep/one.md:1]."
+            ))
+        );
+    }
+}
+
+// Mutation that fails it: the first quote of a place taken for all of them.
+#[test]
+fn a_place_two_quotes_name_is_every_line_they_stand_on() {
+    let said = "- 1:9: beta\n- 1:9: alpha again\nAnswer: beta [1:9].";
+    assert_eq!(
+        printed(said, &inputs()).unwrap(),
+        "- one:2: beta\n- one:3: alpha again\n\nAnswer: beta [one:2, one:3]."
+    );
+}
+
+// Mutation that fails it: the words the rules give held to their letters, so a capital one refuses an
+// answer that is right.
+#[test]
+fn an_answer_that_the_inputs_do_not_answer_may_open_with_a_capital() {
+    for said in ["Answer: not in the files.", "Answer: Not in the files; they name letters."] {
+        assert_eq!(printed(said, &inputs()), Ok(said.to_string()));
+    }
+    for said in [
+        "Answer: not in the filesystem.",
+        "Answer: not",
+        "Answer: \u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}\u{e4}",
+    ] {
+        assert!(printed(said, &inputs()).is_err(), "{said}");
+    }
+}

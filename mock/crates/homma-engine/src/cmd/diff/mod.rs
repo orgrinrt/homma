@@ -21,7 +21,7 @@ use serde::Serialize;
 use crate::cli::Homma;
 use crate::cli::diff::{Abstract, Commit, Diff, Hunk as HunkFlag, Range, Whole};
 use crate::cli::values::Place;
-use crate::cmd::more::{self, Answer, Cut, Line};
+use crate::cmd::more::{self, Answer, Cut, Line, Word};
 use crate::cmd::{Outcome, summary};
 
 mod gist;
@@ -116,9 +116,7 @@ fn chosen<'a>(change: &'a Change, places: &[Place<'_>]) -> Result<Vec<Given<'a>>
             .flat_map(|file| file.hunks().map(move |hunk| (file, hunk)))
             .peekable();
         if hunks.peek().is_none() {
-            let known = files
-                .iter()
-                .map(|file| short::shown(&file.path).into_owned());
+            let known = files.iter().map(|file| short::shown(&file.path));
             return Err(format!(
                 "no hunk begins at {at}: the change has none in such a file, and its files are {}",
                 some_of(known.collect())
@@ -221,18 +219,20 @@ fn document<'a>(change: &'a Change, digest: &'a str, given: &[Given<'a>]) -> Doc
     }
 }
 
-/// The call again, its change and its paths as they were given, with no form.
-fn again(asked: &Asked<'_>) -> Line<Diff, set![Homma]> {
-    let mut line = Line::new();
-    line = match asked.of {
-        Of::Tree => line,
-        Of::Range(range) => line.with_value::<Range, _>(range.text()),
-        Of::Commit(commit) => line.with_value::<Commit, _>(commit),
-    };
-    for path in asked.paths {
-        line = line.operand(path);
-    }
-    line
+/// `$line`, the call with a form given, with the change and the paths of `$asked` as they were given.
+macro_rules! again {
+    ($asked:ident, $line:expr) => {{
+        let paths = $asked.paths.iter().map(|path| Word::read(path));
+        let line = $line.operands(paths.collect::<Result<_, _>>()?)?;
+        match $asked.of {
+            Of::Tree => line.typed(),
+            Of::Range(range) => {
+                line.with_value::<Range, _>(Word::read(range.text())?)
+                    .typed()
+            },
+            Of::Commit(commit) => line.with_value::<Commit, _>(Word::read(commit)?).typed(),
+        }
+    }};
 }
 
 /// The largest hunk of `change`, the first of those as large.
@@ -247,17 +247,24 @@ fn largest(change: &Change) -> Option<(&FileChange, &Hunk)> {
 }
 
 /// The short form of `change` with what it leaves out offered, an abstract of it where `on`.
-fn short_form(change: &Change, digest: &str, asked: &Asked<'_>, on: bool) -> Answer {
+///
+/// # Errors
+/// A word of the call that was read once is not read again.
+fn short_form(change: &Change, digest: &str, asked: &Asked<'_>, on: bool) -> Result<Answer> {
+    let line = || Line::<Diff, set![Homma]>::new();
     let mut answer = Answer::of(short::form(change, digest));
     if let Some((file, hunk)) = largest(change) {
-        let line = again(asked).with_value::<HunkFlag, _>(&short::place(file, hunk));
-        answer = answer.choice("one hunk by its place, the largest", &line);
+        let place = Word::read(&short::place(file, hunk))?;
+        let line = again!(asked, line().with_one_of::<HunkFlag, _>(place));
+        answer = answer.choice("one hunk by its place, the largest", line);
     }
-    answer = answer.choice("the whole patch", &again(asked).with::<Whole, _>());
+    let whole = again!(asked, line().with::<Whole, _>());
+    answer = answer.choice("the whole patch", whole);
     if on {
-        answer = answer.choice("an abstract of it", &again(asked).with::<Abstract, _>());
+        let gist = again!(asked, line().with::<Abstract, _>());
+        answer = answer.choice("an abstract of it", gist);
     }
-    answer
+    Ok(answer)
 }
 
 /// One line on standard error. A stream whose reader is gone has nobody to tell.
@@ -332,7 +339,7 @@ pub fn run(
         }
         match made {
             Ok(gist) => {
-                let outcome = say(Cut::AtTheCap, gist.text + "\n")?;
+                let outcome = more::said(root, &more, Cut::AtTheCap, &Answer::made(gist.text))?;
                 let kept = if gist.kept { "kept from before" } else { "made now" };
                 tell(&format!("an abstract of patch {digest}, {kept}"));
                 return Ok(outcome);
@@ -358,7 +365,7 @@ pub fn run(
     } else if change.is_none() {
         say(Cut::Never, "no change\n".to_string())?
     } else if is_short {
-        let answer = short_form(&change, digest, asked, summary.enabled);
+        let answer = short_form(&change, digest, asked, summary.enabled)?;
         more::said(root, &more, Cut::AtTheCap, &answer)?
     } else {
         say(Cut::AtTheCap, text)?

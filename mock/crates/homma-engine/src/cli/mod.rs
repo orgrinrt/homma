@@ -42,6 +42,7 @@ pub mod milestone;
 pub mod more;
 pub mod oneshot;
 pub mod org;
+pub mod read;
 pub mod release;
 pub mod replace;
 pub mod repo;
@@ -169,6 +170,7 @@ homma!(
     what::What,
     search::Search,
     ask::Ask,
+    read::Read,
     more::More,
     save::Save,
     replace::Replace,
@@ -208,6 +210,7 @@ homma!(
     tools::Tools,
     what::What,
     ask::Ask,
+    read::Read,
     more::More,
     save::Save,
     replace::Replace,

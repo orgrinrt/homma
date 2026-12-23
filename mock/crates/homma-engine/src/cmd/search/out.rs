@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use super::current::Currency;
 use super::preset;
+use crate::cmd::more::quoted_whole;
 use crate::cmd::summary::Pass;
 use crate::output::HumanRender;
 
@@ -198,7 +199,7 @@ fn kept_by(said: &str) -> String {
 impl HumanRender for SearchOut {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
         match &self.summary {
-            Some(s) => writeln!(out, "{s}")?,
+            Some(s) => out.write_all(quoted_whole(s).as_bytes())?,
             None => self.render_hits(out)?,
         }
         if let Some(n) = &self.summary_note {

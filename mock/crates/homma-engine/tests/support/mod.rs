@@ -28,6 +28,7 @@ pub mod http;
 pub mod left;
 #[cfg(unix)]
 pub mod pty;
+pub mod reading;
 #[cfg(unix)]
 pub mod remote;
 #[cfg(target_os = "linux")]

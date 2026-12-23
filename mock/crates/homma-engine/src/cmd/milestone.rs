@@ -17,7 +17,7 @@ use kolli::set;
 use serde::Serialize;
 
 use crate::cli::{Homma, OutputFormat, milestone as cli};
-use crate::cmd::more::{self, Answer, Cut, Line};
+use crate::cmd::more::{self, Answer, Cut, Line, Word};
 use crate::cmd::util::{branches_for, resolve_repo};
 use crate::cmd::{Globals, Outcome, config_path, load_config, tools};
 use crate::output::{HumanRender, emit};
@@ -223,17 +223,20 @@ impl BranchReport {
 
     /// What a person is answered: the lines, and where the files they leave out come to `cap`
     /// bytes, the line that names them.
-    fn answer(&self, named: bool, cap: u64) -> Answer {
+    ///
+    /// # Errors
+    /// The name of the repository is no operand of a line.
+    fn answer(&self, named: bool, cap: u64) -> Result<Answer> {
         let text = self.lines(named);
         let left_out = self.lines(true).len() - text.len();
         let answer = Answer::of(text);
         if u64::try_from(left_out).is_ok_and(|bytes| bytes < cap) {
-            return answer;
+            return Ok(answer);
         }
         let line = Line::<cli::Branches, set![cli::Milestone, Homma]>::new()
             .with::<cli::Conflicts, _>()
-            .operand(&self.repo);
-        answer.choice("the files in conflict", &line)
+            .operand(Word::read(&self.repo)?);
+        Ok(answer.choice("the files in conflict", line.typed()))
     }
 }
 
@@ -377,7 +380,7 @@ pub fn run(globals: &Globals, op: &MilestoneOp) -> Result<Outcome> {
                 emit(&report, globals.output)?;
             } else {
                 let settings = more::settings(Some(&cfg))?;
-                let answer = report.answer(*conflicts, settings.cap_bytes.get());
+                let answer = report.answer(*conflicts, settings.cap_bytes.get())?;
                 let kept_in = tools::root(&config_path(globals));
                 return more::said(&kept_in, &settings, Cut::AtTheCap, &answer);
             }

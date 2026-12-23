@@ -78,6 +78,7 @@ pub use config::tables::{
     CANNOT_SERVE,
     MoreConfig,
     ONESHOT_KEY_VAR,
+    ReadConfig,
     ReleaseConfig,
     ReplaceConfig,
     SUMMARY_LIMIT,

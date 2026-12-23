@@ -75,6 +75,8 @@ rustix = { version = "1.1.6", features = ["event", "fs", "process"] }
 [dev-dependencies]
 assert_cmd = "2"
 predicates = "3"
+# The lines the build refuses are fixtures that do not compile.
+trybuild = "1"
 homma-fixture = { path = "../homma-fixture" }
 # The database driver the index crate is built on, so a test can plant an index
 # recording another format than the crate writes.

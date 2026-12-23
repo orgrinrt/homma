@@ -1,0 +1,14 @@
+error[E0277]: no line gives the words of a list
+  --> tests/refused/line/a_word_given_to_a_list.rs:14:45
+   |
+14 |     let _ = Line::<Read, set![Tool]>::new().operand(text("a")).typed();
+   |                                             ^^^^^^^ the trait `Single` is not implemented for `kolli::Several<Text, 2>`
+   |
+help: the following other types implement trait `Single`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<V: FromArg> Single for One<V> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `kolli::One<V>`
+...
+   | impl<V: FromArg> Single for Optional<V> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `kolli::Optional<V>`

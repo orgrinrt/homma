@@ -1,0 +1,16 @@
+error[E0271]: type mismatch resolving `<Hand as Handler>::Root == Group`
+  --> tests/refused/line/a_group_said_to_be_the_root.rs:18:19
+   |
+18 |     type ReadBy = Hand;
+   |                   ^^^^ type mismatch resolving `<Hand as Handler>::Root == Group`
+   |
+note: expected this to be `tool::Group`
+  --> tests/refused/line/tool/mod.rs
+   |
+   |     type Root = Tool;
+   |                 ^^^^
+note: required by a bound in `Root::ReadBy`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     type ReadBy: Handler<Root = Self>;
+   |                          ^^^^^^^^^^^ required by this bound in `Root::ReadBy`

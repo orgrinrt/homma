@@ -6,23 +6,17 @@
 //! The short form of a change: a line for the whole, a line a file and a line a hunk. It is read from
 //! the patch, with no model.
 
-use std::borrow::Cow;
-
 use homma_core::change::Change;
 use homma_core::release::git::patch::{Became, FileChange, Hunk, Patch};
+
+use crate::cmd::more::quoted::spelled;
 
 /// The characters of a hunk's heading that are shown.
 const HEADING: usize = 80;
 
 /// `path` as it is shown, on one line whatever it holds, and no two that are text alike.
-pub fn shown(path: &str) -> Cow<'_, str> {
-    let escaped = |c: char| c.is_control() || c == '\\';
-    if !path.contains(escaped) {
-        return path.into();
-    }
-    path.chars()
-        .map(|c| if escaped(c) { c.escape_default().to_string() } else { c.to_string() })
-        .collect()
+pub fn shown(path: &str) -> String {
+    spelled(&path.replace('\\', "\\\\"))
 }
 
 /// `hunk` of `file` by the place `--hunk` takes.
@@ -72,7 +66,7 @@ pub fn heading(patch: &Patch, hunk: &Hunk) -> String {
     } else {
         &hunk.heading
     };
-    said.chars().take(HEADING).collect()
+    spelled(&said.chars().take(HEADING).collect::<String>())
 }
 
 /// What a patch of the working tree does not tell of, a line each.

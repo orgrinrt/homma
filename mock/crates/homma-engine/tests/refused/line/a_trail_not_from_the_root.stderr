@@ -1,0 +1,32 @@
+error[E0277]: the trail ends at `tool::Group`, which is not the root
+  --> tests/refused/line/a_trail_not_from_the_root.rs:14:13
+   |
+14 |     let _ = Line::<Leaf, set![Group]>::new().typed();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Root` is not implemented for `tool::Group`
+  --> tests/refused/line/tool/mod.rs
+   |
+   | command! { pub Group = "group", "" { flags: [], operands: [], sub: [Leaf] } }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the trait `Root` is implemented for `Tool`
+  --> tests/refused/line/tool/mod.rs
+   |
+   | impl line::Root for Tool {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+note: required for `Cons<tool::Group, kolli::Empty>` to implement `Reaches<tool::Leaf, Here>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<C, R: Root, I> Reaches<C, I> for Cons<R, Empty>
+   |            ----     ^^^^^^^^^^^^^     ^^^^^^^^^^^^^^
+   |            |
+   |            unsatisfied trait bound introduced here
+note: required by a bound in `line::Line::<C, P>::new`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn new<I>() -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         P: Reaches<C, I>,
+   |            ^^^^^^^^^^^^^ required by this bound in `Line::<C, P>::new`
+   = note: this error originates in the macro `$crate::command` which comes from the expansion of the macro `command` (in Nightly builds, run with -Z macro-backtrace for more info)

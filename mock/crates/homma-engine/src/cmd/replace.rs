@@ -35,7 +35,7 @@ use crate::cli::Homma;
 use crate::cli::replace::{FromText, Replace, ToText, Write};
 use crate::cli::values::Mark;
 use crate::cmd::Outcome;
-use crate::cmd::more::{self, Answer, Cut, Line};
+use crate::cmd::more::{self, Answer, Cut, Line, Word};
 
 /// What writes the milestone record, which is held as a row of `written_by` is.
 const RECORD_VERB: &str = "homma milestone";
@@ -339,15 +339,15 @@ pub fn run(
         let answer = Answer::of(format!("replaced {count}{passed}\n{lines}"));
         return more::said(root, &more, Cut::AtTheCap, &answer);
     }
-    let line = asked.paths.iter().fold(
-        Line::<Replace, set![Homma]>::new()
-            .with_value::<FromText, _>(asked.from)
-            .with_value::<ToText, _>(asked.to)
-            .with_value::<Write, _>(&document.mark),
-        |line, path| line.operand(path),
-    );
-    let answer = Answer::of(format!("{count}, nothing written{passed}\n{lines}"))
-        .choice("write them", &line);
+    let paths = asked.paths.iter().map(|path| Word::read(path));
+    let line = Line::<Replace, set![Homma]>::new()
+        .with_value::<FromText, _>(Word::read(asked.from)?)
+        .with_value::<ToText, _>(Word::read(asked.to)?)
+        .with_value::<Write, _>(Word::read(&document.mark)?)
+        .operands(paths.collect::<Result<_, _>>()?)?
+        .typed();
+    let answer =
+        Answer::of(format!("{count}, nothing written{passed}\n{lines}")).choice("write them", line);
     more::said(root, &more, Cut::AtTheCap, &answer)
 }
 

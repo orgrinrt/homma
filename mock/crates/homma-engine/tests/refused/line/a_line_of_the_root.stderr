@@ -1,0 +1,30 @@
+error[E0277]: the trail does not reach `tool::Tool` from the root, or it is the root, whose flags are the caller's to give
+  --> tests/refused/line/a_line_of_the_root.rs:14:13
+   |
+14 |     let _ = Line::<Tool, set![]>::new().typed();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Reaches<tool::Tool, _>` is not implemented for `kolli::Empty`
+   |
+help: the following other types implement trait `Reaches<C, I>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | / impl<C, R: Root, I> Reaches<C, I> for Cons<R, Empty>
+   | | where
+   | |     R::Flags: FlagSet,
+   | |     R::Sub: Holds<C, I>,
+   | |________________________^ `Cons<R, kolli::Empty>` implements `Reaches<C, I>`
+...
+   | / impl<C, N: Command, U: Command, P: Trail, I, J> Reaches<C, (I, J)> for Cons<N, Cons<U, P>>
+   | | where
+   | |     N::Flags: FlagSet,
+   | |     U::Flags: FlagSet,
+   | |     N::Sub: Holds<C, I>,
+   | |     Cons<U, P>: Reaches<N, J>,
+   | |______________________________^ `Cons<N, Cons<U, P>>` implements `Reaches<C, (I, J)>`
+note: required by a bound in `line::Line::<C, P>::new`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn new<I>() -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         P: Reaches<C, I>,
+   |            ^^^^^^^^^^^^^ required by this bound in `Line::<C, P>::new`

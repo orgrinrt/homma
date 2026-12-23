@@ -1,0 +1,19 @@
+error[E0277]: a flag that takes a value is given one, by `with_value`
+  --> tests/refused/line/a_valued_flag_given_bare.rs:14:53
+   |
+14 |     let _ = Line::<Plain, set![Tool]>::new().with::<Limit, _>().typed();
+   |                                                     ^^^^^ the trait `Bare` is not implemented for `kolli::Value<Number>`
+   |
+help: the trait `Bare` is implemented for `Switch`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl Bare for Switch {}
+   | ^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `line::Line::<C, P, G, O>::with`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn with<F: Flag, I>(mut self) -> Line<C, P, G::After, O>
+   |            ---- required by a bound in this associated function
+   |     where
+   |         F::Kind: Bare,
+   |                  ^^^^ required by this bound in `Line::<C, P, G, O>::with`

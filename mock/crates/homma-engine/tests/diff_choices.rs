@@ -113,7 +113,7 @@ fn a_name_that_would_break_a_line_is_written_escaped_and_taken_so() {
     repo.write("a\nb", &("two\n".to_string() + &lines("line", 40)));
     let out = repo.printed(&[]);
     assert!(
-        out.contains("\na\\nb +41 -1\n  a\\nb:1 +41 -1 one\n"),
+        out.contains("\na\\u{a}b +41 -1\n  a\\u{a}b:1 +41 -1 one\n"),
         "{out}"
     );
     // another file, whose name is what the first is written as
@@ -200,7 +200,7 @@ fn an_abstract_is_offered_where_the_pass_is_on_and_made_once_for_a_patch() {
         let (code, out, err) = typed(&repo.root, line);
         assert_eq!(
             (code, out.as_str()),
-            (Some(0), "- a_file:17: twenty is written out\n")
+            (Some(0), "> - a_file:17: twenty is written out\n")
         );
         assert!(err.starts_with("homma: an abstract of patch "), "{err}");
         assert!(
@@ -243,7 +243,7 @@ fn the_short_form_stands_in_for_an_abstract_there_is_none_of() {
     }
     std::fs::remove_file(fails).unwrap();
     let (_, out, _) = on.diff(&["--abstract"]);
-    assert_eq!(out, "- a_file:17: twenty is written out\n");
+    assert_eq!(out, "> - a_file:17: twenty is written out\n");
     assert_eq!(std::fs::read_to_string(calls).unwrap().lines().count(), 2);
 }
 

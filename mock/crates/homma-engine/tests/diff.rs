@@ -11,7 +11,6 @@
 mod support;
 
 use std::os::unix::fs::{PermissionsExt as _, symlink};
-use std::path::Path;
 
 use support::changes::{Repo, WHOLE, diff_in, lines, offered};
 use support::git_in;

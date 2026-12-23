@@ -11,7 +11,8 @@ use std::time::{Duration, SystemTime};
 use homma_api::{AskConfig, SummaryConfig};
 
 use crate::cmd::ask::cache::{Asker, Cache, answer_key};
-use crate::cmd::summary::{self, rules_version};
+use crate::cmd::summary::call::Asked;
+use crate::cmd::summary::{self, Budget, rules_version};
 use crate::cmd::util::homma_dir;
 
 /// What the pass is asked to make of a patch.
@@ -61,13 +62,8 @@ pub fn of(
             });
         }
     }
-    let made = summary::pass(settings, BRIEF, text);
-    let text = made.summary.ok_or_else(|| {
-        let why = made.note.unwrap_or_default();
-        // the pass speaks for a caller that prints its text whole in a summary's place
-        let why = why.strip_suffix("; the output is whole").unwrap_or(&why);
-        format!("there is no abstract: {why}")
-    })?;
+    let text = summary::made(&Asked::from(settings), &Budget::DEFAULT, BRIEF, text)
+        .map_err(|why| format!("there is no abstract: {why}"))?;
     if let Err(why) = cache.and_then(|cache| cache.keep_answer(&key, &text)) {
         eprintln!("homma: the abstract is not kept: {why}");
     }

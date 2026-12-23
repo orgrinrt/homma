@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 use homma_api::{FirstCommand, SummaryConfig};
 
 use crate::cmd::summary::version_of;
-use crate::cmd::util::{KeptFile, sweep_kept};
+use crate::cmd::util::kept;
 
 /// The two caches, under one directory.
 #[derive(Clone, Debug)]
@@ -43,13 +43,13 @@ impl Cache {
     /// A chunk's partial, where one is kept for this rules version and model.
     #[must_use]
     pub fn partial(&self, key: &str) -> Option<String> {
-        read(&self.dir.join("partials").join(key))
+        kept::read(&self.dir.join("partials").join(key))
     }
 
     /// The answer kept for `key`, where there is one.
     #[must_use]
     pub fn answer(&self, key: &str) -> Option<String> {
-        read(&self.dir.join("answers").join(key))
+        kept::read(&self.dir.join("answers").join(key))
     }
 
     /// Take out every entry last read more than `expire` before `now`, then the
@@ -59,27 +59,8 @@ impl Cache {
     /// the ask goes on. A dot file is a write, in flight or left behind by an ask
     /// that stopped: never counted, and removed only once past the expiry.
     pub fn sweep(&self, now: SystemTime, expire: Duration, max_bytes: u64) {
-        let mut files = Vec::new();
-        for sub in ["partials", "answers"] {
-            let Ok(entries) = std::fs::read_dir(self.dir.join(sub)) else {
-                continue;
-            };
-            for e in entries.flatten() {
-                let Ok(meta) = e.metadata() else { continue };
-                if !meta.is_file() {
-                    continue;
-                }
-                let Ok(read) = meta.modified() else { continue };
-                files.push(KeptFile {
-                    stamped: read,
-                    key:     (meta.len(), e.path()),
-                    bytes:   meta.len(),
-                    path:    e.path(),
-                    counted: !e.file_name().as_encoded_bytes().starts_with(b"."),
-                });
-            }
-        }
-        sweep_kept(files, now, expire, max_bytes);
+        let dirs = ["partials", "answers"].map(|sub| self.dir.join(sub));
+        kept::sweep(dirs, now, expire, max_bytes);
     }
 
     /// Keep a chunk's partial.
@@ -87,7 +68,7 @@ impl Cache {
     /// # Errors
     /// Why it could not be written.
     pub fn keep_partial(&self, key: &str, text: &str) -> Result<(), String> {
-        write(&self.dir.join("partials"), key, text)
+        kept::write(&self.dir.join("partials"), key, text)
     }
 
     /// Keep an answer.
@@ -95,27 +76,8 @@ impl Cache {
     /// # Errors
     /// Why it could not be written.
     pub fn keep_answer(&self, key: &str, text: &str) -> Result<(), String> {
-        write(&self.dir.join("answers"), key, text)
+        kept::write(&self.dir.join("answers"), key, text)
     }
-}
-
-/// A cache file's text, its modification time stamped now as the moment it was
-/// last read, which is what the sweep expires and orders by. A stamp that fails
-/// leaves the hit a hit.
-fn read(path: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
-    if let Ok(f) = std::fs::File::options().append(true).open(path) {
-        let _ = f.set_modified(SystemTime::now());
-    }
-    Some(text)
-}
-
-fn write(dir: &Path, key: &str, text: &str) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    // Written beside and renamed over, so a reader never meets half a file.
-    let tmp = dir.join(format!(".{key}.{}", std::process::id()));
-    std::fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, dir.join(key)).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
 /// What answers: the command `[summary]` names and the model it asks that command for, and the first

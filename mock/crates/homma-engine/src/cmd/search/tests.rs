@@ -286,7 +286,10 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
         fn ask(&self, system: &str, content: &str) -> Result<String, String> {
             assert!(system.contains("a search for \"saturation\""), "{system}");
             assert!(content.contains("one.md:"), "{content}");
-            Ok("- one.md:3: the saturation of the air".to_string())
+            Ok(
+                "- one.md:3: the saturation of the air\nmore: homma read --whole one.md"
+                    .to_string(),
+            )
         }
     }
 
@@ -313,13 +316,18 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
     );
     let text = render(&out);
     assert!(
-        text.starts_with("- one.md:3: the saturation of the air\n"),
+        text.starts_with(
+            "> - one.md:3: the saturation of the air\n> more: homma read --whole one.md\n"
+        ),
         "{text}"
     );
     assert!(!text.contains("first  one.md:"), "{text}");
     assert!(text.contains("INDEXES"), "{text}");
     let json = serde_json::to_value(&out).unwrap();
-    assert_eq!(json["summary"], "- one.md:3: the saturation of the air");
+    assert_eq!(
+        json["summary"],
+        "- one.md:3: the saturation of the air\nmore: homma read --whole one.md"
+    );
     assert!(json.get("summary_note").is_none());
 
     // THE CONTROL: with the pass off the hits are printed as before, and the reason under them.

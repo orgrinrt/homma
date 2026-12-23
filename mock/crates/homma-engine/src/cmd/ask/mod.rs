@@ -11,19 +11,26 @@
 //! The output is cut into chunks by
 //! content ([`chunks`]); a question-neutral partial is kept per chunk and an answer per
 //! question over a set of chunks ([`cache`]), so unchanged chunks are not read again.
+//!
+//! `homma ask --of <path> <question>` answers over files instead ([`files`]), by quotes each checked
+//! against its file.
 
 use std::io::{IsTerminal, Read};
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use homma_api::AskConfig;
+use homma_api::{AskConfig, SummaryConfig};
 use homma_core::Config;
 
+use crate::cli::OutputFormat;
 use crate::cmd::Outcome;
+use crate::cmd::more::quoted::spelled;
+use crate::cmd::more::{self, Answer, Cut, quoted_whole};
 use crate::cmd::summary::{self, Budget, OneShot, call, version_of};
 
 pub mod cache;
 pub mod chunks;
+pub mod files;
 
 #[cfg(test)]
 mod cache_tests;
@@ -32,6 +39,7 @@ mod tests;
 
 use cache::{Asker, Cache};
 use chunks::Chunk;
+use files::Input;
 
 /// The rules of a call that makes partials: one question-neutral section per chunk.
 pub const PARTIAL_RULES: &str = "\
@@ -297,16 +305,30 @@ fn sections(said: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// `homma ask`: the output on stdin read and the answer printed with a line saying where it came
-/// from. Exits 1 with one line and no answer where the pass is off or a call fails.
+/// What a question is asked over where it is not a command's output: files by their paths, and rests the
+/// frame kept by their numbers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Over {
+    pub files: Vec<String>,
+    pub rests: Vec<u64>,
+}
+
+/// `homma ask`: the output on stdin read, or what `over` names where
+/// it names any, and the answer printed with a line saying where it came from. Exits 1 with one line and no answer where the pass is off or a call fails.
 ///
 /// # Errors
 /// The `[summary]` table does not read, or stdin cannot be read.
-pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
+pub fn run(
+    cfg: &Config,
+    root: &Path,
+    question: &[String],
+    over: &Over,
+    output: OutputFormat,
+) -> Result<Outcome> {
     let settings = summary::settings(cfg)?;
     let question = question.join(" ");
     let refuse = |why: String| {
-        eprintln!("ask: {why}; no answer");
+        eprintln!("ask: {}; no answer", spelled(&why));
         Ok(Outcome::ReportedFailure)
     };
     // Swept on every ask, a refused one too, before anything is answered.
@@ -328,6 +350,13 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
                 .to_string(),
         );
     }
+    if !over.files.is_empty() || !over.rests.is_empty() {
+        let cache = match cache {
+            Ok(c) => c,
+            Err(why) => return refuse(format!("no place for the cache: {why}")),
+        };
+        return over_files(cfg, root, &settings, &cache, &question, over, output);
+    }
     let stdin = std::io::stdin();
     let Some(output) = read_piped(stdin.is_terminal(), stdin.lock())? else {
         return refuse(
@@ -346,7 +375,7 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
             for n in &asked.notes {
                 eprintln!("ask: {n}");
             }
-            println!("{}", asked.answer);
+            print!("{}", quoted_whole(&asked.answer));
             println!();
             let from = if asked.whole {
                 "the whole answer came from the cache".to_string()
@@ -358,6 +387,58 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
         },
         Err(why) => refuse(why),
     }
+}
+
+/// The answer over the files and the rests `over` names, through the frame. Exit 1
+/// with one line and no answer where there is none.
+///
+/// # Errors
+/// `[more]` does not read, or the streams cannot be written.
+fn over_files(
+    cfg: &Config,
+    root: &Path,
+    settings: &SummaryConfig,
+    cache: &Cache,
+    question: &str,
+    over: &Over,
+    output: OutputFormat,
+) -> Result<Outcome> {
+    let inputs: Result<Vec<Input>, String> = over
+        .files
+        .iter()
+        .map(|path| Input::file(path))
+        .chain(over.rests.iter().map(|n| Input::kept(root, *n)))
+        .collect();
+    let answered = inputs.and_then(|inputs| {
+        let model = call::Asked::from(settings);
+        files::answer(&model, Asker::from(settings), cache, question, &inputs)
+            .map(|answered| (answered, inputs.len()))
+    });
+    let (answered, many) = match answered {
+        Ok(answered) => answered,
+        Err(why) => {
+            eprintln!("ask: {}; no answer", spelled(&why));
+            return Ok(Outcome::ReportedFailure);
+        },
+    };
+    let (cut, answer) = if matches!(output, OutputFormat::Json) {
+        let document = serde_json::json!({
+            "answer": answered.text, "inputs": many, "kept": answered.kept,
+        });
+        (Cut::Never, Answer::of(format!("{document}\n")))
+    } else {
+        let own = format!(
+            "\n{many} input{}, the answer {}\n",
+            if many == 1 { "" } else { "s" },
+            if answered.kept { "kept" } else { "made now" }
+        );
+        (Cut::AtTheCap, Answer::made(answered.text).and(own))
+    };
+    let outcome = more::said(root, &more::settings(Some(cfg))?, cut, &answer)?;
+    if let Some(why) = answered.not_kept {
+        eprintln!("ask: the answer was not kept: {why}");
+    }
+    Ok(outcome)
 }
 
 /// The input, where it was piped: none where it is a terminal, which is left unread, since reading
