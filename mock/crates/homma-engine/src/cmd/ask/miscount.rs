@@ -18,13 +18,13 @@ use super::{PAIR, Quote, on_one_line};
 static WORDS: LazyLock<Regex> = LazyLock::new(|| {
     let gap = r"[^\S\n]";
     let number =
-        format!(r"(?:(?:#|no\.?{gap}*|numbers?{gap}+)?\d+\b|`\d+`|\*\*\d+\*\*|\*\d+\*|_\d+_)");
+        format!(r"(?:(?:#|no\.{gap}*|number{gap}+)?\d+(?:\b|_)|`\d+`|\*\*\d+\*\*|\*\d+\*|_\d+_)");
     let dash = r"[-\u{2013}\u{2014}]";
     let places = format!(r"(?:{gap}*{})?{gap}*", places());
-    let range = format!(r"{places}(?:{dash}|/|\b(?:to|through|thru)\b){gap}*");
-    let list = format!(r"{places}(?:{dash}|[/,&]|,?{gap}*\b(?:to|through|thru|and|or)\b){gap}*");
+    let range = format!(r"{places}(?:{dash}|/|\b(?:to|through)\b){gap}*");
+    let list = format!(r"{places}(?:{dash}|[/,&]|,?{gap}*\b(?:to|through|and|or)\b){gap}*");
     Regex::new(&format!(
-        r"(?i:\bline(?:s|{gap}+numbers){gap}+{number}(?:{list}{number})*|\bline{gap}+{number}(?:{range}{number})*)|(?<short>\bL\d+(?:{gap}*{dash}{gap}*L?\d+)*\b)"
+        r"(?i:(?:\b|_)lines{gap}+{number}(?:{list}{number})*|(?:\b|_)line{gap}+{number}(?:{range}{number})*)|(?<short>L\d+(?:{gap}*{dash}{gap}*L?\d+)*(?:\b|_))"
     ))
     .expect("the pattern reads")
 });
@@ -51,8 +51,15 @@ pub(super) fn miscounted(prose: &str, quotes: &[Quote]) -> Result<(), String> {
     };
     for found in WORDS.captures_iter(prose) {
         let words = found.get(0).expect("a match is there");
-        // A line of another file, as in `other.rs#L3`.
-        if found.name("short").is_some() && prose[.. words.start()].ends_with([':', '#', '/']) {
+        let (before, after) = (&prose[.. words.start()], &prose[words.end() ..]);
+        // `other.rs#L3` is a line of another file, and `x-L3` a name.
+        let onto = found.name("short").is_some()
+            && !before.is_empty()
+            && !before.ends_with(|c: char| c.is_whitespace() || "([`*_'\u{2018}".contains(c));
+        let goes_on = after
+            .strip_prefix([',', '.'])
+            .is_some_and(|after| after.starts_with(|c: char| c.is_ascii_digit()));
+        if onto || goes_on {
             continue;
         }
         let words = plain(&PLACES.replace_all(words.as_str(), " "));

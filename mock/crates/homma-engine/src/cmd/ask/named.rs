@@ -17,7 +17,7 @@ use super::{Input, Piece, SQUARE, stands_as_a_place};
 const AFTER_A_NAME: &str = r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##;
 
 /// A line of a file before its name, and marks that may open around that.
-const BEFORE_A_NAME: &str = r##"\blines?\s+\d+(?:\s*(?:-|\u{2013}|to|and|,)\s*\d+)*\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{201c}\u{ab}(\[<]*"##;
+const BEFORE_A_NAME: &str = r##"\blines?\s+\d+(?:\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*\d+)*\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##;
 
 /// How many brackets inside one another are looked at.
 const NESTED: usize = 8;
@@ -126,7 +126,7 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
                 Piece::Quoted {
                     marked,
                     ..
-                } => marked.replace(['[', ']'], "_"),
+                } => marked.replace(['[', ']'], "'"),
             }
         })
         .collect();
@@ -134,18 +134,26 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
         for square in SQUARE.captures_iter(&text) {
             let (whole, held) = (square.get(0), square.get(1));
             let (whole, held) = whole.zip(held).expect("a match has both");
-            let stands = NAMED.captures_iter(held.as_str()).any(|found| {
+            let mut from = 0;
+            while let Some(found) = NAMED.captures_at(held.as_str(), from) {
                 let place = found.get(0).expect("a match is there").range();
-                let place = held.start() + place.start .. held.start() + place.end;
                 let name = found.name("late").or_else(|| found.name("name"));
-                name.is_none_or(|name| is_a_file(name.as_str())) && !in_one(&quoted, &place)
-            });
-            if stands {
-                return stands_as_a_place(&answer[whole.range()]);
+                if let Some(name) = name.filter(|name| !is_a_file(name.as_str())) {
+                    // A word. What follows it may still be a line before the name of a file.
+                    from = name.end();
+                    continue;
+                }
+                if !in_one(
+                    &quoted,
+                    &(held.start() + place.start .. held.start() + place.end),
+                ) {
+                    return stands_as_a_place(&answer[whole.range()]);
+                }
+                from = place.end;
             }
         }
-        // Each bracket read is then a part of the one around it.
-        let around = SQUARE.replace_all(&text, "_${1}_").into_owned();
+        // Each bracket read is then a part of the one around it, between marks a name may stand in.
+        let around = SQUARE.replace_all(&text, "'${1}'").into_owned();
         if around == text {
             break;
         }
