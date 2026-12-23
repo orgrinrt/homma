@@ -3,9 +3,9 @@
   "flavour": "",
   "member": "homma-oneshot",
   "green": {
-    "full": "824436f4d15822b4294003468972af870dd99e34dc3b2f0cf107260ec38a2d73",
+    "full": "8cac9d7f4b795fa0366e291fc6b6ddaf581d5688a7e0c5eb8456db80ef403462",
     "own": {
-      "homma-api": "481005e952d2e8f12cd0b9d676ace4fc71c647a093ae5f5b82be06a605006621",
+      "homma-api": "9a509cd5ec5b9c28317fde5ce140d207b1e985f33ae0b905a3ce1af5b32016c9",
       "homma-fixture": "0684618ec0bf00c8bbba6500ac11350577c529bd12a82cbfe40c17c2d973d850",
       "homma-oneshot": "222a795cd3027de486db8aefb6017ea9c60aa9fa84d67d8f21153fbff7a65724",
       "homma-tls": "40bf74c7aa6d140e68d825ad797d95b01ca2f5207ac5f17fb7e9e9f1aeb66581"
@@ -13,8 +13,8 @@
   },
   "tests": {},
   "bins": {
-    "homma-oneshot": "b846bb7bb87ad9c445a3bd3ae0f19a9632d0437f10e0818239f7de00a5f33046",
-    "homma-oneshot::ask": "e50d051626d14a83549be67be78babbac28b7433560d5c3ce3a5c51f2944d382",
-    "homma-oneshot::reply": "25e9eae3737ad294289edbfc926de9887ec65dcc807fc2747e0114caa77cf3c3"
+    "homma-oneshot": "4e3c455a1cbe089cf19d2d5fb0aeb1eff6f2a4740ee7b4ded3849e4214a4508d",
+    "homma-oneshot::ask": "005999c86b93940864fb3c850e4eed5a7013b28549558291c8e83430ed2e6ff5",
+    "homma-oneshot::reply": "750fd9ada2294e4c97eba709304c137538a35bd62eaed993dc5bd96b64fcbd4c"
   }
 }
