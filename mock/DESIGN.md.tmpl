@@ -1267,8 +1267,10 @@ where the workspace holds none or the line says `--again`.
 
 ```toml
 [fetch]
-stores  = [".data/fetched"]
-command = ["scripts/fetch", "--store"]
+stores       = [".data/fetched"]
+command      = ["scripts/fetch", "--store"]
+beside       = ["notes", "assets"]
+beside_limit = 3
 ```
 
 An address opens with `http://` or `https://` and has something after it. Anything else is refused before
@@ -1306,6 +1308,20 @@ request of its own. What it prints goes to standard error. Then the records are 
 answer is the page as above. Where they are what they were, the web gave what was held, and the answer
 says so. Words given for a page that was held go nowhere, and that is said.
 
+`beside` is a list of presets of the search, and what each finds of the workspace citing the address
+stands after the pages under its name: a note on the page, the source line of an asset. None is named by
+default, and `beside_limit` is how many hits each gives, three unless set. It is the group that stands
+beside a search's hits, asked other words. The words are the address less what a near one differs in, as
+a phrase, under the preset's own fields. An index matches a phrase by its words in order, so the address
+is found, a near one is, and a longer one that goes on from it is too. The line of a hit is where its
+passage first has any word of the address, which may be above the address.
+
+They are asked before a program is started, whatever is held and under `--again` as well. Where the verb
+ends with no page they are said on standard error, before the reason. They refuse nothing: a preset that
+is not there, an index that is not and a `[search]` table that does not read are each said in a line, and
+the page is answered or fetched all the same. An engine built without its search says so where `beside`
+names any.
+
 What a record gives is printed on one line with no character that moves a terminal, since a title is a
 web page's to write.
 
@@ -1317,13 +1333,15 @@ bytes under another address, and the refusal names that. With no `command` a pag
 refused, naming the key, exit 1. With no `stores` the verb is refused, naming that key.
 
 `--output json` gives `url`; `from`, which is `workspace`, `near` or `web`; `unchanged` after a fetch;
-and `pages`, each its `url`, `path`, `title`, `fetched`, `content_type` and `here`.
+`pages`, each its `url`, `path`, `title`, `fetched`, `content_type` and `here`; and `cited`, a group a
+preset as a search gives them, where `beside` names any.
 
 Held by a test: a page held makes no request, by a program that writes down each time it is started;
 one not held starts it once and is filed; `--again` starts it whatever is held, and says where nothing
 changed; an address with a fragment is the page's; a record another program wrote is found, and so is one
 in git alone; each way of not knowing makes no request; a page near is named; what is no address starts
-nothing; a title stays on its line; and each refusal.
+nothing; a title stays on its line; each refusal; what cites an address or a near one stands beside a page
+held and one fetched, and is said where none is; and a preset that is not there refuses nothing.
 
 ### Summarising a large output
 
