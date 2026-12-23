@@ -36,8 +36,8 @@ impl<'a> Caller<'a> {
 }
 
 /// The manifest a line typed in `cwd` is to name: `config` as it was given, and that of `dir` where it
-/// is there and the nearest at or above `cwd` lies in another directory. A workspace is a directory, so
-/// two that share a manifest by a link are two.
+/// is there and there is none at or above `cwd`, or the nearest lies in another directory. A workspace is
+/// a directory, so two that share a manifest by a link are two.
 fn unfound(config: Option<PathBuf>, dir: Option<&Path>, cwd: Option<&Path>) -> Option<PathBuf> {
     if config.is_some() {
         return config;

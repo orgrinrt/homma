@@ -223,18 +223,18 @@ fn a_line_carries_no_path_where_its_directory_finds_the_workspace_itself() {
 
 // Mutation that fails it: a manifest named that is not there, which every verb but a few refuses.
 #[test]
-fn a_directory_with_no_manifest_gives_a_line_nothing_to_name_wherever_it_is_typed() {
+fn a_directory_with_no_manifest_gives_a_line_nothing_to_name() {
     let d = tempfile::tempdir().unwrap();
     let dir = d.path().canonicalize().unwrap();
     let empty = dir.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
-    let other = workspace(&dir, "other", OTHER);
+    let cuts = workspace(&dir, "cuts", READ);
     let bin = programs(&dir, &dir.join("none"));
     let call = format!(
         "engine --dir '{}' sample --lines 1 --choices 1",
         empty.display()
     );
-    for cwd in [&empty, &other] {
+    for cwd in [&empty, &cuts] {
         let (code, out, err) = typed(&bin, cwd, &call);
         assert_eq!(
             (code, out.as_str(), err.as_str()),
@@ -245,4 +245,8 @@ fn a_directory_with_no_manifest_gives_a_line_nothing_to_name_wherever_it_is_type
             )
         );
     }
+    // Typed inside a workspace the choice reads that one, whose cap cuts it.
+    let (code, _, err) = typed(&bin, &cuts, "homma sample --lines=10");
+    assert_eq!(code, Some(0), "{err}");
+    rest_of(&err);
 }
