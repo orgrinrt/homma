@@ -113,18 +113,24 @@ impl Laid {
 
     /// The exit of `script` run by `shell` over a call, with what it printed on each stream.
     fn under(&self, shell: &str, script: &Path) -> (Option<i32>, String, String) {
-        let mut command = Command::new(shell);
+        self.over(Command::new(shell).arg(script))
+    }
+
+    /// The same for `command`, which runs a script, whatever of its surroundings it sets itself.
+    fn over(&self, command: &mut Command) -> (Option<i32>, String, String) {
+        let shown = format!("{command:?}");
+        if !command.get_envs().any(|(name, _)| name == "PATH") {
+            command.env("PATH", &self.path);
+        }
         command
-            .arg(script)
             .arg("--x")
-            .env("PATH", &self.path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let child = bounded::spawn(&mut command).unwrap();
+        let child = bounded::spawn(command).unwrap();
         let limit = Duration::from_secs(20);
         let ran = bounded::run(child, "{\"tool_input\":{\"command\":\"ls\"}}", limit)
-            .unwrap_or_else(|cut| panic!("{shell} {}: {cut:?}", script.display()));
+            .unwrap_or_else(|cut| panic!("{shown}: {cut:?}"));
         let (out, err) = ran.text();
         (ran.status.code(), out, err)
     }
@@ -149,6 +155,73 @@ fn every_script_homma_writes_for_the_host_answers_the_same_under_another_shell()
             "{}",
             script.display()
         );
+    }
+}
+
+// Mutation that fails it: the shell that was asked starting the script again, by its name or by the path it
+// gives for itself, in place of reading it. Bash reads a `~` in the `PATH` where another shell passes it
+// over, so the second search finds the shell under the home, which starts the script again without end.
+#[test]
+fn the_shell_that_is_asked_is_the_one_that_reads_the_script() {
+    let laid = Laid::new();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir(home.path().join("bin")).unwrap();
+    std::os::unix::fs::symlink(another_shell(), home.path().join("bin/bash")).unwrap();
+    let path = format!("~/bin:{}", laid.path);
+    for script in &laid.scripts {
+        let answer = laid.over(
+            Command::new(another_shell())
+                .arg(script)
+                .env("PATH", &path)
+                .env("HOME", home.path()),
+        );
+        assert_eq!(answer, laid.under("bash", script), "{}", script.display());
+    }
+}
+
+// Mutation that fails it: a second bash started for the script, which reads the startup file again.
+#[test]
+fn a_startup_file_is_read_once_for_a_script_another_shell_runs() {
+    let laid = Laid::new();
+    let home = tempfile::tempdir().unwrap();
+    let read = home.path().join("read");
+    let startup = home.path().join("startup");
+    std::fs::write(&startup, format!("echo \"$0\" >> '{}'\n", read.display())).unwrap();
+    for script in &laid.scripts {
+        for shell in ["bash", another_shell()] {
+            laid.over(Command::new(shell).arg(script).env("BASH_ENV", &startup));
+            // What the script starts reads it too, each under a name of its own.
+            let said = std::fs::read_to_string(&read).unwrap();
+            let own = script.to_str().unwrap();
+            assert_eq!(
+                said.lines().filter(|name| *name == own).count(),
+                1,
+                "{shell}: {said}"
+            );
+            std::fs::remove_file(&read).unwrap();
+        }
+    }
+}
+
+// Mutation that fails it: a name with no slash given to the shell as it is, which looks it up on the
+// `PATH`, or one that begins with a dash, which it takes for a flag.
+#[test]
+fn a_script_is_read_by_a_name_that_is_not_absolute() {
+    let laid = Laid::new();
+    for script in &laid.scripts {
+        let hooks = script.parent().unwrap();
+        let name = script.file_name().unwrap().to_str().unwrap();
+        let bash = laid.under("bash", script);
+        for (cwd, relative) in
+            [(hooks, name.to_string()), (hooks.parent().unwrap(), format!("hooks/{name}"))]
+        {
+            let answer = laid.over(
+                Command::new(another_shell())
+                    .arg(&relative)
+                    .current_dir(cwd),
+            );
+            assert_eq!(answer, bash, "{relative}");
+        }
     }
 }
 
