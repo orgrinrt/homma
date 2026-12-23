@@ -20,21 +20,31 @@ use support::{bin, clone_at, git_in, minimal_config_toml};
 
 const URL: &str = "https://example.invalid/pier";
 
-/// A workspace that waits for no writer, whose one corpus is asked by a search, by the group beside it and
-/// by a fetch, and which holds the page fetched.
+/// A workspace that waits for no writer, of the corpora `notes` and `oars`. The first is asked by a search,
+/// by the group beside one and by a fetch, whose page the workspace holds.
 fn workspace() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     clone_at(d.path(), "ws", None);
     let ws = d.path().join("ws");
-    let notes = ws.join("notes");
-    std::fs::create_dir_all(notes.join(".muisti")).unwrap();
-    std::fs::write(notes.join("muisti.toml"), "").unwrap();
-    std::fs::write(notes.join(".gitignore"), ".muisti/\n").unwrap();
-    std::fs::write(
-        notes.join("pier.md"),
-        format!("# The pier\n\nA lantern, {URL}\n"),
-    )
-    .unwrap();
+    let corpora = [
+        (
+            "notes",
+            "pier.md",
+            format!("# The pier\n\nA lantern, {URL}\n"),
+        ),
+        (
+            "oars",
+            "oar.md",
+            "# An oar\n\nBy the lantern.\n".to_string(),
+        ),
+    ];
+    for (name, file, text) in &corpora {
+        let at = ws.join(name);
+        std::fs::create_dir_all(at.join(".muisti")).unwrap();
+        std::fs::write(at.join("muisti.toml"), "").unwrap();
+        std::fs::write(at.join(".gitignore"), ".muisti/\n").unwrap();
+        std::fs::write(at.join(file), text).unwrap();
+    }
     std::fs::create_dir_all(ws.join("pages")).unwrap();
     std::fs::write(ws.join("pages/pier.html"), "the pier\n").unwrap();
     std::fs::write(
@@ -52,7 +62,9 @@ fn workspace() -> tempfile::TempDir {
     )
     .unwrap();
     git_in(&ws, &["add", "."]);
-    index(&notes, &Corpus::new(&notes));
+    for (name, ..) in &corpora {
+        index(&ws.join(name), &Corpus::new(ws.join(name)));
+    }
     d
 }
 
@@ -67,9 +79,10 @@ fn answer(ws: &Path, args: &[&str]) -> serde_json::Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
-// Mutation that fails it: the key not handed to the search, whose line then names another bound.
+// Mutation that fails it: the key not handed to the search or to the fetch, whose line then names another
+// bound, or a group that asked the held index saying nothing of it.
 #[test]
-fn a_held_index_is_asked_as_it_stands_by_a_search_and_by_a_fetch() {
+fn a_held_index_is_asked_as_it_stands_by_a_search_a_group_and_a_fetch() {
     let d = workspace();
     let ws = d.path().join("ws");
     let dimension = NonZeroUsize::new(Words.dimension()).unwrap();
@@ -80,7 +93,8 @@ fn a_held_index_is_asked_as_it_stands_by_a_search_and_by_a_fetch() {
     )
     .unwrap();
     std::fs::write(ws.join("notes/late.md"), "# Late\n\nA lantern.\n").unwrap();
-    let got = answer(&ws, &["search", "lantern"]);
+    let notes = ["search", "--in", "ws/notes", "lantern"];
+    let got = answer(&ws, &notes);
     let paths = |hits: &serde_json::Value| {
         let mut paths: Vec<String> = hits
             .as_array()
@@ -97,15 +111,27 @@ fn a_held_index_is_asked_as_it_stands_by_a_search_and_by_a_fetch() {
         (&currency["state"], &currency["files"]),
         (&"behind".into(), &1.into())
     );
-    let why = currency["why"].as_str().unwrap();
-    assert!(
-        why.contains("another writer holds it") && why.contains("waits 0 s"),
-        "{why}"
-    );
+    let held_for_nothing = |said: &serde_json::Value| {
+        let said = said.as_str().unwrap();
+        assert!(
+            said.contains("another writer holds it, and a search waits 0 s")
+                && said.contains("is held by another open index past 0s"),
+            "{said}"
+        );
+    };
+    held_for_nothing(&currency["why"]);
+    let beside = answer(&ws, &["search", "--in", "ws/oars", "lantern"]);
+    let group = &beside["beside"][0];
+    assert_eq!(paths(&group["hits"]), ["pier.md"], "{beside}");
+    held_for_nothing(&group["behind"][0]);
     let page = answer(&ws, &["fetch", URL]);
-    assert_eq!(paths(&page["cited"][0]["hits"]), ["pier.md"], "{page}");
+    let group = &page["cited"][0];
+    assert_eq!(paths(&group["hits"]), ["pier.md"], "{page}");
+    held_for_nothing(&group["behind"][0]);
     // THE CONTROL: let go, it is brought current.
     drop(held);
-    let got = answer(&ws, &["search", "lantern"]);
+    let got = answer(&ws, &notes);
     assert_eq!(paths(&got["hits"]), ["late.md", "pier.md"], "{got}");
+    let page = answer(&ws, &["fetch", URL]);
+    assert!(page["cited"][0].get("behind").is_none(), "{page}");
 }

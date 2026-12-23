@@ -405,6 +405,62 @@ fn every_hit_names_its_index_and_an_index_not_built_is_a_line_under_the_answer()
     ));
 }
 
+// Mutation that fails it: a listing that says nothing of the indexes not asked, or two said as one.
+#[test]
+fn a_listing_with_nothing_kept_says_how_many_indexes_were_not_asked() {
+    let t = tempfile::tempdir().unwrap();
+    let a = t.path().join("a.sqlite");
+    index(&a, &[("one.md", "# One\n\nthe saturation of the air\n")]);
+    let gone = |name: &str| Place::at(name.to_string(), t.path().join(name));
+    let under = vec![("under", vec!["nowhere/".to_string()])];
+    let listed = Asked::compose(&[], None, &SearchConfig::default(), under, Vec::new()).unwrap();
+    let said = |places: &[Place]| {
+        let mut text = Vec::new();
+        ask(places, &listed, 10, SystemTime::now())
+            .render_human(&mut text)
+            .unwrap();
+        String::from_utf8(text)
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .to_string()
+    };
+    let first = Place::at("first".to_string(), a);
+    let some = said(&[gone("two"), first.clone(), gone("three")]);
+    assert!(
+        some.starts_with("nothing any index holds is kept by ")
+            && some.ends_with("; 2 of the 3 indexes were not asked, as said below"),
+        "{some}"
+    );
+    // THE CONTROL: with each asked nothing is said of it.
+    assert!(!said(&[first]).contains("not asked"));
+}
+
+// Mutation that fails it: the plain name taken where a link makes it another place.
+#[cfg(unix)]
+#[test]
+fn a_corpus_index_past_a_link_is_left_as_it_is_written() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    git(root, &["init", "-q"]);
+    std::fs::create_dir_all(root.join("real/deep")).unwrap();
+    write(
+        &root.join("near/muisti.toml"),
+        "corpus.index = \"link/../x.sqlite\"\n",
+    );
+    std::os::unix::fs::symlink(root.join("real/deep"), root.join("near/link")).unwrap();
+    git(root, &["add", "near/muisti.toml"]);
+    index(&root.join("real/x.sqlite"), &[(
+        "one.md",
+        "# One\n\nsaturation\n",
+    )]);
+    let got = places(root, "content", &SearchConfig::default(), [], &[]).unwrap();
+    assert_eq!(got[0].index, root.join("near/link/../x.sqlite"));
+    let out = ask(&got, &Asked::words("saturation"), 10, SystemTime::now());
+    assert_eq!(out.hits.len(), 1, "{out:?}");
+}
+
 #[test]
 fn a_summarised_search_with_no_hits_makes_no_call() {
     use std::cell::Cell;

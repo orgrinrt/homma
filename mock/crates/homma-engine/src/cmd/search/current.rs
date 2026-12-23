@@ -131,6 +131,20 @@ pub enum Currency {
 }
 
 impl Currency {
+    /// Whether the index holds every file and commit as it is, refreshed or not.
+    #[must_use]
+    pub const fn is_current(&self) -> bool {
+        matches!(
+            self,
+            Self::Refreshed { .. }
+                | Self::Behind {
+                    files: 0,
+                    commits: 0,
+                    ..
+                }
+        )
+    }
+
     /// The outcome as the index's line says it.
     #[must_use]
     pub fn said(&self) -> String {
@@ -230,10 +244,10 @@ fn bring<E: Embedder>(
                 embedder.model()
             )
         },
-        Err(Error::Busy(_)) => {
+        Err(e @ Error::Busy(_)) => {
             format!(
                 "another writer holds it, and a search waits {} s for all of them (`wait_secs` under \
-                 `[search]`)",
+                 `[search]`): {e}",
                 wait.most.as_secs()
             )
         },
@@ -257,10 +271,17 @@ fn bring<E: Embedder>(
                 why.push_str("; ");
                 why.push_str(more);
             }
-            Currency::Behind {
-                files: b.len(),
-                commits: b.commits,
-                why,
+            // Behind by nothing it could count, and with something it could not: `why` says what.
+            if b.len() + b.commits == 0 && !b.is_current() {
+                Currency::Unknown {
+                    why,
+                }
+            } else {
+                Currency::Behind {
+                    files: b.len(),
+                    commits: b.commits,
+                    why,
+                }
             }
         },
         Err(e @ Error::Undefined(_)) => {

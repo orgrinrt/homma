@@ -17,7 +17,7 @@ use serde::Serialize;
 
 use super::current::Brought;
 use super::discover::{self, Place};
-use super::out::{HitOut, render_each};
+use super::out::{HitOut, IndexOut, render_each};
 use super::{Asked, ask};
 use crate::cmd::more::quoted::{spelled, spelled_under};
 
@@ -30,13 +30,16 @@ pub struct BesideOut {
     /// Why each index of it that was not asked was not.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes:  Vec<String>,
+    /// How far from current each index of it was asked, where it was and the answer has no line for it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub behind: Vec<String>,
 }
 
 impl BesideOut {
-    /// Its preset after `heading`, then its hits or why it has none; nothing where it was asked and held
-    /// none.
+    /// Its preset after `heading`, then its hits, why it has none, and which of its indexes were not
+    /// current; nothing where each was, and held none.
     pub fn render(&self, heading: &str, out: &mut dyn Write) -> std::io::Result<()> {
-        if self.hits.is_empty() && self.notes.is_empty() {
+        if self.hits.is_empty() && self.notes.is_empty() && self.behind.is_empty() {
             return Ok(());
         }
         writeln!(out)?;
@@ -44,6 +47,9 @@ impl BesideOut {
         render_each(&self.hits, out)?;
         for note in &self.notes {
             writeln!(out, "  not asked: {}", spelled_under(note, "    "))?;
+        }
+        for behind in &self.behind {
+            writeln!(out, "  {}", spelled_under(behind, "    "))?;
         }
         Ok(())
     }
@@ -125,8 +131,15 @@ impl Beside {
     }
 
     /// Each group's top hits, less the ones `hits` holds and the ones a group before it gave. An index
-    /// `brought` holds is asked as it stands.
-    pub fn of(&self, hits: &[HitOut], now: SystemTime, brought: &mut Brought) -> Vec<BesideOut> {
+    /// `brought` holds is asked as it stands, and one that `lines` has no line of is said where it was not
+    /// current.
+    pub fn of(
+        &self,
+        hits: &[HitOut],
+        lines: &[IndexOut],
+        now: SystemTime,
+        brought: &mut Brought,
+    ) -> Vec<BesideOut> {
         let mut given: Vec<BesideOut> = Vec::with_capacity(self.groups.len());
         for group in &self.groups {
             let (asked, places) = match &group.asked {
@@ -136,6 +149,7 @@ impl Beside {
                         preset: group.preset.clone(),
                         hits:   Vec::new(),
                         notes:  vec![why.clone()],
+                        behind: Vec::new(),
                     });
                     continue;
                 },
@@ -156,10 +170,19 @@ impl Beside {
                 .filter(|i| !i.answered)
                 .map(|i| format!("{}: {}", i.name, i.notes.join("; ")))
                 .collect();
+            let behind = answer
+                .indexes
+                .iter()
+                .filter(|i| i.answered && lines.iter().all(|line| line.name != i.name))
+                .filter_map(|i| Some((&i.name, i.currency.as_ref()?)))
+                .filter(|(_, how)| !how.is_current())
+                .map(|(name, how)| format!("{name}: {}", how.said()))
+                .collect();
             given.push(BesideOut {
                 preset: group.preset.clone(),
                 hits: own,
                 notes,
+                behind,
             });
         }
         given

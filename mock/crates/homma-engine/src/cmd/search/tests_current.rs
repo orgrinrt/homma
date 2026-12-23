@@ -296,7 +296,7 @@ fn three_places_asked_together_each_carry_their_own_line() {
     );
 }
 
-fn git(dir: &Path, args: &[&str]) {
+pub(super) fn git(dir: &Path, args: &[&str]) {
     let ok = std::process::Command::new("git")
         .arg("-C")
         .arg(dir)

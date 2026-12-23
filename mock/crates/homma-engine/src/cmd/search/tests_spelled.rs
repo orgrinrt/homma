@@ -69,6 +69,7 @@ fn answer(hits: Vec<HitOut>, answered: bool) -> SearchOut {
             preset: moving("group"),
             hits:   vec![hit()],
             notes:  vec![format!("{}\nits second line", moving("unasked"))],
+            behind: vec![moving("old")],
         }],
         indexes: vec![index(answered)],
         summary: None,
@@ -87,6 +88,7 @@ fn each_part_of_an_answer_of_the_indexes_moves_no_terminal() {
         format!(" also {}\n", shown("copy")),
         format!("BESIDE, by the preset `{}`\n", shown("group")),
         format!("  not asked: {}\n    its second line\n", shown("unasked")),
+        format!("  {}\n", shown("old")),
         format!(
             "  {}  0 documents, `{}` vectors",
             shown("place"),

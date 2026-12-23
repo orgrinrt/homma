@@ -8,7 +8,7 @@ use muisti::{Embedder, Header, Store};
 use super::current::Currency;
 use super::discover::Place;
 use super::tests_alone::ask;
-use super::tests_current::{Other, built, line, write};
+use super::tests_current::{Other, built, git, line, write};
 use super::*;
 
 #[test]
@@ -215,6 +215,45 @@ fn a_refresh_refused_while_the_measure_reads_is_said_behind_with_its_words() {
         !text.contains("its vectors are"),
         "refused for its header, not its model: {text}"
     );
+}
+
+// Mutation that fails it: a history that could not be measured read as one behind by nothing.
+#[test]
+fn an_index_whose_history_cannot_be_measured_is_not_said_to_be_current() {
+    use muisti::repo::{DocClass, RepoIndex, Root};
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path().join("r");
+    write(&dir.join("a.md"), "# A\n\nsaturation\n");
+    git(&dir, &["init", "-q"]);
+    git(&dir, &["add", "."]);
+    git(&dir, &["commit", "-q", "-m", "first"]);
+    let file = t.path().join("r.index/search.sqlite");
+    let roots = [Root::walked(&dir, "", DocClass::Research)];
+    let mut index = RepoIndex::open_with(&file, std::time::Duration::ZERO, &Other).unwrap();
+    index.refresh_with(&roots, Some(&dir), &mut Other).unwrap();
+    drop(index);
+    let places = vec![Place::at("r".to_string(), file)];
+    let said = || {
+        line(&ask(
+            &places,
+            &Asked::words("saturation"),
+            10,
+            SystemTime::now(),
+        ))
+    };
+    // THE CONTROL: with its history there it holds every file and commit.
+    assert!(
+        said().contains("current by its files, not refreshed: "),
+        "{}",
+        said()
+    );
+    std::fs::rename(dir.join(".git"), t.path().join("away")).unwrap();
+    let text = said();
+    assert!(
+        text.contains("how far behind is not known: its vectors are `other`"),
+        "{text}"
+    );
+    assert!(!text.contains("current by its files"), "{text}");
 }
 
 // Mutation that fails it: an index that holds every file as it is said to be behind, by none.

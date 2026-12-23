@@ -5,7 +5,7 @@
 //! `[search]` says the members are, and where a question names it.
 
 use std::cell::OnceCell;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
 use homma_api::SearchConfig;
@@ -181,7 +181,7 @@ fn corpora(root: &Path, content: &str, search: &SearchConfig) -> Result<Vec<Plac
         };
         let index = named.unwrap_or_else(|| search.corpus_index.as_path().to_path_buf());
         // The index is the config's own to place, inside the content repository and nowhere else.
-        let place = match RelPath::new(dir.join(&index)).map(|inside| inside.plain()) {
+        let place = match RelPath::new(dir.join(&index)).map(|inside| one_name(root, inside)) {
             Ok(inside) => {
                 let here = root.join(inside.as_path());
                 if !here.exists() {
@@ -215,6 +215,21 @@ fn corpora(root: &Path, content: &str, search: &SearchConfig) -> Result<Vec<Plac
         });
     }
     Ok(out)
+}
+
+/// The plain name of `inside`, a path under `root`; and `inside` as it is where a part of it before a `..`
+/// is a link, since the plain name is then another place.
+fn one_name(root: &Path, inside: RelPath) -> RelPath {
+    let mut at = root.to_path_buf();
+    let mut linked = false;
+    for part in inside.as_path().components() {
+        if part == Component::ParentDir && linked {
+            return inside;
+        }
+        at.push(part);
+        linked |= at.is_symlink();
+    }
+    inside.plain()
 }
 
 /// The checkout the common git directory of `root` belongs to, which is `root` itself where it is

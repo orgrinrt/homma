@@ -163,7 +163,7 @@ pub fn answer<M: OneShot>(
     brought: &mut Brought,
 ) -> SearchOut {
     let mut out = ask(places, asked, limit, now, brought);
-    out.beside = beside.of(&out.hits, now, brought);
+    out.beside = beside.of(&out.hits, &out.indexes, now, brought);
     summarised(out, summarise)
 }
 

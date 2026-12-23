@@ -345,22 +345,12 @@ impl AsRef<Path> for RelPath {
 }
 
 impl RelPath {
-    /// The same place with no `.` and no `..` in its name: each `..` is taken with the part before it,
-    /// which is there, since a path that climbs past its root is none of these.
+    /// The path with no `.` and no `..` in it: each `..` is taken with the part before it, which is there,
+    /// since a path that climbs past its root is none of these. It is told by the names alone, so where a
+    /// part before a `..` is a link the two are not one place.
     #[must_use]
     pub fn plain(&self) -> Self {
-        use std::path::Component;
-        let mut out = PathBuf::new();
-        for part in self.0.components() {
-            match part {
-                Component::ParentDir => {
-                    out.pop();
-                },
-                Component::Normal(name) => out.push(name),
-                Component::CurDir | Component::RootDir | Component::Prefix(_) => {},
-            }
-        }
-        Self(out)
+        Self(normalise(&self.0))
     }
 }
 

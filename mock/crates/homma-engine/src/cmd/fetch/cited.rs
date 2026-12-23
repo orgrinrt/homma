@@ -56,6 +56,7 @@ pub fn of(root: &Path, cfg: &Config, table: &FetchConfig, url: &str) -> Result<V
     );
     Ok(beside.of(
         &[],
+        &[],
         SystemTime::now(),
         &mut Brought::waiting(search.wait_secs),
     ))

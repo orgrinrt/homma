@@ -132,8 +132,13 @@ fn an_index_another_writer_holds_is_asked_as_it_stands_and_its_line_says_so() {
         assert!(
             said.contains(
                 "behind by 1 file, not brought current: another writer holds it, and a search waits 0 s \
-                 for all of them (`wait_secs` under `[search]`)"
+                 for all of them (`wait_secs` under `[search]`): busy: "
             ),
+            "{said}"
+        );
+        // The crate's own words, which name the wait it was given.
+        assert!(
+            said.contains("is held by another open index past 0s"),
             "{said}"
         );
         // THE CONTROL: once it is let go it is brought current.
@@ -143,4 +148,39 @@ fn an_index_another_writer_holds_is_asked_as_it_stands_and_its_line_says_so() {
         }
         assert_eq!(paths(&asked()), ["a.md", "b.md"]);
     }
+}
+
+// Mutation that fails it: an index asked with no wait and never again, or the wait not handed to the crate.
+// The writer lets go only once the question may have been asked, and the bound is far from reached.
+#[test]
+fn an_index_let_go_within_the_bound_is_brought_current() {
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path().join("c");
+    write(&dir.join("a.md"), "# A\n\nsaturation alpha\n");
+    let (file, writer) = written(&dir, false);
+    write(&dir.join("b.md"), "# B\n\nsaturation beta\n");
+    let places = [Place::at("c".to_string(), file)];
+    let letting_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        drop(writer);
+    });
+    let out = ask(
+        &places,
+        &Asked::words("saturation"),
+        10,
+        SystemTime::now(),
+        &mut Brought::waiting(60),
+    );
+    letting_go.join().unwrap();
+    assert!(
+        matches!(
+            out.indexes[0].currency,
+            Some(Currency::Refreshed {
+                added: 1,
+                ..
+            })
+        ),
+        "{out:?}"
+    );
+    assert_eq!(out.hits.len(), 2);
 }

@@ -47,7 +47,7 @@ fn run_over(places: &[Place], table: &SearchConfig, asked: &Asked) -> (SearchOut
     let main = discover::narrowed(places.to_vec(), &asked.only).unwrap();
     let mut brought = Brought::waiting(0);
     let mut out = super::ask(&main, asked, 10, at(NOW), &mut brought);
-    out.beside = beside.of(&out.hits, at(NOW), &mut brought);
+    out.beside = beside.of(&out.hits, &out.indexes, at(NOW), &mut brought);
     let mut text = Vec::new();
     crate::output::HumanRender::render_human(&out, &mut text).unwrap();
     (out, String::from_utf8(text).unwrap())
@@ -95,7 +95,7 @@ fn a_hit_of_the_main_list_is_not_given_again_and_the_group_is_filled_past_it() {
     let main = discover::narrowed(places, &question.only).unwrap();
     let one = ask(&main, &question, 1, at(NOW));
     let [held] = &one.hits[..] else { panic!("{:?}", one.hits) };
-    let groups = beside.of(&one.hits, at(NOW), &mut Brought::waiting(0));
+    let groups = beside.of(&one.hits, &one.indexes, at(NOW), &mut Brought::waiting(0));
     assert_eq!(groups[0].hits.len(), 2, "{groups:?}");
     assert!(
         groups[0]
@@ -282,6 +282,51 @@ fn an_index_is_brought_current_once_in_a_run() {
     for name in ["late.md", "new.md", "later.md"] {
         assert!(gives(&out, name), "{name}: {out:?}");
     }
+}
+
+// Mutation that fails it: a group that asked an index behind its files passed over in silence, where it holds
+// no hit above all, or one the answer has a line of said twice.
+#[test]
+fn a_group_says_which_of_its_indexes_are_behind_where_the_answer_does_not() {
+    use super::tests_current::{Other, built as corpus, write};
+    let t = tempfile::tempdir().unwrap();
+    let (notes, rules) = (t.path().join("notes"), t.path().join("rules"));
+    write(&notes.join("pier.md"), "# The pier\n\nlantern\n");
+    write(&rules.join("oar.md"), "# An oar\n\noar\n");
+    let places = [
+        Place::at(
+            "notes".to_string(),
+            corpus(&notes, &mut muisti::repo::Words),
+        ),
+        // Of another model, so it is never brought current.
+        Place::at("rules".to_string(), corpus(&rules, &mut Other)),
+    ];
+    let table = search(TABLE);
+    let of_notes = asked(&table, "lantern", None, &["notes"]);
+    // THE CONTROL: with every file held as it is there is nothing to say of the rules.
+    let (out, text) = run_over(&places, &table, &of_notes);
+    assert!(
+        out.beside[0].behind.is_empty() && !text.contains("BESIDE"),
+        "{text}"
+    );
+    write(&rules.join("lit.md"), "# Lit at dusk\n\nlantern\n");
+    let (out, text) = run_over(&places, &table, &of_notes);
+    assert!(out.beside[0].hits.is_empty());
+    assert!(
+        text.contains(
+            "BESIDE, by the preset `rules`\n  rules: behind by 1 file, not brought current: "
+        ),
+        "{text}"
+    );
+    let json = serde_json::to_value(&out).unwrap();
+    assert_eq!(
+        json["beside"][0]["behind"].as_array().unwrap().len(),
+        1,
+        "{json}"
+    );
+    let (out, _) = run_over(&places, &table, &asked(&table, "lantern", None, &[]));
+    assert_eq!(out.indexes.len(), 2);
+    assert!(out.beside[0].behind.is_empty(), "{out:?}");
 }
 
 // Mutation that fails it: the names of `beside` not checked where the table is read.
