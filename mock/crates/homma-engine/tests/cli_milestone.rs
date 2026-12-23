@@ -229,7 +229,7 @@ fn a_file_in_conflict_is_one_line_whatever_its_name_holds() {
     let (_dir, cfg) = clashing(12000, &["one\ntwo.txt", "p\u{e4}iv\u{e4} 1.txt"]);
     let (named, _) = said(&cfg, &["milestone", "branches", "--conflicts", "x"]);
     let files: Vec<&str> = named.lines().skip(1).collect();
-    assert_eq!(files, ["    one\\ntwo.txt", "    p\u{e4}iv\u{e4} 1.txt"]);
+    assert_eq!(files, ["    one\\u{a}two.txt", "    p\u{e4}iv\u{e4} 1.txt"]);
     let (json, _) = said(&cfg, &["--output", "json", "milestone", "branches", "x"]);
     let doc: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(doc["branches"][0]["conflicts"][0], "one\ntwo.txt");
@@ -278,8 +278,8 @@ fn git_that_fails(dir: &Path, sub: &str) -> String {
     )
 }
 
-/// A directory holding a `git` that runs `lines` of shell and hands the call to the real one, as a
-/// search path that begins with it.
+/// A directory holding a `git` that runs `lines` of shell, in which `$real` is the real one, and hands
+/// the call to that, as a search path that begins with it.
 #[cfg(unix)]
 fn git_through(dir: &Path, lines: &str) -> String {
     let real = std::process::Command::new("sh")
@@ -290,7 +290,7 @@ fn git_through(dir: &Path, lines: &str) -> String {
     let shim = dir.join("git");
     homma_fixture::script(
         &shim,
-        &format!("#!/bin/sh\n{lines}\nexec {real} \"$@\"\n"),
+        &format!("#!/bin/sh\nreal='{real}'\n{lines}\nexec \"$real\" \"$@\"\n"),
         0o755,
     );
     format!(
@@ -406,20 +406,34 @@ fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
         "a  land  1 lines  1 commits",
         "c  merge-trunk  2 lines  1 commits  conflicts: 1 file",
     );
-    for (sub, read) in [
-        ("rev-list", "0 lines  0 commits"),
-        ("rev-parse", "0 lines  1 commits"),
-        ("diff-tree", "0 lines  1 commits"),
-        ("merge-tree", "1 lines  1 commits"),
+    for (sub, read, starts) in [
+        // All three, and then each alone.
+        ("rev-list", "0 lines  0 commits", 1 + 3),
+        ("rev-parse", "0 lines  1 commits", 1 + 3),
+        ("diff-tree", "0 lines  1 commits", 1 + 3),
+        // All three, and then the one after the merge that was refused.
+        ("merge-tree", "1 lines  1 commits", 1 + 1),
     ] {
         let shims = tempfile::tempdir().unwrap();
-        // It fails where the tip of `b` is among its words or in its input, and hands the input on.
+        // It counts the calls that read a branch, and fails where the tip of `b` is among its words or in
+        // its input, having made each merge before that one.
         let path = git_through(
             shims.path(),
-            &format!(
-                "if [ \"$1\" = {sub} ]; then\n  case \"$*\" in *--stdin*) cat > \"$0.in\" ;; *) : > \"$0.in\" ;; esac\n  case \"$* $(cat \"$0.in\")\" in *{}*) echo 'fatal: not that one' >&2; exit 128 ;; esac\n  exec < \"$0.in\"\nfi",
-                tips[1]
-            ),
+            &r#"if [ "$1" = SUB ]; then
+  : > "$0.in"
+  case "$*" in *--stdin*) cat > "$0.in" ;; esac
+  case "$* $(cat "$0.in")" in *A_TIP*|*B_TIP*|*C_TIP*) echo started >> "$0.starts" ;; esac
+  case "$* $(cat "$0.in")" in *B_TIP*)
+    [ "$1" = merge-tree ] && sed '/B_TIP/,$d' "$0.in" | "$real" "$@"
+    echo 'fatal: not that one' >&2
+    exit 128 ;;
+  esac
+  exec < "$0.in"
+fi"#
+            .replace("SUB", sub)
+            .replace("A_TIP", &tips[0])
+            .replace("B_TIP", &tips[1])
+            .replace("C_TIP", &tips[2]),
         );
         let out = bin()
             .env("PATH", &path)
@@ -429,6 +443,8 @@ fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
         let said = String::from_utf8(out.stdout).unwrap();
         let b = format!("b  unreadable  {read}  reason: fatal: not that one");
         assert_eq!(said.lines().collect::<Vec<_>>(), [a, &b, c], "{sub}");
+        let started = std::fs::read_to_string(shims.path().join("git.starts")).unwrap();
+        assert_eq!(started.lines().count(), starts, "{sub}");
     }
 }
 

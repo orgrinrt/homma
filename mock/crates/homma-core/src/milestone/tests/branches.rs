@@ -5,7 +5,16 @@
 //! The milestone reports over repositories built here, never the live workspace.
 //! The branches report: calls, conflicts and the git failures a branch can carry.
 
-use super::super::branches::{Call, Merged, bases_of, branches, changed_of, commits_of, merges_of};
+use super::super::branches::{
+    Call,
+    Merged,
+    bases_of,
+    branches,
+    changed_of,
+    commits_of,
+    merges_of,
+    why_of,
+};
 use super::super::commit;
 use super::Fx;
 
@@ -219,6 +228,66 @@ fn a_branch_with_an_object_lost_is_unreadable_between_two_that_are_read() {
     assert_eq!(rows(), [a, of("b", 0, 0, Call::Unreadable, true), c]);
 }
 
+// Mutation that fails it: every branch of a start asked of alone where git refuses a merge in it, the first
+// of them called for the one that was refused, or the words of what merges files for git given for its own.
+#[test]
+fn the_merges_go_on_after_one_git_refuses() {
+    let fx = Fx::new();
+    // What merges one file says so and leaves a conflict, and what merges the other breaks, at which
+    // git ends.
+    std::fs::create_dir_all(fx.root().join(".git/info")).unwrap();
+    std::fs::write(
+        fx.root().join(".git/info/attributes"),
+        "own.txt merge=says\nbad.txt merge=breaks\n",
+    )
+    .unwrap();
+    let ran = fx.root().join(".git/ran");
+    let says = format!(
+        "echo of its own >&2; echo ran >> '{}'; false",
+        ran.display()
+    );
+    fx.git(&["config", "merge.says.driver", &says]);
+    fx.git(&["config", "merge.breaks.driver", "echo of its own >&2; exit 200"]);
+    fx.commit("bad.txt", "trunk\n");
+    fx.commit("own.txt", "trunk\n");
+    for (name, path, text) in [
+        ("a", "own.txt", "a\n"),
+        ("b", "bad.txt", "b\n"),
+        ("c", "own.txt", "c\nc\n"),
+        ("d", "bad.txt", "d\n"),
+        ("e", "free.txt", "e\n"),
+    ] {
+        off_the_trunk(&fx, name, path, text);
+    }
+    fx.git(&["switch", "-q", "d"]);
+    fx.commit("own.txt", "d\n");
+    fx.git(&["switch", "-q", "dev"]);
+    fx.commit("own.txt", "trunk again\n");
+    fx.commit("bad.txt", "trunk again\n");
+    let rows: Vec<_> = branches(fx.root(), "dev", "main")
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.call, b.conflicts, b.reason))
+        .collect();
+    let refused = rows[1].3.clone().expect("git's words");
+    assert!(
+        refused.contains("fatal: failure to merge") && !refused.contains("of its own"),
+        "{refused}"
+    );
+    let of = |name: &str, call, conflicts: &[&str]| {
+        let conflicts: Vec<String> = conflicts.iter().map(|file| file.to_string()).collect();
+        (name.to_string(), call, conflicts, None)
+    };
+    assert_eq!(rows[0], of("a", Call::MergeTrunk, &["own.txt"]));
+    assert_eq!(rows[1].1, Call::Unreadable);
+    assert_eq!(rows[2], of("c", Call::MergeTrunk, &["own.txt"]));
+    assert_eq!(rows[3].1, Call::Unreadable);
+    assert_eq!(rows[3].3.as_deref(), Some(refused.as_str()));
+    assert_eq!(rows[4], of("e", Call::Land, &[]));
+    // Three branches touch that file, and each is merged once.
+    assert_eq!(std::fs::read_to_string(ran).unwrap().lines().count(), 3);
+}
+
 // Mutation that fails it: the commits of all the branches given to each, or one that two parents lead to
 // counted twice.
 #[test]
@@ -226,6 +295,25 @@ fn the_commits_of_a_tip_are_those_it_reaches_among_the_ones_off_the_trunk() {
     let listed = "m l r\nl f\nr f\nf t\nx t\n";
     assert_eq!(commits_of(listed, &["m", "l", "x", "t"]), [4, 2, 1, 0]);
     assert_eq!(commits_of("", &["t"]), [0]);
+}
+
+// Mutation that fails it: the first line given for the reason, whoever wrote it, or a failure with no words
+// of git's own given none.
+#[test]
+fn the_reason_of_a_failure_is_git_s_own_lines_where_it_wrote_any() {
+    for (written, why) in [
+        (
+            "merging a.txt\nerror: no\n  fatal: stops\n",
+            "error: no\nfatal: stops",
+        ),
+        (
+            "merge-tree: x - not something\n\nand more",
+            "merge-tree: x - not something\nand more",
+        ),
+        (" \n", "git gave no reason"),
+    ] {
+        assert_eq!(why_of(written), why);
+    }
 }
 
 const ONE: &str = "1111111111111111111111111111111111111111";
@@ -267,16 +355,16 @@ fn the_lines_of_many_pairs_are_told_apart() {
 #[test]
 fn many_merges_are_told_apart() {
     let printed = format!("0\0{ONE}\0a b.txt\0c\0\x001\0{TWO}\0\x000\0{LONG}\0\0");
-    assert_eq!(
-        merges_of(&printed),
-        Some(vec![
-            Merged::Conflicted(vec!["a b.txt".to_string(), "c".to_string()]),
-            Merged::Clean(TWO.to_string()),
-            Merged::Conflicted(vec![]),
-        ])
-    );
-    assert_eq!(merges_of(""), Some(vec![]));
+    assert_eq!(merges_of(&printed), [
+        Merged::Conflicted(vec!["a b.txt".to_string(), "c".to_string()]),
+        Merged::Clean(TWO.to_string()),
+        Merged::Conflicted(vec![]),
+    ]);
+    assert_eq!(merges_of(""), []);
+    // One cut off in its files is not whole, and those before it are.
+    let cut = format!("1\0{TWO}\0\x000\0{ONE}\0a b.txt\0");
+    assert_eq!(merges_of(&cut), [Merged::Clean(TWO.to_string())]);
     for not in [format!("2\0{ONE}\0\0"), "1\0abc\0\0".to_string(), "fatal: no\n".to_string()] {
-        assert_eq!(merges_of(&not), None, "{not:?}");
+        assert_eq!(merges_of(&not), [], "{not:?}");
     }
 }

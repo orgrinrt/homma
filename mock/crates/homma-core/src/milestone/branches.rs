@@ -57,51 +57,90 @@ pub struct Branch {
     pub reason:    Option<String>,
 }
 
-/// How many branches one start of git is asked of. The lines written to it are then shorter than the
-/// least a pipe holds, with the longest ids a commit has, so git never waits to be read while it is
-/// still being written to.
-const AT_ONCE: usize = 30;
-
-/// What git answers of each of `asked`, one start for up to [`AT_ONCE`] of them: an answer or git's
-/// words for each, in order. Git ends at the first it cannot read, so where a start fails each it was
-/// given is asked of alone, and the failure is the one's that fails there.
+/// What git answers of each of `asked`, an answer or its words for each, in order, by one start for all
+/// of them. Where that fails git does not say at which, so each is asked of alone, and the failure is
+/// the one's that fails there.
 fn in_one_go<T, A>(
     asked: &[T],
-    ask: impl Fn(&[T]) -> Result<Vec<A>, String>,
+    ask: &impl Fn(&[T]) -> Result<Vec<A>, String>,
 ) -> Vec<Result<A, String>> {
-    fn answers<T, A>(
-        some: &[T],
-        ask: &impl Fn(&[T]) -> Result<Vec<A>, String>,
-    ) -> Vec<Result<A, String>> {
-        match ask(some) {
-            Ok(all) => all.into_iter().map(Ok).collect(),
-            Err(why) if some.len() == 1 => vec![Err(why)],
-            Err(_) => some.chunks(1).flat_map(|one| answers(one, ask)).collect(),
+    if asked.is_empty() {
+        return Vec::new();
+    }
+    match ask(asked) {
+        Ok(answers) => answers.into_iter().map(Ok).collect(),
+        Err(why) if asked.len() == 1 => vec![Err(why)],
+        Err(_) => {
+            asked
+                .chunks(1)
+                .flat_map(|one| in_one_go(one, ask))
+                .collect()
+        },
+    }
+}
+
+/// What `git` prints for `args`, `stdin` written to it, and why it failed where it did.
+fn printed(root: &Path, args: &[&str], stdin: Option<&str>) -> (String, Option<String>) {
+    match crate::release::git::named(root, args, &[], stdin) {
+        Ok(out) if out.ok() => (out.stdout, None),
+        Ok(out) => {
+            let why = why_of(&out.stderr);
+            (out.stdout, Some(why))
+        },
+        Err(e) => (String::new(), Some(e.to_string())),
+    }
+}
+
+/// The same, where nothing it printed is of use once it failed.
+fn said(root: &Path, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
+    match printed(root, args, stdin) {
+        (said, None) => Ok(said),
+        (_, Some(why)) => Err(why),
+    }
+}
+
+/// Why git failed, of all that was written on its standard error: the lines it begins as its own, since
+/// what merges a file for it writes there too, or all of them where it begins none.
+pub(crate) fn why_of(written: &str) -> String {
+    let lines = |own: bool| -> Vec<&str> {
+        written
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .filter(|line| !own || line.starts_with("error: ") || line.starts_with("fatal: "))
+            .collect()
+    };
+    let why = [lines(true), lines(false)]
+        .into_iter()
+        .find(|lines| !lines.is_empty())
+        .unwrap_or_else(|| vec!["git gave no reason"]);
+    why.join("\n")
+}
+
+/// The words for an answer of git's that is not in the form it is asked for in.
+const OUT_OF_FORM: &str = "git answered in a form that is not read here";
+
+/// `read`, or the words for an answer that is out of form.
+fn in_form<A>(read: Option<A>) -> Result<A, String> {
+    read.ok_or_else(|| OUT_OF_FORM.to_string())
+}
+
+/// What merging each of `tips` into `trunk` came to, in order. Git prints a merge as it is made and ends
+/// at the first it refuses, which is then the one after the last it printed, and the merges go on after
+/// that one, so each is made once.
+fn merged(root: &Path, trunk: &str, tips: &[&str]) -> Vec<Result<Merged, String>> {
+    let mut merged = Vec::with_capacity(tips.len());
+    while merged.len() < tips.len() {
+        let left = &tips[merged.len() ..];
+        let pairs: String = left.iter().map(|tip| format!("{trunk} {tip}\n")).collect();
+        let args = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "--stdin"];
+        let (said, why) = printed(root, &args, Some(&pairs));
+        merged.extend(merges_of(&said).into_iter().take(left.len()).map(Ok));
+        if merged.len() < tips.len() {
+            merged.push(Err(why.unwrap_or_else(|| OUT_OF_FORM.to_string())));
         }
     }
-    asked
-        .chunks(AT_ONCE)
-        .flat_map(|some| answers(some, &ask))
-        .collect()
-}
-
-/// What `git` prints for `args`, `stdin` written to it, or its words where it fails.
-fn said(root: &Path, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
-    let out = crate::release::git::named(root, args, &[], stdin).map_err(|e| e.to_string())?;
-    if out.ok() {
-        return Ok(out.stdout);
-    }
-    let words = [&out.stderr, &out.stdout]
-        .into_iter()
-        .map(|said| said.trim())
-        .find(|said| !said.is_empty())
-        .unwrap_or("git gave no reason");
-    Err(words.to_string())
-}
-
-/// `read`, or the words for an answer of git's that is not in the form it is asked for in.
-fn in_form<A>(read: Option<A>) -> Result<A, String> {
-    read.ok_or_else(|| "git answered in a form that is not read here".to_string())
+    merged
 }
 
 /// How many commits each of `tips` reaches among those `listed`, a line each with its parents after it,
@@ -172,24 +211,27 @@ pub(crate) enum Merged {
 }
 
 /// The merges `git merge-tree --stdin --name-only --no-messages` prints: for each `1` where it is clean
-/// and `0` where it is not, its tree, the files in conflict, and an empty field.
-pub(crate) fn merges_of(printed: &str) -> Option<Vec<Merged>> {
-    let mut fields = printed.split('\0');
-    let mut merges = Vec::new();
-    while let Some(clean) = fields.next().filter(|field| !field.is_empty()) {
+/// and `0` where it is not, its tree, the files in conflict, and an empty field. They are read up to the
+/// first that is not whole.
+pub(crate) fn merges_of(printed: &str) -> Vec<Merged> {
+    let mut fields = printed.split_terminator('\0');
+    let mut whole = || {
+        let clean = fields.next()?;
         let tree = fields.next().filter(|tree| is_id(tree))?;
-        let files = fields
-            .by_ref()
-            .take_while(|file| !file.is_empty())
-            .map(str::to_string)
-            .collect();
-        merges.push(match clean {
-            "1" => Merged::Clean(tree.to_string()),
-            "0" => Merged::Conflicted(files),
-            _ => return None,
-        });
-    }
-    Some(merges)
+        let mut files = Vec::new();
+        loop {
+            match fields.next()? {
+                "" => break,
+                file => files.push(file.to_string()),
+            }
+        }
+        match clean {
+            "1" => Some(Merged::Clean(tree.to_string())),
+            "0" => Some(Merged::Conflicted(files)),
+            _ => None,
+        }
+    };
+    std::iter::from_fn(&mut whole).collect()
 }
 
 /// Whether `text` is the id of an object, of either length git writes.
@@ -219,26 +261,32 @@ impl Reading {
         }
     }
 
+    /// Whether nothing read of it so far says another call.
+    fn lands(&self) -> bool {
+        self.branch.call == Call::Land
+    }
+
     fn unreadable(&mut self, why: String) {
         self.branch.call = Call::Unreadable;
         self.branch.reason = Some(why);
     }
 }
 
+/// The commit of each of `some`, in order.
+fn tips_of<'a>(some: &[&'a Reading]) -> Vec<&'a str> {
+    some.iter().map(|one| one.branch.tip.as_str()).collect()
+}
+
 /// Asks one thing of every branch of `readings` that has no other call yet than to land, and gives each
 /// its answer. One git fails on is unreadable, and is asked nothing more.
 fn each<A>(
     readings: &mut [Reading],
-    ask: impl Fn(&[&Reading]) -> Result<Vec<A>, String>,
+    ask: impl Fn(&[&Reading]) -> Vec<Result<A, String>>,
     take: impl Fn(&mut Reading, A),
 ) {
-    let lands = |reading: &&mut Reading| reading.branch.call == Call::Land;
-    let asked: Vec<&Reading> = readings
-        .iter()
-        .filter(|reading| reading.branch.call == Call::Land)
-        .collect();
-    let answers = in_one_go(&asked, ask);
-    for (reading, answer) in readings.iter_mut().filter(lands).zip(answers) {
+    let asked: Vec<&Reading> = readings.iter().filter(|one| one.lands()).collect();
+    let answers = ask(&asked);
+    for (reading, answer) in readings.iter_mut().filter(|one| one.lands()).zip(answers) {
         match answer {
             Ok(answer) => take(reading, answer),
             Err(why) => reading.unreadable(why),
@@ -258,9 +306,6 @@ pub(crate) fn read(
 ) -> Result<Vec<Branch>, MilestoneError> {
     let trunk_tree = git(root, &["rev-parse", &format!("{trunk}^{{tree}}")])?;
     let trunk_tree = trunk_tree.trim();
-    let tips_of = |some: &[&Reading]| -> Vec<String> {
-        some.iter().map(|one| one.branch.tip.clone()).collect()
-    };
     let mut readings: Vec<Reading> = tips
         .into_iter()
         .map(|(name, tip)| Reading::new(name, tip))
@@ -268,24 +313,24 @@ pub(crate) fn read(
     each(
         &mut readings,
         |some| {
-            let tips = tips_of(some);
-            let tips: Vec<&str> = tips.iter().map(String::as_str).collect();
-            let args = [&["rev-list", "--parents"], &tips[..], &["--not", trunk, "--"]].concat();
-            Ok(commits_of(&said(root, &args, None)?, &tips))
+            in_one_go(&tips_of(some), &|tips| {
+                let args = [&["rev-list", "--parents"], tips, &["--not", trunk, "--"]].concat();
+                Ok(commits_of(&said(root, &args, None)?, tips))
+            })
         },
         |reading, commits| reading.branch.commits = commits,
     );
-    readings.retain(|one| one.branch.commits > 0 || one.branch.call == Call::Unreadable);
+    readings.retain(|one| one.branch.commits > 0 || !one.lands());
     each(
         &mut readings,
         |some| {
-            let ranges: Vec<String> = tips_of(some)
-                .iter()
-                .map(|tip| format!("{trunk}...{tip}"))
-                .collect();
-            let mut args = vec!["rev-parse"];
-            args.extend(ranges.iter().map(String::as_str));
-            in_form(bases_of(&said(root, &args, None)?, some.len()))
+            in_one_go(&tips_of(some), &|tips| {
+                let ranges: Vec<String> =
+                    tips.iter().map(|tip| format!("{trunk}...{tip}")).collect();
+                let mut args = vec!["rev-parse"];
+                args.extend(ranges.iter().map(String::as_str));
+                in_form(bases_of(&said(root, &args, None)?, tips.len()))
+            })
         },
         |reading, base| {
             match base {
@@ -297,29 +342,24 @@ pub(crate) fn read(
     each(
         &mut readings,
         |some| {
-            // A commit and the one to take for its parent, so what is counted leads to the tip.
-            let pairs: String = some
-                .iter()
-                .map(|one| format!("{} {}\n", one.branch.tip, one.base))
-                .collect();
-            let args = [&["diff-tree", "--stdin", "-r", "-z"], &NUMSTAT[..]].concat();
-            let tips = tips_of(some);
-            let tips: Vec<&str> = tips.iter().map(String::as_str).collect();
-            in_form(changed_of(&said(root, &args, Some(&pairs))?, &tips))
+            in_one_go(some, &|some| {
+                // A commit and the one to take for its parent, so what is counted leads to the tip.
+                let pairs: String = some
+                    .iter()
+                    .map(|one| format!("{} {}\n", one.branch.tip, one.base))
+                    .collect();
+                let args = [&["diff-tree", "--stdin", "-r", "-z"], &NUMSTAT[..]].concat();
+                in_form(changed_of(
+                    &said(root, &args, Some(&pairs))?,
+                    &tips_of(some),
+                ))
+            })
         },
         |reading, changed| reading.branch.changed = changed,
     );
     each(
         &mut readings,
-        |some| {
-            let pairs: String = some
-                .iter()
-                .map(|one| format!("{trunk} {}\n", one.branch.tip))
-                .collect();
-            let args = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "--stdin"];
-            let merges = in_form(merges_of(&said(root, &args, Some(&pairs))?))?;
-            in_form((merges.len() == some.len()).then_some(merges))
-        },
+        |some| merged(root, trunk, &tips_of(some)),
         |reading, merged| {
             match merged {
                 Merged::Clean(tree) if tree == trunk_tree => reading.branch.call = Call::Empty,

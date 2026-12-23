@@ -22,9 +22,11 @@ The source of `202612232214-dnno_changelist.doc.lock.md`, four parts, each its t
 
 ## The branches
 
-- `mock/crates/homma-engine/tests/cli_milestone.rs`: the starts of git counted, and each start failing.
-- `mock/crates/homma-core/src/milestone/tests/branches.rs`: a branch git cannot read between two it can, and what git prints of many read apart.
-- `mock/crates/homma-core/src/milestone/branches.rs`, `range.rs`, `mod.rs`: the reading in one go, and the lines of a file read by the one reader.
+- `mock/crates/homma-engine/tests/cli_milestone.rs`: the starts of git counted, each start failing, and a file whose name holds the end of a line.
+- `mock/crates/homma-core/src/milestone/tests/branches.rs`: a branch git cannot read between two it can, a merge it refuses among them, and what git prints of many read apart.
+- `mock/crates/homma-core/src/milestone/branches.rs`, `range.rs`: the reading in one go, the merges after one that is refused, git's own lines of a failure, and the lines of a file read by the one reader.
+- `mock/crates/homma-core/src/release/sh.rs`: in `ended`, the input written while the output is read, and a pipe a program closed by its end; with its tests.
+- `mock/crates/homma-engine/src/cmd/milestone.rs`: a file on one line.
 
 ## The record
 
