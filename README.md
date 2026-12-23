@@ -55,6 +55,10 @@ Where a credential lives somewhere other than an environment variable, a forge c
 | `homma ask` | answers a question over a command's output piped to it, or over the files you name with `--of`, through that same small model, and an answer over files stands on quotes that are looked up in them first |
 | `homma read` | prints a file, and for a long one written in prose says first what's in it and which lines, through that same small model, with the command that gives you the rest |
 | `homma more` | prints the rest of a long answer an earlier call cut, by the number that call named |
+| `homma save` | commits the paths named and pushes the branch, and says it landed only once the remote holds it |
+| `homma replace` | makes one text another over many files, showing every file first and writing on a second call |
+| `homma diff` | shows what changed, a small change whole and a large one as its files and hunks, with a line for each part left out |
+| `homma wait` | blocks until a lock is free, a process has ended or a file is there, and gives up at a limit |
 | `homma capture` | copies what a person said to an agent session into the capture store |
 | `homma answers <op>` | takes answers and notes left on a page or channel into the capture store |
 | `homma org <op>` | the registry of who works here |

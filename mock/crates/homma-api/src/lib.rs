@@ -80,9 +80,12 @@ pub use config::tables::{
     ONESHOT_KEY_VAR,
     ReadConfig,
     ReleaseConfig,
+    ReplaceConfig,
     SUMMARY_LIMIT,
+    SaveConfig,
     SearchConfig,
     SummaryConfig,
+    WaitConfig,
     WhatConfig,
 };
 pub use config::unreadable::{UNREADABLE, Unreadable};

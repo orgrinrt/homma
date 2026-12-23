@@ -269,7 +269,8 @@ pub(crate) fn link_memory(link: &ContainedPath, target: &ContainedPath) -> io::R
 }
 
 /// A path from `from` to `to`, both absolute, using `..` as needed.
-fn relative_from(from: &Path, to: &Path) -> PathBuf {
+#[must_use]
+pub fn relative_from(from: &Path, to: &Path) -> PathBuf {
     let from: Vec<_> = from.components().collect();
     let to: Vec<_> = to.components().collect();
     let shared = from

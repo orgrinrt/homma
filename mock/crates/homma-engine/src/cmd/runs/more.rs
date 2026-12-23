@@ -16,8 +16,9 @@ use crate::cmd::more::{self, Cut};
 use crate::cmd::read::{self, Asked};
 use crate::cmd::{Engine, Globals, Outcome, config_path, load_config, org, unfit};
 
-/// The manifest the line names, where there is one: each verb here runs without one.
-fn manifest(globals: &Globals) -> Result<Option<Config>> {
+/// The manifest the line names, where there is one: each verb that answers through the frame and
+/// needs no workspace reads its tables of it and runs without.
+pub(super) fn manifest(globals: &Globals) -> Result<Option<Config>> {
     if config_path(globals).exists() {
         load_config(globals).map(Some)
     } else {

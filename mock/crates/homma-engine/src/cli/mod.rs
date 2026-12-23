@@ -29,6 +29,7 @@ pub mod archive;
 pub mod ask;
 pub mod bounds;
 pub mod capture;
+pub mod diff;
 pub mod docs;
 pub mod engine;
 pub mod forge;
@@ -43,9 +44,11 @@ pub mod oneshot;
 pub mod org;
 pub mod read;
 pub mod release;
+pub mod replace;
 pub mod repo;
 pub mod rules;
 pub mod sample;
+pub mod save;
 #[cfg(feature = "search")]
 pub mod search;
 pub mod seat;
@@ -58,6 +61,7 @@ pub mod surface;
 pub mod tools;
 pub mod values;
 pub mod verify;
+pub mod wait;
 pub mod what;
 
 /// A handler that records what a line ran, for the tests that read one.
@@ -168,6 +172,10 @@ homma!(
     ask::Ask,
     read::Read,
     more::More,
+    save::Save,
+    replace::Replace,
+    diff::Diff,
+    wait::Wait,
     summarise::Summarise,
     oneshot::Oneshot,
     sample::Sample,
@@ -204,6 +212,10 @@ homma!(
     ask::Ask,
     read::Read,
     more::More,
+    save::Save,
+    replace::Replace,
+    diff::Diff,
+    wait::Wait,
     summarise::Summarise,
     oneshot::Oneshot,
     sample::Sample,

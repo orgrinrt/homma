@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The tables of the reading passes: `[search]`, `[summary]`, `[ask]`, `[more]` and `[read]`.
+//! The tables one verb reads each: `[search]`, `[summary]`, `[ask]`, `[more]`, `[read]` and the ones
+//! beside them.
 
 use std::collections::BTreeMap;
-use std::num::{NonZeroU64, NonZeroUsize};
+use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -174,6 +175,41 @@ impl Default for MoreConfig {
     }
 }
 
+/// How `homma save` meets a branch that moves, the `[save]` table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SaveConfig {
+    /// How often a push that lost to another writer is made, each time over what came in.
+    pub tries: NonZeroU32,
+}
+
+impl Default for SaveConfig {
+    fn default() -> Self {
+        Self {
+            tries: NonZeroU32::new(5).expect("five is above zero"),
+        }
+    }
+}
+
+/// What bounds `homma wait`, the `[wait]` table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WaitConfig {
+    /// The most seconds a wait lasts where its line gives no limit.
+    pub limit_seconds: u64,
+    /// How long a wait sleeps between two looks, where nothing wakes it.
+    pub poll_millis:   NonZeroU64,
+}
+
+impl Default for WaitConfig {
+    fn default() -> Self {
+        Self {
+            limit_seconds: 110,
+            poll_millis:   NonZeroU64::new(200).expect("two hundred is above zero"),
+        }
+    }
+}
+
 /// What the name of a file ends with, opening with a dot: `.md`, `.md.tmpl`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -231,6 +267,15 @@ impl Default for ReadConfig {
             members:     false,
         }
     }
+}
+
+/// What `homma replace` may not write, the `[replace]` table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReplaceConfig {
+    /// The verb that writes a tool's own record, by the git pathspec of the files it is in, read
+    /// from the top of the repository they are in; empty unless set.
+    pub written_by: BTreeMap<String, String>,
 }
 
 /// A workspace's own words for `homma what`, the `[what]` table: groups of
@@ -302,6 +347,31 @@ mod tests {
         assert_eq!(m.max_bytes, 16 * 1024 * 1024);
         assert!(toml::from_str::<MoreConfig>("cap_bytes = 0\n").is_err());
         assert!(toml::from_str::<MoreConfig>("keep = 1\n").is_err());
+    }
+
+    /// Failing control: a `u64` interval takes `0`, and a table that reads an unknown key takes
+    /// `limit`.
+    #[test]
+    fn the_wait_table_has_its_defaults_and_refuses_an_interval_of_nothing_and_an_unknown_key() {
+        let w: WaitConfig = toml::from_str("limit_seconds = 0\n").unwrap();
+        assert_eq!((w.limit_seconds, w.poll_millis.get()), (0, 200));
+        assert_eq!(WaitConfig::default().limit_seconds, 110);
+        assert!(toml::from_str::<WaitConfig>("poll_millis = 0\n").is_err());
+        assert!(toml::from_str::<WaitConfig>("limit = 1\n").is_err());
+    }
+
+    /// Failing control: a `u32` count takes `0`, and a table that reads an unknown key takes `try`.
+    #[test]
+    fn the_save_and_replace_tables_have_their_defaults_and_refuse_an_unknown_key() {
+        assert_eq!(toml::from_str::<SaveConfig>("").unwrap().tries.get(), 5);
+        assert!(toml::from_str::<SaveConfig>("tries = 0\n").is_err());
+        assert!(toml::from_str::<SaveConfig>("try = 1\n").is_err());
+        let none = toml::from_str::<ReplaceConfig>("").unwrap();
+        assert!(none.written_by.is_empty());
+        let r: ReplaceConfig =
+            toml::from_str("[written_by]\n\"*.synced\" = \"keep sync\"\n").unwrap();
+        assert_eq!(r.written_by["*.synced"], "keep sync");
+        assert!(toml::from_str::<ReplaceConfig>("write_by = {}\n").is_err());
     }
 
     /// Failing control: an ending of any text reads `md`, which `format.cmd` ends with too, and a

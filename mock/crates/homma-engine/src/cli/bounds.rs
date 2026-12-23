@@ -16,3 +16,9 @@ pub const REPEATED: usize = 16;
 
 /// What git hands a hook after its own arguments.
 pub const HOOK_ARGS: usize = 32;
+
+/// The paths a verb is given.
+pub const PATHS: usize = 512;
+
+/// The hunks a change is asked for by.
+pub const HUNKS: usize = 512;

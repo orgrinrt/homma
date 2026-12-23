@@ -44,6 +44,9 @@ regex = "1"
 # The code spans of a rule are the ones a CommonMark reader gives, so `homma tools uncovered` reads
 # them through one, with none of its other features.
 pulldown-cmark = { version = "0.13", default-features = false }
+# The edit of `homma replace`: ranges over many files, held to the bytes they were found in. The
+# registry's crate, which `homma-org` reads, builds on the same one.
+mockspace-store = { git = "https://github.com/hiisi-digital/mockspace.git", branch = "dev" }
 # The index crate, through which `homma search` opens every index of the workspace and asks them as
 # one. Turning `search` off leaves the verb and its code out of the build and nothing more: cargo
 # resolves an optional git dependency whether its feature is on or not, so homma is publishable only
@@ -71,7 +74,7 @@ notko = { version = "0.0.1", default-features = false }
 # A child the engine may have to end leads a process group, and the group is ended by a signal sent
 # from homma, never by whatever `kill` is on `PATH`. A removal walks its paths by held directory
 # handles, opening each level from the one above it and following no link.
-rustix = { version = "1.1.6", features = ["fs", "process"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "process"] }
 
 [dev-dependencies]
 assert_cmd = "2"

@@ -1,0 +1,11 @@
+error[E0277]: the flag is not one that is given many times
+  --> tests/refused/line/a_flag_given_once_given_as_one_of_many.rs:15:10
+   |
+15 |         .with_one_of::<Limit, _>(number("3"))
+   |          ^^^^^^^^^^^ the trait `line::Repeated` is not implemented for `kolli::Value<Number>`
+   |
+help: the trait `line::Repeated` is implemented for `kolli::Values<V, N>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<V: FromArg, const N: usize> Repeated for Values<V, N> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -278,3 +278,16 @@ fn a_renamed_file_is_a_deletion_and_an_addition_in_both_reports() {
         .collect();
     assert_eq!(rows, [(ROOT_UNIT, 2, 2, 2)]);
 }
+
+// Mutation that fails it: a file's name read out of the patch's headers, where git writes this one in
+// quotes and with escapes, by which the file is passed over.
+#[test]
+fn a_file_whose_name_git_writes_in_quotes_is_read() {
+    let fx = Fx::new();
+    let start = fx.commit("seed.txt", "x\n");
+    let name = "src/a \"q\"\t\u{e4}.rs";
+    fx.commit(name, "fn a() {}\n// FIXME: found\n");
+    let found = stand_ins(fx.root(), &start, "dev").unwrap();
+    let rows: Vec<_> = found.iter().map(|s| (s.file.as_str(), s.line)).collect();
+    assert_eq!(rows, [(name, 2)]);
+}

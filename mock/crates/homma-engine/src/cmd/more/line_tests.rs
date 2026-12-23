@@ -172,3 +172,31 @@ fn a_word_a_shell_would_read_as_more_than_itself_is_in_single_quotes() {
     assert_eq!(quoted("a\nb"), "$'a\\nb'");
     assert_eq!(quoted(""), "''");
 }
+
+// Mutation that fails it: a list written in another order, with no `--` before a word of it that opens
+// with a dash, or a word more than the reader takes.
+#[test]
+fn a_list_and_one_of_a_flag_given_many_times_are_read_back_and_a_crowded_list_is_none() {
+    use crate::cli::diff::{Diff, Hunk};
+
+    let place = Word::read("a b:3").unwrap();
+    let paths = ["-x y", "land"].map(|path| Word::read(path).unwrap());
+    let line = Line::<Diff, set![Homma]>::new()
+        .with_one_of::<Hunk, _>(place)
+        .operands(paths.into())
+        .unwrap();
+    let seen = read_back(&line.words());
+    assert_eq!(seen.ran, "diff");
+    assert_eq!(seen.all("hunk"), ["a b:3"]);
+    assert_eq!(seen.all("path"), ["-x y", "land"]);
+
+    let crowd = |n: usize| (0 .. n).map(|_| Word::read("a").unwrap()).collect();
+    let bare = || Line::<Diff, set![Homma]>::new();
+    let most = crate::cli::bounds::PATHS;
+    assert!(bare().operands(crowd(most)).is_ok());
+    let refused = bare().operands(crowd(most + 1)).err().unwrap();
+    assert_eq!(refused, Crowded {
+        given: most + 1,
+        most,
+    });
+}

@@ -29,6 +29,7 @@ pub mod capture;
 pub mod config;
 pub mod declared;
 // homma's roots outside any repository read through `renki-dirs`, which builds on unix only
+pub mod diff;
 #[cfg(unix)]
 pub mod dirs;
 pub mod docs;
@@ -51,9 +52,11 @@ pub mod org;
 pub mod read;
 pub mod registry;
 pub mod release;
+pub mod replace;
 pub mod repo;
 pub mod rules;
 mod runs;
+pub mod save;
 #[cfg(feature = "search")]
 pub mod search;
 pub mod seat;
@@ -68,6 +71,7 @@ pub mod tools;
 pub mod unfit;
 pub(crate) mod util;
 pub mod verify;
+pub mod wait;
 pub mod what;
 
 /// Outcome of running a command body.

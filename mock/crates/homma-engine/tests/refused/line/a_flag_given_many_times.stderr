@@ -1,4 +1,4 @@
-error[E0277]: the flag takes no value a line can give
+error[E0277]: the flag takes no value by `with_value`: one given many times is given it by `with_one_of`
   --> tests/refused/line/a_flag_given_many_times.rs:15:10
    |
 15 |         .with_value::<Many, _>(text("a"))

@@ -1,0 +1,50 @@
+ab97a5b3 chore: lock src changelist 202612230433-fk13
+195a3a59 test: record the run over the save and the replace
+6ecc832b fix: tell a save's own commit from another session's
+baa12349 chore: lock doc changelist 202612230433-fk13
+b46c6c80 docs: correct the save's design after the second reading
+34e19521 docs: list the design's corrections after the second reading
+d9cc62bb docs: say what the second reading of the source found
+734162bb chore: unlock design round, deprecate its locked design
+885a791d chore: regenerate generated files after merge
+25a43188 chore: merge dev into work/homma-save-wait-diff
+9c07d024 fix: hold a save to its own branch, files and remote
+4b8af70f chore: lock doc changelist 202612230433-fk13
+a4bd00b6 docs: correct the save's design after the reading of its source
+9543951e docs: list the design's corrections after the source's reading
+cf4b8f3a docs: say what the reading of the source changes in the save
+7ae9cb9c chore: unlock design round, deprecate its locked design
+ae681d76 feat: add homma save and homma replace
+f992f784 feat: count a branch's conflicts and narrow a status by population
+aa76f708 chore: merge dev into work/homma-small-verbs
+f0f4bb78 chore: close design round 202612230430-b3yv
+d2bc0b82 chore: lock src changelist 202612230430-b3yv
+30d95661 test: record the whole suite
+e10903f0 docs: list the source of the save and replace verbs
+713d1050 chore: lock doc changelist 202612230433-fk13
+710a1590 docs: design a save and a replace that hold what they say
+d82f0a09 docs: list what the save and replace design changes, again
+3a8aebba docs: say what the reading of the two verbs changes
+06110e6e docs: return to the save and replace topics after a reading
+cd8cde90 test: hold that a population left out is not read
+7c24fbf9 chore: lock doc changelist 202612230430-b3yv
+9d897f9b docs: say what every status answer holds and what a selection leaves
+ee184b62 docs: design the save and replace verbs
+bda73b20 docs: open the correction on what every status answer holds
+21944ac0 chore: unlock design round, deprecate its locked design
+6c542013 test: record the suite over the selection of a status
+39edf4b5 docs: list what the save and replace design changes
+abd23097 docs: open a round on the save and the replace verbs
+14026139 feat: read only the populations a status is asked for
+34df5730 test: hold a corpus that says who wrote it to its two filters
+60a5108e docs: list the source of a status of the populations named
+3b17efff chore: lock doc changelist 202612230430-b3yv
+1f67c1cc docs: have a status read only the populations it is asked for
+af4b12c7 docs: open a round on a status of the populations named
+89698914 chore: close design round 202612230403-cx1h
+c70406c9 chore: lock src changelist 202612230403-cx1h
+41ffcad9 fix: keep a branch on one line whatever git said of it
+b7395391 feat: count the conflicts of a branch and name them where asked
+0cff90d7 docs: list the source of the count of conflicts
+9e90b76e chore: lock doc changelist 202612230403-cx1h
+a4fe54bb docs: count the conflicts of a branch and name them where asked

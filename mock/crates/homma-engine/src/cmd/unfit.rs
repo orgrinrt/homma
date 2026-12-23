@@ -23,6 +23,8 @@ pub enum Unfit {
     Part(Vec<&'static str>),
     /// A set of which one must be given, with none given.
     Neither(Vec<&'static str>),
+    /// Two that must differ, given the same.
+    Same(&'static str, &'static str),
     /// One only the verbs of its group read, given before a word handed to a tool.
     HandedOn(&'static str),
 }
@@ -49,6 +51,7 @@ impl fmt::Display for Unfit {
             } => write!(f, "`{given}` is read only with `{needs}`"),
             Self::Part(set) => write!(f, "{} are given together or not at all", listed(set)),
             Self::Neither(set) => write!(f, "one of {} must be given", listed(set)),
+            Self::Same(a, b) => write!(f, "`{a}` and `{b}` are the same"),
             Self::HandedOn(given) => write!(f, "`{given}` is not read by a verb of a tool"),
         }
     }

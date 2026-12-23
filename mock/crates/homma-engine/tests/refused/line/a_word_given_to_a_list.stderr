@@ -1,4 +1,4 @@
-error[E0277]: no line gives the words of a list
+error[E0277]: the operand takes no single word: a list is given its words by `operands`
   --> tests/refused/line/a_word_given_to_a_list.rs:14:45
    |
 14 |     let _ = Line::<Read, set![Tool]>::new().operand(text("a")).typed();

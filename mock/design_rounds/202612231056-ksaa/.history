@@ -1,0 +1,50 @@
+ce885832 chore: lock src changelist 202612231056-ksaa
+8ca362a7 test: record the whole suite over the save
+53262ba8 fix: hold a save against the branch by git's own difference
+b9ef4506 fix: read a flag without a value as the argument reader gives it now
+a6809e31 docs: list the source of a save held by git's own difference
+07e0c999 chore: lock doc changelist 202612231056-ksaa
+f91f6142 docs: ask git what differs from the branch at a save's paths
+293d7a6c docs: hold a save against the branch by git itself
+56c431b4 chore: merge dev into work/homma-save-wait-diff
+e87efdca feat: route a search by where it is asked and let a hook row block
+b9ef224f chore: close design round 202612230949-q6wc
+646625f2 chore: lock src changelist 202612230949-q6wc
+06a3e759 test: record the whole suite with the citation bounded
+6e8372fd fix: bound what a citation reads and give no copy of a hit twice
+43c0bbda chore: lock doc changelist 202612230949-q6wc
+cbb2e15e docs: bound what a citation reads and say when two hits are one
+c0c15b8b docs: topic on what a citation may read and a group may repeat
+dd6ad409 chore: close design round 202612230922-gy9k
+25d5fbea chore: lock src changelist 202612230922-gy9k
+48350ed7 test: record the runs over the save
+d51a701b chore: regenerate the design's document
+40aa3d76 fix: tell a save by what the branch holds and not by a file's name
+4747bcd3 docs: list the source of what a save is told by
+dc8b540c chore: lock doc changelist 202612230922-gy9k
+7cc7eef7 docs: design a save held to what the branch holds
+de7b1dcf docs: list what the save's design says more of
+aa5a9651 docs: open a round on what a save is told by
+4d28e861 chore: close design round 202612230727-do2x
+220f4e26 chore: lock src changelist 202612230727-do2x
+08cfab84 test: record the runs over the diff
+91b0be35 chore: regenerate the design's document
+50191412 fix: refuse a diff over a head that does not read
+6d6d4a84 chore: close design round 202612230744-xzg4
+64918e70 chore: lock src changelist 202612230744-xzg4
+f40c8bc0 test: record the whole suite with the search routed
+a75f4a9a chore: lock doc changelist 202612230727-do2x
+46c0d5be docs: say what a head before the first commit is
+8ac8b524 docs: list the three sentences
+3c334cea docs: say which three sentences of the diff's design are put right
+d0ddb12b chore: unlock design round, deprecate its locked design
+9aa511fe chore: merge dev into work/homma-search-routes
+3bb131af test: record the run over the search of files
+46d17a7d chore: lock doc changelist 202612230744-xzg4
+fd88e8ac docs: say what a citation names and what a search outside asks
+166c00b3 docs: say what the first source of the search showed
+90839f45 chore: unlock design round, deprecate its locked design
+77579c22 fix: read a citation only where it is one and say what was not asked
+b0c9caaf chore: regenerate the design's document
+2de99c92 docs: list the frame's lists in the diff's source
+38b7ef69 chore: lock doc changelist 202612230727-do2x

@@ -1,0 +1,11 @@
+error[E0277]: the operand takes no list of words
+  --> tests/refused/line/a_list_given_where_a_word_must_be.rs:15:10
+   |
+15 |         .operands(vec![])
+   |          ^^^^^^^^ the trait `Listed` is not implemented for `kolli::Several<Text, 2>`
+   |
+help: the trait `Listed` is implemented for `kolli::Rest<V, N>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<V: FromArg, const N: usize> Listed for Rest<V, N> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
