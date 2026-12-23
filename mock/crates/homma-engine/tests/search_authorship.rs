@@ -21,10 +21,8 @@ use support::{bin, clone_at, git_in, minimal_config_toml};
 const NOTE: &str = "# The gate\n\nThe lantern beside the gate is slow.\n\nAnswered:\n\n> Leave the \
                     harbour alone.\n";
 
-/// The one hit in the speaker's quote.
-const QUOTE: (&str, u64) = ("gate.md", 7);
-
-/// A workspace whose one corpus is `notes`, its index built of what `authored` makes of the corpus.
+/// A workspace whose one corpus is `notes`, its index built of what `authored` makes of the corpus
+/// before [`NOTE`] is written, so every search brings it current first.
 fn workspace(authored: impl FnOnce(Corpus) -> Corpus) -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
     clone_at(dir.path(), ".", None);
@@ -34,9 +32,10 @@ fn workspace(authored: impl FnOnce(Corpus) -> Corpus) -> (tempfile::TempDir, Str
     std::fs::create_dir_all(notes.join(".muisti")).unwrap();
     std::fs::write(notes.join("muisti.toml"), "").unwrap();
     std::fs::write(notes.join(".gitignore"), ".muisti/\n").unwrap();
-    std::fs::write(notes.join("gate.md"), NOTE).unwrap();
+    std::fs::write(notes.join("first.md"), "# First\n\nNothing asked for.\n").unwrap();
     git_in(dir.path(), &["add", "notes"]);
     index(&notes, &authored(Corpus::new(&notes)));
+    std::fs::write(notes.join("gate.md"), NOTE).unwrap();
     let cfg = cfg.to_str().unwrap().to_string();
     (dir, cfg)
 }
@@ -69,7 +68,14 @@ fn search(cfg: &str, args: &[&str]) -> (Vec<(String, u64)>, String) {
             )
         })
         .collect();
-    (hits, doc["indexes"][0]["notes"].to_string())
+    let indexes = doc["indexes"].as_array().unwrap();
+    assert_eq!(indexes.len(), 1, "{indexes:?}");
+    (hits, indexes[0]["notes"].to_string())
+}
+
+/// The one hit of `gate.md` at `line`.
+fn gate(line: u64) -> [(String, u64); 1] {
+    [("gate.md".to_string(), line)]
 }
 
 /// `corpus` with a class for its text and a speaker for its quotes.
@@ -77,22 +83,28 @@ fn authored(corpus: Corpus) -> Corpus {
     corpus.class(DocClass::Research).speaker("Answered")
 }
 
-// Mutation that fails it: the class taken out of `authored`, or the speaker.
+// Mutation that fails it: either filter not handed to the index, or the class or the speaker lost, by
+// the build or by the refresh the search makes.
 #[test]
 fn a_corpus_that_declares_its_class_and_its_speaker_is_narrowed_by_both() {
     let (_dir, cfg) = workspace(authored);
-    let quote = (QUOTE.0.to_string(), QUOTE.1);
     // `harbour` stands in the speaker's quote and `lantern` in the text around it.
     for spoken in [&["--spoken"][..], &["--class", "human"]] {
         let (hits, notes) = search(&cfg, &[spoken, &["harbour"]].concat());
-        assert_eq!(hits, [quote.clone()], "{spoken:?}: {notes}");
+        assert_eq!(hits, gate(7), "{spoken:?}: {notes}");
         let (hits, notes) = search(&cfg, &[spoken, &["lantern"]].concat());
         assert!(hits.is_empty(), "{spoken:?}: {hits:?} {notes}");
     }
     let (hits, notes) = search(&cfg, &["--class", "research", "lantern"]);
-    assert_eq!(hits.len(), 1, "{notes}");
+    assert_eq!(hits, gate(3), "{notes}");
     let (hits, notes) = search(&cfg, &["--class", "research", "harbour"]);
     assert!(hits.is_empty(), "{hits:?} {notes}");
+    // A listing takes a document whole, and one with a quote in it is the speaker's.
+    let (hits, notes) = search(&cfg, &["--spoken"]);
+    assert_eq!(hits, gate(1), "{notes}");
+    let (hits, notes) = search(&cfg, &["--class", "research"]);
+    let listed = |file: &str| hits.iter().any(|(path, _)| path == file);
+    assert!(listed("first.md") && !listed("gate.md"), "{hits:?} {notes}");
 }
 
 // Mutation that fails it: a corpus that declares nobody answered as though it had, or left out of
