@@ -12,7 +12,7 @@ help: the trait `Root` is not implemented for `tool::Group`
 help: the trait `Root` is implemented for `Tool`
   --> tests/refused/line/tool/mod.rs
    |
-   | impl line::Root for Tool {}
+   | impl line::Root for Tool {
    | ^^^^^^^^^^^^^^^^^^^^^^^^
 note: required for `Cons<tool::Group, kolli::Empty>` to implement `Reaches<tool::Leaf, Here>`
   --> tests/refused/line/tool/../../../../src/cmd/more/line.rs

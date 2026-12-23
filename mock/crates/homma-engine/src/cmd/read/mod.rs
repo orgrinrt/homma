@@ -129,7 +129,7 @@ fn settings(cfg: Option<&Config>) -> Result<ReadConfig> {
 }
 
 /// The text of the file at `path`, or why it has none, in a line.
-fn text_of(path: &str) -> Result<String, String> {
+pub(crate) fn text_of(path: &str) -> Result<String, String> {
     let at = Path::new(path);
     let failed = |e: std::io::Error| format!("`{path}`: {e}");
     if !std::fs::metadata(at).map_err(failed)?.is_file() {

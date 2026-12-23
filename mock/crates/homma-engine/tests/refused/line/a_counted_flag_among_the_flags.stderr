@@ -1,4 +1,26 @@
-error[E0277]: a flag that must be given, or that no line can give, is left out of this line
+error[E0277]: a command with a counted flag has no line
+  --> tests/refused/line/a_counted_flag_among_the_flags.rs:14:13
+   |
+14 |     let _ = Line::<Counted, set![Tool]>::new().typed();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Lined` is not implemented for `Cons<line::Place<Louder, Barred>, kolli::Empty>`
+   |
+help: the following other types implement trait `Lined`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<F, T: Lined> Lined for Cons<Place<F, Open>, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<line::Place<F, Open>, T>`
+   | impl<F, T: Lined> Lined for Cons<Place<F, Owed>, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<line::Place<F, Owed>, T>`
+note: required by a bound in `line::Line::<C, P>::new`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn new<I>() -> Self
+   |            --- required by a bound in this associated function
+...
+   |         <C::Flags as Places>::Fresh: Lined,
+   |                                      ^^^^^ required by this bound in `Line::<C, P>::new`
+
+error[E0277]: a flag that must be given is left out of this line
   --> tests/refused/line/a_counted_flag_among_the_flags.rs:14:48
    |
 14 |     let _ = Line::<Counted, set![Tool]>::new().typed();

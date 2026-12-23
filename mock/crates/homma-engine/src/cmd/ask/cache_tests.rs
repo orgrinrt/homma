@@ -156,7 +156,7 @@ fn an_ask_sweeps_its_cache_before_it_answers_even_a_refused_one() {
         ws.path().display().to_string()
     ))
     .unwrap();
-    let out = super::run(&cfg, ws.path(), &["anything".to_string()]).unwrap();
+    let out = super::run(&cfg, ws.path(), &["anything".to_string()], &[], &[]).unwrap();
     assert!(
         matches!(out, crate::cmd::Outcome::ReportedFailure),
         "the pass is off by default, so the ask is refused"

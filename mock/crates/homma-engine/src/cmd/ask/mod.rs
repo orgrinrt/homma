@@ -11,19 +11,24 @@
 //! The output is cut into chunks by
 //! content ([`chunks`]); a question-neutral partial is kept per chunk and an answer per
 //! question over a set of chunks ([`cache`]), so unchanged chunks are not read again.
+//!
+//! `homma ask --of <path> <question>` answers over files instead ([`files`]), by quotes each checked
+//! against its file.
 
 use std::io::{IsTerminal, Read};
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use homma_api::AskConfig;
+use homma_api::{AskConfig, SummaryConfig};
 use homma_core::Config;
 
 use crate::cmd::Outcome;
+use crate::cmd::more::{self, Answer, Cut};
 use crate::cmd::summary::{self, Budget, OneShot, call, version_of};
 
 pub mod cache;
 pub mod chunks;
+pub mod files;
 
 #[cfg(test)]
 mod cache_tests;
@@ -32,6 +37,7 @@ mod tests;
 
 use cache::{Asker, Cache};
 use chunks::Chunk;
+use files::Input;
 
 /// The rules of a call that makes partials: one question-neutral section per chunk.
 pub const PARTIAL_RULES: &str = "\
@@ -297,12 +303,18 @@ fn sections(said: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// `homma ask`: the output on stdin read and the answer printed with a line saying where it came
-/// from. Exits 1 with one line and no answer where the pass is off or a call fails.
+/// `homma ask`: the output on stdin read, or the files `of` and the rests kept under `kept_rests`
+/// where any is named, and the answer printed with a line saying where it came from. Exits 1 with one line and no answer where the pass is off or a call fails.
 ///
 /// # Errors
 /// The `[summary]` table does not read, or stdin cannot be read.
-pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
+pub fn run(
+    cfg: &Config,
+    root: &Path,
+    question: &[String],
+    of: &[String],
+    kept_rests: &[u64],
+) -> Result<Outcome> {
     let settings = summary::settings(cfg)?;
     let question = question.join(" ");
     let refuse = |why: String| {
@@ -327,6 +339,13 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
             "the summarising pass is off; `enabled = true` under `[summary]` in homma.toml turns it on"
                 .to_string(),
         );
+    }
+    if !of.is_empty() || !kept_rests.is_empty() {
+        let cache = match cache {
+            Ok(c) => c,
+            Err(why) => return refuse(format!("no place for the cache: {why}")),
+        };
+        return over_files(cfg, root, &settings, &cache, &question, of, kept_rests);
     }
     let stdin = std::io::stdin();
     let Some(output) = read_piped(stdin.is_terminal(), stdin.lock())? else {
@@ -358,6 +377,55 @@ pub fn run(cfg: &Config, root: &Path, question: &[String]) -> Result<Outcome> {
         },
         Err(why) => refuse(why),
     }
+}
+
+/// The answer over the files `of` and the rests kept under `kept_rests`, through the frame. Exit 1
+/// with one line and no answer where there is none.
+///
+/// # Errors
+/// `[more]` does not read, or the streams cannot be written.
+fn over_files(
+    cfg: &Config,
+    root: &Path,
+    settings: &SummaryConfig,
+    cache: &Cache,
+    question: &str,
+    of: &[String],
+    kept_rests: &[u64],
+) -> Result<Outcome> {
+    let inputs: Result<Vec<Input>, String> = of
+        .iter()
+        .map(|path| Input::file(path))
+        .chain(kept_rests.iter().map(|n| Input::kept(root, *n)))
+        .collect();
+    let answered = inputs.and_then(|inputs| {
+        let model = call::Asked::from(settings);
+        files::answer(&model, Asker::from(settings), cache, question, &inputs)
+            .map(|answered| (answered, inputs.len()))
+    });
+    let (answered, many) = match answered {
+        Ok(answered) => answered,
+        Err(why) => {
+            eprintln!("ask: {why}; no answer");
+            return Ok(Outcome::ReportedFailure);
+        },
+    };
+    let text = format!(
+        "{}\n\n{many} input{}, the answer {}\n",
+        answered.text,
+        if many == 1 { "" } else { "s" },
+        if answered.kept { "kept" } else { "made now" }
+    );
+    let outcome = more::said(
+        root,
+        &more::settings(Some(cfg))?,
+        Cut::AtTheCap,
+        &Answer::of(text),
+    )?;
+    if let Some(why) = answered.not_kept {
+        eprintln!("ask: the answer was not kept: {why}");
+    }
+    Ok(outcome)
 }
 
 /// The input, where it was piped: none where it is a terminal, which is left unread, since reading

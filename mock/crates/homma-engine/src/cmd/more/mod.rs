@@ -26,7 +26,9 @@ pub mod store;
 pub use line::{Line, Typed, Word};
 use store::{Bounds, Store};
 
-impl line::Root for crate::cli::Homma {}
+impl line::Root for crate::cli::Homma {
+    type ReadBy = crate::cmd::Engine;
+}
 
 /// What a verb offers beside its answer: what it gives, and the line that gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]

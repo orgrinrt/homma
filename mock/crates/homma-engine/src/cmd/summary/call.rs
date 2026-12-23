@@ -236,6 +236,8 @@ fn run(
             .stderr(Stdio::piped()),
     )
     .map_err(|e| End::CannotServe(format!("`{program}` did not start: {e}")))?;
+    // Held until the call has ended: a caller that stops homma before that ends the call too.
+    let _guard = bounded::guard::Guard::over(&child);
     let ran = bounded::run(child, content, limit)
         .map_err(|s| End::Failed(format!("the call: {}", s.reason(limit))))?;
     let (stdout, stderr) = ran.text();
