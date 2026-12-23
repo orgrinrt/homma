@@ -1763,6 +1763,7 @@ it exits non-zero when something is missing that the repository is meant to have
 `homma repo config init` places what is missing and stages it, so that it is in the
 commit the check refused. They are two commands rather than one because the check
 runs on a path that must not write, and placing a config is a deliberate act.
+`init` exits as one that reported where a config could not be placed or staged.
 
 Under `--output json` each finding of either is an object: `kind`, the `file` it is
 about, the `ecosystem` whose copy the repository takes, the `severity` of a missing
