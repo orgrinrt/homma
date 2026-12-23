@@ -1016,6 +1016,7 @@ homma ask        a question answered over a command's output, with none of the o
 homma more       the rest of an answer an earlier call cut, by the number it was kept under
 homma save       the paths named committed and the branch pushed, with exit 0 only once the remote holds it
 homma replace    one text made another over many files, shown first and written on a second call
+homma wait       until a lock is free, a process has ended or a file is there, for at most a time
 homma surface    the surface keys of a seat: written to every place homma reaches, checked at a start, listed
 homma start      a session's start: the binding, the surface, and the bound seat's steps and repositories, in order
 ```
@@ -2498,6 +2499,77 @@ Every remote is a bare repository made in the test's own directory.
 - A file with a line break in its name and a place in it writes nothing and is named.
 - A place far into a long line is shown with what is round it.
 - The JSON form of each.
+
+## Waiting
+
+`homma wait` blocks until one named thing is so, for at most a time, and says which it was. It is one
+call in the place of a loop that looks and sleeps, which costs an agent a request for every look and
+has no end of its own.
+
+### What is waited on
+
+One a call:
+
+- `--lock <path>`: until no process holds the system's lock on the file. A file that is not there is
+  free, and none is made.
+- `--pid <n>`: until the process of that number has ended. One that is not there has.
+- `--file <path>`: until the file is there, and with `--gone` until it is not, which is the wait for a
+  lock that is a file's being there at all.
+
+There is no wait on a name or a command line. A loop that looks for one finds its own, since the
+looking is a command line that holds the word. A `--pid` that is no number of a process is refused
+before anything is waited on.
+
+### How each is known
+
+The lock is the one homma takes, asked about by trying it and letting go at once, every `poll_millis`
+under `[wait]`, 200 where not set. It is never taken to be kept, so any number of waits on one lock end
+when it is free and none waits for another, and the wait holds nothing when it returns: a caller that
+must hold the lock takes it. For the instant of the asking it is held, and a program that tries it once
+in that instant finds it so. It is `flock` on Linux, which is what the shell's program of that name
+takes. A record lock of `fcntl` is another kind and is not seen there.
+
+A process is waited on by a handle on the process itself where the system gives one, which Linux does.
+The number alone has two faults. Another process may have it by the next look, and one that ended and
+that its parent has not collected still answers to it, for ever where nobody collects. The handle is
+opened once, is of the process that had the number then, and wakes the wait when that ends, collected
+or not. Where there is no handle, on another unix or under a kernel or a container that gives none, the
+number is asked every `poll_millis`, and both faults stand there under the limit. Where there are no
+such numbers, off unix, `--pid` is refused.
+
+The file is looked for every `poll_millis`. A link that leads nowhere is not there.
+
+### The limit
+
+There is always one: `--limit <seconds>`, else `limit_seconds` under `[wait]`, 540 where not set, a
+minute under the longest one call may run on the hosts homma runs under. A wait its host cuts says
+nothing, and one that ends first says what it was still waiting on. With 0 the thing is looked at once.
+
+### What a wait says
+
+- One line on standard output and exit 0 once the thing is so: `<path> is free after <n>s`, `<n> has
+  ended after <n>s`, `<path> is there after <n>s`, `<path> is gone after <n>s`.
+- One line on standard error and exit 1 at the limit: `homma: <path> is still held after <n>s`, `still
+  runs`, `is not there`, `is still there`.
+- A line that names none of the three or more than one, or `--gone` without `--file`, is refused as one
+  whose flags do not go together. A thing that cannot be looked at, a file under a directory that does
+  not read or a lock file that does not open, is a call that could not run, exit 2.
+
+Under `--output json` one document at either end, `on`, `name`, `came` and `seconds`, with the same
+exit. It answers through the frame and runs without a manifest.
+
+### The tests that hold a wait
+
+- Two waits queued on a lock another holds both last until it is let go and exit 0 then. A lock file
+  that is not there is free and is not made.
+- Each of the four ends at its limit with exit 1 and its line, and none before it. The limit is the
+  manifest's where no flag gives one, and the flag's over it.
+- A process that ended and is not collected has ended, on Linux. A number nothing has has ended.
+- A waiter whose own words hold the awaited thing's name ends when that does. A name in the place of a
+  number is refused.
+- A file that comes and one that goes each end the wait then.
+- The lines that do not go together exit 2.
+- The JSON form at both ends.
 
 ## Finding a tool
 
