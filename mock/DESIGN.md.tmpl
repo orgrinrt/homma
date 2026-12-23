@@ -1107,7 +1107,8 @@ for is a line: one whose index is not built is reported so by the index crate,
 and one whose clone is not there is not asked, its line reading `no clone` with no prefix of the index crate. A
 corpus whose own `corpus.index` leaves the content repository, by an absolute
 path or by climbing out, is refused and not asked, one placed with a `..` that stays inside is named and
-opened by the path without it, so an index has one name, and a corpus config that
+opened by the path without it, so an index has one name, unless a part before the `..` is a link, where the
+two are not one place and the path stays as it is written, and a corpus config that
 does not read is a note on its line, its index then the default.
 
 A search run from a linked worktree of the content repository asks the indexes of
@@ -1129,7 +1130,7 @@ commits read, or that it was current, and each caveat the refresh reports, a
 file skipped and why or a recorded definition found changed, is a note on the
 line, as the caveats of its answer are. Where it cannot be, it is asked as it
 stands and its line says how far behind it is, by the crate's `Index::behind`,
-and why, or that it is current by its files where it is behind by none: an index of another model than
+and why, or that it is current by its files where it is behind by none, its history measured too: an index of another model than
 the verb's embedder is not refreshed
 and names its model; a refresh refused or failed gives its words; a file that
 records no definition, written before the record was kept, says how far behind
@@ -1143,9 +1144,10 @@ Another writer may hold an index, as a member's own refresh does. What a run wai
 bounded once for all its indexes, those of the groups beside the hits among them: `wait_secs` under
 `[search]`, 10 unless set, and none at 0. An index is first tried with no wait. One that is held is waited
 for as long as is left of the bound, what that took is taken off it, the refresh after the wait too, and a
-wait in vain leaves nothing for the next. An index still held is asked as it stands, since a reader takes no
-lock, and is measured and said as any that could not be brought current, its line naming the writer, the
-bound and its key. The search's own refresh has no bound: it is what makes an answer current, and one that
+wait in vain leaves nothing for the next. An index still held is asked as it stands, and is measured and
+said as any that could not be brought current, its line naming the writer, the bound, its key and the index
+crate's own words. A reader waits for no writer's hold. While a document is written to a corpus's index a
+reader of it does wait for that one, by the index crate's own limit of ten seconds and outside this bound. The search's own refresh has no bound: it is what makes an answer current, and one that
 is right is worth more than one that is quick. So the first question after a long while pays for what
 changed since. An index not built starts nothing: it is made of all its repository holds, by the
 repository's own command.
@@ -1155,9 +1157,11 @@ index answers by its words and its line names its model.
 
 Held by a test: what is waited for over several indexes, free, let go and held; an index of each kind that
 is held, asked as it stands by a search, a group and a fetch, and brought current once it is let go; each
-way an index is not brought current, on its own line; one that is behind by nothing; the build commands of
+way an index is not brought current, on its own line; one that is behind by nothing, and one whose history
+could not be measured; the build commands of
 the manifest, and none named for a place that is not opened; a repository's index of several roots, which
-keeps the class of each document; and a corpus's index placed by a `..`.
+keeps the class of each document; a corpus's index placed by a `..`, with a link before it and without; and
+the count of indexes not asked, by a question and by a listing.
 
 The verb is behind the engine's `search` feature, on
 by default. The feature only leaves the verb and its code out of the build:
@@ -1222,7 +1226,9 @@ the same. A listing asks no words, so
 nothing stands beside it. A summary stands in the place of the hits and not of the groups.
 
 An index is brought current once in a run. A group asks one the question has asked as it then stands, and
-one a group before it asked as well.
+one a group before it asked as well. Where a group asked an index that is behind, or not known to be
+current, and the answer has no line of its own for that index, the group says so with how far and why, in
+the JSON's `behind`. It says it with no hit too, since a rule newer than the index is then not found.
 
 The path and the text of a hit are printed to a person with each control character but the tab spelled
 out, a hit of the main list and one beside it alike. An index may hold pages of the web, and what one says
@@ -1401,7 +1407,8 @@ says that and no more: the web may have given the same page, and the program may
 another address, or written over the file. Words given for a page that was held go nowhere, and that is said.
 
 `beside` is a list of presets of the search, and what each finds of the workspace citing the address
-stands after the pages under its name: a note on the page, the source line of an asset. None is named by
+stands after the pages under its name: a note on the page, the source line of an asset. A fetch has no lines
+of indexes, so each index a group asked behind its files is said under the group. None is named by
 default, and `beside_limit` is how many hits each gives, three unless set. It is the group that stands
 beside a search's hits, asked other words. The words are the address less what a near one differs in, as
 a phrase, under the preset's own fields. The ending is left on where a query follows it, since the phrase
