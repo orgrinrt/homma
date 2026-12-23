@@ -1,0 +1,50 @@
+87081790 chore: lock src changelist 202612231452-pj53
+5f39c3eb test: record the whole suite over a search through the frame
+0e021021 fix: read no manifest for a document of files
+5fea110f chore: lock doc changelist 202612231452-pj53
+4aae1316 docs: put right what a search reads and where its rest is taken up
+b7e28a89 docs: put right what a search reads and where its rest is taken up
+dd7fd7a2 chore: unlock design round, deprecate its locked design
+21422adc feat: print what a search answers through the frame
+5080b7e7 docs: open the source of a search that answers through the frame
+9ad634ac chore: lock doc changelist 202612231452-pj53
+39c6d8c0 docs: say how a search is printed, and where its rest is kept
+1359d338 docs: open the round on a search that answers through the frame
+bc6d3aa1 feat: say in homma status when the engine is behind its pin
+9a9166f9 chore: close design round 202612231356-x87n
+0692ee51 chore: lock src changelist 202612231356-x87n
+2908f144 test: record the whole suite over the bounded status
+fced0961 chore: lock the fixture crate for the launcher's tests
+9151a2ae fix: bound how long a status waits on the launcher
+9d7c7409 docs: open the source of the status bound
+f4f5d72e chore: lock doc changelist 202612231356-x87n
+2e69758b docs: bound how long a status waits on the launcher
+5d0681a7 docs: answer the deprecated changelist of the status bound
+a892adb7 chore: unlock the design round and deprecate its locked design
+8e48ef99 chore: lock doc changelist 202612231356-x87n
+cd773aaf docs: open the round on how long a status waits on the launcher
+7cffdc2b chore: regenerate generated files after merge
+5a5e3bc4 chore: merge dev into work/homma-launcher-moves-its-engine
+5bf42660 chore: close design round 202612231311-g6fa
+173e38ff chore: lock src changelist 202612231311-g6fa
+4fc3c4ba test: record the whole suite over the merged trunk
+87706833 chore: regenerate generated files after merge
+8f0689e1 chore: merge dev into work/homma-launcher-moves-its-engine
+e4dc19ad fix: ask the launcher only where it answers from the lock
+b247c379 src: open the changelist of what a status may start
+5ec52869 feat: add homma fetch, which asks the records before the web
+c6335464 chore: lock doc changelist 202612231311-g6fa
+1b37aad5 doc: hold the lock against the manifest the launcher reads
+d6b71c84 doc: open the changelist of what the status may start a launcher over
+a945e02e topic: what the status may start a launcher over
+d42bdc7f chore: close design round 202612231238-tfhc
+0b2a7a8a chore: lock src changelist 202612231238-tfhc
+c5eb7c02 src: leave the record of the run to the round that answers the review
+297c6e0e feat: say in the status that an engine is behind its pin
+337bf0e8 feat: read a long file of rust as its outline
+0601bb99 src: open the source changelist of how an engine moves
+84bdfb71 chore: lock doc changelist 202612231238-tfhc
+11de54cd doc: say how an engine moves and what a status says of it
+2307413a doc: open the changelist of how an engine moves
+2ae5a8ed topic: how an engine moves and who says so
+e8ab627d chore: close design round 202612231219-vpe9
