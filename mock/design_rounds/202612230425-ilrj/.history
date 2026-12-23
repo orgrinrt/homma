@@ -1,0 +1,50 @@
+4e7b52e4 chore: lock src changelist 202612230425-ilrj
+bb8773c0 fix: ask a read's repository and not its top directory alone
+9089413c feat: add `homma read`, a file whole or first what a long one holds
+eb8d527f docs: list the source of a read
+c050f71f chore: lock doc changelist 202612230425-ilrj
+a64018a3 docs: keep with the content only what is made of committed bytes
+b03aeddf docs: give a file whole, or first what a long one holds
+68ed5b81 topic: a read gives what a reader needs first
+85adca96 chore: close design round 202612230343-y8lo
+6269836f chore: lock src changelist 202612230343-y8lo
+28213313 test: hold each outer step of a choice's trail on its own
+a813e521 fix: hold a choice's line to a trail from the root
+ce2d7299 feat: hold a choice's line to what the reader takes
+2db4cb99 docs: list the source of a choice's line
+dd713e11 chore: lock doc changelist 202612230343-y8lo
+12c0077d docs: hold a choice's line to what the reader takes
+5581813e feat: answer every verb through one frame and add `homma more`
+5749a31f chore: close design round 202612230220-b4ez
+fe79353f chore: lock src changelist 202612230220-b4ez
+6b8084f9 chore: merge dev into work/rw-08b-every-verb-shares-one-frame-a-call-continued-by-a
+cfcd0ad1 docs: list the source of the flag question's one reading
+88ee9b83 chore: lock doc changelist 202612230220-b4ez
+493d33d3 docs: ask the flag question of each command of a span
+776838e3 docs: open a round on one reading of a span for the flag question
+7fe02db7 chore: close design round 202612230046
+b2a99163 chore: lock src changelist 202612230046
+81a22357 fix: say the line of a cut though the text could not be written
+7620e267 chore: move the lockfile to muisti's trunk
+2c906f19 fix: end the asking of a span at a quote and at a word for a command
+1c08d5a5 chore: lock doc changelist 202612230046
+8f50889a docs: correct the frame's design after the reading of its source
+4303caf0 docs: return to the frame's topic after the reading of its source
+e872afb1 chore: unlock design round, deprecate its locked design
+7f638b5f chore: close design round 202612230118-hueg
+181120f6 chore: lock src changelist 202612230118-hueg
+0e1115e0 test: record the engine's suite over muisti's trunk
+5c8c026a chore: move the lockfile to muisti's trunk
+b2d68868 feat: answer through one frame and take a cut answer up with `more`
+ecef6fb8 docs: src changelist for a question made by `Question::new`
+5967164e chore: lock doc changelist 202612230118-hueg
+b199665a docs: say that the index crate's move changes no design text
+b3b7fbce docs: open a round on the index crate's trunk of 22 December
+41e44eb6 chore: lock doc changelist 202612230046
+6a2580e3 docs: design the frame again after its first reading
+568ec567 chore: deprecate doc changelist 202612230046
+5d7d7fba docs: design the frame every verb shares
+193b3c86 docs: open the round on the frame every verb shares
+447e4b4b feat: read a shell call into its commands for `seat denied`
+03d8ea95 chore: close design round 202612222343
+02b4b7a6 chore: lock src changelist 202612222343
