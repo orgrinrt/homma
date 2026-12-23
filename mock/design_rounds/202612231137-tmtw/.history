@@ -1,0 +1,50 @@
+d311f83a chore: lock src changelist 202612231137-tmtw
+99004e87 test: record the suite with git's failure told from an empty store
+c9382c4b chore: regenerate generated files after merge
+88f04613 Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+c076e502 fix: ask no web while git cannot say what a store holds
+dc0c5c33 chore: lock doc changelist 202612231137-tmtw
+320adb07 docs: what holds a page is known before the web is asked
+c33ff0e8 docs: topic on what holds a page before the web is asked
+dba1e356 feat: refuse a miscounted line in words and a bracket of no input
+3ff54d71 test: record the whole suite over the merged trunk
+a1dbd971 chore: regenerate generated files after merge
+353feb64 chore: merge dev into work/homma-ask-holds-its-words
+b2ed0d84 chore: close design round 202612230934-dxmd
+570cc01d chore: lock src changelist 202612230934-dxmd
+befcf47e fix: read a bracket on from a word that is no file
+e0f987d1 chore: lock doc changelist 202612230934-dxmd
+9ac64f98 docs: bound the brackets and the numbers an answer is read for
+a2bad0b9 docs: return to 202612230934-dxmd for its last bounds
+0a717b74 chore: unlock design round, deprecate its locked design
+87caee56 test: record the whole suite with the wider check
+f9137bc6 chore: close design round 202612231045-xjvx
+5c6ada2a chore: lock src changelist 202612231045-xjvx
+a12d5bf2 test: record the suite with a hit's text spelled out
+fe9e81d9 fix: spell out what in a hit's text would move a terminal
+8fd536a6 chore: lock doc changelist 202612231045-xjvx
+d6cccdd1 docs: a hit's text moves no terminal
+13e9e8ee docs: topic on a hit's text that moves a terminal
+86b04e2e Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+f23a4345 chore: close design round 202612231019-eah1
+f013edd1 chore: lock src changelist 202612231019-eah1
+5dcb8d14 test: record the whole suite with what cites a page
+4e5af78f feat: read a line in words by its named forms
+dbbe4ff2 chore: lock doc changelist 202612230934-dxmd
+77d66713 docs: name the forms a line in words is read in
+20ffd60b docs: return to 202612230934-dxmd for the forms of a line
+d73a3ae2 chore: unlock design round, deprecate its locked design
+8827811f feat: show a page with what of the workspace cites it
+34881ff2 chore: lock doc changelist 202612231019-eah1
+08aed3c4 docs: a page is shown with what cites it
+aa95e294 docs: topic on showing a page with what cites it
+e87efdca feat: route a search by where it is asked and let a hook row block
+3f490a00 chore: regenerate generated files after merge
+e996d439 Merge branch 'work/homma-search-routes' into work/homma-fetch-asks-the-space
+b9ef224f chore: close design round 202612230949-q6wc
+646625f2 chore: lock src changelist 202612230949-q6wc
+06a3e759 test: record the whole suite with the citation bounded
+cfdb6995 chore: lock doc changelist 202612230934-dxmd
+f0198d4b docs: say no more of a slice than holds
+cc67d6e3 docs: return to 202612230934-dxmd for a slice
+bc970fa8 chore: unlock design round, deprecate its locked design

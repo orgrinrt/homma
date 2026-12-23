@@ -41,7 +41,7 @@ fn notes_and_rules(t: &std::path::Path) -> Vec<Place> {
 
 /// What a run of `asked` over the indexes named in it gives, and the groups of `table` beside it.
 fn run_over(places: &[Place], table: &SearchConfig, asked: &Asked) -> (SearchOut, String) {
-    let beside = Beside::named(table, asked, |_| Ok(places.to_vec())).unwrap();
+    let beside = Beside::named(table, asked, |_| Ok(places.to_vec()));
     let main = discover::narrowed(places.to_vec(), &asked.only).unwrap();
     let mut out = ask(&main, asked, 10, at(NOW));
     out.beside = beside.of(&out.hits, at(NOW));
@@ -88,7 +88,7 @@ fn a_hit_of_the_main_list_is_not_given_again_and_the_group_is_filled_past_it() {
     let places = notes_and_rules(t.path());
     let table = search(TABLE);
     let question = asked(&table, "lantern", None, &["rules"]);
-    let beside = Beside::named(&table, &question, |_| Ok(places.clone())).unwrap();
+    let beside = Beside::named(&table, &question, |_| Ok(places.clone()));
     let main = discover::narrowed(places, &question.only).unwrap();
     let one = ask(&main, &question, 1, at(NOW));
     let [held] = &one.hits[..] else { panic!("{:?}", one.hits) };

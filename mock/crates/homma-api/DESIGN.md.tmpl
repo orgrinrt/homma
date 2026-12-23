@@ -356,6 +356,11 @@ up to which a file is printed whole; `prose`, the endings of the names a model i
 each opening with a dot; and `members`, false unless set, whether what is made of a member's file is
 kept with the content repository's own. It refuses a key it does not know and an ending that is empty or
 opens with no dot.
+`FetchConfig`, the `[fetch]` table, says where the pages of the web are kept and what fetches one:
+`stores`, the directories of the pages and their records, each a path under the root, empty unless
+set; `command`, the program and its arguments that `homma fetch` starts for a page none of them
+holds, unset by default; `beside`, the names of the presets asked who cites the address, none unless
+set; and `beside_limit`, `BESIDE_LIMIT` by default, how many hits each of them gives. It refuses a key it does not know.
 `WhatConfig`, the `[what]` table, holds a workspace's own words for `homma what`:
 `synonyms`, an array of groups of words, empty unless set, joined to the compiled
 table. It refuses a key it does not know.
