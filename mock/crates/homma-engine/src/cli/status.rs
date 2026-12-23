@@ -5,13 +5,21 @@
 
 //! `homma status`.
 
-use kolli::{Switch, command, flag};
+use kolli::{Switch, Values, command, flag};
+
+use crate::cli::bounds::REPEATED;
+use crate::cli::values::PopulationName;
 
 flag! {
-    /// Human output only. The JSON document always carries every population in full, because a
-    /// machine reading one with the healthy members dropped would be reading a lie about the
+    /// Human output only. The JSON document carries every population it was asked for in full, because
+    /// a machine reading one with the healthy members dropped would be reading a lie about the
     /// population.
     pub Full: Switch = "full", "Print every population whole rather than only what is wrong"
+}
+flag! {
+    pub Only: Values<PopulationName, REPEATED> = "only",
+    "Read this population and no other: `forges`, `repos`, `injected`, `agent`, `configs`, \
+     `worktrees` or `stray_targets`. Repeatable"
 }
 
 command! {
@@ -22,7 +30,7 @@ command! {
     ///
     /// The narrower verbs stay the place to see one population entirely, healthy entries included.
     pub Status = "status", "What state the workspace is in" {
-        flags: [Full],
+        flags: [Full, Only],
         operands: [],
         sub: [],
     }
