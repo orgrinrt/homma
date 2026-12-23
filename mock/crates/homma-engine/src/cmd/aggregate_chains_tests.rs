@@ -12,6 +12,16 @@ use std::path::{Path, PathBuf};
 use super::tests::test_root;
 use super::*;
 
+/// Gives `child` the call `payload` and closes its input. A script that ends before it reads closes
+/// the pipe first, which is an answer of its own and no fault of the write.
+pub(crate) fn hand(child: &mut std::process::Child, payload: &[u8]) {
+    use std::io::Write;
+    let given = child.stdin.take().unwrap().write_all(payload);
+    if let Err(e) = given {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+    }
+}
+
 /// Run a wrapper with `payload` on stdin and `args` on its command line,
 /// keeping what it said and how it exited.
 pub(crate) fn run_with_payload(
@@ -19,7 +29,6 @@ pub(crate) fn run_with_payload(
     payload: &str,
     args: &[&str],
 ) -> std::process::Output {
-    use std::io::Write;
     let mut child = std::process::Command::new("bash")
         .arg(wrapper)
         .args(args)
@@ -28,13 +37,19 @@ pub(crate) fn run_with_payload(
         .stderr(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(payload.as_bytes())
-        .unwrap();
+    hand(&mut child, payload.as_bytes());
     child.wait_with_output().unwrap()
+}
+
+// Mutation that fails it: the write of a call that a wrapper did not read taken for a fault.
+#[test]
+fn a_wrapper_that_ends_before_it_reads_its_call_is_run_all_the_same() {
+    let d = tempfile::tempdir().unwrap();
+    let ends = d.path().join("ends");
+    homma_fixture::script(&ends, "#!/usr/bin/env bash\nexit 3\n", 0o755);
+    // Longer than a pipe holds, so the write is still under way when the wrapper is gone.
+    let out = run_with_payload(&ends, &"x".repeat(1 << 20), &[]);
+    assert_eq!(out.status.code(), Some(3), "{out:?}");
 }
 
 /// A hook that swallows its input and does nothing else.

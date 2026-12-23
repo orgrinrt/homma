@@ -22,6 +22,7 @@ use crate::cmd::aggregate::{
     self,
     HERE_SH,
     HookEntry,
+    IN_BASH_SH,
     LANDS_IN_SH,
     MANAGED_MARK,
     sh_single_quote_escape,
@@ -89,16 +90,9 @@ pub(crate) fn install_declared(
         } else {
             None
         };
-        if let Some(why) = stopped {
-            let then = if blocks {
-                "registered all the same, so each call it guards is refused until it runs"
-            } else {
-                "not registered"
-            };
-            out.problems.push(format!("{shown} {why}; {then}"));
-            if !blocks {
-                continue;
-            }
+        if let (Some(why), false) = (stopped, blocks) {
+            out.problems.push(format!("{shown} {why}; not registered"));
+            continue;
         }
         let mut roots = Vec::new();
         let mut outside = 0usize;
@@ -132,7 +126,16 @@ pub(crate) fn install_declared(
         }
         // a row with no names reads as applying to every call, so one whose every name is
         // outside the scope or not there is dropped rather than widened
-        if outside > 0 && roots.is_empty() {
+        let nowhere = outside > 0 && roots.is_empty();
+        if let Some(why) = stopped {
+            let then = if nowhere {
+                "not registered"
+            } else {
+                "registered all the same, so each call it guards is refused until it runs"
+            };
+            out.problems.push(format!("{shown} {why}; {then}"));
+        }
+        if nowhere {
             continue;
         }
 
@@ -231,7 +234,7 @@ fn declared_wrapper(event: &str, row: &AgentHook, roots: &[String]) -> String {
 # Declared under `[agent.hooks.{event}]` in the manifest, written {MANAGED_MARK}.
 # Runs {run}, relative to the workspace this file sits in.
 
-set -u
+{IN_BASH_SH}set -u
 
 {found}"##
     );
@@ -350,3 +353,7 @@ mod tests;
 #[cfg(test)]
 #[path = "declared_rule_tests.rs"]
 mod rule_tests;
+
+#[cfg(test)]
+#[path = "declared_regen_tests.rs"]
+mod regen_tests;

@@ -425,6 +425,7 @@ use homma_org::surface_keys::{MemberRegistration, matchers_named_in, member_regi
 pub(in crate::cmd) mod wrapper;
 pub(crate) use wrapper::{
     HERE_SH,
+    IN_BASH_SH,
     LANDS_IN_SH,
     one_runner,
     sh_single_quote_escape,
@@ -442,3 +443,7 @@ pub(crate) mod tests;
 #[cfg(test)]
 #[path = "aggregate_registration_tests.rs"]
 mod registration_tests;
+
+#[cfg(test)]
+#[path = "aggregate_shell_tests.rs"]
+mod shell_tests;

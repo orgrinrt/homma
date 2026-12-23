@@ -186,7 +186,6 @@ fn write_status_fixtures(stub_dir: &Path, repos: &[(String, String)]) {
 /// workspace with a manifest, since it asks homma about the repo and only
 /// does that where there is a workspace to ask in.
 fn run_gate_on_path(repos: &[(String, String)], input: &str, path: Option<&str>) -> String {
-    use std::io::Write;
     use std::process::{Command, Stdio};
 
     // Required rather than skipped. This suite covers a bash script, so
@@ -225,12 +224,7 @@ fn run_gate_on_path(repos: &[(String, String)], input: &str, path: Option<&str>)
         .stderr(Stdio::piped())
         .spawn()
         .expect("bash would not start");
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
+    crate::cmd::aggregate::chains_tests::hand(&mut child, input.as_bytes());
     let out = child.wait_with_output().expect("bash would not finish");
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
@@ -686,7 +680,6 @@ fn gate_in_a_workspace(
     status: Answer,
     stderr_noise: bool,
 ) -> std::process::Output {
-    use std::io::Write;
     use std::process::{Command, Stdio};
 
     let dir = tempfile::tempdir().unwrap();
@@ -733,12 +726,7 @@ fn gate_in_a_workspace(
         .stderr(Stdio::piped())
         .spawn()
         .expect("bash would not start");
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
+    crate::cmd::aggregate::chains_tests::hand(&mut child, input.as_bytes());
     child.wait_with_output().expect("bash would not finish")
 }
 
@@ -844,7 +832,6 @@ fn the_two_arms_are_reported_together_rather_than_one_hiding_the_other() {
     // A repo can be wrong on both counts and should hear about both. The
     // bootstrap arm needs partial adoption to fire, which is what this one
     // builds instead of the zero-adoption tree the others use.
-    use std::io::Write;
     use std::process::{Command, Stdio};
 
     let dir = tempfile::tempdir().unwrap();
@@ -881,12 +868,7 @@ fn the_two_arms_are_reported_together_rather_than_one_hiding_the_other() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("bash would not start");
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
+    crate::cmd::aggregate::chains_tests::hand(&mut child, input.as_bytes());
     let out = child.wait_with_output().expect("bash would not finish");
     let out = String::from_utf8_lossy(&out.stdout).into_owned();
 

@@ -137,7 +137,7 @@ fn the_wrapper_runs_the_verb_from_the_workspace_with_the_payload() {
             .spawn()
             .unwrap();
     let payload = b"{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"grep x\\n\"}}\n";
-    child.stdin.take().unwrap().write_all(payload).unwrap();
+    crate::cmd::aggregate::chains_tests::hand(&mut child, payload);
     assert!(child.wait().unwrap().success());
     let text = std::fs::read_to_string(&seen).unwrap();
     let ws_real = ws.path().canonicalize().unwrap();
@@ -173,12 +173,7 @@ fn started(ws: &Path, payload: &str) -> bool {
         .stdin(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(payload.as_bytes())
-        .unwrap();
+    crate::cmd::aggregate::chains_tests::hand(&mut child, payload.as_bytes());
     assert!(child.wait().unwrap().success());
     seen.is_file()
 }

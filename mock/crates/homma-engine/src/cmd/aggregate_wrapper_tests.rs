@@ -38,7 +38,6 @@ pub(super) fn run_payload(
     payload: &str,
     env: &[(&str, Option<&str>)],
 ) -> std::process::Output {
-    use std::io::Write;
     let mut cmd = std::process::Command::new("bash");
     cmd.arg(wrapper)
         .stdin(std::process::Stdio::piped())
@@ -50,12 +49,7 @@ pub(super) fn run_payload(
         }
     }
     let mut child = cmd.spawn().unwrap();
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(payload.as_bytes())
-        .unwrap();
+    crate::cmd::aggregate::chains_tests::hand(&mut child, payload.as_bytes());
     child.wait_with_output().unwrap()
 }
 
@@ -409,7 +403,6 @@ fn a_hook_run_through_a_program_is_run_through_it() {
         r#"{{"tool_input":{{"file_path":"{}"}}}}"#,
         ws.path().join("acre/x").display()
     );
-    use std::io::Write;
     let mut child = std::process::Command::new("bash")
         .arg(&wrapper)
         .arg("--strict")
@@ -417,12 +410,7 @@ fn a_hook_run_through_a_program_is_run_through_it() {
         .stderr(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(payload.as_bytes())
-        .unwrap();
+    crate::cmd::aggregate::chains_tests::hand(&mut child, payload.as_bytes());
     let out = child.wait_with_output().unwrap();
     assert!(
         out.status.success(),

@@ -56,6 +56,12 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
     s.replace('\'', "'\\''")
 }
 
+/// The first line of every script homma writes for the host, which any shell reads: one run by
+/// another shell than bash hands itself to bash, since that shell ends with 2 at the first line it
+/// cannot read, and 2 says that the hook refused.
+pub(crate) const IN_BASH_SH: &str = r#"[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
+"#;
+
 /// Where a wrapper sits, put into `$HERE` by the shell alone: a program that names a directory and
 /// fails names none, and two directories up from none is the root of the disk.
 pub(crate) const HERE_SH: &str = r#"HERE=${BASH_SOURCE[0]}
@@ -76,13 +82,19 @@ esac
 /// quotes, separators, redirections and the `=` of `--flag=path` apart. A file
 /// or a piece climbing with `..` lands everywhere, and a directory's absolute path anywhere
 /// in the command counts, which is what catches one with a space in it. A call
-/// that does not read lands everywhere too: one that is not one table, or that
-/// holds something other than a text in a field read here. Not
-/// seen: a relative path with a space in it, a path spelled through a variable,
-/// and what a script the command runs does next.
+/// that does not read lands everywhere too: one that is not one table, one that
+/// holds something other than a text in a field read here, or one that has
+/// `tool_calls`, `file_path` or `worktree_path` beside its input.
+///
+/// Not seen: a relative path with a space in it, a path spelled through a
+/// variable, a glob, a brace, or a quote or a backslash inside it, a directory
+/// above the repository named whole, a path or a session's directory that
+/// reaches it through a link, a place in any other field, and what a script the
+/// command runs does next.
 pub(crate) const LANDS_IN_SH: &str = r#"# A call that does not read says nothing of where it lands, so it lands everywhere: one that is no
-# one table, one with a field that is no text, one that names a place in a field not read here,
-# and one a program below fails on, the first of a pipe as well as the last.
+# one table, one with a field that is no text, one that names its place under `tool_calls`,
+# `file_path` or `worktree_path` beside its input, and one a program below fails on, the first of a
+# pipe as well as the last. A place in any other field is not seen.
 set -o pipefail
 UNREAD=
 FILE=$(printf '%s' "$INPUT" | jq -rs 'def text: if . == null or type == "string" then . else error("no text") end;
@@ -210,7 +222,7 @@ pub(crate) fn wrapper_script(
 # Scoped to {repo_rel_path}, relative to the workspace this file sits in.
 # Source hook: {repo_rel_path}/{hook_rel_path}
 
-set -u
+{IN_BASH_SH}set -u
 
 {HERE_SH}WS=$(cd -- "$HERE/../.." && pwd) || exit 0
 REPO_REL='{repo_rel}'

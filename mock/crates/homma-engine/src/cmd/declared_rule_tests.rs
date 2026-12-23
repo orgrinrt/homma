@@ -16,7 +16,7 @@ use crate::cmd::aggregate::chains_tests::{plant_repo, regen, run_with_payload};
 use crate::cmd::aggregate::tests::test_root;
 
 /// The handler of a row under each rule, and whether the host refuses a call whose hook fails then.
-const RULES: [(&str, bool); 4] = [
+pub(super) const RULES: [(&str, bool); 4] = [
     ("", false),
     ("handler = { timeout = 5 }\n", false),
     ("handler = { onFailure = \"continue\" }\n", false),
@@ -27,7 +27,7 @@ const RULES: [(&str, bool); 4] = [
 const NARROWED: [&str; 2] = ["", "repos = [\"acre\"]\n"];
 
 /// The row of `scripts/guard` on `PreToolUse` with `extra` beneath it.
-fn row(extra: &str) -> AgentTable {
+pub(super) fn row(extra: &str) -> AgentTable {
     toml::from_str(&format!(
         "[[hooks.PreToolUse]]\nmatcher = \"Bash\"\nrun = \"scripts/guard\"\n{extra}"
     ))
@@ -35,7 +35,7 @@ fn row(extra: &str) -> AgentTable {
 }
 
 /// `scripts/guard` under `ws`, which writes that it ran to the file handed back.
-fn plant(ws: &Path) -> PathBuf {
+pub(super) fn plant(ws: &Path) -> PathBuf {
     let marker = ws.join("fired");
     homma_fixture::script(
         &ws.join("scripts/guard"),
@@ -248,57 +248,6 @@ fn a_call_that_cannot_be_handed_on_is_a_failure_under_a_rule_that_blocks() {
             said.contains("could not be handed to it"),
             refuses,
             "{rule}: {said}"
-        );
-    }
-}
-
-// Mutation that fails it: a row that blocks skipped as any other that cannot run, so the regen that
-// reports it takes its wrapper away; or one skipped whole for one repository that is not there.
-#[test]
-fn a_row_that_blocks_is_registered_and_reported_while_its_script_cannot_run() {
-    let regen = |ws: &Path, extra: &str| {
-        install_declared(
-            &test_root(ws),
-            "CLAUDE_PROJECT_DIR",
-            &row(extra),
-            &[("acre".to_string(), "acre".to_string())],
-            &Scope::everything(),
-        )
-        .unwrap()
-    };
-    let name = ".claude/hooks/_declared--PreToolUse--scripts_guard.sh";
-    for (rule, refuses) in RULES {
-        let ws = tempfile::tempdir().unwrap();
-        plant(ws.path());
-        let there = regen(ws.path(), rule);
-        assert!(there.problems.is_empty(), "{:?}", there.problems);
-        let script = ws.path().join("scripts/guard");
-        for (why, now) in [
-            ("not executable", Some(("#!/usr/bin/env bash\n", 0o644))),
-            ("empty file", Some(("", 0o755))),
-            ("no file", None),
-        ] {
-            match now {
-                Some((text, mode)) => homma_fixture::script(&script, text, mode),
-                None => std::fs::remove_file(&script).unwrap(),
-            }
-            let d = regen(ws.path(), rule);
-            assert_eq!(d.problems.len(), 1, "{rule}: {:?}", d.problems);
-            assert!(d.problems[0].contains(why), "{rule}: {:?}", d.problems);
-            assert_eq!(d.entries.len(), usize::from(refuses), "{rule}, {why}");
-            assert_eq!(ws.path().join(name).exists(), refuses, "{rule}, {why}");
-        }
-
-        plant(ws.path());
-        let d = regen(ws.path(), &format!("repos = [\"acre\", \"gone\"]\n{rule}"));
-        assert_eq!(d.problems.len(), 1, "{rule}: {:?}", d.problems);
-        assert!(d.problems[0].contains("`gone`"), "{:?}", d.problems);
-        assert_eq!(d.entries.len(), usize::from(refuses), "{rule}, one gone");
-        let d = regen(ws.path(), &format!("repos = [\"gone\"]\n{rule}"));
-        assert_eq!(d.problems.len(), 1, "{rule}: {:?}", d.problems);
-        assert!(
-            d.entries.is_empty(),
-            "{rule}: a row with no name left is widened"
         );
     }
 }
