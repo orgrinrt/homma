@@ -46,6 +46,8 @@ fn surfaces(all: bool) -> Surfaces {
         claude_dir:          true,
         github_instructions: true,
         git_hooks_path:      all,
+        mockspace_hooks:     all,
+        hooks_unread:        None,
     }
 }
 

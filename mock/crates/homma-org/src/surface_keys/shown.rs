@@ -10,9 +10,10 @@
 //! text value or an item of a row's list. Three more are for `changes`
 //! alone, whose list is carried into a commit message: a line of a guarded
 //! list, a user hook registration and the words of the blessing, each built
-//! only by the read of its committed source. Two more are for `seat denied`
+//! only by the read of its committed source. Three more are for `seat denied`
 //! alone: a denial's reason and the form allowed in its place, each given
-//! only by the rows a read of the denial rows gave.
+//! only by the rows a read of the denial rows gave, and the command of the call
+//! it refuses, given only by the read of the call.
 
 use std::fmt;
 
@@ -25,6 +26,7 @@ use super::committed::{Blessing, HookEvent, ListLine, UserRegistration};
 use super::denied_text::{AllowedForm, DenialReason};
 use super::names::{KeyLevels, RowId, RowPlace};
 use super::value::SurfaceValue;
+use crate::seats::Command;
 
 /// The fixed words a line may carry in place of a value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -290,6 +292,8 @@ enum Part {
     Reason(DenialReason),
     /// The form allowed in the place of a denied call, which `homma seat denied` alone prints.
     Allowed(AllowedForm),
+    /// The command a denial refuses, which `homma seat denied` alone prints.
+    Command(Command),
     /// Punctuation the next part follows with no space.
     Open(Mark),
     /// Punctuation that follows the part before it with no space.
@@ -431,6 +435,13 @@ impl Shown {
         self.with(Part::Allowed(form.clone()))
     }
 
+    /// The line with the command of a call a denial refuses after what it holds,
+    /// each control character in it as its escape. `seat denied` alone takes one.
+    #[must_use]
+    pub fn command(self, command: &Command) -> Self {
+        self.with(Part::Command(command.clone()))
+    }
+
     /// The line with punctuation of homma's own that the next part follows
     /// with no space between.
     #[must_use]
@@ -479,11 +490,25 @@ impl fmt::Display for Shown {
                 Part::Blessing(b) => f.write_str(&b.lines().collect::<Vec<_>>().join("\n"))?,
                 Part::Reason(r) => f.write_str(r.as_str())?,
                 Part::Allowed(a) => f.write_str(a.as_str())?,
+                Part::Command(c) => escaped(f, c.text())?,
                 Part::Open(m) | Part::Close(m) => f.write_str(m.as_str())?,
             }
         }
         Ok(())
     }
+}
+
+/// `text` with each control character, and each separator of lines that is none, as its escape, so what
+/// is printed is one line and moves nothing on the screen it is read on.
+fn escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
+    for c in text.chars() {
+        if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
+            write!(f, "{}", c.escape_default())?;
+        } else {
+            write!(f, "{c}")?;
+        }
+    }
+    Ok(())
 }
 
 /// A user hook registration as it is registered: `on` its event, `for` its

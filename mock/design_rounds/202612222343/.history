@@ -1,0 +1,50 @@
+02b4b7a6 chore: lock src changelist 202612222343
+80905225 test: record the suites over a shell call read into its commands
+87ab10ec fix: take a code span with a placeholder whole
+3a9bf98e chore: lock doc changelist 202612222343
+a719a271 docs: take a span with a placeholder whole
+cd60d2b9 chore: close design round 202612222326
+772a7dad chore: lock src changelist 202612222326
+ce78cc83 fix: judge an older answer to the gate by all it decides
+669f4ee5 chore: lock doc changelist 202612222326
+2c1f210e docs: judge what an older answer to the gate decides
+a23d2e04 chore: regenerate generated files after merge
+7660f5d0 chore: merge dev into work/rw-k1-a-crate-of-kolli-reads-a-shell-call-in
+3410cea4 chore: close design round 202612222103
+cee10c68 chore: lock src changelist 202612222103
+d2cf06fb test: hold a line that begins with a colon to a command
+bdcfec45 feat: answer a denied shell call by the command it refuses
+e9696c75 chore: lock doc changelist 202612222103
+f92f833a docs: read a shell call into its commands, with what the verb says
+8a3a6b54 docs: read a shell call into its commands and the hooks value once
+983e899c docs: open a round on reading a shell call into its commands
+b6ea5212 feat: run a summary's first command as a mode of the engine
+b359d07b chore: close design round 202612222050-tsvu
+aed7e70b chore: lock src changelist 202612222050-tsvu
+d12b6681 test: record the suites over the first command as a mode of the engine
+1863e15f test: hold which stream and status each reply of the mode has
+b878d433 refactor: read a first command and an injected tool by one type
+76688ec7 chore: lock doc changelist 202612222050-tsvu
+88c8c5e3 docs: design a first command as an argv that names a program
+fbb4e50b docs: one type for a command, in the design of the first command
+a9b228b9 chore: unlock design round, deprecate its locked design
+b176d2bf feat: run the first command of a small call as a mode of the engine
+192d733c docs: src changelist for the first command as a mode of the engine
+496366ab chore: lock doc changelist 202612222050-tsvu
+c42f1922 docs: design the first command as a mode of the engine
+0b504ef2 docs: doc changelist for the first command as a mode of the engine
+ea97efcc feat: read every command line of the engine through kolli
+f293ee84 chore: close design round 202612221447-tpa1
+47dfa326 chore: lock src changelist 202612221447-tpa1
+34156700 test: record the suites over the command line read by kolli
+2c0255ef fix: say what leaving a repository out means for each release verb
+44d14774 test: hold what an operand left out means on each screen
+89cc94ba fix: refuse a flag among the words of help
+5d6bc049 test: hold help with a flag among its words, and a screen on a terminal
+322f7191 docs: list the source again with help held to plain words
+82d1c9f3 chore: lock doc changelist 202612221447-tpa1
+d411e12f docs: say that no word of help is a flag and what follows the words
+ea292e40 docs: list the design again with a word of help a word
+c2e36208 docs: refuse a flag among the words of help
+d43cb49f chore: deprecate src changelist 202612221447-tpa1
+7398096f chore: unlock design round, deprecate its locked design

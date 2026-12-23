@@ -68,6 +68,9 @@ pub struct StartConfig {
     /// The levels of the payload a call's hook is handed, down to the field holding the shell
     /// command of a call of the shell tool; no default.
     pub call_command_field: Option<Vec<String>>,
+    /// The words the host takes off a command's front before it matches a line on the shell tool;
+    /// none says it takes none off.
+    pub wrappers:           Option<Vec<Wrapper>>,
     /// How long `held` reads the call on its input, in seconds; none says one, and zero is refused
     /// where the table is read.
     pub call_seconds:       Option<u64>,
@@ -93,6 +96,12 @@ pub struct StartConfig {
 }
 
 impl StartConfig {
+    /// The words the host takes off a command's front: the key's value, else none.
+    #[must_use]
+    pub fn wrappers(&self) -> &[Wrapper] {
+        self.wrappers.as_deref().unwrap_or_default()
+    }
+
     /// The name of the host's variable of the session's id: the key's value, else the name the host
     /// this was written against uses.
     #[must_use]
@@ -127,6 +136,58 @@ impl StartConfig {
     }
 }
 
+/// One entry of `[start] wrappers`: a word that runs the command after it, as `nohup` does, and how
+/// many words of its own it takes before that command.
+///
+/// It is made by its read alone, which refuses a word that is none, empty or holding white space.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawWrapper")]
+pub struct Wrapper {
+    word:  String,
+    takes: usize,
+}
+
+impl Wrapper {
+    /// The wrapper's word.
+    #[must_use]
+    pub fn word(&self) -> &str {
+        &self.word
+    }
+
+    /// How many words it takes after itself, before the command it runs.
+    #[must_use]
+    pub const fn takes(&self) -> usize {
+        self.takes
+    }
+}
+
+/// An entry of `[start] wrappers` as written, before its word is held to being one.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawWrapper {
+    word:  String,
+    #[serde(default)]
+    takes: usize,
+}
+
+impl TryFrom<RawWrapper> for Wrapper {
+    type Error = String;
+
+    fn try_from(raw: RawWrapper) -> Result<Self, String> {
+        if raw.word.is_empty() || raw.word.contains(char::is_whitespace) {
+            return Err(format!(
+                "`[start] wrappers` holds the word {:?}, which is no word; write one that is not empty \
+                 and holds no white space",
+                raw.word
+            ));
+        }
+        Ok(Self {
+            word:  raw.word,
+            takes: raw.takes,
+        })
+    }
+}
+
 /// `[start]` as written, before the refusals made over it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,6 +207,7 @@ struct RawStart {
     call_tool_field:    Option<Vec<String>>,
     shell_tool:         Option<String>,
     call_command_field: Option<Vec<String>>,
+    wrappers:           Option<Vec<Wrapper>>,
     call_seconds:       Option<u64>,
     check_seconds:      Option<u64>,
     file_seconds:       Option<u64>,
@@ -236,6 +298,7 @@ impl TryFrom<RawStart> for StartConfig {
             call_tool_field:    raw.call_tool_field,
             shell_tool:         raw.shell_tool,
             call_command_field: raw.call_command_field,
+            wrappers:           raw.wrappers,
             call_seconds:       raw.call_seconds,
             check_seconds:      raw.check_seconds,
             file_seconds:       raw.file_seconds,

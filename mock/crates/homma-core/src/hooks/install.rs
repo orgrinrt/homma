@@ -128,16 +128,31 @@ pub fn hooks_dir(root: &Path) -> Result<PathBuf, HookError> {
 }
 
 /// The `core.hooksPath` in effect at `root`, read as the directory it names, or
-/// `None` where git reads its own directory. A relative value is taken against
-/// `root`; the longest ancestor that exists is resolved through links and the
+/// `None` where git reads its own directory. Git reads the value as a path, so a
+/// leading `~/` or `~name/` is a home by its own rule, and a name it cannot
+/// resolve is its error. A relative value is taken against `root`; the longest ancestor that exists is resolved through links and the
 /// rest kept after it, so a directory not made yet reads inside the directory
 /// it will be made in, and a path through a link to the clone is the path
 /// git's common directory spells.
+///
+/// A `..` after a directory that is not there and a link that points nowhere
+/// resolve to nothing, so the path from there on is kept as written.
 pub fn hooks_path(root: &Path) -> Result<Option<PathBuf>, HookError> {
-    let out = git::named(root, &["config", "--get", "core.hooksPath"], &[], None)
-        .map_err(GitError::from)?;
-    let configured = out.stdout.trim();
-    if !out.ok() || configured.is_empty() {
+    let args = ["config", "--type=path", "--get", "core.hooksPath"];
+    let out = git::named(root, &args, &[], None).map_err(GitError::from)?;
+    // 1 is git's answer for a key that is not set; any other failure is an error
+    if out.status == Some(1) {
+        return Ok(None);
+    }
+    if !out.ok() {
+        return Err(GitError::Failed {
+            command: out.command_line(),
+            stderr:  out.stderr,
+        }
+        .into());
+    }
+    let configured = out.stdout.trim_end_matches('\n');
+    if configured.is_empty() {
         return Ok(None);
     }
     let p = PathBuf::from(configured);
@@ -304,5 +319,7 @@ pub fn is_installed(root: &Path, event: &str) -> Result<bool, HookError> {
         .unwrap_or(false))
 }
 
+#[cfg(test)]
+mod path_tests;
 #[cfg(test)]
 mod tests;
