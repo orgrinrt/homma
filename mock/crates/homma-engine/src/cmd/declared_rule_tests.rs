@@ -122,32 +122,40 @@ fn a_wrapper_whose_script_cannot_run_fails_only_under_a_rule_that_blocks() {
 // Mutation that fails it: the first of the wrapper's two ways out left at exit 0.
 #[test]
 fn a_wrapper_that_finds_no_workspace_fails_only_under_a_rule_that_blocks() {
-    // A `dirname` that names a directory that is not there, so the wrapper finds no workspace.
-    let lost = tempfile::tempdir().unwrap();
-    homma_fixture::script(
-        &lost.path().join("dirname"),
-        "#!/bin/sh\necho /nowhere/that/is\n",
-        0o755,
-    );
-    let path = format!(
-        "{}:{}",
-        lost.path().display(),
-        std::env::var("PATH").unwrap()
-    );
     for (rule, refuses) in RULES {
         for narrowed in NARROWED {
             let ws = tempfile::tempdir().unwrap();
             let marker = plant(ws.path());
             let wrapper = written(ws.path(), &row(&format!("{narrowed}{rule}")));
-            let out = std::process::Command::new("bash")
-                .arg(&wrapper)
-                .env("PATH", &path)
-                .stdin(std::process::Stdio::null())
-                .output()
-                .unwrap();
+            // Moved to where two directories up is a directory, and no workspace.
+            let astray = ws.path().join("elsewhere/a/b/wrapper.sh");
+            let text = std::fs::read_to_string(&wrapper).unwrap();
+            homma_fixture::script(&astray, &text, 0o755);
+            let out = run_with_payload(&astray, &call(ws.path()), &[]);
             let case = format!("{rule}{narrowed}");
             assert!(!marker.exists(), "{case}");
             held_to_the_rule(&out, refuses, "workspace", &case);
+        }
+    }
+}
+
+// Mutation that fails it: the wrapper's own directory taken from a program, whose failure leaves the
+// root of the disk for the workspace.
+#[test]
+fn a_wrapper_finds_its_workspace_with_no_program_that_can_fail() {
+    for narrowed in NARROWED {
+        for fails in ["exit 1", "kill -KILL $$", "echo /nowhere/that/is"] {
+            let ws = tempfile::tempdir().unwrap();
+            let marker = plant(ws.path());
+            let wrapper = written(ws.path(), &row(&format!("{narrowed}{}", RULES[3].0)));
+            let stubs = tempfile::tempdir().unwrap();
+            homma_fixture::script(
+                &stubs.path().join("dirname"),
+                &format!("#!/bin/bash\n{fails}\n"),
+                0o755,
+            );
+            let out = run_with_stubs(&wrapper, &call(ws.path()), stubs.path());
+            assert!(marker.exists(), "{narrowed}{fails}: {out:?}");
         }
     }
 }
@@ -321,10 +329,15 @@ const UNREAD: [&str; 17] = [
 /// `wrapper` run over `payload` with the programs of `stubs` found before every other.
 fn run_with_stubs(wrapper: &Path, payload: &str, stubs: &Path) -> Output {
     let run = stubs.join("run");
+    // The shell has a `printf` of its own, which stands in front of any program.
+    let env = stubs.join("env");
+    let own = if stubs.join("printf").exists() { "enable -n printf\n" } else { "" };
+    std::fs::write(&env, own).unwrap();
     homma_fixture::script(
         &run,
         &format!(
-            "#!/bin/bash\nPATH='{}':\"$PATH\" exec bash '{}'\n",
+            "#!/bin/bash\nBASH_ENV='{}' PATH='{}':\"$PATH\" exec bash '{}'\n",
+            env.display(),
             stubs.display(),
             wrapper.display()
         ),
@@ -359,19 +372,16 @@ fn a_call_of_the_row_s_own_reaches_its_hook_whichever_program_it_is_read_with_fa
         );
         stubs
     };
-    // The control: no program fails.
-    let stubs = killed("jq", 0);
-    run_with_stubs(&wrapper, &from_the_root, stubs.path());
-    assert!(marker.exists(), "the control skipped the hook");
-    let runs = std::fs::read_to_string(stubs.path().join("count"))
-        .unwrap()
-        .lines()
-        .count();
-    assert!(runs > 0, "the stand-in was not run");
-    for (program, runs) in [("jq", runs), ("tr", 1)] {
-        for at in 1 ..= runs {
-            std::fs::remove_file(&marker).unwrap();
+    for program in ["jq", "tr", "printf"] {
+        // The control: none of its runs fails, and how many there are.
+        let stubs = killed(program, 0);
+        run_with_stubs(&wrapper, &from_the_root, stubs.path());
+        assert!(marker.exists(), "{program}: the control skipped the hook");
+        let count = std::fs::read_to_string(stubs.path().join("count")).unwrap();
+        assert!(!count.is_empty(), "{program}: the stand-in was not run");
+        for at in 1 ..= count.lines().count() {
             for payload in [from_the_root.clone(), call(ws.path())] {
+                std::fs::remove_file(&marker).unwrap();
                 let stubs = killed(program, at);
                 let out = run_with_stubs(&wrapper, &payload, stubs.path());
                 assert!(marker.exists(), "run {at} of {program}: {payload}: {out:?}");

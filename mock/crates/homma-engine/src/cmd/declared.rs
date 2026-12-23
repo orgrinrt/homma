@@ -18,7 +18,14 @@ use std::fs;
 use anyhow::{Context, Result, anyhow};
 use homma_api::{AgentHook, AgentTable, Root};
 
-use crate::cmd::aggregate::{self, HookEntry, LANDS_IN_SH, MANAGED_MARK, sh_single_quote_escape};
+use crate::cmd::aggregate::{
+    self,
+    HERE_SH,
+    HookEntry,
+    LANDS_IN_SH,
+    MANAGED_MARK,
+    sh_single_quote_escape,
+};
 
 /// The prefix every declared wrapper's file name starts with, which no
 /// repository name can produce, since the aggregated ones start with a name
@@ -295,7 +302,7 @@ unrun() {{
     exit 1
 }}
 
-WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." 2>/dev/null && pwd) ||
+{HERE_SH}WS=$(cd -- "$HERE/../.." 2>/dev/null && pwd) && [ "$HERE" -ef "$WS/.claude/hooks" ] ||
     unrun 'the workspace of its wrapper was not found'
 HOOK="$WS"/'{run_q}'
 
@@ -316,7 +323,7 @@ hook() {{
         }
         Self {
             found:    format!(
-                r##"WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
+                r##"{HERE_SH}WS=$(cd -- "$HERE/../.." && pwd) || exit 0
 HOOK="$WS"/'{run_q}'
 
 # Not in this tree: there is nothing here to run, and declining is the honest

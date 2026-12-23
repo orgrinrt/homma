@@ -56,6 +56,15 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
     s.replace('\'', "'\\''")
 }
 
+/// Where a wrapper sits, put into `$HERE` by the shell alone: a program that names a directory and
+/// fails names none, and two directories up from none is the root of the disk.
+pub(crate) const HERE_SH: &str = r#"HERE=${BASH_SOURCE[0]}
+case "$HERE" in
+    */*) HERE=${HERE%/*} ;;
+    *)   HERE=. ;;
+esac
+"#;
+
 /// The scope check every wrapper carries, as bash reading the host's JSON from
 /// `$INPUT`. It defines `lands_in <dir>`, true when the call lands anywhere
 /// under that directory: a file tool on its file, a shell call in its directory
@@ -73,7 +82,8 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// and what a script the command runs does next.
 pub(crate) const LANDS_IN_SH: &str = r#"# A call that does not read says nothing of where it lands, so it lands everywhere: one that is no
 # one table, one with a field that is no text, one that names a place in a field not read here,
-# and one a program below fails on.
+# and one a program below fails on, the first of a pipe as well as the last.
+set -o pipefail
 UNREAD=
 FILE=$(printf '%s' "$INPUT" | jq -rs 'def text: if . == null or type == "string" then . else error("no text") end;
     if length == 1 and (.[0] | type) == "object" then .[0] else error("no one table") end
@@ -202,7 +212,7 @@ pub(crate) fn wrapper_script(
 
 set -u
 
-WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
+{HERE_SH}WS=$(cd -- "$HERE/../.." && pwd) || exit 0
 REPO_REL='{repo_rel}'
 case "$REPO_REL" in
     /*) REPO_ROOT="$REPO_REL" ;;

@@ -423,7 +423,13 @@ use homma_org::surface_keys::{MemberRegistration, matchers_named_in, member_regi
 
 #[path = "aggregate_wrapper.rs"]
 pub(in crate::cmd) mod wrapper;
-pub(crate) use wrapper::{LANDS_IN_SH, one_runner, sh_single_quote_escape, wrapper_script};
+pub(crate) use wrapper::{
+    HERE_SH,
+    LANDS_IN_SH,
+    one_runner,
+    sh_single_quote_escape,
+    wrapper_script,
+};
 
 #[cfg(test)]
 #[path = "aggregate_chains_tests.rs"]
