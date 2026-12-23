@@ -70,6 +70,7 @@ pub mod tools;
 pub mod unfit;
 pub(crate) mod util;
 pub mod verify;
+pub mod wait;
 pub mod what;
 
 /// Outcome of running a command body.

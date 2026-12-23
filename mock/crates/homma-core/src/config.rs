@@ -86,6 +86,10 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub save: Option<toml::Value>,
 
+    /// What bounds a wait. Read as `homma_api::WaitConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait: Option<toml::Value>,
+
     /// What a replace may not write. Read as `homma_api::ReplaceConfig`; same reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replace: Option<toml::Value>,

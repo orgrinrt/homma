@@ -59,6 +59,7 @@ pub mod surface;
 pub mod tools;
 pub mod values;
 pub mod verify;
+pub mod wait;
 pub mod what;
 
 /// A handler that records what a line ran, for the tests that read one.
@@ -170,6 +171,7 @@ homma!(
     more::More,
     save::Save,
     replace::Replace,
+    wait::Wait,
     summarise::Summarise,
     oneshot::Oneshot,
     sample::Sample,
@@ -207,6 +209,7 @@ homma!(
     more::More,
     save::Save,
     replace::Replace,
+    wait::Wait,
     summarise::Summarise,
     oneshot::Oneshot,
     sample::Sample,

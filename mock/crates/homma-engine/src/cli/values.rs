@@ -189,6 +189,10 @@ parsed!(
     KeptNumber: u64 = "n"
 );
 parsed!(
+    /// A number of seconds.
+    Seconds: u32 = "seconds"
+);
+parsed!(
     /// An open file descriptor's number.
     Descriptor: i32 = "fd"
 );
@@ -226,6 +230,42 @@ impl FromArg for FilePath {
             return Outcome::Err(NotOne("a path is never empty"));
         }
         Outcome::Ok(text)
+    }
+}
+
+/// A process as the system numbers it.
+#[cfg(unix)]
+pub type ProcessId = rustix::process::Pid;
+/// A process as the system numbers it: there are no such numbers to wait on here.
+#[cfg(not(unix))]
+pub type ProcessId = std::convert::Infallible;
+
+/// The number of a process, never a name.
+#[derive(Debug)]
+pub struct ProcessNumber;
+
+impl FromArg for ProcessNumber {
+    type Err = NotOne;
+    type Value<'a> = ProcessId;
+
+    const NAME: &'static str = "n";
+
+    #[cfg(unix)]
+    fn from_arg(text: &str) -> Outcome<ProcessId, NotOne> {
+        let number = text.parse().ok().filter(|number| *number > 0);
+        match number.and_then(ProcessId::from_raw) {
+            Some(pid) => Outcome::Ok(pid),
+            None => {
+                Outcome::Err(NotOne(
+                    "a process is waited on by its number, never by a name",
+                ))
+            },
+        }
+    }
+
+    #[cfg(not(unix))]
+    fn from_arg(_: &str) -> Outcome<ProcessId, NotOne> {
+        Outcome::Err(NotOne("there are no process numbers to wait on here"))
     }
 }
 

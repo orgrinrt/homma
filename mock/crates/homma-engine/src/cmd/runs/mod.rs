@@ -72,6 +72,7 @@ mod saving;
 mod seat;
 mod sessions;
 mod steps;
+mod waiting;
 mod workspace;
 
 /// The text a flag or an operand held.

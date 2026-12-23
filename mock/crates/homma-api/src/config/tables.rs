@@ -175,6 +175,25 @@ impl Default for SaveConfig {
     }
 }
 
+/// What bounds `homma wait`, the `[wait]` table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WaitConfig {
+    /// The most seconds a wait lasts where its line gives no limit.
+    pub limit_seconds: u64,
+    /// How long a wait sleeps between two looks, where nothing wakes it.
+    pub poll_millis:   NonZeroU64,
+}
+
+impl Default for WaitConfig {
+    fn default() -> Self {
+        Self {
+            limit_seconds: 110,
+            poll_millis:   NonZeroU64::new(200).expect("two hundred is above zero"),
+        }
+    }
+}
+
 /// What `homma replace` may not write, the `[replace]` table.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -253,6 +272,17 @@ mod tests {
         assert_eq!(m.max_bytes, 16 * 1024 * 1024);
         assert!(toml::from_str::<MoreConfig>("cap_bytes = 0\n").is_err());
         assert!(toml::from_str::<MoreConfig>("keep = 1\n").is_err());
+    }
+
+    /// Failing control: a `u64` interval takes `0`, and a table that reads an unknown key takes
+    /// `limit`.
+    #[test]
+    fn the_wait_table_has_its_defaults_and_refuses_an_interval_of_nothing_and_an_unknown_key() {
+        let w: WaitConfig = toml::from_str("limit_seconds = 0\n").unwrap();
+        assert_eq!((w.limit_seconds, w.poll_millis.get()), (0, 200));
+        assert_eq!(WaitConfig::default().limit_seconds, 110);
+        assert!(toml::from_str::<WaitConfig>("poll_millis = 0\n").is_err());
+        assert!(toml::from_str::<WaitConfig>("limit = 1\n").is_err());
     }
 
     /// Failing control: a `u32` count takes `0`, and a table that reads an unknown key takes `try`.

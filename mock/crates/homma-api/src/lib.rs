@@ -84,6 +84,7 @@ pub use config::tables::{
     SaveConfig,
     SearchConfig,
     SummaryConfig,
+    WaitConfig,
     WhatConfig,
 };
 pub use config::unreadable::{UNREADABLE, Unreadable};

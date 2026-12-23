@@ -279,4 +279,8 @@ records!(
 records!(
     oneshot::Oneshot, [Homma], "oneshot", value oneshot::Model, value oneshot::SystemPrompt
 );
+records!(
+    wait::Wait, [Homma], "wait", value wait::Lock, value wait::Pid, value wait::File,
+    switch wait::Gone, value wait::Limit
+);
 records!(help::Help, [Homma], "help", handed help::Words);
