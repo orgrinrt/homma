@@ -29,7 +29,8 @@ impl Runs<cli::more::More, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::more::More, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
         let n = given(args.operand::<cli::more::Kept, _>(), "n")?;
-        let whole = **args.flag::<cli::more::All, _>() || matches!(g.output, OutputFormat::Json);
+        let whole =
+            args.flag::<cli::more::All, _>().get() || matches!(g.output, OutputFormat::Json);
         let cut = if whole { Cut::Never } else { Cut::AtTheCap };
         let cfg = manifest(&g)?;
         more::run(&tools_root(&g), cfg.as_ref(), n, cut)
@@ -41,8 +42,8 @@ impl Runs<cli::read::Read, set![Homma]> for Engine {
         let g = globals!(self, args);
         let path = given(args.operand::<cli::read::File, _>(), "path")?;
         let lines = value(args.flag::<cli::read::Lines, _>());
-        let summary = **args.flag::<cli::read::Summary, _>();
-        let whole = **args.flag::<cli::read::Whole, _>();
+        let summary = args.flag::<cli::read::Summary, _>().get();
+        let whole = args.flag::<cli::read::Whole, _>().get();
         let forms = [(lines.is_some(), "--lines"), (summary, "--summary"), (whole, "--whole")];
         for (i, form) in forms.iter().enumerate() {
             for other in &forms[i + 1 ..] {

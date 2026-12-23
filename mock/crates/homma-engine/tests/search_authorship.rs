@@ -10,11 +10,9 @@
 
 mod support;
 
-use std::num::NonZeroUsize;
-use std::path::Path;
-
-use muisti::repo::{DocClass, Words};
-use muisti::{Corpus, Embedder, Header, Store};
+use muisti::Corpus;
+use muisti::repo::DocClass;
+use support::corpus::index;
 use support::{bin, clone_at, git_in, minimal_config_toml};
 
 /// A document with a word in the text around a quote, and another in the speaker's quote.
@@ -38,15 +36,6 @@ fn workspace(authored: impl FnOnce(Corpus) -> Corpus) -> (tempfile::TempDir, Str
     std::fs::write(notes.join("gate.md"), NOTE).unwrap();
     let cfg = cfg.to_str().unwrap().to_string();
     (dir, cfg)
-}
-
-/// Build the index of `corpus` where a search looks for the one of `notes`.
-fn index(notes: &Path, corpus: &Corpus) {
-    let mut words = Words;
-    let dimension = NonZeroUsize::new(words.dimension()).unwrap();
-    let file = notes.join(".muisti/index.sqlite");
-    let mut store = Store::open(&file, Header::new(words.model(), dimension)).unwrap();
-    muisti::index(&mut store, corpus, &mut words, |_| {}).unwrap();
 }
 
 /// The hits of `homma search <args>` as path and line, and the notes on the corpus's own line.

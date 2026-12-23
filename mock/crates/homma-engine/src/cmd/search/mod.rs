@@ -24,11 +24,17 @@ use crate::cmd::Outcome;
 use crate::cmd::summary::{self, OneShot, Pass};
 use crate::output::emit;
 
+pub mod beside;
+pub mod cite;
 pub mod current;
 pub mod discover;
+pub mod files;
 pub mod out;
 pub mod preset;
+pub mod route;
 
+pub use beside::Beside;
+pub use cite::cited;
 use current::Currency;
 use discover::Place;
 pub use out::{HitOut, IndexOut, SearchOut};
@@ -37,7 +43,11 @@ pub use preset::Asked;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_beside;
+#[cfg(test)]
 mod tests_chunker;
+#[cfg(test)]
+mod tests_cite;
 #[cfg(test)]
 mod tests_current;
 #[cfg(test)]
@@ -51,7 +61,8 @@ mod tests_presets;
 #[cfg(test)]
 mod tests_worktree;
 
-/// `homma search`: discover the indexes under `root`, ask them, print the answer. Fails as a
+/// `homma search`: discover the indexes under `root`, ask them, and the groups `beside` holds, print the
+/// answer. Fails as a
 /// reported failure when no index answered.
 ///
 /// # Errors
@@ -60,19 +71,32 @@ pub fn run(
     places: Vec<Place>,
     asked: &Asked,
     limit: usize,
+    beside: &Beside,
     summarise: Option<&SummaryConfig>,
+    uncited: Option<String>,
     format: OutputFormat,
 ) -> Result<Outcome> {
     let places = discover::narrowed(places, &asked.only)?;
     let model = summarise.map(summary::call::Asked::from);
     let summarise = summarise.zip(model.as_ref());
-    let out = answer(&places, asked, limit, summarise, SystemTime::now());
+    let now = SystemTime::now();
+    let mut out = answer(&places, asked, limit, summarise, now);
+    out.beside = beside.of(&out.hits, now);
+    out.uncited = uncited;
     emit(&out, format)?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
         Outcome::Ok
     } else {
         Outcome::ReportedFailure
     })
+}
+
+/// How much of a line is printed as the text of a place.
+const SHOWN: usize = 200;
+
+/// `line` as the text of a place: less the blanks at its ends, and at most [`SHOWN`] characters of it.
+fn shortened(line: &str) -> String {
+    line.trim().chars().take(SHOWN).collect()
 }
 
 /// How many hits a question gives where `--limit` is not given.
@@ -192,9 +216,11 @@ pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> Se
         listing: lists,
         cut,
         hits,
+        beside: Vec::new(),
         indexes,
         summary: None,
         summary_note: None,
+        uncited: None,
     }
 }
 

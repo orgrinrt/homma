@@ -67,6 +67,30 @@ impl fmt::Display for NotOne {
     }
 }
 
+/// The form of a question asked of the files under a directory.
+#[cfg(feature = "search")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    /// An expression each line is matched with.
+    Pattern,
+    /// A glob each file's path is matched with.
+    Glob,
+    /// Words the lines nearest to are looked for.
+    Prose,
+}
+
+#[cfg(feature = "search")]
+impl Form {
+    /// The word `--form` takes for it.
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Pattern => "pattern",
+            Self::Glob => "glob",
+            Self::Prose => "prose",
+        }
+    }
+}
+
 /// A value type over a closed set of words.
 macro_rules! words {
     ($(#[$meta:meta])* $name:ident : $value:ty = $shown:literal, $refused:literal, {
@@ -105,6 +129,16 @@ words! {
     Lines: LineFormat = "format", "it is `text` or `json`", {
         "text" => LineFormat::Text,
         "json" => LineFormat::Json,
+    }
+}
+
+#[cfg(feature = "search")]
+words! {
+    /// The form of a question asked of files.
+    FormWord: Form = "form", "it is `pattern`, `glob` or `prose`", {
+        "pattern" => Form::Pattern,
+        "glob" => Form::Glob,
+        "prose" => Form::Prose,
     }
 }
 

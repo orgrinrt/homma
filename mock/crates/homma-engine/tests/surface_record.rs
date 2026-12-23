@@ -137,6 +137,34 @@ fn the_record_of_the_user_settings_holds_each_registration_and_a_write_takes_one
     assert!(held.iter().all(|(e, ..)| e == "PreToolUse"), "{held:?}");
 }
 
+// Mutation that fails it: the registration written with no field of the row's handler, or one that
+// stands left as it was.
+#[test]
+fn a_failure_rule_added_to_a_registered_guard_is_written_onto_its_registration() {
+    let d = present();
+    written(d.path());
+    let guard = || user(d.path())["hooks"]["PreToolUse"][0]["hooks"].clone();
+    assert!(guard()[0].get("onFailure").is_none(), "{}", guard());
+    edit(
+        d.path(),
+        "homma.toml",
+        "run = \"scripts/watch\"",
+        "run = \"scripts/watch\"\nhandler = { timeout = 5, onFailure = \"block\" }",
+    );
+    run_git(d.path(), &[
+        "commit",
+        "-qam",
+        "the guard refuses where it fails",
+    ]);
+    let out = seat(d.path(), None, &["bind"]);
+    assert!(out.status.success(), "{}", text(&out));
+    written(d.path());
+    let hooks = guard();
+    assert_eq!(hooks.as_array().map(Vec::len), Some(1), "{hooks}");
+    assert_eq!(hooks[0]["onFailure"], "block", "{hooks}");
+    assert_eq!(hooks[0]["timeout"], 5, "{hooks}");
+}
+
 #[test]
 fn a_person_s_registration_under_the_workspace_root_the_record_does_not_hold_is_kept() {
     let d = present();

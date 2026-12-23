@@ -57,7 +57,7 @@ macro_rules! modes {
             $args.flag::<$crate::cli::shared::Modes, _>(),
             $args.flag::<$crate::cli::shared::ModePrefix, _>(),
             $args.flag::<$crate::cli::shared::ModeBodyMax, _>(),
-            **$args.flag::<$crate::cli::shared::NoEffort, _>(),
+            $args.flag::<$crate::cli::shared::NoEffort, _>().get(),
         )
     };
 }

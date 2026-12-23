@@ -45,20 +45,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
-name = "arvo"
-version = "0.1.0"
-source = "git+https://github.com/orgrinrt/arvo.git?rev=7b3b09090a2a02f215bfae5757f466670ec8bc7e#7b3b09090a2a02f215bfae5757f466670ec8bc7e"
-dependencies = [
- "arvo-bits 0.1.0",
- "arvo-bits-contracts",
- "arvo-numeric-contracts",
- "arvo-storage",
- "arvo-strategy",
- "arvo-transparent",
- "notko 0.0.1 (git+ssh://git@github.com/orgrinrt/notko.git?branch=dev)",
-]
-
-[[package]]
 name = "arvo-bits"
 version = "0.0.0"
 source = "git+https://github.com/orgrinrt/arvo.git?branch=dev#65d10bb9a188040469c56b7335e7f8023715ef02"
@@ -66,27 +52,6 @@ dependencies = [
  "arvo-format",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
  "notko-hlist",
-]
-
-[[package]]
-name = "arvo-bits"
-version = "0.1.0"
-source = "git+https://github.com/orgrinrt/arvo.git?rev=7b3b09090a2a02f215bfae5757f466670ec8bc7e#7b3b09090a2a02f215bfae5757f466670ec8bc7e"
-dependencies = [
- "arvo-bits-contracts",
- "arvo-storage",
- "arvo-strategy",
-]
-
-[[package]]
-name = "arvo-bits-contracts"
-version = "0.1.0"
-source = "git+https://github.com/orgrinrt/arvo.git?rev=7b3b09090a2a02f215bfae5757f466670ec8bc7e#7b3b09090a2a02f215bfae5757f466670ec8bc7e"
-dependencies = [
- "arvo-storage",
- "arvo-strategy",
- "arvo-transparent",
- "notko 0.0.1 (git+ssh://git@github.com/orgrinrt/notko.git?branch=dev)",
 ]
 
 [[package]]
@@ -117,50 +82,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "arvo-numeric-contracts"
-version = "0.1.0"
-source = "git+https://github.com/orgrinrt/arvo.git?rev=7b3b09090a2a02f215bfae5757f466670ec8bc7e#7b3b09090a2a02f215bfae5757f466670ec8bc7e"
-dependencies = [
- "arvo-bits-contracts",
- "arvo-storage",
- "arvo-strategy",
- "arvo-transparent",
- "notko 0.0.1 (git+ssh://git@github.com/orgrinrt/notko.git?branch=dev)",
-]
-
-[[package]]
 name = "arvo-placement"
 version = "0.0.0"
 source = "git+https://github.com/orgrinrt/arvo.git?branch=dev#65d10bb9a188040469c56b7335e7f8023715ef02"
 dependencies = [
  "arvo-format",
-]
-
-[[package]]
-name = "arvo-storage"
-version = "0.1.0"
-source = "git+https://github.com/orgrinrt/arvo.git?rev=7b3b09090a2a02f215bfae5757f466670ec8bc7e#7b3b09090a2a02f215bfae5757f466670ec8bc7e"
-dependencies = [
- "arvo-strategy",
- "arvo-transparent",
- "notko 0.0.1 (git+ssh://git@github.com/orgrinrt/notko.git?branch=dev)",
-]
-
-[[package]]
-name = "arvo-strategy"
-version = "0.1.0"
-source = "git+https://github.com/orgrinrt/arvo.git?rev=7b3b09090a2a02f215bfae5757f466670ec8bc7e#7b3b09090a2a02f215bfae5757f466670ec8bc7e"
-dependencies = [
- "arvo-transparent",
- "notko 0.0.1 (git+ssh://git@github.com/orgrinrt/notko.git?branch=dev)",
-]
-
-[[package]]
-name = "arvo-transparent"
-version = "0.1.0"
-source = "git+https://github.com/orgrinrt/arvo.git?rev=7b3b09090a2a02f215bfae5757f466670ec8bc7e#7b3b09090a2a02f215bfae5757f466670ec8bc7e"
-dependencies = [
- "notko 0.0.1 (git+ssh://git@github.com/orgrinrt/notko.git?branch=dev)",
 ]
 
 [[package]]
@@ -599,6 +525,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75030f3c4f45dafd7586dd6780965a8c7e8e285a5ecb86713e63a79c5b2766f3"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "encoding_rs_io"
+version = "0.1.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fba3fe847045ecff794b9c138293a80db914678c453ad63fbf0c6a9eb6e00b22"
+dependencies = [
+ "encoding_rs",
 ]
 
 [[package]]
@@ -1707,6 +1642,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "grep-matcher"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47a3141a10a43acfedc7c98a60a834d7ba00dfe7bec9071cbfc19b55b292ac02"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "grep-regex"
+version = "0.1.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9edd147c7e3296e7a26bd3a81345ce849557d5a8e48ed88f736074e760f91f7e"
+dependencies = [
+ "bstr",
+ "grep-matcher",
+ "log",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
+name = "grep-searcher"
+version = "0.1.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b9b6c14b3fc2e0a107d6604d3231dec0509e691e62447104bc385a46a7892cda"
+dependencies = [
+ "bstr",
+ "encoding_rs",
+ "encoding_rs_io",
+ "grep-matcher",
+ "log",
+ "memchr",
+ "memmap2",
+]
+
+[[package]]
 name = "h2"
 version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1858,6 +1830,8 @@ dependencies = [
  "anyhow",
  "assert_cmd",
  "blake3",
+ "grep-regex",
+ "grep-searcher",
  "homma",
  "homma-api",
  "homma-core",
@@ -1865,13 +1839,15 @@ dependencies = [
  "homma-oneshot",
  "homma-org",
  "homma-store",
+ "ignore",
  "jiff",
  "kolli",
- "kolli-args",
+ "letkajenkka",
  "muisti",
  "murre-core",
  "murre-rust",
  "notko 0.0.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "nucleo-matcher",
  "predicates",
  "pulldown-cmark",
  "regex",
@@ -2329,9 +2305,9 @@ dependencies = [
 [[package]]
 name = "kolli"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#cc7b00903c92ac149234c1d0db28a5fb2bc1824a"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#9fa893596054232ff4dd77ef5a4d1f525b911135"
 dependencies = [
- "arvo",
+ "arvo-format",
  "kolli-api",
  "kolli-args",
  "kolli-call",
@@ -2344,18 +2320,19 @@ dependencies = [
 [[package]]
 name = "kolli-api"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#cc7b00903c92ac149234c1d0db28a5fb2bc1824a"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#9fa893596054232ff4dd77ef5a4d1f525b911135"
 dependencies = [
- "arvo",
+ "arvo-format",
+ "arvo-numeral",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
 ]
 
 [[package]]
 name = "kolli-args"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#cc7b00903c92ac149234c1d0db28a5fb2bc1824a"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#9fa893596054232ff4dd77ef5a4d1f525b911135"
 dependencies = [
- "arvo",
+ "arvo-format",
  "kolli-api",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
 ]
@@ -2363,9 +2340,10 @@ dependencies = [
 [[package]]
 name = "kolli-call"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#cc7b00903c92ac149234c1d0db28a5fb2bc1824a"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#9fa893596054232ff4dd77ef5a4d1f525b911135"
 dependencies = [
- "arvo",
+ "arvo-format",
+ "kolli-api",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
  "shuck-ast",
  "shuck-parser",
@@ -2374,9 +2352,9 @@ dependencies = [
 [[package]]
 name = "kolli-input"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#cc7b00903c92ac149234c1d0db28a5fb2bc1824a"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#9fa893596054232ff4dd77ef5a4d1f525b911135"
 dependencies = [
- "arvo",
+ "arvo-format",
  "kolli-api",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
 ]
@@ -2384,9 +2362,10 @@ dependencies = [
 [[package]]
 name = "kolli-layout"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#cc7b00903c92ac149234c1d0db28a5fb2bc1824a"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#9fa893596054232ff4dd77ef5a4d1f525b911135"
 dependencies = [
- "arvo",
+ "arvo-format",
+ "arvo-numeral",
  "kolli-api",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
 ]
@@ -2394,9 +2373,9 @@ dependencies = [
 [[package]]
 name = "kolli-shell"
 version = "0.0.0"
-source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#cc7b00903c92ac149234c1d0db28a5fb2bc1824a"
+source = "git+ssh://git@github.com/orgrinrt/kolli?branch=dev#9fa893596054232ff4dd77ef5a4d1f525b911135"
 dependencies = [
- "arvo",
+ "arvo-format",
  "kolli-api",
  "kolli-args",
  "kolli-layout",
@@ -2603,7 +2582,7 @@ name = "murre-core"
 version = "0.0.1-rc.1"
 source = "git+ssh://git@github.com/orgrinrt/murre?branch=dev#99da2552e332573b11a5ea08f57e9fa47d77e7f6"
 dependencies = [
- "arvo-bits 0.0.0",
+ "arvo-bits",
  "arvo-format",
  "arvo-numeral",
  "notko 0.0.1 (git+https://github.com/orgrinrt/notko.git?branch=dev)",
@@ -2650,11 +2629,6 @@ checksum = "4856ec4bc0c44e913b2f2ac9804a7ef71a56477c27d0534cab579d2fe0ae957a"
 [[package]]
 name = "notko"
 version = "0.0.1"
-source = "git+ssh://git@github.com/orgrinrt/notko.git?branch=dev#f73666dafb634e8591f2180717646efc3eefc78f"
-
-[[package]]
-name = "notko"
-version = "0.0.1"
 source = "git+https://github.com/orgrinrt/notko.git?branch=dev#f73666dafb634e8591f2180717646efc3eefc78f"
 
 [[package]]
@@ -2669,6 +2643,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "nucleo-matcher"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf33f538733d1a5a3494b836ba913207f14d9d4a1d3cd67030c5061bdd2cac85"
+dependencies = [
+ "memchr",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -3918,6 +3902,12 @@ name = "unicode-properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "untrusted"

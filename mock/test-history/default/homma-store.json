@@ -2,15 +2,7 @@
   "version": 2,
   "flavour": "",
   "member": "homma-store",
-  "green": {
-    "full": "d2c7bbd4aaa11a04d5c40194bdebae67a19618b636407f9e787da2f0cae85a4e",
-    "own": {
-      "homma-api": "9b3962a188ccd5866f960b41fdc17ab01b3c80c05154f95d6f1f5211c3d64c13",
-      "homma-store": "404ec40c33fa10079eac8ae43e54d4cd19c46fd4e1778ead06deb8277e6029db"
-    }
-  },
+  "green": null,
   "tests": {},
-  "bins": {
-    "homma-store": "f5884b2252eb579461a9ba82acabc7c2e656e19fd1a597754bbf72de3b34f515"
-  }
+  "bins": {}
 }
