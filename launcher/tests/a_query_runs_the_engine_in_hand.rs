@@ -11,73 +11,19 @@
 //! release homma requires has them, with scripts standing in for git and for cargo, so nothing is
 //! built and no network is asked.
 
+#[path = "support/moved.rs"]
+mod moved;
 #[path = "support/placed.rs"]
 mod placed;
 
-use std::os::unix::fs::PermissionsExt;
 use std::process::Output;
 
-use placed::{Placed, REV, said};
-
-const REACHED: &str = "the engine of the lock ran";
-/// The newer head the stand-in for git answers.
-const HEAD: &str = "89abcdef0123456789abcdef0123456789abcdef";
-
-/// A repository pinned to the branch `dev`, locked to the commit whose engine is kept, with git
-/// and cargo replaced on the path and each call of them recorded.
-struct Moved(Placed);
+use moved::{HEAD, Moved, REACHED};
+use placed::{REV, said};
 
 impl Moved {
-    fn new() -> Moved {
-        let placed = Placed::new(&format!("#!/bin/sh\necho '{REACHED}'\n"), "");
-        let url = "https://example.invalid/homma.git";
-        let write = |at: &str, text: String| std::fs::write(placed.path(at), text).unwrap();
-        write(
-            "repo/homma.toml",
-            format!("homma_branch = \"dev\"\nhomma_git = \"{url}\"\n"),
-        );
-        write(
-            "repo/homma.lock",
-            format!("form = \"branch\"\nvalue = \"dev\"\nurl = \"{url}\"\ncommit = \"{REV}\"\n"),
-        );
-        std::fs::create_dir(placed.path("path")).unwrap();
-        let calls = placed.path("calls");
-        for (name, does) in [
-            (
-                "git",
-                format!(
-                    "case \"$*\" in *ls-remote*) printf '{HEAD}\\trefs/heads/dev\\n'; exit;; esac\n\
-                     PATH=\"${{PATH#*:}}\" exec git \"$@\""
-                ),
-            ),
-            (
-                "cargo",
-                "case \"$1\" in --version) echo 'cargo 1.0.0';; *) exit 101;; esac".to_owned(),
-            ),
-        ] {
-            let at = format!("path/{name}");
-            write(
-                &at,
-                format!(
-                    "#!/bin/sh\necho \"{name} $*\" >> '{}'\n{does}\n",
-                    calls.display()
-                ),
-            );
-            std::fs::set_permissions(placed.path(&at), std::fs::Permissions::from_mode(0o755))
-                .unwrap();
-        }
-        Moved(placed)
-    }
-
     fn run(&self, args: &[&str]) -> Output {
-        let mut path = vec![self.0.path("path")];
-        path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-        self.0
-            .launcher(args)
-            .env("PATH", std::env::join_paths(path).unwrap())
-            .env("HOMMA_STATE", self.0.path("state"))
-            .output()
-            .unwrap()
+        self.launcher(args).output().unwrap()
     }
 
     fn lock(&self) -> String {

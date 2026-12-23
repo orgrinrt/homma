@@ -25,6 +25,10 @@
 //! stops anything: it is a survey rather than a fault.
 
 use std::io::Write;
+#[cfg(unix)]
+use std::process::Stdio;
+#[cfg(unix)]
+use std::time::Duration;
 
 use anyhow::Result;
 #[cfg(unix)]
@@ -39,6 +43,8 @@ use crate::cli::OutputFormat;
 use crate::cmd::agent::status::RepoAgentState;
 use crate::cmd::config::ConfigReport;
 use crate::cmd::stray_targets::{self, StrayTarget};
+#[cfg(unix)]
+use crate::cmd::util::bounded;
 use crate::cmd::{Outcome, config, util};
 use crate::output::{HumanRender, emit};
 
@@ -229,14 +235,24 @@ pub fn run(
     Ok(Outcome::Ok)
 }
 
-/// What is newer of the workspace's engine pin than this engine, where the launcher told it what it is.
+/// What is newer of the workspace's engine pin than this engine, where the launcher told it what it is
+/// and answers within the bound the manifest gives it.
 #[cfg(unix)]
 fn behind(cfg: &Config) -> Option<Behind> {
     let commit = std::env::var(ENGINE_COMMIT).ok()?;
     let url = std::env::var(ENGINE_URL).ok()?;
-    homma_core::engine_behind::behind(&cfg.manifest, Told {
+    let limit = Duration::from_millis(cfg.status.pin_limit_millis.get());
+    let told = Told {
         commit: &commit,
         url:    &url,
+    };
+    homma_core::engine_behind::behind(&cfg.manifest, told, |query| {
+        query
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        let ran = bounded::run(bounded::spawn(query).ok()?, "", limit).ok()?;
+        ran.status.success().then(|| ran.text().0)
     })
 }
 

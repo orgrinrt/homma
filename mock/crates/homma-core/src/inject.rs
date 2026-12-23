@@ -12,20 +12,32 @@
 //! about. So homma runs them and prints what they say, in the order they are
 //! declared, and knows nothing else about them.
 
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use homma_api::Argv;
 use serde::{Deserialize, Serialize};
 
-/// `[status]`, which today holds only the injections.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// `[status]`: the injections, and how long the status waits on the launcher.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct StatusConfig {
     /// In declaration order, which is print order. TOML keeps the order of an
     /// array of tables, so the manifest reads the way the output does.
-    #[serde(default)]
-    pub inject: Vec<Inject>,
+    pub inject:           Vec<Inject>,
+    /// How long the launcher is waited on for what is newer of the engine pin, past which nothing is
+    /// said of it. Never nothing.
+    pub pin_limit_millis: NonZeroU64,
+}
+
+impl Default for StatusConfig {
+    fn default() -> Self {
+        Self {
+            inject:           Vec::new(),
+            pin_limit_millis: NonZeroU64::new(2000).expect("two thousand is above zero"),
+        }
+    }
 }
 
 /// One `[[status.inject]]` entry.

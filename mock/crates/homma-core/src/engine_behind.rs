@@ -16,7 +16,7 @@
 
 use std::ffi::OsStr;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use homma_api::layers::MANIFEST;
 use renki::{Header, Locked, Reference};
@@ -138,24 +138,27 @@ fn runs_from_its_lock(manifest: &Path, told: Told<'_>) -> bool {
 }
 
 /// What is newer of the pin of `manifest` than the engine that was `told` its commit, by the
-/// launcher's last ask of the remote. Nothing here asks one. `None` too where the launcher is not
-/// there or does not answer.
+/// launcher's last ask of the remote. Nothing here asks one. `answer` runs the launcher's query and
+/// gives what it printed, or `None` where the launcher is not there, fails, or takes longer than the
+/// caller waits, and nothing is known of the pin then. The query writes nothing, so it may be ended
+/// at any moment.
 #[must_use]
-pub fn behind(manifest: &Path, told: Told<'_>) -> Option<Behind> {
+pub fn behind(
+    manifest: &Path,
+    told: Told<'_>,
+    answer: impl FnOnce(&mut Command) -> Option<String>,
+) -> Option<Behind> {
     if !runs_from_its_lock(manifest, told) {
         return None;
     }
     let root = std::path::absolute(manifest).ok()?;
     let root = root.parent()?;
     let [launcher, query] = PIN_QUERY;
-    let out = Command::new(launcher)
+    let mut asked = Command::new(launcher);
+    asked
         .arg(query)
         .current_dir(root)
         .env(ROOT, root)
-        .env(FETCHES, "0")
-        .stdin(Stdio::null())
-        .output()
-        .ok()
-        .filter(|out| out.status.success())?;
-    Behind::of_answer(&String::from_utf8_lossy(&out.stdout), told.commit)
+        .env(FETCHES, "0");
+    Behind::of_answer(&answer(&mut asked)?, told.commit)
 }

@@ -51,6 +51,8 @@ notko = { version = "0.0.1", default-features = false }
 # config as anything but text, which is what keeps it engine-agnostic.
 [dev-dependencies]
 homma-core = { path = "../mock/crates/homma-core" }
+# Writes the scripts that stand in for programs, so that running one never finds it still open.
+homma-fixture = { path = "../mock/crates/homma-fixture" }
 tempfile = "3"
 # The descriptor test reads this repository's own manifests to check that the
 # strings in the descriptor name something that is there. `renki` already pulls

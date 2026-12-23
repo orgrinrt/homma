@@ -33,7 +33,7 @@ impl Pinned {
         std::fs::write(
             dir.path().join("homma.toml"),
             format!(
-                "{pin}\nhomma_git = \"{URL}\"\ncontent_repo = \"c\"\n{}",
+                "{pin}\nhomma_git = \"{URL}\"\ncontent_repo = \"c\"\n{}\n[status]\npin_limit_millis = 60000\n",
                 minimal_config_toml()
             ),
         )
@@ -330,4 +330,52 @@ fn a_status_with_no_launcher_on_the_path_goes_on() {
     let out = call.output().unwrap();
     assert!(out.status.success(), "{out:?}");
     assert!(!String::from_utf8(out.stdout).unwrap().contains("behind"));
+}
+
+/// Have the launcher of `w` take `seconds` to answer, and the manifest wait `millis` for it.
+fn answers_after(w: &Pinned, seconds: &str, millis: &str) {
+    let manifest = w.dir.path().join("homma.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let bound = text.replace("pin_limit_millis = 60000", millis);
+    assert_ne!(bound, text, "the manifest has no bound to change");
+    std::fs::write(&manifest, bound).unwrap();
+    let here = w.dir.path().display();
+    homma_fixture::script(
+        &w.dir.path().join("path/homma"),
+        &format!(
+            "#!/bin/sh\necho \"$*\" >> '{here}/calls'\nsleep {seconds}\ncat '{here}/answer'\n"
+        ),
+        0o755,
+    );
+}
+
+// Mutation that fails it: the launcher waited for with no bound, with which the line comes once it
+// answers.
+#[test]
+fn a_launcher_that_does_not_answer_within_the_bound_is_not_waited_for() {
+    let w = Pinned::behind();
+    answers_after(&w, "8", "pin_limit_millis = 100");
+    let text = w.status("human", Some(HELD), &[]);
+    assert!(!text.contains("behind"), "{text}");
+    assert!(text.contains("workspace"), "{text}");
+    assert_eq!(w.calls(), "pin\n");
+}
+
+// Mutation that fails it: another default, with which a launcher that never answers holds a status
+// for as long as that is.
+#[test]
+fn with_no_bound_set_a_launcher_that_does_not_answer_is_given_up() {
+    let w = Pinned::behind();
+    answers_after(&w, "15", "");
+    assert!(!w.status("human", Some(HELD), &[]).contains("behind"));
+    assert_eq!(w.calls(), "pin\n");
+}
+
+// Mutation that fails it: the bound of the manifest passed over for the default, which is shorter
+// than this launcher takes.
+#[test]
+fn a_launcher_that_answers_late_within_a_longer_bound_is_heard() {
+    let w = Pinned::behind();
+    answers_after(&w, "3", "pin_limit_millis = 60001");
+    assert!(w.status("human", Some(HELD), &[]).contains("behind"));
 }
