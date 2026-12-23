@@ -201,9 +201,9 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
         blocked: false,
     };
     emit(&report, format)?;
-    // A config that could not be placed or staged, a whole repo refused among
-    // them, is said by the exit as well,
-    // since the next run finds a placed one there and has nothing to say of it.
+    // The exit says it too where a config could not be placed or staged, or a
+    // repo could not be written into at all: the next run finds a placed config
+    // there and has nothing to say of it.
     Ok(if owed { Outcome::ReportedFailure } else { Outcome::Ok })
 }
 

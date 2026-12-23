@@ -286,6 +286,14 @@ fn a_misspelt_key_is_refused_by_its_row_rather_than_read_as_every_repo() {
         assert!(line.contains("`x`"), "{line}");
         assert!(line.contains(&format!("`{key}`")), "{line}");
     }
+    // A date is no text, and read as one it would be a value no file is asked
+    // for, so the row would be no repository.
+    for rows in [
+        "[x]\nhas = [2026-05-28]\n",
+        "[x.holds]\nin = [\"f\"]\nat = \"k\"\nis = [2026-05-28]\n",
+    ] {
+        assert!(Ecosystems::parse(rows).is_err(), "{rows} was read");
+    }
     // A row that is no table is misread as well, and a file that is no toml has
     // no row to name.
     assert!(matches!(

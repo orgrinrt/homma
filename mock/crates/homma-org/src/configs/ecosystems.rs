@@ -56,7 +56,8 @@ pub struct Ecosystems(BTreeMap<String, Row>);
 /// Why the rows were refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RowsError {
-    /// The file is not toml.
+    /// The file is not toml, or holds a value that no row takes and that the
+    /// reader told by its line alone.
     Unread(String),
     /// A row has a key or a value rows do not have, or lacks one they need: the
     /// row, and what the reader said of it.
@@ -95,22 +96,26 @@ impl std::fmt::Display for RowsError {
 
 impl std::error::Error for RowsError {}
 
+impl RowsError {
+    /// Why the text could not be read as rows, by the row at fault where one is:
+    /// the reader of the whole says a line and not the row it is in.
+    fn of(text: &str, whole: &toml::de::Error) -> Self {
+        toml::from_str::<BTreeMap<String, toml::Value>>(text)
+            .into_iter()
+            .flatten()
+            .find_map(|(name, row)| {
+                let e = Row::deserialize(row).err()?;
+                Some(Self::Misread(name, e.to_string()))
+            })
+            .unwrap_or_else(|| Self::Unread(whole.to_string()))
+    }
+}
+
 impl Ecosystems {
     /// Read the rows, refusing any that could not mean what it says.
     pub fn parse(text: &str) -> Result<Self, RowsError> {
-        let read: BTreeMap<String, toml::Value> =
-            toml::from_str(text).map_err(|e| RowsError::Unread(e.to_string()))?;
-        // each row by itself, since the reader of the whole file says a line and
-        // not the row it is in
-        let rows = read
-            .into_iter()
-            .map(|(name, row)| {
-                match Row::deserialize(row) {
-                    Ok(row) => Ok((name, row)),
-                    Err(e) => Err(RowsError::Misread(name, e.to_string())),
-                }
-            })
-            .collect::<Result<BTreeMap<String, Row>, _>>()?;
+        let rows: BTreeMap<String, Row> =
+            toml::from_str(text).map_err(|e| RowsError::of(text, &e))?;
         for (name, row) in &rows {
             if name.is_empty() || name.contains('+') || Severity::ends(name) {
                 return Err(RowsError::Unspellable(name.clone()));
