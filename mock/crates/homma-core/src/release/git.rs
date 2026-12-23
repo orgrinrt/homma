@@ -26,6 +26,8 @@ pub enum GitError {
     /// A scratch file a read needed could not be written, a planted path
     /// included.
     Scratch(std::io::Error),
+    /// What `git` printed is not of the form it is read by.
+    Unread(String),
 }
 
 impl fmt::Display for GitError {
@@ -38,6 +40,7 @@ impl fmt::Display for GitError {
             GitError::Spawn(s) => write!(f, "{s}"),
             GitError::Missing(what) => write!(f, "{what} is not there"),
             GitError::Scratch(e) => write!(f, "a scratch file could not be written: {e}"),
+            GitError::Unread(why) => f.write_str(why),
         }
     }
 }
@@ -63,6 +66,7 @@ mod destination;
 mod ignored;
 mod merged;
 mod message;
+pub mod patch;
 mod paths;
 mod remote;
 mod vars;
@@ -80,7 +84,18 @@ pub use merged::{
     under_way,
 };
 pub use message::tag_message;
-pub use paths::{changed, commit_staged, listed_under, literal, stage, staged, unstage};
+pub use paths::{
+    changed,
+    commit_staged,
+    in_conflict,
+    listed_under,
+    literal,
+    not_tracked,
+    stage,
+    staged,
+    under_at,
+    unstage,
+};
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
 use vars::local_vars;
@@ -115,6 +130,19 @@ fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
     let out = named(cwd, args, &[], None)?;
     if out.ok() {
         Ok(out)
+    } else {
+        Err(GitError::Failed {
+            command: out.command_line(),
+            stderr:  out.stderr,
+        })
+    }
+}
+
+/// The bytes git printed on standard output, for a read of what may not be UTF-8.
+fn git_bytes(cwd: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Vec<u8>, GitError> {
+    let (out, bytes) = sh::run_clearing_bytes(cwd, "git", args, local_vars()?, env)?;
+    if out.ok() {
+        Ok(bytes)
     } else {
         Err(GitError::Failed {
             command: out.command_line(),

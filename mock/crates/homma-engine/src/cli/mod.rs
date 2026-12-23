@@ -29,6 +29,7 @@ pub mod archive;
 pub mod ask;
 pub mod bounds;
 pub mod capture;
+pub mod diff;
 pub mod docs;
 pub mod engine;
 pub mod forge;
@@ -171,6 +172,7 @@ homma!(
     more::More,
     save::Save,
     replace::Replace,
+    diff::Diff,
     wait::Wait,
     summarise::Summarise,
     oneshot::Oneshot,
@@ -209,6 +211,7 @@ homma!(
     more::More,
     save::Save,
     replace::Replace,
+    diff::Diff,
     wait::Wait,
     summarise::Summarise,
     oneshot::Oneshot,

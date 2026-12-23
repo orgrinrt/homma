@@ -109,12 +109,22 @@ pub fn run_clearing(
     env: &[(&str, &str)],
     stdin: Option<&str>,
 ) -> Result<Output, Spawn> {
-    let mut cmd = command(cwd, program, args);
-    for k in cleared {
-        cmd.env_remove(k);
-    }
-    cmd.envs(env.iter().copied());
+    let cmd = cleared_of(command(cwd, program, args), cleared, env);
     captured(cmd, program, args, stdin)
+}
+
+/// As [`run_clearing`], with the bytes of standard output beside what was
+/// captured: for output that is parsed or kept and may not be UTF-8.
+pub fn run_clearing_bytes(
+    cwd: &Path,
+    program: &str,
+    args: &[&str],
+    cleared: &[String],
+    env: &[(&str, &str)],
+) -> Result<(Output, Vec<u8>), Spawn> {
+    let cmd = cleared_of(command(cwd, program, args), cleared, env);
+    let out = ended(cmd, program, None)?;
+    Ok((read(program, args, &out), out.stdout))
 }
 
 fn command(cwd: &Path, program: &str, args: &[&str]) -> Command {
@@ -123,14 +133,44 @@ fn command(cwd: &Path, program: &str, args: &[&str]) -> Command {
     cmd
 }
 
+/// `cmd` with every variable of `cleared` taken out of what it inherits, then
+/// `env` set.
+fn cleared_of(mut cmd: Command, cleared: &[String], env: &[(&str, &str)]) -> Command {
+    for k in cleared {
+        cmd.env_remove(k);
+    }
+    cmd.envs(env.iter().copied());
+    cmd
+}
+
 /// `cmd` run to its end, `stdin` fed to it where there is one, with what it
 /// produced.
 fn captured(
-    mut cmd: Command,
+    cmd: Command,
     program: &str,
     args: &[&str],
     stdin: Option<&str>,
 ) -> Result<Output, Spawn> {
+    Ok(read(program, args, &ended(cmd, program, stdin)?))
+}
+
+/// `out` as a read of what `program` with `args` produced.
+fn read(program: &str, args: &[&str], out: &std::process::Output) -> Output {
+    Output {
+        program: program.to_string(),
+        args:    args.iter().map(|a| a.to_string()).collect(),
+        status:  out.status.code(),
+        stdout:  String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr:  String::from_utf8_lossy(&out.stderr).into_owned(),
+    }
+}
+
+/// `cmd` run to its end, `stdin` fed to it where there is one.
+fn ended(
+    mut cmd: Command,
+    program: &str,
+    stdin: Option<&str>,
+) -> Result<std::process::Output, Spawn> {
     use std::io::Write;
     use std::process::Stdio;
     let spawn = |source| {
@@ -139,8 +179,8 @@ fn captured(
             source,
         }
     };
-    let out = match stdin {
-        None => cmd.output().map_err(spawn)?,
+    match stdin {
+        None => cmd.output().map_err(spawn),
         Some(input) => {
             let mut child = cmd
                 .stdin(Stdio::piped())
@@ -151,16 +191,9 @@ fn captured(
             if let Some(mut pipe) = child.stdin.take() {
                 pipe.write_all(input.as_bytes()).map_err(spawn)?;
             }
-            child.wait_with_output().map_err(spawn)?
+            child.wait_with_output().map_err(spawn)
         },
-    };
-    Ok(Output {
-        program: program.to_string(),
-        args:    args.iter().map(|a| a.to_string()).collect(),
-        status:  out.status.code(),
-        stdout:  String::from_utf8_lossy(&out.stdout).into_owned(),
-        stderr:  String::from_utf8_lossy(&out.stderr).into_owned(),
-    })
+    }
 }
 
 #[cfg(test)]

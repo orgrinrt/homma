@@ -56,6 +56,7 @@ Where a credential lives somewhere other than an environment variable, a forge c
 | `homma more` | prints the rest of a long answer an earlier call cut, by the number that call named |
 | `homma save` | commits the paths named and pushes the branch, and says it landed only once the remote holds it |
 | `homma replace` | makes one text another over many files, showing every file first and writing on a second call |
+| `homma diff` | shows what changed, a small change whole and a large one as its files and hunks, with a line for each part left out |
 | `homma wait` | blocks until a lock is free, a process has ended or a file is there, and gives up at a limit |
 | `homma capture` | copies what a person said to an agent session into the capture store |
 | `homma answers <op>` | takes answers and notes left on a page or channel into the capture store |

@@ -30,6 +30,7 @@ pub mod capture;
 pub mod config;
 pub mod declared;
 // homma's roots outside any repository read through `renki-dirs`, which builds on unix only
+pub mod diff;
 #[cfg(unix)]
 pub mod dirs;
 pub mod docs;

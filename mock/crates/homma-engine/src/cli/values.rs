@@ -10,6 +10,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+use homma_core::change;
 use kolli::{FromArg, Outcome};
 
 use crate::cmd::status::only::Population;
@@ -284,6 +285,80 @@ impl FromArg for SomeText {
             return Outcome::Err(NotOne("the text is never empty"));
         }
         Outcome::Ok(text)
+    }
+}
+
+/// One revision, which is never an option of git's.
+#[derive(Debug)]
+pub struct Revision;
+
+impl FromArg for Revision {
+    type Err = NotOne;
+    type Value<'a> = &'a str;
+
+    const NAME: &'static str = "rev";
+
+    fn from_arg(text: &str) -> Outcome<&str, NotOne> {
+        if change::is_revision(text) {
+            Outcome::Ok(text)
+        } else {
+            Outcome::Err(NotOne("it is no name of one commit"))
+        }
+    }
+}
+
+/// The two ends of a change, or one that the working tree is held against.
+#[derive(Debug)]
+pub struct Between;
+
+impl FromArg for Between {
+    type Err = NotOne;
+    type Value<'a> = change::Range<'a>;
+
+    const NAME: &'static str = "range";
+
+    fn from_arg(text: &str) -> Outcome<change::Range<'_>, NotOne> {
+        match change::Range::of(text) {
+            Some(range) => Outcome::Ok(range),
+            None => Outcome::Err(NotOne("a range is `a..b`, `a...b` or one revision")),
+        }
+    }
+}
+
+/// Where a hunk begins: a path from the top of the tree, and a line of the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place<'a> {
+    pub path: &'a str,
+    pub line: u64,
+}
+
+impl fmt::Display for Place<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.path, self.line)
+    }
+}
+
+impl FromArg for Place<'static> {
+    type Err = NotOne;
+    type Value<'a> = Place<'a>;
+
+    const NAME: &'static str = "path:line";
+
+    fn from_arg(text: &str) -> Outcome<Place<'_>, NotOne> {
+        // the last colon, since a path may hold one
+        let place = text
+            .rsplit_once(':')
+            .filter(|(path, _)| !path.is_empty())
+            .and_then(|(path, line)| Some((path, line.parse().ok()?)));
+        match place {
+            Some((path, line)) => {
+                Outcome::Ok(Place {
+                    path,
+                    line,
+                })
+            },
+            None => Outcome::Err(NotOne("a place is `<path>:<line>`")),
+        }
     }
 }
 

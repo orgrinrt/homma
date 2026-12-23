@@ -9,6 +9,7 @@
 use std::fmt;
 use std::path::Path;
 
+use crate::release::git::GitError;
 use crate::release::sh;
 
 pub mod branches;
@@ -33,6 +34,8 @@ pub enum MilestoneError {
     },
     /// `git` could not be started.
     Spawn(sh::Spawn),
+    /// A read of git below this that was refused.
+    Read(GitError),
     /// A revision that does not name a commit.
     NotACommit(String),
     /// A range whose base the head does not contain.
@@ -81,6 +84,7 @@ impl fmt::Display for MilestoneError {
                 stderr,
             } => write!(f, "`{command}` failed: {}", stderr.trim()),
             MilestoneError::Spawn(s) => write!(f, "{s}"),
+            MilestoneError::Read(e) => e.fmt(f),
             MilestoneError::NotACommit(rev) => write!(f, "`{rev}` is not a commit"),
             MilestoneError::NotAncestor {
                 base,
@@ -122,6 +126,12 @@ impl fmt::Display for MilestoneError {
 }
 
 impl std::error::Error for MilestoneError {}
+
+impl From<GitError> for MilestoneError {
+    fn from(e: GitError) -> Self {
+        MilestoneError::Read(e)
+    }
+}
 
 impl From<sh::Spawn> for MilestoneError {
     fn from(s: sh::Spawn) -> Self {

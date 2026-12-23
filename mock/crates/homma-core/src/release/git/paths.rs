@@ -84,3 +84,44 @@ pub fn listed_under(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError>
     found.dedup();
     Ok(found)
 }
+
+/// The files under `specs` that a merge left in conflict, each from the top of the tree and once.
+pub fn in_conflict(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
+    let mut found: Vec<String> = paths(cwd, &["ls-files", "-u", "-z", "--full-name"], specs)?
+        .iter()
+        // `<mode> <blob> <side>`, a tab and the path, once a side
+        .filter_map(|entry| entry.split_once('\t'))
+        .map(|(_, path)| path.to_string())
+        .collect();
+    found.dedup();
+    Ok(found)
+}
+
+/// What git does not track under `specs` and does not ignore, each from the top of the tree. A
+/// directory with nothing tracked in it is one name, which ends in a slash.
+pub fn not_tracked(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
+    paths(
+        cwd,
+        &[
+            "ls-files",
+            "-z",
+            "--others",
+            "--exclude-standard",
+            "--directory",
+            "--no-empty-directory",
+            "--full-name",
+        ],
+        specs,
+    )
+}
+
+/// The files of the commit or tree `at`, and of the index, under `specs`, each from the top of the
+/// tree.
+pub fn under_at(cwd: &Path, at: &str, specs: &[&str]) -> Result<Vec<String>, GitError> {
+    let with = format!("--with-tree={at}");
+    paths(
+        cwd,
+        &["ls-files", "-z", "--cached", "--full-name", &with],
+        specs,
+    )
+}

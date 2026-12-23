@@ -62,6 +62,7 @@ macro_rules! modes {
     };
 }
 
+mod diffing;
 mod find;
 mod identity;
 mod more;

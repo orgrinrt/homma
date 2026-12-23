@@ -11,6 +11,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::{MilestoneError, commit, contains, git};
+use crate::release::git::patch::{self, Shape};
 
 /// The unit of a path that sits under no `crates/` directory.
 pub const ROOT_UNIT: &str = "(root)";
@@ -196,56 +197,27 @@ pub fn marker_of(line: &str) -> Option<&'static str> {
 /// Every marker on a line the range added, by file and line in the head.
 pub fn stand_ins(root: &Path, base: &str, head: &str) -> Result<Vec<StandIn>, MilestoneError> {
     let (b, h) = resolve(root, base, head)?;
-    let diff = git(root, &[
-        "-c",
-        "core.quotepath=off",
-        "diff",
-        "-U0",
-        "--no-renames",
-        "--no-color",
-        "--no-ext-diff",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        &b,
-        &h,
-    ])?;
-    let mut found = Vec::new();
-    let mut file: Option<String> = None;
-    let mut line = 0u64;
-    let mut in_hunk = false;
-    for l in diff.lines() {
-        if l.starts_with("diff --git ") {
-            in_hunk = false;
-            file = None;
-        } else if !in_hunk && l.starts_with("+++ ") {
-            file = l[4 ..].strip_prefix("b/").map(|s| s.trim_end().to_string());
-        } else if let Some(rest) = l.strip_prefix("@@ ") {
-            in_hunk = true;
-            line = hunk_start(rest);
-        } else if in_hunk && l.starts_with('+') {
-            let text = &l[1 ..];
-            let read = file.as_deref().is_some_and(is_read);
-            if let (Some(f), Some(m), true) = (&file, marker_of(text), read) {
-                found.push(StandIn {
-                    file: f.clone(),
-                    line,
-                    marker: m.to_string(),
-                    text: text.trim().to_string(),
-                });
-            }
-            line += 1;
-        }
-    }
+    let shape = Shape {
+        context: 0,
+        // a marker in a file that moved is one the range added there
+        moved:   false,
+    };
+    let patch = patch::read(root, shape, &[&b, &h], &[])?;
+    let mut found: Vec<StandIn> = patch
+        .files
+        .iter()
+        .filter(|file| is_read(&file.path))
+        .flat_map(|file| file.hunks().map(move |hunk| (file, hunk)))
+        .flat_map(|(file, hunk)| patch.added(hunk).map(move |added| (file, added)))
+        .filter_map(|(file, (line, text))| {
+            Some(StandIn {
+                file: file.path.clone(),
+                line,
+                marker: marker_of(text)?.to_string(),
+                text: text.trim().to_string(),
+            })
+        })
+        .collect();
     found.sort_by(|x, y| (&x.file, x.line).cmp(&(&y.file, y.line)));
     Ok(found)
-}
-
-/// The first new-file line of a hunk header `-a,b +c,d @@`.
-fn hunk_start(header: &str) -> u64 {
-    header
-        .split_whitespace()
-        .find_map(|t| t.strip_prefix('+'))
-        .and_then(|t| t.split(',').next())
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0)
 }

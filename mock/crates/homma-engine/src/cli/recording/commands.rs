@@ -280,6 +280,10 @@ records!(
     oneshot::Oneshot, [Homma], "oneshot", value oneshot::Model, value oneshot::SystemPrompt
 );
 records!(
+    diff::Diff, [Homma], "diff", value diff::Range, value diff::Commit, many diff::Hunk,
+    switch diff::Whole, switch diff::Abstract, words diff::Paths
+);
+records!(
     wait::Wait, [Homma], "wait", value wait::Lock, value wait::Pid, value wait::File,
     switch wait::Gone, value wait::Limit
 );

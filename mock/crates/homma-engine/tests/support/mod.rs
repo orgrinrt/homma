@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 use assert_cmd::Command;
 pub use homma_core::testing::global_configs_now;
 
+#[cfg(unix)]
+pub mod changes;
 #[cfg(target_os = "linux")]
 pub mod ended;
 pub mod handing;

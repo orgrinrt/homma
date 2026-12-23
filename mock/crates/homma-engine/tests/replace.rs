@@ -13,6 +13,8 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
+use support::changes::{ran, typed};
+use support::remote::Ran;
 use support::{bin, clone_at, git_in, minimal_config_toml};
 
 /// A repository holding `files`, all staged: the directory to keep, and its root.
@@ -55,44 +57,12 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     all
 }
 
-/// A run's exit, and what it printed on each stream.
-type Ran = (Option<i32>, String, String);
-
-fn ran(out: std::process::Output) -> Ran {
-    (
-        out.status.code(),
-        String::from_utf8(out.stdout).unwrap(),
-        String::from_utf8(out.stderr).unwrap(),
-    )
-}
-
 /// What `homma replace` with `args` gave, called in `here`.
 fn replace(here: &Path, args: &[&str]) -> Ran {
     ran(bin()
         .current_dir(here)
         .arg("replace")
         .args(args)
-        .output()
-        .unwrap())
-}
-
-/// What `line` gave, typed in `here` into a shell that finds the engine as `homma`.
-fn typed(here: &Path, line: &str) -> Ran {
-    let bin_dir = tempfile::tempdir().unwrap();
-    symlink(
-        assert_cmd::cargo::cargo_bin("homma-engine"),
-        bin_dir.path().join("homma"),
-    )
-    .unwrap();
-    let path = std::env::join_paths(
-        std::iter::once(bin_dir.path().to_path_buf())
-            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
-    )
-    .unwrap();
-    ran(std::process::Command::new("bash")
-        .args(["--noprofile", "--norc", "-c", line])
-        .current_dir(here)
-        .env("PATH", path)
         .output()
         .unwrap())
 }
