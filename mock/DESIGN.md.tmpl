@@ -2750,7 +2750,8 @@ What a model or its command said is also in the reason of a call that failed and
 standard error. There it is one line, each character a line ends at spelled out as a control character is.
 
 The cut is said on standard error, in one line written once the text is: `homma: <printed> of <whole>
-bytes; the rest: homma more <n>`. An agent's shell is a pipe, and a filter the answer is piped through passes on what was
+bytes; the rest: homma more <n>`, with the flag that names the workspace before `<n>` where there is one.
+An agent's shell is a pipe, and a filter the answer is piped through passes on what was
 printed and would drop a line printed with it, so the line of the cut is on the stream no filter
 reads.
 
@@ -2786,16 +2787,24 @@ and one with a control character in it, a newline or an escape among them, is wr
 character spelled out, as bash and zsh read it, so a choice is always one line.
 
 A line run where it was printed reads the workspace the call that printed it read. The frame sees to it,
-and no verb does: it writes the manifest of the call onto each line it prints, a choice's and the line of a
-cut, as `--config=<path>`, where the line would read another without it. That is where the caller gave
-`--config`, written as it was given, and where the engine was given a `--dir` that holds a `homma.toml`
-and it is not the nearest at or above the working directory, which is the one the launcher finds. A verb
-that ran outside every workspace is such a call, so its lines are good from inside one as well. In any other
-call the lines carry no path. The flag is `--config` and not `--dir`, since the launcher passes the first
-on as it was typed and puts its own in place of the second. It stands after the names of the commands and
-before the command's own flags, so a line begins with `homma` and the verb, which is what a seat is allowed.
-The frame takes both flags from what the reader noted of the line it read. `--output` and `-v` are not
-written: the first prints no line to type under `json`, and the second changes nothing a line gives.
+and no verb does or can: it writes the manifest of the call onto each line it prints, a choice's and the line
+of a cut, as `--config=<path>`. Where the caller gave `--config` it is written always, as it was given. Where
+the engine was given a `--dir`, it is written where the directory that holds its `homma.toml` is not the one
+that holds the nearest at or above the working directory, each link followed; a workspace is a directory, and
+two may share a manifest by a link. In any other call the lines carry no path. A verb that ran outside every
+workspace is a call whose directory finds none, so its lines are good from inside one as well.
+
+The flag is `--config` and not `--dir`, since the launcher passes the first on as it was typed and puts its
+own in place of the second. It stands after the names of the commands and before the command's own words, so
+a line begins with `homma` and the verb, which is what a seat is allowed, and the number of a `more` is the
+line's last word. The frame takes both flags from what the reader noted of the line it read. `--output` and
+`-v` are not written: the first prints no line to type under `json`, and the second changes nothing a line
+gives.
+
+A `--dir` that holds no `homma.toml` leaves nothing to name, so its lines typed inside a workspace read that
+one. And where the launcher took its root from `HOMMA_ROOT`, a line names the manifest and needs no variable
+inside a workspace; outside every one the launcher runs a few verbs, and refuses a line of any other as it
+would have refused the call.
 
 Under `--output json` a verb prints its whole document: nothing is cut and nothing is kept, since a
 program reading it composes its own next line.
@@ -2869,8 +2878,9 @@ without one.
 - A choice and the line of a cut, each run as printed by a shell from the directory of the call, read the
   workspace the call read: with `--config` absolute, relative, and with a blank in it; with a `--dir` that is
   not above the directory, one that is above it with a nearer workspace between, and one outside every
-  workspace. With a `--dir` the directory finds itself, through a link among them, with one that holds no
-  manifest, and with neither flag, the lines carry no path. Each line begins with `homma` and its verb.
+  workspace, and with one whose manifest is a link to that of the workspace the directory finds. With a `--dir`
+  the directory finds itself, through a link among them, with one that holds no manifest, and with neither
+  flag, the lines carry no path. Each line begins with `homma` and its verb.
 - A sample's choices are lines that begin with `homma`, and each, run as printed by a shell, prints the
   lines of the count it names. A line built with an operand that opens with a dash is read back by the
   reader as the same words, and so is one whose operand is the name of a command beside it; one with a
