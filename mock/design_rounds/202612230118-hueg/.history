@@ -1,0 +1,50 @@
+181120f6 chore: lock src changelist 202612230118-hueg
+0e1115e0 test: record the engine's suite over muisti's trunk
+5c8c026a chore: move the lockfile to muisti's trunk
+ecef6fb8 docs: src changelist for a question made by `Question::new`
+5967164e chore: lock doc changelist 202612230118-hueg
+b199665a docs: say that the index crate's move changes no design text
+b3b7fbce docs: open a round on the index crate's trunk of 22 December
+447e4b4b feat: read a shell call into its commands for `seat denied`
+03d8ea95 chore: close design round 202612222343
+02b4b7a6 chore: lock src changelist 202612222343
+80905225 test: record the suites over a shell call read into its commands
+87ab10ec fix: take a code span with a placeholder whole
+3a9bf98e chore: lock doc changelist 202612222343
+a719a271 docs: take a span with a placeholder whole
+cd60d2b9 chore: close design round 202612222326
+772a7dad chore: lock src changelist 202612222326
+6542d285 fix: refuse `--all` beside a repository in `release versions`
+ce78cc83 fix: judge an older answer to the gate by all it decides
+669f4ee5 chore: lock doc changelist 202612222326
+2c1f210e docs: judge what an older answer to the gate decides
+a23d2e04 chore: regenerate generated files after merge
+7660f5d0 chore: merge dev into work/rw-k1-a-crate-of-kolli-reads-a-shell-call-in
+3410cea4 chore: close design round 202612222103
+cee10c68 chore: lock src changelist 202612222103
+d2cf06fb test: hold a line that begins with a colon to a command
+52c7fdc7 test: record the suites over the merged tree
+9a77eb90 chore: merge dev into work/homma-oneshot-is-a-mode
+f43770f5 chore: close design round 202612222201-lx1d
+5fe77a1b chore: lock src changelist 202612222201-lx1d
+fd979f4c test: record the suites over the last of the round
+b74709b3 fix: keep the word of a hidden verb off the screen of start wait
+1ab05d4e fix: name what each exit of start wait covers
+f2e6abc7 chore: lock doc changelist 202612222201-lx1d
+25ef4aca docs: let an operand stand in any rule between flags
+c7e3aeeb docs: any rule between flags may name an operand
+dcb5f8c2 chore: unlock design round, deprecate its locked design
+4801cb11 test: record the suites over what the one reader left
+bdcfec45 feat: answer a denied shell call by the command it refuses
+cc7ebedc fix: refuse --all beside a repository and say the codes of start wait
+4b3f68cc docs: src changelist on what the one reader left as it was
+1383ff9b chore: lock doc changelist 202612222201-lx1d
+1323ec14 docs: say what help runs and which rules take an operand
+e9696c75 chore: lock doc changelist 202612222103
+f92f833a docs: read a shell call into its commands, with what the verb says
+8a3a6b54 docs: read a shell call into its commands and the hooks value once
+983e899c docs: open a round on reading a shell call into its commands
+6c7bfe87 docs: topic and changelist on what the one reader left as it was
+b6ea5212 feat: run a summary's first command as a mode of the engine
+b359d07b chore: close design round 202612222050-tsvu
+aed7e70b chore: lock src changelist 202612222050-tsvu
