@@ -1,0 +1,50 @@
+0b2a7a8a chore: lock src changelist 202612231238-tfhc
+c5eb7c02 src: leave the record of the run to the round that answers the review
+297c6e0e feat: say in the status that an engine is behind its pin
+0601bb99 src: open the source changelist of how an engine moves
+84bdfb71 chore: lock doc changelist 202612231238-tfhc
+11de54cd doc: say how an engine moves and what a status says of it
+2307413a doc: open the changelist of how an engine moves
+2ae5a8ed topic: how an engine moves and who says so
+aa29f529 feat: add homma save, replace, wait and diff
+ecaa1e14 chore: regenerate the design's document
+dba1e356 feat: refuse a miscounted line in words and a bracket of no input
+3ff54d71 test: record the whole suite over the merged trunk
+37a57378 chore: close design round 202612231056-ksaa
+ce885832 chore: lock src changelist 202612231056-ksaa
+8ca362a7 test: record the whole suite over the save
+a1dbd971 chore: regenerate generated files after merge
+353feb64 chore: merge dev into work/homma-ask-holds-its-words
+b2ed0d84 chore: close design round 202612230934-dxmd
+570cc01d chore: lock src changelist 202612230934-dxmd
+befcf47e fix: read a bracket on from a word that is no file
+53262ba8 fix: hold a save against the branch by git's own difference
+b9ef4506 fix: read a flag without a value as the argument reader gives it now
+e0f987d1 chore: lock doc changelist 202612230934-dxmd
+9ac64f98 docs: bound the brackets and the numbers an answer is read for
+a2bad0b9 docs: return to 202612230934-dxmd for its last bounds
+0a717b74 chore: unlock design round, deprecate its locked design
+87caee56 test: record the whole suite with the wider check
+a6809e31 docs: list the source of a save held by git's own difference
+07e0c999 chore: lock doc changelist 202612231056-ksaa
+f91f6142 docs: ask git what differs from the branch at a save's paths
+293d7a6c docs: hold a save against the branch by git itself
+56c431b4 chore: merge dev into work/homma-save-wait-diff
+4e5af78f feat: read a line in words by its named forms
+dbbe4ff2 chore: lock doc changelist 202612230934-dxmd
+77d66713 docs: name the forms a line in words is read in
+20ffd60b docs: return to 202612230934-dxmd for the forms of a line
+d73a3ae2 chore: unlock design round, deprecate its locked design
+e87efdca feat: route a search by where it is asked and let a hook row block
+b9ef224f chore: close design round 202612230949-q6wc
+646625f2 chore: lock src changelist 202612230949-q6wc
+06a3e759 test: record the whole suite with the citation bounded
+cfdb6995 chore: lock doc changelist 202612230934-dxmd
+f0198d4b docs: say no more of a slice than holds
+cc67d6e3 docs: return to 202612230934-dxmd for a slice
+bc970fa8 chore: unlock design round, deprecate its locked design
+1e0fc038 feat: search a bracket and a line in words for what they hold
+03c3909d chore: lock doc changelist 202612230934-dxmd
+faa90689 docs: search a bracket and a line in words for what they hold
+512941ff docs: return to 202612230934-dxmd for what its reading found
+6541c705 chore: unlock design round, deprecate its locked design
