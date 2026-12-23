@@ -7,7 +7,14 @@
 
 use kolli::{One, Switch, Text, command, flag, operand};
 
-flag! { pub NoBrowser: Switch = "no-browser", "Print a mint page's url rather than opening it" }
+flag! {
+    alone pub NoBrowser: Switch = "no-browser", "Print a mint page's url rather than opening it"
+}
+
+flag! {
+    /// The same of the one verb that opens a mint page.
+    pub FixNoBrowser: Switch = "no-browser", "Print a mint page's url rather than opening it"
+}
 
 operand! { pub Registry: One<Text> = "name", "the registry" }
 operand! { pub Date: One<Text> = "date", "`YYYY-MM-DD` or `none`" }
@@ -22,7 +29,7 @@ command! {
 
 command! {
     pub Fix = "fix", "Walk one through again, even where it passes" {
-        flags: [],
+        flags: [FixNoBrowser],
         operands: [Registry],
         sub: [],
     }

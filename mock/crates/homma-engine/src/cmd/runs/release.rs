@@ -129,7 +129,7 @@ impl Runs<auth::Auth, set![cli::release::Release, Homma]> for Engine {
     }
 }
 
-/// A verb of `release auth`, reading the group's `--no-browser` from above.
+/// A verb of `release auth`.
 macro_rules! auth_verb {
     ($command:ty, |$args:ident| $op:expr) => {
         impl Runs<$command, set![auth::Auth, cli::release::Release, Homma]> for Engine {
@@ -139,7 +139,7 @@ macro_rules! auth_verb {
             ) -> Result<Outcome> {
                 let g = globals!(self, $args);
                 let op = $op;
-                credentials(&g, Some(op), $args.above::<auth::NoBrowser, _>().get())
+                credentials(&g, Some(op), false)
             }
         }
     };
@@ -155,7 +155,8 @@ macro_rules! registry {
 auth_verb!(auth::Status, |args| AuthOp::Status);
 auth_verb!(auth::Fix, |args| {
     AuthOp::Fix {
-        name: registry!(args),
+        name:       registry!(args),
+        no_browser: args.flag::<auth::FixNoBrowser, _>().get(),
     }
 });
 auth_verb!(auth::Forget, |args| {
@@ -213,7 +214,7 @@ impl Runs<versions::Versions, set![cli::release::Release, Homma]> for Engine {
     }
 }
 
-/// A verb of `release versions`, reading the group's `--manifest` from above.
+/// A verb of `release versions`.
 macro_rules! versions_verb {
     ($command:ty, |$args:ident| $op:expr) => {
         impl Runs<$command, set![versions::Versions, cli::release::Release, Homma]> for Engine {
@@ -223,8 +224,7 @@ macro_rules! versions_verb {
             ) -> Result<Outcome> {
                 let g = globals!(self, $args);
                 let op = $op;
-                let manifest = word($args.above::<versions::Manifest, _>());
-                timeline(&g, Some(op), None, false, manifest)
+                timeline(&g, Some(op), None, false, None)
             }
         }
     };
@@ -232,12 +232,14 @@ macro_rules! versions_verb {
 
 versions_verb!(versions::Plan, |args| {
     VersionsOp::Plan {
-        repo: text(args.operand::<cli::release::Repo, _>()),
+        repo:     text(args.operand::<cli::release::Repo, _>()),
+        manifest: text(args.flag::<versions::VerbManifest, _>()),
     }
 });
 versions_verb!(versions::Tag, |args| {
     VersionsOp::Tag {
-        repo: text(args.operand::<cli::release::Repo, _>()),
+        repo:     text(args.operand::<cli::release::Repo, _>()),
+        manifest: text(args.flag::<versions::VerbManifest, _>()),
     }
 });
 versions_verb!(versions::Retag, |args| {

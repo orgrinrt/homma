@@ -22,8 +22,14 @@ impl ReleaseForge for Blind<'_> {
         self.0.tag(root, tag, sha, message)
     }
 
-    fn release(&self, root: &Path, tag: &str, body: &str) -> Result<(), ReleaseError> {
-        self.0.release(root, tag, body)
+    fn release(
+        &self,
+        root: &Path,
+        tag: &str,
+        version: &Version,
+        body: &str,
+    ) -> Result<(), ReleaseError> {
+        self.0.release(root, tag, version, body)
     }
 
     fn land(

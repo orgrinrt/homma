@@ -8,6 +8,7 @@
 use std::io::Write;
 use std::net::TcpListener;
 
+use homma_api::Version;
 use homma_fixture::wire::{read_request, respond};
 
 use super::*;
@@ -80,8 +81,11 @@ fn a_release_is_posted_under_forgejo_s_repo_path_with_its_tag_name_and_body() {
         .create_release(
             "o",
             "r",
-            "v0.1.1",
-            "## 0.1.1 (2026-09-02)\n\n- feat: the thing\n",
+            &ReleaseBody::new(
+                "v0.1.1",
+                &Version::new(0, 1, 1),
+                "## 0.1.1 (2026-09-02)\n\n- feat: the thing\n",
+            ),
         )
         .unwrap();
     let text = seen.lock().unwrap().clone();
@@ -99,7 +103,33 @@ fn a_release_is_posted_under_forgejo_s_repo_path_with_its_tag_name_and_body() {
     assert_eq!(json["tag_name"], "v0.1.1");
     assert_eq!(json["name"], "v0.1.1");
     assert_eq!(json["body"], "## 0.1.1 (2026-09-02)\n\n- feat: the thing\n");
-    assert_eq!(json.as_object().unwrap().len(), 3, "{body}");
+    assert_eq!(json.as_object().unwrap().len(), 4, "{body}");
+}
+
+#[test]
+fn a_candidate_is_posted_to_forgejo_as_a_pre_release_and_a_stable_version_as_a_full_one() {
+    // Mutation: the kind left out of what is sent, or sent the same for every version, fails here.
+    for (tag, version, candidate) in [
+        ("v0.2.0-rc.1", "0.2.0-rc.1", true),
+        ("t-p-v0.0.1-d02", "0.0.1-d02", true),
+        ("v0.2.0", "0.2.0", false),
+        // the tag's own words are no part of the version
+        ("x-rc-v0.2.0", "0.2.0", false),
+    ] {
+        let (url, seen) = recording_server();
+        ForgejoClient::with_token(&url, "t")
+            .create_release(
+                "o",
+                "r",
+                &ReleaseBody::new(tag, &version.parse().unwrap(), "b"),
+            )
+            .unwrap();
+        let text = seen.lock().unwrap().clone();
+        let body = text.rsplit("\r\n\r\n").next().unwrap();
+        let json: serde_json::Value = serde_json::from_str(body).unwrap();
+        assert_eq!(json["prerelease"], candidate, "{tag}: {body}");
+        assert_eq!(json["tag_name"], tag);
+    }
 }
 
 #[test]

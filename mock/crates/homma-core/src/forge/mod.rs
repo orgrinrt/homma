@@ -41,6 +41,7 @@ pub use trait_def::{
     CreateRepoSpec,
     Forge,
     OwnerKind,
+    ReleaseBody,
     RepoMetadata,
     StatusState,
     Visibility,

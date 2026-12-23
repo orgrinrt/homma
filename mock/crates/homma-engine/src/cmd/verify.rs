@@ -326,7 +326,7 @@ fn has_a_token(forge: &ForgeConfig) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use homma_core::forge::{CreateRepoSpec, ForgeError, RepoMetadata};
+    use homma_core::forge::{CreateRepoSpec, ForgeError, ReleaseBody, RepoMetadata};
 
     use super::*;
 
@@ -386,7 +386,7 @@ mod tests {
             unreachable!("verify never asks after a commit")
         }
 
-        fn create_release(&self, _o: &str, _n: &str, _t: &str, _b: &str) -> Result<(), ForgeError> {
+        fn create_release(&self, _o: &str, _n: &str, _r: &ReleaseBody) -> Result<(), ForgeError> {
             unreachable!("verify never releases")
         }
 

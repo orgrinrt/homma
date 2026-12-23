@@ -564,3 +564,56 @@ fn versions_tag_names_the_first_tag_of_a_repo_bare() {
         .unwrap();
     assert_eq!(String::from_utf8(tags.stdout).unwrap().trim(), "0.1.0");
 }
+
+#[test]
+fn a_manifest_named_to_versions_plan_and_tag_is_the_one_whose_timeline_is_read() {
+    // Mutation: a verb that takes `--manifest` and reads the repo's own manifest fails here.
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = dir.path().join("homma.toml");
+    std::fs::write(&cfg, minimal_config_toml()).unwrap();
+    committed_crate(dir.path(), "x");
+    // a crate nobody publishes, so no registry is asked of it
+    let root = dir.path().join("x");
+    let manifest = root.join("Cargo.toml");
+    let held = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(
+        &manifest,
+        held.replacen("version =", "publish = false\nversion =", 1),
+    )
+    .unwrap();
+    let said = |args: &[&str]| {
+        let out = bin()
+            .args(["-c", cfg.to_str().unwrap(), "release", "versions"])
+            .args(args)
+            .assert()
+            .success();
+        String::from_utf8(out.get_output().stdout.clone()).unwrap()
+    };
+    let other = "other/Cargo.toml";
+    for (own, named, of_own, of_named) in [
+        (
+            &["x"][..],
+            &["x", "--manifest", other][..],
+            "-> 0.1.0",
+            "no version ever recorded in other/Cargo.toml",
+        ),
+        (
+            &["plan", "x"],
+            &["plan", "x", "--manifest", other],
+            "now at 0.1.0",
+            "no version recorded",
+        ),
+        // the named one first, since the other makes the tag
+        (
+            &["tag", "x"],
+            &["tag", "x", "--manifest", other],
+            "0.1.0 ->",
+            "nothing to tag",
+        ),
+    ] {
+        let read = said(named);
+        assert!(read.contains(of_named), "{named:?}: {read}");
+        let read = said(own);
+        assert!(read.contains(of_own), "{own:?}: {read}");
+    }
+}

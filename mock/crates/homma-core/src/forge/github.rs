@@ -46,7 +46,16 @@ use serde::{Deserialize, Serialize};
 
 use super::trait_def::{ReleaseHeld, query_encode};
 use super::url::api_root;
-use super::{CommitStatus, CreateRepoSpec, Forge, ForgeError, OwnerKind, RepoMetadata, Visibility};
+use super::{
+    CommitStatus,
+    CreateRepoSpec,
+    Forge,
+    ForgeError,
+    OwnerKind,
+    ReleaseBody,
+    RepoMetadata,
+    Visibility,
+};
 use crate::config::ForgeConfig;
 
 const ACCEPT: &str = "application/vnd.github+json";
@@ -310,21 +319,15 @@ impl Forge for GitHubClient {
         }
     }
 
-    /// `POST {api}/repos/{owner}/{name}/releases`, named after the tag.
+    /// `POST {api}/repos/{owner}/{name}/releases`.
     fn create_release(
         &self,
         owner: &str,
         name: &str,
-        tag: &str,
-        body: &str,
+        release: &ReleaseBody,
     ) -> Result<(), ForgeError> {
         let url = format!("{}/releases", self.repo_path(owner, name));
-        let payload = super::trait_def::ReleaseBody {
-            tag_name: tag.into(),
-            name:     tag.into(),
-            body:     body.into(),
-        };
-        match self.post_json(&url, &payload) {
+        match self.post_json(&url, release) {
             Ok(_) => Ok(()),
             Err(e) => Err(map_ureq_error(*e, owner, name)),
         }

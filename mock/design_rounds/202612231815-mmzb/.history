@@ -1,0 +1,50 @@
+6ce745a1 chore: lock src changelist 202612231815-mmzb
+2096ac92 fix: refuse the browser flag on the verbs that open no page
+ea40980f chore: lock doc changelist 202612231815-mmzb
+c932b63a docs: say whose release is the latest and who reads the browser flag
+36d5f2d1 docs: changelist of the latest release and of a flag most verbs ignore
+90541eb6 docs: topic of which release a forge gives as its latest
+570631f1 chore: unlock design round, deprecate its locked design
+37f2bd4d fix: mark a candidate on every forge, and refuse a flag nobody reads
+003f2a5e docs: changelist of the source of a candidate on every forge
+623692f5 chore: lock doc changelist 202612231815-mmzb
+cfc3c12b docs: say what a candidate is on every forge and who reads a flag
+c7efa9a0 docs: changelist of what a candidate is on a forge with no route
+c4dbd871 docs: topic of what a candidate is on a forge with no route
+e2e0c8a7 chore: close design round 202612231808-drpc
+dfeb8e71 chore: lock src changelist 202612231808-drpc
+5696bb87 docs: changelist saying what a test file's round changed in it
+7f513454 chore: lock doc changelist 202612231808-drpc
+06e4179d docs: changelist of a round that moves no design
+adfd8c50 docs: topic of one line a closed changelist has wrong
+3ebbd569 test: record the suite over the merge
+916fa151 chore: merge dev into work/homma-release-run-faults
+8eddaf9d chore: close design round 202612231731-jazq
+a7224ecd chore: lock src changelist 202612231731-jazq
+8685aeb5 fix: put a refused bump back whole and hold its command to it
+04ddd95a docs: changelist of the source of what a refused bump still left
+f45a6013 chore: lock doc changelist 202612231731-jazq
+3ece4bdc docs: say what a refused bump leaves and what its command inherits
+42c5ae76 docs: changelist of what a refused bump still left
+32291b64 docs: topic of what a refused bump still left
+8d130b0b feat: run search, read, more and diff outside a workspace
+d8b09d91 chore: close design round 202612231433-a58g
+6104301c chore: lock src changelist 202612231433-a58g
+ed73750e test: record the whole suite over the engine outside a workspace
+fb2437d9 docs: say in the readme how a call outside a workspace is served
+fa054db1 fix: start the launcher again under the name it was started by
+f65e0123 docs: cover the engine's test in the source changelist
+7ff01485 chore: lock doc changelist 202612231433-a58g
+2251081f docs: say what the named workspace does for a call outside it
+72b1b97d docs: answer the second deprecated changelist
+0f37599e docs: take up what a diff takes of the named workspace
+7b7e9e41 docs: take up what the named workspace does for a call
+cc306a83 chore: unlock the design round and deprecate its second design
+7b39b499 docs: say what runs outside a workspace in the readmes
+24dd1a3a feat: run search, read, more and diff outside a workspace
+319cb700 chore: lock doc changelist 202612231433-a58g
+017cbb95 docs: rewrap what the outside engine's tests hold
+ca5d560d docs: refuse a HOMMA_ROOT that names no directory
+1cabc7a6 docs: answer the deprecated changelist of the outside engine
+b617934f docs: take up a HOMMA_ROOT that names no directory
+cc1dc0ed chore: unlock the design round and deprecate its locked design

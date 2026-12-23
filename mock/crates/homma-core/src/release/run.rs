@@ -282,7 +282,7 @@ pub fn step_forge_release(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result
         let block = held.as_deref().unwrap_or(planned);
         let file = changelog::file_in(dir);
         let body = changelog::body(block, &file, tag, setup.body_max)?;
-        setup.forge.release(root, tag, &body.text)
+        setup.forge.release(root, tag, version, &body.text)
     };
     if plan.repo_moves {
         release(".", &plan.next, &plan.changelog, &plan.tag)?;

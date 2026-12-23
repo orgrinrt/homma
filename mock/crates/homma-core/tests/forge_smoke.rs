@@ -12,7 +12,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use homma_core::forge::OwnerKind;
+use homma_core::forge::{OwnerKind, ReleaseBody};
 use homma_core::{CreateRepoSpec, Forge, ForgeError, RepoMetadata, Visibility};
 
 /// In-memory mock Forge. Stores repos in a `(owner, name) -> metadata` map.
@@ -32,6 +32,18 @@ impl MockForge {
             .borrow_mut()
             .insert((m.owner.clone(), m.name.clone()), m);
         self
+    }
+
+    /// A write to a repo the mock does not hold is the one error the real clients give for it too.
+    fn held(&self, owner: &str, name: &str) -> Result<(), ForgeError> {
+        if self.repo_exists(owner, name)? {
+            Ok(())
+        } else {
+            Err(ForgeError::RepoNotFound {
+                owner: owner.into(),
+                name:  name.into(),
+            })
+        }
     }
 }
 
@@ -126,35 +138,15 @@ impl Forge for MockForge {
         _sha: &str,
         _status: &homma_core::forge::CommitStatus,
     ) -> Result<(), ForgeError> {
-        if self.repo_exists(owner, name)? {
-            Ok(())
-        } else {
-            Err(ForgeError::RepoNotFound {
-                owner: owner.into(),
-                name:  name.into(),
-            })
-        }
+        self.held(owner, name)
     }
 
     fn commit_known(&self, owner: &str, name: &str, _sha: &str) -> Result<bool, ForgeError> {
         self.repo_exists(owner, name)
     }
 
-    fn create_release(
-        &self,
-        owner: &str,
-        name: &str,
-        _t: &str,
-        _b: &str,
-    ) -> Result<(), ForgeError> {
-        if self.repo_exists(owner, name)? {
-            Ok(())
-        } else {
-            Err(ForgeError::RepoNotFound {
-                owner: owner.into(),
-                name:  name.into(),
-            })
-        }
+    fn create_release(&self, owner: &str, name: &str, _: &ReleaseBody) -> Result<(), ForgeError> {
+        self.held(owner, name)
     }
 
     fn attach_asset(
@@ -165,7 +157,7 @@ impl Forge for MockForge {
         _f: &str,
         _b: &[u8],
     ) -> Result<(), ForgeError> {
-        self.create_release(owner, name, "", "")
+        self.held(owner, name)
     }
 
     fn release_files(

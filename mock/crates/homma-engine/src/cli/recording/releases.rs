@@ -31,9 +31,9 @@ macro_rules! aimed {
     };
 }
 
-/// A verb of `release auth`, which reads the group's `--no-browser` from above.
+/// A verb of `release auth`.
 macro_rules! auth_verb {
-    ($command:ty, $ran:literal $(, $item:ty)*) => {
+    ($command:ty, $ran:literal $(, $kind:ident $item:ty)*) => {
         impl Runs<$command, set![auth::Auth, release::Release, Homma]> for Recorder {
             fn run<'a>(
                 &mut self,
@@ -42,17 +42,7 @@ macro_rules! auth_verb {
                 Seen {
                     ran:     $ran,
                     globals: above!(args),
-                    held:    vec![
-                        (
-                            <auth::NoBrowser as Flag>::LONG,
-                            if args.above::<auth::NoBrowser, _>().get() {
-                                vec![String::new()]
-                            } else {
-                                Vec::new()
-                            },
-                        ),
-                        $(held!(args, word $item)),*
-                    ],
+                    held:    vec![$(held!(args, $kind $item)),*],
                     target:  None,
                     #[cfg(feature = "search")]
                     search:  None,
@@ -62,7 +52,7 @@ macro_rules! auth_verb {
     };
 }
 
-/// A verb of `release versions`, which reads the group's `--manifest` from above.
+/// A verb of `release versions`.
 macro_rules! versions_verb {
     ($command:ty, $ran:literal $(, $kind:ident $item:ty)*) => {
         impl Runs<$command, set![versions::Versions, release::Release, Homma]> for Recorder {
@@ -73,13 +63,7 @@ macro_rules! versions_verb {
                 Seen {
                     ran:     $ran,
                     globals: above!(args),
-                    held:    vec![
-                        (
-                            <versions::Manifest as Flag>::LONG,
-                            one(args.above::<versions::Manifest, _>()),
-                        ),
-                        $(held!(args, $kind $item)),*
-                    ],
+                    held:    vec![$(held!(args, $kind $item)),*],
                     target:  None,
                     #[cfg(feature = "search")]
                     search:  None,
@@ -105,25 +89,24 @@ records!(release::Badges, [release::Release, Homma], "release badges", word rele
 
 records!(auth::Auth, [release::Release, Homma], "release auth", switch auth::NoBrowser);
 auth_verb!(auth::Status, "release auth status");
-auth_verb!(auth::Fix, "release auth fix", auth::Registry);
-auth_verb!(auth::Forget, "release auth forget", auth::Registry);
-auth_verb!(
-    auth::Expiry,
-    "release auth expiry",
-    auth::Registry,
-    auth::Date
-);
-auth_verb!(auth::Token, "release auth token", auth::Registry);
+auth_verb!(auth::Fix, "release auth fix", switch auth::FixNoBrowser, word auth::Registry);
+auth_verb!(auth::Forget, "release auth forget", word auth::Registry);
+auth_verb!(auth::Expiry, "release auth expiry", word auth::Registry, word auth::Date);
+auth_verb!(auth::Token, "release auth token", word auth::Registry);
 auth_verb!(auth::Npmrc, "release auth npmrc");
 auth_verb!(auth::Env, "release auth env");
-auth_verb!(auth::Diagnose, "release auth diagnose", auth::Registry);
+auth_verb!(auth::Diagnose, "release auth diagnose", word auth::Registry);
 
 records!(
     versions::Versions, [release::Release, Homma], "release versions", switch versions::All,
     value versions::Manifest, word release::Repo
 );
-versions_verb!(versions::Plan, "release versions plan", word release::Repo);
-versions_verb!(versions::Tag, "release versions tag", word release::Repo);
+versions_verb!(
+    versions::Plan, "release versions plan", value versions::VerbManifest, word release::Repo
+);
+versions_verb!(
+    versions::Tag, "release versions tag", value versions::VerbManifest, word release::Repo
+);
 versions_verb!(versions::Retag, "release versions retag", switch versions::Apply, word versions::RetagRepo);
 
 records!(estate::Estate, [release::Release, Homma], "release estate", value estate::Json);

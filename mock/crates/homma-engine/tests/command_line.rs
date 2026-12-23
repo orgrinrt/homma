@@ -149,11 +149,6 @@ fn a_groups_flag_read_below_is_read_before_and_after_its_verb() {
             .out
             .starts_with('[')
     );
-
-    reads(&["release", "auth", "--no-browser", "status"]);
-    reads(&["release", "auth", "status", "--no-browser"]);
-    reads(&["release", "versions", "--manifest", "m", "plan"]);
-    reads(&["release", "versions", "plan", "--manifest", "m"]);
 }
 
 #[test]
@@ -161,6 +156,19 @@ fn a_groups_flag_alone_is_refused_before_a_verb_and_unknown_after_one() {
     for (args, flag) in [
         (&["start", "--role", "x", "plan"][..], "role"),
         (&["release", "versions", "--all", "plan"], "all"),
+        (
+            &["release", "versions", "--manifest", "m", "plan"],
+            "manifest",
+        ),
+        (
+            &["release", "versions", "--manifest", "m", "retag"],
+            "manifest",
+        ),
+        (
+            &["release", "auth", "--no-browser", "fix", "jsr"],
+            "no-browser",
+        ),
+        (&["release", "auth", "--no-browser", "env"], "no-browser"),
         (&["release", "estate", "--json", "x", "jumps"], "json"),
         (&["--version", "status"], "version"),
     ] {
@@ -178,7 +186,30 @@ fn a_groups_flag_alone_is_refused_before_a_verb_and_unknown_after_one() {
         &["release", "estate", "jumps", "--json", "x"],
         "homma: no flag `--json`",
     );
+    refused_opening(
+        &["release", "versions", "retag", "--manifest", "m"],
+        "homma: no flag `--manifest`",
+    );
+    for verb in [
+        &["status"][..],
+        &["forget", "jsr"],
+        &["expiry", "jsr", "none"],
+        &["token", "jsr"],
+        &["npmrc"],
+        &["env"],
+        &["diagnose", "jsr"],
+    ] {
+        let mut args = vec!["release", "auth"];
+        args.extend_from_slice(verb);
+        args.push("--no-browser");
+        refused_opening(&args, "homma: no flag `--no-browser`");
+    }
     // The same spelling, declared by the verb, is the verb's.
+    reads(&["release", "auth", "--no-browser"]);
+    reads(&["release", "auth", "fix", "jsr", "--no-browser"]);
+    reads(&["release", "versions", "plan", "--manifest", "m"]);
+    reads(&["release", "versions", "tag", "--manifest", "m"]);
+    reads(&["release", "versions", "--manifest", "m"]);
     reads(&["start", "prompt", "--role", "x", "--text"]);
     reads(&["release", "run", "r", "--version", "1.0.0"]);
 }

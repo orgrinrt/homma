@@ -167,8 +167,14 @@ impl ReleaseForge for RefusesOne<'_> {
         self.inner.tag(root, tag, sha, message)
     }
 
-    fn release(&self, root: &Path, tag: &str, body: &str) -> Result<(), ReleaseError> {
-        self.inner.release(root, tag, body)
+    fn release(
+        &self,
+        root: &Path,
+        tag: &str,
+        version: &Version,
+        body: &str,
+    ) -> Result<(), ReleaseError> {
+        self.inner.release(root, tag, version, body)
     }
 
     fn land(
