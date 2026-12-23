@@ -116,9 +116,9 @@ fn a_page_the_workspace_holds_makes_no_request() {
         assert_eq!(
             got["pages"],
             serde_json::json!([
-                {"path": "pages/late.html", "title": "The lamp", "fetched": "1970-01-11",
+                {"url": URL, "path": "pages/late.html", "title": "The lamp", "fetched": "1970-01-11",
                  "content_type": "text/html", "here": true},
-                {"path": "pages/old.html", "title": "The lamp", "fetched": "1970-01-02",
+                {"url": URL, "path": "pages/old.html", "title": "The lamp", "fetched": "1970-01-02",
                  "content_type": "text/html", "here": true},
             ])
         );
@@ -162,21 +162,33 @@ fn a_page_it_does_not_hold_is_fetched_once_and_filed_and_then_held() {
     assert_eq!(started(d.path()).len(), 1);
 }
 
-// Mutation that fails it: the flag passed over, or an old page taken for the one it fetched.
+// Mutation that fails it: the flag passed over, or a fetch that gave what was held taken for a failure.
 #[test]
-fn a_fetch_said_outright_is_made_whatever_is_held_and_has_to_file_a_page() {
+fn a_fetch_said_outright_is_made_whatever_is_held_and_says_where_nothing_changed() {
     let d = workspace(&files(864_000));
     hold(d.path(), "old", URL, 86_400);
     let got = document(d.path(), &["--again", URL]);
-    assert_eq!(got["from"], "web");
+    assert_eq!(
+        (&got["from"], &got["unchanged"]),
+        (&serde_json::json!("web"), &serde_json::json!(false))
+    );
     assert_eq!(got["pages"].as_array().unwrap().len(), 2);
     assert_eq!(got["pages"][0]["path"], "pages/new864000.html");
     assert_eq!(started(d.path()).len(), 1);
-    let idle = workspace("exit 0");
-    hold(idle.path(), "old", URL, 86_400);
-    let (exit, out, said) = fetch(idle.path(), &["--again", URL]);
-    assert_eq!((exit, out.as_str()), (Some(1), ""));
-    assert!(said.contains("filed no record"), "{said}");
+    // A program that keeps its pages by their bytes files nothing where they are the same.
+    let same = workspace("exit 0");
+    hold(same.path(), "old", URL, 86_400);
+    let got = document(same.path(), &["--again", URL]);
+    assert_eq!(
+        (&got["from"], &got["unchanged"]),
+        (&serde_json::json!("web"), &serde_json::json!(true))
+    );
+    let (_, out, _) = fetch(same.path(), &["--again", URL]);
+    assert!(
+        out.starts_with("the web gave what was held already:\npages/old.html\n"),
+        "{out}"
+    );
+    assert!(!out.contains("a new fetch"), "{out}");
 }
 
 // Mutation that fails it: a program that failed or filed nothing answered as though the page were there.
@@ -185,7 +197,7 @@ fn a_program_that_fails_or_files_nothing_is_said_in_a_line_and_by_the_exit() {
     for (body, code, word) in [
         ("exit 7", 7, "did not fetch"),
         ("kill -TERM $$", 1, "did not fetch"),
-        ("exit 0", 1, "filed no record"),
+        ("exit 0", 1, "no record of"),
     ] {
         let d = workspace(body);
         let (exit, out, said) = fetch(d.path(), &[URL]);
@@ -227,28 +239,220 @@ fn a_table_that_names_no_store_or_no_program_is_refused_by_its_key() {
     assert_eq!(started(d.path()), Vec::<String>::new());
 }
 
-// Mutation that fails it: one record that does not read ending the question, or passed over in silence;
-// or a file that is not checked out said to be there.
+// Mutation that fails it: a record of another address that does not read ending the question or passed
+// over in silence; a key that is not needed holding up the page; or a file that is no record named.
 #[test]
-fn a_record_that_does_not_read_is_named_and_a_file_that_is_not_here_is_said_not_to_be() {
-    let d = workspace("exit 0");
+fn a_record_of_another_page_that_does_not_read_is_named_and_a_key_not_needed_holds_up_nothing() {
+    let d = workspace(&files(9));
     hold(d.path(), "old", URL, 86_400);
     put(d.path(), "pages/broken.toml", "url = \"x\"\nfile = \n");
     put(
         d.path(),
-        "pages/undated.toml",
-        "url = \"x\"\nfile = \"y\"\n",
+        "pages/loose.toml",
+        &format!(
+            "url = \"{URL}#wick\"\nfile = \"loose.html\"\nfetched_at = 2026-12-23\ntitle = 5\n"
+        ),
     );
-    std::fs::remove_file(d.path().join("pages/old.html")).unwrap();
+    put(d.path(), "pages/loose.html", "<p></p>");
     let (exit, out, said) = fetch(d.path(), &[URL]);
     assert_eq!(exit, Some(0), "{said}");
     assert!(
-        out.contains("pages/old.html, not checked out here"),
+        out.contains("pages/old.html\n") && out.contains("pages/loose.html\n"),
         "{out}"
     );
-    for name in ["pages/broken.toml", "pages/undated.toml"] {
-        assert!(said.contains(name), "{said}");
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(said.contains("pages/broken.toml"), "{said}");
+    assert_eq!(started(d.path()), Vec::<String>::new());
+}
+
+// Mutation that fails each case: the web asked where it is not known whether the page is held.
+#[test]
+fn what_may_be_of_the_address_and_does_not_read_makes_no_request_and_names_the_way_on() {
+    let broken = |root: &Path| {
+        put(
+            root,
+            "pages/sggx.toml",
+            &format!("url = \"{URL}\"\ntitle = \"A \\ B\"\nfile = \"a.html\"\n"),
+        );
+    };
+    let outside = |root: &Path| {
+        put(
+            root,
+            "pages/out.toml",
+            &format!("url = \"{URL}\"\nfile = \"../homma.toml\"\n"),
+        );
+    };
+    let no_directory = |root: &Path| {
+        std::fs::remove_dir_all(root.join("pages")).unwrap();
+        put(root, "pages", "a file\n");
+    };
+    let cases: [(&str, &dyn Fn(&Path)); 3] = [
+        ("pages/sggx.toml", &broken),
+        ("no file beside it", &outside),
+        ("pages: ", &no_directory),
+    ];
+    for (named, lay) in cases {
+        let d = workspace("exit 0");
+        lay(d.path());
+        let (exit, out, said) = fetch(d.path(), &[URL]);
+        assert_eq!((exit, out.as_str()), (Some(1), ""), "{named}: {said}");
+        assert!(
+            said.contains(named) && said.contains("`--again`"),
+            "{named}: {said}"
+        );
+        assert_eq!(started(d.path()), Vec::<String>::new(), "{named}");
+        fetch(d.path(), &["--again", URL]);
+        assert_eq!(started(d.path()).len(), 1, "{named}");
     }
-    assert!(!said.contains("corpus.toml"), "{said}");
-    assert_eq!(said.lines().count(), 2, "{said}");
+}
+
+fn git_in(root: &Path, args: &[&str]) {
+    let line = [&["-c", "user.name=t", "-c", "user.email=t@example.invalid"], args].concat();
+    assert!(
+        git()
+            .args(line)
+            .current_dir(root)
+            .status()
+            .unwrap()
+            .success(),
+        "{args:?}"
+    );
+}
+
+// Mutation that fails it: the records on the disk alone asked, or a page that is nowhere said to be held.
+#[test]
+fn a_page_in_git_that_is_not_checked_out_is_held_and_one_that_is_nowhere_is_not() {
+    let d = workspace(&files(9));
+    hold(d.path(), "old", URL, 86_400);
+    git_in(d.path(), &["add", "pages"]);
+    git_in(d.path(), &["commit", "-q", "-m", "pages"]);
+    for name in ["old.toml", "old.html"] {
+        let path = format!("pages/{name}");
+        git_in(d.path(), &["update-index", "--skip-worktree", &path]);
+        std::fs::remove_file(d.path().join(path)).unwrap();
+    }
+    let got = document(d.path(), &[URL]);
+    assert_eq!(
+        (&got["from"], &got["pages"][0]["here"]),
+        (&serde_json::json!("workspace"), &serde_json::json!(false))
+    );
+    let (_, out, _) = fetch(d.path(), &[URL]);
+    assert!(out.contains("in git and not checked out here"), "{out}");
+    assert_eq!(started(d.path()), Vec::<String>::new());
+    // A record whose file neither the disk nor git has holds nothing.
+    let gone = workspace(&files(9));
+    hold(gone.path(), "old", URL, 86_400);
+    std::fs::remove_file(gone.path().join("pages/old.html")).unwrap();
+    assert_eq!(document(gone.path(), &[URL])["from"], "web");
+}
+
+// Mutation that fails it: an address near one that is held asked of the web, or taken for the same.
+#[test]
+fn an_address_near_one_that_is_held_is_answered_with_it_and_asks_nothing_of_the_web() {
+    let d = workspace(&files(9));
+    hold(d.path(), "old", "https://www.pier.invalid/lamp.md", 86_400);
+    for near in ["http://pier.invalid/lamp", "https://pier.invalid/lamp/"] {
+        let (exit, out, _) = fetch(d.path(), &[near]);
+        assert_eq!(exit, Some(1), "{near}");
+        assert!(
+            out.starts_with("not held, and held under an address near it:\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains("https://www.pier.invalid/lamp.md") && out.contains("--again"),
+            "{out}"
+        );
+    }
+    assert_eq!(started(d.path()), Vec::<String>::new());
+    // THE CONTROL: another page of the same site is not near.
+    fetch(d.path(), &["https://pier.invalid/oar"]);
+    assert_eq!(started(d.path()).len(), 1);
+}
+
+// Mutation that fails it: any one of them handed to the program, which takes a dash for a flag.
+#[test]
+fn what_is_no_address_of_the_web_starts_nothing_and_is_held_by_nothing() {
+    let d = workspace(&files(9));
+    put(
+        d.path(),
+        "pages/empty.toml",
+        "url = \"\"\nfile = \"empty.html\"\n",
+    );
+    put(d.path(), "pages/empty.html", "");
+    for no in [
+        "",
+        "#x",
+        "https://",
+        "--timeout",
+        "-x",
+        "pier.invalid/lamp",
+        "file:///etc/passwd",
+    ] {
+        let (exit, out, said) = fetch(d.path(), &["--again", "--", no]);
+        assert_eq!((exit, out.as_str()), (Some(1), ""), "{no}: {said}");
+        assert!(said.contains("no address of the web"), "{no}: {said}");
+    }
+    assert_eq!(started(d.path()), Vec::<String>::new());
+}
+
+// Mutation that fails it: what a record says printed as it is, which lets a page's title write a line of
+// the answer.
+#[test]
+fn a_title_that_breaks_its_line_or_moves_a_terminal_is_printed_on_one() {
+    let d = workspace("exit 0");
+    put(d.path(), "pages/a.html", "");
+    put(
+        d.path(),
+        "pages/a.toml",
+        &format!("url = \"{URL}\"\nfile = \"a.html\"\ntitle = \"A\\nB\\u001b[2J\\tC\"\n"),
+    );
+    let (_, out, _) = fetch(d.path(), &[URL]);
+    assert!(out.starts_with("pages/a.html\n    A B [2J C\n"), "{out:?}");
+}
+
+// Mutation that fails it: the program looked for, or started, in the directory the verb is run in; the
+// second store not asked; or words that go nowhere not said to.
+#[test]
+fn the_verb_is_the_workspace_s_from_any_directory_and_every_store_is_asked() {
+    let d = workspace(&files(9));
+    let table = "[fetch]\nstores = [\"pages\", \"more\"]\ncommand = [\"tools/get\", \"--store\"]\n";
+    put(
+        d.path(),
+        "homma.toml",
+        &format!("{}\n{table}", minimal_config_toml()),
+    );
+    let away = tempfile::tempdir().unwrap();
+    let from = |args: &[&str]| {
+        let out = bin()
+            .arg("--dir")
+            .arg(d.path())
+            .arg("fetch")
+            .args(args)
+            .current_dir(away.path())
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    };
+    let (exit, out, said) = from(&[URL]);
+    assert_eq!(exit, Some(0), "{said}");
+    assert!(out.starts_with("pages/new9.html\n"), "{out}");
+    let other = "https://pier.invalid/oar";
+    put(d.path(), "more/oar.html", "");
+    put(
+        d.path(),
+        "more/oar.toml",
+        &format!("url = \"{other}\"\nfile = \"oar.html\"\n"),
+    );
+    let (exit, out, said) = from(&[other, "a", "word"]);
+    assert_eq!(
+        (exit, out.lines().next()),
+        (Some(0), Some("more/oar.html")),
+        "{said}"
+    );
+    assert!(said.contains("went nowhere"), "{said}");
+    assert_eq!(started(d.path()).len(), 1);
 }

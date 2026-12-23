@@ -14,7 +14,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result};
-use held::{Held, Page};
+use held::{Page, one_line};
 use homma_api::{Argv, FetchConfig};
 use homma_core::Config;
 use kolli::set;
@@ -30,14 +30,19 @@ use crate::cmd::more::{self, Answer, Cut, Line, Word};
 enum From {
     Workspace,
     Web,
+    /// The workspace, for an address that is likely the same page's.
+    Near,
 }
 
 /// The answer.
 #[derive(Debug, Serialize)]
 struct FetchOut<'u> {
-    url:   &'u str,
-    from:  From,
-    pages: Vec<Page>,
+    url:       &'u str,
+    from:      From,
+    /// Whether the web gave what was held already.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unchanged: Option<bool>,
+    pages:     Vec<Page>,
 }
 
 /// One line on standard error, and the exit `code`.
@@ -58,6 +63,15 @@ pub fn run(
     again: bool,
     output: OutputFormat,
 ) -> Result<Outcome> {
+    if !is_address(url) {
+        return Ok(refused(
+            &format!(
+                "`{}` is no address of the web: one opens with `http://` or `https://`",
+                one_line(url)
+            ),
+            1,
+        ));
+    }
     let table: FetchConfig = match &cfg.fetch {
         Some(table) => table.clone().try_into().context("reading `[fetch]`")?,
         None => FetchConfig::default(),
@@ -69,15 +83,48 @@ pub fn run(
         ));
     }
     let held = held::of(root, &table.stores, url);
-    told(&held);
-    if !again && !held.pages.is_empty() {
-        return answered(root, cfg, url, From::Workspace, held.pages, output);
+    told(&held.unread);
+    if !again {
+        if !held.pages.is_empty() || !held.near.is_empty() {
+            if !words.is_empty() {
+                eprintln!(
+                    "homma fetch: nothing was fetched, so the words after the address went nowhere"
+                );
+            }
+            told(&held.unknown);
+            let (from, pages) = if held.pages.is_empty() {
+                (From::Near, held.near)
+            } else {
+                (From::Workspace, held.pages)
+            };
+            return answered(
+                root,
+                cfg,
+                &FetchOut {
+                    url,
+                    from,
+                    unchanged: None,
+                    pages,
+                },
+                output,
+            );
+        }
+        if !held.unknown.is_empty() {
+            told(&held.unknown);
+            return Ok(refused(
+                &format!(
+                    "whether the workspace holds {url} is not known, since that did not read; \
+                     `--again` fetches it whatever is held"
+                ),
+                1,
+            ));
+        }
     }
     let Some(command) = &table.command else {
         return Ok(refused(
             &format!(
-                "the workspace holds no page of {url}, and `command` under `[fetch]` names \
-                      nothing to fetch one with"
+                "the workspace holds no page of {url}, and `command` under `[fetch]` names nothing \
+                 to fetch one with"
             ),
             1,
         ));
@@ -86,20 +133,39 @@ pub fn run(
         return Ok(ended);
     }
     let now = held::of(root, &table.stores, url);
-    // One the program did not touch is no page it fetched, so under `--again` it has to be told apart
-    // from what was there.
-    let new = now.pages.iter().any(|page| !held.pages.contains(page));
-    if !new {
-        told(&now);
+    told(now.unread.iter().filter(|line| !held.unread.contains(line)));
+    if now.pages.is_empty() {
+        told(&now.unknown);
         return Ok(refused(
             &format!(
-                "`{}` ended well and filed no record of {url}",
+                "`{}` ended well and no record of {url} is in the stores: it may hold the same bytes \
+                 under another address, or file its pages elsewhere",
                 command.words().join(" ")
             ),
             1,
         ));
     }
-    answered(root, cfg, url, From::Web, now.pages, output)
+    let unchanged = Some(now.pages == held.pages);
+    let out = FetchOut {
+        url,
+        from: From::Web,
+        unchanged,
+        pages: now.pages,
+    };
+    answered(root, cfg, &out, output)
+}
+
+/// Whether `url` is an address of the web with something after its scheme, and so nothing a program
+/// takes for a flag.
+fn is_address(url: &str) -> bool {
+    held::page_of(url)
+        .split_once("://")
+        .is_some_and(|(scheme, rest)| {
+            !rest.is_empty()
+                && ["http", "https"]
+                    .iter()
+                    .any(|s| scheme.eq_ignore_ascii_case(s))
+        })
 }
 
 /// Start `command` for `url` in `root` and wait for it, what it prints going to standard error.
@@ -134,47 +200,66 @@ fn fetched(root: &Path, command: &Argv, url: &str, words: &[String]) -> Result<(
     ))
 }
 
-/// What of the records could not be read, each a line on standard error.
-fn told(held: &Held) {
-    for why in &held.unread {
+/// What could not be read, each a line on standard error.
+fn told<'w>(lines: impl IntoIterator<Item = &'w String>) {
+    for why in lines {
         eprintln!("homma fetch: not read: {why}");
     }
 }
 
-/// Print `pages`, through the frame to a person, with a line for a fetch from the web where they are the
-/// workspace's own.
+/// Print `out`, through the frame to a person, with a line for a fetch from the web where nothing was
+/// fetched. The exit is 1 where the pages are only near the address.
 fn answered(
     root: &Path,
     cfg: &Config,
-    url: &str,
-    from: From,
-    pages: Vec<Page>,
+    out: &FetchOut<'_>,
     output: OutputFormat,
 ) -> Result<Outcome> {
-    if matches!(output, OutputFormat::Json) {
-        let document = serde_json::to_string(&FetchOut {
-            url,
-            from,
-            pages,
-        })?;
-        let whole = Answer::of(format!("{document}\n"));
-        return more::said(root, &more::settings(Some(cfg))?, Cut::Never, &whole);
-    }
+    let settings = more::settings(Some(cfg))?;
+    let printed = if matches!(output, OutputFormat::Json) {
+        let document = serde_json::to_string(out)?;
+        more::said(
+            root,
+            &settings,
+            Cut::Never,
+            &Answer::of(format!("{document}\n")),
+        )?
+    } else {
+        more::said(root, &settings, Cut::AtTheCap, &to_a_person(out)?)?
+    };
+    Ok(match out.from {
+        From::Near => Outcome::Exit(1),
+        From::Workspace | From::Web => printed,
+    })
+}
+
+/// `out` as a person reads it.
+fn to_a_person(out: &FetchOut<'_>) -> Result<Answer> {
     let mut text = String::new();
-    for page in &pages {
-        let away = if page.here { "" } else { ", not checked out here" };
-        writeln!(text, "{}{away}", page.path)?;
-        let said: Vec<&str> = [&page.title, &page.fetched, &page.content_type]
+    match (out.from, out.unchanged) {
+        (From::Near, _) => {
+            writeln!(text, "not held, and held under an address near it:")?;
+        },
+        (_, Some(true)) => writeln!(text, "the web gave what was held already:")?,
+        _ => {},
+    }
+    for page in &out.pages {
+        writeln!(text, "{}", page.path)?;
+        let near = (out.from == From::Near).then(|| one_line(&page.url));
+        let away = (!page.here).then(|| "in git and not checked out here".to_string());
+        let said: Vec<&str> = [&near, &page.title, &page.fetched, &page.content_type, &away]
             .into_iter()
             .flatten()
             .map(String::as_str)
             .collect();
-        writeln!(text, "    {}", said.join(", "))?;
+        if !said.is_empty() {
+            writeln!(text, "    {}", said.join(", "))?;
+        }
     }
     let mut answer = Answer::of(text);
-    if from == From::Workspace {
-        // An address the line cannot carry has no line, and the page is answered all the same.
-        if let Ok(address) = Word::read(url) {
+    if out.from != From::Web {
+        // An address the line cannot carry has no line, and the pages are answered all the same.
+        if let Ok(address) = Word::read(out.url) {
             let line = Line::<cli::Fetch, set![Homma]>::new()
                 .with::<cli::Again, _>()
                 .operand(address)
@@ -182,5 +267,5 @@ fn answered(
             answer = answer.choice("a new fetch from the web", line);
         }
     }
-    more::said(root, &more::settings(Some(cfg))?, Cut::AtTheCap, &answer)
+    Ok(answer)
 }

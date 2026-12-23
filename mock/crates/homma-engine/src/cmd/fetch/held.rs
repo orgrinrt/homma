@@ -4,29 +4,28 @@
 //--------------------------------------------------------------------------------------------------
 
 //! The pages a workspace holds, by the records beside them: each record read as the file it is,
-//! whichever program wrote it.
+//! whichever program wrote it, and out of git's index where it is not checked out. What cannot be read
+//! and may be of the address is told apart, since a page is not to be fetched for want of a reading.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf};
 
 use homma_api::path::RelPath;
-use serde::{Deserialize, Serialize};
+use homma_core::release::git;
+use serde::Serialize;
 
 /// The extension of a record.
 const RECORD: &str = "toml";
 
-/// What of a record is read. Any other key of it is some other reader's.
-#[derive(Deserialize)]
-struct Record {
-    url:          String,
-    file:         String,
-    fetched_at:   i64,
-    title:        Option<String>,
-    content_type: Option<String>,
-}
+/// The endings two addresses of one page may differ in.
+const ENDINGS: [&str; 3] = ["/", ".md", ".html"];
 
 /// One page held for an address.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Page {
+    /// Its address, as its record gives it.
+    pub url:          String,
     /// Its file, under the workspace root.
     pub path:         String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -36,83 +35,233 @@ pub struct Page {
     pub fetched:      Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_type: Option<String>,
-    /// Whether the file is checked out here.
+    /// Whether the file is checked out here. One that is not is in git's index.
     pub here:         bool,
     /// When it was fetched, in seconds since 1970-01-01.
     #[serde(skip)]
     pub at:           i64,
 }
 
-/// The pages held for an address, and what could not be read of the records.
+/// What the stores hold for an address.
 #[derive(Debug, Default)]
 pub struct Held {
-    /// The last fetched first.
-    pub pages:  Vec<Page>,
-    pub unread: Vec<String>,
+    /// The pages of the address, the last fetched first.
+    pub pages:   Vec<Page>,
+    /// The pages of an address that is likely the same page's.
+    pub near:    Vec<Page>,
+    /// What could not be read and may be of the address, so whether it is held is not known.
+    pub unknown: Vec<String>,
+    /// What could not be read and is of no matter to the address.
+    pub unread:  Vec<String>,
 }
 
 /// `url` as the address of a page: less its fragment, which names a place in one.
-fn page_of(url: &str) -> &str {
+pub fn page_of(url: &str) -> &str {
     url.split_once('#').map_or(url, |(page, _)| page)
 }
 
-/// The pages for `url` that the stores `stores` under `root` hold.
+/// `url` less what two addresses of one page often differ in: the scheme, `www.`, and an ending.
+fn loosely(url: &str) -> &str {
+    let page = page_of(url);
+    let page = page.split_once("://").map_or(page, |(_, rest)| rest);
+    let page = page.strip_prefix("www.").unwrap_or(page);
+    ENDINGS
+        .iter()
+        .find_map(|ending| page.strip_suffix(ending))
+        .unwrap_or(page)
+}
+
+/// What the stores `stores` under `root` hold for `url`.
 pub fn of(root: &Path, stores: &[RelPath], url: &str) -> Held {
     let mut held = Held::default();
     for store in stores {
-        let dir = root.join(store.as_path());
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(entries) => entries,
+        let store = store.as_path();
+        let on_disk = match names(&root.join(store)) {
+            Ok(names) => names,
             Err(why) => {
-                held.unread
-                    .push(format!("{}: {why}", store.as_path().display()));
+                held.unknown.push(format!("{}: {why}", store.display()));
                 continue;
             },
         };
-        for entry in entries.filter_map(Result::ok) {
-            let name = Path::new(&entry.file_name()).to_path_buf();
-            if name.extension().is_none_or(|e| e != RECORD) {
-                continue;
-            }
-            let shown = store.as_path().join(&name);
-            match record(&entry.path()) {
-                Ok(Some(record)) if page_of(&record.url) == page_of(url) => {
-                    held.pages.push(Page {
-                        path:         store.as_path().join(&record.file).display().to_string(),
-                        here:         dir.join(&record.file).is_file(),
-                        fetched:      jiff::Timestamp::from_second(record.fetched_at)
-                            .ok()
-                            .map(|at| at.to_zoned(jiff::tz::TimeZone::UTC).date().to_string()),
-                        at:           record.fetched_at,
-                        title:        record.title,
-                        content_type: record.content_type,
-                    });
-                },
-                Ok(_) => {},
-                Err(why) => held.unread.push(format!("{}: {why}", shown.display())),
+        let tracked = tracked(root, store);
+        for name in &on_disk {
+            let path = store.join(name);
+            match std::fs::read_to_string(root.join(&path)) {
+                Ok(text) => take(&mut held, root, store, &path, &text, url, &tracked),
+                Err(why) => held.unknown.push(format!("{}: {why}", path.display())),
             }
         }
+        // The records git holds and this checkout does not, by the ones that hold the address.
+        let away: BTreeSet<&PathBuf> = tracked
+            .iter()
+            .filter(|p| {
+                is_record(p)
+                    && p.file_name()
+                        .is_some_and(|n| !on_disk.contains(Path::new(n)))
+            })
+            .collect();
+        if away.is_empty() {
+            continue;
+        }
+        match holding(root, store, loosely(url)) {
+            Ok(paths) => {
+                for path in paths.iter().filter(|p| away.contains(p)) {
+                    match indexed(root, path) {
+                        Ok(text) => take(&mut held, root, store, path, &text, url, &tracked),
+                        Err(why) => held.unknown.push(format!("{}: {why}", path.display())),
+                    }
+                }
+            },
+            Err(why) => held.unknown.push(format!("{}: {why}", store.display())),
+        }
     }
-    held.pages
-        .sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.path.cmp(&b.path)));
+    for pages in [&mut held.pages, &mut held.near] {
+        pages.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.path.cmp(&b.path)));
+    }
+    held.unknown.sort();
     held.unread.sort();
     held
 }
 
-/// The record at `path`, none where the file is of something else: a record has a `url` and a `file`.
-fn record(path: &Path) -> Result<Option<Record>, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let table: toml::Table = text.parse().map_err(|e: toml::de::Error| one_line(&e))?;
-    if !(table.contains_key("url") && table.contains_key("file")) {
-        return Ok(None);
+/// The names of the records in the directory `dir`, none where it is not there.
+fn names(dir: &Path) -> Result<BTreeSet<PathBuf>, std::io::Error> {
+    let entries = match std::fs::read_dir(dir) {
+        Err(why) if why.kind() == ErrorKind::NotFound => return Ok(BTreeSet::new()),
+        entries => entries?,
+    };
+    let mut names = BTreeSet::new();
+    for entry in entries {
+        let name = PathBuf::from(entry?.file_name());
+        if is_record(&name) {
+            names.insert(name);
+        }
     }
-    table.try_into().map(Some).map_err(|e| one_line(&e))
+    Ok(names)
 }
 
-/// What a reader of TOML says, on one line.
-fn one_line(why: &toml::de::Error) -> String {
-    why.message()
-        .split_whitespace()
+fn is_record(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == RECORD)
+}
+
+/// Put what the record `text` at `path` says of `url` into `held`.
+fn take(
+    held: &mut Held,
+    root: &Path,
+    store: &Path,
+    path: &Path,
+    text: &str,
+    url: &str,
+    tracked: &BTreeSet<PathBuf>,
+) {
+    let page = match page(root, store, text, tracked) {
+        Ok(Some(page)) => page,
+        Ok(None) => return,
+        Err(why) => {
+            let line = format!("{}: {why}", path.display());
+            // Its keys do not read, and its text still says whether it is of the address.
+            if text.contains(page_of(url)) {
+                held.unknown.push(line);
+            } else {
+                held.unread.push(line);
+            }
+            return;
+        },
+    };
+    if page_of(&page.url) == page_of(url) {
+        held.pages.push(page);
+    } else if loosely(&page.url) == loosely(url) {
+        held.near.push(page);
+    }
+}
+
+/// The page the record `text` of the store `store` is of. None where it is no record, which has a `url`
+/// and a `file`, or where its file is neither here nor git's, so that nothing is held.
+fn page(
+    root: &Path,
+    store: &Path,
+    text: &str,
+    tracked: &BTreeSet<PathBuf>,
+) -> Result<Option<Page>, String> {
+    let table: toml::Table = text
+        .parse()
+        .map_err(|e: toml::de::Error| one_line(e.message()))?;
+    let (Some(url), Some(file)) = (table.get("url"), table.get("file")) else {
+        return Ok(None);
+    };
+    let (Some(url), Some(file)) = (url.as_str(), file.as_str()) else {
+        return Err("its `url` or its `file` is no text".to_string());
+    };
+    if !matches!(Path::new(file).components().collect::<Vec<_>>()[..], [
+        Component::Normal(_)
+    ]) {
+        return Err(format!(
+            "its `file` is no file beside it: `{}`",
+            one_line(file)
+        ));
+    }
+    let path = store.join(file);
+    let here = root.join(&path).is_file();
+    if !here && !tracked.contains(&path) {
+        return Ok(None);
+    }
+    let said = |key: &str| table.get(key).and_then(toml::Value::as_str).map(one_line);
+    let at = table.get("fetched_at").and_then(toml::Value::as_integer);
+    Ok(Some(Page {
+        url: url.to_string(),
+        path: one_line(&path.display().to_string()),
+        title: said("title"),
+        fetched: at
+            .and_then(|at| jiff::Timestamp::from_second(at).ok())
+            .map(|at| at.to_zoned(jiff::tz::TimeZone::UTC).date().to_string()),
+        content_type: said("content_type"),
+        here,
+        at: at.unwrap_or_default(),
+    }))
+}
+
+/// `text` on one line with no character that moves a terminal, since a title is a web page's to write.
+pub fn one_line(text: &str) -> String {
+    text.split(|c: char| c.is_whitespace() || c.is_control())
+        .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The files git tracks under `store`, none where `root` is no repository's.
+fn tracked(root: &Path, store: &Path) -> BTreeSet<PathBuf> {
+    let listed = run(root, &["ls-files", "-z", "--", &spelled(store)], false);
+    paths(&listed.unwrap_or_default())
+}
+
+/// The records of `store` in git's index that hold `text`.
+fn holding(root: &Path, store: &Path, text: &str) -> Result<BTreeSet<PathBuf>, String> {
+    let line = ["grep", "--cached", "-l", "-z", "-F", "-e", text, "--", &spelled(store)];
+    run(root, &line, true).map(|found| paths(&found))
+}
+
+/// The text of `path` as git's index holds it.
+fn indexed(root: &Path, path: &Path) -> Result<String, String> {
+    run(root, &["show", &format!(":./{}", path.display())], false)
+}
+
+/// `store` as git reads a path, no character of it a pattern's.
+fn spelled(store: &Path) -> String {
+    format!(":(literal){}", store.display())
+}
+
+fn paths(listed: &str) -> BTreeSet<PathBuf> {
+    listed
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// What git prints for `args` in `root`; with `finds`, an end that says nothing was found is no failure.
+fn run(root: &Path, args: &[&str], finds: bool) -> Result<String, String> {
+    let out = git::named(root, args, &[], None).map_err(|e| format!("{e:#}"))?;
+    if out.ok() || (finds && out.stderr.trim().is_empty()) {
+        return Ok(out.stdout);
+    }
+    Err(one_line(&out.stderr))
 }
