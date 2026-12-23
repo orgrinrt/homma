@@ -27,6 +27,10 @@
 use std::io::Write;
 
 use anyhow::Result;
+#[cfg(unix)]
+use homma_core::engine_behind::{Behind, Told};
+#[cfg(unix)]
+use homma_core::engine_pin::{ENGINE_COMMIT, ENGINE_URL};
 use homma_core::local::{Local, LocalError};
 use homma_core::{Config, ForgeKind, Injected};
 use serde::Serialize;
@@ -115,6 +119,11 @@ pub struct WorkspaceLine {
     /// nothing is unread.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unread_advice:          Option<String>,
+    /// What is newer of the engine pin than the engine its lock holds, by the launcher's last ask;
+    /// none where nothing is, and where the lock is not the one this engine runs from.
+    #[cfg(unix)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub behind:                 Option<Behind>,
 }
 
 #[derive(Debug, Serialize)]
@@ -202,6 +211,10 @@ pub fn run(
     let mut report = build_report(cfg, only, read);
     report.carry_local(local);
     report.note_copy(manifest_dir);
+    #[cfg(unix)]
+    if only.is_whole() {
+        report.workspace.behind = behind(cfg);
+    }
     // The human rendering summarises and the document does not, so the flag
     // reaches only the first. A machine handed a document with the healthy
     // members dropped would be reading a lie about the population, and it has
@@ -214,6 +227,17 @@ pub fn run(
         OutputFormat::Json => emit(&report, format)?,
     }
     Ok(Outcome::Ok)
+}
+
+/// What is newer of the workspace's engine pin than this engine, where the launcher told it what it is.
+#[cfg(unix)]
+fn behind(cfg: &Config) -> Option<Behind> {
+    let commit = std::env::var(ENGINE_COMMIT).ok()?;
+    let url = std::env::var(ENGINE_URL).ok()?;
+    homma_core::engine_behind::behind(&cfg.manifest, Told {
+        commit: &commit,
+        url:    &url,
+    })
 }
 
 /// The working tree of every member.
@@ -276,6 +300,8 @@ fn build_report(cfg: &Config, only: &Selection, read: Read) -> StatusReport {
         unread_paths,
         unread: cfg.unread.clone(),
         unread_advice: cfg.unread_advice(),
+        #[cfg(unix)]
+        behind: None,
     };
     let forges = only.read(Population::Forges, || {
         cfg.forges
@@ -400,6 +426,10 @@ impl StatusReport {
             if let Some(advice) = &self.workspace.unread_advice {
                 writeln!(out, "  {advice}")?;
             }
+        }
+        #[cfg(unix)]
+        if let Some(behind) = &self.workspace.behind {
+            writeln!(out, "  {}", behind.line())?;
         }
         if let Some(i) = &self.instance {
             match &i.title {
