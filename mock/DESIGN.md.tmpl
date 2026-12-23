@@ -1154,7 +1154,9 @@ refused when the `[search]` settings are read, with the presets there are.
 
 Each is asked the question's words under the preset's own fields, and no filter of the run narrows
 it, since what narrows the hits is not what a rule is looked for by. `beside_limit` is how many it
-gives, three unless set. A hit the main list holds, or a group before it gave, is not given again. A
+gives, three unless set. A hit the main list holds, or a group before it gave, is not given again. Two
+hits are one where they are of one line and share a place, the places of a hit being its own and those
+of its copies, whichever of the two the copies are named by. A
 preset the run itself took has no group, and one named twice has one. A group with no hit is left out
 of the text and is an empty list in the JSON, `beside`. Each index of a group that was not asked, one
 that is not there among them, is said under the group's name with why, and the question is answered all
@@ -1170,7 +1172,8 @@ preset carries is refused.
 A question of one word may name a place. It is read as one in two spellings, where no filter, preset or index is asked beside it:
 
 - **A reference path**, `docs::search::what_a_citation_names`, read by `letkajenkka`, whose steps
-  are names, two of them at least, but that the last may be a number, which is a line. A step names an entry of a directory by its name folded as a
+  are names, two of them at least, but that the last may be a number, which is a line counted from one,
+  so `docs::search::0` names no place. A step names an entry of a directory by its name folded as a
   step is written: a leading dot and what follows the first dot after it are off, capitals are
   small, and each run of anything but letters and digits is one `_`. So `search_first` names
   `Search-First.md.tmpl`. The first step is looked for in the workspace root, and then as the last
@@ -1179,7 +1182,16 @@ A question of one word may name a place. It is read as one in two spellings, whe
   as a step writes them. Only a file of markdown has headings, `md` being among its extensions, since a
   comment of another kind of file begins as a heading does.
 - **A path**, `docs/search.md:12` or `docs/search.md#what-a-citation-names`, from the directory the
-  question is asked in or, where the file there has no such place, from the workspace root.
+  question is asked in or, where the file there has no such place, from the workspace root. It is read
+  where it points, by `..`, by a link or from `/`, out of the workspace too, as any program given the
+  path would read it. One that goes through `.git` names no place, as no step names an entry of it. A
+  column after the line, `docs/search.md:12:4` as a compiler prints one, is passed over.
+
+A file is read to the end of the line asked, or to its own end for a heading, and never more than
+`cite_max_bytes` of it, 8 MiB unless `[search]` sets it. Outside a workspace no table is read, so there
+it is 8 MiB. A line that ends past them, or a heading that stands there, is not named. A file whose size is
+nothing is not opened, since a system's own files say so of themselves and the reading of one may not
+end. It has no line, and a reference path that names it alone gives it with no text.
 
 What it names is printed as `<path>:<line>` and the text of that line, and no index is asked. The JSON
 is the question and `places`, with no hits. A step
@@ -1187,8 +1199,9 @@ that names two entries, which two files told apart by their extension do, gives 
 no place says so in one line, and the question then goes on as words. No step leaves the directory
 it is looked for in, since a step is a name and never `..`.
 
-Held by a test of each spelling, of a heading in each, of a name two files carry, and of one that
-names nothing.
+Held by a test of each spelling, of a heading in each, of a name two files carry, of one that names
+nothing, of a line 0 in each, of a line on either side of the bound, and of a file that says it has no
+size.
 
 ### A question asked outside its workspace
 
@@ -1216,8 +1229,11 @@ The search is of one of three forms:
   of a word and is no letter or digit is left off. Every line under the directory is read for it.
 
 The files are the ones `ignore` walks: what `.gitignore` leaves out and what begins with a dot are
-passed over, as ripgrep passes over them, and the order is by path. The walk stays on the file system it
-starts on, since a system's own holds files whose reading does not end. What could not be read is named
+passed over, as ripgrep passes over them, and the order is by path. A `.gitignore` is obeyed in a git
+repository alone, and an `.ignore` anywhere, those of the directories above the one searched too. No
+link is followed. The walk stays on the file system it
+starts on, since a system's own holds files whose reading does not end. A search asked in a directory
+of such a system, `/proc` for one, does read them, and is not bounded here. What could not be read is named
 with why, three to a person and all of it in the JSON's `unread`. `ignore`, `grep-regex` and
 `grep-searcher` are what ripgrep is built from. homma holds no walker, no matcher and no glob of its
 own, and starts no program for a search.

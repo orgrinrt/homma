@@ -103,6 +103,39 @@ fn a_hit_of_the_main_list_is_not_given_again_and_the_group_is_filled_past_it() {
     );
 }
 
+// Mutation that fails it: the copies asked of one of the two hits alone, which gives a passage again
+// where the other names it.
+#[test]
+fn a_copy_of_a_hit_of_the_main_list_is_not_given_again_whichever_index_leads() {
+    let t = tempfile::tempdir().unwrap();
+    let (one, two) = (t.path().join("one"), t.path().join("two"));
+    let copied = "# A lantern\n\nthe lantern of the pier is lit at dusk by the keeper\n";
+    for at in [&one, &two] {
+        repository(at, &[("lantern.md", copied, WHEN)]);
+    }
+    let places = [
+        Place::at("one".to_string(), built(&one)),
+        Place::at("two".to_string(), built(&two)),
+    ];
+    let table = search("beside = [\"both\"]\n[presets.both]\nin = [\"one\", \"two\"]\n");
+    // THE CONTROL: asked together the two are one hit, which names the other as its copy.
+    let (both, _) = run_over(
+        &places,
+        &SearchConfig::default(),
+        &asked(&table, "lantern", None, &[]),
+    );
+    assert!(
+        both.hits.iter().any(|h| !h.copies.is_empty()),
+        "{:?}",
+        both.hits
+    );
+    for index in ["one", "two"] {
+        let (out, _) = run_over(&places, &table, &asked(&table, "lantern", None, &[index]));
+        assert!(!out.hits.is_empty());
+        assert!(out.beside[0].hits.is_empty(), "{index}: {:?}", out.beside);
+    }
+}
+
 // Mutation that fails it: the run's own fields handed on to a group, which keeps nothing of it here.
 #[test]
 fn a_filter_of_the_run_narrows_the_hits_and_no_group() {

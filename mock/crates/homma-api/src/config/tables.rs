@@ -27,27 +27,29 @@ use crate::path::RelPath;
 #[serde(default, deny_unknown_fields)]
 pub struct SearchConfig {
     /// Whether the members' own indexes are asked beside the content repository's corpora.
-    pub members:       bool,
+    pub members:        bool,
     /// The file that makes a directory of the content repository a corpus.
-    pub corpus_config: RelPath,
+    pub corpus_config:  RelPath,
     /// A corpus's index, relative to its config file's directory, where that file names none.
-    pub corpus_index:  RelPath,
+    pub corpus_index:   RelPath,
     /// A member's index, relative to the member's git directory.
-    pub member_index:  RelPath,
+    pub member_index:   RelPath,
     /// The command that builds a corpus's index, run in the corpus's directory; an index not
     /// built is named with it.
-    pub corpus_build:  String,
+    pub corpus_build:   String,
     /// The command that builds a member's index, run in the member's clone; an index not built is
     /// named with it.
-    pub member_build:  String,
+    pub member_build:   String,
     /// The manifest's presets, by name, each taken before a shipped one of the same name.
-    pub presets:       BTreeMap<String, Preset>,
+    pub presets:        BTreeMap<String, Preset>,
     /// The most hits a listing gives where no limit is asked.
-    pub listing_limit: NonZeroUsize,
+    pub listing_limit:  NonZeroUsize,
     /// The presets whose top hits stand beside a question's, by name and in order.
-    pub beside:        Vec<String>,
+    pub beside:         Vec<String>,
     /// How many hits each of them gives.
-    pub beside_limit:  NonZeroUsize,
+    pub beside_limit:   NonZeroUsize,
+    /// How many bytes of a file a citation is looked for in.
+    pub cite_max_bytes: NonZeroU64,
 }
 
 /// The most hits a listing gives where `[search]` sets no `listing_limit`.
@@ -56,20 +58,24 @@ pub const LISTING_LIMIT: NonZeroUsize = NonZeroUsize::new(1000).unwrap();
 /// How many hits stand beside a question's of each preset where `[search]` sets no `beside_limit`.
 pub const BESIDE_LIMIT: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 
+/// How many bytes of a file a citation is looked for in where `[search]` sets no `cite_max_bytes`.
+pub const CITE_MAX_BYTES: NonZeroU64 = NonZeroU64::new(8 * 1024 * 1024).unwrap();
+
 impl Default for SearchConfig {
     fn default() -> Self {
         let rel = |s: &str| RelPath::new(s).expect("a default path is relative and contained");
         Self {
-            members:       false,
-            corpus_config: rel("muisti.toml"),
-            corpus_index:  rel(".muisti/index.sqlite"),
-            member_index:  rel("mockspace/search.sqlite"),
-            corpus_build:  "muisti index".to_string(),
-            member_build:  "cargo mock search --refresh".to_string(),
-            presets:       BTreeMap::new(),
-            listing_limit: LISTING_LIMIT,
-            beside:        Vec::new(),
-            beside_limit:  BESIDE_LIMIT,
+            members:        false,
+            corpus_config:  rel("muisti.toml"),
+            corpus_index:   rel(".muisti/index.sqlite"),
+            member_index:   rel("mockspace/search.sqlite"),
+            corpus_build:   "muisti index".to_string(),
+            member_build:   "cargo mock search --refresh".to_string(),
+            presets:        BTreeMap::new(),
+            listing_limit:  LISTING_LIMIT,
+            beside:         Vec::new(),
+            beside_limit:   BESIDE_LIMIT,
+            cite_max_bytes: CITE_MAX_BYTES,
         }
     }
 }

@@ -140,8 +140,10 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         };
         if search::route::of(&ws, &here, &asked)? == search::route::Route::Files {
             let bases = search::cite::Bases {
-                here: here.clone(),
-                ..Default::default()
+                here:      here.clone(),
+                root:      None,
+                corpora:   Vec::new(),
+                max_bytes: homma_api::SearchConfig::default().cite_max_bytes,
             };
             return match search::cited(&words, asked.form, &bases) {
                 Ok(places) => search::cite::print(&places, g.output),
@@ -193,6 +195,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
                 here,
                 corpora: search::discover::corpus_dirs(&root, &content, &places(&[])?),
                 root: Some(root.clone()),
+                max_bytes: settings.cite_max_bytes,
             };
             match search::cited(&words, None, &bases) {
                 Ok(found) => return search::cite::print(&found, g.output),

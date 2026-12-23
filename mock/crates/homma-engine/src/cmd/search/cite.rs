@@ -8,7 +8,9 @@
 //! the one thing here: an entry of a directory, or a heading of a file, by its name folded as a step
 //! is written.
 
-use std::io::Write;
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read as _, Write};
+use std::num::{NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
@@ -21,21 +23,23 @@ use crate::cli::values::Form;
 use crate::cmd::Outcome;
 use crate::output::{HumanRender, emit};
 
-/// Git's own directory, which no step names an entry of.
+/// Git's own directory, which no step names an entry of and no path goes through.
 const GIT: &str = ".git";
 
 /// The extension of a file of markdown.
 const MARKDOWN: &str = "md";
 
 /// The directories a citation is looked for in.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Bases {
     /// The directory the question is asked in.
-    pub here:    PathBuf,
+    pub here:      PathBuf,
     /// The workspace root, where there is a workspace.
-    pub root:    Option<PathBuf>,
+    pub root:      Option<PathBuf>,
     /// Each corpus by the last part of its name, folded, and its directory.
-    pub corpora: Vec<(String, PathBuf)>,
+    pub corpora:   Vec<(String, PathBuf)>,
+    /// How many bytes of a file are read for a place in it.
+    pub max_bytes: NonZeroU64,
 }
 
 /// One place a citation names.
@@ -73,10 +77,10 @@ pub enum Read {
     Places(Vec<Cited>),
 }
 
-/// What is left of a citation at a file: nothing, a line, or a heading's name folded.
+/// What is left of a citation at a file: nothing, a line counted from one, or a heading's name folded.
 enum Within {
     Whole,
-    Line(usize),
+    Line(NonZeroUsize),
     Heading(String),
 }
 
@@ -117,13 +121,19 @@ fn steps(question: &str) -> Option<Vec<Selector<'_>>> {
 }
 
 /// The path and what is within it where `question` is a file's path with a line or a heading: what
-/// comes before is a path by its slash or its dot, so a word with a `#` or a `:` is a word.
+/// comes before is a path by its slash or its dot, so a word with a `#` or a `:` is a word. A column
+/// after the line is passed over.
 fn path(question: &str) -> Option<(PathBuf, Within)> {
     let (path, within) = match question.rsplit_once('#') {
         Some((path, heading)) => (path, Within::Heading(step(heading))),
         None => {
-            let (path, line) = question.rsplit_once(':')?;
-            (path, Within::Line(line.parse().ok().filter(|n| *n > 0)?))
+            let (path, last) = question.rsplit_once(':')?;
+            let last = last.parse().ok()?;
+            let before = path.rsplit_once(':');
+            match before.and_then(|(path, line)| Some((path, line.parse().ok()?))) {
+                Some((path, line)) => (path, Within::Line(line)),
+                None => (path, Within::Line(last)),
+            }
         },
     };
     (path.contains(['/', '.']) && !path.contains("::")).then(|| (PathBuf::from(path), within))
@@ -173,7 +183,10 @@ fn entries(dir: &Path, steps: &[Selector<'_>], bases: &Bases, found: &mut Vec<Ci
                 [] => Within::Whole,
                 [Selector::Ident(heading)] => Within::Heading((*heading).to_string()),
                 [Selector::Ordinal(line)] => {
-                    Within::Line(usize::try_from(*line).unwrap_or(usize::MAX))
+                    match usize::try_from(*line).ok().and_then(NonZeroUsize::new) {
+                        Some(line) => Within::Line(line),
+                        None => continue,
+                    }
                 },
                 _ => continue,
             };
@@ -183,6 +196,9 @@ fn entries(dir: &Path, steps: &[Selector<'_>], bases: &Bases, found: &mut Vec<Ci
 }
 
 fn pathed(path: &Path, within: &Within, bases: &Bases) -> Vec<Cited> {
+    if path.iter().any(|part| part == GIT) {
+        return Vec::new();
+    }
     std::iter::once(&bases.here)
         .chain(&bases.root)
         .map(|dir| dir.join(path))
@@ -192,16 +208,17 @@ fn pathed(path: &Path, within: &Within, bases: &Bases) -> Vec<Cited> {
 }
 
 /// The place `within` the file `file`, none where it is no file that reads or holds no such line or
-/// heading. Only a file of markdown has headings: a comment of another kind of file begins as one does.
+/// heading that ends within the bytes read. Only a file of markdown has headings: a comment of another
+/// kind of file begins as one does.
 fn within_file(file: &Path, within: &Within, bases: &Bases) -> Option<Cited> {
-    if !file.is_file() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned();
-    let line = match within {
-        Within::Whole => 1,
-        Within::Line(line) => *line,
-        Within::Heading(name) if is_markdown(file) => heading(&text, name)?,
+    let (text, line) = match within {
+        Within::Whole => (text_of(file, Some(NonZeroUsize::MIN), bases.max_bytes)?, 1),
+        Within::Line(line) => (text_of(file, Some(*line), bases.max_bytes)?, line.get()),
+        Within::Heading(name) if is_markdown(file) => {
+            let text = text_of(file, None, bases.max_bytes)?;
+            let line = heading(&text, name)?;
+            (text, line)
+        },
         Within::Heading(_) => return None,
     };
     let base = bases.root.as_ref().unwrap_or(&bases.here);
@@ -215,10 +232,30 @@ fn within_file(file: &Path, within: &Within, bases: &Bases) -> Option<Cited> {
         line,
         text: match text.lines().nth(line - 1) {
             Some(said) => super::shortened(said),
-            None if line == 1 => String::new(),
+            // An empty file, which its name alone still names.
+            None if matches!(within, Within::Whole) => String::new(),
             None => return None,
         },
     })
+}
+
+/// The whole lines of `file` to its line `to`, or to its end, that end within its first `most` bytes;
+/// none where it is no file that reads, or no line of it ends there. One that says it has no size is not
+/// opened: a system's own files say so, and the reading of one may not end.
+fn text_of(file: &Path, to: Option<NonZeroUsize>, most: NonZeroU64) -> Option<String> {
+    let size = file.metadata().ok().filter(|held| held.is_file())?.len();
+    let mut text = Vec::new();
+    if size > 0 {
+        let mut held = BufReader::new(File::open(file).ok()?.take(most.get()));
+        let mut left = to.map_or(usize::MAX, NonZeroUsize::get);
+        while left > 0 && held.read_until(b'\n', &mut text).ok()? > 0 {
+            left -= 1;
+        }
+    }
+    if size > most.get() {
+        text.truncate(text.iter().rposition(|b| *b == b'\n')? + 1);
+    }
+    Some(String::from_utf8_lossy(&text).into_owned())
 }
 
 /// Whether `file` is of markdown: `md` among the extensions of its name, as `DESIGN.md.tmpl` has it.
