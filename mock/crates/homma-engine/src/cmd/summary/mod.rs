@@ -156,18 +156,38 @@ pub fn pass_with<M: OneShot>(settings: &SummaryConfig, model: &M, brief: &str, t
 /// Summarise `text` for `brief` through `model`, in parts where it does not fit one call.
 #[must_use]
 pub fn summarise<M: OneShot>(model: &M, budget: &Budget, brief: &str, text: &str) -> Pass {
+    match made(model, budget, brief, text) {
+        Ok(summary) => {
+            Pass {
+                summary: Some(summary),
+                note:    None,
+            }
+        },
+        Err(why) => Pass::none(format!("summary: {why}; the output is whole")),
+    }
+}
+
+/// [`summarise`] for a caller with no output of its own to speak of.
+///
+/// # Errors
+/// Why there is no summary, in a line.
+pub fn made<M: OneShot>(
+    model: &M,
+    budget: &Budget,
+    brief: &str,
+    text: &str,
+) -> Result<String, String> {
     let system = format!("{RULES}{}\n", brief.trim());
     if system.len() > budget.system.saturating_mul(BYTES_PER_TOKEN) {
-        return Pass::none(format!(
-            "summary: the rules and the brief come to about {} tokens, over the {} a call's rules may take, so nothing was sent and the output is whole",
+        return Err(format!(
+            "the rules and the brief come to about {} tokens, over the {} a call's rules may take, so nothing was sent",
             system.len() / BYTES_PER_TOKEN,
             budget.system
         ));
     }
     if text.trim().is_empty() {
-        return Pass::none(
-            "summary: the text is empty, so there was nothing to summarise and no call was made"
-                .to_string(),
+        return Err(
+            "the text is empty, so there was nothing to summarise and no call was made".to_string(),
         );
     }
     let cut = parts::cut(text, budget.part_bytes(system.len()));
@@ -177,8 +197,8 @@ pub fn summarise<M: OneShot>(model: &M, budget: &Budget, brief: &str, text: &str
         match model.ask(&system, &part.body).and_then(|a| checked(&a)) {
             Ok(answer) => read.push(answer),
             Err(why) => {
-                return Pass::none(format!(
-                    "summary: the call for part {} of {whole} failed: {why}; the output is whole",
+                return Err(format!(
+                    "the call for part {} of {whole} failed: {why}",
                     i + 1
                 ));
             },
@@ -204,13 +224,10 @@ pub fn summarise<M: OneShot>(model: &M, budget: &Budget, brief: &str, text: &str
     let placeless = placeless(&summary);
     if placeless > 0 {
         summary.push_str(&format!(
-            "\n\n{placeless} summary line(s) above name no place; open the output for those"
+            "\n\n{placeless} summary line(s) above name no place; look for those in the whole text"
         ));
     }
-    Pass {
-        summary: Some(summary),
-        note:    None,
-    }
+    Ok(summary)
 }
 
 /// `answer` trimmed, where it holds a summary: refused where it is empty once trimmed or has no line

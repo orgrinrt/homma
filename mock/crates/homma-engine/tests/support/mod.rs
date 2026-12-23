@@ -26,6 +26,8 @@ pub mod http;
 pub mod left;
 #[cfg(unix)]
 pub mod pty;
+#[cfg(unix)]
+pub mod reading;
 #[cfg(target_os = "linux")]
 pub mod removals;
 pub mod repos;

@@ -1,0 +1,26 @@
+error[E0277]: a line may not leave out an operand of the kind `kolli::Several<Text, 2>`
+  --> tests/refused/line/a_list_that_must_have_a_word.rs:14:45
+   |
+14 |     let _ = Line::<Read, set![Tool]>::new().typed();
+   |                                             ^^^^^ the trait `Omitted` is not implemented for `kolli::Several<Text, 2>`
+   |
+help: the following other types implement trait `Omitted`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<V> Omitted for Optional<V> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `kolli::Optional<V>`
+   | impl<V, const N: usize> Omitted for Rest<V, N> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `kolli::Rest<V, N>`
+note: required for `Cons<Files, kolli::Empty>` to implement `Filled`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<O: Operand, T: Filled> Filled for Cons<O, T> where O::Kind: Omitted {}
+   |                             ^^^^^^     ^^^^^^^^^^                ------- unsatisfied trait bound introduced here
+note: required by a bound in `line::Line::<C, P, G, O>::typed`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn typed(&self) -> Typed
+   |            ----- required by a bound in this associated function
+...
+   |         O: Filled,
+   |            ^^^^^^ required by this bound in `Line::<C, P, G, O>::typed`

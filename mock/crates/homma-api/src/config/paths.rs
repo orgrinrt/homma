@@ -27,6 +27,8 @@ pub struct Paths {
     /// Where `homma capture` keeps its own copy of each session's transcript,
     /// one `<session>.jsonl` each, on the machine only.
     pub transcripts:    RelPath,
+    /// Where `homma read` keeps what a model made of a committed file, one file an entry.
+    pub summaries:      RelPath,
     /// The command every tag, release and remote branch deletion of the
     /// workspace goes through, which `homma release run` asks for a release's
     /// tag and its forge release. Unset, the release tags with git and
@@ -87,6 +89,7 @@ impl Default for Paths {
             index:          rel(".shared/.index"),
             captures:       rel(".data/op-responses"),
             transcripts:    rel(".transcripts"),
+            summaries:      rel(".data/summaries"),
             forge_route:    None,
             history_scan:   None,
             agent_surfaces: None,
