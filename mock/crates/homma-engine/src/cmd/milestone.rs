@@ -13,11 +13,13 @@ use homma_core::milestone::branches::{Branch, branches};
 use homma_core::milestone::range::{Partition, StandIn, partition, stand_ins};
 use homma_core::milestone::record::{Mark, Row, Source, base};
 use homma_core::milestone::steps::{Shown, freeze, latest, mark, pin, show};
+use kolli::set;
 use serde::Serialize;
 
-use crate::cli::OutputFormat;
+use crate::cli::{Homma, OutputFormat, milestone as cli};
+use crate::cmd::more::{self, Answer, Cut, Line, Word};
 use crate::cmd::util::{branches_for, resolve_repo};
-use crate::cmd::{Globals, Outcome, load_config};
+use crate::cmd::{Globals, Outcome, config_path, load_config, tools};
 use crate::output::{HumanRender, emit};
 
 /// A `homma milestone` verb with what its line gave.
@@ -52,7 +54,9 @@ pub enum MilestoneOp {
         head: String,
     },
     Branches {
-        repo: String,
+        repo:      String,
+        /// Whether the files in conflict are named, or only counted.
+        conflicts: bool,
     },
 }
 
@@ -185,29 +189,62 @@ struct BranchReport {
     branches: Vec<Branch>,
 }
 
+impl BranchReport {
+    /// A line a branch, the files it conflicts in counted on it, and named under it where `named`.
+    fn lines(&self, named: bool) -> String {
+        let mut text = String::new();
+        for b in &self.branches {
+            text.push_str(&format!(
+                "{}  {}  {} lines  {} commits",
+                b.name,
+                b.call.word(),
+                b.changed,
+                b.commits
+            ));
+            if !b.conflicts.is_empty() {
+                let count = b.conflicts.len();
+                let files = if count == 1 { "file" } else { "files" };
+                text.push_str(&format!("  conflicts: {count} {files}"));
+            }
+            if let Some(why) = &b.reason {
+                // Git may say more than one line, and a branch is one.
+                let why = why.lines().collect::<Vec<_>>().join("; ");
+                text.push_str(&format!("  reason: {why}"));
+            }
+            text.push('\n');
+            if named {
+                for file in &b.conflicts {
+                    text.push_str(&format!("    {file}\n"));
+                }
+            }
+        }
+        text
+    }
+
+    /// What a person is answered: the lines, and where the files they leave out come to `cap`
+    /// bytes, the line that names them.
+    ///
+    /// # Errors
+    /// The name of the repository is no operand of a line.
+    fn answer(&self, named: bool, cap: u64) -> Result<Answer> {
+        let text = self.lines(named);
+        let left_out = self.lines(true).len() - text.len();
+        let answer = Answer::of(text);
+        if u64::try_from(left_out).is_ok_and(|bytes| bytes < cap) {
+            return Ok(answer);
+        }
+        let line = Line::<cli::Branches, set![cli::Milestone, Homma]>::new()
+            .with::<cli::Conflicts, _>()
+            .operand(Word::read(&self.repo)?);
+        Ok(answer.choice("the files in conflict", line.typed()))
+    }
+}
+
+/// What `emit` asks of every report. A person is answered by [`BranchReport::answer`], so nothing
+/// reaches this.
 impl HumanRender for BranchReport {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
-        let rows: Vec<String> = self
-            .branches
-            .iter()
-            .map(|b| {
-                let mut row = format!(
-                    "{}  {}  {} lines  {} commits",
-                    b.name,
-                    b.call.word(),
-                    b.changed,
-                    b.commits
-                );
-                if !b.conflicts.is_empty() {
-                    row.push_str(&format!("  conflicts: {}", b.conflicts.join(", ")));
-                }
-                if let Some(why) = &b.reason {
-                    row.push_str(&format!("  reason: {why}"));
-                }
-                row
-            })
-            .collect();
-        write!(out, "{}", rows.join("\n"))
+        write!(out, "{}", self.lines(false).trim_end())
     }
 }
 
@@ -331,17 +368,22 @@ pub fn run(globals: &Globals, op: &MilestoneOp) -> Result<Outcome> {
         },
         MilestoneOp::Branches {
             repo,
+            conflicts,
         } => {
             let (name, _, root) = repo_of(repo)?;
             let (trunk, release) = branches_for(&cfg, &root);
-            let found = branches(&root, trunk, release)?;
-            emit(
-                &BranchReport {
-                    repo:     name.to_string(),
-                    branches: found,
-                },
-                globals.output,
-            )?;
+            let report = BranchReport {
+                repo:     name.to_string(),
+                branches: branches(&root, trunk, release)?,
+            };
+            if matches!(globals.output, OutputFormat::Json) {
+                emit(&report, globals.output)?;
+            } else {
+                let settings = more::settings(Some(&cfg))?;
+                let answer = report.answer(*conflicts, settings.cap_bytes.get())?;
+                let kept_in = tools::root(&config_path(globals));
+                return more::said(&kept_in, &settings, Cut::AtTheCap, &answer);
+            }
         },
     }
     Ok(Outcome::Ok)

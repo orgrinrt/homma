@@ -35,11 +35,17 @@ impl Runs<cli::status::Status, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::status::Status, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
         let full = **args.flag::<cli::status::Full, _>();
+        let named = args
+            .flag::<cli::status::Only, _>()
+            .iter()
+            .copied()
+            .collect();
+        let only = status::only::Selection::of(named);
         let cfg = load_config_unsaid(&g)?;
         // Read here rather than by the manifest's loader, which every
         // command runs and none of the others has a use for.
         let local = homma_core::local::Local::load(&local::manifest_dir(&g));
-        status::run(&cfg, local, &local::manifest_dir(&g), full, g.output)
+        status::run(&cfg, local, &local::manifest_dir(&g), &only, full, g.output)
     }
 }
 

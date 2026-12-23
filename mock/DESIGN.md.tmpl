@@ -6573,7 +6573,7 @@ it was unreadable.
 served by what is wrong rather than by an inventory of what is fine, so it covers
 every population homma can report and shows, by default, only what is not in the
 state it should be in. A repository with nothing to say about it takes one line.
-`--full` prints every population whole, for when that is what somebody wants.
+`--full` prints every population it reads whole, for when that is what somebody wants.
 
 The narrower verbs are unchanged and stay the place to see one population
 entirely, healthy entries included. With the plain status there is no need to
@@ -6587,8 +6587,8 @@ and holds a `CACHEDIR.TAG`, a `.rustc_info.json`, or a `debug` or `release`
 directory, so a source directory with that name is left out. The walk goes six
 levels down and does not enter a build directory it found, `.git` or
 `node_modules`, and follows no link. The human output prints the section only
-where there is something in it, and the document carries the list always, empty
-where there is nothing. Nothing is deleted.
+where there is something in it, and the document carries the list wherever it was
+read, empty where there is nothing. Nothing is deleted.
 
 The workspace line of the document carries `reads`, every manifest key this
 engine reads, as a dotted path with a map's keys written `*`, and the human
@@ -6647,6 +6647,31 @@ asks and the summary does not, and none for a surface that is not, so it has no 
 under the mock directory or for the `cargo mock` alias. The document is never
 summarised, whatever the human output is doing: a document that quietly omitted the healthy members would be
 misdescribing the population to the one reader with no way to notice.
+
+`--only <population>`, given again for another, has the status read the
+populations it names and no other, so a caller after one does not wait on the
+rest. A population is named by its key in the document: `forges`, `repos`,
+`injected`, `agent`, `configs`, `worktrees` or `stray_targets`, and any other
+word is refused naming these. The workspace line is in every answer, and so is
+what this clone is for, whether it holds a copy of the stored config, and the
+repositories in scope with no clone: they come of small files beside the
+manifest and of the names of the clones. So `homma --output json status --only
+repos` answers the workspace's repositories, each with its working and its
+public branch, and the workspace's name and path, and runs no tool, probes no
+surface and reads no working tree.
+
+A population left unread is absent from the document as a key. It is never
+there as an empty list, which would say that it was read and that nothing is in
+it, and each one that is there is whole. For a person a selection prints its
+populations as the plain status does, what is not as it should be, or whole
+under `--full`; the forges and the repositories, which the plain status leaves
+to `--full`, are printed where they are named.
+
+The tests that hold it: each name gives the document its own key and none of
+the other six, and with no `--only` all seven are there; under `--only repos` an
+injected tool is not run, and under `--only injected` it is; the reading of a
+population left out is never called; the forges and the repositories are each
+printed where named; a word that names none is refused with the seven.
 
 ## A manifest entry an engine does not know
 
@@ -7218,4 +7243,4 @@ refuses its own verbs.
 An injected tool that prints nothing and does not fail gets no heading in the
 human output of `homma status`, so a tool that has switched itself off leaves no
 empty line behind. A tool that failed keeps its heading, and the document
-carries every block either way.
+carries every block either way, wherever they were read.
