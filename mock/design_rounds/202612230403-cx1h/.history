@@ -1,0 +1,50 @@
+c70406c9 chore: lock src changelist 202612230403-cx1h
+41ffcad9 fix: keep a branch on one line whatever git said of it
+b7395391 feat: count the conflicts of a branch and name them where asked
+0cff90d7 docs: list the source of the count of conflicts
+9e90b76e chore: lock doc changelist 202612230403-cx1h
+a4fe54bb docs: count the conflicts of a branch and name them where asked
+fda5b605 docs: open a round on what the branches print of a conflict
+cce1378e chore: close design round 202612230350-wqq4
+8babffab chore: lock src changelist 202612230350-wqq4
+431bf8b5 test: hold a corpus to its author through a refresh and in a listing
+0d08a4f3 docs: say what a question and a listing keep of a corpus by its author
+bd2d0cf5 chore: lock doc changelist 202612230350-wqq4
+66bf82f6 docs: open the correction, a listing takes a document whole
+ccc2b79e chore: unlock design round, deprecate its locked design
+fa515ac9 test: ask a corpus that says who wrote it by class and by speaker
+fb8ba7de chore: lock doc changelist 202612230350-wqq4
+43437a44 docs: say which passages a corpus keeps by class and by speaker
+1856aa08 docs: open the correction, a class is of a passage and not a document
+b9cb01f3 chore: unlock design round, deprecate its locked design
+f99f3d12 docs: list the source of a corpus asked by its author
+70716a6c chore: lock doc changelist 202612230350-wqq4
+fbb5504c docs: say what a corpus records of its author
+2ee128ab docs: open a round on what a corpus records of its author
+5581813e feat: answer every verb through one frame and add `homma more`
+5749a31f chore: close design round 202612230220-b4ez
+fe79353f chore: lock src changelist 202612230220-b4ez
+6b8084f9 chore: merge dev into work/rw-08b-every-verb-shares-one-frame-a-call-continued-by-a
+cfcd0ad1 docs: list the source of the flag question's one reading
+88ee9b83 chore: lock doc changelist 202612230220-b4ez
+493d33d3 docs: ask the flag question of each command of a span
+776838e3 docs: open a round on one reading of a span for the flag question
+7fe02db7 chore: close design round 202612230046
+b2a99163 chore: lock src changelist 202612230046
+81a22357 fix: say the line of a cut though the text could not be written
+7620e267 chore: move the lockfile to muisti's trunk
+2c906f19 fix: end the asking of a span at a quote and at a word for a command
+1c08d5a5 chore: lock doc changelist 202612230046
+8f50889a docs: correct the frame's design after the reading of its source
+4303caf0 docs: return to the frame's topic after the reading of its source
+e872afb1 chore: unlock design round, deprecate its locked design
+7f638b5f chore: close design round 202612230118-hueg
+181120f6 chore: lock src changelist 202612230118-hueg
+0e1115e0 test: record the engine's suite over muisti's trunk
+5c8c026a chore: move the lockfile to muisti's trunk
+b2d68868 feat: answer through one frame and take a cut answer up with `more`
+ecef6fb8 docs: src changelist for a question made by `Question::new`
+5967164e chore: lock doc changelist 202612230118-hueg
+b199665a docs: say that the index crate's move changes no design text
+b3b7fbce docs: open a round on the index crate's trunk of 22 December
+41e44eb6 chore: lock doc changelist 202612230046
