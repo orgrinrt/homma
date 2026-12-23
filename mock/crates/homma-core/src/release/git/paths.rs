@@ -42,11 +42,11 @@ pub fn commit_staged(cwd: &Path, specs: &[&str], message: &str) -> Result<String
 }
 
 /// The files under `specs`, every file where it names none, that are staged other than as the last
-/// commit holds them, each from the top of the tree.
+/// commit holds them, each from the top of the tree whatever the person's settings say.
 pub fn staged(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
     paths(
         cwd,
-        &["diff", "--cached", "--name-only", "--no-renames", "-z"],
+        &["diff", "--cached", "--name-only", "--no-renames", "--no-relative", "-z"],
         specs,
     )
 }
@@ -56,16 +56,29 @@ pub fn staged_tree(cwd: &Path) -> Result<String, GitError> {
     trimmed(cwd, &["write-tree"])
 }
 
-/// The files that differ between `from` and `to`, every file of `to` where there is no `from`, each
-/// from the top of the tree.
-pub fn changed(cwd: &Path, from: Option<&str>, to: &str) -> Result<Vec<String>, GitError> {
-    let mut args = vec!["diff-tree", "--name-only", "--no-renames", "-r", "-z"];
+/// The files under `specs`, every file where it names none, that differ between `from` and `to`, every
+/// one of `to` where there is no `from`, each from the top of the tree. A submodule is one whatever the
+/// repository has git ignore, so none named is none that differs.
+pub fn changed(
+    cwd: &Path,
+    from: Option<&str>,
+    to: &str,
+    specs: &[&str],
+) -> Result<Vec<String>, GitError> {
+    let mut args = vec![
+        "diff-tree",
+        "--name-only",
+        "--no-renames",
+        "--ignore-submodules=none",
+        "-r",
+        "-z",
+    ];
     match from {
         Some(from) => args.push(from),
         None => args.extend(["--root", "--no-commit-id"]),
     }
     args.push(to);
-    Ok(fields(&git(cwd, &args)?.stdout))
+    paths(cwd, &args, specs)
 }
 
 /// Bring the index at `files`, each from the top of the tree, back to the last commit.

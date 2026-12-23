@@ -252,15 +252,15 @@ fn commit(cwd: &Path, branch: &str, asked: Asked<'_>) -> Result<Made, Unsaved> {
     }
 
     // what the commit is to take in, by what each file holds, which tells it from another session's
-    let wanted = git::staged(cwd, &specs).map_err(refused)?;
     let staged = git::staged_tree(cwd);
     let was = at(cwd, branch).ok();
     let committed = git::commit_staged(cwd, &specs, asked.message);
     let is = at(cwd, branch).ok().filter(|is| was.as_ref() != Some(is));
+    // git compares the two at the paths itself: names listed two ways need not agree
     let holds_it = |is: &str| {
-        let differs = |staged: &String| git::changed(cwd, Some(staged), is).ok();
+        let differs = |staged: &String| git::changed(cwd, Some(staged), is, &specs).ok();
         let differs = staged.as_ref().ok().and_then(differs);
-        differs.is_some_and(|differs| !wanted.iter().any(|file| differs.contains(file)))
+        differs.is_some_and(|differs| differs.is_empty())
     };
     let is = match (committed, is) {
         // git may make the commit and fail over what comes after it, or the branch may have moved by
@@ -280,7 +280,7 @@ fn commit(cwd: &Path, branch: &str, asked: Asked<'_>) -> Result<Made, Unsaved> {
             });
         },
     };
-    let changed = git::changed(cwd, was.as_deref(), &is).unwrap_or_default();
+    let changed = git::changed(cwd, was.as_deref(), &is, &[]).unwrap_or_default();
     made.any = true;
     made.index_behind = index_to(cwd, branch, &changed, &beside);
     Ok(made)

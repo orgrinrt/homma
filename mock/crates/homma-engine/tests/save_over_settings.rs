@@ -41,6 +41,21 @@ fn no_tag_of_the_clone_goes_with_the_branch() {
     );
 }
 
+// Mutation that fails it: what is staged listed as the setting has it, by which a file outside the
+// directory of the call is left behind in the index and not named.
+#[test]
+fn a_file_a_hook_stages_outside_the_directory_is_clean_after_under_a_relative_diff() {
+    let remote = Remote::seeded();
+    let a = remote.clone_named("a");
+    git_in(&a, &["config", "diff.relative", "true"]);
+    hook(&a, "pre-commit", "echo hooked > seed; git add seed");
+    write(&a, "sub/mine", "mine\n");
+    let ran = save(&a.join("sub"), &["-m", "feat: mine", "mine"]);
+    landed(&remote, &a, "main", &ran);
+    assert_eq!(said(&a, &["show", "HEAD:seed"]), "hooked");
+    assert_eq!(said(&a, &["status", "--porcelain"]), "");
+}
+
 // Mutation that fails it: the move left to the branch's merge options, under which it stages the other
 // side's files, moves nothing and exits 0.
 #[test]
