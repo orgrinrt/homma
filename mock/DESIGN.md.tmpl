@@ -2088,7 +2088,8 @@ A name that is no built-in and no promoted tool keeps the refusal the tools sect
 and print the usage screen of the command reached, with exit 0: the usage line, the command's summary, then its commands with their
 summaries, its operands, its flags, and the flags of the commands above it. A flag that must be given
 is written out on the usage line. Whatever stops a line first wins, so a refusal earlier on the line is
-reported and the help is not.
+reported and the help is not. Help takes no value: `--help=<text>` is refused, as on any flag that takes
+none.
 
 The screen is laid out by kolli and worded from the declarations, so a command that exists is on its
 group's screen and a flag that is read is on its command's. The commands the engine runs as children
@@ -2098,9 +2099,11 @@ is shown on, is left off the same way. An operand has no such exception, so the 
 `release gate` and `hook run` are on their screens.
 
 The width is the stream's. Where the screen goes to a terminal and `COLUMNS` says how wide, it is laid
-out to that: a summary that does not fit goes on on the next line, set to its column, and a usage line, a
-heading or a spelling that does not is cut. Everywhere else, a pipe, a file, a terminal that does not
-say, it is laid out whole, and nothing on it is broken or cut.
+out to that: a summary that does not fit goes on on the next line, set to its column, or under its
+spelling where the column would be too narrow to read, and a usage line, a heading or a spelling that
+does not is cut. The `Tools:` section of the root's screen is laid out whole at any width. Everywhere
+else, a pipe, a file, a terminal that does not say, it is laid out whole, and nothing on it is broken or
+cut.
 
 The root's screen ends with the `Tools:` section. A line stopped for help hands back no flag it read, so
 the value types of `--config` and `--dir` note what they read, and the section is listed from that. Bare
@@ -2603,23 +2606,27 @@ onto it as they are.
 
 `onFailure` says what the host makes of a call whose hook fails, and a host
 older than 2.1.295 does not read it. A hook fails where it cannot start, runs
-past its `timeout`, crashes, ends with an exit other than 0 and 2, or prints an
-object that does not read. Under `continue`, which is also what no rule says,
-the call goes on, unless the hook printed an object the host takes, which then
-decides. Under `block` the call is refused, so a guard that must not be passed
-by failing says so on its row. A rule the host would not hold the row to is
-refused when the manifest loads: any other value, and `block` beside a true
-`async` or `asyncRewake`, whose answer the host does not wait for, or on `Stop`,
-`SubagentStop`, `TaskCompleted` or `TeammateIdle`, on which it reads no rule. A
-row of the project carries no rule, and a call goes on where that row's hook
-fails.
+past its `timeout`, crashes, ends with an exit other than 0 and 2, or exits 0
+and prints an object that does not read. Under `continue`, which is also what no
+rule says, the host goes on, unless a hook that ended by itself printed an
+object it takes, which then decides; the making and the taking away of a worktree
+alone fail on any exit but 0. Under `block` it refuses what the hook was
+run for, so a guard that must not be passed by failing says so on its row.
 
-The registration of a row of the user place carries the row's matcher where the row gives one and
-none where it gives none, since the host reads no matcher as every call. `repos`
-narrows nothing
-there and is refused on such a row, as `args`
-and `handler` are on a row of the project. A hook that is a line of shell is a
-script of the content repository before it is a row, since a row runs a path.
+A rule that would refuse nothing is refused when the manifest loads: any value
+but those two, and `block` beside an `async` or `asyncRewake` that is not false,
+since the host does not wait for such a hook, or on an event where the host
+refuses nothing for a hook that fails, the tool having run or the exit being
+passed over. The events where it does refuse are listed beside the host's
+events, so one added to those takes no `block` until it is listed as well. A row
+of the project carries no rule, and a failure of its hook is read as under none.
+
+The registration of a row of the user place carries the row's matcher where the
+row gives one and none where it gives none, since the host reads no matcher as
+every call. `repos` narrows nothing there and is refused on such a row, as
+`args` and `handler` are on a row of the project. A hook that is a line of
+shell is a script of the content repository before it is a row, since a row runs
+a path.
 The rows with no `place` stay where they are and run as they did.
 
 A registration in the user settings runs in every session of the seat whatever
@@ -3194,8 +3201,11 @@ words can match, one that holds two blanks together, a tab or a separator
 outside quotes, or that is on a wrapper taken off, on an assignment or on a
 redirection; a line written whole while `[start] shell_tool` is unset, since it
 cannot be told from one on another tool; and a text the verb does not read, or
-is not done reading when the host ends it, the time a here-document or a quoted
-word of many substitutions takes growing faster than its text. The deny lines refuse every one of these at the host. What a line does not match, the host does not refuse either: it
+is not done reading when the host ends it, the time some texts take growing
+faster than they do: a here-document or a quoted word of many substitutions,
+many here-documents asked for on one line, braces with no other half in a word
+and a subscript with blanks in it. The deny lines refuse every one of these at
+the host. What a line does not match, the host does not refuse either: it
 matches text as it is written, so an option written in quotes, which the shell
 hands the program as the option, is matched by no option's line; nor a
 program's option before the leading words, a path to the program, or the
@@ -3845,12 +3855,14 @@ Each runs over every member of its family, never a chosen few:
   unset under a seat with no such line, nothing and exit 0. A reading that
   panics is a refusal.
 - The failure rule of a hook row: each of the host's two words taken, any other
-  value refused naming them, and `block` refused beside each field and on each
-  event under which the host reads no rule, `continue` standing there; the rule
-  and the limit written onto the registration of a row of the user place; and a
+  value refused naming them, and `block` refused beside each field that is not
+  waited for and, over every event of the host, on each where a failure refuses
+  nothing, `continue` standing there; the rule and the limit written onto the
+  registration of a guard that stands already; and a
   hook failing in each way, its time and a signal among them, refusing the call
   under `block` and letting it go on under `continue` and under no rule, by the
-  verb that runs a session's hooks as the host does.
+  verb that runs a session's hooks as the host does, but for an object that does
+  not parse, which that verb takes for a refusal under every rule.
 - The commit gate under an answer without the hooks: no path set, and one set
   beside another surface, judged as with the answer whole; one set with neither,
   one line on standard error and no refusal.
