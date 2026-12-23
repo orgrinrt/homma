@@ -15,7 +15,7 @@ use std::process::{Command, Output};
 
 /// The commit the pin names and the row is of. No remote holds it, and none is
 /// asked.
-const REV: &str = "0123456789abcdef0123456789abcdef01234567";
+pub const REV: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// The repository with the stand-in engine and its row, and the person's
 /// directories beside it.

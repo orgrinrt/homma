@@ -36,6 +36,8 @@ use crate::release::built_rows::store::{field_key, set};
 /// The variable the launcher tells an engine the url its pin resolved against in: the tool's
 /// short name in capitals and `_ENGINE_URL`, as the launcher library spells it.
 pub const ENGINE_URL: &str = "HOMMA_ENGINE_URL";
+/// The variable the launcher tells an engine the commit it runs in, beside the url.
+pub const ENGINE_COMMIT: &str = "HOMMA_ENGINE_COMMIT";
 
 /// What the verb is asked.
 #[derive(Debug, Clone, Copy)]

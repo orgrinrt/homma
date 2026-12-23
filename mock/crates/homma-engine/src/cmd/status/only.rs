@@ -39,6 +39,12 @@ impl Selection {
         }
     }
 
+    /// Whether the call named no population, so that everything is read.
+    #[must_use]
+    pub const fn is_whole(&self) -> bool {
+        self.named.is_empty()
+    }
+
     /// Whether `population` was named, which it is not where none was.
     #[must_use]
     pub fn names(&self, population: Population) -> bool {
@@ -47,7 +53,7 @@ impl Selection {
 
     /// What `read` gives, where `population` is to be read.
     pub fn read<T>(&self, population: Population, read: impl FnOnce() -> T) -> Option<T> {
-        (self.named.is_empty() || self.names(population)).then(read)
+        (self.is_whole() || self.names(population)).then(read)
     }
 }
 

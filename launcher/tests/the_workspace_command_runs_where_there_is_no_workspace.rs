@@ -461,7 +461,7 @@ fn the_binary_answers_workspace_and_config_with_no_manifest_above_the_cwd() {
     );
     assert!(String::from_utf8_lossy(&out.stdout).contains("/nowhere/at/all"));
 
-    // the schema names the four keys, user scope, with the defaults
+    // the schema names the five keys, user scope, with the defaults
     let out = homma(&f.home, &["config", "schema"]);
     assert!(
         out.status.success(),
@@ -469,11 +469,17 @@ fn the_binary_answers_workspace_and_config_with_no_manifest_above_the_cwd() {
         String::from_utf8_lossy(&out.stderr)
     );
     let schema = String::from_utf8_lossy(&out.stdout);
-    for key in ["disallowed_roots", "workspaces_root", "spawn.content_repo", "spawn.repos"] {
+    for key in [
+        "disallowed_roots",
+        "workspaces_root",
+        "spawn.content_repo",
+        "spawn.repos",
+        "outside_workspace",
+    ] {
         assert!(schema.contains(&format!("{key}\t")), "{schema}");
     }
     assert!(schema.contains("[\"~\"]"), "{schema}");
-    assert_eq!(schema.matches("\tuser\t").count(), 4, "{schema}");
+    assert_eq!(schema.matches("\tuser\t").count(), 5, "{schema}");
 
     // a refusal is under the tool's name on stderr and nonzero
     let out = homma(&f.home, &["workspace", "reap", "nope"]);

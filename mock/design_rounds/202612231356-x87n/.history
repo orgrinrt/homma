@@ -1,0 +1,50 @@
+0692ee51 chore: lock src changelist 202612231356-x87n
+2908f144 test: record the whole suite over the bounded status
+fced0961 chore: lock the fixture crate for the launcher's tests
+9151a2ae fix: bound how long a status waits on the launcher
+9d7c7409 docs: open the source of the status bound
+f4f5d72e chore: lock doc changelist 202612231356-x87n
+2e69758b docs: bound how long a status waits on the launcher
+5d0681a7 docs: answer the deprecated changelist of the status bound
+a892adb7 chore: unlock the design round and deprecate its locked design
+8e48ef99 chore: lock doc changelist 202612231356-x87n
+cd773aaf docs: open the round on how long a status waits on the launcher
+7cffdc2b chore: regenerate generated files after merge
+5a5e3bc4 chore: merge dev into work/homma-launcher-moves-its-engine
+5bf42660 chore: close design round 202612231311-g6fa
+173e38ff chore: lock src changelist 202612231311-g6fa
+4fc3c4ba test: record the whole suite over the merged trunk
+87706833 chore: regenerate generated files after merge
+8f0689e1 chore: merge dev into work/homma-launcher-moves-its-engine
+e4dc19ad fix: ask the launcher only where it answers from the lock
+b247c379 src: open the changelist of what a status may start
+5ec52869 feat: add homma fetch, which asks the records before the web
+c6335464 chore: lock doc changelist 202612231311-g6fa
+1b37aad5 doc: hold the lock against the manifest the launcher reads
+d6b71c84 doc: open the changelist of what the status may start a launcher over
+a945e02e topic: what the status may start a launcher over
+d42bdc7f chore: close design round 202612231238-tfhc
+0b2a7a8a chore: lock src changelist 202612231238-tfhc
+c5eb7c02 src: leave the record of the run to the round that answers the review
+297c6e0e feat: say in the status that an engine is behind its pin
+337bf0e8 feat: read a long file of rust as its outline
+0601bb99 src: open the source changelist of how an engine moves
+84bdfb71 chore: lock doc changelist 202612231238-tfhc
+11de54cd doc: say how an engine moves and what a status says of it
+2307413a doc: open the changelist of how an engine moves
+2ae5a8ed topic: how an engine moves and who says so
+e8ab627d chore: close design round 202612231219-vpe9
+1ec5fb21 chore: lock src changelist 202612231219-vpe9
+d7f180b1 test: record the whole suite over fetch and save together
+089206f9 chore: merge dev into work/homma-fetch-asks-the-space
+8892f4f5 chore: open the source of fetch beside the tables of saving
+8c3e80e6 chore: lock doc changelist 202612231219-vpe9
+e26eaaf4 docs: name fetch, save, replace, wait and diff together
+9e4759f5 docs: name fetch beside the verbs of saving
+a3dafbce chore: close design round 202612231137-tmtw
+d311f83a chore: lock src changelist 202612231137-tmtw
+99004e87 test: record the suite with git's failure told from an empty store
+c9382c4b chore: regenerate generated files after merge
+88f04613 Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+c076e502 fix: ask no web while git cannot say what a store holds
+aa29f529 feat: add homma save, replace, wait and diff

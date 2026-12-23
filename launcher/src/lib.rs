@@ -10,13 +10,14 @@
 //! a per-version cache, execing it with an absolute working directory, keeping
 //! itself current. None of that is this tool's and none of it lives here.
 //!
-//! What lives here is the descriptor, one hook, four settings and one
+//! What lives here is the descriptor, one hook, five settings and one
 //! command. The hook: the engine is not at the top of this repo, so
 //! `--engine` pointed at a checkout of it needs to say where. The settings
 //! are the person's, read through renki's configuration surface, and the
 //! command is `homma workspace`, which runs where there is no workspace yet
-//! and so cannot be the engine's. Everything else a tool can hook is left
-//! alone.
+//! and so cannot be the engine's. A few verbs of the engine pass through
+//! [`outside`], so that they run where there is no workspace. Everything else
+//! a tool can hook is left alone.
 //!
 //! The repository's `homma.toml` is the engine's manifest as much as the
 //! launcher's, and the descriptor says so: the launcher reads its pin and rows
@@ -26,6 +27,7 @@
 //! `homma_built` row, an unknown key under `[meta]`, or layers that do not
 //! merge.
 
+pub mod outside;
 pub mod settings;
 pub mod workspace;
 
@@ -65,7 +67,7 @@ pub const TOOL: Tool = Tool {
     // below it to name.
     workdir: None,
     locate: Some(Locate::DEFAULT),
-    // The person's file, and the one command that reads it before there is
+    // The person's file, and the one command of this tool's own, which reads it before there is
     // a workspace to run the engine in.
     settings: settings::SETTINGS,
     // `homma.toml` is the engine's manifest whole, so every key of it beside
@@ -93,6 +95,15 @@ pub const TOOL: Tool = Tool {
 /// whole has a missing field as a build error, which a spread does not, and this
 /// line makes the same refusal.
 const _: () = assert!(TOOL.defect().is_none());
+
+/// The descriptor of the process entry: [`TOOL`], with the engine's verbs that run outside every
+/// workspace beside the launcher's own command.
+const ENTRY: Tool = Tool {
+    commands: outside::COMMANDS,
+    ..TOOL
+};
+
+const _: () = assert!(ENTRY.defect().is_none());
 
 /// The engine package inside a checkout of this repo.
 pub const ENGINE_SUBDIR: &str = "mock/crates/homma-engine";
@@ -139,5 +150,5 @@ fn engine_dir_holds_the_engine(dir: &Path) -> Result<(), String> {
 pub fn run_cli() -> ExitCode {
     // SAFETY: this is the process entry. Nothing else has run, so no other
     // thread exists to observe the environment renki scrubs.
-    unsafe { renki::run(&TOOL) }
+    unsafe { renki::run(&ENTRY) }
 }

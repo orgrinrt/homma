@@ -416,13 +416,6 @@ fn the_command_table() -> String {
 /// says which one is not.
 #[test]
 fn every_command_the_cli_has_is_one_the_readme_names() {
-    let help = help_for(&[]);
-    let commands = help
-        .split("\ncommands:\n")
-        .nth(1)
-        .expect("the top-level help has no command list");
-    let commands = commands.split("\n\n").next().unwrap_or(commands);
-
     let table = the_command_table();
     // The parse of the table itself, so an empty one cannot report every
     // command as documented by matching nothing against nothing.
@@ -433,17 +426,14 @@ fn every_command_the_cli_has_is_one_the_readme_names() {
 
     let mut missing = Vec::new();
     let mut found = 0;
-    for line in commands.lines() {
-        let Some(name) = line.split_whitespace().next() else {
-            continue;
-        };
+    for name in the_engines_commands() {
         // The screen itself, asked for by a word, and not a command to document.
         if name == "help" {
             continue;
         }
         found += 1;
         if !table.contains(&format!("`homma {name}")) {
-            missing.push(name.to_string());
+            missing.push(name);
         }
     }
     // The parse, asserted rather than trusted: a help format this stopped
@@ -458,6 +448,23 @@ fn every_command_the_cli_has_is_one_the_readme_names() {
         missing.is_empty(),
         "the cli has commands the readme's table does not name: {missing:?}"
     );
+}
+
+/// The name of each command of the engine, off its help.
+fn the_engines_commands() -> Vec<String> {
+    let help = help_for(&[]);
+    let engines = help
+        .split("\ncommands:\n")
+        .nth(1)
+        .expect("the top-level help has no command list");
+    engines
+        .split("\n\n")
+        .next()
+        .unwrap_or(engines)
+        .lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .map(str::to_string)
+        .collect()
 }
 
 /// **What the skip above leaves out is the launcher's, and nothing else.**
@@ -478,21 +485,10 @@ fn only_the_launchers_commands_are_left_to_the_launcher() {
         );
     }
 
-    let help = help_for(&[]);
-    let engines = help
-        .split("\ncommands:\n")
-        .nth(1)
-        .expect("the top-level help has no command list");
-    let engines: Vec<&str> = engines
-        .split("\n\n")
-        .next()
-        .unwrap_or(engines)
-        .lines()
-        .filter_map(|l| l.split_whitespace().next())
-        .collect();
+    let engines = the_engines_commands();
     for name in &launchers {
         assert!(
-            !engines.contains(name),
+            !engines.iter().any(|has| has == name),
             "`{name}` is the launcher's and the engine takes it too, so the skip \
              hides whatever the readme says about the engine's: {engines:?}"
         );
@@ -513,6 +509,30 @@ fn only_the_launchers_commands_are_left_to_the_launcher() {
         "these spans are left out of the engine's check and are not a form the \
          launcher's row for their command writes, so neither suite reads them: \
          {unchecked:?}"
+    );
+}
+
+/// **Each verb the launcher lets through outside a workspace is the engine's.**
+///
+/// The launcher names them in rows of its own and runs none, so a verb the engine
+/// renamed would be let through to be refused.
+#[test]
+fn each_verb_the_launcher_lets_through_is_one_the_engine_has() {
+    let own: Vec<&str> = homma::TOOL.commands.iter().map(|c| c.name).collect();
+    let engines = the_engines_commands();
+    let through: Vec<&str> = homma::outside::COMMANDS
+        .iter()
+        .map(|c| c.name)
+        .filter(|name| !own.contains(name))
+        .collect();
+    assert!(!through.is_empty(), "the launcher lets no verb through");
+    let unknown: Vec<&&str> = through
+        .iter()
+        .filter(|name| !LEFT_OUT.contains(name) && !engines.iter().any(|has| has == *name))
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "{unknown:?} is no command of the engine: {engines:?}"
     );
 }
 
