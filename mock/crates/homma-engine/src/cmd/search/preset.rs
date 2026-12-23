@@ -111,13 +111,7 @@ impl Asked {
     /// `Question::lists` of its words.
     #[must_use]
     pub fn lists(&self) -> bool {
-        Question {
-            text:      &self.words,
-            limit:     0,
-            today:     0,
-            narrowing: &self.narrowing,
-        }
-        .lists()
+        Question::new(&self.words, 0, 0, &self.narrowing).lists()
     }
 
     /// The most hits it gives: `given`, or ten for a question and `listing` for a listing.
