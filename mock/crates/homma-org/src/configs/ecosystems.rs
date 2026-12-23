@@ -11,7 +11,7 @@
 //! ecosystem where all of them hold.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Deserialize;
 
@@ -27,7 +27,7 @@ struct Row {
     /// The ecosystem this one is a narrower part of.
     within: Option<String>,
     /// One of these files is there.
-    has:    Option<Vec<PathBuf>>,
+    has:    Option<Vec<String>>,
     /// One of some toml files holds a value.
     holds:  Option<Holds>,
 }
@@ -37,7 +37,7 @@ struct Row {
 #[serde(deny_unknown_fields)]
 struct Holds {
     #[serde(rename = "in")]
-    files:  Vec<PathBuf>,
+    files:  Vec<String>,
     /// Keys joined with dots. An array on the way is walked.
     at:     String,
     #[serde(default)]
@@ -65,7 +65,7 @@ pub enum RowsError {
     /// A row's `within` leads back to it: a row the circle passes.
     WithinItself(String),
     /// A row's claim has nothing to look for: the row, and the key that is
-    /// empty.
+    /// empty or holds a blank.
     Empty(String, &'static str),
 }
 
@@ -84,7 +84,7 @@ impl std::fmt::Display for RowsError {
                 write!(f, "`{row}` is within `{wider}`, which has no row")
             },
             Self::WithinItself(row) => write!(f, "`{row}` is within itself"),
-            Self::Empty(row, key) => write!(f, "`{row}` has an empty `{key}`"),
+            Self::Empty(row, key) => write!(f, "`{row}` has nothing to look for in `{key}`"),
         }
     }
 }
@@ -153,19 +153,25 @@ impl Ecosystems {
 }
 
 impl Row {
-    /// The key of the first claim with nothing to look for.
+    /// The key of the first claim with nothing to look for, an empty list or a
+    /// blank in one: every value starts with a blank and no file has it as a
+    /// name.
     fn empty(&self) -> Option<&'static str> {
-        if self.has.as_ref().is_some_and(Vec::is_empty) {
+        let blank = |texts: &[String]| texts.iter().any(|t| t.trim().is_empty());
+        if self.has.as_ref().is_some_and(|h| h.is_empty() || blank(h)) {
             return Some("has");
         }
         let holds = self.holds.as_ref()?;
-        if holds.files.is_empty() {
+        if holds.files.is_empty() || blank(&holds.files) {
             return Some("holds.in");
         }
-        if holds.at.split('.').any(str::is_empty) {
+        if holds.at.split('.').any(|key| key.trim().is_empty()) {
             return Some("holds.at");
         }
-        (holds.is.is_empty() && holds.starts.is_empty()).then_some("holds.is")
+        if blank(&holds.starts) {
+            return Some("holds.starts");
+        }
+        (blank(&holds.is) || (holds.is.is_empty() && holds.starts.is_empty())).then_some("holds.is")
     }
 
     /// Whether the row's own claims hold at `dir`, its `within` aside.

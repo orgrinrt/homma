@@ -41,8 +41,10 @@ pub enum FindingKind {
     /// The variant that would fit has not been written, so a human writes it.
     /// Carries what does not fit.
     NoVariantFits(String),
-    /// It could not be read, or is missing and placing it did not work.
+    /// It is missing and placing it did not work.
     Failed(String),
+    /// It is there and could not be read.
+    Unread(String),
 }
 
 impl FindingKind {
@@ -57,6 +59,7 @@ impl FindingKind {
             Self::CannotInfer => "cannot_infer",
             Self::NoVariantFits(_) => "no_variant_fits",
             Self::Failed(_) => "failed",
+            Self::Unread(_) => "unread",
         }
     }
 
@@ -98,6 +101,7 @@ impl ConfigFinding {
                 | FindingKind::CannotInfer
                 | FindingKind::NoVariantFits(_)
                 | FindingKind::Failed(_)
+                | FindingKind::Unread(_)
         ) || self.blocks()
     }
 }
@@ -137,6 +141,7 @@ impl std::fmt::Display for ConfigFinding {
                 )
             },
             FindingKind::Failed(e) => write!(f, "could not place {n}: {e}"),
+            FindingKind::Unread(e) => write!(f, "could not read {n}: {e}"),
         }
     }
 }

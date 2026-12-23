@@ -277,3 +277,36 @@ fn a_misspelt_key_is_refused_rather_than_read_as_every_repo() {
     // The control: no file and an empty one declare nothing, which is no fault.
     assert_eq!(Ecosystems::parse(""), Ok(Ecosystems::default()));
 }
+
+#[test]
+fn a_blank_in_a_list_is_refused_as_an_empty_list_is() {
+    // Every value starts with a blank, so a repo pinned to stable would be in
+    // the nightly set by it, and no repo has a file of no name.
+    for (row, key) in [
+        ("has = [\"\"]", "has"),
+        ("has = [\"Cargo.toml\", \" \"]", "has"),
+        (
+            "holds = { in = [\"\"], at = \"k\", is = [\"v\"] }",
+            "holds.in",
+        ),
+        (
+            "holds = { in = [\"f\"], at = \" .k\", is = [\"v\"] }",
+            "holds.at",
+        ),
+        (
+            "holds = { in = [\"f\"], at = \"k\", is = [\"\"] }",
+            "holds.is",
+        ),
+        (
+            "holds = { in = [\"f\"], at = \"k\", starts = [\"v\", \"\"] }",
+            "holds.starts",
+        ),
+        ("holds = { in = [\"f\"], at = \"k\" }", "holds.is"),
+    ] {
+        assert_eq!(
+            Ecosystems::parse(&format!("[x]\n{row}\n")),
+            Err(RowsError::Empty("x".into(), key)),
+            "{row}"
+        );
+    }
+}

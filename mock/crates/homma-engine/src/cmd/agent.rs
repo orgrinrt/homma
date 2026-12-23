@@ -295,7 +295,7 @@ pub mod regen {
         /// **A warning, never a failure**: a difference may be deliberate.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub diverged:             Vec<String>,
-        /// Configs nothing could place, and why the stage could not run at all.
+        /// Configs that are missing, or that no shared copy fits, and why the stage could not run at all.
         /// These want somebody to act.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub needs_a_human:        Vec<String>,
@@ -545,7 +545,7 @@ pub mod regen {
             let mut config_findings: Vec<String> = Vec::new();
             if !shared.is_empty() {
                 for f in configs::inspect(&local, &shared) {
-                    if f.needs_a_human() {
+                    if f.needs_a_human() || matches!(f.kind, FindingKind::Missing(_)) {
                         needs_a_human.push(format!("{name}: {f}"));
                     } else if f.kind == FindingKind::Differs {
                         diverged.push(format!("{name}: {f}"));

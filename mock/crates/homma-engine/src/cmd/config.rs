@@ -162,7 +162,7 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
     let root = homma_api::Root::new(&ws, denied).map_err(|e| anyhow!("{e}"))?;
 
     let mut repos = Vec::new();
-    let mut blocked = false;
+    let mut owed = false;
     for (name, local) in members(cfg, repo)? {
         let mut findings = match contained(&root, &local) {
             Ok(c) => configs::ensure(&root, &c, &shared),
@@ -184,7 +184,9 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
                 f.kind = FindingKind::Unstaged(e.to_string());
             }
         }
-        blocked |= findings.iter().any(ConfigFinding::blocks);
+        owed |= findings
+            .iter()
+            .any(|f| matches!(f.kind, FindingKind::Failed(_) | FindingKind::Unstaged(_)));
         repos.push(RepoConfigState {
             repo:       name,
             local_path: local.display().to_string(),
@@ -195,12 +197,12 @@ pub fn init(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<Ou
     let report = ConfigReport {
         repos,
         unreadable: None,
-        blocked,
+        blocked: false,
     };
     emit(&report, format)?;
-    // Anything still blocking after a placement pass is something placement
-    // could not fix, which is exactly what somebody needs to hear about.
-    Ok(if blocked { Outcome::ReportedFailure } else { Outcome::Ok })
+    // A config that could not be placed or staged is said by the exit as well,
+    // since the next run finds a placed one there and has nothing to say of it.
+    Ok(if owed { Outcome::ReportedFailure } else { Outcome::Ok })
 }
 
 /// The read-only pass, shared with `homma status`.
@@ -332,6 +334,7 @@ pub(super) mod tests {
             about("f", FindingKind::CannotInfer),
             about("g", FindingKind::NoVariantFits("why".into())),
             about("h", FindingKind::Failed("why".into())),
+            about("i", FindingKind::Unread("why".into())),
         ];
         let kept = interesting(&all);
         assert_eq!(kept.len(), all.len() - 1, "exactly the match should drop");

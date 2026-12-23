@@ -337,4 +337,18 @@ fn a_config_placed_and_not_staged_says_so_and_what_git_said() {
     let says = found[0]["says"].as_str().unwrap();
     assert!(says.contains("index.lock"), "{says}");
     assert!(ws.join("acre").join("deny.toml").is_file(), "it was placed");
+    // The next run finds the file there and matching and has nothing to say, so
+    // this one's exit is what tells a caller that it is in no commit.
+    std::fs::remove_file(ws.join("acre").join("deny.toml")).unwrap();
+    let (code, text) = run(&ws, "init");
+    assert_eq!(code, Some(1), "{text}");
+}
+
+#[test]
+fn a_config_that_could_not_be_placed_exits_one() {
+    let (_dir, ws) = workspace("rust_required");
+    std::fs::create_dir(ws.join("acre").join("deny.toml")).unwrap();
+    let (code, text) = run(&ws, "init");
+    assert!(text.contains("could not place deny.toml"), "{text}");
+    assert_eq!(code, Some(1), "{text}");
 }

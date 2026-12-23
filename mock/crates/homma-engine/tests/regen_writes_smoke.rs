@@ -382,6 +382,36 @@ fn regen_names_a_missing_shared_config_and_writes_none() {
 }
 
 #[test]
+fn regen_lists_a_missing_suggested_config_with_the_command_that_places_it() {
+    // Mutation: the list kept to what stops a commit, so a suggested config is
+    // named in a row of the table and nothing says how it is placed.
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(home.join(".claude")).unwrap();
+    let (ws, cfg_body) = workspace_with_a_repo_and_a_config(dir.path());
+    let shared = ws.join(".shared").join("configs");
+    std::fs::rename(shared.join("rust_required"), shared.join("rust_suggested")).unwrap();
+    let cfg = dir.path().join("homma.toml");
+    std::fs::write(&cfg, cfg_body).unwrap();
+
+    let out = bin()
+        .env("HOME", &home)
+        .args(["--config", cfg.to_str().unwrap()])
+        .args(["agent", "regen", "--skip-cargo-mock", "--continue-on-error"])
+        .output()
+        .expect("the binary runs");
+    let said = String::from_utf8_lossy(&out.stdout);
+    let (_, list) = said
+        .split_once("configs somebody has to place")
+        .unwrap_or_else(|| panic!("no list: {said}"));
+    assert!(list.contains("homma repo config init"), "{list}");
+    assert!(
+        list.contains("acre: deny.toml is missing, and is suggested here"),
+        "{list}"
+    );
+}
+
+#[test]
 fn the_nightly_only_config_is_asked_of_a_pinned_repo_and_not_of_a_stable_one() {
     // End to end, because the unit tests exercise the predicate and say nothing
     // about whether `agent regen` honours it. Both arms in one fixture so the

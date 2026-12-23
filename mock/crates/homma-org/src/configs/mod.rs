@@ -100,13 +100,19 @@ impl Template {
     /// Whether this is a variant of `wide`: a file of the same name whose every
     /// set is a narrower part of one of `wide`'s, so a repo in it takes this
     /// copy and never both.
+    ///
+    /// Not where `wide` holds one of its sets as well or a narrower part of
+    /// one. Each copy would then be for some repo the narrower.
     fn varies(&self, wide: &Self, rows: &Ecosystems) -> bool {
+        let part = |narrow: &Tag, wide: &Tag| rows.is_part_of(&narrow.ecosystem, &wide.ecosystem);
         self.file_name == wide.file_name
             && !self.tags.is_empty()
             && self.tags.iter().all(|t| {
-                wide.tags
-                    .iter()
-                    .any(|w| rows.is_part_of(&t.ecosystem, &w.ecosystem))
+                wide.tags.iter().any(|w| part(t, w))
+                    && !wide
+                        .tags
+                        .iter()
+                        .any(|w| w.ecosystem == t.ecosystem || part(w, t))
             })
     }
 
@@ -339,7 +345,11 @@ fn inspect_as(repo_dir: &Path, inside: &BTreeSet<&str>, shared: &Shared) -> Vec<
             continue;
         }
         let Some((t, tag)) = shared.taken(inside, &t.file_name) else {
-            if found.is_none() && t.is_a_near_miss(inside, &shared.rows) {
+            let near = templates
+                .iter()
+                .filter(|o| o.file_name == t.file_name)
+                .any(|o| o.is_a_near_miss(inside, &shared.rows));
+            if found.is_none() && near {
                 say(
                     None,
                     FindingKind::NoVariantFits(
@@ -352,7 +362,7 @@ fn inspect_as(repo_dir: &Path, inside: &BTreeSet<&str>, shared: &Shared) -> Vec<
         say(Some(tag), match found.map(std::fs::read) {
             Some(Ok(have)) if have == t.body => FindingKind::Matches,
             Some(Ok(_)) => FindingKind::Differs,
-            Some(Err(e)) => FindingKind::Failed(e.to_string()),
+            Some(Err(e)) => FindingKind::Unread(e.to_string()),
             None => FindingKind::Missing(tag.severity),
         });
     }

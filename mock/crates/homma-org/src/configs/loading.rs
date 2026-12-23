@@ -111,6 +111,29 @@ fn a_file_of_a_set_and_of_a_narrower_one_loads_whichever_is_read_first() {
 }
 
 #[test]
+fn two_copies_neither_of_which_is_the_narrower_are_refused() {
+    // Mutation: a variant asked for in one direction alone, so the copy of `b`
+    // stands in for one whose directory names `c`, a part of `b`.
+    let rows = "[a]\n[b]\nwithin = \"a\"\n[c]\nwithin = \"b\"\n";
+    let load = |one: &str, other: &str| {
+        let f = Fixture::new(&[
+            ("", ECOSYSTEMS_FILE, rows),
+            (one, "x.toml", "1\n"),
+            (other, "x.toml", "2\n"),
+        ]);
+        Shared::read(&f.ws)
+    };
+    for (one, other) in [("a+c", "b"), ("a+b", "b"), ("a+b", "b_suggested"), ("b", "b_suggested")] {
+        assert!(
+            matches!(load(one, other), Err(TemplateError::Conflict(..))),
+            "{one} and {other}"
+        );
+    }
+    // The control: a part and a part of a part of one set are both narrower.
+    assert!(load("a", "b+c").is_ok());
+}
+
+#[test]
 fn a_tagged_file_conflicts_with_an_untagged_one_of_the_same_name() {
     let f = Fixture::new(&[("", "deny.toml", "a\n"), ("rust_required", "deny.toml", "b\n")]);
     assert!(matches!(

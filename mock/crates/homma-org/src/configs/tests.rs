@@ -751,6 +751,7 @@ fn every_kind_has_a_word_of_its_own_and_a_severity_only_where_it_is_missing() {
         FindingKind::CannotInfer,
         FindingKind::NoVariantFits(why()),
         FindingKind::Failed(why()),
+        FindingKind::Unread(why()),
     ];
     let mut words: Vec<_> = others.iter().map(FindingKind::name).collect();
     words.push(missing[0].name());
@@ -758,4 +759,47 @@ fn every_kind_has_a_word_of_its_own_and_a_severity_only_where_it_is_missing() {
     words.dedup();
     assert_eq!(words.len(), others.len() + 1, "{words:?}");
     assert!(others.iter().all(|k| k.severity().is_none()));
+}
+
+#[test]
+fn a_near_miss_is_asked_of_every_copy_of_the_file() {
+    // Mutation: the first copy read asked alone, so what is said turns on the
+    // order a directory lists its entries in.
+    let rows = "[a]\nhas = [\"a\"]\n[b]\nwithin = \"a\"\n[c]\nwithin = \"b\"\n[z]\nhas = \
+                [\"z\"]\n[x]\nwithin = \"z\"\nhas = [\"x\"]\n[y]\nwithin = \"x\"\n";
+    let f = Fixture::new(&[
+        ("", ECOSYSTEMS_FILE, rows),
+        ("b+x", "f.toml", "1\n"),
+        ("c", "f.toml", "2\n"),
+    ]);
+    let repo = f.repo("acre", false);
+    f.put("acre", "z", "");
+    let mut shared = f.shared();
+    for order in ["as read", "reversed"] {
+        let found = inspect(repo.as_path(), &shared);
+        assert_eq!(found.len(), 1, "{order}");
+        assert_eq!(found[0].kind.name(), "no_variant_fits", "{order}");
+        shared.templates.reverse();
+    }
+}
+
+#[test]
+fn a_copy_that_could_not_be_read_is_told_from_one_that_could_not_be_placed() {
+    // A line saying that a config could not be placed, of a comparison that
+    // places nothing, sends a reader to the wrong half. A copy no reader may
+    // open is one the user running this may well open, so the reading is held
+    // by its line alone; a directory where the write goes stops a placing.
+    let f = Fixture::new(&[("rust_required", "deny.toml", DENY)]);
+    let repo = f.repo("acre", true);
+    std::fs::create_dir(repo.as_path().join("deny.toml")).unwrap();
+    let placing = &ensure(&f.root, &repo, &f.shared())[0];
+    assert_eq!(placing.kind.name(), "failed");
+    assert!(placing.to_string().contains("could not place"), "{placing}");
+    let reading = about("deny.toml", "rust", FindingKind::Unread("why".into()));
+    assert!(
+        reading.to_string().contains("could not read deny.toml"),
+        "{reading}"
+    );
+    assert!(reading.needs_a_human());
+    assert!(!reading.blocks());
 }
