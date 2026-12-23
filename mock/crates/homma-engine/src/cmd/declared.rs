@@ -69,19 +69,27 @@ pub(crate) fn install_declared(
             continue;
         }
         let shown = format!("`[[agent.hooks.{event}]]` running `{}`", row.run());
+        // A row whose failure refuses the call is a guard, and is kept through whatever stops it
+        // from running: its wrapper fails, and the host refuses until the row runs again.
+        let blocks = row.handler().blocks();
         let script = root.as_abs().join(row.run());
-        if !script.is_file() {
-            out.problems.push(format!(
-                "{shown} names no file under the workspace; not registered"
-            ));
-            continue;
-        }
-        if !aggregate::is_executable(&script) {
-            out.problems.push(format!(
-                "{shown} names a file that is not executable, so the host could not run it; \
-                 not registered"
-            ));
-            continue;
+        let stopped = if !script.is_file() {
+            Some("names no file under the workspace")
+        } else if !aggregate::is_executable(&script) {
+            Some("names a file that is not executable, so the host could not run it")
+        } else {
+            None
+        };
+        if let Some(why) = stopped {
+            let then = if blocks {
+                "registered all the same, so each call it guards is refused until it runs"
+            } else {
+                "not registered"
+            };
+            out.problems.push(format!("{shown} {why}; {then}"));
+            if !blocks {
+                continue;
+            }
         }
         let mut roots = Vec::new();
         let mut outside = 0usize;
@@ -96,16 +104,25 @@ pub(crate) fn install_declared(
                         outside += 1;
                         continue;
                     }
+                    let then = if blocks {
+                        "held to the others it names, and not registered where it names none"
+                    } else {
+                        "not registered"
+                    };
                     out.problems.push(format!(
-                        "{shown} is narrowed to `{r}`, which the workspace has no repository \
-                         by; not registered"
+                        "{shown} is narrowed to `{r}`, which the workspace has no repository by; \
+                         {then}"
                     ));
+                    if blocks {
+                        outside += 1;
+                        continue;
+                    }
                     continue 'rows;
                 },
             }
         }
         // a row with no names reads as applying to every call, so one whose every name is
-        // outside the scope is dropped rather than widened
+        // outside the scope or not there is dropped rather than widened
         if outside > 0 && roots.is_empty() {
             continue;
         }
@@ -190,14 +207,83 @@ fn slug(run: &str) -> String {
 /// The wrapper for one row. Like an aggregated wrapper it finds the workspace
 /// from its own location and names no machine; unlike one, it runs a script of
 /// the workspace's own, and with no repositories to narrow to it hands every
-/// call straight on. Where it cannot run its script it declines, and under a
-/// row whose failure refuses the call it fails, so the host refuses.
+/// call straight on. How it runs its script, and what it does where it cannot,
+/// is [`Handoff`]'s.
 fn declared_wrapper(event: &str, row: &AgentHook, roots: &[String]) -> String {
     let run = row.run();
-    let run_q = sh_single_quote_escape(run);
-    let found = if row.handler().blocks() {
-        format!(
-            r##"# The row says `onFailure = "block"`, so a hook that cannot be run is a failure and no approval,
+    let Handoff {
+        found,
+        hook,
+        unhanded,
+    } = Handoff::of(row);
+    let mut out = format!(
+        r##"#!/usr/bin/env bash
+# Declared under `[agent.hooks.{event}]` in the manifest, written {MANAGED_MARK}.
+# Runs {run}, relative to the workspace this file sits in.
+
+set -u
+
+{found}"##
+    );
+    if roots.is_empty() {
+        out.push_str(&format!("\n{hook}\n"));
+        return out;
+    }
+    let list: Vec<String> = roots
+        .iter()
+        .map(|r| format!("'{}'", sh_single_quote_escape(r)))
+        .collect();
+    let list = list.join(" ");
+    out.push_str(&format!(
+        r##"
+INPUT=$(cat)
+
+# Without `jq` this cannot read where the call lands, so it forwards rather
+# than guessing, which runs the hook more often than it needs and never skips it.
+if ! command -v jq >/dev/null 2>&1; then
+    {hook} <<<"$INPUT"{unhanded}
+fi
+
+"##
+    ));
+    out.push_str(LANDS_IN_SH);
+    out.push_str(&format!(
+        r##"
+for rel in {list}; do
+    case "$rel" in
+        /*) root="$rel" ;;
+        *)  root="$WS/$rel" ;;
+    esac
+    if lands_in "$root"; then
+        {hook} <<<"$INPUT"{unhanded}
+    fi
+done
+exit 0
+"##
+    ));
+    out
+}
+
+/// How a wrapper gets from the call to its row's script, as shell.
+struct Handoff {
+    /// The lines that find the workspace and the script.
+    found:    String,
+    /// The command that becomes the hook, its input what the wrapper gives it.
+    hook:     &'static str,
+    /// What follows the command where the shell could not give it its input.
+    unhanded: &'static str,
+}
+
+impl Handoff {
+    /// The handoff of `row`. A row whose failure refuses the call fails wherever its script cannot
+    /// be run, and nothing stands between the script and the host, which reads how it ended. Any
+    /// other declines there, and its script is run through the program for notices.
+    fn of(row: &AgentHook) -> Self {
+        let run_q = sh_single_quote_escape(row.run());
+        if row.handler().blocks() {
+            return Self {
+                found:    format!(
+                    r##"# The row says `onFailure = "block"`, so a hook that cannot be run is a failure and no approval,
 # and the host refuses what it was run for. An exit of 2 would say that the hook refused.
 unrun() {{
     printf 'homma: the hook `%s` was not run, since %s\n' '{run_q}' "$1" >&2
@@ -208,72 +294,38 @@ WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." 2>/dev/null && pwd) ||
     unrun 'the workspace of its wrapper was not found'
 HOOK="$WS"/'{run_q}'
 
-[ -e "$HOOK" ] || unrun 'it is not there'
-[ -x "$HOOK" ] || unrun 'it is not executable'
+# Looked for only once a call is the row's own, and run with nothing between it and the host, so
+# the host reads how the hook ended and not how something else says it did.
+hook() {{
+    [ -e "$HOOK" ] || unrun 'it is not there'
+    [ -x "$HOOK" ] || unrun 'it is not executable'
+    exec "$HOOK" "$@"
+}}
 "##
-        )
-    } else {
-        format!(
-            r##"WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
+                ),
+                hook:     r#"hook "$@""#,
+                unhanded: " || unrun 'the call could not be handed to it'",
+            };
+        }
+        Self {
+            found:    format!(
+                r##"WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
 HOOK="$WS"/'{run_q}'
 
 # Not in this tree: there is nothing here to run, and declining is the honest
 # answer rather than an approval nobody made.
 [ -x "$HOOK" ] || exit 0
-"##
-        )
-    };
-    let mut out = format!(
-        r##"#!/usr/bin/env bash
-# Declared under `[agent.hooks.{event}]` in the manifest, written {MANAGED_MARK}.
-# Runs {run}, relative to the workspace this file sits in.
 
-set -u
-
-{found}
 # The one layer a hook's notice passes through, where this workspace has it: a line already
-# said in this session within the TTL is left out. It never touches a block, a deny or an error.
+# said in this session within the TTL is left out. It never touches a block or a deny.
 DEDUP=()
 [ -x "$WS/tools/hookdedup/hookdedup" ] && DEDUP=("$WS/tools/hookdedup/hookdedup" run)
 "##
-    );
-    if roots.is_empty() {
-        out.push_str("\nexec ${DEDUP[@]+\"${DEDUP[@]}\"} \"$HOOK\" \"$@\"\n");
-        return out;
+            ),
+            hook:     r#"exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@""#,
+            unhanded: "",
+        }
     }
-    let list: Vec<String> = roots
-        .iter()
-        .map(|r| format!("'{}'", sh_single_quote_escape(r)))
-        .collect();
-    let list = list.join(" ");
-    out.push_str(
-        r##"
-INPUT=$(cat)
-
-# Without `jq` this cannot read where the call lands, so it forwards rather
-# than guessing, which runs the hook more often than it needs and never skips it.
-if ! command -v jq >/dev/null 2>&1; then
-    exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@" <<<"$INPUT"
-fi
-
-"##,
-    );
-    out.push_str(LANDS_IN_SH);
-    out.push_str(&format!(
-        r##"
-for rel in {list}; do
-    case "$rel" in
-        /*) root="$rel" ;;
-        *)  root="$WS/$rel" ;;
-    esac
-    if lands_in "$root"; then
-        exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} "$HOOK" "$@" <<<"$INPUT"
-    fi
-done
-exit 0
-"##
-    ));
-    out
 }
 
 #[cfg(test)]

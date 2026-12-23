@@ -192,3 +192,23 @@ fn the_project_s_registrations_are_compared_with_no_seat_bound() {
     // The user settings are a seat's, and none is bound.
     assert_eq!(named, ["hooks project_settings differs"]);
 }
+
+// Mutation that fails it: a local file that does not parse passed over as one with no registration.
+#[test]
+fn a_local_file_that_does_not_parse_is_refused_by_its_place_with_and_without_a_seat() {
+    let d = guarded();
+    let [_, (_, local)] = places(d.path());
+    std::fs::write(&local, "{\n  \"hooks\": SENTINEL\n}\n").unwrap();
+    for bound in [true, false] {
+        if !bound {
+            std::fs::remove_file(record_path(d.path())).unwrap();
+        }
+        let out = over_in(d.path(), &["check"], &SESSION);
+        let said = text(&out);
+        assert!(!out.status.success(), "bound {bound}: {said}");
+        assert!(
+            said.contains("settings.local.json:2:") && !said.contains("SENTINEL"),
+            "bound {bound}: {said}"
+        );
+    }
+}

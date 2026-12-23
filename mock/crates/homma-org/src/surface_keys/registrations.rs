@@ -25,7 +25,7 @@ use homma_api::{ContainedPath, Handler};
 use serde_json::{Map, Value};
 
 use super::given::PlaceGiven;
-use super::record::{Registration, held_otherwise, take_then_add};
+use super::registered::{Registration, held_otherwise, take_then_add};
 use super::route::Wrapper;
 use super::{Guarded, Registered, Word, Writable};
 

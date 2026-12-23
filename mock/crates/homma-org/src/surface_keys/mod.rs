@@ -21,6 +21,7 @@ mod members;
 mod names;
 pub(crate) mod read;
 mod record;
+mod registered;
 mod registrations;
 pub mod route;
 mod shown;
@@ -48,13 +49,11 @@ pub use members::{
 };
 pub use names::{KeyLevels, RowId, RowPlace};
 pub use read::KeyRowForm;
-use record::registration_of;
-pub use record::{
+pub use record::{Update, WriteRecord, WrittenBy};
+use registered::registration_of;
+pub use registered::{
     Registered,
     Registration,
-    Update,
-    WriteRecord,
-    WrittenBy,
     register,
     user_hooks_otherwise,
     user_registrations,

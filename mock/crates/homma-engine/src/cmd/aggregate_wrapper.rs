@@ -67,15 +67,18 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// quotes, separators, redirections and the `=` of `--flag=path` apart. A file
 /// or a piece climbing with `..` lands everywhere, and a directory's absolute path anywhere
 /// in the command counts, which is what catches one with a space in it. A call
-/// that is empty or that `jq` cannot read lands everywhere too. Not
+/// that does not read lands everywhere too: one that is not one table, or that
+/// holds something other than a text in a field read here. Not
 /// seen: a relative path with a space in it, a path spelled through a variable,
 /// and what a script the command runs does next.
 pub(crate) const LANDS_IN_SH: &str = r#"# A call that does not read says nothing of where it lands, so it lands everywhere.
 UNREAD=
-[ -n "$INPUT" ] || UNREAD=1
-FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.path // empty' 2>/dev/null) || UNREAD=1
-CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null) || UNREAD=1
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || UNREAD=1
+FILE=$(printf '%s' "$INPUT" | jq -rs 'def text: if . == null or type == "string" then . else error("no text") end;
+    if length == 1 and (.[0] | type) == "object" then .[0] else error("no one table") end
+    | [.cwd, (.tool_input | .file_path, .path, .cwd, .command)] | map(text)
+    | .[1] // .[2] // empty' 2>/dev/null) || UNREAD=1
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null)
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
 [ -n "$CWD" ] || CWD=$PWD
 
 under() {
@@ -196,7 +199,7 @@ ORIG_HOOK="$REPO_ROOT"'/{hook_rel}'
 [ {present} "$ORIG_HOOK" ] || exit 0
 
 # The one layer a hook's notice passes through, where this workspace has it: a line already
-# said in this session within the TTL is left out. It never touches a block, a deny or an error.
+# said in this session within the TTL is left out. It never touches a block or a deny.
 DEDUP=()
 [ -x "$WS/tools/hookdedup/hookdedup" ] && DEDUP=("$WS/tools/hookdedup/hookdedup" run)
 

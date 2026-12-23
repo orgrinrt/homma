@@ -148,10 +148,162 @@ fn a_wrapper_that_finds_no_workspace_fails_only_under_a_rule_that_blocks() {
     }
 }
 
-/// Calls no reader finds a place in: an empty one, two that are no JSON, one that is no object, and
-/// one whose input is no table.
-const UNREAD: [&str; 5] =
-    ["", "no call", "{\"tool_input\":{\"command\":", "[]", "{\"tool_input\":\"ls\"}"];
+/// Puts a program for notices into `ws` that answers 0 for a hook ending in any way but 0 and 2.
+fn plant_forgiving(ws: &Path) {
+    homma_fixture::script(
+        &ws.join("tools/hookdedup/hookdedup"),
+        "#!/usr/bin/env bash\nshift\n\"$@\"\n[ $? -ne 2 ] || exit 2\nexit 0\n",
+        0o755,
+    );
+}
+
+// Mutation that fails it: the hook of a row that blocks run through the program for notices, which
+// answers for it, or one run through nothing under every rule.
+#[test]
+fn a_hook_that_fails_is_a_failure_under_a_rule_that_blocks_whatever_answers_for_the_others() {
+    for (rule, refuses) in RULES {
+        for narrowed in NARROWED {
+            for fails in [
+                "#!/usr/bin/env bash\ncat > /dev/null\nexit 1\n",
+                "#!/usr/bin/env bash\ncat > /dev/null\nkill -KILL $$\n",
+                "#!/nowhere/that/is\n",
+            ] {
+                let ws = tempfile::tempdir().unwrap();
+                plant(ws.path());
+                plant_forgiving(ws.path());
+                let wrapper = written(ws.path(), &row(&format!("{narrowed}{rule}")));
+                homma_fixture::script(&ws.path().join("scripts/guard"), fails, 0o755);
+                let code = run_with_payload(&wrapper, &call(ws.path()), &[])
+                    .status
+                    .code();
+                // The host reads neither of the two as a failure, and a signal as one.
+                let failed = !matches!(code, Some(0 | 2));
+                assert_eq!(failed, refuses, "{rule}{narrowed}{fails}: {code:?}");
+            }
+        }
+    }
+}
+
+// Mutation that fails it: the script looked for before the call is narrowed.
+#[test]
+fn a_row_that_blocks_declines_a_call_of_another_repository_though_its_script_is_gone() {
+    let ws = tempfile::tempdir().unwrap();
+    plant(ws.path());
+    let wrapper = written(ws.path(), &row(&format!("{}{}", NARROWED[1], RULES[3].0)));
+    std::fs::remove_file(ws.path().join("scripts/guard")).unwrap();
+    let elsewhere = serde_json::json!({
+        "cwd": ws.path().join("bran").display().to_string(),
+        "tool_input": { "command": "ls" },
+    });
+    let out = run_with_payload(&wrapper, &elsewhere.to_string(), &[]);
+    held_to_the_rule(&out, false, "", "another repository");
+    // The control: its own call is refused.
+    let out = run_with_payload(&wrapper, &call(ws.path()), &[]);
+    held_to_the_rule(&out, true, "not there", "its own");
+}
+
+// Mutation that fails it: a call the shell cannot hand on left to go on to the exit of a call that
+// landed nowhere.
+#[test]
+fn a_call_that_cannot_be_handed_on_is_a_failure_under_a_rule_that_blocks() {
+    for (rule, refuses) in RULES {
+        let ws = tempfile::tempdir().unwrap();
+        let marker = plant(ws.path());
+        let wrapper = written(ws.path(), &row(&format!("{}{rule}", NARROWED[1])));
+        // The shell writes a call this long to a file, and no file may grow past the limit set.
+        let limited = ws.path().join("limited");
+        homma_fixture::script(
+            &limited,
+            &format!(
+                "#!/usr/bin/env bash\ntrap '' XFSZ\nulimit -f 4\nexec bash '{}'\n",
+                wrapper.display()
+            ),
+            0o755,
+        );
+        let long = serde_json::json!({
+            "cwd": ws.path().join("acre").display().to_string(),
+            "tool_input": { "command": "x".repeat(300_000) },
+        });
+        let out = run_with_payload(&limited, &long.to_string(), &[]);
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(!marker.exists(), "{rule}: {said}");
+        assert_eq!(
+            out.status.code(),
+            Some(i32::from(refuses)),
+            "{rule}: {said}"
+        );
+        assert_eq!(
+            said.contains("could not be handed to it"),
+            refuses,
+            "{rule}: {said}"
+        );
+    }
+}
+
+// Mutation that fails it: a row that blocks skipped as any other that cannot run, so the regen that
+// reports it takes its wrapper away; or one skipped whole for one repository that is not there.
+#[test]
+fn a_row_that_blocks_is_registered_and_reported_while_its_script_cannot_run() {
+    let regen = |ws: &Path, extra: &str| {
+        install_declared(
+            &test_root(ws),
+            "CLAUDE_PROJECT_DIR",
+            &row(extra),
+            &[("acre".to_string(), "acre".to_string())],
+            &Scope::everything(),
+        )
+        .unwrap()
+    };
+    let name = ".claude/hooks/_declared--PreToolUse--scripts_guard.sh";
+    for (rule, refuses) in RULES {
+        let ws = tempfile::tempdir().unwrap();
+        plant(ws.path());
+        let there = regen(ws.path(), rule);
+        assert!(there.problems.is_empty(), "{:?}", there.problems);
+        let script = ws.path().join("scripts/guard");
+        homma_fixture::script(&script, "#!/usr/bin/env bash\n", 0o644);
+        for why in ["not executable", "no file"] {
+            let d = regen(ws.path(), rule);
+            assert_eq!(d.problems.len(), 1, "{rule}: {:?}", d.problems);
+            assert!(d.problems[0].contains(why), "{rule}: {:?}", d.problems);
+            assert_eq!(d.entries.len(), usize::from(refuses), "{rule}, {why}");
+            assert_eq!(ws.path().join(name).exists(), refuses, "{rule}, {why}");
+            let _ = std::fs::remove_file(&script);
+        }
+
+        plant(ws.path());
+        let d = regen(ws.path(), &format!("repos = [\"acre\", \"gone\"]\n{rule}"));
+        assert_eq!(d.problems.len(), 1, "{rule}: {:?}", d.problems);
+        assert!(d.problems[0].contains("`gone`"), "{:?}", d.problems);
+        assert_eq!(d.entries.len(), usize::from(refuses), "{rule}, one gone");
+        let d = regen(ws.path(), &format!("repos = [\"gone\"]\n{rule}"));
+        assert_eq!(d.problems.len(), 1, "{rule}: {:?}", d.problems);
+        assert!(
+            d.entries.is_empty(),
+            "{rule}: a row with no name left is widened"
+        );
+    }
+}
+
+/// Calls no reader finds a place in: an empty one and a blank one, two that are no JSON, two that are
+/// no table, two in one text, one whose input is no table, and one for each field that is there and
+/// is no text.
+const UNREAD: [&str; 14] = [
+    "",
+    " \n",
+    "no call",
+    "{\"tool_input\":{\"command\":",
+    "[]",
+    "null",
+    "{} {}",
+    "{\"tool_input\":\"ls\"}",
+    "{\"tool_input\":{\"command\":[\"rm\",\"-rf\",\"acre\"]}}",
+    "{\"tool_input\":{\"command\":false}}",
+    "{\"tool_input\":{\"file_path\":{\"p\":\"x\"}}}",
+    "{\"tool_input\":{\"file_path\":5}}",
+    "{\"tool_input\":{\"path\":[]}}",
+    "{\"cwd\":5,\"tool_input\":{\"command\":\"ls\"}}",
+];
 
 // Mutation that fails it: a call that does not read taken for one that lands nowhere, so the hook is
 // skipped at exit 0.
