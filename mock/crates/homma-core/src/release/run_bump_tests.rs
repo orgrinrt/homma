@@ -140,11 +140,36 @@ fn two_workspaces() -> Fixture {
     f
 }
 
-/// Asserts the tree, the index and the trunk are as they were at `tip`.
-fn as_found(f: &Fixture, tip: &str) {
-    assert_eq!(f.git(&["status", "--porcelain"]), "");
-    assert_eq!(f.git(&["rev-parse", "dev"]), tip);
-    assert_eq!(f.git(&["rev-parse", "origin/dev"]), tip);
+/// Everything a refused step may have touched, as text: the branches, what is checked out, what git
+/// says of the tree, what the index holds with what is set on each entry, and every file on disk
+/// whatever git says of it.
+fn stood(f: &Fixture) -> String {
+    let mut files = Vec::new();
+    let mut dirs = vec![f.root().to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let at = entry.unwrap().path();
+            let kind = std::fs::symlink_metadata(&at).unwrap().file_type();
+            if kind.is_dir() {
+                if at != f.root().join(".git") {
+                    dirs.push(at);
+                }
+            } else if kind.is_symlink() {
+                files.push(format!("{at:?} to {:?}", std::fs::read_link(&at).unwrap()));
+            } else {
+                let held = std::fs::read(&at).unwrap();
+                files.push(format!("{at:?} {}", String::from_utf8_lossy(&held)));
+            }
+        }
+    }
+    files.sort();
+    let said = [
+        f.git(&["for-each-ref"]),
+        f.git(&["rev-parse", "HEAD", "--symbolic-full-name", "HEAD"]),
+        f.git(&["status", "--porcelain"]),
+        f.git(&["ls-files", "-v", "--stage"]),
+    ];
+    format!("{}\n{}", said.join("\n"), files.join("\n"))
 }
 
 #[test]
@@ -188,7 +213,7 @@ fn a_lock_whose_update_fails_refuses_the_bump_and_leaves_the_tree_as_it_was() {
     // Mutation: the answer dropped commits the lock at the old version beside the new manifest; a
     // refusal without the tree put back leaves the manifest and the root's lock moved.
     let f = two_workspaces();
-    let tip = f.git(&["rev-parse", "dev"]);
+    let before = stood(&f);
     let said = patch(&f, &Updating::failing(Some("mock")), false)
         .unwrap_err()
         .to_string();
@@ -196,7 +221,7 @@ fn a_lock_whose_update_fails_refuses_the_bump_and_leaves_the_tree_as_it_was() {
         said.contains("mock/Cargo.lock") && said.contains(SAID),
         "{said}"
     );
-    as_found(&f, &tip);
+    assert_eq!(stood(&f), before);
     assert!(!f.root().join("CHANGELOG.md").exists());
 }
 
@@ -204,12 +229,12 @@ fn a_lock_whose_update_fails_refuses_the_bump_and_leaves_the_tree_as_it_was() {
 fn a_root_lock_whose_update_fails_refuses_the_bump() {
     // Mutation: the answer of the root's update dropped, as it was, commits the old lock.
     let f = two_workspaces();
-    let tip = f.git(&["rev-parse", "dev"]);
+    let before = stood(&f);
     let root = f.root().file_name().unwrap().to_str().unwrap().to_string();
     let runner = Updating::failing(Some(Box::leak(root.into_boxed_str())));
     let said = patch(&f, &runner, false).unwrap_err().to_string();
     assert!(said.contains("Cargo.lock") && said.contains(SAID), "{said}");
-    as_found(&f, &tip);
+    assert_eq!(stood(&f), before);
 }
 
 #[test]
@@ -221,9 +246,9 @@ fn a_lock_the_root_ignores_moves_and_is_not_committed_and_goes_back_with_a_refus
     put(&f, ".gitignore", "/Cargo.lock\n");
     land(&f);
     let was = read(&f, "Cargo.lock");
-    let tip = f.git(&["rev-parse", "dev"]);
+    let before = stood(&f);
     patch(&f, &Updating::failing(Some("mock")), false).unwrap_err();
-    as_found(&f, &tip);
+    assert_eq!(stood(&f), before);
     assert_eq!(read(&f, "Cargo.lock"), was);
 
     let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
@@ -294,13 +319,13 @@ fn a_commit_the_repositorys_hook_refuses_leaves_the_tree_as_it_was_and_says_what
     // Mutation: the refusal returned with nothing put back leaves the manifest and the changelog
     // changed and staged, and the check refuses the next run over them.
     let f = generated("");
-    let tip = f.git(&["rev-parse", "dev"]);
+    let before = stood(&f);
     let said = patch(&f, &Updating::new(), false).unwrap_err().to_string();
     assert!(
         said.contains("made/version.md is behind its source"),
         "{said}"
     );
-    as_found(&f, &tip);
+    assert_eq!(stood(&f), before);
     // the cause settled, the same run goes through
     put(
         &f,
@@ -411,10 +436,10 @@ fn what_a_command_moves_or_removes_through_git_is_committed_as_changed() {
 fn a_command_that_cannot_be_started_refuses_the_bump() {
     // Mutation: a program that is not there read as one with nothing to do.
     let f = generated("pre-release-hook = \"homma-no-such-program-xyz\"\n");
-    let tip = f.git(&["rev-parse", "dev"]);
+    let before = stood(&f);
     let said = refused(&f);
     assert!(said.contains("homma-no-such-program-xyz"), "{said}");
-    as_found(&f, &tip);
+    assert_eq!(stood(&f), before);
 }
 
 #[test]

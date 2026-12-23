@@ -122,3 +122,31 @@ fn a_repository_with_no_crate_moves_none() {
         .is_empty()
     );
 }
+
+#[test]
+fn a_lock_that_must_move_and_is_not_checked_out_refuses_the_plan() {
+    // Mutation: a lock read off the disk alone is passed over where a sparse checkout leaves it
+    // out, and the trunk no longer builds under it.
+    let d = repo(&[
+        (
+            "Cargo.toml",
+            "[package]\nname = \"x\"\nversion = \"0.1.0\"\n",
+        ),
+        ("far/Cargo.toml", OTHER),
+        ("far/Cargo.lock", &lock("x", "")),
+        ("apart/Cargo.toml", OTHER),
+        ("apart/Cargo.lock", &lock("other", "")),
+    ]);
+    for dir in ["far", "apart"] {
+        std::fs::remove_dir_all(d.path().join(dir)).unwrap();
+    }
+    let said = moving(
+        d.path(),
+        RepoKind::Crate,
+        &Layout::Single,
+        &Version::new(0, 1, 0),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(said.contains("far/Cargo.lock"), "{said}");
+}

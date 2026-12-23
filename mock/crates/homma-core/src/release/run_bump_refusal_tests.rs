@@ -41,10 +41,10 @@ fn an_edit_its_owner_told_git_to_pass_over_outlives_a_refusal() {
         let f = commanded("exit 3\n");
         f.git(&["update-index", flag, "local.conf"]);
         put(&f, "local.conf", "mine\n");
-        let tip = f.git(&["rev-parse", "dev"]);
+        let before = stood(&f);
         refused(&f);
         assert_eq!(read(&f, "local.conf"), "mine\n", "{flag}");
-        as_found(&f, &tip);
+        assert_eq!(stood(&f), before);
     }
 }
 
@@ -67,10 +67,10 @@ fn a_tracked_file_that_reads_as_changed_once_its_index_is_new_is_not_deleted() {
     f.git(&["commit", "--quiet", "-m", "chore: say how it ends its lines"]);
     f.git(&["push", "--quiet", "origin", "dev"]);
     assert!(git::is_clean(f.root()).unwrap());
-    let tip = f.git(&["rev-parse", "dev"]);
+    let before = stood(&f);
     assert!(refused(&f).contains("sh broken.sh"));
     assert_eq!(read(&f, "crlf.txt"), "one\r\ntwo\r\n");
-    as_found(&f, &tip);
+    assert_eq!(stood(&f), before);
 }
 
 #[test]
@@ -172,14 +172,162 @@ fn a_command_that_fails_refuses_the_bump_and_what_it_made_is_gone() {
     );
     land(&f);
     put(&f, "ignored.txt", "kept\n");
-    let tip = f.git(&["rev-parse", "dev"]);
+    let before = stood(&f);
     let said = patch(&f, &Updating::new(), false).unwrap_err().to_string();
     assert!(
         said.contains("sh broken.sh") && said.contains("no such page"),
         "{said}"
     );
-    as_found(&f, &tip);
+    assert_eq!(stood(&f), before);
     assert!(!f.root().join("made/half.md").exists());
     assert_eq!(read(&f, "make.sh"), MAKE);
     assert_eq!(read(&f, "ignored.txt"), "kept\n");
+}
+
+#[test]
+fn a_file_the_bump_must_write_that_git_is_told_to_pass_over_refuses_before_a_write() {
+    // Mutation: the step held to what git lists writes over an edit it lists none of, and on the
+    // way through commits it.
+    for flag in ["--skip-worktree", "--assume-unchanged"] {
+        for script in ["exit 3\n", "sh make.sh\n"] {
+            let f = commanded(script);
+            f.git(&["update-index", flag, "Cargo.toml"]);
+            let edited = format!("{}# mine\n", read(&f, "Cargo.toml"));
+            put(&f, "Cargo.toml", &edited);
+            let before = stood(&f);
+            let said = refused(&f);
+            assert!(
+                said.contains("Cargo.toml") && said.contains("pass over"),
+                "{said}"
+            );
+            assert_eq!(stood(&f), before, "{flag}");
+        }
+    }
+}
+
+#[test]
+fn a_file_the_bump_must_commit_that_git_ignores_refuses_before_a_write() {
+    // Mutation: the changelog written and then refused by `git add` stays, and the next run reads
+    // its heading and commits none.
+    let f = commanded("sh make.sh\n");
+    put(&f, ".gitignore", "ignored.txt\nCHANGELOG.md\n");
+    land(&f);
+    let before = stood(&f);
+    let said = refused(&f);
+    assert!(
+        said.contains("CHANGELOG.md") && said.contains("ignores"),
+        "{said}"
+    );
+    assert_eq!(stood(&f), before);
+}
+
+#[test]
+fn a_command_that_commits_refuses_the_bump_and_the_commit_is_named_and_left() {
+    // Mutation: what the command committed is pushed with the bump, whatever it holds; or the
+    // refusal says nothing of a trunk that is one commit on.
+    let f = commanded("sh make.sh\necho x > lib.rs\ngit commit -q -m 'chore: mine' lib.rs\n");
+    let was = f.git(&["rev-parse", "HEAD"]);
+    let said = refused(&f);
+    let is = f.git(&["rev-parse", "HEAD"]);
+    assert_eq!(f.git(&["rev-parse", "HEAD^"]), was);
+    assert!(said.contains(&was) && said.contains(&is), "{said}");
+    assert_eq!(f.git(&["rev-parse", "origin/dev"]), was);
+}
+
+#[test]
+fn a_tracked_file_that_cannot_be_put_back_does_not_keep_the_rest_from_it() {
+    // Mutation: every file named on one call of git, which one name it cannot read fails whole.
+    use std::os::unix::ffi::OsStrExt;
+    let f = commanded("for one in made/b*; do echo x > \"$one\"; done\nexit 3\n");
+    let name = std::ffi::OsStr::from_bytes(b"made/b\xffd.md");
+    std::fs::write(f.root().join(name), "was").unwrap();
+    land(&f);
+    let manifest = read(&f, "Cargo.toml");
+    let said = refused(&f);
+    assert_eq!(read(&f, "Cargo.toml"), manifest);
+    assert!(
+        said.contains("not all of the tree") && said.contains("made/b"),
+        "{said}"
+    );
+}
+
+#[test]
+fn each_path_left_is_named_though_another_opens_with_its_name() {
+    // Mutation: a path taken for named already where the words of another begin with it.
+    let f =
+        commanded("git -C aa commit -q --allow-empty -m 'chore: on'\ngit init -q aa-too\nexit 3\n");
+    let inner = f.root().join("aa");
+    std::fs::create_dir(&inner).unwrap();
+    for args in [
+        vec!["init", "--quiet"],
+        vec!["config", "user.email", "t@t"],
+        vec!["config", "user.name", "t"],
+        vec!["config", "commit.gpgsign", "false"],
+        vec!["commit", "--quiet", "--allow-empty", "-m", "chore: first"],
+    ] {
+        assert!(sh::run(&inner, "git", &args).unwrap().ok());
+    }
+    land(&f);
+    let said = refused(&f);
+    let left = said
+        .split("put back as it was: ")
+        .nth(1)
+        .unwrap_or_default();
+    assert!(left.contains("aa-too/"), "{said}");
+    assert!(left.split(", ").any(|one| one == "aa"), "{said}");
+}
+
+#[test]
+fn a_tracked_file_in_a_directory_git_ignores_is_committed_and_put_back() {
+    // Mutation: a path under an ignored directory taken for one git ignored, though git tracks it.
+    for (end, commits) in [("", true), ("exit 3\n", false)] {
+        let f = commanded(&format!("sh make.sh\necho new > dist/out.js\n{end}"));
+        put(&f, "dist/out.js", "old\n");
+        put(&f, "dist/loose.js", "loose\n");
+        put(&f, ".gitignore", "ignored.txt\ndist/\n");
+        f.git(&["add", "-f", "dist/out.js"]);
+        land(&f);
+        if commits {
+            let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+            let held = f.git(&["show", "--name-only", "--format=", &done.bump_sha]);
+            assert!(held.lines().any(|l| l == "dist/out.js"), "{held}");
+            assert!(!held.contains("loose"), "{held}");
+        } else {
+            put(&f, "ignored.txt", "kept\n");
+            let before = stood(&f);
+            // the command writes the ignored file too, which is not looked at
+            refused(&f);
+            put(&f, "ignored.txt", "kept\n");
+            assert_eq!(stood(&f), before);
+        }
+    }
+}
+
+#[test]
+fn an_edit_passed_over_stays_out_of_the_bump_where_the_command_lists_it_again() {
+    // Mutation: what git listed as changed once the command cleared the mark taken for what the
+    // command changed.
+    let f = commanded("sh make.sh\ngit update-index --no-skip-worktree local.conf\n");
+    f.git(&["update-index", "--skip-worktree", "local.conf"]);
+    put(&f, "local.conf", "a token\n");
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let held = f.git(&["show", "--name-only", "--format=", &done.bump_sha]);
+    assert!(!held.lines().any(|l| l == "local.conf"), "{held}");
+    assert_eq!(read(&f, "local.conf"), "a token\n");
+}
+
+#[test]
+fn a_file_the_command_made_a_link_is_a_file_again_and_what_it_names_is_not_written() {
+    // Mutation: the bytes written through the link to wherever it points.
+    let f = commanded("exit 3\n");
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    put(&f, "broken.sh", "rm new.rs\nln -s lib.rs new.rs\nexit 3\n");
+    put(&f, "new.rs", "// new");
+    let before = stood(&f);
+    let runner = Updating::new();
+    let forge = Recorder::default();
+    let p = published();
+    let w = client(&forge);
+    step_bump(&setup(&runner, &w, &p, "dev"), f.root(), &plan, None).unwrap_err();
+    assert_eq!(stood(&f), before);
 }
