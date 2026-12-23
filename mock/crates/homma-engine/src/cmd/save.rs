@@ -42,6 +42,14 @@ fn short(commit: &str) -> &str {
     commit.get(.. 12).unwrap_or(commit)
 }
 
+/// What is said of the files whose index could not be brought to the commit, nothing where none.
+fn left_behind(files: &[String]) -> String {
+    if files.is_empty() {
+        return String::new();
+    }
+    format!(", the index left behind at {}", files.join(", "))
+}
+
 /// The line of a save that landed.
 fn landed(saved: &Saved) -> String {
     let mut line = format!(
@@ -59,12 +67,7 @@ fn landed(saved: &Saved) -> String {
     if !saved.unchanged.is_empty() {
         line.push_str(&format!(", no change in {}", saved.unchanged.join(", ")));
     }
-    if !saved.index_behind.is_empty() {
-        line.push_str(&format!(
-            ", the index left behind at {}",
-            saved.index_behind.join(", ")
-        ));
-    }
+    line.push_str(&left_behind(&saved.index_behind));
     line.push('\n');
     line
 }
@@ -87,7 +90,7 @@ fn unlanded(why: &Unsaved) -> (String, Option<&GitError>) {
         },
         Unsaved::NoRemote(e) => {
             (
-                format!("there is no remote to push the branch to; {none}"),
+                format!("there is no one address to push the branch to; {none}"),
                 Some(e),
             )
         },
@@ -106,6 +109,19 @@ fn unlanded(why: &Unsaved) -> (String, Option<&GitError>) {
             )
         },
         Unsaved::Uncommitted(e) => (format!("{none}, git refused"), Some(e)),
+        Unsaved::OnAnother {
+            commit,
+            branch,
+        } => {
+            (
+                format!(
+                    "{} is committed on another branch, the head having left {branch} before it; \
+                     nothing was pushed",
+                    short(commit)
+                ),
+                None,
+            )
+        },
         Unsaved::Nothing {
             remote,
             branch,
@@ -123,6 +139,7 @@ fn unlanded(why: &Unsaved) -> (String, Option<&GitError>) {
             remote,
             branch,
             why,
+            index_behind,
         } => {
             let state = match **why {
                 Unpushed::Unconfirmed(_) => "is pushed and not confirmed on",
@@ -130,9 +147,10 @@ fn unlanded(why: &Unsaved) -> (String, Option<&GitError>) {
             };
             (
                 format!(
-                    "{} {state} {remote}/{branch}: {why}; `homma save` pushes it{}",
+                    "{} {state} {remote}/{branch}: {why}; `homma save` pushes it{}{}",
                     short(commit),
-                    if why.wants_settling() { " then" } else { "" }
+                    if why.wants_settling() { " then" } else { "" },
+                    left_behind(index_behind)
                 ),
                 why.said(),
             )

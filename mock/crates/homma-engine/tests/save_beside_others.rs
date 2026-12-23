@@ -300,3 +300,173 @@ fn a_push_that_was_taken_and_cannot_be_read_back_is_not_confirmed() {
     );
     assert!(err.contains("could not be read"), "{err}");
 }
+
+/// `other`, staged by another session, in a commit that is held in its hook until `mine` is staged,
+/// and lands before the hook of the save's own commit ends as `exits`.
+fn beside_another_s_commit(
+    exits: &str,
+) -> (Remote, std::path::PathBuf, (Option<i32>, String, String)) {
+    let remote = Remote::seeded();
+    let a = remote.clone_named("a");
+    write(&a, "other", "other\n");
+    git_in(&a, &["add", "other"]);
+    // the other's hook lets go once the save's own hook runs, which waits for the other's commit
+    hook(
+        &a,
+        "commit-msg",
+        &format!(
+            "if grep -q other \"$1\"; then\n\
+             touch .git/theirs; n=0\n\
+             while [ ! -e .git/mine ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n + 1)); done\n\
+             else\n\
+             touch .git/mine; n=0\n\
+             while ! git ls-tree --name-only refs/heads/main | grep -q other && [ $n -lt 200 ]; do \
+             sleep 0.05; n=$((n + 1)); done\n\
+             echo 'subject refused' >&2; exit {exits}\n\
+             fi"
+        ),
+    );
+    let mut theirs = support::git()
+        .arg("-C")
+        .arg(&a)
+        .args(["commit", "-q", "-m", "feat: other"])
+        .spawn()
+        .unwrap();
+    while !a.join(".git/theirs").exists() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    write(&a, "mine", "mine\n");
+    let ran = save(&a, &["-m", "feat: mine", "mine"]);
+    assert!(theirs.wait().unwrap().success());
+    // told by what it holds: two commits open in one clone write their messages to one file
+    let last = said(&a, &["show", "--name-only", "--format=", "HEAD"]);
+    assert_eq!(last, "other", "the other session's commit is the last");
+    (remote, a, ran)
+}
+
+// Mutation that fails it: the branch having moved taken for the save's own commit having been made.
+#[test]
+fn a_commit_refused_while_another_session_s_lands_is_not_told_as_saved() {
+    for exits in ["1", "0"] {
+        let (remote, a, ran) = beside_another_s_commit(exits);
+        let err = failed(ran);
+        assert!(err.starts_with("homma: nothing was committed"), "{err}");
+        assert_eq!(said(&a, &["status", "--porcelain"]), "A  mine");
+        assert_ne!(remote.tip("main"), head(&a), "nothing is pushed");
+    }
+}
+
+// Mutation that fails it: a commit on another branch told as one the next save pushes.
+#[test]
+fn a_commit_a_hook_sends_to_another_branch_is_said_to_be_there() {
+    let remote = Remote::seeded();
+    let a = remote.clone_named("a");
+    git_in(&a, &["branch", "other"]);
+    let main = remote.tip("main");
+    hook(&a, "pre-commit", "git symbolic-ref HEAD refs/heads/other");
+    write(&a, "mine", "mine\n");
+    let err = failed(save(&a, &["-m", "feat: mine", "mine"]));
+    assert!(err.contains("is committed on another branch"), "{err}");
+    assert!(!err.contains("`homma save`"), "{err}");
+    assert_eq!(remote.tip("main"), main);
+    assert_eq!(remote.tip("other"), "");
+}
+
+// Mutation that fails it: the address a hook was handed left in its words, or a remote named by its
+// address shown as it is named, in the answer or in the subject of the merge.
+#[test]
+fn an_address_a_hook_prints_is_said_without_its_credential() {
+    let secret = "s3cr3t-token";
+    let remote = Remote::seeded();
+    let address = format!("ssh://me:{secret}@host{}", remote.git_dir().display());
+    // a transport that runs the other side's command here, so the address answers
+    let ssh = remote.dir.path().join("ssh");
+    std::fs::write(
+        &ssh,
+        "#!/bin/sh\n[ \"$1\" != -G ] || exit 1\nfor last; do :; done\nexec sh -c \"$last\"\n",
+    )
+    .unwrap();
+    let run = |a: &std::path::Path, args: &[&str]| {
+        let out = support::bin()
+            .current_dir(a)
+            .env("GIT_SSH_COMMAND", format!("sh {}", ssh.display()))
+            .env("GIT_SSH_VARIANT", "simple")
+            .arg("save")
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    };
+    let a = remote.clone_named("a");
+    git_in(&a, &["remote", "set-url", "origin", &address]);
+    hook(&a, "pre-push", "echo \"no push of this to $2\"; exit 1");
+    write(&a, "mine", "mine\n");
+    let err = failed(run(&a, &["-m", "feat: mine", "mine"]));
+    assert!(err.contains("no push of this to origin"), "{err}");
+    assert!(!err.contains(secret), "the credential is printed");
+
+    // a remote named by its address, and a merge that names it
+    let b = remote.clone_named("b");
+    git_in(&b, &["config", &format!("remote.{address}.url"), &address]);
+    git_in(&b, &["config", "branch.main.pushRemote", &address]);
+    let c = remote.clone_named("c");
+    write(&c, "theirs", "theirs\n");
+    committed(&c, "theirs", "feat: theirs");
+    git_in(&c, &["push", "-q", "origin", "main"]);
+    write(&b, "mine", "mine\n");
+    let (code, out, err) = run(&b, &["-m", "feat: mine", "mine"]);
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    let subject = said(&b, &["log", "-1", "--format=%s"]);
+    assert!(
+        subject.starts_with("chore: merge ssh://host/"),
+        "the merge names it"
+    );
+    assert!(
+        !out.contains(secret) && !subject.contains(secret),
+        "the credential is kept"
+    );
+}
+
+// Mutation that fails it: one of two push addresses read for both.
+#[test]
+fn a_remote_pushed_to_at_two_addresses_is_refused_before_the_commit() {
+    let remote = Remote::seeded();
+    let other = Remote::empty();
+    let a = remote.clone_named("a");
+    let before = head(&a);
+    for address in [remote.git_dir(), other.git_dir()] {
+        git_in(&a, &[
+            "remote",
+            "set-url",
+            "--add",
+            "--push",
+            "origin",
+            address.to_str().unwrap(),
+        ]);
+    }
+    write(&a, "mine", "mine\n");
+    let err = failed(save(&a, &["-m", "feat: mine", "mine"]));
+    assert!(err.contains("`origin`, which has 2"), "{err}");
+    assert_eq!((head(&a), remote.tip("main")), (before.clone(), before));
+}
+
+// Mutation that fails it: the files left behind named by a save alone.
+#[test]
+fn a_refusal_names_the_files_the_index_is_left_behind_at() {
+    let remote = Remote::seeded();
+    let a = remote.clone_named("a");
+    remote.refuse(true);
+    hook(&a, "pre-commit", "echo made > made; git add made");
+    hook(&a, "post-commit", "touch .git/index.lock");
+    write(&a, "mine", "mine\n");
+    let err = failed(save(&a, &["-m", "feat: mine", "mine"]));
+    let line = err.lines().next().unwrap();
+    assert!(
+        line.ends_with("pushes it, the index left behind at made"),
+        "{err}"
+    );
+}

@@ -80,7 +80,7 @@ pub use merged::{
     under_way,
 };
 pub use message::tag_message;
-pub use paths::{commit_staged, files_of, listed_under, literal, stage, staged, unstage};
+pub use paths::{changed, commit_staged, listed_under, literal, stage, staged, unstage};
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
 use vars::local_vars;

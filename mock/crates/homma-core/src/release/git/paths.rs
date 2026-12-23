@@ -51,18 +51,15 @@ pub fn staged(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
     )
 }
 
-/// The files `commit` changed, each from the top of the tree.
-pub fn files_of(cwd: &Path, commit: &str) -> Result<Vec<String>, GitError> {
-    let args = [
-        "diff-tree",
-        "--root",
-        "--no-commit-id",
-        "--name-only",
-        "--no-renames",
-        "-r",
-        "-z",
-        commit,
-    ];
+/// The files that differ between `from` and `to`, every file of `to` where there is no `from`, each
+/// from the top of the tree.
+pub fn changed(cwd: &Path, from: Option<&str>, to: &str) -> Result<Vec<String>, GitError> {
+    let mut args = vec!["diff-tree", "--name-only", "--no-renames", "-r", "-z"];
+    match from {
+        Some(from) => args.push(from),
+        None => args.extend(["--root", "--no-commit-id"]),
+    }
+    args.push(to);
     Ok(fields(&git(cwd, &args)?.stdout))
 }
 

@@ -16,12 +16,14 @@ use super::{GitError, named, trimmed};
 #[derive(Clone, PartialEq, Eq)]
 pub struct PushedTo {
     /// What it is called in what is said.
-    name:   String,
+    name:      String,
     /// What a push names.
-    remote: String,
+    remote:    String,
     /// What a read names: the remote, or the address a push to it goes to where that is another
     /// than it is fetched from.
-    asked:  String,
+    asked:     String,
+    /// Every address it has, the longest first, none of which is ever said.
+    addresses: Vec<String>,
 }
 
 /// The value git's settings at `cwd` give `key`, none where they give none.
@@ -50,12 +52,31 @@ fn without_credential(address: &str) -> String {
     format!("{scheme}{}", &rest[from ..])
 }
 
+/// `words` with each address in them that has a scheme said without its credential.
+fn without_credentials(words: &str) -> String {
+    let mut said = String::new();
+    let mut rest = words;
+    while let Some(at) = rest.find("://") {
+        let host = at + "://".len();
+        let ends = rest[host ..]
+            .find(|c: char| c == '/' || c.is_whitespace())
+            .map_or(rest.len(), |n| host + n);
+        let from = rest[host .. ends].rfind('@').map_or(host, |n| host + n + 1);
+        said.push_str(&rest[.. host]);
+        said.push_str(&rest[from .. ends]);
+        rest = &rest[ends ..];
+    }
+    said.push_str(rest);
+    said
+}
+
 impl PushedTo {
     /// Where git pushes `branch`, by the settings it reads for that, in its order; where they name
     /// none or the clone itself, `origin`, and where there is no `origin` the only remote there is.
     ///
     /// # Errors
-    /// The clone has no such remote.
+    /// The clone has no such remote, or a push to it goes to more than one address, of which one
+    /// says nothing of the others.
     pub fn of(cwd: &Path, branch: &str) -> Result<Self, GitError> {
         let mut named_by_settings = None;
         for key in [
@@ -79,24 +100,54 @@ impl PushedTo {
                 }
             },
         };
-        if remotes.contains(&remote.as_str()) {
-            let fetched_from = trimmed(cwd, &["remote", "get-url", &remote])?;
-            let address = trimmed(cwd, &["remote", "get-url", "--push", &remote])?;
-            return Ok(Self {
-                name: remote.clone(),
-                asked: if address == fetched_from { remote.clone() } else { address },
-                remote,
-            });
+        // a branch may name an address in the place of a remote, and a remote may be named by one
+        let by_address = remote.contains([':', '/']);
+        let name = if by_address { without_credential(&remote) } else { remote.clone() };
+        if !remotes.contains(&remote.as_str()) {
+            return if by_address {
+                Ok(Self {
+                    name,
+                    asked: remote.clone(),
+                    addresses: vec![remote.clone()],
+                    remote,
+                })
+            } else {
+                Err(GitError::Missing(format!("a remote named `{remote}`")))
+            };
         }
-        // a branch may name an address in the place of a remote
-        if remote.contains([':', '/']) {
-            return Ok(Self {
-                name: without_credential(&remote),
-                asked: remote.clone(),
-                remote,
-            });
+        let of = |how: &[&str]| -> Result<Vec<String>, GitError> {
+            let args: Vec<&str> = ["remote", "get-url"]
+                .iter()
+                .chain(how)
+                .copied()
+                .chain([remote.as_str()])
+                .collect();
+            Ok(trimmed(cwd, &args)?.lines().map(str::to_string).collect())
+        };
+        let fetched_from = of(&["--all"])?;
+        let pushed_to = of(&["--push", "--all"])?;
+        let [address] = pushed_to.as_slice() else {
+            return Err(GitError::Missing(format!(
+                "a single push address of `{name}`, which has {},",
+                pushed_to.len()
+            )));
+        };
+        let asked = if fetched_from.first() == Some(address) {
+            remote.clone()
+        } else {
+            address.clone()
+        };
+        let mut addresses = [fetched_from, pushed_to.clone()].concat();
+        if by_address {
+            addresses.push(remote.clone());
         }
-        Err(GitError::Missing(format!("a remote named `{remote}`")))
+        addresses.sort_by_key(|address| std::cmp::Reverse(address.len()));
+        Ok(Self {
+            name,
+            remote,
+            asked,
+            addresses,
+        })
     }
 
     /// What it is called.
@@ -105,17 +156,19 @@ impl PushedTo {
         &self.name
     }
 
-    /// `e` with the name in the place of every address.
+    /// `e` with the name in the place of every address, and no credential in any other.
     fn told(&self, e: GitError) -> GitError {
+        let told = |mut said: String| {
+            for address in &self.addresses {
+                said = said.replace(address, &self.name);
+            }
+            without_credentials(&said)
+        };
         match e {
             GitError::Failed {
                 command,
                 stderr,
             } => {
-                let told = |said: String| {
-                    said.replace(&self.asked, &self.name)
-                        .replace(&self.remote, &self.name)
-                };
                 GitError::Failed {
                     command: told(command),
                     stderr:  told(stderr),
@@ -184,5 +237,14 @@ mod tests {
         ] {
             assert_eq!(without_credential(address), shown);
         }
+    }
+
+    // Mutation that fails it: the first address of the words alone looked at, or one with none cut.
+    #[test]
+    fn no_address_in_a_line_keeps_what_its_host_is_led_by() {
+        assert_eq!(
+            without_credentials("to https://a:b@h/x and ssh://c@k, not http://h/d@e or f@g\n"),
+            "to https://h/x and ssh://k, not http://h/d@e or f@g\n"
+        );
     }
 }
