@@ -6,14 +6,14 @@
   "tests": {
     "homma-api::compile_fail": {
       "a_relative_path_cannot_reach_the_git_contract": {
-        "secs": 14.3,
+        "secs": 56.7,
         "passed": true,
-        "passed_at": "b8fb12761c29f86d2a228a7d5a514ca5c78cf0d7db21869fcdf9fb1f79ad1479"
+        "passed_at": "0eff11b9c74bce9a820c03a65d3fbbfa587ae7b5f3c6fa87075ecc638e1f66f5"
       },
-      "an_answer_of_a_set_family_does_not_compile_and_one_of_a_keyed_family_does": {
-        "secs": 18.8,
+      "the_place_writer_takes_a_reachable_place_and_not_a_persons": {
+        "secs": 31.2,
         "passed": true,
-        "passed_at": "b8fb12761c29f86d2a228a7d5a514ca5c78cf0d7db21869fcdf9fb1f79ad1479"
+        "passed_at": "0eff11b9c74bce9a820c03a65d3fbbfa587ae7b5f3c6fa87075ecc638e1f66f5"
       }
     }
   },

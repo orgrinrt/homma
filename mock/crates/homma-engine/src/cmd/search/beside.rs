@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! What stands beside a question's hits: the top hits of each preset `beside` under `[search]`
-//! names, asked the same words under the preset's own fields, and apart from the hits.
+//! What stands beside an answer: the top hits of each preset a table's `beside` names, asked words under
+//! the preset's own fields, and apart from the answer's own. A search asks them its own words.
 
 use std::borrow::Cow;
 use std::io::Write;
-use std::slice::from_ref;
+use std::num::NonZeroUsize;
 use std::time::SystemTime;
 
 use anyhow::Result;
@@ -18,6 +18,7 @@ use serde::Serialize;
 use super::discover::{self, Place};
 use super::out::{HitOut, render_each};
 use super::{Asked, ask};
+use crate::cmd::more::quoted::{spelled, spelled_under};
 
 /// One group, as printed.
 #[derive(Debug, Serialize)]
@@ -31,27 +32,27 @@ pub struct BesideOut {
 }
 
 impl BesideOut {
-    /// Its preset, then its hits or why it has none; nothing where it was asked and held none.
-    pub(super) fn render(&self, out: &mut dyn Write) -> std::io::Result<()> {
+    /// Its preset after `heading`, then its hits or why it has none; nothing where it was asked and held
+    /// none.
+    pub fn render(&self, heading: &str, out: &mut dyn Write) -> std::io::Result<()> {
         if self.hits.is_empty() && self.notes.is_empty() {
             return Ok(());
         }
         writeln!(out)?;
-        writeln!(out, "BESIDE, by the preset `{}`", self.preset)?;
+        writeln!(out, "{heading}, by the preset `{}`", spelled(&self.preset))?;
         render_each(&self.hits, out)?;
         for note in &self.notes {
-            writeln!(out, "  not asked: {note}")?;
+            writeln!(out, "  not asked: {}", spelled_under(note, "    "))?;
         }
         Ok(())
     }
 }
 
-/// One preset, what it is asked, and its places or why it has none.
+/// One preset, and what it is asked of which places or why it is not.
 #[derive(Debug)]
 struct Group {
     preset: String,
-    asked:  Asked,
-    places: Result<Vec<Place>, String>,
+    asked:  Result<(Asked, Vec<Place>), String>,
 }
 
 /// The presets asked beside a question, each with the places it asks.
@@ -62,50 +63,72 @@ pub struct Beside {
 }
 
 impl Beside {
-    /// The presets `search` names, asked the words of `asked`, with `places` giving the indexes of
-    /// the names a preset holds. None stands beside a listing, none is the preset `asked` took, and one
-    /// named twice is one. A preset whose places are refused is a group that says so.
-    ///
-    /// # Errors
-    /// What a preset is refused for.
+    /// The presets `search` names, asked the words of `asked`, with `places` as [`Beside::over`] takes
+    /// it. None stands beside a listing, and none is the preset `asked` took.
     pub fn named(
         search: &SearchConfig,
         asked: &Asked,
         places: impl Fn(&[String]) -> Result<Vec<Place>>,
-    ) -> Result<Self> {
+    ) -> Self {
+        let names = search
+            .beside
+            .iter()
+            .filter(|name| !asked.lists() && asked.preset.as_ref() != Some(*name));
+        Self::over(
+            search,
+            names,
+            search.beside_limit,
+            &asked.words,
+            &[],
+            places,
+        )
+    }
+
+    /// The presets `names` of `search`, each asked `words` under its own fields and `fields`, one of
+    /// these in the place of its own of the same name, for at most `limit` hits. `places` gives the
+    /// indexes of the names a preset holds. One named twice is one, and one that is not there or whose
+    /// places are refused is a group that says so.
+    pub fn over<'n>(
+        search: &SearchConfig,
+        names: impl IntoIterator<Item = &'n String>,
+        limit: NonZeroUsize,
+        words: &str,
+        fields: &[(&str, &str)],
+        places: impl Fn(&[String]) -> Result<Vec<Place>>,
+    ) -> Self {
+        let asked = |name: &str| {
+            let fields = fields.iter().map(|(f, v)| (*f, vec![(*v).to_string()]));
+            let own = Asked::compose(
+                &[words.to_string()],
+                Some(name),
+                search,
+                fields.collect(),
+                Vec::new(),
+            )?;
+            let places = places(&own.only).and_then(|all| discover::narrowed(all, &own.only))?;
+            anyhow::Ok((own, places))
+        };
         let mut groups: Vec<Group> = Vec::new();
-        if !asked.lists() {
-            for name in &search.beside {
-                if asked.preset.as_ref() == Some(name) || groups.iter().any(|g| g.preset == *name) {
-                    continue;
-                }
-                let own = Asked::compose(
-                    from_ref(&asked.words),
-                    Some(name),
-                    search,
-                    Vec::new(),
-                    Vec::new(),
-                )?;
-                let held = places(&own.only).and_then(|all| discover::narrowed(all, &own.only));
+        for name in names {
+            if groups.iter().all(|g| g.preset != *name) {
                 groups.push(Group {
                     preset: name.clone(),
-                    asked:  own,
-                    places: held.map_err(|e| format!("{e:#}")),
+                    asked:  asked(name).map_err(|e| format!("{e:#}")),
                 });
             }
         }
-        Ok(Self {
+        Self {
             groups,
-            limit: search.beside_limit.get(),
-        })
+            limit: limit.get(),
+        }
     }
 
     /// Each group's top hits, less the ones `hits` holds and the ones a group before it gave.
     pub fn of(&self, hits: &[HitOut], now: SystemTime) -> Vec<BesideOut> {
         let mut given: Vec<BesideOut> = Vec::with_capacity(self.groups.len());
         for group in &self.groups {
-            let places = match &group.places {
-                Ok(places) => places,
+            let (asked, places) = match &group.asked {
+                Ok((asked, places)) => (asked, places),
                 Err(why) => {
                     given.push(BesideOut {
                         preset: group.preset.clone(),
@@ -117,7 +140,7 @@ impl Beside {
             };
             let held = || hits.iter().chain(given.iter().flat_map(|g| &g.hits));
             // Every hit left out may be one of the top.
-            let answer = ask(places, &group.asked, self.limit + held().count(), now);
+            let answer = ask(places, asked, self.limit + held().count(), now);
             let own = answer
                 .hits
                 .into_iter()

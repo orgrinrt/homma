@@ -1,0 +1,50 @@
+5c6ada2a chore: lock src changelist 202612231045-xjvx
+a12d5bf2 test: record the suite with a hit's text spelled out
+fe9e81d9 fix: spell out what in a hit's text would move a terminal
+8fd536a6 chore: lock doc changelist 202612231045-xjvx
+d6cccdd1 docs: a hit's text moves no terminal
+13e9e8ee docs: topic on a hit's text that moves a terminal
+86b04e2e Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+f23a4345 chore: close design round 202612231019-eah1
+f013edd1 chore: lock src changelist 202612231019-eah1
+5dcb8d14 test: record the whole suite with what cites a page
+8827811f feat: show a page with what of the workspace cites it
+34881ff2 chore: lock doc changelist 202612231019-eah1
+08aed3c4 docs: a page is shown with what cites it
+aa95e294 docs: topic on showing a page with what cites it
+e87efdca feat: route a search by where it is asked and let a hook row block
+3f490a00 chore: regenerate generated files after merge
+e996d439 Merge branch 'work/homma-search-routes' into work/homma-fetch-asks-the-space
+b9ef224f chore: close design round 202612230949-q6wc
+646625f2 chore: lock src changelist 202612230949-q6wc
+06a3e759 test: record the whole suite with the citation bounded
+6e8372fd fix: bound what a citation reads and give no copy of a hit twice
+43c0bbda chore: lock doc changelist 202612230949-q6wc
+cbb2e15e docs: bound what a citation reads and say when two hits are one
+c0c15b8b docs: topic on what a citation may read and a group may repeat
+c4cfc90c chore: close design round 202612230910-fbhg
+26eb2bf1 chore: lock src changelist 202612230910-fbhg
+765ecea8 chore: lock doc changelist 202612230910-fbhg
+f3b0f377 docs: answer every heading of the changelist this one replaces
+ae5e6878 chore: unlock design round, deprecate its locked design
+681bf8f4 test: record the whole suite with the fetch
+f7af48a0 docs: say in the help of a fetch when nothing is asked of the web
+20995d1e chore: lock doc changelist 202612230910-fbhg
+e1d9de55 docs: ask nothing of the web where a page may be held
+0e5c84b6 docs: say what the first source of the fetch showed
+49a4b1f5 chore: unlock design round, deprecate its locked design
+0cb472de fix: fetch nothing where it is not known whether the page is held
+997956a7 feat: give a page the workspace holds and fetch only what it lacks
+ad3cd453 docs: list the source of a fetch that asks the workspace first
+af891871 chore: lock doc changelist 202612230910-fbhg
+3d018f41 docs: ask the workspace for a page before the web
+9cec741d docs: open a round on a page the workspace holds already
+6d6d4a84 chore: close design round 202612230744-xzg4
+64918e70 chore: lock src changelist 202612230744-xzg4
+f40c8bc0 test: record the whole suite with the search routed
+9aa511fe chore: merge dev into work/homma-search-routes
+3bb131af test: record the run over the search of files
+46d17a7d chore: lock doc changelist 202612230744-xzg4
+fd88e8ac docs: say what a citation names and what a search outside asks
+166c00b3 docs: say what the first source of the search showed
+90839f45 chore: unlock design round, deprecate its locked design

@@ -6,24 +6,24 @@
   "tests": {
     "homma-org::compile_fail": {
       "a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks": {
-        "secs": 72.1,
+        "secs": 130.1,
         "passed": true,
-        "passed_at": "da7b53caf304a813ed8d6f2ca70d9170ffb9930f3b7ce05b5665f271ba31d935"
+        "passed_at": "c84789d1e05cb2423358f3165043f1bea88fa108af2ed50333d993599a9dc66e"
       },
       "a_denial_s_text_leaves_a_loaded_set_only_through_the_binding_record": {
-        "secs": 6.2,
+        "secs": 103.0,
         "passed": true,
-        "passed_at": "da7b53caf304a813ed8d6f2ca70d9170ffb9930f3b7ce05b5665f271ba31d935"
+        "passed_at": "c84789d1e05cb2423358f3165043f1bea88fa108af2ed50333d993599a9dc66e"
       },
       "a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else": {
-        "secs": 83.2,
+        "secs": 5.1,
         "passed": true,
-        "passed_at": "da7b53caf304a813ed8d6f2ca70d9170ffb9930f3b7ce05b5665f271ba31d935"
+        "passed_at": "c84789d1e05cb2423358f3165043f1bea88fa108af2ed50333d993599a9dc66e"
       },
-      "a_shared_file_built_outside_the_regen_does_not_compile": {
-        "secs": 112.7,
+      "a_place_built_outside_the_layout_does_not_compile": {
+        "secs": 87.5,
         "passed": true,
-        "passed_at": "da7b53caf304a813ed8d6f2ca70d9170ffb9930f3b7ce05b5665f271ba31d935"
+        "passed_at": "c84789d1e05cb2423358f3165043f1bea88fa108af2ed50333d993599a9dc66e"
       },
       "a_writable_key_of_one_route_is_not_taken_where_another_route_s_is": {
         "secs": 37.3,
@@ -36,25 +36,11 @@
         "passed_at": "d79cb3947af06c4581d4de1e244f4a5211e5a9e6a201613ddacf227a3aab6704"
       }
     },
-    "homma-org::seats": {
-      "layer_kinds::a_field_of_any_kind_of_the_layer_retyped_by_a_higher_layer_is_refused": {
-        "secs": 5.1,
-        "passed": true,
-        "passed_at": "ec7a18e9f326beb4ba8ac2cf1c9bcff0df7695d6f78fcb7e1dcc0fbbfe830ab3"
-      }
-    },
     "homma-org::seats_start": {
       "start_order::the_plan_is_one_order_for_every_order_of_classes_and_rows": {
         "secs": 6.7,
         "passed": true,
-        "passed_at": "3a06ca9a0bba547765ad176a1f20763f141a1639df68343906512970e647d070"
-      }
-    },
-    "homma-org::surface_guard": {
-      "every_setting_entry_refuses_a_row_at_it_and_under_it_and_passes_one_beside_it": {
-        "secs": 6.2,
-        "passed": true,
-        "passed_at": "413965509d58432f3ad2ddbfbc8742a6c6919f25b3ba9625a522e8c149339977"
+        "passed_at": "af443d6f77fb1af9af2f40a95ac022c0c1e0ce12f65801cc3f63fd08c8702e5a"
       }
     }
   },

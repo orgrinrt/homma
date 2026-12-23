@@ -96,6 +96,9 @@ pub struct Config {
     /// What `homma read` gives first. Read as `homma_api::ReadConfig`; same reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read:    Option<toml::Value>,
+    /// Where the pages of the web are kept. Read as `homma_api::FetchConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fetch:   Option<toml::Value>,
 
     /// A workspace's own words for `homma what`. Read as `homma_api::WhatConfig`
     /// by that verb alone; same reason.

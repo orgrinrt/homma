@@ -13,6 +13,7 @@ use serde::Serialize;
 use super::beside::BesideOut;
 use super::current::Currency;
 use super::preset;
+use crate::cmd::more::quoted::{spelled, spelled_under};
 use crate::cmd::more::quoted_whole;
 use crate::cmd::summary::Pass;
 use crate::output::HumanRender;
@@ -146,7 +147,7 @@ impl SearchOut {
     fn render_hits(&self, out: &mut dyn Write) -> std::io::Result<()> {
         if self.hits.is_empty() {
             let asked = self.indexes.iter().any(|i| i.answered);
-            let said = self.said();
+            let (said, question) = (spelled(&self.said()), spelled(&self.question));
             match (self.lists(), asked) {
                 (true, true) => writeln!(out, "nothing any index holds is kept by {said}")?,
                 (true, false) => {
@@ -159,16 +160,14 @@ impl SearchOut {
                 (false, true) => {
                     writeln!(
                         out,
-                        "nothing in any index answers `{}`{}",
-                        self.question,
+                        "nothing in any index answers `{question}`{}",
                         kept_by(&said)
                     )?;
                 },
                 (false, false) => {
                     writeln!(
                         out,
-                        "no index could be asked `{}`{}; each is named below with why",
-                        self.question,
+                        "no index could be asked `{question}`{}; each is named below with why",
                         kept_by(&said)
                     )?;
                 },
@@ -180,8 +179,9 @@ impl SearchOut {
 
 /// Each of `hits`: its index, its place and what is said of it, then its excerpt and its copies.
 pub(super) fn render_each(hits: &[HitOut], out: &mut dyn Write) -> std::io::Result<()> {
-    let width = hits.iter().map(|h| h.index.len()).max().unwrap_or(0);
-    for h in hits {
+    let names: Vec<String> = hits.iter().map(|h| spelled(&h.index)).collect();
+    let width = names.iter().map(String::len).max().unwrap_or(0);
+    for (h, name) in hits.iter().zip(&names) {
         let mut said = Vec::new();
         if let Some(c) = &h.class {
             said.push(c.clone());
@@ -193,10 +193,10 @@ pub(super) fn render_each(hits: &[HitOut], out: &mut dyn Write) -> std::io::Resu
             said.push(a.clone());
         }
         let said = if said.is_empty() { String::new() } else { format!("  ({})", said.join(", ")) };
-        writeln!(out, "{:width$}  {}:{}{said}", h.index, h.path, h.line)?;
-        writeln!(out, "{:width$}      {}", "", h.excerpt)?;
+        writeln!(out, "{name:width$}  {}:{}{said}", spelled(&h.path), h.line)?;
+        writeln!(out, "{:width$}      {}", "", spelled(&h.excerpt))?;
         for c in &h.copies {
-            writeln!(out, "{:width$}      also {c}", "")?;
+            writeln!(out, "{:width$}      also {}", "", spelled(c))?;
         }
     }
     Ok(())
@@ -210,14 +210,14 @@ fn kept_by(said: &str) -> String {
 impl HumanRender for SearchOut {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
         if let Some(why) = &self.uncited {
-            writeln!(out, "{why}")?;
+            writeln!(out, "{}", spelled(why))?;
         }
         match &self.summary {
             Some(s) => out.write_all(quoted_whole(s).as_bytes())?,
             None => self.render_hits(out)?,
         }
         if let Some(n) = &self.summary_note {
-            writeln!(out, "{n}")?;
+            writeln!(out, "{}", spelled_under(n, "  "))?;
         }
         if let Some(n) = self.cut {
             writeln!(
@@ -227,12 +227,13 @@ impl HumanRender for SearchOut {
             )?;
         }
         for group in &self.beside {
-            group.render(out)?;
+            group.render("BESIDE", out)?;
         }
         writeln!(out)?;
         writeln!(out, "INDEXES")?;
-        let width = self.indexes.iter().map(|i| i.name.len()).max().unwrap_or(0);
-        for i in &self.indexes {
+        let names: Vec<String> = self.indexes.iter().map(|i| spelled(&i.name)).collect();
+        let width = names.iter().map(String::len).max().unwrap_or(0);
+        for (i, name) in self.indexes.iter().zip(&names) {
             let mut when = i
                 .written
                 .as_deref()
@@ -240,7 +241,7 @@ impl HumanRender for SearchOut {
                 .unwrap_or_default();
             if let Some(c) = &i.currency {
                 when.push_str(", ");
-                when.push_str(&c.said());
+                when.push_str(&spelled(&c.said()));
             }
             if i.answered {
                 let by = match (self.lists(), i.meaning) {
@@ -250,16 +251,16 @@ impl HumanRender for SearchOut {
                 };
                 write!(
                     out,
-                    "  {:width$}  {} documents, `{}` vectors, {by}{when}",
-                    i.name,
+                    "  {name:width$}  {} documents, `{}` vectors, {by}{when}",
                     i.documents.unwrap_or(0),
-                    i.model.as_deref().unwrap_or("")
+                    spelled(i.model.as_deref().unwrap_or(""))
                 )?;
             } else {
-                write!(out, "  {:width$}  not asked{when}", i.name)?;
+                write!(out, "  {name:width$}  not asked{when}")?;
             }
+            let indent = " ".repeat(width + 6);
             for n in &i.notes {
-                write!(out, "\n  {:width$}    {n}", "")?;
+                write!(out, "\n{indent}{}", spelled_under(n, &indent))?;
             }
             writeln!(out)?;
         }

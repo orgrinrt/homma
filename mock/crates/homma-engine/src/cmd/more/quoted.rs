@@ -46,6 +46,19 @@ pub fn spelled(line: &str) -> String {
     out
 }
 
+/// `text` with each line of it as [`spelled`] gives it, those after the first behind `indent`.
+#[cfg(feature = "search")]
+#[must_use]
+pub fn spelled_under(text: &str, indent: &str) -> String {
+    let text = ended_alike(text);
+    let lines: Vec<String> = text
+        .trim_end_matches('\n')
+        .split('\n')
+        .map(spelled)
+        .collect();
+    lines.join(&format!("\n{indent}"))
+}
+
 /// `text` quoted, each line of at most `width` bytes with its mark and its newline: a longer one is
 /// broken into as many as it takes. A `width` under [`LEAST_WIDTH`] is that.
 #[must_use]

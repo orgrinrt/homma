@@ -59,6 +59,8 @@ mod tests_named_members;
 #[cfg(test)]
 mod tests_presets;
 #[cfg(test)]
+mod tests_spelled;
+#[cfg(test)]
 mod tests_worktree;
 
 /// `homma search`: discover the indexes under `root`, ask them, and the groups `beside` holds, print the

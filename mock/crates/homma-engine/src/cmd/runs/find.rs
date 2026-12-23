@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use kolli::{Bound, Runs, set};
 
 use super::{given, os, owned, path, tools_root, value};
@@ -118,7 +118,9 @@ impl Runs<cli::what::What, set![Homma]> for Engine {
 #[cfg(feature = "search")]
 impl Runs<cli::search::Search, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::search::Search, set![Homma]>) -> Result<Outcome> {
-        use crate::cmd::{search, util};
+        use anyhow::Context as _;
+
+        use crate::cmd::search;
 
         let g = globals!(self, args);
         let asked = cli::search::search_args!(args);
@@ -176,16 +178,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         )?;
         let summary = search::pass_for(&composed, asked.summarise, || summary::settings(&cfg))?;
         let content = search::discover::content_name(cfg.content_repo.as_deref(), &root);
-        let members = || {
-            cfg.repos.iter().map(|(name, entry)| {
-                (
-                    name.clone(),
-                    util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
-                )
-            })
-        };
-        let places =
-            |only: &[String]| search::discover::places(&root, &content, &settings, members(), only);
+        let places = search::discover::of_workspace(&cfg, &root, &content, &settings);
         let uncited = if search::cite::written(&words)
             && composed.preset.is_none()
             && composed.fields.is_empty()
@@ -204,7 +197,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         } else {
             None
         };
-        let beside = search::Beside::named(&settings, &composed, places)?;
+        let beside = search::Beside::named(&settings, &composed, &places);
         search::run(
             places(&composed.only)?,
             &composed,
