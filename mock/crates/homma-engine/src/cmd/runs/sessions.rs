@@ -95,12 +95,12 @@ impl Runs<cli::agent::Regen, set![cli::agent::Agent, Homma]> for Engine {
             &cfg,
             word(args.flag::<OnlyRepo, _>()),
             agent::regen::Opts {
-                continue_on_error: **args.flag::<ContinueOnError, _>(),
-                skip_cargo_mock:   **args.flag::<SkipCargoMock, _>(),
-                skip_configs:      **args.flag::<SkipConfigs, _>(),
-                skip_aggregate:    **args.flag::<SkipAggregate, _>(),
-                skip_surfaces:     **args.flag::<SkipSurfaces, _>(),
-                sweep_shared:      **args.flag::<SweepShared, _>(),
+                continue_on_error: args.flag::<ContinueOnError, _>().get(),
+                skip_cargo_mock:   args.flag::<SkipCargoMock, _>().get(),
+                skip_configs:      args.flag::<SkipConfigs, _>().get(),
+                skip_aggregate:    args.flag::<SkipAggregate, _>().get(),
+                skip_surfaces:     args.flag::<SkipSurfaces, _>().get(),
+                sweep_shared:      args.flag::<SweepShared, _>().get(),
             },
             g.output,
         )
@@ -148,7 +148,7 @@ impl Runs<cli::rules::Load, set![cli::rules::Rules, Homma]> for Engine {
     ) -> Result<Outcome> {
         let g = globals!(self, args);
         let session = session!(args);
-        let all = **args.flag::<cli::rules::All, _>();
+        let all = args.flag::<cli::rules::All, _>().get();
         crate::cmd::unfit::at_most_one((all, "--all"), (session.role.is_some(), "--role"))?;
         crate::cmd::unfit::at_most_one((all, "--all"), (session.place.is_some(), "--place"))?;
         let principles = principles!(args)?;
@@ -266,7 +266,7 @@ impl Runs<cli::local::Show, set![cli::local::Local, Homma]> for Engine {
     ) -> Result<Outcome> {
         let g = globals!(self, args);
         local::run(&g, &local::LocalOp::Show {
-            effective: **args.flag::<cli::local::Effective, _>(),
+            effective: args.flag::<cli::local::Effective, _>().get(),
         })
     }
 }
@@ -290,7 +290,7 @@ impl Runs<cli::local::Install, set![cli::local::Local, Homma]> for Engine {
         let name = given(args.operand::<cli::local::Stored, _>(), "name")?;
         local::run(&g, &local::LocalOp::Install {
             name:    name.to_string(),
-            replace: **args.flag::<cli::local::Replace, _>(),
+            replace: args.flag::<cli::local::Replace, _>().get(),
         })
     }
 }

@@ -54,7 +54,7 @@ impl Command {
                 text:   words.join(" "),
                 spoken: !UNSPOKEN
                     .into_iter()
-                    .any(|place| simple.within.hold(place).0),
+                    .any(|place| simple.within.hold(place).get()),
             }
         })
     }

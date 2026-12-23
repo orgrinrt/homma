@@ -45,9 +45,9 @@ impl Runs<cli::release::Gate, set![cli::release::Release, Homma]> for Engine {
 
         let g = globals!(self, args);
         let sha = word(args.flag::<Sha, _>());
-        let hook = **args.flag::<Hook, _>();
+        let hook = args.flag::<Hook, _>().get();
         let post = word(args.flag::<Post, _>());
-        let wait = **args.flag::<Await, _>();
+        let wait = args.flag::<Await, _>().get();
         at_most_one((hook, "--hook"), (sha.is_some(), "--sha"))?;
         at_most_one((hook, "--hook"), (post.is_some(), "--post"))?;
         at_most_one((post.is_some(), "--post"), (sha.is_some(), "--sha"))?;
@@ -95,8 +95,8 @@ impl Runs<cli::release::Run, set![cli::release::Release, Homma]> for Engine {
             &cfg,
             repo,
             release::aimed(repo, &target)?,
-            **args.flag::<cli::release::DryRun, _>(),
-            **args.flag::<cli::release::NoAttach, _>(),
+            args.flag::<cli::release::DryRun, _>().get(),
+            args.flag::<cli::release::NoAttach, _>().get(),
         )
     }
 }
@@ -125,7 +125,7 @@ impl Runs<auth::Auth, set![cli::release::Release, Homma]> for Engine {
         args: Bound<'a, auth::Auth, set![cli::release::Release, Homma]>,
     ) -> Result<Outcome> {
         let g = globals!(self, args);
-        credentials(&g, None, **args.flag::<auth::NoBrowser, _>())
+        credentials(&g, None, args.flag::<auth::NoBrowser, _>().get())
     }
 }
 
@@ -139,7 +139,7 @@ macro_rules! auth_verb {
             ) -> Result<Outcome> {
                 let g = globals!(self, $args);
                 let op = $op;
-                credentials(&g, Some(op), **$args.above::<auth::NoBrowser, _>())
+                credentials(&g, Some(op), $args.above::<auth::NoBrowser, _>().get())
             }
         }
     };
@@ -201,7 +201,7 @@ impl Runs<versions::Versions, set![cli::release::Release, Homma]> for Engine {
     ) -> Result<Outcome> {
         let g = globals!(self, args);
         let repo = word(args.operand::<cli::release::Repo, _>());
-        let all = **args.flag::<versions::All, _>();
+        let all = args.flag::<versions::All, _>().get();
         at_most_one((all, "--all"), (repo.is_some(), "<repo>"))?;
         timeline(
             &g,
@@ -243,7 +243,7 @@ versions_verb!(versions::Tag, |args| {
 versions_verb!(versions::Retag, |args| {
     VersionsOp::Retag {
         repo:  text(args.operand::<versions::RetagRepo, _>()),
-        apply: **args.flag::<versions::Apply, _>(),
+        apply: args.flag::<versions::Apply, _>().get(),
     }
 });
 

@@ -4,7 +4,8 @@
 //--------------------------------------------------------------------------------------------------
 
 //! How wide a screen is laid out where the stream it goes to is a terminal: to `COLUMNS` where that is
-//! said, and whole where it is not. That a pipe is never cut is held beside the screen's other cases.
+//! said, a summary that does not fit going on on the next line, and unbroken where it is not. That a
+//! pipe breaks nothing is held beside the screen's other cases.
 
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -47,23 +48,27 @@ fn printed(args: &[&str], columns: Option<&str>, on: On) -> String {
     String::from_utf8(said).expect("text").replace("\r\n", "\n")
 }
 
-/// The end of the longest summary on the screen of `release`.
+/// The end of the longest summary, on one line where it is unbroken, on the screen of `release`.
 const END: &str = "the publishes and the badges\n";
 
-/// Whether every row of a command on `screen` fits `width` columns. The summary under the usage line is
-/// not a row and is not cut.
+/// Whether every line of `screen` fits `width` columns.
 fn fits(screen: &str, width: usize) -> bool {
-    screen
-        .lines()
-        .filter(|line| line.starts_with("  "))
-        .all(|line| line.chars().count() <= width)
+    screen.lines().all(|line| line.chars().count() <= width)
 }
 
+/// The words of `screen`, wherever its lines break.
+fn words(screen: &str) -> Vec<&str> {
+    screen.split_whitespace().collect()
+}
+
+// Mutation that fails it: the width not handed on, or a summary cut at it.
 #[test]
-fn help_on_a_terminal_that_says_its_width_fits_it() {
+fn help_on_a_terminal_that_says_its_width_fits_it_and_loses_no_word() {
     let screen = printed(&["release", "--help"], Some("60"), On::Output);
+    let whole = printed(&["release", "--help"], None, On::Output);
     assert!(screen.starts_with("usage: homma release"), "{screen}");
-    assert!(!screen.contains(END) && fits(&screen, 60), "{screen}");
+    assert!(fits(&screen, 60) && !fits(&whole, 60), "{screen}");
+    assert_eq!(words(&screen), words(&whole));
 }
 
 #[test]
@@ -76,7 +81,9 @@ fn help_on_a_terminal_that_says_no_width_is_whole() {
 fn the_screen_of_a_command_named_bare_asks_the_error_stream() {
     let screen = printed(&["release"], Some("60"), On::Error);
     assert!(screen.starts_with("usage: homma release"), "{screen}");
-    assert!(!screen.contains(END) && fits(&screen, 60), "{screen}");
-    // THE CONTROL: with no width said it is whole there too.
-    assert!(printed(&["release"], None, On::Error).contains(END));
+    assert!(fits(&screen, 60), "{screen}");
+    // THE CONTROL: with no width said it is unbroken there too.
+    let whole = printed(&["release"], None, On::Error);
+    assert!(whole.contains(END) && !fits(&whole, 60), "{whole}");
+    assert_eq!(words(&screen), words(&whole));
 }

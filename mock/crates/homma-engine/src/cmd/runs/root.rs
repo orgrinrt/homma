@@ -21,7 +21,7 @@ impl Runs<Homma, set![]> for Engine {
             args.flag::<Output, _>(),
             args.flag::<Verbose, _>(),
         );
-        let version = **args.flag::<Version, _>();
+        let version = args.flag::<Version, _>().get();
         match args.operand::<ToolWords, _>().split_first() {
             // `--version` is the root's alone, and a tool's word is a command named after it.
             Some(_) if version => Err(Alone("version").into()),
