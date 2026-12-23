@@ -93,13 +93,12 @@ fn written(
             });
         }
     }
-    if !plan.hooks.is_empty() {
-        // what a command staged is read as what it changed
-        found.set_index()?;
-        for made in found.changed_since()? {
-            if !paths.contains(&made) {
-                paths.push(made);
-            }
+    // what a command staged is read as what it changed, and a file written through a link is
+    // committed where it lies
+    found.set_index()?;
+    for made in found.changed_since()? {
+        if !paths.contains(&made) {
+            paths.push(made);
         }
     }
     let paths: Vec<String> = paths.iter().map(|p| git::literal(p)).collect();

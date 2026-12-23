@@ -336,3 +336,29 @@ fn a_file_the_command_made_a_link_is_a_file_again_and_what_it_names_is_not_writt
     step_bump(&setup(&runner, &w, &p, "dev"), f.root(), &plan, None).unwrap_err();
     assert_eq!(stood(&f), before);
 }
+
+#[test]
+fn a_command_that_leaves_another_branch_checked_out_is_not_told_to_reset_it() {
+    // Mutation: the way back from a commit on the same branch said of another, where it takes the
+    // commit off the only branch that holds it.
+    let f = commanded(
+        "sh make.sh\ngit switch -q -c pages\necho x > page.md\ngit add page.md\ngit commit -q -m 'docs: a page' page.md\n",
+    );
+    let said = refused(&f);
+    let page = f.git(&["rev-parse", "pages"]);
+    assert!(said.contains(&format!("{page} on pages")), "{said}");
+    assert!(!said.contains("reset"), "{said}");
+    assert!(said.contains("git switch dev"), "{said}");
+}
+
+#[test]
+fn a_mark_the_command_cleared_is_named_with_the_refusal() {
+    // Mutation: git's status alone compared, which lists nothing of a mark on a file nobody edited.
+    let f = commanded("git update-index --no-skip-worktree local.conf\nexit 3\n");
+    f.git(&["update-index", "--skip-worktree", "local.conf"]);
+    let said = refused(&f);
+    assert!(
+        said.contains("local.conf") && said.contains("pass over"),
+        "{said}"
+    );
+}

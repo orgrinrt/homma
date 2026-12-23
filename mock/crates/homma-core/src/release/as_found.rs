@@ -120,11 +120,16 @@ impl<'a> AsFound<'a> {
             format!("{sha} on {}", branch.as_deref().unwrap_or("no branch"))
         };
         Ok((now != self.head).then(|| {
+            // a reset where another branch is checked out would take the commit off that one
+            let back = match &self.head {
+                (_, branch) if *branch == now.1 => format!("reset --soft {}", self.head.0),
+                (_, Some(branch)) => format!("switch {branch}"),
+                (sha, None) => format!("switch --detach {sha}"),
+            };
             format!(
-                "the commit checked out was {} and is {}; `git reset --soft {}` there takes it back",
+                "the commit checked out was {} and is {}; `git {back}` goes back",
                 named(&self.head),
                 named(&now),
-                self.head.0
             )
         }))
     }
@@ -221,6 +226,10 @@ impl<'a> AsFound<'a> {
         out.dedup();
         if git::staged_tree(self.root)? != self.index {
             out.push(INDEX.to_string());
+        }
+        let passed = git::passed_over(self.root, &[])?;
+        for path in self.passed.iter().filter(|p| !passed.contains(p)) {
+            out.push(format!("{path}, which git no longer is told to pass over"));
         }
         out.extend(self.moved()?);
         Ok(out)
