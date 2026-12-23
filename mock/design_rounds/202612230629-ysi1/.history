@@ -1,0 +1,50 @@
+14a9647b chore: lock src changelist 202612230629-ysi1
+832daac1 test: record the runs over the wait
+86964364 chore: merge dev into work/homma-save-wait-diff
+eb0de1cb fix: tell an ended group leader from a thread and a held lock twice
+9d0fde58 feat: add homma wait, which blocks on a lock, a process or a file
+43737aa4 docs: list the source of the wait
+f7f0944b chore: lock doc changelist 202612230629-ysi1
+5e1d75c6 docs: design a wait that says when there was nothing to wait on
+9df1d997 docs: list what the wait's design changes, again
+9a37aa74 docs: say what the reading of the wait changes
+dcb3e2b7 chore: deprecate doc changelist 202612230629-ysi1
+812ce2e2 feat: read the ecosystems as rows and give a shared config variants
+9c611acf docs: design a wait on a lock, a process or a file
+5b84cad7 docs: list what the wait's design changes
+249462af docs: open a round on a wait that names a thing
+5f4e523d chore: close design round 202612230433-fk13
+ab97a5b3 chore: lock src changelist 202612230433-fk13
+195a3a59 test: record the run over the save and the replace
+a4f5e3dc chore: close design round 202612230433-s2gw
+94d5d5f0 chore: lock src changelist 202612230433-s2gw
+32e07c6f test: record the runs over the ecosystems as rows
+6ecc832b fix: tell a save's own commit from another session's
+a314305a fix: name the refusal of a row apart from the seats' rows
+baa12349 chore: lock doc changelist 202612230433-fk13
+b46c6c80 docs: correct the save's design after the second reading
+34e19521 docs: list the design's corrections after the second reading
+d9cc62bb docs: say what the second reading of the source found
+734162bb chore: unlock design round, deprecate its locked design
+7bb02128 fix: refuse a date in a row of the ecosystems
+761ea6e6 chore: regenerate generated files after merge
+0155c657 chore: merge dev into work/homma-config-variants
+046c1870 fix: name the row at fault and stage in no repository but the member's
+885a791d chore: regenerate generated files after merge
+25a43188 chore: merge dev into work/homma-save-wait-diff
+9c07d024 fix: hold a save to its own branch, files and remote
+4b8af70f chore: lock doc changelist 202612230433-fk13
+a4bd00b6 docs: correct the save's design after the reading of its source
+9543951e docs: list the design's corrections after the source's reading
+cf4b8f3a docs: say what the reading of the source changes in the save
+7ae9cb9c chore: unlock design round, deprecate its locked design
+7874f8b9 fix: refuse a blank row and say by the exit what was not placed
+64ad1979 chore: lock doc changelist 202612230433-s2gw
+79c134d4 docs: refuse a blank row and two copies neither of which is narrower
+6169dd75 docs: list the design as the reading of its source corrects it
+2ee9ce24 chore: unlock design round, deprecate its locked design
+ae681d76 feat: add homma save and homma replace
+f992f784 feat: count a branch's conflicts and narrow a status by population
+b2dbda3e feat: read a shared config's ecosystems as rows, place by one command
+aa76f708 chore: merge dev into work/homma-small-verbs
+f0f4bb78 chore: close design round 202612230430-b3yv
