@@ -1833,6 +1833,7 @@ dependencies = [
  "jiff",
  "kolli",
  "letkajenkka",
+ "mockspace-store",
  "muisti",
  "notko 0.0.1 (registry+https://github.com/rust-lang/crates.io-index)",
  "nucleo-matcher",

@@ -143,7 +143,9 @@ pub trait Bare: FlagKind {}
 impl Bare for Switch {}
 
 /// A flag given with one value, and the type that reads it.
-#[diagnostic::on_unimplemented(message = "the flag takes no value a line can give")]
+#[diagnostic::on_unimplemented(
+    message = "the flag takes no value by `with_value`: one given many times is given it by `with_one_of`"
+)]
 pub trait Valued: FlagKind {
     type Of: FromArg;
 }
@@ -155,6 +157,18 @@ impl<V: FromArg> Valued for Attached<V> {
 }
 impl<V: FromArg> Valued for Needed<V> {
     type Of = V;
+}
+
+/// A flag that may be given many times, up to a bound, and the type that reads each value.
+#[diagnostic::on_unimplemented(message = "the flag is not one that is given many times")]
+pub trait Repeated: FlagKind {
+    type Of: FromArg;
+    const MOST: usize;
+}
+impl<V: FromArg, const N: usize> Repeated for Values<V, N> {
+    type Of = V;
+
+    const MOST: usize = N;
 }
 
 /// The place of the flag `F`, in the state `S`.
@@ -206,7 +220,9 @@ impl<F, T: Settled> Settled for Cons<Place<F, Open>, T> {}
 impl<F, T: Settled> Settled for Cons<Place<F, Given>, T> {}
 
 /// An operand that takes one word, and the type that reads it.
-#[diagnostic::on_unimplemented(message = "no line gives the words of a list")]
+#[diagnostic::on_unimplemented(
+    message = "the operand takes no single word: a list is given its words by `operands`"
+)]
 pub trait Single: OperandKind {
     type Of: FromArg;
 }
@@ -216,6 +232,37 @@ impl<V: FromArg> Single for One<V> {
 impl<V: FromArg> Single for Optional<V> {
     type Of = V;
 }
+
+/// An operand that takes the words of a list, up to a bound, and the type that reads each.
+#[diagnostic::on_unimplemented(message = "the operand takes no list of words")]
+pub trait Listed: OperandKind {
+    type Of: FromArg;
+    const MOST: usize;
+}
+impl<V: FromArg, const N: usize> Listed for Rest<V, N> {
+    type Of = V;
+
+    const MOST: usize = N;
+}
+
+/// More words than the declaration of a list has room for, which the reader refuses a line over.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Crowded {
+    pub given: usize,
+    pub most:  usize,
+}
+
+impl fmt::Display for Crowded {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} words are given to a list of {} at most",
+            self.given, self.most
+        )
+    }
+}
+
+impl std::error::Error for Crowded {}
 
 /// An operand a line may leave out.
 #[diagnostic::on_unimplemented(
@@ -345,6 +392,21 @@ where
         self.flags.push(format!("--{}={}", F::LONG, value.text));
         self.now()
     }
+
+    /// With the flag `F`, which may be given many times, given once.
+    #[must_use]
+    pub fn with_one_of<F: Flag, I>(
+        mut self,
+        value: Word<<F::Kind as Repeated>::Of>,
+    ) -> Line<C, P, G::After, O>
+    where
+        F::Kind: Repeated,
+        G: Give<F, I, Was: Free>,
+    {
+        const { assert!(<F::Kind as Repeated>::MOST > 0, "the list has no room") };
+        self.flags.push(format!("--{}={}", F::LONG, value.text));
+        self.now()
+    }
 }
 
 impl<C: Command, P, G, O: Operand, T> Line<C, P, G, Cons<O, T>>
@@ -359,6 +421,29 @@ where
     {
         self.operands.push(word.text);
         self.now()
+    }
+
+    /// With `words` as the list the next operand takes.
+    ///
+    /// # Errors
+    /// They are more than the declaration has room for.
+    pub fn operands(
+        mut self,
+        words: Vec<Word<<O::Kind as Listed>::Of>>,
+    ) -> Result<Line<C, P, G, T>, Crowded>
+    where
+        O::Kind: Listed,
+    {
+        let (given, most) = (words.len(), <O::Kind as Listed>::MOST);
+        if given > most {
+            return Err(Crowded {
+                given,
+                most,
+            });
+        }
+        self.operands
+            .extend(words.into_iter().map(|word| word.text));
+        Ok(self.now())
     }
 }
 

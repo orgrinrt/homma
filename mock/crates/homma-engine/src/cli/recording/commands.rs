@@ -274,6 +274,11 @@ records!(
     fetch::Fetch, [Homma], "fetch", switch fetch::Again, word fetch::Url, words fetch::Words
 );
 records!(more::More, [Homma], "more", switch more::All, word more::Kept);
+records!(save::Save, [Homma], "save", value save::Message, words save::Paths);
+records!(
+    replace::Replace, [Homma], "replace", value replace::FromText, value replace::ToText,
+    value replace::Write, words replace::Paths
+);
 records!(
     sample::Sample, [Homma], "sample", value sample::Lines, value sample::Choices
 );
@@ -282,5 +287,13 @@ records!(
 );
 records!(
     oneshot::Oneshot, [Homma], "oneshot", value oneshot::Model, value oneshot::SystemPrompt
+);
+records!(
+    diff::Diff, [Homma], "diff", value diff::Range, value diff::Commit, many diff::Hunk,
+    switch diff::Whole, switch diff::Abstract, words diff::Paths
+);
+records!(
+    wait::Wait, [Homma], "wait", value wait::Lock, value wait::Pid, value wait::File,
+    switch wait::Gone, value wait::Limit
 );
 records!(help::Help, [Homma], "help", handed help::Words);

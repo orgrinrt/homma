@@ -10,6 +10,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+use homma_core::change;
 use kolli::{FromArg, Outcome};
 
 use crate::cmd::status::only::Population;
@@ -223,6 +224,10 @@ parsed!(
     KeptNumber: u64 = "n"
 );
 parsed!(
+    /// A number of seconds.
+    Seconds: u32 = "seconds"
+);
+parsed!(
     /// An open file descriptor's number.
     Descriptor: i32 = "fd"
 );
@@ -304,6 +309,168 @@ impl FromArg for FilePath {
             return Outcome::Err(NotOne("a path is never empty"));
         }
         Outcome::Ok(text)
+    }
+}
+
+/// A process as the system numbers it.
+#[cfg(unix)]
+pub type ProcessId = rustix::process::Pid;
+/// A process as the system numbers it: there are no such numbers to wait on here.
+#[cfg(not(unix))]
+pub type ProcessId = std::convert::Infallible;
+
+/// The number of a process, never a name.
+#[derive(Debug)]
+pub struct ProcessNumber;
+
+impl FromArg for ProcessNumber {
+    type Err = NotOne;
+    type Value<'a> = ProcessId;
+
+    const NAME: &'static str = "n";
+
+    #[cfg(unix)]
+    fn from_arg(text: &str) -> Outcome<ProcessId, NotOne> {
+        let number = text.parse().ok().filter(|number| *number > 0);
+        match number.and_then(ProcessId::from_raw) {
+            Some(pid) => Outcome::Ok(pid),
+            None => {
+                Outcome::Err(NotOne(
+                    "no process has such a number, and one is waited on by its number, never by a name",
+                ))
+            },
+        }
+    }
+
+    #[cfg(not(unix))]
+    fn from_arg(_: &str) -> Outcome<ProcessId, NotOne> {
+        Outcome::Err(NotOne("there are no process numbers to wait on here"))
+    }
+}
+
+/// A text, which is never empty.
+#[derive(Debug)]
+pub struct SomeText;
+
+impl FromArg for SomeText {
+    type Err = NotOne;
+    type Value<'a> = &'a str;
+
+    const NAME: &'static str = "text";
+
+    fn from_arg(text: &str) -> Outcome<&str, NotOne> {
+        if text.is_empty() {
+            return Outcome::Err(NotOne("the text is never empty"));
+        }
+        Outcome::Ok(text)
+    }
+}
+
+/// One revision, which is never an option of git's.
+#[derive(Debug)]
+pub struct Revision;
+
+impl FromArg for Revision {
+    type Err = NotOne;
+    type Value<'a> = &'a str;
+
+    const NAME: &'static str = "rev";
+
+    fn from_arg(text: &str) -> Outcome<&str, NotOne> {
+        if change::is_revision(text) {
+            Outcome::Ok(text)
+        } else {
+            Outcome::Err(NotOne("it is no name of one commit"))
+        }
+    }
+}
+
+/// The two ends of a change, or one that the working tree is held against.
+#[derive(Debug)]
+pub struct Between;
+
+impl FromArg for Between {
+    type Err = NotOne;
+    type Value<'a> = change::Range<'a>;
+
+    const NAME: &'static str = "range";
+
+    fn from_arg(text: &str) -> Outcome<change::Range<'_>, NotOne> {
+        match change::Range::of(text) {
+            Some(range) => Outcome::Ok(range),
+            None => Outcome::Err(NotOne("a range is `a..b`, `a...b` or one revision")),
+        }
+    }
+}
+
+/// Where a hunk begins: a path from the top of the tree, and a line of the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place<'a> {
+    pub path: &'a str,
+    pub line: u64,
+}
+
+impl fmt::Display for Place<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.path, self.line)
+    }
+}
+
+impl FromArg for Place<'static> {
+    type Err = NotOne;
+    type Value<'a> = Place<'a>;
+
+    const NAME: &'static str = "path:line";
+
+    fn from_arg(text: &str) -> Outcome<Place<'_>, NotOne> {
+        // the last colon, since a path may hold one
+        let place = text
+            .rsplit_once(':')
+            .filter(|(path, _)| !path.is_empty())
+            .and_then(|(path, line)| Some((path, line.parse().ok()?)));
+        match place {
+            Some((path, line)) => {
+                Outcome::Ok(Place {
+                    path,
+                    line,
+                })
+            },
+            None => Outcome::Err(NotOne("a place is `<path>:<line>`")),
+        }
+    }
+}
+
+/// What a call was shown, in eight characters, which the call that acts on it gives back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mark(u32);
+
+impl Mark {
+    /// The mark of a digest.
+    pub const fn of(digest: &[u8; 32]) -> Self {
+        Self(u32::from_be_bytes([
+            digest[0], digest[1], digest[2], digest[3],
+        ]))
+    }
+}
+
+impl fmt::Display for Mark {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:08x}", self.0)
+    }
+}
+
+impl FromArg for Mark {
+    type Err = NotOne;
+    type Value<'a> = Self;
+
+    const NAME: &'static str = "mark";
+
+    fn from_arg(text: &str) -> Outcome<Self, NotOne> {
+        match u32::from_str_radix(text, 16) {
+            // one spelling a mark, so a sign, an upper case or a missing zero is none
+            Ok(mark) if Self(mark).to_string() == text => Outcome::Ok(Self(mark)),
+            _ => Outcome::Err(NotOne("a mark is the eight characters a call was given")),
+        }
     }
 }
 

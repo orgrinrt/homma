@@ -14,6 +14,7 @@
 //! split the render-context concern from the config-schema concern (see
 //! mockspace spec §47).
 
+pub mod change;
 pub mod config;
 #[cfg(unix)]
 pub mod engine_pin;
@@ -28,6 +29,7 @@ pub mod milestone;
 pub mod release;
 pub mod repo;
 pub mod resolve;
+pub mod save;
 pub mod scope;
 pub mod swap;
 pub mod testing;

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! No line gives the words of a list.
+//! A word is not given to a list as if it were one operand.
 
 #[path = "tool/mod.rs"]
 mod tool;

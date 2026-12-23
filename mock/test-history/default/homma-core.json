@@ -2,36 +2,15 @@
   "version": 2,
   "flavour": "",
   "member": "homma-core",
-  "green": {
-    "full": "b772521810b4bb7542487ba1631e5e262e9159bf67bbb17807b2198b3518d414",
-    "own": {
-      "homma-api": "d10b2996a06c7270f275a920ac39101fdc496c3947c97537d3c157785b597535",
-      "homma-core": "c1452a85fe5a4118f934aa1e25a18904c1e7f51ace5afb3a822a0eb3b8e02676",
-      "homma-fixture": "0684618ec0bf00c8bbba6500ac11350577c529bd12a82cbfe40c17c2d973d850",
-      "homma-tls": "40bf74c7aa6d140e68d825ad797d95b01ca2f5207ac5f17fb7e9e9f1aeb66581"
-    }
-  },
+  "green": null,
   "tests": {
     "homma-core": {
       "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
         "secs": 10.8,
         "passed": true,
-        "passed_at": "ca9b99fd8518954481cbff4d9987a989c67a3b663deffe7cfda0c707dfc9718d"
+        "passed_at": "f078b4d05ecbee631b5dfa62343281e453f699e35442a577377a8e07dbccf036"
       }
     }
   },
-  "bins": {
-    "homma-core": "ca9b99fd8518954481cbff4d9987a989c67a3b663deffe7cfda0c707dfc9718d",
-    "homma-core::config_smoke": "93ff669bca5cec8e8b825d4f6110299dd6937b438fa90e37ece9f11dc53eaa8d",
-    "homma-core::forge_smoke": "a46a69e874a93f5f73f57570f631f4dcc82686d2dc8b5ad92466b5d90e1190a7",
-    "homma-core::hostile_identity_env": "a77b648038068db1cb567f8a3d994ed09db985ef3a643c5f5730e142e9df831c",
-    "homma-core::hostile_template_dir": "9746e9cf464a1d14913607acf2a33a03af493b5650c0922d6c3ee2f93a7d83d4",
-    "homma-core::membership_is_detected": "2c1d99a985161146e9786089acdf186e40496fc9a4accb60019d802d77c63c10",
-    "homma-core::reads_the_local_config": "2b606acc6fe264d1851bc9fad8099301061ab7c952f1971238b36a5582af9cdc",
-    "homma-core::repo_smoke": "de5d151f7d496a7285dd51add4c03d04f3ff896186a1a2db4fa68dc9bc4dafe6",
-    "homma-core::scope_skips_the_work": "40375db29ac621e30c5c5453beb93bd8790006550bc8709518f0f07736efa3da",
-    "homma-core::start_table": "99b63f1e7391cac0a8288d4cb9f36e5c30bd4a22a0f3b5dc05e8cd6211465800",
-    "homma-core::start_unread": "0b7aff46df3f964886ba23ba098d619e1410fde5fff666e8abdf2cc5bf8145c6",
-    "homma-core::template_smoke": "833193fefeb3b36745a58ce81e0e784e4bc93739f7efa470a2be575082524b7a"
-  }
+  "bins": {}
 }

@@ -62,15 +62,18 @@ macro_rules! modes {
     };
 }
 
+mod diffing;
 mod find;
 mod identity;
 mod more;
 mod oneshot;
 mod release;
 mod root;
+mod saving;
 mod seat;
 mod sessions;
 mod steps;
+mod waiting;
 mod workspace;
 
 /// The text a flag or an operand held.

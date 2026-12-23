@@ -82,12 +82,23 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub more: Option<toml::Value>,
 
+    /// How often a save tries. Read as `homma_api::SaveConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub save: Option<toml::Value>,
+
+    /// What bounds a wait. Read as `homma_api::WaitConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait: Option<toml::Value>,
+
+    /// What a replace may not write. Read as `homma_api::ReplaceConfig`; same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace: Option<toml::Value>,
     /// What `homma read` gives first. Read as `homma_api::ReadConfig`; same reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub read:  Option<toml::Value>,
+    pub read:    Option<toml::Value>,
     /// Where the pages of the web are kept. Read as `homma_api::FetchConfig`; same reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fetch: Option<toml::Value>,
+    pub fetch:   Option<toml::Value>,
 
     /// A workspace's own words for `homma what`. Read as `homma_api::WhatConfig`
     /// by that verb alone; same reason.

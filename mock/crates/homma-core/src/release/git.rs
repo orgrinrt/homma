@@ -26,6 +26,8 @@ pub enum GitError {
     /// A scratch file a read needed could not be written, a planted path
     /// included.
     Scratch(std::io::Error),
+    /// What `git` printed is not of the form it is read by.
+    Unread(String),
 }
 
 impl fmt::Display for GitError {
@@ -38,6 +40,7 @@ impl fmt::Display for GitError {
             GitError::Spawn(s) => write!(f, "{s}"),
             GitError::Missing(what) => write!(f, "{what} is not there"),
             GitError::Scratch(e) => write!(f, "a scratch file could not be written: {e}"),
+            GitError::Unread(why) => f.write_str(why),
         }
     }
 }
@@ -59,13 +62,41 @@ pub struct Subject {
     pub pr:      Option<u64>,
 }
 
+mod destination;
 mod ignored;
+mod merged;
 mod message;
+pub mod patch;
+mod paths;
 mod remote;
 mod vars;
 pub mod work_tree;
+pub use destination::PushedTo;
 pub use ignored::not_ignored;
+pub use merged::{
+    Merged,
+    changed_unpushed,
+    gained,
+    is_shallow,
+    merge_commit,
+    merged,
+    share_history,
+    under_way,
+};
 pub use message::tag_message;
+pub use paths::{
+    changed,
+    commit_staged,
+    in_conflict,
+    listed_under,
+    literal,
+    not_tracked,
+    stage,
+    staged,
+    staged_tree,
+    under_at,
+    unstage,
+};
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
 use vars::local_vars;
@@ -73,7 +104,8 @@ use vars::local_vars;
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
 /// names as local to a repository is cleared before it starts, then `env` is
 /// set, so a variable git handed a hook of another repository, or the index a
-/// commit is made from, never reaches it. This is homma's reader of git, and
+/// commit is made from, never reaches it. The four that say how git reads a
+/// path are cleared too. This is homma's reader of git, and
 /// every git homma starts goes through it but the two reads of what a commit
 /// being made holds, which keep the variables. A `log` or a `show` is started
 /// with the person's `log.showSignature` off, since git writes its words on a
@@ -108,6 +140,19 @@ fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
     }
 }
 
+/// The bytes git printed on standard output, for a read of what may not be UTF-8.
+fn git_bytes(cwd: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Vec<u8>, GitError> {
+    let (out, bytes) = sh::run_clearing_bytes(cwd, "git", args, local_vars()?, env)?;
+    if out.ok() {
+        Ok(bytes)
+    } else {
+        Err(GitError::Failed {
+            command: out.command_line(),
+            stderr:  out.stderr,
+        })
+    }
+}
+
 pub(crate) fn trimmed(cwd: &Path, args: &[&str]) -> Result<String, GitError> {
     Ok(git(cwd, args)?.stdout.trim().to_string())
 }
@@ -129,13 +174,12 @@ pub fn head(cwd: &Path) -> Result<String, GitError> {
     sha(cwd, "HEAD")
 }
 
-/// The branch `HEAD` is on, or `None` when it is detached.
+/// The branch `HEAD` is on, or `None` when it is detached. Read by its whole name, since git's
+/// short one is longer where a tag has the same.
 pub fn current_branch(cwd: &Path) -> Result<Option<String>, GitError> {
-    let s = trimmed(cwd, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
-    match s {
-        Ok(b) if !b.is_empty() => Ok(Some(b)),
-        _ => Ok(None),
-    }
+    Ok(trimmed(cwd, &["symbolic-ref", "--quiet", "HEAD"])
+        .ok()
+        .and_then(|name| name.strip_prefix("refs/heads/").map(str::to_string)))
 }
 
 /// Whether the tree has no change, staged or not, tracked or untracked.
@@ -359,21 +403,11 @@ pub fn delete_branch(cwd: &Path, remote: &str, branch: &str, head: &str) -> Resu
     .map(|_| ())
 }
 
-/// Stage exactly `paths`.
-pub fn stage(cwd: &Path, paths: &[&str]) -> Result<(), GitError> {
-    let mut add = vec!["add", "--"];
-    add.extend_from_slice(paths);
-    git(cwd, &add).map(|_| ())
-}
-
 /// Stage exactly `paths` and commit them, and nothing else that may be staged,
 /// which is what naming the paths on the commit guarantees.
 pub fn commit_paths(cwd: &Path, paths: &[&str], message: &str) -> Result<String, GitError> {
     stage(cwd, paths)?;
-    let mut commit = vec!["commit", "--quiet", "-m", message, "--"];
-    commit.extend_from_slice(paths);
-    git(cwd, &commit)?;
-    head(cwd)
+    commit_staged(cwd, paths, message)
 }
 
 /// Write `files` as the whole content of the branch `name`, as one commit with
@@ -520,12 +554,7 @@ pub fn git_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
 pub fn tracked(cwd: &Path, paths: &[&str]) -> Result<Vec<String>, GitError> {
     let mut args = vec!["ls-files", "-z", "--"];
     args.extend_from_slice(paths);
-    Ok(git(cwd, &args)?
-        .stdout
-        .split('\0')
-        .filter(|p| !p.is_empty())
-        .map(str::to_string)
-        .collect())
+    Ok(paths::fields(&git(cwd, &args)?.stdout))
 }
 
 /// Every tracked path at `rev`.
@@ -615,9 +644,21 @@ pub fn set_branch(cwd: &Path, branch: &str, rev: &str) -> Result<(), GitError> {
     git(cwd, &["branch", "--force", branch, rev]).map(|_| ())
 }
 
-/// Fast-forward the checked-out branch to `rev`, and nothing else.
+/// Fast-forward the checked-out branch to `rev`, and nothing else. A file `rev` writes that is
+/// edited and not saved, or that git ignores, refuses the move and is left as it is: the one is
+/// never stashed and put back, whatever the person's settings say, and the other never written over. Nor
+/// is it made the squash a setting may ask for, which stages the files of `rev` and moves nothing.
 pub fn fast_forward(cwd: &Path, rev: &str) -> Result<(), GitError> {
-    git(cwd, &["merge", "--quiet", "--ff-only", rev]).map(|_| ())
+    git(cwd, &[
+        "merge",
+        "--quiet",
+        "--ff-only",
+        "--no-autostash",
+        "--no-overwrite-ignore",
+        "--no-squash",
+        rev,
+    ])
+    .map(|_| ())
 }
 
 /// Fetch tags and branches from `remote`, pruning what is gone.

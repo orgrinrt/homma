@@ -1,4 +1,4 @@
-error[E0277]: the flag takes no value a line can give
+error[E0277]: the flag takes no value by `with_value`: one given many times is given it by `with_one_of`
   --> tests/refused/line/a_switch_given_a_value.rs:15:10
    |
 15 |         .with_value::<Loud, _>(text("yes"))

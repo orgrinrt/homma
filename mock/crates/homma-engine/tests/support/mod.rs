@@ -18,6 +18,8 @@ use std::path::{Path, PathBuf};
 use assert_cmd::Command;
 pub use homma_core::testing::global_configs_now;
 
+#[cfg(unix)]
+pub mod changes;
 #[cfg(feature = "search")]
 pub mod corpus;
 #[cfg(target_os = "linux")]
@@ -28,8 +30,9 @@ pub mod http;
 pub mod left;
 #[cfg(unix)]
 pub mod pty;
-#[cfg(unix)]
 pub mod reading;
+#[cfg(unix)]
+pub mod remote;
 #[cfg(target_os = "linux")]
 pub mod removals;
 pub mod repos;
