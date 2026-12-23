@@ -140,7 +140,7 @@ pub fn run(
         }
     }
     bail!(
-        "`{}` on `{}` moved under each of {TRIES} tries; nothing was written",
+        "`{}` on `{}` moved under each of {TRIES} tries; ask again",
         ws.lease.branch,
         ws.lease.remote
     )

@@ -556,12 +556,12 @@ fn a_glob_member_expands() {
 #[test]
 fn a_signed_orphan_is_tagged_again_with_its_message_and_not_its_signature() {
     // Mutation: everything the tag holds carried over has the new tag's message end in a signature
-    // over another object.
+    // over another object; or git left to clean it, which takes a heading for a comment.
     let d = rewritten();
     let at = sh(d.path(), &["rev-list", "-n1", "v0.0.2"]);
     let block = "-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n";
     let object = format!(
-        "object {at}\ntype commit\ntag v0.0.2\ntagger t <t@t> 0 +0000\n\n0.0.2\n\nWhat it holds.\n{block}"
+        "object {at}\ntype commit\ntag v0.0.2\ntagger t <t@t> 0 +0000\n\n0.0.2\n\n## feat\n\nWhat it holds.\n{block}"
     );
     let write = ["hash-object", "-t", "tag", "-w", "--stdin"];
     let made = git::named(d.path(), &write, &[], Some(&object)).unwrap();
@@ -584,5 +584,5 @@ fn a_signed_orphan_is_tagged_again_with_its_message_and_not_its_signature() {
         "--format=%(contents)",
         "refs/tags/v0.0.2",
     ]);
-    assert_eq!(said, "0.0.2\n\nWhat it holds.");
+    assert_eq!(said, "0.0.2\n\n## feat\n\nWhat it holds.");
 }

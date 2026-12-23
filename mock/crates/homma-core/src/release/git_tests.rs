@@ -442,3 +442,62 @@ fn a_tags_object_is_the_remotes_answer_and_no_other_fetchs() {
         Err(GitError::Missing(what)) if what.contains("v2")
     ));
 }
+
+#[test]
+fn a_tag_moved_between_the_answer_and_the_fetch_is_not_the_one_asked_for() {
+    // Mutation: whatever the fetch brought taken for what the remote answered.
+    let far = tempfile::tempdir().unwrap();
+    let to = far.path().join("far.git");
+    let to = to.to_str().unwrap();
+    let from = repo();
+    let h = head(from.path()).unwrap();
+    tag_annotated(from.path(), "v1", &h, "v1").unwrap();
+    git(far.path(), &["init", "--quiet", "--bare", "far.git"]).unwrap();
+    git(from.path(), &[
+        "push",
+        "--quiet",
+        to,
+        "refs/tags/v1",
+        "HEAD:refs/heads/main",
+    ])
+    .unwrap();
+    let object = trimmed(from.path(), &["rev-parse", "refs/tags/v1"]).unwrap();
+    // the second ask of the remote finds the tag at the commit itself
+    let script = far.path().join("upload");
+    std::fs::write(
+        &script,
+        "asked=\"$0.asked\"\n[ -e \"$asked\" ] && git -C \"$1\" update-ref refs/tags/v1 main\n: > \"$asked\"\nexec git-upload-pack \"$1\"\n",
+    )
+    .unwrap();
+    let d = repo();
+    git(d.path(), &["remote", "add", "far", to]).unwrap();
+    let upload = format!("sh {}", script.display());
+    git(d.path(), &["config", "remote.far.uploadpack", &upload]).unwrap();
+    let said = fetch_tag_object(d.path(), "far", "v1").unwrap_err();
+    assert!(
+        matches!(&said, GitError::Missing(what) if what.contains(&object) && what.contains("v1")),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_fetched_branch_is_read_by_its_whole_name() {
+    // Mutation: the short name, which git takes for a branch or a tag of the clone first.
+    let d = repo();
+    let far = tempfile::tempdir().unwrap();
+    let to = far.path().to_str().unwrap();
+    git(far.path(), &["init", "--quiet", "--bare"]).unwrap();
+    git(d.path(), &["remote", "add", "far", to]).unwrap();
+    git(d.path(), &[
+        "push",
+        "--quiet",
+        "far",
+        "HEAD:refs/heads/main",
+    ])
+    .unwrap();
+    let theirs = head(d.path()).unwrap();
+    std::fs::write(d.path().join("a"), "b").unwrap();
+    commit_paths(d.path(), &["a"], "feat: second").unwrap();
+    git(d.path(), &["branch", "far/main"]).unwrap();
+    assert_eq!(fetch_branch(d.path(), "far", "main").unwrap(), theirs);
+}

@@ -363,3 +363,43 @@ fn a_run_recorded_on_the_tip_is_found_beside_a_leftover_local_bump() {
     );
     assert_eq!(f.git(&["rev-parse", "dev"]), done.bump_sha);
 }
+
+#[test]
+fn a_push_that_fails_over_the_forges_words_with_no_ref_refused_opens_no_pull_request() {
+    // Mutation: the words looked for in all a push prints, where a hook of the clone and the far
+    // side write too, so a gate that says them has the bump land past it.
+    let f = Fixture::new();
+    let tip = f.git(&["rev-parse", "dev"]);
+    let far = tempfile::tempdir().unwrap();
+    // the first push fails so and every later one goes through, a branch of its own among them
+    let script = far.path().join("receive");
+    std::fs::write(
+        &script,
+        "[ -e \"$0.asked\" ] && exec git-receive-pack \"$1\"\n: > \"$0.asked\"\necho ' ! [remote rejected] dev -> dev (as a report says it)' >&2\nexit 1\n",
+    )
+    .unwrap();
+    let receive = format!("sh {}", script.display());
+    f.git(&["config", "remote.origin.receivepack", &receive]);
+    let runner = Routed::new(&f);
+    let p = published();
+    let writes = ByRoute {
+        route:  Path::new(ROUTE),
+        runner: &runner,
+    };
+    let s = setup(&runner, &writes, &p, "dev");
+    let said = release(&s, f.root(), Level::Patch, Some(&green_run(&tip)), false)
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("as a report says it"), "{said}");
+    let asked = runner.calls.borrow();
+    assert!(
+        !asked.iter().any(|(c, _)| c.starts_with(ROUTE)),
+        "{asked:?}"
+    );
+    assert_eq!(
+        bare(f.origin(), &["rev-parse", "refs/heads/dev"])
+            .unwrap()
+            .trim(),
+        tip.trim()
+    );
+}

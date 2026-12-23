@@ -456,7 +456,8 @@ pub fn retarget(root: &Path, orphan: &Orphan, now: &str) -> Result<String, Refus
     };
     let out = git::named(
         root,
-        &["tag", "-f", "-a", &orphan.tag, &target, "-m", &msg],
+        // git takes a line that opens with `#` for a comment unless it is told to clean white space alone
+        &["tag", "-f", "-a", "--cleanup=whitespace", &orphan.tag, &target, "-m", &msg],
         &[],
         None,
     )

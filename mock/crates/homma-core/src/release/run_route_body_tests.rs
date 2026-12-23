@@ -27,7 +27,7 @@ impl Runner for Scripted {
 fn route(status: u8) -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     let script = format!(
-        "here=$(dirname \"$0\")\necho \"$#\" > \"$here/count\"\necho \"$4\" > \"$here/at\"\ncp \"$4\" \"$here/body\"\necho 'as asked' >&2\nexit {status}\n"
+        "here=$(dirname \"$0\")\necho \"$#\" > \"$here/count\"\necho \"$4\" > \"$here/at\"\ncp \"$4\" \"$here/body\"\ngit status --porcelain > \"$here/status\"\necho 'as asked' >&2\nexit {status}\n"
     );
     std::fs::write(d.path().join("route"), script).unwrap();
     d
@@ -57,7 +57,11 @@ fn a_body_no_variable_can_hold_reaches_the_route_whole_and_leaves_nothing() {
         let at = kept("at");
         let at = Path::new(at.trim_end());
         assert!(at.is_absolute() && !at.exists(), "{at:?}");
-        assert!(git::is_clean(f.root()).unwrap());
+        assert_eq!(
+            kept("status"),
+            "",
+            "no status lists the file while it is there"
+        );
         match done {
             Ok(()) => assert_eq!(status, 0),
             Err(e) => assert_eq!((status, e.to_string().as_str()), (1, "as asked")),
