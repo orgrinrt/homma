@@ -92,6 +92,9 @@ pub struct SearchOut {
     /// Why `--summarise` gave no summary, where it did not.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary_note: Option<String>,
+    /// Why the question was not read as a citation, where it is written as one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uncited:      Option<String>,
 }
 
 impl SearchOut {
@@ -205,6 +208,9 @@ fn kept_by(said: &str) -> String {
 
 impl HumanRender for SearchOut {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
+        if let Some(why) = &self.uncited {
+            writeln!(out, "{why}")?;
+        }
         match &self.summary {
             Some(s) => writeln!(out, "{s}")?,
             None => self.render_hits(out)?,

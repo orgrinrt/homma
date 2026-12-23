@@ -124,6 +124,19 @@ pub fn narrowed(places: Vec<Place>, only: &[String]) -> Result<Vec<Place>> {
         .collect())
 }
 
+/// The directory of each corpus among `places`, under `root`, by the last part of its name as a step of
+/// a citation writes it. The content repository's own is no corpus below it.
+pub fn corpus_dirs(root: &Path, content: &str, places: &[Place]) -> Vec<(String, PathBuf)> {
+    places
+        .iter()
+        .filter_map(|p| p.name.strip_prefix(content)?.strip_prefix('/'))
+        .filter_map(|dir| {
+            let last = dir.rsplit('/').next()?;
+            Some((super::cite::folded(last), root.join(dir)))
+        })
+        .collect()
+}
+
 /// The corpus config files the content repository tracks, as corpora.
 fn corpora(root: &Path, content: &str, search: &SearchConfig) -> Result<Vec<Place>> {
     let wanted = search.corpus_config.as_path();

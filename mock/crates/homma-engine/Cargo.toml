@@ -49,6 +49,14 @@ pulldown-cmark = { version = "0.13", default-features = false }
 # resolves an optional git dependency whether its feature is on or not, so homma is publishable only
 # once this crate is reachable by a public build.
 muisti = { git = "ssh://git@github.com/orgrinrt/muisti", branch = "dev", default-features = false, optional = true }
+# What a question asked outside a workspace is searched with: the walk and the globs, the reader of an
+# expression and the searcher of files that ripgrep is built from, and a scorer of fuzzy matches. And the
+# reader of a reference path, for a question that is a citation.
+ignore = { version = "0.4", optional = true }
+grep-regex = { version = "0.1", optional = true }
+grep-searcher = { version = "0.1", optional = true }
+nucleo-matcher = { version = "0.3", optional = true }
+letkajenkka = { version = "0.0.1-rc.1", optional = true }
 
 # The host half of renki's extension api: a tool's descriptor is read, checked, located and run by
 # `renki::extension`. `renki-dirs` and `notko` are what the cache root that api fetches into is read
@@ -90,4 +98,11 @@ rustix = { version = "1.1.6", features = ["pty"] }
 [features]
 default = ["search"]
 # `homma search`, one question across every index of the workspace.
-search = ["dep:muisti"]
+search = [
+    "dep:muisti",
+    "dep:ignore",
+    "dep:grep-regex",
+    "dep:grep-searcher",
+    "dep:nucleo-matcher",
+    "dep:letkajenkka",
+]

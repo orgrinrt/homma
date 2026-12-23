@@ -8,7 +8,7 @@
 use kolli::{Attached, Maybe, Rest, Switch, Text, Value, Values, command, flag, operand};
 
 use crate::cli::bounds::{QUESTION_WORDS, REPEATED};
-use crate::cli::values::AtLeastOne;
+use crate::cli::values::{AtLeastOne, Form, FormWord};
 
 flag! {
     pub Preset: Value<Text> = "preset",
@@ -52,12 +52,17 @@ flag! {
 }
 flag! {
     pub Limit: Value<AtLeastOne> = "limit",
-    "How many hits to give: ten for a question, `listing_limit` under `[search]` for a listing, \
-     where not given"
+    "How many hits to give, where not given: ten for a question, `listing_limit` under `[search]` \
+     for a listing, a hundred for a pattern or a glob"
 }
 flag! {
     pub Summarise: Switch = "summarise",
     "Print a summary of the hits in their place, made by the pass `[summary]` turns on"
+}
+flag! {
+    pub AsForm: Value<FormWord> = "form",
+    "Outside a workspace, what the question is: `pattern`, `glob` or `prose`; told by its shape \
+     where not given"
 }
 
 operand! {
@@ -77,10 +82,15 @@ command! {
     /// a preset replaces the preset's field of its name, or adds it. With no words it lists what the
     /// filters keep, the last to change first, through the summarising pass where `[summary]` is on.
     /// A search that asks no words, no preset and no filter is refused.
-    pub Search = "search", "One question across every index the workspace holds, each hit naming its index" {
+    ///
+    /// One word that is a citation, `<step>::<step>` or `<path>:<line>` or `<path>#<heading>`, is
+    /// answered with its place. A question asked from outside the workspace root, or where there is
+    /// no workspace, is asked of the files under the working directory: as an expression, a glob or
+    /// words, by its shape or by `--form`.
+    pub Search = "search", "One question, asked of every index of the workspace, or of the files here outside one" {
         flags: [
             Preset, Under, Class, Since, Until, Spoken, Phrase, Newest, In, Members, Limit,
-            Summarise
+            Summarise, AsForm
         ],
         operands: [Words],
         sub: [],
@@ -103,6 +113,7 @@ pub struct SearchArgs {
     pub members:   bool,
     pub limit:     Option<u32>,
     pub summarise: bool,
+    pub form:      Option<Form>,
 }
 
 /// A flag given bare says `true`; one with a value written onto it says that value.
@@ -161,6 +172,10 @@ macro_rules! search_args {
                 kolli::Maybe::Isnt => None,
             },
             summarise: $args.flag::<search::Summarise, _>().get(),
+            form:      match $args.flag::<search::AsForm, _>() {
+                kolli::Maybe::Is(form) => Some(*form),
+                kolli::Maybe::Isnt => None,
+            },
         }
     }};
 }

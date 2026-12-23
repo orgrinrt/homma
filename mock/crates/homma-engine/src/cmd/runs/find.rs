@@ -122,8 +122,28 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
 
         let g = globals!(self, args);
         let asked = cli::search::search_args!(args);
-        let cfg = load_config(&g)?;
+        let words = asked.words.join(" ");
+        let here = std::env::current_dir()?;
+        let limit = asked.limit.map(|n| n as usize);
         let root = tools_root(&g);
+        let ws = search::route::Workspace {
+            found: config_path(&g).exists(),
+            named: g.config.is_some(),
+            root:  &root,
+        };
+        if search::route::of(&ws, &here, &asked)? == search::route::Route::Files {
+            let bases = search::cite::Bases {
+                here: here.clone(),
+                ..Default::default()
+            };
+            return match search::cited(&words, asked.form, &bases) {
+                Ok(places) => search::cite::print(&places, g.output),
+                Err(uncited) => {
+                    search::files::run(&here, &words, asked.form, limit, uncited, g.output)
+                },
+            };
+        }
+        let cfg = load_config(&g)?;
         let settings = search::discover::search_config(&cfg, asked.members)?;
         let one = |v: &Option<String>| v.iter().cloned().collect::<Vec<_>>();
         let flags = [
@@ -157,13 +177,30 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         };
         let places =
             |only: &[String]| search::discover::places(&root, &content, &settings, members(), only);
+        let uncited = if composed.preset.is_none()
+            && composed.fields.is_empty()
+            && composed.only.is_empty()
+        {
+            let bases = search::cite::Bases {
+                here,
+                corpora: search::discover::corpus_dirs(&root, &content, &places(&[])?),
+                root: Some(root.clone()),
+            };
+            match search::cited(&words, None, &bases) {
+                Ok(found) => return search::cite::print(&found, g.output),
+                Err(uncited) => uncited,
+            }
+        } else {
+            None
+        };
         let beside = search::Beside::named(&settings, &composed, places)?;
         search::run(
             places(&composed.only)?,
             &composed,
-            composed.limit(asked.limit.map(|n| n as usize), settings.listing_limit),
+            composed.limit(limit, settings.listing_limit),
             &beside,
             summary.as_ref(),
+            uncited,
             g.output,
         )
     }
