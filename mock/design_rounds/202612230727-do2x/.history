@@ -1,0 +1,50 @@
+220f4e26 chore: lock src changelist 202612230727-do2x
+08cfab84 test: record the runs over the diff
+91b0be35 chore: regenerate the design's document
+50191412 fix: refuse a diff over a head that does not read
+a75f4a9a chore: lock doc changelist 202612230727-do2x
+46c0d5be docs: say what a head before the first commit is
+8ac8b524 docs: list the three sentences
+3c334cea docs: say which three sentences of the diff's design are put right
+d0ddb12b chore: unlock design round, deprecate its locked design
+b0c9caaf chore: regenerate the design's document
+2de99c92 docs: list the frame's lists in the diff's source
+38b7ef69 chore: lock doc changelist 202612230727-do2x
+bdcbbcea docs: design what the reading of the diff's source changes
+58b21709 docs: list the section the last lock left out
+2b113538 chore: unlock design round, deprecate its locked design
+2002cab3 chore: lock doc changelist 202612230727-do2x
+4b0ed238 docs: design a line that gives a list and a diff held to one answer
+3f77f9a1 docs: list what the diff's design changes, a third time
+4bf98d6b docs: say what the reading of the diff's source changes
+4abd71d3 chore: unlock design round, deprecate its locked design
+693457c6 chore: merge dev into work/homma-save-wait-diff
+6c6b7ac0 fix: take a diff's change from where two branches parted
+2a4b1378 feat: add homma diff, which gives a large change in its short form
+3cbacaa1 feat: answer over files by their quotes and mark what a model made
+aa5bb48d test: record the whole suite over the merged trunk
+cccedbe6 chore: regenerate generated files after merge
+736899b4 chore: merge dev into work/homma-read-and-ask
+7ef8b49c docs: list the source of the diff
+438beb23 chore: lock doc changelist 202612230727-do2x
+68c74b56 docs: design a diff whose range is held to three shapes
+af443c02 docs: list what the diff's design changes, again
+50129919 docs: say what the reading of the diff changes
+e137a014 chore: deprecate doc changelist 202612230727-do2x
+21dd3143 docs: design a change given in its short form
+13317a53 docs: list what the diff's design changes
+5c920903 docs: open a round on a change in its short form
+3161cbc7 chore: close design round 202612230629-ysi1
+14a9647b chore: lock src changelist 202612230629-ysi1
+832daac1 test: record the runs over the wait
+5a1287e0 docs: regenerate the design with answers over files
+29936851 chore: close design round 202612230521-zqhy
+e2cc350b chore: lock src changelist 202612230521-zqhy
+b318cf76 test: record the whole suite with answers over files
+0a948061 fix: hold a name in any script and a reason to one line
+86964364 chore: merge dev into work/homma-save-wait-diff
+eb0de1cb fix: tell an ended group leader from a thread and a held lock twice
+ea12cae5 fix: tell a place in an answer by the two forms it has
+9f9521d5 feat: add the read verb and hold a choice's line to its command
+bfa6b534 chore: lock doc changelist 202612230521-zqhy
+f19b8483 docs: tell a place in an answer by the two forms it has
