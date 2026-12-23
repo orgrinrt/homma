@@ -23,6 +23,7 @@ pub fn write(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, Rele
     let untracked = plan.locks.iter().any(|lock| lock == lines::LOCK)
         && git::tracked(root, &[lines::LOCK])?.is_empty();
     let beside = untracked.then_some(lines::LOCK);
+    refuse_uncommittable(root, plan, beside)?;
     let found = AsFound::read(root, beside)?;
     found.unless(written(setup, root, plan, &found, beside))
 }
@@ -64,7 +65,14 @@ fn written(
                 .cloned(),
         );
         paths.extend(moved);
-        paths.extend(write_version(root, plan)?);
+        match &plan.layout {
+            Layout::Single => version::write(root, plan.repo_kind, &plan.next)?,
+            Layout::Set {
+                primary,
+                ..
+            } => workspace::write_version(root, primary, &plan.next)?,
+        }
+        paths.extend(manifests(plan));
         for lock in &plan.locks {
             locks::update(setup.runner, root, lock)?;
             if untracked != Some(lock.as_str()) {
@@ -78,6 +86,12 @@ fn written(
     }
     for hook in &plan.hooks {
         pre_release::run(setup.runner, root, hook, &plan.current, &plan.next)?;
+        if let Some(said) = found.moved()? {
+            return Err(ReleaseError::PreRelease {
+                hook: hook.to_string(),
+                said,
+            });
+        }
     }
     if !plan.hooks.is_empty() {
         // what a command staged is read as what it changed
@@ -97,25 +111,64 @@ fn written(
     )?)
 }
 
-/// The planned version written into every manifest that carries it, and those manifests.
-fn write_version(root: &Path, plan: &Plan) -> Result<Vec<String>, ReleaseError> {
-    let mut out: Vec<String> = Vec::new();
-    match &plan.layout {
-        Layout::Single => version::write(root, plan.repo_kind, &plan.next)?,
+/// The manifests that carry the version the plan moves, relative to the root.
+fn manifests(plan: &Plan) -> Vec<String> {
+    let set = match &plan.layout {
+        Layout::Single => None,
         Layout::Set {
             primary,
             ..
-        } => {
-            workspace::write_version(root, primary, &plan.next)?;
-            out.push(primary.manifest.clone());
-        },
+        } => Some(primary.manifest.clone()),
+    };
+    // a set's cargo manifest is its primary's
+    let own = version::manifests(plan.repo_kind).filter(|f| set.is_none() || *f != "Cargo.toml");
+    set.clone()
+        .into_iter()
+        .chain(own.map(str::to_string))
+        .collect()
+}
+
+/// Nothing where the bump can commit every file it may write and leave each as its owner has it;
+/// else the first git ignores, or was told to pass over a change in. The lock `untracked` is
+/// written and not committed.
+fn refuse_uncommittable(
+    root: &Path,
+    plan: &Plan,
+    untracked: Option<&str>,
+) -> Result<(), ReleaseError> {
+    let mut files: Vec<String> = plan
+        .lines
+        .iter()
+        .map(|l| format!("{}/CHANGELOG.md", l.dir()))
+        .collect();
+    if plan.repo_moves {
+        files.push("CHANGELOG.md".to_string());
     }
-    // a set's cargo manifest is its primary's, named above
-    let set = !out.is_empty();
-    out.extend(
-        version::manifests(plan.repo_kind)
-            .filter(|f| !(set && *f == "Cargo.toml"))
-            .map(str::to_string),
-    );
-    Ok(out)
+    if plan.current != plan.next {
+        files.extend(manifests(plan));
+        files.extend(plan.version_files.iter().cloned());
+        files.extend(
+            plan.locks
+                .iter()
+                .filter(|l| untracked != Some(l.as_str()))
+                .cloned(),
+        );
+    }
+    let specs: Vec<String> = files.iter().map(|f| git::literal(f)).collect();
+    let specs: Vec<&str> = specs.iter().map(String::as_str).collect();
+    let refused = |file: String, why: &'static str| {
+        Err(ReleaseError::NotCommittable {
+            file,
+            why,
+        })
+    };
+    if let Some(file) = git::passed_over(root, &specs)?.into_iter().next() {
+        return refused(file, "git is told to pass over a change in it");
+    }
+    let named: Vec<&str> = files.iter().map(String::as_str).collect();
+    let taken = git::not_ignored(root, &named)?.unwrap_or_default();
+    match files.into_iter().find(|f| !taken.contains(f)) {
+        Some(file) => refused(file, "git ignores it"),
+        None => Ok(()),
+    }
 }

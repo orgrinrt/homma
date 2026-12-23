@@ -6,7 +6,7 @@
 //! refused can put both back, and can tell what it changed from what was there.
 
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::git::{self, StatusEntry};
 use super::run::ReleaseError;
@@ -19,24 +19,37 @@ const EACH_FILE: [&str; 3] = ["--untracked-files=all", "--no-renames", "--ignore
 const UNTRACKED: &str = "??";
 const IGNORED: &str = "!!";
 
+/// What the index is called where it is named among what is not as it was.
+const INDEX: &str = "the index";
+
 /// What was at a path before the step.
 #[derive(PartialEq, Eq)]
 enum Held {
     Bytes(Vec<u8>),
     Nothing,
-    /// A link or a directory, which no step of the release writes: it is left as it is.
-    NoFile,
+    /// A link to there, which no step of the release makes: it is not made again and is named where
+    /// it is another.
+    Link(PathBuf),
+    /// A directory, a repository of its own.
+    Directory,
 }
+
+/// Something that could not be put back: its path, or what it is, and why where that is known.
+type Left = (String, Option<String>);
 
 /// What git said of a clone before a step's first write, and what each file it named held.
 pub struct AsFound<'a> {
     root:    &'a Path,
+    /// The commit that was checked out, and the branch.
+    head:    (String, Option<String>),
     /// The tree the index held.
     index:   String,
     /// Every file that was changed or new.
     status:  Vec<StatusEntry>,
     /// Every file and directory git ignored, a directory with a slash at its end.
     ignored: Vec<String>,
+    /// Every tracked file git was told to pass over a change in.
+    passed:  Vec<String>,
     held:    Vec<(String, Held)>,
 }
 
@@ -53,13 +66,14 @@ impl<'a> AsFound<'a> {
         }
         if let Some(path) = beside {
             // a link is written through, so what it names is what is held
-            held.push((
-                path.to_string(),
-                Held::Bytes(std::fs::read(root.join(path))?),
-            ));
+            let at = root.join(path).canonicalize()?;
+            let bytes = Held::Bytes(std::fs::read(&at)?);
+            held.push((at.to_string_lossy().into_owned(), bytes));
         }
         Ok(Self {
             root,
+            head: checked_out(root)?,
+            passed: git::passed_over(root, &[])?,
             index,
             status,
             ignored: ignored.into_iter().map(|e| e.path).collect(),
@@ -72,8 +86,8 @@ impl<'a> AsFound<'a> {
         Ok(git::set_index(self.root, &self.index)?)
     }
 
-    /// The files that are changed or new now and were not when this was read, none git ignored then
-    /// among them.
+    /// The files that are changed or new now and were not when this was read, none git ignored or was
+    /// told to pass over then among them.
     pub fn changed_since(&self) -> Result<Vec<String>, ReleaseError> {
         Ok(self.gained()?.into_iter().map(|e| e.path).collect())
     }
@@ -86,11 +100,33 @@ impl<'a> AsFound<'a> {
             if left.is_empty() {
                 return refusal;
             }
+            let said = |(what, why): Left| {
+                match why {
+                    Some(why) => format!("{what} ({why})"),
+                    None => what,
+                }
+            };
             ReleaseError::NotAsFound {
-                left,
+                left:    left.into_iter().map(said).collect(),
                 stopped: Box::new(refusal),
             }
         })
+    }
+
+    /// How the commit checked out moved since this was read, or none where it did not.
+    pub fn moved(&self) -> Result<Option<String>, ReleaseError> {
+        let now = checked_out(self.root)?;
+        let named = |(sha, branch): &(String, Option<String>)| {
+            format!("{sha} on {}", branch.as_deref().unwrap_or("no branch"))
+        };
+        Ok((now != self.head).then(|| {
+            format!(
+                "the commit checked out was {} and is {}; `git reset --soft {}` there takes it back",
+                named(&self.head),
+                named(&now),
+                self.head.0
+            )
+        }))
     }
 
     fn holds(&self, path: &str) -> bool {
@@ -112,26 +148,45 @@ impl<'a> AsFound<'a> {
 
     fn gained(&self) -> Result<Vec<StatusEntry>, ReleaseError> {
         let mut now = self.now()?;
-        now.retain(|e| !self.holds(&e.path) && !self.ignored(&e.path));
+        now.retain(|e| {
+            // a tracked file may lie in a directory git ignores
+            let ignored = e.xy == UNTRACKED && self.ignored(&e.path);
+            !(self.holds(&e.path) || self.passed.contains(&e.path) || ignored)
+        });
         Ok(now)
     }
 
     /// The index and every file as they were, and what could not be brought there, each named: one
     /// that fails does not keep the rest from being put back. Only a file git does not track that
     /// it neither listed nor ignored before is taken away.
-    fn put_back(&self) -> Vec<String> {
-        let mut left = Vec::new();
+    fn put_back(&self) -> Vec<Left> {
+        let mut left: Vec<Left> = Vec::new();
         let mut tried = |what: &str, done: Result<(), ReleaseError>| {
             if let Err(why) = done {
-                left.push(format!("{what} ({why})"));
+                left.push((what.to_string(), Some(why.to_string())));
             }
         };
-        tried("the index", self.set_index());
+        tried(INDEX, self.set_index());
         for (path, was) in &self.held {
             tried(path, was.put_at(&self.root.join(path)));
         }
         // a file git ignored is told by rules that may be in a tracked file, so those go first
-        tried("the files git tracks", self.tracked_from_index());
+        match self.gained() {
+            Ok(changed) => {
+                let tracked: Vec<&str> = changed
+                    .iter()
+                    .filter(|e| e.xy != UNTRACKED && !e.xy.ends_with(' '))
+                    .map(|e| e.path.as_str())
+                    .collect();
+                if self.write_tracked(&tracked).is_err() {
+                    // one that git cannot be asked for by name fails them all
+                    for path in tracked {
+                        tried(path, self.write_tracked(&[path]));
+                    }
+                }
+            },
+            Err(why) => tried("the files git tracks", Err(why)),
+        }
         match self.gained() {
             Ok(made) => {
                 for made in made.iter().filter(|e| e.xy == UNTRACKED) {
@@ -140,42 +195,43 @@ impl<'a> AsFound<'a> {
             },
             Err(why) => tried("the files the step made", Err(why)),
         }
-        match (self.now(), git::staged_tree(self.root)) {
-            (Ok(now), Ok(index)) => {
-                let differs = |one: &[StatusEntry], other: &[StatusEntry]| -> Vec<String> {
-                    one.iter()
-                        .filter(|e| !other.contains(e))
-                        .map(|e| e.path.clone())
-                        .collect()
-                };
-                for path in [differs(&now, &self.status), differs(&self.status, &now)].concat() {
-                    if !left.iter().any(|said| said.starts_with(&path)) {
-                        left.push(path);
+        match self.differs() {
+            Ok(differs) => {
+                for what in differs {
+                    if !left.iter().any(|(named, _)| *named == what) {
+                        left.push((what, None));
                     }
                 }
-                if index != self.index && left.is_empty() {
-                    left.push("the index".to_string());
-                }
             },
-            (now, index) => {
-                let why = now.err().or(index.err().map(ReleaseError::from));
-                left.extend(why.map(|why| format!("what git says of the tree ({why})")));
-            },
+            Err(why) => left.push(("what git says of the tree".into(), Some(why.to_string()))),
         }
         left
     }
 
-    /// Every tracked file that is not as the index holds it, and was, written from it.
-    fn tracked_from_index(&self) -> Result<(), ReleaseError> {
-        let specs: Vec<String> = self
-            .gained()?
-            .into_iter()
-            .filter(|e| e.xy != UNTRACKED && !e.xy.ends_with(' '))
-            .map(|e| git::literal(&e.path))
-            .collect();
-        if specs.is_empty() {
+    /// Everything that does not read as it did: each path, the index and the commit checked out.
+    fn differs(&self) -> Result<Vec<String>, ReleaseError> {
+        let now = self.now()?;
+        let apart = |one: &[StatusEntry], other: &[StatusEntry]| -> Vec<String> {
+            one.iter()
+                .filter(|e| !other.contains(e))
+                .map(|e| e.path.clone())
+                .collect()
+        };
+        let mut out = [apart(&now, &self.status), apart(&self.status, &now)].concat();
+        out.dedup();
+        if git::staged_tree(self.root)? != self.index {
+            out.push(INDEX.to_string());
+        }
+        out.extend(self.moved()?);
+        Ok(out)
+    }
+
+    /// The tracked files at `paths` written as the index holds them.
+    fn write_tracked(&self, paths: &[&str]) -> Result<(), ReleaseError> {
+        if paths.is_empty() {
             return Ok(());
         }
+        let specs: Vec<String> = paths.iter().map(|p| git::literal(p)).collect();
         let specs: Vec<&str> = specs.iter().map(String::as_str).collect();
         Ok(git::from_index(self.root, &specs)?)
     }
@@ -186,22 +242,37 @@ impl Held {
     fn put_at(&self, at: &Path) -> Result<(), ReleaseError> {
         match self {
             Held::Nothing => gone(at),
-            Held::Bytes(bytes) if std::fs::read(at).ok().as_ref() != Some(bytes) => {
+            Held::Bytes(_) if at_path(at)? == *self => Ok(()),
+            Held::Bytes(bytes) => {
+                // a link there now is not written through
+                if std::fs::symlink_metadata(at).is_ok_and(|there| there.is_symlink()) {
+                    gone(at)?;
+                }
                 if let Some(dir) = at.parent() {
                     std::fs::create_dir_all(dir)?;
                 }
                 Ok(std::fs::write(at, bytes)?)
             },
-            Held::Bytes(_) | Held::NoFile => Ok(()),
+            Held::Link(to) if std::fs::read_link(at).ok().as_ref() != Some(to) => {
+                let was = format!("it was a link to {}", to.display());
+                Err(std::io::Error::other(was).into())
+            },
+            Held::Link(_) | Held::Directory => Ok(()),
         }
     }
+}
+
+/// The commit checked out at `root`, and the branch it is on.
+fn checked_out(root: &Path) -> Result<(String, Option<String>), ReleaseError> {
+    Ok((git::head(root)?, git::current_branch(root)?))
 }
 
 /// What is at `at`, a link read as itself.
 fn at_path(at: &Path) -> Result<Held, ReleaseError> {
     match std::fs::symlink_metadata(at) {
         Ok(there) if there.is_file() => Ok(Held::Bytes(std::fs::read(at)?)),
-        Ok(_) => Ok(Held::NoFile),
+        Ok(there) if there.is_symlink() => Ok(Held::Link(std::fs::read_link(at)?)),
+        Ok(_) => Ok(Held::Directory),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(Held::Nothing),
         Err(e) => Err(e.into()),
     }

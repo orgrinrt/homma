@@ -5,6 +5,7 @@
 //! The lock files a bump moves: the root's, and that of every other cargo workspace in the
 //! repository that takes a bumped package by path, since its lock names the version of each.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use homma_api::{RepoKind, Version};
@@ -39,14 +40,24 @@ pub fn moving(
     let bumped = version_lines::bumped(root, layout)?;
     let from = from.to_string();
     for lock in git::tracked(root, &[&format!(":(glob)**/{}", lines::LOCK)])? {
-        let manifest = tree::join(lines::dir_of(&lock), "Cargo.toml");
-        if lock != lines::LOCK
-            && root.join(manifest).is_file()
-            && std::fs::read_to_string(root.join(&lock))
-                .is_ok_and(|text| names(&text, &bumped, &from))
-        {
-            out.push(lock);
+        if lock == lines::LOCK {
+            continue;
         }
+        let manifest = tree::join(lines::dir_of(&lock), "Cargo.toml");
+        let there = |path: &str| root.join(path).is_file();
+        let text = match std::fs::read_to_string(root.join(&lock)) {
+            Err(e) if e.kind() == ErrorKind::NotFound => git::show(root, "", &lock)?,
+            text => text.ok(),
+        };
+        let beside =
+            there(&manifest) || !git::tracked(root, &[&git::literal(&manifest)])?.is_empty();
+        if !beside || !text.is_some_and(|text| names(&text, &bumped, &from)) {
+            continue;
+        }
+        if !there(&lock) || !there(&manifest) {
+            return Err(PlanError::LockNotThere(lock));
+        }
+        out.push(lock);
     }
     Ok(out)
 }

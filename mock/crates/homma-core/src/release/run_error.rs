@@ -75,6 +75,12 @@ pub enum ReleaseError {
         found:   String,
         planned: String,
     },
+    /// A file the bump must commit cannot be both committed and left as its
+    /// owner has it.
+    NotCommittable {
+        file: String,
+        why:  &'static str,
+    },
     /// A lock file that names a bumped package could not be moved with it.
     Lock {
         /// Relative to the repository's root.
@@ -210,6 +216,15 @@ impl fmt::Display for ReleaseError {
                 write!(
                     f,
                     "the trunk carries `{found}` from a run that stopped, and this run plans {planned}; it is left on the trunk"
+                )
+            },
+            ReleaseError::NotCommittable {
+                file,
+                why,
+            } => {
+                write!(
+                    f,
+                    "the bump must commit {file}, and {why}; nothing was written"
                 )
             },
             ReleaseError::Lock {

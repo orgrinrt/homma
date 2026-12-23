@@ -309,9 +309,14 @@ fn an_edit_passed_over_stays_out_of_the_bump_where_the_command_lists_it_again() 
     // command changed.
     let f = commanded("sh make.sh\ngit update-index --no-skip-worktree local.conf\n");
     f.git(&["update-index", "--skip-worktree", "local.conf"]);
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
     put(&f, "local.conf", "a token\n");
-    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
-    let held = f.git(&["show", "--name-only", "--format=", &done.bump_sha]);
+    let runner = Updating::new();
+    let forge = Recorder::default();
+    let p = published();
+    let w = client(&forge);
+    let bump = step_bump(&setup(&runner, &w, &p, "dev"), f.root(), &plan, None).unwrap();
+    let held = f.git(&["show", "--name-only", "--format=", &bump]);
     assert!(!held.lines().any(|l| l == "local.conf"), "{held}");
     assert_eq!(read(&f, "local.conf"), "a token\n");
 }
