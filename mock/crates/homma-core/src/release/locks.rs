@@ -78,6 +78,25 @@ fn names(lock: &str, packages: &[Moving], version: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// What is wrong with the lock at `lock` once a bump from `from` moved it and something else ran:
+/// it is gone, or it names a bumped package at that version still.
+pub fn undone(
+    root: &Path,
+    layout: &Layout,
+    from: &Version,
+    lock: &str,
+) -> Result<Option<String>, ReleaseError> {
+    match std::fs::read_to_string(root.join(lock)) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Some(format!("{lock} is gone"))),
+        Err(e) => Err(e.into()),
+        Ok(text) => {
+            let bumped = version_lines::bumped(root, layout)?;
+            let behind = names(&text, &bumped, &from.to_string());
+            Ok(behind.then(|| format!("{lock} names a bumped package at {from} again")))
+        },
+    }
+}
+
 /// The lock at `lock` brought to the versions its workspace's manifests carry now, refused with
 /// what cargo said where it could not be.
 pub fn update(runner: &dyn Runner, root: &Path, lock: &str) -> Result<(), ReleaseError> {

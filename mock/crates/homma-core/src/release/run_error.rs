@@ -93,6 +93,11 @@ pub enum ReleaseError {
         hook: String,
         said: String,
     },
+    /// That command ended well and left something the bump cannot be made over.
+    PreReleaseLeft {
+        hook: String,
+        left: String,
+    },
     /// A step that was refused could not put the tree back as it found it.
     NotAsFound {
         /// Each path, or what else, that is not as it was.
@@ -245,6 +250,15 @@ impl fmt::Display for ReleaseError {
                     f,
                     "{hook}, run before the bump is committed, failed: {}",
                     said.trim()
+                )
+            },
+            ReleaseError::PreReleaseLeft {
+                hook,
+                left,
+            } => {
+                write!(
+                    f,
+                    "{hook}, run before the bump is committed, ended well and the bump is refused: {left}"
                 )
             },
             ReleaseError::NotAsFound {

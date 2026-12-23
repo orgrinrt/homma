@@ -443,6 +443,9 @@ fn a_file_the_bump_writes_through_a_link_is_committed_where_it_lies() {
     assert!(git::is_clean(f.root()).unwrap());
 }
 
+#[path = "run_bump_again_tests.rs"]
+mod again;
+
 #[path = "run_bump_locks_tests.rs"]
 mod locks;
 

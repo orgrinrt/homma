@@ -102,7 +102,7 @@ pub use paths::{
 };
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
-use vars::local_vars;
+pub(crate) use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
 /// names as local to a repository is cleared before it starts, then `env` is

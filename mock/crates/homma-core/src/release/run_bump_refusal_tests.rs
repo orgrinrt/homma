@@ -352,6 +352,34 @@ fn a_command_that_leaves_another_branch_checked_out_is_not_told_to_reset_it() {
 }
 
 #[test]
+fn what_a_command_writes_into_a_file_git_passes_over_is_put_back() {
+    // Mutation: a file git lists nowhere left out of what is held loses its owner's edit to the
+    // command, and the refusal does not say so.
+    for flag in ["--skip-worktree", "--assume-unchanged"] {
+        for script in ["echo theirs > local.conf\nexit 3\n", "rm local.conf\nexit 3\n"] {
+            let f = commanded(script);
+            f.git(&["update-index", flag, "local.conf"]);
+            put(&f, "local.conf", "mine\n");
+            let before = stood(&f);
+            let said = refused(&f);
+            assert_eq!(read(&f, "local.conf"), "mine\n", "{flag}: {said}");
+            assert_eq!(stood(&f), before, "{flag}");
+        }
+    }
+}
+
+#[test]
+fn what_a_command_writes_into_a_file_git_ignores_stays_and_is_not_named() {
+    // Mutation: an ignored file taken away as one the step made, or a build directory read whole
+    // to say what changed in it.
+    let f = commanded("echo theirs > ignored.txt\nexit 3\n");
+    put(&f, "ignored.txt", "mine\n");
+    let said = refused(&f);
+    assert_eq!(read(&f, "ignored.txt"), "theirs\n");
+    assert!(!said.contains("ignored.txt"), "{said}");
+}
+
+#[test]
 fn a_mark_the_command_cleared_is_named_with_the_refusal() {
     // Mutation: git's status alone compared, which lists nothing of a mark on a file nobody edited.
     let f = commanded("git update-index --no-skip-worktree local.conf\nexit 3\n");

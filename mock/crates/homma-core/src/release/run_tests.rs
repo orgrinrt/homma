@@ -244,6 +244,7 @@ fn setup<'a>(
         release: "main",
         date: "2026-09-02",
         token: &token,
+        secrets: &[],
         served: &served,
         published,
         markers: homma_api::Markers::defaults(),

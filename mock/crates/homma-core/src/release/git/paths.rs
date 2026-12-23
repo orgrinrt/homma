@@ -89,9 +89,16 @@ pub fn unstage(cwd: &Path, files: &[&str]) -> Result<(), GitError> {
 }
 
 /// Have the index hold the tree `tree`, no file of the working tree touched. An entry that holds
-/// what the tree does stays as it is, with what is set on it.
+/// what the tree does stays as it is, with what is set on it, and any other is replaced, one that
+/// differs from the file or is in conflict too.
 pub fn set_index(cwd: &Path, tree: &str) -> Result<(), GitError> {
-    git(cwd, &["read-tree", "-m", "--no-recurse-submodules", tree]).map(|_| ())
+    git(cwd, &[
+        "read-tree",
+        "--reset",
+        "--no-recurse-submodules",
+        tree,
+    ])
+    .map(|_| ())
 }
 
 /// Write the files at `specs` as the index holds them, over what the working tree has there.

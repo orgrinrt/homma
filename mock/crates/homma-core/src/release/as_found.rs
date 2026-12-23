@@ -60,9 +60,12 @@ impl<'a> AsFound<'a> {
         let (ignored, status): (Vec<_>, Vec<_>) = git::status_entries(root, &EACH_FILE)?
             .into_iter()
             .partition(|e| e.xy == IGNORED);
+        // an edit git is told to pass over is listed nowhere, so those files are held as well
+        let passed = git::passed_over(root, &[])?;
+        let listed = status.iter().map(|e| &e.path);
         let mut held = Vec::new();
-        for entry in &status {
-            held.push((entry.path.clone(), at_path(&root.join(&entry.path))?));
+        for path in listed.chain(&passed) {
+            held.push((path.clone(), at_path(&root.join(path))?));
         }
         if let Some(path) = beside {
             // a link is written through, so what it names is what is held
@@ -73,9 +76,9 @@ impl<'a> AsFound<'a> {
         Ok(Self {
             root,
             head: checked_out(root)?,
-            passed: git::passed_over(root, &[])?,
             index,
             status,
+            passed,
             ignored: ignored.into_iter().map(|e| e.path).collect(),
             held,
         })
@@ -93,10 +96,17 @@ impl<'a> AsFound<'a> {
     }
 
     /// `done` as it is where the step went through; where it was refused, the refusal once the tree
-    /// is put back, with what could not be.
+    /// is put back, with what could not be that the refusal does not say itself.
     pub fn unless<T>(&self, done: Result<T, ReleaseError>) -> Result<T, ReleaseError> {
         done.map_err(|refusal| {
-            let left = self.put_back();
+            let mut left = self.put_back();
+            if let ReleaseError::PreReleaseLeft {
+                left: said,
+                ..
+            } = &refusal
+            {
+                left.retain(|(what, _)| what != said);
+            }
             if left.is_empty() {
                 return refusal;
             }

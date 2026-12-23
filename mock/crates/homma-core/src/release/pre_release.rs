@@ -11,18 +11,22 @@ use std::path::Path;
 
 use homma_api::{RepoKind, Version};
 
-use super::gate::Runner;
 use super::plan::PlanError;
-use super::run::ReleaseError;
+use super::run::{ReleaseError, Setup};
 use super::version_lines::{self, Moving};
 use super::workspace::Layout;
-use super::{lines, packages, toml_doc, version};
+use super::{auth, git, lines, packages, toml_doc, version};
 
 /// The key of `release.toml` naming the command.
 pub const KEY: &str = "pre-release-hook";
 
 /// What a placeholder of cargo-release opens with, none of which is filled here.
 const PLACEHOLDER: &str = "{{";
+
+/// The variables `gh` reads a token from, which a route to GitHub makes the tag and the release
+/// with.
+const GH_TOKENS: [&str; 4] =
+    ["GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
 
 /// A command run before a bump is committed, for the package whose directory declares it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,10 +120,23 @@ fn root_name(root: &Path, kind: RepoKind) -> Option<String> {
         .or_else(|| packages::packages(root, kind).jsr)
 }
 
+/// What the command does not inherit: the variables every git call of homma's loses, and each one
+/// the run reads a token from or hands one on in, `named` by the workspace manifest among them.
+fn not_inherited(named: &[String]) -> Result<Vec<String>, git::GitError> {
+    let handed = auth::ENTRIES.iter().filter_map(auth::Entry::token);
+    Ok(git::local_vars()?
+        .iter()
+        .chain(named)
+        .cloned()
+        .chain(handed.map(|t| t.env_var.to_string()))
+        .chain(GH_TOKENS.map(str::to_string))
+        .collect())
+}
+
 /// `hook` run in its package's directory for the bump of `from` to `to`, refused with what it
 /// printed where it could not be run or did not exit 0.
 pub fn run(
-    runner: &dyn Runner,
+    setup: &Setup<'_>,
     root: &Path,
     hook: &Hook,
     from: &Version,
@@ -137,7 +154,9 @@ pub fn run(
         ("DRY_RUN", "false"),
     ];
     let args: Vec<&str> = hook.command.args.iter().map(String::as_str).collect();
-    let said = match runner.run(&dir, &hook.command.program, &args, &env) {
+    let lost = not_inherited(setup.secrets)?;
+    let program = &hook.command.program;
+    let said = match setup.builder.run(&dir, program, &args, &lost, &env) {
         Ok(out) if out.ok() => return Ok(()),
         Ok(out) => out.log(),
         Err(e) => e.to_string(),

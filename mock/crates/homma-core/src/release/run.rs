@@ -38,6 +38,9 @@ pub struct Setup<'a> {
     pub release:   &'a str,
     pub date:      &'a str,
     pub token:     TokenSource<'a>,
+    /// The variables the workspace manifest names a token in, which no command of the repository's
+    /// is handed.
+    pub secrets:   &'a [String],
     pub served:    Served<'a>,
     pub published: &'a Published,
     /// The workspace's root markers, which decide what the repo is.
@@ -45,7 +48,8 @@ pub struct Setup<'a> {
     /// What the check holds the messages of the commits a release carries to, the workspace's
     /// `[release.commit_texts]`.
     pub texts:     &'a CommitTexts,
-    /// How the build of a declared file reaches a program.
+    /// How the build of a declared file, and the command run before a bump is committed, reach a
+    /// program.
     pub builder:   &'a dyn Builder,
     /// homma's cache directory, under which a built file is kept in
     /// `release/<repo>/<tag>/`.

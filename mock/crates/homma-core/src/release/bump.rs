@@ -12,7 +12,18 @@ use super::as_found::AsFound;
 use super::plan::Plan;
 use super::run::{ReleaseError, Setup};
 use super::workspace::{self, Layout};
-use super::{changelog, git, landing, lines, locks, pre_release, version, version_lines};
+use super::{
+    changelog,
+    git,
+    landing,
+    leads,
+    lines,
+    locks,
+    plan,
+    pre_release,
+    version,
+    version_lines,
+};
 
 /// The bump commit on the checked-out trunk, and its sha. A trunk already at the planned version,
 /// with the changelog already holding its heading, gets no commit, and its tip is what is returned;
@@ -85,11 +96,15 @@ fn written(
         paths.push("CHANGELOG.md".to_string());
     }
     for hook in &plan.hooks {
-        pre_release::run(setup.runner, root, hook, &plan.current, &plan.next)?;
-        if let Some(said) = found.moved()? {
-            return Err(ReleaseError::PreRelease {
+        pre_release::run(setup, root, hook, &plan.current, &plan.next)?;
+        let left = match found.moved()? {
+            None => undone(root, plan)?,
+            moved => moved,
+        };
+        if let Some(left) = left {
+            return Err(ReleaseError::PreReleaseLeft {
                 hook: hook.to_string(),
-                said,
+                left,
             });
         }
     }
@@ -110,6 +125,40 @@ fn written(
     )?)
 }
 
+/// What of the bump written at `root` is no longer as `plan` has it, or none where all of it is:
+/// the version, the locks and the blocks.
+fn undone(root: &Path, plan: &Plan) -> Result<Option<String>, ReleaseError> {
+    match plan::working_version(root, plan.repo_kind, &plan.layout) {
+        Ok(version) if version == plan.next => {},
+        Ok(version) => {
+            return Ok(Some(format!(
+                "the manifest holds {version} and not {}",
+                plan.next
+            )));
+        },
+        Err(unread) => {
+            let files = manifests(plan).join(" and ");
+            return Ok(Some(format!("no version reads from {files}: {unread}")));
+        },
+    }
+    for lock in &plan.locks {
+        if let Some(why) = locks::undone(root, &plan.layout, &plan.current, lock)? {
+            return Ok(Some(why));
+        }
+    }
+    let own = plan.repo_moves.then_some((".", &plan.next));
+    for (dir, version) in own
+        .into_iter()
+        .chain(plan.lines.iter().map(|l| (l.dir(), &l.to)))
+    {
+        if !changelog::holds(&root.join(dir), version)? {
+            let file = changelog::file_in(dir);
+            return Ok(Some(format!("{file} holds no block of {version}")));
+        }
+    }
+    Ok(None)
+}
+
 /// The manifests that carry the version the plan moves, relative to the root.
 fn manifests(plan: &Plan) -> Vec<String> {
     let set = match &plan.layout {
@@ -128,8 +177,9 @@ fn manifests(plan: &Plan) -> Vec<String> {
 }
 
 /// Nothing where the bump can commit every file it may write and leave each as its owner has it;
-/// else the first git ignores, or was told to pass over a change in. The lock `untracked` is
-/// written and not committed.
+/// else the first git ignores, or was told to pass over a change in, or that leads where git
+/// commits nothing. A file is asked of by its name and by where that leads. The lock `untracked`
+/// is written and not committed.
 fn refuse_uncommittable(
     root: &Path,
     plan: &Plan,
@@ -153,21 +203,34 @@ fn refuse_uncommittable(
                 .cloned(),
         );
     }
-    let specs: Vec<String> = files.iter().map(|f| git::literal(f)).collect();
-    let specs: Vec<&str> = specs.iter().map(String::as_str).collect();
     let refused = |file: String, why: &'static str| {
         Err(ReleaseError::NotCommittable {
             file,
             why,
         })
     };
-    if let Some(file) = git::passed_over(root, &specs)?.into_iter().next() {
-        return refused(file, "git is told to pass over a change in it");
+    // each path git is asked of, and what it is called in a refusal
+    let mut asked: Vec<(String, String)> = Vec::new();
+    for file in files {
+        match leads::end(root, &file)? {
+            Err(why) => return refused(file, why),
+            Ok(end) if end != file => asked.push((end.clone(), format!("{file}, a link to {end}"))),
+            Ok(_) => {},
+        }
+        asked.push((file.clone(), file));
     }
-    let named: Vec<&str> = files.iter().map(String::as_str).collect();
-    let taken = git::not_ignored(root, &named)?.unwrap_or_default();
-    match files.into_iter().find(|f| !taken.contains(f)) {
-        Some(file) => refused(file, "git ignores it"),
-        None => Ok(()),
+    let specs: Vec<String> = asked.iter().map(|(at, _)| git::literal(at)).collect();
+    let specs: Vec<&str> = specs.iter().map(String::as_str).collect();
+    let passed = git::passed_over(root, &specs)?;
+    let paths: Vec<&str> = asked.iter().map(|(at, _)| at.as_str()).collect();
+    let taken = git::not_ignored(root, &paths)?.unwrap_or_default();
+    for (at, called) in asked {
+        if passed.contains(&at) {
+            return refused(called, "git is told to pass over a change in it");
+        }
+        if !taken.contains(&at) {
+            return refused(called, "git ignores it");
+        }
     }
+    Ok(())
 }

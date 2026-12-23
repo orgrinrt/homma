@@ -382,6 +382,7 @@ pub(crate) fn run_cmd(
             release: release_line,
             date: &clock::today(),
             token: &token_source(cfg),
+            secrets: &token::variables(cfg),
             served: &publish::registry_serves,
             published: &published,
             markers: &cfg.markers,
