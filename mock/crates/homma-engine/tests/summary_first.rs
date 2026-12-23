@@ -119,7 +119,7 @@ fn the_first_commands_answer_is_taken_and_the_command_is_not_run() {
     let world = World::new(Some(&answer("- line 1: by the first")));
     let (ok, said, err) = world.summarise("a\n");
     assert!(ok, "{err}");
-    assert_eq!(said, "- line 1: by the first\n");
+    assert_eq!(said, "> - line 1: by the first\n");
     assert_eq!(err, "");
     assert_eq!(world.calls(), [format!("first full-id {MADE_UP}")]);
 }
@@ -133,7 +133,7 @@ fn a_first_that_cannot_serve_hands_the_whole_run_on_and_says_so_once() {
     let text = format!("{}\n", "x".repeat(99)).repeat(3500);
     let (ok, said, err) = world.summarise(&text);
     assert!(ok, "{err}");
-    assert!(said.starts_with("part 1 of 2") && said.contains("by the command"));
+    assert!(said.starts_with("> part 1 of 2") && said.contains("by the command"));
     assert_eq!(err.lines().count(), 1, "{err}");
     assert!(
         err.contains("no key is set") && !err.contains("second"),
@@ -152,7 +152,7 @@ fn a_first_that_does_not_start_cannot_serve() {
     let world = World::new(None);
     let (ok, said, err) = world.summarise("a\n");
     assert!(ok, "{err}");
-    assert_eq!(said, "- line 1: by the command\n");
+    assert_eq!(said, "> - line 1: by the command\n");
     assert!(err.contains("did not start"), "{err}");
     assert_eq!(world.calls(), ["command haiku unset"]);
 }
@@ -204,7 +204,7 @@ fn the_arguments_of_a_list_come_before_the_calls_and_a_text_is_one_program() {
         fs::write(world.path("homma.toml"), manifest.replace(&named, &first)).unwrap();
         let (ok, said, err) = world.summarise("a\n");
         assert!(
-            ok && said == "- line 1: by the first\n",
+            ok && said == "> - line 1: by the first\n",
             "{first}: {said}{err}"
         );
     }

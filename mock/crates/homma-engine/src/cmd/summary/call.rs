@@ -23,6 +23,7 @@ use serde::Deserialize;
 
 use super::OneShot;
 use crate::cli::Homma;
+use crate::cmd::more::quoted::spelled;
 use crate::cmd::util::bounded;
 
 /// How many characters of a failed call's words its reason keeps.
@@ -236,6 +237,8 @@ fn run(
             .stderr(Stdio::piped()),
     )
     .map_err(|e| End::CannotServe(format!("`{program}` did not start: {e}")))?;
+    // Held until the call has ended: a caller that stops homma before that ends the call too.
+    let _guard = bounded::guard::Guard::over(&child);
     let ran = bounded::run(child, content, limit)
         .map_err(|s| End::Failed(format!("the call: {}", s.reason(limit))))?;
     let (stdout, stderr) = ran.text();
@@ -266,12 +269,13 @@ fn run(
     }
 }
 
-/// The first line that says anything, at most [`REASON`] characters.
+/// The first line that says anything, at most [`REASON`] characters, and nothing in it that a reader or a
+/// terminal takes for the end of it.
 fn first_line(text: &str) -> String {
     let line = text
         .lines()
         .map(str::trim)
         .find(|l| !l.is_empty())
         .unwrap_or("the command said nothing");
-    line.chars().take(REASON).collect()
+    spelled(&line.chars().take(REASON).collect::<String>())
 }

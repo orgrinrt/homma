@@ -60,7 +60,17 @@ command! { pub Tool = "tool", "" {
     sub: [Plain, Owing, Copy, Read, Say, Counted, Passed, Group],
 } }
 
-impl line::Root for Tool {}
+/// What reads the lines of the tool.
+pub struct Hand;
+
+impl kolli::Handler for Hand {
+    type Out = ();
+    type Root = Tool;
+}
+
+impl line::Root for Tool {
+    type ReadBy = Hand;
+}
 
 /// `text` as a word of plain text.
 pub fn text(text: &str) -> Word<Text> {

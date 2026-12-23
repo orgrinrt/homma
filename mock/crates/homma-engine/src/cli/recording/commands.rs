@@ -263,7 +263,9 @@ records!(
     switch what::NoMock, words what::Words
 );
 
-records!(ask::Ask, [Homma], "ask", words ask::Question);
+records!(
+    ask::Ask, [Homma], "ask", many ask::Of, many ask::Kept, words ask::Question
+);
 records!(
     read::Read, [Homma], "read", choice read::Lines, switch read::Summary, switch read::Whole,
     word read::File

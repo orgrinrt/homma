@@ -20,6 +20,7 @@ use homma_core::Config;
 use serde::Serialize;
 
 use crate::cmd::Outcome;
+use crate::cmd::more::quoted_whole;
 
 pub mod call;
 pub mod parts;
@@ -288,7 +289,7 @@ pub fn run(cfg: &Config, brief: &str, file: Option<&Path>) -> Result<Outcome> {
     let got = pass(&settings, brief, &text);
     let mut out = std::io::stdout().lock();
     match (&got.summary, &got.note) {
-        (Some(s), _) => writeln!(out, "{s}")?,
+        (Some(s), _) => out.write_all(quoted_whole(s).as_bytes())?,
         (None, note) => {
             out.write_all(text.as_bytes())?;
             if let Some(n) = note {

@@ -1,4 +1,4 @@
-error[E0277]: a flag that must be given, or that no line can give, is left out of this line
+error[E0277]: a flag that must be given is left out of this line
   --> tests/refused/line/a_needed_flag_left_out.rs:14:46
    |
 14 |     let _ = Line::<Owing, set![Tool]>::new().typed();
