@@ -23,7 +23,8 @@ use crate::cmd::{Globals, Outcome};
 pub(crate) enum AuthOp {
     Status,
     Fix {
-        name: String,
+        name:       String,
+        no_browser: bool,
     },
     Forget {
         name: String,
@@ -144,6 +145,7 @@ fn refused(why: String) -> Result<Outcome> {
     Ok(Outcome::ReportedFailure)
 }
 
+/// Run `op`, or the group's own walk where the line names no verb, with its own `--no-browser`.
 pub(crate) fn run(
     globals: &Globals,
     cfg: &Config,
@@ -153,7 +155,6 @@ pub(crate) fn run(
     let store = store(cfg);
     let store = store.as_ref();
     let today = Day::today();
-    let browser = !no_browser;
     let ports = Ports {
         store,
         probe: &Live,
@@ -161,7 +162,7 @@ pub(crate) fn run(
     };
     match op {
         None => {
-            let ok = flow::all(ENTRIES, &ports, today, browser);
+            let ok = flow::all(ENTRIES, &ports, today, !no_browser);
             Ok(if ok { Outcome::Ok } else { Outcome::ReportedFailure })
         },
         Some(AuthOp::Status) => {
@@ -173,11 +174,12 @@ pub(crate) fn run(
         },
         Some(AuthOp::Fix {
             name,
+            no_browser,
         }) => {
             let Some(e) = entry(name) else {
                 return refused(format!("no registry called {name}"));
             };
-            let st = flow::fix(e, &ports, today, browser);
+            let st = flow::fix(e, &ports, today, !no_browser);
             Ok(if st.state.needs_work() { Outcome::ReportedFailure } else { Outcome::Ok })
         },
         Some(AuthOp::Forget {
@@ -282,6 +284,7 @@ mod tests {
         let seen = op(&["auth", "fix", "jsr", "--no-browser"]);
         assert_eq!(seen.ran, "release auth fix");
         assert!(seen.on("no-browser"));
+        assert!(op(&["auth", "--no-browser"]).on("no-browser"));
         for (verb, ran) in [
             (&["auth", "token", "crates-io"][..], "release auth token"),
             (&["auth", "npmrc"], "release auth npmrc"),

@@ -129,7 +129,7 @@ impl Runs<auth::Auth, set![cli::release::Release, Homma]> for Engine {
     }
 }
 
-/// A verb of `release auth`, reading the group's `--no-browser` from above.
+/// A verb of `release auth`.
 macro_rules! auth_verb {
     ($command:ty, |$args:ident| $op:expr) => {
         impl Runs<$command, set![auth::Auth, cli::release::Release, Homma]> for Engine {
@@ -139,7 +139,7 @@ macro_rules! auth_verb {
             ) -> Result<Outcome> {
                 let g = globals!(self, $args);
                 let op = $op;
-                credentials(&g, Some(op), $args.above::<auth::NoBrowser, _>().get())
+                credentials(&g, Some(op), false)
             }
         }
     };
@@ -155,7 +155,8 @@ macro_rules! registry {
 auth_verb!(auth::Status, |args| AuthOp::Status);
 auth_verb!(auth::Fix, |args| {
     AuthOp::Fix {
-        name: registry!(args),
+        name:       registry!(args),
+        no_browser: args.flag::<auth::FixNoBrowser, _>().get(),
     }
 });
 auth_verb!(auth::Forget, |args| {
@@ -213,9 +214,9 @@ impl Runs<versions::Versions, set![cli::release::Release, Homma]> for Engine {
     }
 }
 
-/// A verb of `release versions`, with the manifest its line names where it takes one.
+/// A verb of `release versions`.
 macro_rules! versions_verb {
-    ($command:ty, |$args:ident| $op:expr, $manifest:expr) => {
+    ($command:ty, |$args:ident| $op:expr) => {
         impl Runs<$command, set![versions::Versions, cli::release::Release, Homma]> for Engine {
             fn run<'a>(
                 &mut self,
@@ -223,40 +224,30 @@ macro_rules! versions_verb {
             ) -> Result<Outcome> {
                 let g = globals!(self, $args);
                 let op = $op;
-                timeline(&g, Some(op), None, false, $manifest)
+                timeline(&g, Some(op), None, false, None)
             }
         }
     };
 }
 
-versions_verb!(
-    versions::Plan,
-    |args| {
-        VersionsOp::Plan {
-            repo: text(args.operand::<cli::release::Repo, _>()),
-        }
-    },
-    word(args.flag::<versions::VerbManifest, _>())
-);
-versions_verb!(
-    versions::Tag,
-    |args| {
-        VersionsOp::Tag {
-            repo: text(args.operand::<cli::release::Repo, _>()),
-        }
-    },
-    word(args.flag::<versions::VerbManifest, _>())
-);
-versions_verb!(
-    versions::Retag,
-    |args| {
-        VersionsOp::Retag {
-            repo:  text(args.operand::<versions::RetagRepo, _>()),
-            apply: args.flag::<versions::Apply, _>().get(),
-        }
-    },
-    None
-);
+versions_verb!(versions::Plan, |args| {
+    VersionsOp::Plan {
+        repo:     text(args.operand::<cli::release::Repo, _>()),
+        manifest: text(args.flag::<versions::VerbManifest, _>()),
+    }
+});
+versions_verb!(versions::Tag, |args| {
+    VersionsOp::Tag {
+        repo:     text(args.operand::<cli::release::Repo, _>()),
+        manifest: text(args.flag::<versions::VerbManifest, _>()),
+    }
+});
+versions_verb!(versions::Retag, |args| {
+    VersionsOp::Retag {
+        repo:  text(args.operand::<versions::RetagRepo, _>()),
+        apply: args.flag::<versions::Apply, _>().get(),
+    }
+});
 
 /// A `release estate` line: the group run bare, or one of its views.
 fn measured(g: &Globals, op: Option<EstateOp>, json: Option<&str>) -> Result<Outcome> {
