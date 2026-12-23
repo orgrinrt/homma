@@ -24,9 +24,27 @@ fn empty_configs() -> ConfigReport {
     }
 }
 
+/// The report of `cfg` over populations that were all read.
+fn built(
+    cfg: &Config,
+    injected: Vec<Injected>,
+    agent: Vec<RepoAgentState>,
+    configs: ConfigReport,
+    worktrees: Vec<WorktreeLine>,
+) -> StatusReport {
+    let read = Read {
+        injected:      Some(injected),
+        agent:         Some(agent),
+        configs:       Some(configs),
+        worktrees:     Some(worktrees),
+        stray_targets: Some(Vec::new()),
+    };
+    build_report(cfg, &Selection::default(), read)
+}
+
 fn report(injected: Vec<Injected>) -> StatusReport {
     let cfg = Config::parse("[workspace]\nname = \"w\"\n").expect("a minimal manifest parses");
-    build_report(&cfg, injected, Vec::new(), empty_configs(), Vec::new())
+    built(&cfg, injected, Vec::new(), empty_configs(), Vec::new())
 }
 
 fn with(
@@ -35,7 +53,7 @@ fn with(
     worktrees: Vec<WorktreeLine>,
 ) -> StatusReport {
     let cfg = Config::parse("[workspace]\nname = \"w\"\n").expect("a minimal manifest parses");
-    build_report(&cfg, Vec::new(), agent, configs, worktrees)
+    built(&cfg, Vec::new(), agent, configs, worktrees)
 }
 
 fn surfaces(all: bool) -> Surfaces {
@@ -72,7 +90,7 @@ pub(super) fn rendered(report: &StatusReport) -> String {
 fn rendered_full(report: &StatusReport) -> String {
     let mut out = Vec::new();
     report
-        .render(&mut out, true)
+        .render(&mut out, &Selection::default(), true)
         .expect("writing to a vec cannot fail");
     String::from_utf8(out).expect("the render is utf-8")
 }
@@ -83,7 +101,7 @@ fn with_local(local: &str) -> StatusReport {
     let d = tempfile::tempdir().expect("a temp dir");
     std::fs::write(d.path().join(homma_core::local::LOCAL_FILE), local).expect("writable");
     let cfg = Config::parse("[workspace]\nname = \"w\"\n").expect("a minimal manifest parses");
-    let mut r = build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
+    let mut r = built(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
     r.carry_local(Local::load(d.path()));
     r
 }
@@ -97,7 +115,7 @@ fn a_scoped_name_with_no_clone_is_reported_as_not_cloned() {
         owner:      None,
         local_path: "kiosk".into(),
     });
-    let r = build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
+    let r = built(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
     assert_eq!(r.not_cloned, ["lanternfish"]);
     assert!(rendered(&r).contains("in scope and not cloned: lanternfish"));
 }
@@ -105,7 +123,7 @@ fn a_scoped_name_with_no_clone_is_reported_as_not_cloned() {
 #[test]
 fn no_scope_reports_nothing_as_not_cloned() {
     let cfg = Config::parse("[workspace]\nname = \"w\"\n").expect("a manifest parses");
-    let r = build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
+    let r = built(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
     assert!(r.not_cloned.is_empty());
 }
 
@@ -181,11 +199,12 @@ fn inheriting(local: &str) -> (StatusReport, String) {
     .expect("writable");
     std::fs::write(d.path().join(homma_core::local::LOCAL_FILE), local).expect("writable");
     let cfg = Config::parse("[workspace]\nname = \"w\"\n").expect("a minimal manifest parses");
-    let mut r = build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
+    let mut r = built(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
     r.carry_local(Local::load(d.path()));
     r.note_copy(d.path());
     let mut out = Vec::new();
-    r.render(&mut out, false).expect("renders");
+    r.render(&mut out, &Selection::default(), false)
+        .expect("renders");
     (r, String::from_utf8(out).expect("utf8"))
 }
 
@@ -340,10 +359,10 @@ fn building_a_report_spawns_nothing() {
     // `build_report` is a pure function of what it is handed, which is what
     // lets it be tested at all. Every population is gathered in `run`.
     let cfg = Config::parse("[workspace]\nname = \"w\"\n").expect("a minimal manifest parses");
-    let r = build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new());
-    assert!(r.injected.is_empty());
-    assert!(r.agent.is_empty());
-    assert!(r.worktrees.is_empty());
+    let r = build_report(&cfg, &Selection::default(), Read::default());
+    assert!(r.injected.is_none());
+    assert!(r.agent.is_none());
+    assert!(r.worktrees.is_none());
 }
 
 #[test]
@@ -659,7 +678,7 @@ fn the_workspace_line_lists_every_key_this_engine_reads() {
 
 pub(super) fn report_of(manifest: &str) -> StatusReport {
     let cfg = Config::parse(manifest).expect("the manifest parses");
-    build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new())
+    built(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new())
 }
 
 /// [`report_of`] over a manifest read from a file, as `run` reads it, so what is said of the
@@ -669,7 +688,7 @@ pub(super) fn report_of_file(manifest: &str) -> StatusReport {
     let path = dir.path().join("homma.toml");
     std::fs::write(&path, manifest).expect("writable");
     let cfg = Config::from_path(&path).expect("the manifest loads");
-    build_report(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new())
+    built(&cfg, Vec::new(), Vec::new(), empty_configs(), Vec::new())
 }
 
 #[test]

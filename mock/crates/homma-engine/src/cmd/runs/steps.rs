@@ -308,7 +308,8 @@ impl Runs<cli::milestone::Branches, set![cli::milestone::Milestone, Homma]> for 
     ) -> Result<Outcome> {
         let g = globals!(self, args);
         milestone::run(&g, &MilestoneOp::Branches {
-            repo: repo_of!(args),
+            repo:      repo_of!(args),
+            conflicts: **args.flag::<cli::milestone::Conflicts, _>(),
         })
     }
 }

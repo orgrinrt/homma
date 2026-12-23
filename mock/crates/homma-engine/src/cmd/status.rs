@@ -12,7 +12,9 @@
 //! By default it prints only what is not in the state it should be in. That is
 //! what the question is usually asking, and it is what keeps the answer
 //! readable across a workspace of thirty members. `--full` prints every
-//! population whole.
+//! population it reads whole.
+//!
+//! A call that names populations has those read and no other.
 //!
 //! The narrower verbs stay the place to see one population entirely, healthy
 //! entries included. What this buys is not having to know which of them to
@@ -36,11 +38,16 @@ use crate::cmd::stray_targets::{self, StrayTarget};
 use crate::cmd::{Outcome, config, util};
 use crate::output::{HumanRender, emit};
 
+pub mod only;
+
+use only::{Population, Selection};
+
 /// Top-level success payload for `homma status`.
 ///
 /// Fields are added rather than restructured as populations join, so anything
 /// reading this document keeps working and simply ignores what it does not
-/// know.
+/// know. A population is `None` where the call named others, and the document then
+/// has no key for it: an empty one would say it was read.
 #[derive(Debug, Serialize)]
 pub struct StatusReport {
     pub workspace:      WorkspaceLine,
@@ -59,22 +66,29 @@ pub struct StatusReport {
     /// Repositories the instance's scope names that no clone provides. Not an error: a
     /// container that has not attached one yet is ordinary. Empty with no scope.
     pub not_cloned:     Vec<String>,
-    pub forges:         Vec<ForgeLine>,
-    pub repos:          Vec<RepoLine>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub forges:         Option<Vec<ForgeLine>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repos:          Option<Vec<RepoLine>>,
     /// What the workspace's own tools said, in the order `[[status.inject]]`
     /// declares them. Empty where the manifest declares none, which is most of
     /// them.
-    pub injected:       Vec<Injected>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub injected:       Option<Vec<Injected>>,
     /// The agent surfaces, per repo, including the git hooks wiring.
-    pub agent:          Vec<RepoAgentState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent:          Option<Vec<RepoAgentState>>,
     /// The shared tool configs, per repo.
-    pub configs:        ConfigReport,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub configs:        Option<ConfigReport>,
     /// The working tree, per repo.
-    pub worktrees:      Vec<WorktreeLine>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub worktrees:      Option<Vec<WorktreeLine>>,
     /// Build directories other than the workspace's one `target/`, with their
     /// sizes. Empty is the healthy state, and it is the one thing here that
     /// is walked from the disk rather than read from a repository.
-    pub stray_targets:  Vec<StrayTarget>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stray_targets:  Option<Vec<StrayTarget>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -147,22 +161,45 @@ impl WorktreeLine {
     }
 }
 
+/// The populations read from beside the manifest, each where it was asked for.
+#[derive(Debug, Default)]
+struct Read {
+    injected:      Option<Vec<Injected>>,
+    agent:         Option<Vec<RepoAgentState>>,
+    configs:       Option<ConfigReport>,
+    worktrees:     Option<Vec<WorktreeLine>>,
+    stray_targets: Option<Vec<StrayTarget>>,
+}
+
 pub fn run(
     cfg: &Config,
     local: Result<Option<Local>, LocalError>,
     manifest_dir: &std::path::Path,
+    only: &Selection,
     full: bool,
     format: OutputFormat,
 ) -> Result<Outcome> {
     // Every population is gathered here rather than inside `build_report`, so
     // that stays a pure function of what it is handed and can be tested without
     // spawning or touching a disk.
-    let injected = homma_core::inject::run_all(&cfg.status, &cfg.workspace.path);
-    let agent = crate::cmd::agent::status::collect(cfg, None)?;
-    let configs = config::collect(cfg, None)?;
-    let worktrees = worktrees(cfg);
-    let mut report = build_report(cfg, injected, agent, configs, worktrees);
-    report.stray_targets = stray_targets::collect(&cfg.workspace.path, &cfg.scope);
+    let read = Read {
+        injected:      only.read(Population::Injected, || {
+            homma_core::inject::run_all(&cfg.status, &cfg.workspace.path)
+        }),
+        agent:         only
+            .read(Population::Agent, || {
+                crate::cmd::agent::status::collect(cfg, None)
+            })
+            .transpose()?,
+        configs:       only
+            .read(Population::Configs, || config::collect(cfg, None))
+            .transpose()?,
+        worktrees:     only.read(Population::Worktrees, || worktrees(cfg)),
+        stray_targets: only.read(Population::StrayTargets, || {
+            stray_targets::collect(&cfg.workspace.path, &cfg.scope)
+        }),
+    };
+    let mut report = build_report(cfg, only, read);
     report.carry_local(local);
     report.note_copy(manifest_dir);
     // The human rendering summarises and the document does not, so the flag
@@ -172,7 +209,7 @@ pub fn run(
     match format {
         OutputFormat::Human => {
             let mut out = std::io::stdout().lock();
-            report.render(&mut out, full)?;
+            report.render(&mut out, only, full)?;
         },
         OutputFormat::Json => emit(&report, format)?,
     }
@@ -218,13 +255,7 @@ fn worktrees(cfg: &Config) -> Vec<WorktreeLine> {
         .collect()
 }
 
-fn build_report(
-    cfg: &Config,
-    injected: Vec<Injected>,
-    agent: Vec<RepoAgentState>,
-    configs: ConfigReport,
-    worktrees: Vec<WorktreeLine>,
-) -> StatusReport {
+fn build_report(cfg: &Config, only: &Selection, read: Read) -> StatusReport {
     let (reads, reads_unknown) = match homma_core::config::keys() {
         Ok(keys) => (keys.read().iter().cloned().collect(), None),
         Err(e) => (Vec::new(), Some(e.to_string())),
@@ -246,33 +277,35 @@ fn build_report(
         unread: cfg.unread.clone(),
         unread_advice: cfg.unread_advice(),
     };
-    let forges = cfg
-        .forges
-        .iter()
-        .map(|(name, f)| {
-            ForgeLine {
-                name:      name.clone(),
-                kind:      forge_kind_str(f.kind).to_string(),
-                base_url:  f.base_url.clone(),
-                api_url:   f.api_url.clone(),
-                token_env: f.token_env.clone(),
-            }
-        })
-        .collect();
-    let repos = cfg
-        .repos
-        .iter()
-        .map(|(name, r)| {
-            RepoLine {
-                name:           name.clone(),
-                forge:          r.forge.clone(),
-                owner:          r.owner.clone(),
-                local_path:     r.local_path.display().to_string(),
-                public_branch:  cfg.defaults.public_branch.clone(),
-                working_branch: cfg.defaults.working_branch.clone(),
-            }
-        })
-        .collect();
+    let forges = only.read(Population::Forges, || {
+        cfg.forges
+            .iter()
+            .map(|(name, f)| {
+                ForgeLine {
+                    name:      name.clone(),
+                    kind:      forge_kind_str(f.kind).to_string(),
+                    base_url:  f.base_url.clone(),
+                    api_url:   f.api_url.clone(),
+                    token_env: f.token_env.clone(),
+                }
+            })
+            .collect()
+    });
+    let repos = only.read(Population::Repos, || {
+        cfg.repos
+            .iter()
+            .map(|(name, r)| {
+                RepoLine {
+                    name:           name.clone(),
+                    forge:          r.forge.clone(),
+                    owner:          r.owner.clone(),
+                    local_path:     r.local_path.display().to_string(),
+                    public_branch:  cfg.defaults.public_branch.clone(),
+                    working_branch: cfg.defaults.working_branch.clone(),
+                }
+            })
+            .collect()
+    });
     StatusReport {
         workspace,
         instance: None,
@@ -287,11 +320,11 @@ fn build_report(
             .collect(),
         forges,
         repos,
-        injected,
-        agent,
-        configs,
-        worktrees,
-        stray_targets: Vec::new(),
+        injected: read.injected,
+        agent: read.agent,
+        configs: read.configs,
+        worktrees: read.worktrees,
+        stray_targets: read.stray_targets,
     }
 }
 
@@ -328,8 +361,9 @@ impl StatusReport {
         }
     }
 
-    /// Render for a person. `full` prints every population whole.
-    pub fn render(&self, out: &mut dyn Write, full: bool) -> std::io::Result<()> {
+    /// Render for a person what was read. `full` prints it whole, and the forges and the
+    /// repositories are printed under it or where `only` names them.
+    pub fn render(&self, out: &mut dyn Write, only: &Selection, full: bool) -> std::io::Result<()> {
         writeln!(
             out,
             "workspace: {} ({})",
@@ -400,10 +434,11 @@ impl StatusReport {
                 self.not_cloned.join(", ")
             )?;
         }
-        if !self.forges.is_empty() && full {
+        let forges = self.forges.as_deref().unwrap_or_default();
+        if !forges.is_empty() && (full || only.names(Population::Forges)) {
             writeln!(out)?;
             writeln!(out, "forges:")?;
-            for f in &self.forges {
+            for f in forges {
                 let tok = f.token_env.as_deref().unwrap_or("<none>");
                 writeln!(
                     out,
@@ -412,10 +447,11 @@ impl StatusReport {
                 )?;
             }
         }
-        if !self.repos.is_empty() && full {
+        let repos = self.repos.as_deref().unwrap_or_default();
+        if !repos.is_empty() && (full || only.names(Population::Repos)) {
             writeln!(out)?;
             writeln!(out, "repos:")?;
-            for r in &self.repos {
+            for r in repos {
                 // A member with no forge prints as one rather than as a blank
                 // where a name should be, so the line says which state it is
                 // in instead of leaving the reader to guess at an empty field.
@@ -437,7 +473,7 @@ impl StatusReport {
         self.render_worktrees(out, full)?;
         self.render_stray_targets(out)?;
 
-        for block in &self.injected {
+        for block in self.injected.iter().flatten() {
             // A tool with nothing to say prints no heading: a clone whose config
             // turns a tool off (the dashboard, where a console replaces it) shows
             // no line for it, rather than an empty one.
@@ -477,6 +513,7 @@ impl StatusReport {
         let show: Vec<&RepoAgentState> = self
             .agent
             .iter()
+            .flatten()
             .filter(|a| {
                 match a.state {
                     AgentState::Configured | AgentState::NotConfigured => full,
@@ -514,13 +551,15 @@ impl StatusReport {
     }
 
     fn render_configs(&self, out: &mut dyn Write, full: bool) -> std::io::Result<()> {
-        if let Some(why) = &self.configs.unreadable {
+        let Some(configs) = &self.configs else {
+            return Ok(());
+        };
+        if let Some(why) = &configs.unreadable {
             writeln!(out)?;
             writeln!(out, "shared configs: could not be read: {why}")?;
             return Ok(());
         }
-        let show: Vec<_> = self
-            .configs
+        let show: Vec<_> = configs
             .repos
             .iter()
             .filter(|r| full || !r.is_quiet())
@@ -540,7 +579,7 @@ impl StatusReport {
                 writeln!(out, "    {}", f.says)?;
             }
         }
-        if self.configs.blocked {
+        if configs.blocked {
             writeln!(
                 out,
                 "  run `homma repo config init` to place what is missing"
@@ -550,7 +589,8 @@ impl StatusReport {
     }
 
     fn render_stray_targets(&self, out: &mut dyn Write) -> std::io::Result<()> {
-        if self.stray_targets.is_empty() {
+        let stray = self.stray_targets.as_deref().unwrap_or_default();
+        if stray.is_empty() {
             return Ok(());
         }
         writeln!(out)?;
@@ -558,7 +598,7 @@ impl StatusReport {
             out,
             "build directories other than the workspace's one target/:"
         )?;
-        for s in &self.stray_targets {
+        for s in stray {
             writeln!(out, "  {}  {}", stray_targets::human(s.bytes), s.path)?;
         }
         Ok(())
@@ -568,6 +608,7 @@ impl StatusReport {
         let show: Vec<&WorktreeLine> = self
             .worktrees
             .iter()
+            .flatten()
             .filter(|w| full || !w.is_quiet())
             .collect();
         if show.is_empty() {
@@ -612,10 +653,10 @@ fn missing_surfaces(a: &RepoAgentState) -> Vec<String> {
 impl HumanRender for StatusReport {
     /// The summarised form, which is what every caller through `emit` wants.
     ///
-    /// `run` bypasses this for the human path so `--full` can reach the
-    /// renderer; the trait has nowhere to carry a flag.
+    /// `run` bypasses this for the human path so `--full` and `--only` can
+    /// reach the renderer; the trait has nowhere to carry a flag.
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
-        self.render(out, false)
+        self.render(out, &Selection::default(), false)
     }
 }
 

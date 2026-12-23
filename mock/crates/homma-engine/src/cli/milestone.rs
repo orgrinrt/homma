@@ -14,6 +14,10 @@ flag! {
     pub Tag: Switch = "tag",
     "Also make the annotated tag `milestone/<n>` here, for where a push of tags works"
 }
+flag! {
+    pub Conflicts: Switch = "conflicts",
+    "Name the files in conflict under each branch, and not only their count"
+}
 
 operand! { pub RepoName: One<Text> = "repo", "the repository's directory name under the workspace root" }
 operand! { pub Sha: Optional<Text> = "sha", "a commit the trunk contains that contains the freeze" }
@@ -89,7 +93,7 @@ command! {
     pub Branches = "branches",
     "Every branch the trunk does not contain, with its changed lines, its conflicts against the \
      trunk and its call" {
-        flags: [],
+        flags: [Conflicts],
         operands: [RepoName],
         sub: [],
     }
