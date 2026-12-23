@@ -7,14 +7,16 @@
 //!
 //! The commit is built on a tip the caller read, through the plumbing and a
 //! scratch index, so no working tree is read or touched, and pushed without
-//! force. The remote takes it only while the branch is still at that tip, so a
-//! refused push says somebody else's write landed first, and the caller reads
-//! again and decides again. This is what a lease on the workspace trunk is
-//! taken with: two sessions can never both land a write over one read.
+//! force. The remote takes it only while the branch is still at that tip. Where a
+//! push does not go through the remote is asked where the branch is: moved, and
+//! somebody else's write landed first, so the caller reads again and decides
+//! again; still there, and the push was refused for another reason. This is what
+//! a lease on the workspace trunk is taken with: two sessions can never both land
+//! a write over one read.
 
 use std::path::Path;
 
-use crate::release::git::{self, GitError};
+use crate::release::git::{self, GitError, PushedTo};
 use crate::release::sh;
 
 /// What became of a swap.
@@ -22,7 +24,8 @@ use crate::release::sh;
 pub enum Swapped {
     /// The remote branch now points at this commit.
     Landed(String),
-    /// The branch moved past the tip the write was built on; nothing landed.
+    /// The branch is past the tip the write was built on, and not at the write: the caller reads
+    /// it again before it decides.
     Moved,
 }
 
@@ -44,16 +47,16 @@ pub fn swap_file(
 ) -> Result<Swapped, GitError> {
     let tree = tree_with(cwd, base, path, content)?;
     let commit = git::trimmed(cwd, &["commit-tree", &tree, "-p", base, "-m", message])?;
-    let refspec = format!("{commit}:refs/heads/{branch}");
-    let out = git::named(cwd, &["push", "--quiet", remote, &refspec], &[], None)?;
-    if !out.ok() {
-        if refused_as_moved(&out.stderr) {
-            return Ok(Swapped::Moved);
+    let to = PushedTo::named(cwd, remote)?;
+    if let Err(refused) = to.push(cwd, &commit, branch) {
+        // where the branch is says what became of the write; the words of the push do not, since an
+        // address or a server may say any of them
+        match to.tip(cwd, branch) {
+            Ok(Some(at)) if at == commit => {},
+            Ok(Some(at)) if at == git::sha(cwd, base)? => return Err(refused),
+            Ok(_) => return Ok(Swapped::Moved),
+            Err(_) => return Err(refused),
         }
-        return Err(GitError::Failed {
-            command: out.command_line(),
-            stderr:  out.stderr,
-        });
     }
     // The tracking ref is a convenience for a read straight after; the write has
     // landed whatever becomes of it, and the next fetch sets it anyway.
@@ -63,13 +66,6 @@ pub fn swap_file(
         &commit,
     ]);
     Ok(Swapped::Landed(commit))
-}
-
-/// Whether a refused push says the branch is not where the write was built.
-fn refused_as_moved(stderr: &str) -> bool {
-    ["[rejected]", "non-fast-forward", "fetch first"]
-        .iter()
-        .any(|m| stderr.contains(m))
 }
 
 /// The tree of `base` with `path` set to `content`, or without it, built in a

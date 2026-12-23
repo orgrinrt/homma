@@ -610,12 +610,29 @@ pub fn made_show(cwd: &Path, path: &str) -> Result<Option<String>, GitError> {
 }
 
 /// The object the tag `tag` names on `remote`, the tag object for an annotated
-/// one, fetched into the clone's objects without writing any ref, so a tag the
-/// clone should not hold is looked at and not kept.
+/// one, as the remote answers it, brought into the clone's objects without
+/// writing any ref, so a tag the clone should not hold is looked at and not kept.
+/// What git writes of its last fetch is neither read nor written, since any other
+/// session's fetch writes it over.
 pub fn fetch_tag_object(cwd: &Path, remote: &str, tag: &str) -> Result<String, GitError> {
     let refspec = format!("refs/tags/{tag}");
-    git(cwd, &["fetch", "--quiet", "--no-tags", remote, &refspec])?;
-    trimmed(cwd, &["rev-parse", "--verify", "FETCH_HEAD"])
+    let object = remote::tag_object(cwd, remote, tag)?;
+    git(cwd, &[
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        remote,
+        &refspec,
+    ])?;
+    // a tag moved since it was answered brings another object than the one asked for
+    trimmed(cwd, &[
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        &format!("{object}^{{object}}"),
+    ])
+    .map_err(|_| GitError::Missing(format!("the object of `{tag}` on `{remote}`, {object},")))
 }
 
 /// The tag `tag` in the clone, naming `object`, where the clone holds no tag of

@@ -173,3 +173,41 @@ fn no_scratch_index_is_left_behind() {
         .collect();
     assert!(left.is_empty());
 }
+
+#[test]
+fn a_push_the_remote_refuses_is_no_lost_race_whatever_its_words_hold() {
+    // Mutation: the words of the push read for a race, which an address, a branch or what a server
+    // says may hold, has the caller read again and try again over a branch that never moved.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    let old = t._tmp.path().join("remote.git");
+    let new = t._tmp.path().join("non-fast-forward.git");
+    std::fs::rename(old, &new).unwrap();
+    git(&t.a, &[
+        "remote",
+        "set-url",
+        "origin",
+        new.to_str().unwrap(),
+    ]);
+    git(&new, &["config", "receive.maxInputSize", "1"]);
+    let said = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a")
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("remote rejected"), "{said}");
+    assert_eq!(git::fetch_branch(&t.a, "origin", "main").unwrap(), tip);
+}
+
+#[test]
+fn a_write_that_landed_is_landed_though_its_push_says_it_failed() {
+    // Mutation: the exit of the push alone believed, which is an error over a lease that is held.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    let script = t._tmp.path().join("receive");
+    std::fs::write(&script, "git-receive-pack \"$1\"\nexit 1\n").unwrap();
+    let receive = format!("sh {}", script.display());
+    git(&t.a, &["config", "remote.origin.receivepack", &receive]);
+    let done = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a").unwrap();
+    let now = git::fetch_branch(&t.b, "origin", "main").unwrap();
+    assert_ne!(now, tip);
+    assert_eq!(done, Swapped::Landed(now));
+}

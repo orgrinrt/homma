@@ -76,8 +76,8 @@ fn a_route_that_answers_done_and_made_no_tag_stops_the_release() {
     let s = setup(&runner, &writes, &p, "dev");
     let err = release(&s, f.root(), Level::Patch, Some(&green_run(&tip)), false).unwrap_err();
     assert!(
-        matches!(&err, ReleaseError::Git(GitError::Failed { command, .. }) if command.contains("refs/tags/v0.1.1")),
-        "the fetch of the tag is what refuses: {err}"
+        matches!(&err, ReleaseError::Git(GitError::Missing(what)) if what.contains("the tag `v0.1.1`")),
+        "the remote's answer about the tag is what refuses: {err}"
     );
     let root = f.root().to_string_lossy().into_owned();
     let calls = runner.calls.borrow();

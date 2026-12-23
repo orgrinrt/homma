@@ -399,3 +399,46 @@ fn a_read_naming_its_repository_by_its_directory_gives_the_same_with_another_s_v
     assert_eq!(reached.stdout.trim(), sha(o, "HEAD").unwrap());
     assert_ne!(reached.stdout.trim(), unset.2);
 }
+
+#[test]
+fn a_tags_object_is_the_remotes_answer_and_no_other_fetchs() {
+    // Mutation: the object read from `FETCH_HEAD`, which every fetch of the clone writes over, is
+    // whatever another session fetched last.
+    let d = repo();
+    let far = tempfile::tempdir().unwrap();
+    let to = far.path().to_str().unwrap();
+    let h = head(d.path()).unwrap();
+    tag_annotated(d.path(), "v1", &h, "v1").unwrap();
+    git(far.path(), &["init", "--quiet", "--bare"]).unwrap();
+    git(d.path(), &["remote", "add", "far", to]).unwrap();
+    git(d.path(), &[
+        "push",
+        "--quiet",
+        "far",
+        "refs/tags/v1",
+        "HEAD:refs/heads/v1",
+    ])
+    .unwrap();
+    // a tag whose name ends as the one asked for does, listed before it
+    git(d.path(), &[
+        "push",
+        "--quiet",
+        "far",
+        "HEAD:refs/tags/a/refs/tags/v1",
+    ])
+    .unwrap();
+    let object = trimmed(d.path(), &["rev-parse", "refs/tags/v1"]).unwrap();
+    git(d.path(), &["tag", "-d", "v1"]).unwrap();
+    let theirs = d.path().join(".git/FETCH_HEAD");
+    std::fs::write(&theirs, "another session's\n").unwrap();
+    assert_eq!(fetch_tag_object(d.path(), "far", "v1").unwrap(), object);
+    assert_eq!(
+        std::fs::read_to_string(&theirs).unwrap(),
+        "another session's\n"
+    );
+    assert!(tags(d.path()).unwrap().is_empty(), "no tag is written");
+    assert!(matches!(
+        fetch_tag_object(d.path(), "far", "v2"),
+        Err(GitError::Missing(what)) if what.contains("v2")
+    ));
+}

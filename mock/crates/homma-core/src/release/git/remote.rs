@@ -35,6 +35,19 @@ pub fn remote_tags(cwd: &Path, remote: &str) -> Result<Vec<(String, String)>, Gi
     Ok(peeled)
 }
 
+/// The object `remote` holds the tag `tag` as, the tag object for an annotated one.
+pub(super) fn tag_object(cwd: &Path, remote: &str, tag: &str) -> Result<String, GitError> {
+    let wanted = format!("refs/tags/{tag}");
+    let out = bounded(cwd, &["ls-remote", remote, &wanted])?;
+    // the name asked for is matched at its end, so another ref may answer to it too
+    out.stdout
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .find(|(_, name)| *name == wanted)
+        .map(|(sha, _)| sha.to_string())
+        .ok_or_else(|| GitError::Missing(format!("the tag `{tag}` on `{remote}`")))
+}
+
 /// git in `cwd` asking a remote, with the bound on how long the remote may stay silent that every
 /// ask of one here has, and the refusal of an exit other than zero.
 pub(crate) fn bounded(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {

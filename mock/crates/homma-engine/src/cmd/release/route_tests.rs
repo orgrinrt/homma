@@ -186,6 +186,9 @@ impl Forge for Releases {
 /// Which of the two the release forge built for `kind` and `route` asks for a
 /// release: the runner's calls and the client's releases.
 fn ask_a_release(kind: ForgeKind, route: Option<&Path>) -> (Vec<String>, Vec<String>) {
+    let clone = tempfile::tempdir().unwrap();
+    let made = sh::run(clone.path(), "git", &["init", "--quiet"]).unwrap();
+    assert!(made.ok(), "{}", made.log());
     let runner = Calls::default();
     let client = Releases::default();
     let writes = release_forge(kind, route, &runner, ByClient {
@@ -195,15 +198,13 @@ fn ask_a_release(kind: ForgeKind, route: Option<&Path>) -> (Vec<String>, Vec<Str
         remote: "origin",
     });
     writes
-        .release(
-            Path::new("/clone"),
-            "v0.1.1",
-            &Version::new(0, 1, 1),
-            "## 0.1.1",
-        )
+        .release(clone.path(), "v0.1.1", &Version::new(0, 1, 1), "## 0.1.1")
         .unwrap();
     drop(writes);
-    (runner.0.into_inner(), client.0.into_inner())
+    let clone = clone.path().to_str().unwrap();
+    let ran = runner.0.into_inner();
+    let ran = ran.iter().map(|c| c.replace(clone, "<clone>")).collect();
+    (ran, client.0.into_inner())
 }
 
 #[test]
@@ -218,7 +219,11 @@ fn a_forgejo_repo_releases_through_its_client_even_where_the_route_is_named() {
 #[test]
 fn a_github_repo_releases_through_the_route_where_it_is_named_and_the_client_where_not() {
     let (ran, released) = ask_a_release(ForgeKind::Github, Some(Path::new("/ws/route")));
-    assert_eq!(ran, ["/ws/route release /clone v0.1.1"]);
+    // the body is a file of the clone, named for the process
+    let body = format!("homma-release-body-{}", std::process::id());
+    assert_eq!(ran, [format!(
+        "/ws/route release <clone> v0.1.1 <clone>/.git/{body}"
+    )]);
     assert!(
         released.is_empty(),
         "the client made a release: {released:?}"

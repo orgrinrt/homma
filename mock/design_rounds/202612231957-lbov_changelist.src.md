@@ -45,3 +45,11 @@ The source of `202612231957-lbov_changelist.doc.lock.md`. Tests first, each seen
 ## CHANGE: `mock/crates/homma-core/src/release/history_tests.rs`
 
 - NEW: a signed orphan is tagged again with its message and not its signature.
+
+## CHANGE: `mock/crates/homma-core/src/release/run_route_refusal_tests.rs`
+
+- A route that says it made a tag and made none is refused by the remote's answer that it has no such tag, FROM by the fetch.
+
+## CHANGE: `mock/crates/homma-engine/src/cmd/release/route_tests.rs`
+
+- The release asked of the route is asked in a repository, since the body is a file of its git directory, and the call is held to naming that file.
