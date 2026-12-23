@@ -1,0 +1,11 @@
+[package]
+name = "sketch-murre-outlines-rust-on-the-pinned-nightly"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+murre-core = { git = "ssh://git@github.com/orgrinrt/murre", branch = "dev" }
+murre-rust = { git = "ssh://git@github.com/orgrinrt/murre", branch = "dev" }

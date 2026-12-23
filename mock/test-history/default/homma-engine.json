@@ -236,6 +236,7 @@
     "homma-engine::org_smoke": "bdd0f3ea2bb527d25fd9afa371762b8843833473ad40519f8d67b5830041ee26",
     "homma-engine::read": "f4d59b18c726de4402e57e9c942252d17e292ceca01bdf523f131fa5f72a05a4",
     "homma-engine::read_kept": "e4335d085dc4e40351f8602f605cdd3df1d2b169d4b84ba1c97caca139a5e509",
+    "homma-engine::read_outline": "8812f2be9c429add8f83bc5a88ec1e5704f22ae433cd5489af1e5adb8bad62da",
     "homma-engine::regen_registrations": "c951d3d81638166a304b6df43656f5bd67b03850c115ce63456959f8f66cec49",
     "homma-engine::regen_writes_smoke": "3113cb50d0cf7a48d654b4ad0c3339910fc53f97bc6504211b3c6796575f3579",
     "homma-engine::registry_writes_smoke": "034faee90c8fb9eac7b4e260afafadf88ce0d1bccfa5ae0b64130d284c1f2237",

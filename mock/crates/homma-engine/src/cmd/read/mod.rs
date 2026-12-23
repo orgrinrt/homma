@@ -6,8 +6,8 @@
 //! `homma read <path>`: a file whole, or first what a long one holds.
 //!
 //! What a file over the threshold gives is chosen in [`Kind::of`], by the ending of its name: prose
-//! has an abstract made by a small model ([`made`]) and kept by the file's bytes ([`store`]), and any
-//! other file is printed through the frame.
+//! has an abstract made by a small model ([`made`]) and kept by the file's bytes ([`store`]), code of a
+//! language with a parser its outline ([`outline`]), and any other file is printed through the frame.
 
 use std::path::Path;
 
@@ -17,17 +17,19 @@ use homma_core::Config;
 use kolli::set;
 use serde::Serialize;
 
-use crate::cli::values::{FilePath, LinesOf};
+use crate::cli::values::{FilePath, LineRange, LinesOf};
 use crate::cli::{Homma, OutputFormat, read as cli};
 use crate::cmd::more::{self, Answer, Cut, Line, Word};
 use crate::cmd::{Outcome, summary};
 
 pub mod made;
+pub mod outline;
 pub mod store;
 #[cfg(test)]
 mod tests;
 
 use made::{ABSTRACT_BYTES, Made, Maker};
+use outline::{Language, Lines};
 use store::Stores;
 
 /// Which form of the file was asked for.
@@ -41,11 +43,13 @@ pub enum Asked {
 }
 
 /// What a file over the threshold gives.
-///
-/// An outline of code is a third, for the endings a reader of a language takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 enum Kind {
+    /// Its abstract.
     Prose,
+    /// Its outline.
+    Code(Language),
+    /// Itself, through the frame.
     Other,
 }
 
@@ -54,7 +58,7 @@ impl Kind {
         if cfg.prose.iter().any(|ending| ending.ends(name)) {
             Self::Prose
         } else {
-            Self::Other
+            Language::of_name(name).map_or(Self::Other, Self::Code)
         }
     }
 }
@@ -66,7 +70,17 @@ enum Form {
     Whole,
     Range,
     Abstract,
+    Outline,
     Summary,
+}
+
+/// The sizes a file is held to, in bytes.
+#[derive(Debug, Clone, Copy)]
+struct Sizes {
+    /// The threshold: up to it a file is printed whole.
+    whole: usize,
+    /// The frame's cap, the least a choice gives beyond what was printed.
+    cap:   usize,
 }
 
 /// What is printed of a file.
@@ -76,6 +90,8 @@ struct Told {
     cut:         Cut,
     /// Whether an abstract says it holds the whole file.
     holds_whole: Option<bool>,
+    /// The lines of an outline's first item.
+    first:       Option<Lines>,
     /// Why the text is not what was asked for first, where it is not.
     note:        Option<String>,
     /// What else standard error is told, a line each.
@@ -89,6 +105,7 @@ impl Told {
             text,
             cut,
             holds_whole: None,
+            first: None,
             note: None,
             said: Vec::new(),
         }
@@ -162,11 +179,11 @@ fn told(
     text: String,
     asked: Asked,
     cfg: &ReadConfig,
-    whole: usize,
+    sizes: Sizes,
     maker: impl FnOnce() -> Result<Maker>,
 ) -> Result<Result<Told, String>> {
     let kind = Kind::of(path, cfg);
-    let short = text.len() <= whole;
+    let short = text.len() <= sizes.whole;
     Ok(Ok(match (asked, kind) {
         (Asked::Whole, _) => Told::of(Form::Whole, text, Cut::Never),
         (Asked::Lines(lines), _) => {
@@ -175,7 +192,7 @@ fn told(
                 Err(why) => return Ok(Err(why)),
             }
         },
-        (Asked::Summary, Kind::Other) => {
+        (Asked::Summary, Kind::Code(_) | Kind::Other) => {
             return Ok(Err(format!(
                 "no summary is made of `{path}`, which `prose` under `[read]` does not name as prose"
             )));
@@ -186,6 +203,12 @@ fn told(
                 text,
                 format!("nothing here outlines `{path}`, so it is as it is"),
             )
+        },
+        (Asked::First, Kind::Code(language)) => {
+            match language.outline(&text, sizes.cap) {
+                Ok(outline) => outlined(&text, outline),
+                Err(why) => Told::instead(text, format!("no outline of `{path}`: {why}")),
+            }
         },
         (Asked::First, Kind::Prose) => {
             let mut maker = maker()?;
@@ -231,6 +254,20 @@ fn abstracted(text: &str, made: &Made) -> Told {
     }
 }
 
+/// The outline `made` of `text`, and what standard error is told of it.
+fn outlined(text: &str, made: outline::Outline) -> Told {
+    Told {
+        first: Some(made.first),
+        said: vec![format!(
+            "an outline, of {} items in {} bytes and {} lines",
+            made.items,
+            text.len(),
+            text.lines().count()
+        )],
+        ..Told::of(Form::Outline, made.text, Cut::AtTheCap)
+    }
+}
+
 /// `homma read`: `path` as `asked`, through the frame. Exit 1 and one line where it gives nothing.
 ///
 /// # Errors
@@ -255,8 +292,11 @@ pub fn run(
     let (bytes, lines) = (text.len(), text.lines().count());
     let size = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
     // Under a cap and an abstract the raw file is hardly longer than the abstract that offers it.
-    let whole =
-        size(read.whole_bytes).max(size(more.cap_bytes.get()).saturating_add(ABSTRACT_BYTES));
+    let cap = size(more.cap_bytes.get());
+    let sizes = Sizes {
+        whole: size(read.whole_bytes).max(cap.saturating_add(ABSTRACT_BYTES)),
+        cap,
+    };
     let maker = || {
         Ok(match cfg {
             Some((cfg, ws)) => {
@@ -268,7 +308,7 @@ pub fn run(
             None => Maker::of(homma_api::SummaryConfig::default(), None),
         })
     };
-    let told = match told(path, text, asked, &read, whole, maker)? {
+    let told = match told(path, text, asked, &read, sizes, maker)? {
         Ok(told) => told,
         Err(why) => return refused(&why),
     };
@@ -286,16 +326,24 @@ pub fn run(
         return printed(root, &more, Cut::Never, &Answer::of(text), &told);
     }
     let mut answer = match told.form {
-        Form::Whole | Form::Range => Answer::of(told.text.clone()),
+        Form::Whole | Form::Range | Form::Outline => Answer::of(told.text.clone()),
         Form::Abstract | Form::Summary => Answer::made(told.text.clone()),
     };
-    if let Some(holds) = told.holds_whole {
-        let line = || Line::<cli::Read, set![Homma]>::new();
-        let file = || Word::<FilePath>::read(path);
-        if !holds {
-            let typed = line().with::<cli::Summary, _>().operand(file()?).typed();
-            answer = answer.choice("the full summary", typed);
-        }
+    let line = || Line::<cli::Read, set![Homma]>::new();
+    let file = || Word::<FilePath>::read(path);
+    if let Some(lines) = told.first {
+        let lines = Word::<LineRange>::read(&lines.to_string())?;
+        let typed = line()
+            .with_value::<cli::Lines, _>(lines)
+            .operand(file()?)
+            .typed();
+        answer = answer.choice("the lines of an item, here the first", typed);
+    }
+    if told.holds_whole == Some(false) {
+        let typed = line().with::<cli::Summary, _>().operand(file()?).typed();
+        answer = answer.choice("the full summary", typed);
+    }
+    if matches!(told.form, Form::Abstract | Form::Outline) {
         let typed = line().with::<cli::Whole, _>().operand(file()?).typed();
         answer = answer.choice("the full raw file", typed);
     }
