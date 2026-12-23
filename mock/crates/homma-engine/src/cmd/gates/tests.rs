@@ -23,6 +23,8 @@ fn test_root(workspace: &Path) -> homma_api::Root {
 }
 use super::*;
 
+mod hooks_path;
+
 #[test]
 fn install_writes_executable_script_and_returns_entry() {
     let dir = tempfile::tempdir().unwrap();
@@ -113,8 +115,8 @@ fn script_body_handles_empty_repo_list() {
 // End-to-end bash-execution tests for the rendered gate script. The
 // script reads JSON from stdin via `jq`, walks the workspace's
 // member-repo table to find a covering repo, then asks homma about that
-// repo's mockspace adoption surfaces (the declared mock dir and the
-// launcher pin) and reads `core.hooksPath` itself. All exit codes are 0;
+// repo's mockspace adoption surfaces (the declared mock dir, the launcher
+// pin and whether the hooks path counts as one). All exit codes are 0;
 // the allow/deny signal travels through stdout's JSON payload.
 //
 // Each test renders the script via gate_script(), writes it into a
@@ -513,270 +515,6 @@ fn gate_e2e_zero_adoption_emits_no_deny() {
     );
 }
 
-/// Point a repo's `core.hooksPath` at the directory git-shook generates,
-/// which is what `git shook install` writes and where its dispatcher runs
-/// the entries a repository's manifests declare.
-fn point_hooks_path_at_shook(repo: &Path) {
-    std::process::Command::new("git")
-        .args(["init", "--quiet"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    let common = std::process::Command::new("git")
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    let common = String::from_utf8_lossy(&common.stdout).trim().to_string();
-    std::process::Command::new("git")
-        .args(["config", "core.hooksPath", &format!("{common}/shook/hooks")])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-}
-
-#[test]
-fn gate_e2e_a_git_shook_hooks_path_is_not_a_mockspace_surface() {
-    // A repository that never adopted mockspace and did adopt git-shook:
-    // no mock/, no alias, and a hooks path pointing at git-shook's own
-    // dispatcher directory. Counting that as mockspace's reads one surface
-    // of three, which is drift, and refuses every commit in a repository
-    // with nothing wrong with it and nothing `homma agent regen` can fix.
-    let dir = tempfile::tempdir().unwrap();
-    let repo = fake_repo(dir.path(), "acre", false, false);
-    fs::write(repo.join("mockspace.toml"), "mock_dir = \"mock\"\n").unwrap();
-    point_hooks_path_at_shook(&repo);
-    let repos = vec![("acre".to_string(), repo.to_string_lossy().to_string())];
-    let input = input_json("git commit -m hi", &repo.to_string_lossy());
-    let out = run_gate(&repos, &input);
-    assert!(
-        !out.contains("\"permissionDecision\":\"deny\""),
-        "git-shook's hooks path is not mockspace's; got: {out}",
-    );
-}
-
-#[test]
-fn gate_e2e_a_git_shook_hooks_path_counts_in_a_repo_that_adopted_mockspace() {
-    // applets and homma: the mock directory, the launcher pin, and the hooks
-    // path at git-shook's dispatcher, through which mockspace's hooks run.
-    // That is full adoption, and reading the path as unset refused every
-    // commit in them.
-    let dir = tempfile::tempdir().unwrap();
-    let repo = fake_repo(dir.path(), "applets", true, false);
-    fs::write(
-        repo.join("mockspace.toml"),
-        "mock_dir = \"mock\"\nmockspace_branch = \"dev\"\n",
-    )
-    .unwrap();
-    point_hooks_path_at_shook(&repo);
-    let repos = vec![("applets".to_string(), repo.to_string_lossy().to_string())];
-    let input = input_json("git commit -m hi", &repo.to_string_lossy());
-    let out = run_gate(&repos, &input);
-    assert!(
-        !out.contains("\"permissionDecision\":\"deny\""),
-        "mock dir, pin and git-shook's hooks path is full adoption; got: {out}",
-    );
-}
-
-#[test]
-fn gate_e2e_a_git_shook_hooks_path_with_the_mock_dir_still_wants_the_pin() {
-    // The shook path counts once the repo adopted mockspace, and the gate
-    // still names what is missing: here the pin, and not the hooks path.
-    let dir = tempfile::tempdir().unwrap();
-    let repo = fake_repo(dir.path(), "applets", true, false);
-    fs::write(repo.join("mockspace.toml"), "mock_dir = \"mock\"\n").unwrap();
-    point_hooks_path_at_shook(&repo);
-    let repos = vec![("applets".to_string(), repo.to_string_lossy().to_string())];
-    let input = input_json("git commit -m hi", &repo.to_string_lossy());
-    let out = run_gate(&repos, &input);
-    assert!(
-        out.contains("\"permissionDecision\":\"deny\"") && out.contains("no launcher pin"),
-        "the missing pin is still drift; got: {out}",
-    );
-    assert!(
-        !out.contains("core.hooksPath is not set"),
-        "git-shook's path in an adopted repo is the hooks surface; got: {out}",
-    );
-}
-
-#[test]
-fn gate_e2e_a_hooks_path_that_is_not_git_shooks_still_counts() {
-    // The boundary, and the reason the check compares against the
-    // directory git-shook generates rather than matching a spelling: any
-    // other hooks path is still evidence that mockspace's hooks are wired,
-    // so a repository carrying that and nothing else is still drift.
-    let dir = tempfile::tempdir().unwrap();
-    let repo = fake_repo(dir.path(), "acre", false, true);
-    fs::write(repo.join("mockspace.toml"), "mock_dir = \"mock\"\n").unwrap();
-    let repos = vec![("acre".to_string(), repo.to_string_lossy().to_string())];
-    let input = input_json("git commit -m hi", &repo.to_string_lossy());
-    let out = run_gate(&repos, &input);
-    assert!(
-        out.contains("\"permissionDecision\":\"deny\""),
-        "a hooks path that is not git-shook's is still a surface; got: {out}",
-    );
-}
-
-/// `repo` made a git repository, with `core.hooksPath` set to `value` as written.
-fn set_hooks_path_value(repo: &Path, value: &str) {
-    for args in [vec!["init", "--quiet"], vec!["config", "core.hooksPath", value]] {
-        let out = std::process::Command::new("git")
-            .args(&args)
-            .current_dir(repo)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{args:?}");
-    }
-}
-
-/// git's common directory for `repo`, absolute, which is where git-shook
-/// generates its dispatcher directory.
-fn common_dir_of(repo: &Path) -> String {
-    let out = std::process::Command::new("git")
-        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
-
-/// A link named `clone` to `target`, in a directory of its own which the
-/// caller keeps.
-fn linked_clone(target: &Path) -> (tempfile::TempDir, std::path::PathBuf) {
-    let holder = tempfile::tempdir().unwrap();
-    let link = holder.path().join("clone");
-    std::os::unix::fs::symlink(target, &link).unwrap();
-    (holder, link)
-}
-
-/// Whether the gate lets a commit in `repo` through, run on the repository as
-/// it is reached by `reached`.
-fn gate_allows(name: &str, reached: &Path) -> bool {
-    let repos = vec![(name.to_string(), reached.to_string_lossy().to_string())];
-    let input = input_json("git commit -m hi", &reached.to_string_lossy());
-    !run_gate(&repos, &input).contains("\"permissionDecision\":\"deny\"")
-}
-
-#[test]
-fn gate_e2e_a_spelling_of_git_shooks_directory_is_git_shooks_in_a_repo_with_neither_surface() {
-    // The same directory spelled four other ways than git-shook writes it:
-    // each is git-shook's alone in a repository with neither the mock
-    // directory nor the pin, so none of them is a surface and none is drift.
-    for spelling in ["relative", "trailing slash", "current directory step", "through a link"] {
-        let dir = tempfile::tempdir().unwrap();
-        let repo = fake_repo(dir.path(), "acre", false, false);
-        fs::write(repo.join("mockspace.toml"), "mock_dir = \"mock\"\n").unwrap();
-        set_hooks_path_value(&repo, "unset");
-        let common = common_dir_of(&repo);
-        let (_holder, link) = linked_clone(&repo);
-        let (value, reached) = match spelling {
-            "relative" => (".git/shook/hooks".to_string(), repo.clone()),
-            "trailing slash" => (format!("{common}/shook/hooks/"), repo.clone()),
-            "current directory step" => (format!("{common}/./shook/hooks"), repo.clone()),
-            _ => (format!("{}/.git/shook/hooks", link.display()), link.clone()),
-        };
-        set_hooks_path_value(&repo, &value);
-        assert!(
-            gate_allows("acre", &reached),
-            "{spelling}: {value} is git-shook's directory and counts as no surface"
-        );
-    }
-}
-
-#[test]
-fn gate_e2e_git_shooks_directory_with_the_pin_and_no_mock_dir_names_the_mock_dir() {
-    // The control, held as it was: the pin and git-shook's directory without
-    // the mock directory is two surfaces of three, and the gate names the
-    // directory that is missing and not the hooks path.
-    let dir = tempfile::tempdir().unwrap();
-    let repo = fake_repo(dir.path(), "applets", false, false);
-    fs::write(
-        repo.join("mockspace.toml"),
-        "mock_dir = \"mock\"\nmockspace_branch = \"dev\"\n",
-    )
-    .unwrap();
-    point_hooks_path_at_shook(&repo);
-    let repos = vec![("applets".to_string(), repo.to_string_lossy().to_string())];
-    let input = input_json("git commit -m hi", &repo.to_string_lossy());
-    let out = run_gate(&repos, &input);
-    assert!(
-        out.contains("\"permissionDecision\":\"deny\"") && out.contains("is missing but other"),
-        "the missing mock directory is drift; got: {out}",
-    );
-    assert!(
-        !out.contains("core.hooksPath is not set"),
-        "git-shook's path in a repo with the pin is the hooks surface; got: {out}",
-    );
-}
-
-#[test]
-fn the_gate_and_the_hooks_reader_agree_over_every_spelling() {
-    // The gate is shell and the reader is homma-core's `hooks_path`, and they
-    // answer one question: is the configured value git-shook's directory.
-    // Over each spelling both are held to the answer the spelling has, so
-    // neither can drift from the other, and in a repository with neither
-    // surface the gate allows exactly where the reader says it is git-shook's.
-    let spellings: [(&str, bool); 9] = [
-        ("as git-shook writes it", true),
-        ("relative", true),
-        ("trailing slash", true),
-        ("current directory step", true),
-        ("through a link to the clone", true),
-        ("through a link to the git directory", true),
-        ("outside the clone with no link", false),
-        ("a lookalike relative", false),
-        ("relative with a parent not made", false),
-    ];
-    for (spelling, is_shook) in spellings {
-        let dir = tempfile::tempdir().unwrap();
-        let repo = fake_repo(dir.path(), "acre", false, false);
-        fs::write(repo.join("mockspace.toml"), "mock_dir = \"mock\"\n").unwrap();
-        set_hooks_path_value(&repo, "unset");
-        let common = common_dir_of(&repo);
-        let (_holder, link) = linked_clone(&repo);
-        let alias = dir.path().join("alias");
-        std::os::unix::fs::symlink(repo.join(".git"), &alias).unwrap();
-        let outside = tempfile::tempdir().unwrap();
-        fs::create_dir_all(outside.path().join("shook/hooks")).unwrap();
-        let (value, reached) = match spelling {
-            "as git-shook writes it" => (format!("{common}/shook/hooks"), repo.clone()),
-            "relative" => (".git/shook/hooks".to_string(), repo.clone()),
-            "trailing slash" => (format!("{common}/shook/hooks/"), repo.clone()),
-            "current directory step" => (format!("{common}/./shook/hooks"), repo.clone()),
-            "through a link to the clone" => {
-                (format!("{}/.git/shook/hooks", link.display()), link.clone())
-            },
-            "through a link to the git directory" => {
-                (format!("{}/shook/hooks", alias.display()), repo.clone())
-            },
-            "outside the clone with no link" => {
-                (
-                    format!(
-                        "{}/shook/hooks",
-                        outside.path().canonicalize().unwrap().display()
-                    ),
-                    repo.clone(),
-                )
-            },
-            "a lookalike relative" => ("shook/hooks".to_string(), repo.clone()),
-            _ => ("tooling/hooks".to_string(), repo.clone()),
-        };
-        set_hooks_path_value(&repo, &value);
-        let read = homma_core::hooks::install::hooks_path(&reached).unwrap();
-        let shook = homma_core::hooks::shook::hooks_dir(&reached).unwrap();
-        assert_eq!(
-            read.as_ref() == Some(&shook),
-            is_shook,
-            "reader, {spelling}: {value}"
-        );
-        assert_eq!(
-            gate_allows("acre", &reached),
-            is_shook,
-            "gate, {spelling}: {value}"
-        );
-    }
-}
-
 #[test]
 fn gate_e2e_an_alias_does_not_stand_in_for_the_launcher_pin() {
     // The legacy `cargo mock` alias is not a surface: the launcher answers
@@ -924,6 +662,8 @@ enum Answer {
     Absent,
     /// This text, exit 0: homma answering with something that is not the report.
     Literal(&'static str),
+    /// The same, a text the case makes.
+    Text(String),
 }
 
 /// The same, with `status` saying what the stub answers to `agent status`.
@@ -935,6 +675,17 @@ fn run_gate_in_a_workspace_with(
     status: Answer,
     stderr_noise: bool,
 ) -> String {
+    let out = gate_in_a_workspace(homma_body, with_manifest, status, stderr_noise);
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// The same, with both streams of the run.
+fn gate_in_a_workspace(
+    homma_body: Option<&str>,
+    with_manifest: bool,
+    status: Answer,
+    stderr_noise: bool,
+) -> std::process::Output {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
@@ -970,6 +721,7 @@ fn run_gate_in_a_workspace_with(
             )])
         },
         Answer::Literal(text) => fs::write(stub_dir.join("status-acre.json"), text).unwrap(),
+        Answer::Text(text) => fs::write(stub_dir.join("status-acre.json"), text).unwrap(),
         Answer::Absent => {},
     }
     let mut child = Command::new("bash")
@@ -987,8 +739,7 @@ fn run_gate_in_a_workspace_with(
         .unwrap()
         .write_all(input.as_bytes())
         .unwrap();
-    let out = child.wait_with_output().expect("bash would not finish");
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    child.wait_with_output().expect("bash would not finish")
 }
 
 #[test]

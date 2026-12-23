@@ -348,3 +348,66 @@ fn a_mock_dir_is_read_as_the_toml_reads_it() {
     .unwrap();
     assert_eq!(probe("b", &indented).surfaces.mock_dir_name, "mock");
 }
+
+/// The repo `r` under `dir`, adopted, with the mock directory and the pin where each is asked for, and
+/// its hooks path set to `value`.
+fn adopted(dir: &Path, mock_dir: bool, pin: bool, value: &str) -> std::path::PathBuf {
+    let repo = dir.join("r");
+    fs::create_dir_all(&repo).unwrap();
+    if mock_dir {
+        fs::create_dir_all(repo.join("mock")).unwrap();
+    }
+    let pin = if pin { "mockspace_branch = \"dev\"\n" } else { "" };
+    fs::write(
+        repo.join("mockspace.toml"),
+        format!("mock_dir = \"mock\"\n{pin}"),
+    )
+    .unwrap();
+    homma_core::testing::init_repo(&repo);
+    homma_core::testing::set_hooks_path(&repo, value);
+    repo
+}
+
+#[test]
+fn git_shooks_directory_counts_as_mockspaces_only_beside_another_surface() {
+    for (mock_dir, pin, value, counts) in [
+        (false, false, ".git/shook/hooks", false),
+        (true, false, ".git/shook/hooks", true),
+        (false, true, ".git/shook/hooks", true),
+        (true, true, ".git/shook/hooks", true),
+        (false, false, "elsewhere", true),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = adopted(dir.path(), mock_dir, pin, value);
+        let s = probe("r", &repo).surfaces;
+        assert_eq!(s.mockspace_hooks, counts, "{mock_dir} {pin} {value}");
+        assert!(s.hooks_unread.is_none());
+    }
+    // No hooks path is no surface, whatever else there is.
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("r");
+    every_surface_but_hooks(&repo);
+    homma_core::testing::init_repo(&repo);
+    assert!(!probe("r", &repo).surfaces.mockspace_hooks);
+}
+
+#[test]
+fn a_hooks_path_git_cannot_resolve_is_said_and_is_not_an_answer_of_no_hooks() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = adopted(dir.path(), true, true, "~no-such-user-here/hooks");
+    assert!(probe("r", &repo).surfaces.hooks_unread.is_some());
+    let mut cfg = Config::parse("[workspace]\nname = \"w\"\n").unwrap();
+    cfg.repos
+        .insert("r".into(), homma_core::config::RepoConfig {
+            forge:      None,
+            owner:      None,
+            local_path: repo.clone(),
+        });
+    let said = run(&cfg, Some("r"), OutputFormat::Json)
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("`r`"), "{said}");
+    assert!(said.contains("no-such-user-here"), "{said}");
+    // The workspace's own status asks every member and is not ended by one.
+    assert_eq!(collect(&cfg, None).unwrap().len(), 1);
+}

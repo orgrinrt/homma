@@ -352,11 +352,16 @@ fn a_path_through_a_link_to_the_clone_is_the_one_git_shook_generates() {
         );
         // and an install takes the route through git-shook
         let _ = std::fs::remove_file(&log);
-        let _ = install_on(&link, &table(&["pre-push"]), Some(bin.path()));
+        let installed = install_on(&link, &table(&["pre-push"]), Some(bin.path()));
         let called = std::fs::read_to_string(&log).unwrap_or_default();
         assert!(
             called.contains("install --yes --only homma"),
             "git-shook was asked to register for {value}: {called:?}"
+        );
+        // the stand-in registers nothing, and an install that registered nothing says so
+        assert!(
+            matches!(installed, Err(HookError::Shook(_))),
+            "{value}: {installed:?}"
         );
     }
     // a directory of that name that is not this clone's is not it, which is the control

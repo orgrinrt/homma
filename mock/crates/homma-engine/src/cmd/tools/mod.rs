@@ -31,6 +31,7 @@ mod flags;
 #[cfg(unix)]
 mod host;
 pub mod listing;
+mod named;
 mod not_offered;
 #[cfg(not(unix))]
 mod refused;

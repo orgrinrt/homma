@@ -4,7 +4,7 @@
 //--------------------------------------------------------------------------------------------------
 
 //! `homma seat denied`: the call the host hands a hook on standard input, answered from the denials
-//! of the bound seat by the lines with no parentheses alone. A refusal is one line on standard error
+//! of the bound seat by the lines with no parentheses. A refusal is one line on standard error
 //! with exit 2, nothing and exit 0 where no such line refuses the call, and one line with exit 1
 //! where the call, a key or the record does not read.
 
@@ -32,7 +32,8 @@ const DENIALS: &str = "[[denial]]\nid = \"no_fetch\"\nreason = \"REASONSENTINEL 
                        [\"plain\"]\n";
 
 /// The key of the host's call, one level and then two.
-const START: &str = "\n[start]\ncall_tool_field = [\"tool_name\"]\nshell_tool = \"Bash\"\n";
+const START: &str = "\n[start]\ncall_tool_field = [\"tool_name\"]\ncall_command_field = \
+                     [\"tool_input\", \"command\"]\nshell_tool = \"Bash\"\n";
 
 /// The fixture committed: the denials, the classes and roles that give them, and the host keys.
 fn fixture(start: &str) -> tempfile::TempDir {
@@ -93,12 +94,12 @@ fn a_call_a_line_with_no_parentheses_refuses_exits_2_with_one_line_on_standard_e
 }
 
 // Mutation that fails it: a line printed or an exit other than 0 where no line refuses the call, a
-// line in parentheses matched against the call, or the denials of every row looked at where the
+// line of one word before a colon matched against the call, or the denials of every row looked at where the
 // seat's classes give some.
 #[test]
 fn a_call_no_line_with_no_parentheses_refuses_exits_0_and_prints_nothing() {
     let d = bound("closed", START);
-    // The tool itself is no line's, and the lines in parentheses refuse the shell call at the host.
+    // The tool itself is no line's, and `Bash(rm:*)` refuses the shell call at the host.
     for tool in ["Read", "WebSearch", "Bash", "mcp__closed2__read"] {
         let out = denied(d.path(), &call(tool));
         assert_eq!(out.status.code(), Some(0), "{tool}: {}", text(&out));

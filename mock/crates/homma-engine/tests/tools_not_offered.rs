@@ -361,3 +361,29 @@ fn not_offered_prints_nothing_and_exits_0_where_every_seat_admitting_an_item_is_
     );
     assert_eq!(uncovered(d.path()), (Some(0), Vec::new()));
 }
+
+// Mutation that fails it: a span taken whole, which names nothing of one that begins with another
+// command and names the whole span for its first.
+#[test]
+fn not_offered_asks_each_command_of_a_span() {
+    let d = over(
+        &[(
+            "fine",
+            "roles: [offering]\n",
+            "Run `cd x && homma seat given | cat`, and `homma seat given <seat>`.",
+            "",
+        )],
+        &[],
+    );
+    let (code, said) = uncovered(d.path());
+    assert_eq!(code, Some(1));
+    let said: Vec<&str> = said
+        .iter()
+        .filter(|l| l.ends_with("not offered"))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(said, [
+        line("offering_seat", "rule", "fine", "homma seat given"),
+        line("offering_seat", "rule", "fine", "homma seat given <seat>"),
+    ]);
+}

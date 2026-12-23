@@ -5,7 +5,7 @@
 
 //! `[start]`: the keys that say how the host names its shell tool and hands a call to a hook.
 
-use homma_api::StartConfig;
+use homma_api::{StartConfig, Wrapper};
 
 fn table(text: &str) -> Result<StartConfig, toml::de::Error> {
     toml::from_str(text)
@@ -88,5 +88,37 @@ fn a_field_of_the_call_is_a_list_of_text_and_a_key_of_the_wrong_type_is_refused(
         "shell_tool = [\"Bash\"]\n",
     ] {
         assert!(table(text).is_err(), "{text}");
+    }
+}
+
+// Mutation: a wrapper built in where the key is unset, or `takes` read as another count than the one
+// written or none, fails its assertion.
+#[test]
+fn the_wrappers_read_back_with_the_words_they_take_and_unset_there_are_none() {
+    assert_eq!(table("").unwrap().wrappers(), []);
+    let read =
+        table("wrappers = [{ word = \"nohup\" }, { word = \"timeout\", takes = 1 }]\n").unwrap();
+    let read: Vec<(&str, usize)> = read
+        .wrappers()
+        .iter()
+        .map(|w: &Wrapper| (w.word(), w.takes()))
+        .collect();
+    assert_eq!(read, [("nohup", 0), ("timeout", 1)]);
+}
+
+// Mutation: an entry read without its word held to being one, or an unknown key of it passed over.
+#[test]
+fn a_wrapper_that_is_no_word_or_has_an_unknown_key_refuses_the_table() {
+    for word in ["", " ", "a b", "a\\t"] {
+        let line = table(&format!("wrappers = [{{ word = \"{word}\" }}]\n"))
+            .unwrap_err()
+            .to_string();
+        assert!(line.contains("`[start] wrappers`"), "{word:?}: {line}");
+    }
+    for entry in ["{ takes = 1 }", "{ word = \"a\", takes = -1 }", "{ word = \"a\", took = 1 }"] {
+        assert!(
+            table(&format!("wrappers = [{entry}]\n")).is_err(),
+            "{entry}"
+        );
     }
 }

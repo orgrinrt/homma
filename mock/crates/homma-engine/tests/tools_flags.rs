@@ -131,6 +131,27 @@ fn a_skill_line_naming_a_flag_the_verb_does_not_declare_fails() {
     );
 }
 
+// Mutation that fails it: a span taken whole where its first word is `homma`, which asks neither
+// the command after a separator nor the one inside a substitution; or the asking carried past a
+// pipe in a span that is taken whole for its placeholder.
+#[test]
+fn each_command_of_a_span_is_asked_and_a_span_taken_whole_only_to_the_shells_first_character() {
+    let body = "`cd x && homma tools rows --fromat json`, `echo $(homma status --quick)` and `homma \
+                tools rows <x> | grep -i y`.";
+    let d = fixture(&[(SKILL, skill(body))]);
+    let (code, said) = uncovered(d.path());
+    assert_eq!(code, Some(1), "{said:?}");
+    let commands: Vec<&str> = said
+        .iter()
+        .map(|line| line.split('\t').nth(2).unwrap())
+        .collect();
+    assert_eq!(
+        commands,
+        ["homma status --quick", "homma tools rows --fromat json"],
+        "{said:?}"
+    );
+}
+
 // Mutation that fails it: a rule's spans not asked, which the first test's skill does not show.
 #[test]
 fn a_rule_naming_such_a_flag_fails_the_same_way() {

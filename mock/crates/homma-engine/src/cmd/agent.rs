@@ -87,12 +87,28 @@ pub mod status {
         /// looks different, so without this probe that repo reported as
         /// configured while every gate it carries was inert.
         pub git_hooks_path:      bool,
+        /// Whether the hooks path is one of mockspace's surfaces, which the commit gate counts: one is
+        /// set, and it is not git-shook's directory in a repo with neither the mock directory nor the
+        /// launcher pin. Not asked of a repo that has not adopted mockspace.
+        pub mockspace_hooks:     bool,
+        /// Why the hooks path was not read, git's own words, where it was asked and git failed.
+        #[serde(skip)]
+        pub hooks_unread:        Option<String>,
     }
 
     pub fn run(cfg: &Config, repo: Option<&str>, format: OutputFormat) -> Result<()> {
         let report = AgentStatusReport {
             repos: collect(cfg, repo)?,
         };
+        // An answer without the hooks would say that there are none.
+        for r in &report.repos {
+            if let Some(why) = &r.surfaces.hooks_unread {
+                return Err(anyhow!(
+                    "the hooks path of `{}` does not read: {why}",
+                    r.repo
+                ));
+            }
+        }
         emit(&report, format)?;
         Ok(())
     }
@@ -122,14 +138,27 @@ pub mod status {
 
     pub(crate) fn probe(name: &str, local: &Path) -> RepoAgentState {
         let mock_dir_name = declared_mock_dir(local);
+        let mockspace_toml = mockspace_toml_path(local).is_some();
+        let mock_dir = local.join(&mock_dir_name).is_dir();
+        let launcher_pin = has_launcher_pin(local);
+        let (mockspace_hooks, hooks_unread) = if mockspace_toml {
+            match counted_hooks(local, mock_dir || launcher_pin) {
+                Ok(counted) => (counted, None),
+                Err(why) => (false, Some(why.to_string())),
+            }
+        } else {
+            (false, None)
+        };
         let surfaces = Surfaces {
-            mockspace_toml: mockspace_toml_path(local).is_some(),
-            mock_dir: local.join(&mock_dir_name).is_dir(),
+            mockspace_toml,
+            mock_dir,
             mock_dir_name,
-            launcher_pin: has_launcher_pin(local),
+            launcher_pin,
             claude_dir: local.join(".claude").is_dir(),
             github_instructions: local.join(".github/instructions").is_dir(),
             git_hooks_path: homma_core::repo::hooks_are_wired(local),
+            mockspace_hooks,
+            hooks_unread,
         };
         let state = roll_up(local, &surfaces);
         RepoAgentState {
@@ -138,6 +167,19 @@ pub mod status {
             state,
             surfaces,
         }
+    }
+
+    /// Whether the hooks path of the repo at `local` is a surface of mockspace's. In a repo with
+    /// another surface, as `adopted` says, any is: mockspace's hooks reach git through git-shook's
+    /// dispatcher too. With neither, git-shook's directory is git-shook's alone.
+    fn counted_hooks(
+        local: &Path,
+        adopted: bool,
+    ) -> Result<bool, homma_core::hooks::install::HookError> {
+        let Some(path) = homma_core::hooks::install::hooks_path(local)? else {
+            return Ok(false);
+        };
+        Ok(adopted || homma_core::hooks::shook::hooks_dir(local)? != path)
     }
 
     /// Where a repo's `mockspace.toml` is: at the root, or under `mock/`,

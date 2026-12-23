@@ -6,7 +6,8 @@
 //! The third question of `homma tools uncovered`: a flag a rule, a principle, a skill or a mode
 //! gives a command of homma that the command does not declare.
 //!
-//! The reader is asked, through a handler whose every command does nothing. The unbroken run of
+//! Each command of a span is asked, as the verb's other questions take them, and no shell text is
+//! read here. The reader is asked, through a handler whose every command does nothing. The unbroken run of
 //! words after `homma` that name commands is followed down the declarations, and each later word
 //! that opens with a dash is read after those words, alone and with `--help` after it. A flag the
 //! reader does not know is refused as unknown before the help is reached, and that refusal is the
@@ -14,10 +15,12 @@
 
 use std::collections::BTreeSet;
 
+use homma_api::Wrapper;
 use kolli::{Bound, Command, Handler, Outcome, Refusal, Runs, Shape, Stop, Trail};
 use kolli_args::{FlagSet, OperandSet};
 
-use super::not_offered::{Item, homma_command};
+use super::named::commands;
+use super::not_offered::{Item, runs_homma};
 use crate::cli::{self, Homma};
 
 /// A handler that runs nothing, whatever line it is given.
@@ -36,20 +39,18 @@ where
     fn run<'a>(&mut self, _: Bound<'a, C, P>) {}
 }
 
-/// Whether `word` ends what homma is given in a span: a separator of the shell, a word that ends a
-/// command with `;`, a redirection, or a word that holds a quote, which opens a quoted operand
-/// whose words are no flags. A word in angle brackets, `<name>`, alone or as a flag's value, stands
-/// for a word and is no redirection.
+/// Whether `word` holds a character the shell reads, where the asking of a command stops. A command
+/// the reader of a call handed out holds one only in a word kept as written, and a span taken whole
+/// wherever its text has one; no shell text is read here. A word in angle brackets, `<name>`, alone
+/// or as a flag's value, stands for a word, and its brackets are none.
 fn ends_the_command(word: &str) -> bool {
     let value = word
         .strip_prefix('-')
         .and_then(|flag| flag.split_once('='))
         .map_or(word, |(_, value)| value);
     let stands_for_a_word = value.len() > 2 && value.starts_with('<') && value.ends_with('>');
-    matches!(word, "|" | "||" | "&&" | ";" | "&")
-        || word.ends_with(';')
-        || word.contains(['\'', '"'])
-        || (value.contains(['<', '>']) && !stands_for_a_word)
+    let read = if stands_for_a_word { &value[1 .. value.len() - 1] } else { word };
+    read.contains(['|', '&', ';', '<', '>', '$', '(', ')', '`', '\'', '"'])
 }
 
 /// What the command `run` names takes after its flags: how many words before a tail it hands on,
@@ -110,12 +111,14 @@ fn unknown(command: &str) -> Vec<String> {
 }
 
 /// One line a flag of a `homma` command of `items` that its command does not declare: the item's
-/// kind and name, the command as written and the reader's line for the flag, apart by tabs.
-pub(super) fn named(items: &[Item<'_>]) -> BTreeSet<String> {
+/// kind and name, the command as written and the reader's line for the flag, apart by tabs. The
+/// commands of a span are those the verb's other questions ask, read with `wrappers` off each.
+pub(super) fn named(items: &[Item<'_>], wrappers: &[Wrapper]) -> BTreeSet<String> {
     let mut lines = BTreeSet::new();
     for item in items {
-        for command in item.spans.iter().filter_map(|span| homma_command(span)) {
-            for refusal in unknown(command) {
+        let named = item.spans.iter().flat_map(|span| commands(span, wrappers));
+        for command in named.filter(|command| runs_homma(command)) {
+            for refusal in unknown(&command) {
                 lines.insert(format!(
                     "{}\t{}\t{command}\t{refusal}",
                     item.kind, item.name
@@ -197,6 +200,10 @@ mod tests {
             "homma --output json tools rows --fromat json",
             "--fromat"
         ));
+        // any character the shell reads, in a span taken whole
+        assert!(!finds("homma status $(x) --bogus", "--bogus"));
+        assert!(!finds("homma status `x` --bogus", "--bogus"));
+        assert!(!finds("homma status (x) --bogus", "--bogus"));
         // a quoted operand, whose words are no flags
         assert!(!finds("homma ask \"why is -x refused\"", "-x"));
         assert!(!finds("homma what 'pass --foo on'", "--foo"));

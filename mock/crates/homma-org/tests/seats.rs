@@ -17,6 +17,8 @@ use homma_org::seats::{self, ComposedSeat, Content, RecordedRows, RoleTarget, Ro
 mod calls;
 #[path = "seats/check.rs"]
 mod check;
+#[path = "seats/commands.rs"]
+mod commands;
 #[path = "seats/denying.rs"]
 mod denying;
 #[path = "seats/head.rs"]

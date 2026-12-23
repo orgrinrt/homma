@@ -15,6 +15,7 @@
 mod calls;
 mod check;
 mod clash;
+mod commands;
 mod compose;
 mod composed;
 mod content;
@@ -36,6 +37,7 @@ mod steps;
 
 pub use calls::{FOUND_VERB, REMOVAL_VERB, tool_lines};
 pub use check::{Refusal, check, unauthored};
+pub use commands::{Command, Commands, Unread};
 pub use compose::{
     Given,
     Items,
