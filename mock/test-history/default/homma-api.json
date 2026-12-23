@@ -11,8 +11,13 @@
   },
   "tests": {
     "homma-api::compile_fail": {
+      "a_relative_path_cannot_reach_the_git_contract": {
+        "secs": 21.2,
+        "passed": true,
+        "passed_at": "97373349cac3eebfa4323c0a0cbd4bd2c1584fd110aee60c2a159bf28094a611"
+      },
       "an_answer_of_a_set_family_does_not_compile_and_one_of_a_keyed_family_does": {
-        "secs": 12.0,
+        "secs": 20.7,
         "passed": true,
         "passed_at": "97373349cac3eebfa4323c0a0cbd4bd2c1584fd110aee60c2a159bf28094a611"
       }

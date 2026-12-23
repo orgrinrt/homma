@@ -10,7 +10,7 @@
 use std::fmt;
 use std::path::{Component, Path};
 
-use tomlfuse_parse::{Document, Entry, Holds, Scalar};
+use tomlfuse_parse::{Document, Entry, Holds};
 
 use super::{packages, toml_doc, workspace};
 
@@ -172,14 +172,15 @@ fn read_one(item: &Entry<'_, '_>) -> Result<Built, (String, String)> {
     let rustflags = match item.child("rustflags") {
         None => Vec::new(),
         Some(e) => {
-            strings(&e).ok_or_else(|| fault("`rustflags` is not an array of strings".into()))?
+            toml_doc::strings(&e)
+                .ok_or_else(|| fault("`rustflags` is not an array of strings".into()))?
         },
     };
     let answers = match item.child("answers") {
         None => None,
         Some(e) => {
-            let args =
-                strings(&e).ok_or_else(|| fault("`answers` is not an array of strings".into()))?;
+            let args = toml_doc::strings(&e)
+                .ok_or_else(|| fault("`answers` is not an array of strings".into()))?;
             if args.is_empty() {
                 return Err(fault("`answers` is empty".into()));
             }
@@ -195,20 +196,6 @@ fn read_one(item: &Entry<'_, '_>) -> Result<Built, (String, String)> {
         rustflags,
         answers,
     })
-}
-
-fn strings(e: &Entry<'_, '_>) -> Option<Vec<String>> {
-    if e.holds() != Holds::Array {
-        return None;
-    }
-    e.children()
-        .map(|c| {
-            match c.scalar() {
-                Some(Scalar::String(_)) => toml_doc::string(&c),
-                _ => None,
-            }
-        })
-        .collect()
 }
 
 /// The declaration against the tree: `dir` a contained directory holding a

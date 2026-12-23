@@ -22,7 +22,7 @@ const PATHSPECS: [&str; 4] = [
 /// it was not started or exited other than zero, is no empty list: it is an
 /// error of the read that wanted it, and it is not kept, so the next read asks
 /// again. The four of [`PATHSPECS`] are of it too.
-pub(super) fn local_vars() -> Result<&'static [String], sh::Spawn> {
+pub(crate) fn local_vars() -> Result<&'static [String], sh::Spawn> {
     static VARS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     if let Some(kept) = VARS.get() {
         return Ok(kept);

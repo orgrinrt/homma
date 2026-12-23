@@ -244,6 +244,7 @@ fn setup<'a>(
         release: "main",
         date: "2026-09-02",
         token: &token,
+        secrets: &[],
         served: &served,
         published,
         markers: homma_api::Markers::defaults(),
@@ -821,3 +822,6 @@ mod version_lines;
 
 #[path = "run_built_tests.rs"]
 mod built;
+
+#[path = "run_bump_tests.rs"]
+mod bump;
