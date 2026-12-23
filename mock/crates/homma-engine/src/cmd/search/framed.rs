@@ -18,6 +18,14 @@ use crate::cmd::Outcome;
 use crate::cmd::more::{self, Answer, Cut};
 use crate::output::{HumanRender, document, to_a_person};
 
+/// An answer of a search, which the frame prints.
+pub trait Answered: Serialize + HumanRender {
+    /// What a model made of it, where one did, which a person reads before what is homma's own.
+    fn made(&self) -> Option<&str> {
+        None
+    }
+}
+
 /// The frame as one search prints through it.
 #[derive(Debug, Clone)]
 pub struct Frame<'r> {
@@ -28,40 +36,39 @@ pub struct Frame<'r> {
 }
 
 impl<'r> Frame<'r> {
-    /// The frame at `root`, by the `[more]` table of `cfg` where there is a manifest.
+    /// The frame at `root`, by the `[more]` table of `cfg` where there is a manifest. A document of
+    /// JSON is never cut, so no table is read for one.
     ///
     /// # Errors
     /// The table does not read.
     pub fn of(root: &'r Path, cfg: Option<&Config>, format: OutputFormat) -> Result<Self> {
         Ok(Self {
             root,
-            more: more::settings(cfg)?,
+            more: match format {
+                OutputFormat::Json => MoreConfig::default(),
+                OutputFormat::Human => more::settings(cfg)?,
+            },
             format,
         })
     }
 
-    /// Print `answer`, after what a model `made` of it where one did: the document whole, or what a
-    /// person reads of it, cut at the cap.
+    /// Print `answer`: the document whole, or what a person reads of it, cut at the cap.
     ///
     /// # Errors
     /// A stream cannot be written.
-    pub fn say<T: Serialize + HumanRender>(
-        &self,
-        answer: &T,
-        made: Option<&str>,
-    ) -> Result<Outcome> {
+    pub fn say(&self, answer: &impl Answered) -> Result<Outcome> {
         let (cut, answer) = match self.format {
             OutputFormat::Json => (Cut::Never, Answer::of(document(answer)?)),
-            OutputFormat::Human => (Cut::AtTheCap, read(answer, made)?),
+            OutputFormat::Human => (Cut::AtTheCap, read(answer)?),
         };
         more::said(self.root, &self.more, cut, &answer)
     }
 }
 
-/// `answer` as a person reads it, after what a model `made` of it.
-pub(super) fn read<T: HumanRender>(answer: &T, made: Option<&str>) -> Result<Answer> {
+/// `answer` as a person reads it.
+pub(super) fn read(answer: &impl Answered) -> Result<Answer> {
     let own = to_a_person(answer)?;
-    Ok(match made {
+    Ok(match answer.made() {
         Some(made) => Answer::made(made.to_string()).and(own),
         None => Answer::of(own),
     })

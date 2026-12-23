@@ -13,6 +13,7 @@ use serde::Serialize;
 
 use super::beside::BesideOut;
 use super::current::Currency;
+use super::framed::Answered;
 use super::preset;
 use crate::cmd::more::quoted::{spelled, spelled_under};
 use crate::cmd::summary::Pass;
@@ -205,6 +206,12 @@ pub(super) fn render_each(hits: &[HitOut], out: &mut dyn Write) -> std::io::Resu
 /// ` kept by <said>`, or nothing where nothing is said.
 fn kept_by(said: &str) -> String {
     if said.is_empty() { String::new() } else { format!(" kept by {said}") }
+}
+
+impl Answered for SearchOut {
+    fn made(&self) -> Option<&str> {
+        self.summary.as_deref()
+    }
 }
 
 impl HumanRender for SearchOut {

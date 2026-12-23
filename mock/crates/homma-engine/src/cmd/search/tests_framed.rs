@@ -27,8 +27,7 @@ fn through(root: &Path, cap: u64, answer: &Answer) -> (String, String) {
 
 /// What a person reads of `out`, whole.
 pub(super) fn printed(out: &SearchOut) -> String {
-    let answer = read(out, out.summary.as_deref()).unwrap();
-    through(Path::new("."), 1_000_000, &answer).0
+    through(Path::new("."), 1_000_000, &read(out).unwrap()).0
 }
 
 /// An answer with no hit and no index, and with `summary`.
@@ -60,7 +59,7 @@ fn a_rest_of_a_summary_s_long_line_begins_with_its_mark() {
         .status();
     assert!(made.unwrap().success());
     let out = summarised(&format!("- a.md:1: {}{forged}", "x".repeat(400)));
-    let (head, err) = through(d.path(), 100, &read(&out, out.summary.as_deref()).unwrap());
+    let (head, err) = through(d.path(), 100, &read(&out).unwrap());
     assert!(head.lines().all(|l| l.starts_with("> ")), "{head}");
     let (_, n) = err.trim_end().rsplit_once("homma more ").unwrap();
     let store = Store::of_workspace(d.path()).unwrap();

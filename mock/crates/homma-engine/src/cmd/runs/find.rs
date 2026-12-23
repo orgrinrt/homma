@@ -148,9 +148,14 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
                 corpora:   Vec::new(),
                 max_bytes: homma_api::SearchConfig::default().cite_max_bytes,
             };
-            let frame = Frame::of(&root, super::more::manifest(&g)?.as_ref(), g.output)?;
+            // A document of JSON is never cut, so the question needs nothing of a manifest.
+            let cfg = match g.output {
+                OutputFormat::Json => None,
+                OutputFormat::Human => super::more::manifest(&g)?,
+            };
+            let frame = Frame::of(&root, cfg.as_ref(), g.output)?;
             return match search::cited(&words, asked.form, &bases) {
-                Ok(places) => frame.say(&places, None),
+                Ok(places) => frame.say(&places),
                 Err(uncited) => {
                     search::files::run(&here, &words, asked.form, limit, uncited, &frame)
                 },
@@ -194,7 +199,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
                 max_bytes: settings.cite_max_bytes,
             };
             match search::cited(&words, None, &bases) {
-                Ok(found) => return frame.say(&found, None),
+                Ok(found) => return frame.say(&found),
                 Err(uncited) => uncited,
             }
         } else {

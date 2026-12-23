@@ -24,7 +24,7 @@ use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 use serde::Serialize;
 
-use super::framed::Frame;
+use super::framed::{Answered, Frame};
 use super::{QUESTION_LIMIT, shortened};
 use crate::cli::values::Form;
 use crate::cmd::Outcome;
@@ -66,6 +66,8 @@ pub struct FilesOut {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uncited:  Option<String>,
 }
+
+impl Answered for FilesOut {}
 
 impl HumanRender for FilesOut {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
@@ -124,7 +126,7 @@ pub fn run(
 ) -> Result<Outcome> {
     let mut out = asked(dir, question, form, limit)?;
     out.uncited = uncited;
-    frame.say(&out, None)
+    frame.say(&out)
 }
 
 /// What [`run`] prints.

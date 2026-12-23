@@ -17,6 +17,7 @@ use letkajenkka::{Query, Selector, into_option, into_result};
 use pulldown_cmark::{Event, OffsetIter, Parser, Tag, TagEnd};
 use serde::Serialize;
 
+use super::framed::Answered;
 use crate::cli::values::Form;
 use crate::cmd::more::quoted::spelled;
 use crate::output::HumanRender;
@@ -54,6 +55,8 @@ pub struct CiteOut {
     pub question: String,
     pub places:   Vec<Cited>,
 }
+
+impl Answered for CiteOut {}
 
 impl HumanRender for CiteOut {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {

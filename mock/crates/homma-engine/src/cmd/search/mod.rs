@@ -86,7 +86,7 @@ pub fn run(
     let mut out = answer(&places, asked, limit, summarise, now);
     out.beside = beside.of(&out.hits, now);
     out.uncited = uncited;
-    let printed = frame.say(&out, out.summary.as_deref())?;
+    let printed = frame.say(&out)?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
         printed
     } else {

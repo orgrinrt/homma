@@ -20,8 +20,7 @@ const DOCUMENTS: usize = 20;
 
 /// The manifest at `root`, which cuts an answer at `cap` bytes.
 fn capped(root: &Path, cap: usize) {
-    let text = format!("{}\n[more]\ncap_bytes = {cap}\n", minimal_config_toml());
-    std::fs::write(root.join("homma.toml"), text).unwrap();
+    followed(root, &format!("[more]\ncap_bytes = {cap}"));
 }
 
 /// A workspace whose one corpus holds [`DOCUMENTS`] documents, and which cuts at `cap` bytes.
@@ -43,6 +42,15 @@ fn workspace(cap: usize) -> tempfile::TempDir {
     git_in(d.path(), &["add", "notes"]);
     index(&notes, &Corpus::new(&notes));
     d
+}
+
+/// The manifest at `root` with `more` after it.
+fn followed(root: &Path, more: &str) {
+    std::fs::write(
+        root.join("homma.toml"),
+        format!("{}\n{more}\n", minimal_config_toml()),
+    )
+    .unwrap();
 }
 
 /// What a run in `here` gave: its exit, and what it printed on each stream.
@@ -105,20 +113,91 @@ fn hits_and_the_places_of_a_citation_are_cut_at_the_cap_and_the_rest_is_taken_up
     }
 }
 
-// Mutation that fails it: the document cut as a text is, its rest kept, or its form changed.
+// Mutation that fails it: the document cut as a text is, its rest kept, its form changed, or a table read
+// for a cut that is never made.
 #[test]
 fn a_long_document_of_json_is_whole_and_nothing_is_kept() {
     let d = workspace(300);
-    for (args, key) in ASKED.into_iter().zip(["hits", "places"]) {
+    let whole = |here: &Path, args: &[&str], key: &str, holds: usize| {
         let line = [&["--output", "json"], args].concat();
-        let (exit, out, err) = run(d.path(), &line);
+        let (exit, out, err) = run(here, &line);
         assert_eq!((exit, err.as_str()), (Some(0), ""), "{args:?}");
         let read: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(read[key].as_array().unwrap().len(), DOCUMENTS, "{out}");
+        assert_eq!(read[key].as_array().unwrap().len(), holds, "{out}");
         assert!(out.starts_with("{\n  \"question\": "), "{out}");
         assert!(out.ends_with("\n}\n"), "{out}");
+    };
+    let away = tempfile::tempdir().unwrap();
+    many(away.path());
+    let files = [&["--dir", d.path().to_str().unwrap()], &FILES[..]].concat();
+    for more in ["[more]\ncap_bytes = 300", "[more]\ncap_bytes = \"far\""] {
+        followed(d.path(), more);
+        for (args, key) in ASKED.into_iter().zip(["hits", "places"]) {
+            whole(d.path(), args, key, DOCUMENTS);
+        }
+        whole(away.path(), &files, "hits", 150);
     }
+    // A question of files needs nothing of a manifest, so one that does not read is no matter to it.
+    followed(d.path(), "content_repo = 7");
+    whole(away.path(), &files, "hits", 150);
+    let (exit, out, err) = run(away.path(), &files);
+    assert!(
+        exit != Some(0) && out.is_empty() && err.contains("homma.toml"),
+        "{err}"
+    );
     assert_eq!(kept(d.path()), 0);
+}
+
+// Mutation that fails it: the answer handed to the frame with nothing said of its summary, which prints
+// neither the summary nor the hits.
+#[cfg(unix)]
+#[test]
+fn a_summary_stands_in_the_place_of_the_hits() {
+    let space = support::reading::Space::new();
+    let notes = space.root.join("notes");
+    std::fs::create_dir_all(notes.join(".muisti")).unwrap();
+    std::fs::write(notes.join(".gitignore"), ".muisti/\n").unwrap();
+    space.write("notes/muisti.toml", "");
+    space.holds("notes/lit.md", "# Lantern\n\nThe lantern of the pier.\n");
+    index(&notes, &Corpus::new(&notes));
+    let read = |args: &[&str]| {
+        let said = space.run(&space.root, args);
+        assert_eq!(said.code, Some(0), "{said:?}");
+        if said.err.is_empty() {
+            return said.out;
+        }
+        let rest = space.run(&space.root, &["more", number(&said.err), "--all"]);
+        said.out + &rest.out
+    };
+    let answer = read(&["search", "--summarise", "lantern"]);
+    let quoted: String = support::reading::SUMMARY
+        .lines()
+        .map(|line| format!("> {line}\n"))
+        .collect();
+    assert!(answer.starts_with(&quoted), "{answer}");
+    assert!(
+        !answer.contains("lit.md:") && answer.contains("INDEXES"),
+        "{answer}"
+    );
+    // THE CONTROL: with no summary asked the hit is there.
+    let answer = read(&["search", "lantern"]);
+    assert!(
+        answer.contains("lit.md:1") && !answer.contains("> "),
+        "{answer}"
+    );
+}
+
+// Mutation that fails it: the frame's own exit given as the search's.
+#[test]
+fn a_search_with_no_index_to_ask_exits_one_whether_it_is_cut_or_not() {
+    let d = workspace(1_000_000);
+    std::fs::remove_dir_all(d.path().join("notes/.muisti")).unwrap();
+    for (cap, lines) in [(1_000_000, 0), (40, 1)] {
+        capped(d.path(), cap);
+        let (exit, out, err) = run(d.path(), &["search", "lantern"]);
+        assert_eq!((exit, err.lines().count()), (Some(1), lines), "{err}");
+        assert!(out.starts_with("no index could be asked"), "{out}");
+    }
 }
 
 /// Lines of files at `dir` that are together over two caps where none is set, 150 of them.
@@ -178,15 +257,15 @@ fn a_question_of_files_outside_a_workspace_that_is_found_keeps_its_rest_in_the_w
         "{head}"
     );
     assert_eq!((kept(ws.path()), kept(away.path())), (1, 0));
+    // The line of the cut leaves the flags of the root to the caller, so as it stands it finds nothing here.
+    let (exit, _, said) = run(away.path(), &["more", number(&err)]);
+    assert_eq!(exit, Some(1));
+    assert!(said.contains("nothing is kept under"), "{said}");
     let (exit, rest, _) = run(away.path(), &["--dir", dir, "more", number(&err), "--all"]);
     assert_eq!(exit, Some(0));
     assert_eq!(format!("{head}{rest}").matches("many.md:").count(), 150);
 
-    std::fs::write(
-        ws.path().join("homma.toml"),
-        format!("{}\n[more]\ncap_bytes = \"far\"\n", minimal_config_toml()),
-    )
-    .unwrap();
+    followed(ws.path(), "[more]\ncap_bytes = \"far\"");
     let (exit, out, err) = run(away.path(), &[&["--dir", dir], &FILES[..]].concat());
     assert_ne!(exit, Some(0));
     assert!(out.is_empty() && err.contains("[more]"), "{err}");
