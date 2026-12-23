@@ -142,18 +142,22 @@ pub fn say(
             Err(why) => format!("homma: nothing is cut, since nothing can be kept: {why}"),
         });
     }
-    out.write_all(printed.as_bytes())?;
-    if !answer.choices.is_empty() && !printed.is_empty() && !printed.ends_with('\n') {
-        out.write_all(b"\n")?;
-    }
-    for choice in &answer.choices {
-        writeln!(out, "{}: {}", choice.gives, choice.typed)?;
-    }
+    let wrote = (|| -> std::io::Result<()> {
+        out.write_all(printed.as_bytes())?;
+        if !answer.choices.is_empty() && !printed.is_empty() && !printed.ends_with('\n') {
+            out.write_all(b"\n")?;
+        }
+        for choice in &answer.choices {
+            writeln!(out, "{}: {}", choice.gives, choice.typed)?;
+        }
+        out.flush()
+    })();
+    // Said whether or not the text went out: a reader that closed the pipe early still learns the
+    // number its rest is under.
     if let Some(line) = told {
-        out.flush()?;
         writeln!(err, "{line}")?;
     }
-    Ok(())
+    Ok(wrote?)
 }
 
 /// `homma more <n>`: the rest kept under `n` printed through the frame, whole where `cut` says so.
@@ -300,5 +304,73 @@ mod tests {
         let alone = Answer::default().choice("20 lines", &line);
         let (out, _) = written(&alone, 100, Cut::AtTheCap);
         assert_eq!(out, "20 lines: homma sample --lines=20\n");
+    }
+
+    /// A stream two writers share, so what each wrote is read in the order it was written.
+    #[derive(Clone, Default)]
+    struct Shared(std::rc::Rc<std::cell::RefCell<Vec<u8>>>);
+
+    impl Write for Shared {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.borrow_mut().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A stream whose reader is gone.
+    struct Closed;
+
+    impl Write for Closed {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    // Mutation that fails it: the line for standard error written before the text, which on one
+    // stream stands above what it is about; or left unsaid where the text could not be written.
+    #[test]
+    fn what_standard_error_is_told_follows_the_text_and_is_said_though_the_text_is_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let more = MoreConfig {
+            cap_bytes: std::num::NonZeroU64::new(20).unwrap(),
+            ..MoreConfig::default()
+        };
+        let answer = Answer::of("0123456789\n".repeat(10));
+        let both = Shared::default();
+        let (mut out, mut err) = (both.clone(), both.clone());
+        say(
+            dir.path(),
+            &more,
+            Cut::AtTheCap,
+            &answer,
+            &mut out,
+            &mut err,
+        )
+        .unwrap();
+        let said = String::from_utf8(both.0.borrow().clone()).unwrap();
+        let last = said.lines().last().unwrap();
+        assert!(last.starts_with("homma: nothing is cut"), "{said}");
+        assert!(said.starts_with("0123456789\n"), "{said}");
+
+        let told = Shared::default();
+        let failed = say(
+            dir.path(),
+            &more,
+            Cut::AtTheCap,
+            &answer,
+            &mut Closed,
+            &mut told.clone(),
+        );
+        assert!(failed.is_err());
+        let told = String::from_utf8(told.0.borrow().clone()).unwrap();
+        assert!(told.starts_with("homma: nothing is cut"), "{told}");
     }
 }

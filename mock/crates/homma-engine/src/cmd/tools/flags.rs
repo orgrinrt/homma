@@ -202,6 +202,8 @@ mod tests {
         assert!(!finds("homma what 'pass --foo on'", "--foo"));
         // a word that stands for a command of a group that takes no operand
         assert!(!finds("homma tools <verb> --bogus", "--bogus"));
+        // which a flag's value before the command is too, so the asking stops a word early there
+        assert!(!finds("homma tools --dir /w --bogus", "--bogus"));
         assert!(finds("homma tools --bogus <verb>", "--bogus"));
         // and of a group that hands its word on, whose tail it starts
         assert!(!finds("homma release <verb> --level patch", "--level"));

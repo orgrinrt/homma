@@ -122,8 +122,9 @@ fn a_call_that_keeps_something_waits_while_another_holds_the_lock() {
     });
 }
 
-// Mutation that fails it: git's two lines under a mount point said whole, which makes the one line
-// that says why nothing is kept two.
+// Mutation that fails it: the first line taken wrongly. That `of_workspace` takes it is held only
+// where the temporary directory lies under a mount point git stops at, by the tests that count one
+// line outside a repository; elsewhere git says one line and they pass either way.
 #[test]
 fn the_reason_nothing_is_kept_is_the_first_line_git_said() {
     let two = "fatal: not a git repository (or any parent up to mount point /tmp)\nStopping at \

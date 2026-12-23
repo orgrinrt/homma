@@ -2,9 +2,20 @@
   "version": 2,
   "flavour": "",
   "member": "homma-api",
-  "green": null,
+  "green": {
+    "full": "12dfdab83c4723ef2a768b19fd017de8ab66d369f65d35a30882eba72f6367b6",
+    "own": {
+      "homma-api": "329b8c6bdbd272b2bbf61057063cb2fd7f1c82b9a9266e011b1d133435258282",
+      "homma-fixture": "0684618ec0bf00c8bbba6500ac11350577c529bd12a82cbfe40c17c2d973d850"
+    }
+  },
   "tests": {
     "homma-api::compile_fail": {
+      "a_relative_path_cannot_reach_the_git_contract": {
+        "secs": 5.2,
+        "passed": true,
+        "passed_at": "a45375b6320ddfa92949cb54cb504d534e8d5943c412cb05c6e4a3607d52da9f"
+      },
       "the_place_writer_takes_a_reachable_place_and_not_a_persons": {
         "secs": 10.8,
         "passed": true,
@@ -16,7 +27,7 @@
     "homma-api": "5c1c98706328651c280a98ad4a5fcb189ddfcbb338ab9ba5a6e2e2973ff65e81",
     "homma-api::agent_hook_place": "a694b0d591566645a62b790233802b3939cb2d9534043a2d950c9c8f519fdb47",
     "homma-api::audience": "c9f3e3f514dd005ed4638f2ff00cdf3538d62c9d3f0a530f8485364961caf041",
-    "homma-api::compile_fail": "bf585f841a8c25b6a3102fb41d9e090feee52aa427a425960f0710e714d166ff",
+    "homma-api::compile_fail": "a45375b6320ddfa92949cb54cb504d534e8d5943c412cb05c6e4a3607d52da9f",
     "homma-api::frontmatter": "8009ef5e74094a82b10428fe05753a8dbc79880676f47036404ae67ea6f8e923",
     "homma-api::keys": "aa912e3fa27249f48fce54017b00699fb8dc73bc5752003a028cece560558d41",
     "homma-api::paths_unread": "42f32a40c8db8f1d627eaf8c421399c41a57320763bd3b38539e8085496ae841",
