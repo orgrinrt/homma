@@ -13,6 +13,13 @@ use regex::Regex;
 use super::{Input, NOT_HELD};
 use crate::cmd::more::quoted::ended_alike;
 
+#[path = "miscount.rs"]
+mod miscount;
+#[path = "named.rs"]
+mod named;
+use miscount::miscounted;
+use named::{files_in_brackets, named_places};
+
 #[cfg(test)]
 #[path = "check_tests.rs"]
 mod tests;
@@ -89,6 +96,7 @@ pub(super) fn printed(said: &str, inputs: &[Input]) -> Result<String, String> {
     let mut told = String::new();
     let pieces = pieces(answer)?;
     named_places(answer, &pieces, inputs)?;
+    files_in_brackets(answer, &pieces)?;
     split_places(&pieces, inputs)?;
     for piece in pieces {
         match piece {
@@ -221,6 +229,10 @@ fn pieces(answer: &str) -> Result<Vec<Piece<'_>>, String> {
 /// The two numbers of a place as it is asked for: an input's and a line's, neither with a zero before it.
 const PAIR: &str = r"[1-9]\d*:[1-9]\d*";
 
+/// A square bracket with none inside it.
+static SQUARE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[([^\[\]]*)\]").expect("the pattern reads"));
+
 /// `prose` with every place in it written by the name of its input, each one a quote names.
 ///
 /// # Errors
@@ -271,61 +283,6 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
     Ok(out)
 }
 
-/// Refuses `prose` that says a line in words by a number a quote was named on and does not stand on, the
-/// place of which is printed corrected beside them. Words that a quote holds are its text's own.
-///
-/// # Errors
-/// The words.
-fn miscounted(prose: &str, quotes: &[Quote]) -> Result<(), String> {
-    // `line` and a number or a range, `lines` and a list, `L3`. A break of the line ends a list, or an item
-    // below it would be read into it.
-    static WORDS: LazyLock<Regex> = LazyLock::new(|| {
-        let dash = r"\u{2013}\u{2014}";
-        let to_a_number = r"[\s`*_'(:#-]*(?:(?:numbers?|no|nr|from|between)\b[\s`*_'(:#.]*)?";
-        let marks = r"[^\S\n]*[`*_')]*[^\S\n]*";
-        let joined = r"(?:[-\u{2013}\u{2014}/&,]|,?[^\S\n]*\b(?:to|and|or|through|thru)\b)";
-        Regex::new(&format!(
-            r"(?i:\blines{to_a_number}\d+(?:{marks}{joined}[^\S\n]*[`*_'(]*\d+)*|\bline{to_a_number}\d+(?:[`*_']*[-{dash}/][`*_']*\d+)*)\b|\bL\d+(?:[-{dash}]L?\d+)*\b"
-        ))
-        .expect("the pattern reads")
-    });
-    static PLACES: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(&format!(r"\[\s*{PAIR}(?:\s*,\s*{PAIR})*\s*\]")).expect("the pattern reads")
-    });
-    let wrong = |line: usize| {
-        quotes
-            .iter()
-            .any(|quote| quote.named.1 == line && quote.line != line)
-            && quotes.iter().all(|quote| quote.line != line)
-    };
-    let prose = PLACES.replace_all(prose, "");
-    let said = WORDS.find_iter(&prose).find(|words| {
-        let numbers = words.as_str().split(|c: char| !c.is_ascii_digit());
-        !prose[.. words.start()].ends_with([':', '#', '/'])
-            && numbers.filter_map(|number| number.parse().ok()).any(wrong)
-            && !quotes
-                .iter()
-                .any(|quote| holds_words(&quote.text, words.as_str()))
-    });
-    match said {
-        Some(words) => {
-            Err(format!(
-                "the answer is refused: it says `{}`, and what it quotes there stands on another line",
-                on_one_line(words.as_str())
-            ))
-        },
-        None => Ok(()),
-    }
-}
-
-/// Whether `text` holds `words`, which end with a number, in any case and with any marks left out of them.
-fn holds_words(text: &str, words: &str) -> bool {
-    let words = on_one_line(&words.replace(['`', '*', '_'], "")).to_lowercase();
-    let text = on_one_line(text).to_lowercase();
-    text.match_indices(&words)
-        .any(|(at, _)| !text[at + words.len() ..].starts_with(|c: char| c.is_ascii_digit()))
-}
-
 fn stands_as_a_place<T>(place: &str) -> Result<T, String> {
     Err(format!(
         "the answer is refused: `{}` stands in it as a place and is not written as one",
@@ -341,35 +298,6 @@ fn pairs_alone(text: &str) -> bool {
     ALONE.is_match(text)
 }
 
-/// Whether `text`, what a square bracket holds, names a file or a kept rest with a line of it.
-fn names_a_file(text: &str) -> bool {
-    static NAMED: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(&format!(
-            r##"(?i)(?:\bkept\s+\d+|(?<name>[^\s:,;`*'"()\[\]{{}}<>#]+))(?:{AFTER_A_NAME}|\s?:\s*\d+)"##
-        ))
-        .expect("the pattern reads")
-    });
-    NAMED.captures_iter(text).any(|found| {
-        found
-            .name("name")
-            .is_none_or(|name| is_a_file(name.as_str()))
-    })
-}
-
-/// Whether `name` is one a file has: with a letter after a dot, or in the part after its last slash. What
-/// follows the scheme of a link is none.
-fn is_a_file(name: &str) -> bool {
-    let lettered = |part: &str| part.contains(char::is_alphabetic);
-    !name.starts_with("//")
-        && (name
-            .split('.')
-            .skip(1)
-            .any(|part| part.starts_with(char::is_alphabetic))
-            || name
-                .rsplit_once('/')
-                .is_some_and(|(_, last)| lettered(last)))
-}
-
 /// Whether a pair in `text` begins with the number of an input. One that goes on from a letter, a dot or a
 /// colon is the end of something longer, an address or a time.
 fn names_an_input(text: &str, inputs: &[Input]) -> bool {
@@ -383,15 +311,12 @@ fn names_an_input(text: &str, inputs: &[Input]) -> bool {
     })
 }
 
-/// Refuses a square bracket with a file and a line in it, which is how a checked place is printed, and one
-/// with a quoted text in it and a pair of an input beside that. No piece of prose holds either whole where a
-/// quoted text parts it.
+/// Refuses a bracket with a quoted text in it and a pair of an input beside that, which no piece of prose
+/// holds whole.
 ///
 /// # Errors
 /// The bracket.
 fn split_places(pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
-    static SQUARE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\[([^\[\]]*)\]").expect("the pattern reads"));
     let bare: String = pieces
         .iter()
         .map(|piece| {
@@ -405,7 +330,7 @@ fn split_places(pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
         .collect();
     match SQUARE.captures_iter(&bare).find(|square| {
         let held = &square[1];
-        names_a_file(held) || (held.contains('"') && names_an_input(held, inputs))
+        held.contains('"') && names_an_input(held, inputs)
     }) {
         Some(square) => stands_as_a_place(&square[0]),
         None => Ok(()),
@@ -425,75 +350,4 @@ fn lines_of(place: &str, quotes: &[Quote], inputs: &[Input]) -> Option<String> {
         }
     }
     (!lines.is_empty()).then(|| lines.join(", "))
-}
-
-/// Marks that may close around the name of a file, then a line of it, by each way one is written.
-const AFTER_A_NAME: &str = r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##;
-
-/// Refuses an answer, given as the `pieces` it was taken apart into, with a line of an input named by
-/// that input's name, which is the form a checked place is printed in.
-///
-/// A name is the last part of an input's path, in any case, whatever stands before it. What lies in a
-/// quoted text alone is an input's own.
-///
-/// # Errors
-/// The place that stands there.
-fn named_places(answer: &str, pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
-    let mut names: Vec<String> = inputs
-        .iter()
-        .filter_map(|input| input.name.rsplit('/').next())
-        .map(regex::escape)
-        .collect();
-    // The longest first, since the pattern takes the first that fits.
-    names.sort_by_key(|name| std::cmp::Reverse(name.len()));
-    names.dedup();
-    let names = names.join("|");
-    // A line before a name.
-    let before = r##"\blines?\s+\d+(?:\s*(?:-|\u{2013}|to|and|,)\s*\d+)*\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{201c}\u{ab}(\[<]*(?:[^\s`*'"]*/)?"##;
-    let named = Regex::new(&format!(
-        r"(?i)(?<name>{names}){AFTER_A_NAME}|{before}(?:{names})\b"
-    ))
-    .map_err(|e| format!("the names of the inputs do not read as a pattern: {e}"))?;
-    let mut quoted = Vec::new();
-    let mut at = 0;
-    for piece in pieces {
-        match piece {
-            Piece::Prose(text) => at += text.len(),
-            Piece::Quoted {
-                marked,
-                ..
-            } => {
-                quoted.push(at .. at + marked.len());
-                at += marked.len();
-            },
-        }
-    }
-    let mut from = 0;
-    while let Some(found) = named.captures_at(answer, from) {
-        let whole = found.get(0).expect("a match is there");
-        let longer = found
-            .name("name")
-            .filter(|name| goes_on_from_a_word(&answer[.. name.start()]));
-        if let Some(name) = longer {
-            // Another file's name. What follows it may still be a line before one of an input's.
-            from = name.end();
-            continue;
-        }
-        if !quoted
-            .iter()
-            .any(|quote| quote.start <= whole.start() && whole.end() <= quote.end)
-        {
-            return stands_as_a_place(whole.as_str());
-        }
-        from = whole.end();
-    }
-    Ok(())
-}
-
-/// Whether a name after `before` is the end of a longer one. A letter of a script with no cases, which is
-/// written with no space between words, is none of a name's.
-fn goes_on_from_a_word(before: &str) -> bool {
-    before
-        .trim_end_matches(['_', '-', '.'])
-        .ends_with(|c: char| c.is_ascii_alphanumeric() || c.is_lowercase() || c.is_uppercase())
 }

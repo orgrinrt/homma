@@ -61,14 +61,19 @@ fn an_answer_is_prose_and_quoted_text_or_it_is_refused() {
 
 /// An answer of `prose` over two files in directories, resting on one quote of the first.
 fn over_paths(prose: &str) -> Result<String, String> {
-    let inputs = [("src/deep/one.md", "alpha\none.md:7 beta\n"), ("two.rs", "gamma\n")].map(
-        |(name, text)| {
-            Input {
-                name: name.to_string(),
-                text: text.to_string(),
-            }
-        },
-    );
+    let inputs = [
+        (
+            "src/deep/one.md",
+            "alpha\none.md:7 beta\nsee [other.md:5]\n",
+        ),
+        ("two.rs", "gamma\n"),
+    ]
+    .map(|(name, text)| {
+        Input {
+            name: name.to_string(),
+            text: text.to_string(),
+        }
+    });
     printed(
         &format!("- 1:1: alpha\n- 1:2: one.md:7\nAnswer: {prose}"),
         &inputs,
@@ -216,7 +221,6 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
         "beta is on lines 3-4 [1:3].",
         "beta is on lines 2 to 3 [1:3].",
         "beta (L3) [1:3].",
-        "beta is on line\n3 [1:3].",
         "beta is on lines 1 or 3 [1:3].",
         "beta is on lines 1 \u{2013} 3 [1:3].",
         "beta is on lines 1\u{2014}3 [1:3].",
@@ -224,7 +228,6 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
         "beta is on lines 1 & 3 [1:3].",
         "beta is on lines 1, 2, and 3 [1:3].",
         "beta is on lines 1/3 [1:3].",
-        "beta is on lines from 1 to 3 [1:3].",
         "beta is on lines 2 [1:3] and 3 [1:3].",
         "beta is on lines `1` and `3` [1:3].",
         "beta is on line 1-3 [1:3].",
@@ -233,9 +236,17 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
         "beta is on line number 3 [1:3].",
         "beta is on line no. 3 [1:3].",
         "beta is on line #3 [1:3].",
-        "beta is on line: 3 [1:3].",
-        "beta is on line-3 [1:3].",
         "beta (L1-L3) [1:3].",
+        "beta is on line 1 to 3 [1:3].",
+        "beta is on line 1 through 3 [1:3].",
+        "beta is on line 1 - 3 [1:3].",
+        "beta is on line 1 \u{2013} 3 [1:3].",
+        "beta is on lines no. 1 and no. 3 [1:3].",
+        "beta is on lines #1 and #3 [1:3].",
+        "beta is on line numbers 1 and 3 [1:3].",
+        "beta is on lines 1, 2 or 3 [1:3].",
+        "line 3 is beta [1:3].",
+        "a:line 3 is beta [1:3].",
     ] {
         let why = miscounted(refused).expect_err(refused);
         assert!(why.contains("stands on another line"), "{refused}: {why}");
@@ -250,7 +261,14 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
         "on line 2\n- 3 others",
         "other.rs:L3 and other.rs#L3",
         "on L1/L3",
-        "the third line, line three and row 3",
+        "the third line, line three, line 3rd and row 3",
+        "total lines: 3, line: 3",
+        "the last line `3 passed; 0 failed`",
+        "lines between 3 and 80 characters",
+        "reads lines from 3 files, several lines (3 of them)",
+        "`line3` and `line_3`",
+        "it holds one more line\n3. gamma ends it",
+        "it holds two lines\n- 3 others",
     ] {
         assert_eq!(
             miscounted(&format!("{held} [1:3].")),
@@ -271,6 +289,29 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
     assert!(printed(said, &inputs).is_ok());
     let own = "- 1:2: error on line 3\n- 1:3: beta\nAnswer: the error is on **Line 3** [1:2], and beta [1:3].";
     assert!(printed(own, &inputs).is_ok());
+    for (quote, words) in [
+        ("on line `3` here", "it is on line 3"),
+        ("on **line 3** here", "it is on line `3`"),
+    ] {
+        let marked = [Input {
+            name: "log".to_string(),
+            text: format!("{quote}\nbeta\n"),
+        }];
+        let said = format!("- 1:1: {quote}\n- 1:3: beta\nAnswer: {words} [1:1], and beta [1:3].");
+        assert!(printed(&said, &marked).is_ok(), "{words}");
+    }
+    for (quote, words) in [
+        ("html3 is on", "beta (L3)"),
+        ("the baseline 3 is ok", "beta is on line 3"),
+        ("on line 3a here", "beta is on line 3"),
+    ] {
+        let other = [Input {
+            name: "log".to_string(),
+            text: format!("{quote}\nbeta\n"),
+        }];
+        let said = format!("- 1:1: {quote}\n- 1:3: beta\nAnswer: {words} [1:3, 1:1].");
+        assert!(printed(&said, &other).is_err(), "{quote}");
+    }
     let longer =
         "- 1:1: end at line 30\n- 1:3: beta\nAnswer: it ends [1:1], and beta is on line 3 [1:3].";
     assert!(printed(longer, &inputs).is_err());
@@ -297,7 +338,6 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[b.rs; other.md:5]",
         "[other.md:40:5]",
         "[\"alpha\", other.md:5]",
-        "[other.md: 5]",
         "[(other.md:5)]",
         "[other.md:5 (the end)]",
         "[other.md#L5]",
@@ -306,6 +346,18 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[Kept 4:1]",
         "`buf[self.at:10]`",
         "[library/postgres:16]",
+        "[[1:1], other.md:5]",
+        "[other.md:5, [1:1]]",
+        "[src/app/[slug]/page.tsx:5]",
+        "[line 5 of other.md]",
+        "[lines 5-7 in `src/other.md`]",
+        "[line 5 of src/Makefile]",
+        "[line 5 of kept 4]",
+        "[\"other.md\":5]",
+        "[\"other.md\", line 5]",
+        "[\u{201c}other.md\u{201d}:5]",
+        "[https://example.org/a/other.md#L5]",
+        "[file:///a/other.md:5]",
     ] {
         let why = over_paths(&format!("beta {refused} is so [1:1].")).expect_err(refused);
         assert!(why.contains("stands in it as a place"), "{refused}: {why}");
@@ -318,7 +370,11 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "`x[a.len()]` and `x[n/8:9]`",
         "[http://localhost:8080] and [10/Oct/2026:13:55:36 +0000]",
         "[step 3/5:12] and [2026-12-23T06:30:00Z]",
-        "[other.md has 5 lines]",
+        "[other.md has 5 lines] and line 5 of other.md",
+        "[Node.js: 20], [req/s: 120], [and/or: 2 of 3] and [Europe/Helsinki 13:55]",
+        "[i.e. line 1] and [e.g. line 2]",
+        "[https://example.org:443]",
+        "\"[other.md:5]\" and [see \"other.md:5\"]",
     ] {
         let said = over_paths(&format!("{held} [1:1]."));
         assert!(

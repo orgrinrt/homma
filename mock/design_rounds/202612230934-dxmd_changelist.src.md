@@ -10,5 +10,7 @@ The source of `202612230934-dxmd_changelist.doc.lock.md`, one part, its tests fi
 
 ## The code
 
-- `mock/crates/homma-engine/src/cmd/ask/check.rs`: the two refusals.
+- `mock/crates/homma-engine/src/cmd/ask/check.rs`: the two asked, and no more of a file in a bracket.
+- `mock/crates/homma-engine/src/cmd/ask/miscount.rs`: a line said in words.
+- `mock/crates/homma-engine/src/cmd/ask/named.rs`: the places by a name, taken out of `check.rs`, and a file in a bracket.
 - `mock/crates/homma-engine/src/cmd/ask/files.rs`: the rules of the answering call, and the version of the check.
