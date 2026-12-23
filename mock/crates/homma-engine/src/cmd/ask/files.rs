@@ -7,14 +7,15 @@
 //! against its input before anything of the answer is printed.
 
 use std::path::Path;
-use std::sync::LazyLock;
-
-use regex::{Captures, Regex};
 
 use super::cache::{self, Asker, Cache};
 use crate::cmd::more::store::Store;
 use crate::cmd::read::text_of;
 use crate::cmd::summary::{BYTES_PER_TOKEN, Budget, OneShot, parts, version_of};
+
+#[path = "check.rs"]
+mod check;
+use check::{Quote, held, printed};
 
 #[cfg(test)]
 #[path = "files_tests.rs"]
@@ -39,8 +40,10 @@ Write first the quotes your answer rests on, and nothing else before it.
 
 const ANSWER_ENDS: &str = "\
 Then a line that starts `Answer:` and the answer, in a few sentences, naming after each claim the quotes \
-it rests on as `[<input>:<line>]`. Put between double quotes only what a text says word for word, and \
-use double quotes for nothing else. Where the texts do not answer the question write no quote and \
+it rests on as `[<input>:<line>]`, that way alone and never by the name of a text. Put between double \
+quotes only what a text says word for word, on one line of it and with no double quote inside, and use \
+double quotes for nothing else, an inch or a title among them. Write no list of quotes after the answer. \
+Where the texts do not answer the question write no quote and \
 start the answer `Answer: not in the files`, and say what they hold instead. Never add what the texts \
 do not say.
 
@@ -57,6 +60,10 @@ question after them, and the part, which arrives as the user message. Each text 
 Write one quote for each place that bears on the question, in order, and nothing else. Where nothing \
 does, write the one line `none`.
 ";
+
+/// The version of the check below. A kept answer was checked when it was made and is printed as it is, so
+/// one is of the key of each: a check that refuses more is another.
+const CHECK: &str = "1";
 
 /// What an answer with no quote opens with.
 const NOT_HELD: &str = "not in the files";
@@ -110,16 +117,6 @@ impl Input {
     }
 }
 
-/// A quote its input holds.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Quote {
-    /// The number of its input, from one, and the line the model named.
-    named: (usize, usize),
-    /// The line that holds it.
-    line:  usize,
-    text:  String,
-}
-
 /// An answer, and whether it was kept from before.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answered {
@@ -130,7 +127,7 @@ pub struct Answered {
 }
 
 fn rules_version() -> String {
-    version_of(&[QUOTES, ANSWER, ANSWER_ENDS, PART])
+    version_of(&[QUOTES, ANSWER, ANSWER_ENDS, PART, CHECK])
 }
 
 /// Answer `question` over `inputs` through `model`, or print again what `cache` holds.
@@ -270,144 +267,9 @@ fn of_parts<M: OneShot>(
                 at + 1
             ));
         }
-        if said != "none" {
+        if said.trim_end_matches('.') != "none" {
             quotes.extend(held(said, inputs)?);
         }
     }
     Ok(quotes)
-}
-
-/// The quotes of `lines`, a quote each, blank ones left out.
-///
-/// # Errors
-/// A line that is no quote, or a quote its input does not hold, named.
-fn held(lines: &str, inputs: &[Input]) -> Result<Vec<Quote>, String> {
-    lines
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(|line| {
-            let parted = line.strip_prefix("- ").and_then(|rest| {
-                let (input, rest) = rest.split_once(':')?;
-                let (at, quote) = rest.split_once(':')?;
-                Some((input.trim().parse().ok()?, at.trim().parse().ok()?, quote.trim()))
-            });
-            let Some((number, at, quote)) = parted.filter(|(_, _, quote)| !quote.is_empty()) else {
-                return Err(format!(
-                    "the answer is refused: `{line}` stands where a quote belongs and is none"
-                ));
-            };
-            let input = usize::checked_sub(number, 1)
-                .and_then(|at| inputs.get(at))
-                .ok_or_else(|| {
-                    format!("the answer is refused: it quotes `{quote}` of input {number}, and there is none")
-                })?;
-            let line = input.holds(at, quote).ok_or_else(|| {
-                format!(
-                    "the answer is refused: it quotes `{quote}` of `{}`, which does not hold it",
-                    input.name
-                )
-            })?;
-            Ok(Quote {
-                named: (number, at),
-                line,
-                text: quote.to_string(),
-            })
-        })
-        .collect()
-}
-
-/// `said` as it is printed, once every quote and every place in it is held.
-///
-/// # Errors
-/// What of it is not, in a line.
-fn printed(said: &str, inputs: &[Input]) -> Result<String, String> {
-    static PLACES: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\[(\d+:[^\]]*)\]").expect("the pattern of a place reads"));
-    let lines: Vec<&str> = said.trim().lines().collect();
-    let Some(from) = lines
-        .iter()
-        .position(|line| line.trim_start().starts_with("Answer:"))
-    else {
-        return Err("the answer had no line starting `Answer:`".to_string());
-    };
-    let quotes = held(&lines[.. from].join("\n"), inputs)?;
-    let answer = lines[from ..].join("\n");
-    let answer = answer.trim();
-    if quotes.is_empty()
-        && !answer["Answer:".len() ..]
-            .trim_start()
-            .starts_with(NOT_HELD)
-    {
-        return Err("the answer is refused: it rests on no quote".to_string());
-    }
-    for quote in between_quotes(answer)? {
-        if !inputs.iter().any(|input| input.holds(1, quote).is_some()) {
-            return Err(format!(
-                "the answer is refused: it says `{quote}` between double quotes, which no input holds"
-            ));
-        }
-    }
-    let mut wrong = None;
-    let answer = PLACES.replace_all(answer, |found: &Captures<'_>| {
-        let places: Vec<String> = found[1]
-            .split(',')
-            .map(str::trim)
-            .map(|place| {
-                let quote = quotes
-                    .iter()
-                    .find(|quote| format!("{}:{}", quote.named.0, quote.named.1) == place);
-                match quote {
-                    Some(quote) => format!("{}:{}", inputs[quote.named.0 - 1].name, quote.line),
-                    None => {
-                        wrong.get_or_insert_with(|| place.to_string());
-                        String::new()
-                    },
-                }
-            })
-            .collect();
-        format!("[{}]", places.join(", "))
-    });
-    if let Some(place) = wrong {
-        return Err(format!(
-            "the answer is refused: it rests on `{place}`, a place it quotes nothing of"
-        ));
-    }
-    let mut out: String = quotes
-        .iter()
-        .map(|quote| {
-            format!(
-                "- {}:{}: {}\n",
-                inputs[quote.named.0 - 1].name,
-                quote.line,
-                quote.text
-            )
-        })
-        .collect();
-    if !out.is_empty() {
-        out.push('\n');
-    }
-    out.push_str(&answer);
-    Ok(out)
-}
-
-/// What stands between double quotes in `answer`, straight or curled, white space at its ends left
-/// out.
-///
-/// # Errors
-/// One is opened and not closed, so what it holds cannot be told.
-fn between_quotes(answer: &str) -> Result<Vec<&str>, String> {
-    let pieces: Vec<&str> = answer.split(['"', '\u{201c}', '\u{201d}']).collect();
-    if pieces.len().is_multiple_of(2) {
-        return Err(
-            "the answer is refused: it opens a double quote and does not close it".to_string(),
-        );
-    }
-    Ok(pieces
-        .into_iter()
-        .skip(1)
-        .step_by(2)
-        .map(str::trim)
-        .filter(|quote| !quote.is_empty())
-        .collect())
 }

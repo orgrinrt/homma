@@ -78,6 +78,23 @@ fn a_quote_its_input_does_not_hold_refuses_the_answer() {
     refused("- 1:1: alpha is first\nAnswer: it is first [1:3].", "`1:3`");
     refused("- 1:1: alpha is first", "`Answer:`");
     refused("Answer: it is first.", "no quote");
+    refused("Answer: not in the filesystem but in memory.", "no quote");
+    refused(
+        "- 1:1: alpha is first\nAnswer: gamma is last [one.md:99].",
+        "`one.md:99`",
+    );
+    refused(
+        "- 1:1: alpha is first\nAnswer: it is so [1:1].\n- one.md:7: alpha is last",
+        "`one.md:`",
+    );
+    refused(
+        "- 1:1: alpha is first\nAnswer: it says \"alpha \"is last and wrong\" first\" [1:1].",
+        "cannot be paired",
+    );
+    refused(
+        "- 1:1: alpha is first\nAnswer: it says \"alpha is\nlast\" [1:1].",
+        "`alpha is last`",
+    );
 }
 
 // Mutation that fails it: the place printed as the model counted it, or by the number of its input.
@@ -122,22 +139,25 @@ fn the_same_question_over_the_same_inputs_makes_no_call() {
 
 // Mutation that fails it: a kept rest named by a number a file could have, or not read at all.
 #[test]
-fn a_rest_the_frame_kept_is_an_input() {
-    let space = space("- 2:1: line 14 of 200\nAnswer: it is there [2:1].");
+fn a_rest_the_frame_kept_is_an_input_beside_the_files() {
+    let space = space("");
     let cut = space.run(&space.root, &["sample", "--lines", "200"]);
     let n = cut.err.trim().rsplit(' ').next().unwrap().to_string();
     let rest = space.run(&space.root, &["more", "--all", &n]).out;
     let first = rest.lines().next().unwrap();
     space.answers(
         "summary",
-        &format!("- 2:1: {first}\nAnswer: it is there [2:1]."),
+        &format!(
+            "- 1:1: alpha is first\n- 2:1: fn delta()\n- 3:1: {first}\nAnswer: there [3:1, 1:1, \
+             2:1]."
+        ),
     );
-    let said = space.run(&space.root, &["ask", "--of=one.md", "--kept", &n, "which"]);
+    let said = ask(&space, &["--kept", &n, "which"]);
     assert_eq!(
         said.out,
         format!(
-            "- kept {n}:1: {first}\n\nAnswer: it is there [kept {n}:1].\n\n2 inputs, the answer made \
-             now\n"
+            "- one.md:1: alpha is first\n- a two.rs:1: fn delta()\n- kept {n}:1: {first}\n\nAnswer: \
+             there [kept {n}:1, one.md:1, a two.rs:1].\n\n3 inputs, the answer made now\n"
         ),
         "{said:?}"
     );
@@ -204,4 +224,45 @@ fn with_a_file_named_a_standard_input_that_never_ends_is_not_waited_on() {
     let _ = child.kill();
     let _ = child.wait();
     assert_eq!(ended.and_then(|status| status.code()), Some(0));
+}
+
+// Mutation that fails it: a place looked for in a quoted text, which is then written another way than its
+// input has it, or refuses a right answer over a log.
+#[test]
+fn a_quoted_text_is_printed_as_its_input_has_it() {
+    let space = space(
+        "- 1:1: [12:30] started\n- 1:2: y = x[1:3]\nAnswer: \"[12:30] started\" at 12:30, and \"y = \
+         x[1:3]\" [1:1, 1:2].",
+    );
+    space.write("log", "[12:30] started ok\ny = x[1:3]\n");
+    let said = space.run(&space.root, &["ask", "--of=log", "when"]);
+    assert!(
+        said.out.contains(
+            "\nAnswer: \"[12:30] started\" at 12:30, and \"y = x[1:3]\" [log:1, log:2].\n"
+        ),
+        "{said:?}"
+    );
+}
+
+// Mutation that fails it: the document cut at the cap, or printed as text.
+#[test]
+fn the_document_of_an_answer_over_the_cap_is_whole() {
+    let long = "alpha ".repeat(60);
+    let space = space(&format!("- 1:1: alpha is first\nAnswer: {long}[1:1]."));
+    let said = space.run(&space.root, &[
+        "--output",
+        "json",
+        "ask",
+        "--of=one.md",
+        "which",
+    ]);
+    let document: serde_json::Value = serde_json::from_str(&said.out).unwrap();
+    assert_eq!(
+        document,
+        serde_json::json!({
+            "answer": format!("- one.md:1: alpha is first\n\nAnswer: {long}[one.md:1]."),
+            "inputs": 1, "kept": false,
+        })
+    );
+    assert_eq!(said.err, "");
 }

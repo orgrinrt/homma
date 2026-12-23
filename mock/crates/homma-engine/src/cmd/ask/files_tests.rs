@@ -7,7 +7,7 @@ use std::cell::RefCell;
 
 use super::*;
 
-fn inputs() -> [Input; 2] {
+pub(super) fn inputs() -> [Input; 2] {
     [("one", "alpha\n beta \nalpha again\n"), ("two", "gamma\n")].map(|(name, text)| {
         Input {
             name: name.to_string(),
@@ -26,18 +26,6 @@ fn a_quote_is_at_the_nearest_line_that_holds_it() {
     assert_eq!(one.holds(1, "beta"), Some(2));
     assert_eq!(one.holds(1, "alpha\n beta"), None);
     assert_eq!(one.holds(1, "gamma"), None);
-}
-
-// Mutation that fails it: a double quote left open taken for the end of the text, so what follows it is
-// checked by nobody.
-#[test]
-fn what_an_answer_puts_between_double_quotes_is_all_found() {
-    assert_eq!(
-        between_quotes("a \"b\" c \u{201c} d \u{201d}."),
-        Ok(vec!["b", "d"])
-    );
-    assert_eq!(between_quotes("none"), Ok(vec![]));
-    assert!(between_quotes("a \"b\" c \"d").is_err());
 }
 
 /// A model that quotes the first line of every part and answers from the first quote it is given.

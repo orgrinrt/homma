@@ -29,7 +29,7 @@ fn asked(space: &Space, groups: &mut Groups, then: &str) -> (Child, i32) {
         0o755,
     );
     space.write("one.md", "alpha is first\n");
-    let engine = Command::new(assert_cmd::cargo::cargo_bin("homma-engine"))
+    let mut engine = Command::new(assert_cmd::cargo::cargo_bin("homma-engine"))
         .current_dir(&space.root)
         .env("HOME", space.aside(""))
         .args(["ask", "--of=one.md", "which"])
@@ -47,6 +47,8 @@ fn asked(space: &Space, groups: &mut Groups, then: &str) -> (Child, i32) {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
+    let _ = engine.kill();
+    let _ = engine.wait();
     panic!("the model wrote its number");
 }
 
@@ -115,4 +117,30 @@ fn a_call_that_ends_as_it_should_leaves_no_guard_and_ends_nothing_it_left() {
     assert!(engine.wait().unwrap().success());
     let left = running(group);
     assert!(left.len() == 1 && left[0].contains("sleep"), "{left:?}");
+}
+
+// Mutation that fails it: a guard told and waited on, which one a signal stopped never hears.
+#[test]
+fn a_guard_a_signal_stopped_does_not_hold_homma() {
+    reaper();
+    let space = Space::new();
+    let mut groups = Groups::default();
+    let (mut engine, group) = asked(
+        &space,
+        &mut groups,
+        "trap '' TSTP\nsleep 0.3\nkill -TSTP 0\nprintf '%s\\n' '{\"is_error\":false,\"result\":\"Answer: \
+         not in the files.\"}'",
+    );
+    let until = Instant::now() + Duration::from_secs(20);
+    let ended = loop {
+        let ended = engine.try_wait().unwrap();
+        if ended.is_some() || Instant::now() > until {
+            break ended;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let _ = engine.kill();
+    let _ = engine.wait();
+    assert!(ended.is_some_and(|status| status.success()), "{ended:?}");
+    assert!(running(group).iter().all(|name| name.contains("sleep")));
 }

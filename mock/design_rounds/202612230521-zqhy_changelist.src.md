@@ -12,7 +12,8 @@ The source of `202612230521-zqhy_changelist.doc.lock.md`, one part, its tests fi
 ## The code
 
 - `mock/crates/homma-engine/src/cli/ask.rs`, `cli/recording/commands.rs`, `cmd/runs/find.rs`: `--of` and `--kept`.
-- `mock/crates/homma-engine/src/cmd/ask/files.rs`, `cmd/ask/mod.rs`: the inputs, the calls, the check of a quote, what is printed.
+- `mock/crates/homma-engine/src/cmd/ask/files.rs`, `cmd/ask/mod.rs`: the inputs, the calls, what is printed.
+- `mock/crates/homma-engine/src/cmd/ask/check.rs`, `check_tests.rs`: an answer taken apart, and each part held.
 - `mock/crates/homma-engine/src/cmd/read/mod.rs`: the text of a file, read by both.
 - `mock/crates/homma-engine/src/cmd/read/store.rs`: an entry of the content written by one run at a time, since a run that lost the race looked for an entry the other had not finished.
 - `mock/crates/homma-engine/src/cmd/util/bounded.rs`, `bounded/guard.rs`, `cmd/summary/call.rs`: the guard of a call's group.

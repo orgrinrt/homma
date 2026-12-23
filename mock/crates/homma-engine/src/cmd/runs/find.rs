@@ -168,10 +168,12 @@ impl Runs<cli::ask::Ask, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::ask::Ask, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
         let question = owned(args.operand::<cli::ask::Question, _>().iter());
-        let of = owned(args.flag::<cli::ask::Of, _>().iter());
-        let kept: Vec<u64> = args.flag::<cli::ask::Kept, _>().iter().copied().collect();
+        let over = ask::Over {
+            files: owned(args.flag::<cli::ask::Of, _>().iter()),
+            rests: args.flag::<cli::ask::Kept, _>().iter().copied().collect(),
+        };
         let cfg = load_config(&g)?;
-        ask::run(&cfg, &tools_root(&g), &question, &of, &kept)
+        ask::run(&cfg, &tools_root(&g), &question, &over, g.output)
     }
 }
 

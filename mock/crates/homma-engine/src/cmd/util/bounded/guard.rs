@@ -12,7 +12,7 @@
 
 use std::process::Child;
 
-/// A guard over the group a child leads, told when it is dropped that nothing is to be ended.
+/// A guard over the group a child leads, itself ended when it is dropped.
 #[derive(Debug, Default)]
 pub(crate) struct Guard {
     #[cfg(unix)]
@@ -55,13 +55,12 @@ impl Guard {
 #[cfg(unix)]
 impl Drop for Guard {
     fn drop(&mut self) {
-        use std::io::Write;
-
-        if let Some((mut guard, mut writer)) = self.held.take() {
-            // One whose group was ended is gone, and there is nobody to tell.
-            let _ = writer.write_all(b"\n");
-            drop(writer);
+        if let Some((mut guard, writer)) = self.held.take() {
+            // Ended before the pipe is closed, so it ends nothing; and by a kill, which one stopped by a
+            // signal takes and a word on its pipe would wait for.
+            let _ = guard.kill();
             let _ = guard.wait();
+            drop(writer);
         }
     }
 }

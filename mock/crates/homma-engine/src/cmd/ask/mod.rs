@@ -22,6 +22,7 @@ use anyhow::{Context, Result};
 use homma_api::{AskConfig, SummaryConfig};
 use homma_core::Config;
 
+use crate::cli::OutputFormat;
 use crate::cmd::Outcome;
 use crate::cmd::more::{self, Answer, Cut};
 use crate::cmd::summary::{self, Budget, OneShot, call, version_of};
@@ -303,8 +304,16 @@ fn sections(said: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// `homma ask`: the output on stdin read, or the files `of` and the rests kept under `kept_rests`
-/// where any is named, and the answer printed with a line saying where it came from. Exits 1 with one line and no answer where the pass is off or a call fails.
+/// What a question is asked over where it is not a command's output: files by their paths, and rests the
+/// frame kept by their numbers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Over {
+    pub files: Vec<String>,
+    pub rests: Vec<u64>,
+}
+
+/// `homma ask`: the output on stdin read, or what `over` names where
+/// it names any, and the answer printed with a line saying where it came from. Exits 1 with one line and no answer where the pass is off or a call fails.
 ///
 /// # Errors
 /// The `[summary]` table does not read, or stdin cannot be read.
@@ -312,8 +321,8 @@ pub fn run(
     cfg: &Config,
     root: &Path,
     question: &[String],
-    of: &[String],
-    kept_rests: &[u64],
+    over: &Over,
+    output: OutputFormat,
 ) -> Result<Outcome> {
     let settings = summary::settings(cfg)?;
     let question = question.join(" ");
@@ -340,12 +349,12 @@ pub fn run(
                 .to_string(),
         );
     }
-    if !of.is_empty() || !kept_rests.is_empty() {
+    if !over.files.is_empty() || !over.rests.is_empty() {
         let cache = match cache {
             Ok(c) => c,
             Err(why) => return refuse(format!("no place for the cache: {why}")),
         };
-        return over_files(cfg, root, &settings, &cache, &question, of, kept_rests);
+        return over_files(cfg, root, &settings, &cache, &question, over, output);
     }
     let stdin = std::io::stdin();
     let Some(output) = read_piped(stdin.is_terminal(), stdin.lock())? else {
@@ -379,7 +388,7 @@ pub fn run(
     }
 }
 
-/// The answer over the files `of` and the rests kept under `kept_rests`, through the frame. Exit 1
+/// The answer over the files and the rests `over` names, through the frame. Exit 1
 /// with one line and no answer where there is none.
 ///
 /// # Errors
@@ -390,13 +399,14 @@ fn over_files(
     settings: &SummaryConfig,
     cache: &Cache,
     question: &str,
-    of: &[String],
-    kept_rests: &[u64],
+    over: &Over,
+    output: OutputFormat,
 ) -> Result<Outcome> {
-    let inputs: Result<Vec<Input>, String> = of
+    let inputs: Result<Vec<Input>, String> = over
+        .files
         .iter()
         .map(|path| Input::file(path))
-        .chain(kept_rests.iter().map(|n| Input::kept(root, *n)))
+        .chain(over.rests.iter().map(|n| Input::kept(root, *n)))
         .collect();
     let answered = inputs.and_then(|inputs| {
         let model = call::Asked::from(settings);
@@ -410,18 +420,22 @@ fn over_files(
             return Ok(Outcome::ReportedFailure);
         },
     };
-    let text = format!(
-        "{}\n\n{many} input{}, the answer {}\n",
-        answered.text,
-        if many == 1 { "" } else { "s" },
-        if answered.kept { "kept" } else { "made now" }
-    );
-    let outcome = more::said(
-        root,
-        &more::settings(Some(cfg))?,
-        Cut::AtTheCap,
-        &Answer::of(text),
-    )?;
+    let json = matches!(output, OutputFormat::Json);
+    let text = if json {
+        let document = serde_json::json!({
+            "answer": answered.text, "inputs": many, "kept": answered.kept,
+        });
+        format!("{document}\n")
+    } else {
+        format!(
+            "{}\n\n{many} input{}, the answer {}\n",
+            answered.text,
+            if many == 1 { "" } else { "s" },
+            if answered.kept { "kept" } else { "made now" }
+        )
+    };
+    let cut = if json { Cut::Never } else { Cut::AtTheCap };
+    let outcome = more::said(root, &more::settings(Some(cfg))?, cut, &Answer::of(text))?;
     if let Some(why) = answered.not_kept {
         eprintln!("ask: the answer was not kept: {why}");
     }
