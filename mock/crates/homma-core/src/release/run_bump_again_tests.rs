@@ -301,3 +301,86 @@ fn a_command_that_commits_is_said_once_and_not_as_one_that_failed() {
         "{said}"
     );
 }
+
+/// A crate named `name` at 0.1.0 with nothing in it, at `dir`.
+fn empty_crate(f: &Fixture, dir: &str, name: &str, version: &str) {
+    put(
+        f,
+        &format!("{dir}/Cargo.toml"),
+        &format!("[package]\nname = \"{name}\"\n{version}\nedition = \"2021\"\n"),
+    );
+    put(f, &format!("{dir}/src/lib.rs"), "");
+}
+
+/// A cargo workspace of its own at `fork`, whose one package takes each of `deps`, a name and the
+/// directory it lies in from there, with its lock.
+fn fork(f: &Fixture, deps: &[(&str, &str)]) {
+    let taken: String = deps
+        .iter()
+        .map(|(name, at)| format!("{name} = {{ path = \"{at}\" }}\n"))
+        .collect();
+    put(
+        f,
+        "fork/Cargo.toml",
+        &format!(
+            "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n[dependencies]\n{taken}"
+        ),
+    );
+    put(f, "fork/src/lib.rs", "");
+    let named: String = deps
+        .iter()
+        .map(|(name, _)| format!(" \"{name}\",\n"))
+        .collect();
+    let app = format!("dependencies = [\n{named}]\n");
+    let mut packages = vec![("app", app.as_str())];
+    packages.extend(deps.iter().map(|(name, _)| (*name, "")));
+    put(f, "fork/Cargo.lock", &lock_of(&packages));
+}
+
+#[test]
+fn a_lock_that_names_a_copy_of_the_bumped_package_holds_no_command() {
+    // Mutation: a lock read after the command alone has the copy, which the bump cannot move, taken
+    // for the bump undone.
+    let f = two_workspaces();
+    empty_crate(&f, "copy", "x", "version = \"0.1.0\"");
+    fork(&f, &[("x", "../copy")]);
+    put(&f, "release.toml", "pre-release-hook = \"true\"\n");
+    land(&f);
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let held = |path: &str| f.git(&["show", &format!("{}:{path}", done.bump_sha)]);
+    assert!(held("mock/Cargo.lock").contains("name = \"x\"\nversion = \"0.1.1\""));
+    assert!(held("fork/Cargo.lock").contains("name = \"x\"\nversion = \"0.1.0\""));
+}
+
+#[test]
+fn a_copy_in_a_lock_excuses_its_own_name_and_no_other() {
+    // Mutation: a lock that names any copy passed over whole takes one the command put back.
+    let f = Fixture::with_manifest(
+        "Cargo.toml",
+        "[package]\nname = \"x\"\nversion.workspace = true\nedition = \"2021\"\n\n[workspace]\nmembers = [\"y\"]\n\n[workspace.package]\nversion = \"0.1.0\"\n",
+    );
+    put(&f, "rust-toolchain.toml", TOOLCHAIN);
+    put(&f, "src/lib.rs", "");
+    empty_crate(&f, "y", "y", "version.workspace = true\npublish = false");
+    put(&f, "Cargo.lock", &lock_of(&[("x", ""), ("y", "")]));
+    empty_crate(&f, "copy", "x", "version = \"0.1.0\"");
+    fork(&f, &[("x", "../copy"), ("y", "../y")]);
+    put(
+        &f,
+        "undo.sh",
+        "git show HEAD:fork/Cargo.lock > fork/Cargo.lock\n",
+    );
+    put(
+        &f,
+        "release.toml",
+        "pre-release-hook = [\"sh\", \"undo.sh\"]\n",
+    );
+    land(&f);
+    let before = stood(&f);
+    let said = refused(&f);
+    assert!(
+        said.contains("fork/Cargo.lock names y at 0.1.0 again"),
+        "{said}"
+    );
+    assert_eq!(stood(&f), before);
+}

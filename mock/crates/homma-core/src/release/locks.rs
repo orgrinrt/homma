@@ -51,7 +51,7 @@ pub fn moving(
         };
         let beside =
             there(&manifest) || !git::tracked(root, &[&git::literal(&manifest)])?.is_empty();
-        if !beside || !text.is_some_and(|text| names(&text, &bumped, &from)) {
+        if !beside || !text.is_some_and(|text| !names(&text, &bumped, &from).is_empty()) {
             continue;
         }
         if !there(&lock) || !there(&manifest) {
@@ -62,46 +62,49 @@ pub fn moving(
     Ok(out)
 }
 
-/// Whether the lock `lock` names one of `packages` at `version` as cargo names a package taken by path,
-/// with no `source`. One that does not read as toml names none.
-fn names(lock: &str, packages: &[Moving], version: &str) -> bool {
+/// The names among `packages` that the lock `lock` holds at `version` as cargo names a package taken
+/// by path, with no `source`. One that does not read as toml names none.
+fn names(lock: &str, packages: &[Moving], version: &str) -> Vec<String> {
     toml_doc::read(lock, |doc| {
-        doc.root().child("package").is_some_and(|all| {
-            all.children().any(|p| {
+        let Some(all) = doc.root().child("package") else {
+            return Vec::new();
+        };
+        all.children()
+            .filter(|p| p.child("source").is_none())
+            .filter_map(|p| {
                 let held = |key: &str| p.child(key).and_then(|e| toml_doc::string(&e));
-                p.child("source").is_none()
-                    && held("version").as_deref() == Some(version)
-                    && held("name").is_some_and(|n| packages.iter().any(|m| m.name == n))
+                held("name").filter(|_| held("version").as_deref() == Some(version))
             })
-        })
+            .filter(|name| packages.iter().any(|m| m.name == *name))
+            .collect()
     })
-    .unwrap_or(false)
+    .unwrap_or_default()
 }
 
-/// What is wrong with the lock at `lock` once a bump from `from` moved it and something else ran:
-/// it is gone, or it names a bumped package at that version still.
-pub fn undone(
+/// A lock cargo has brought to the versions a bump wrote.
+pub struct Updated {
+    lock:   String,
+    /// The bumped packages it names at the version moved from all the same: each is another package
+    /// of that name, whose manifest the bump does not write.
+    copies: Vec<String>,
+}
+
+/// The lock at `lock` brought to the versions its workspace's manifests carry now, the bump of
+/// `layout` moving from `from`, refused with what cargo said where it could not be.
+pub fn update(
+    runner: &dyn Runner,
     root: &Path,
     layout: &Layout,
     from: &Version,
     lock: &str,
-) -> Result<Option<String>, ReleaseError> {
-    match std::fs::read_to_string(root.join(lock)) {
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Some(format!("{lock} is gone"))),
-        Err(e) => Err(e.into()),
-        Ok(text) => {
-            let bumped = version_lines::bumped(root, layout)?;
-            let behind = names(&text, &bumped, &from.to_string());
-            Ok(behind.then(|| format!("{lock} names a bumped package at {from} again")))
-        },
-    }
-}
-
-/// The lock at `lock` brought to the versions its workspace's manifests carry now, refused with
-/// what cargo said where it could not be.
-pub fn update(runner: &dyn Runner, root: &Path, lock: &str) -> Result<(), ReleaseError> {
+) -> Result<Updated, ReleaseError> {
     let said = match runner.run(&root.join(lines::dir_of(lock)), "cargo", &UPDATE, &[]) {
-        Ok(out) if out.ok() => return Ok(()),
+        Ok(out) if out.ok() => {
+            return Ok(Updated {
+                lock:   lock.to_string(),
+                copies: behind(root, layout, from, lock)?.unwrap_or_default(),
+            });
+        },
         Ok(out) => out.log(),
         Err(e) => e.to_string(),
     };
@@ -109,6 +112,43 @@ pub fn update(runner: &dyn Runner, root: &Path, lock: &str) -> Result<(), Releas
         lock: lock.to_string(),
         said,
     })
+}
+
+impl Updated {
+    /// What is wrong with this lock once something else ran, or none: it is gone, or it names a
+    /// bumped package at the version moved from that it did not name there when it was updated.
+    pub fn undone(
+        &self,
+        root: &Path,
+        layout: &Layout,
+        from: &Version,
+    ) -> Result<Option<String>, ReleaseError> {
+        let lock = &self.lock;
+        let Some(behind) = behind(root, layout, from, lock)? else {
+            return Ok(Some(format!("{lock} is gone")));
+        };
+        Ok(behind
+            .iter()
+            .find(|name| !self.copies.contains(name))
+            .map(|name| format!("{lock} names {name} at {from} again")))
+    }
+}
+
+/// The bumped packages the lock at `lock` names at `from`, or none where there is no such file.
+fn behind(
+    root: &Path,
+    layout: &Layout,
+    from: &Version,
+    lock: &str,
+) -> Result<Option<Vec<String>>, ReleaseError> {
+    match std::fs::read_to_string(root.join(lock)) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+        Ok(text) => {
+            let bumped = version_lines::bumped(root, layout)?;
+            Ok(Some(names(&text, &bumped, &from.to_string())))
+        },
+    }
 }
 
 #[cfg(test)]

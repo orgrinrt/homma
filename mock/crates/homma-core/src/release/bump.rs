@@ -59,6 +59,7 @@ fn written(
         }
     }
     let version_moves = plan.current != plan.next;
+    let mut updated = Vec::new();
     if !version_moves && has_block && paths.is_empty() {
         return Ok(git::head(root)?);
     }
@@ -85,7 +86,13 @@ fn written(
         }
         paths.extend(manifests(plan));
         for lock in &plan.locks {
-            locks::update(setup.runner, root, lock)?;
+            updated.push(locks::update(
+                setup.runner,
+                root,
+                &plan.layout,
+                &plan.current,
+                lock,
+            )?);
             if untracked != Some(lock.as_str()) {
                 paths.push(lock.clone());
             }
@@ -98,7 +105,7 @@ fn written(
     for hook in &plan.hooks {
         pre_release::run(setup, root, hook, &plan.current, &plan.next)?;
         let left = match found.moved()? {
-            None => undone(root, plan)?,
+            None => undone(root, plan, &updated)?,
             moved => moved,
         };
         if let Some(left) = left {
@@ -126,8 +133,12 @@ fn written(
 }
 
 /// What of the bump written at `root` is no longer as `plan` has it, or none where all of it is:
-/// the version, the locks and the blocks.
-fn undone(root: &Path, plan: &Plan) -> Result<Option<String>, ReleaseError> {
+/// the version, the locks it `updated` and the blocks.
+fn undone(
+    root: &Path,
+    plan: &Plan,
+    updated: &[locks::Updated],
+) -> Result<Option<String>, ReleaseError> {
     match plan::working_version(root, plan.repo_kind, &plan.layout) {
         Ok(version) if version == plan.next => {},
         Ok(version) => {
@@ -141,8 +152,8 @@ fn undone(root: &Path, plan: &Plan) -> Result<Option<String>, ReleaseError> {
             return Ok(Some(format!("no version reads from {files}: {unread}")));
         },
     }
-    for lock in &plan.locks {
-        if let Some(why) = locks::undone(root, &plan.layout, &plan.current, lock)? {
+    for lock in updated {
+        if let Some(why) = lock.undone(root, &plan.layout, &plan.current)? {
             return Ok(Some(why));
         }
     }
