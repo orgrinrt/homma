@@ -1,0 +1,50 @@
+86430670 chore: lock src changelist 202612230912-x10i
+ae37e749 test: record the whole suite with outlines
+e6d8b850 fix: tell an angle bracket by the tree it stands in
+a9bfdcd9 fix: name the first error of a long file over any stop
+907be552 chore: lock doc changelist 202612230912-x10i
+f22f751d docs: say the line of the first error of a long file
+fac6e025 docs: return to 202612230912-x10i for the first error
+d1fa3327 chore: unlock design round, deprecate its locked design
+2ca9f1da feat: hold an outline to what its reading found
+f3eadef7 docs: name the verb's help in the src changelist
+062e1202 chore: lock doc changelist 202612230912-x10i
+baa56e14 docs: design what an outline says of macros and comments
+1afd0813 docs: return to 202612230912-x10i for what its reading found
+6d379628 chore: unlock design round, deprecate its locked design
+905c36fd feat: read a long file of rust as its outline
+f0642b66 docs: open the src changelist of 202612230912-x10i
+03ed04a3 chore: lock doc changelist 202612230912-x10i
+7fb1f028 docs: design the outline of a long file of code
+d5be2627 docs: open round 202612230912-x10i, an outline of a long code file
+2a537f61 test: sketch an outline of rust by murre on the pinned nightly
+3cbacaa1 feat: answer over files by their quotes and mark what a model made
+aa5bb48d test: record the whole suite over the merged trunk
+cccedbe6 chore: regenerate generated files after merge
+736899b4 chore: merge dev into work/homma-read-and-ask
+5a1287e0 docs: regenerate the design with answers over files
+29936851 chore: close design round 202612230521-zqhy
+e2cc350b chore: lock src changelist 202612230521-zqhy
+b318cf76 test: record the whole suite with answers over files
+0a948061 fix: hold a name in any script and a reason to one line
+ea12cae5 fix: tell a place in an answer by the two forms it has
+9f9521d5 feat: add the read verb and hold a choice's line to its command
+bfa6b534 chore: lock doc changelist 202612230521-zqhy
+f19b8483 docs: tell a place in an answer by the two forms it has
+66447b29 chore: unlock design round, deprecate its locked design
+4d49859c chore: merge the quoting of what a model made
+56f4cafa docs: regenerate the design with what a model made quoted
+c8be84e7 chore: close design round 202612230650-gkq5
+cee4868d chore: lock src changelist 202612230650-gkq5
+b8e70dd8 test: record the whole suite over the quoted answers
+afe95966 test: hold a summary after a first command as it is printed
+e68cde25 docs: list the test of a quoted summary after a first command
+d136eef5 chore: lock doc changelist 202612230650-gkq5
+bfff051b docs: say that a summary is quoted whichever command answered
+ac5cedff chore: close design round 202612230635-f9za
+a9ac7e9a chore: lock src changelist 202612230635-f9za
+3846b997 fix: quote what a model made so no line of it reads as a choice
+14140ae5 docs: list the source of quoting what a model made
+8a429455 chore: lock doc changelist 202612230635-f9za
+c8a41e0d docs: say that what a model made is quoted
+812ce2e2 feat: read the ecosystems as rows and give a shared config variants

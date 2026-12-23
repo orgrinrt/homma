@@ -64,15 +64,15 @@ fn a_prose_file_of_the_threshold_is_whole_and_one_a_byte_longer_gives_its_abstra
 fn a_file_that_is_not_prose_is_whole_or_through_the_frame_and_no_model_is_asked() {
     let space = Space::new();
     let short = text_of(WHOLE);
-    space.holds("short.rs", &short);
-    let said = space.read(&["short.rs"]);
+    space.holds("short.log", &short);
+    let said = space.read(&["short.log"]);
     assert_eq!((said.out, said.err.as_str()), (short, ""));
     let long = text_of(WHOLE + 1);
-    space.holds("long.rs", &long);
-    let said = space.read(&["long.rs"]);
+    space.holds("long.log", &long);
+    let said = space.read(&["long.log"]);
     head(&said, &long);
     assert!(
-        said.err.contains("homma: nothing here outlines `long.rs`"),
+        said.err.contains("homma: nothing here outlines `long.log`"),
         "{said:?}"
     );
     assert!(space.calls().is_empty());
@@ -214,11 +214,11 @@ fn with_no_abstract_the_file_goes_through_the_frame_and_the_reason_is_said() {
 fn a_summary_is_of_prose_over_the_threshold_and_never_longer_than_its_file() {
     let space = Space::new();
     let long = text_of(6000);
-    space.holds("long.rs", &long);
-    let said = space.read(&["--summary", "long.rs"]);
+    space.holds("long.log", &long);
+    let said = space.read(&["--summary", "long.log"]);
     assert_eq!((said.out.as_str(), said.code), ("", Some(1)));
     assert!(
-        said.err.contains("no summary is made of `long.rs`"),
+        said.err.contains("no summary is made of `long.log`"),
         "{said:?}"
     );
 
@@ -263,7 +263,7 @@ fn the_document_of_each_form_is_whole() {
     let space = Space::new();
     let long = text_of(6000);
     space.holds("long.md", &long);
-    space.holds("long.rs", &long);
+    space.holds("long.log", &long);
     let read = |args: &[&str]| -> serde_json::Value {
         let said = space.run(&space.root, &[&["--output", "json", "read"], args].concat());
         serde_json::from_str(&said.out).unwrap_or_else(|e| panic!("{e}: {said:?}"))
@@ -288,7 +288,7 @@ fn the_document_of_each_form_is_whole() {
         (&whole["form"], &whole["text"]),
         (&"whole".into(), &long.as_str().into())
     );
-    let code = read(&["long.rs"]);
+    let code = read(&["long.log"]);
     assert_eq!(
         (&code["form"], &code["text"]),
         (&"whole".into(), &long.as_str().into())

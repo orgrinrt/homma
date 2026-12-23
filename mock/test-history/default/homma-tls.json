@@ -3,13 +3,13 @@
   "flavour": "",
   "member": "homma-tls",
   "green": {
-    "full": "84c1a796bb81cf37f9b81735938392b324f6e8d5d318525614b15e8cdd6391f6",
+    "full": "dd4303b7018f283d597986927c7cbab977c25403ca5288ffa462496e16222726",
     "own": {
       "homma-tls": "d8f31740f7f80bea670c96664caa6a2e61903e3dd2245eaf7a53ad8e40581a0e"
     }
   },
   "tests": {},
   "bins": {
-    "homma-tls": "f13d9f32f073395f9329a4b500946756417428a1389700e8e73d6085de641ff4"
+    "homma-tls": "9a484e664621b5660c0429fbf027c6fbb674d37e2e7b0b0a138d4a5c99f8d94e"
   }
 }
