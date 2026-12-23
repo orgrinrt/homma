@@ -17,22 +17,22 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context, Result};
 use homma_api::MoreConfig;
 use homma_core::Config;
-use kolli::{Command, Trail};
-use kolli_args::{FlagSet, OperandSet};
 
 use crate::cmd::Outcome;
 
 pub mod line;
 pub mod store;
 
-pub use line::Line;
+pub use line::{Line, Typed, Word};
 use store::{Bounds, Store};
+
+impl line::Root for crate::cli::Homma {}
 
 /// What a verb offers beside its answer: what it gives, and the line that gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
     gives: String,
-    typed: String,
+    typed: Typed,
 }
 
 /// What a verb answers with.
@@ -54,14 +54,10 @@ impl Answer {
 
     /// With a choice that gives `gives` by `line`.
     #[must_use]
-    pub fn choice<C: Command, P: Trail>(mut self, gives: &str, line: &Line<C, P>) -> Self
-    where
-        C::Flags: FlagSet,
-        C::Operands: OperandSet,
-    {
+    pub fn choice(mut self, gives: &str, line: Typed) -> Self {
         self.choices.push(Choice {
             gives: gives.to_string(),
-            typed: line.typed(),
+            typed: line,
         });
         self
     }
@@ -223,8 +219,9 @@ pub fn sample(
     let mut answer = Answer::of(text);
     for place in 1 ..= choices {
         let count = u64::from(place) * 10;
-        let line = Line::<Sample, set![Homma]>::new().with_value::<Lines, _>(&count.to_string());
-        answer = answer.choice(&format!("{count} lines"), &line);
+        let lines = Word::read(&count.to_string())?;
+        let line = Line::<Sample, set![Homma]>::new().with_value::<Lines, _>(lines);
+        answer = answer.choice(&format!("{count} lines"), line.typed());
     }
     said(root, &more, cut, &answer)
 }
@@ -297,11 +294,13 @@ mod tests {
         use crate::cli::Homma;
         use crate::cli::sample::{Lines, Sample};
 
-        let line = Line::<Sample, set![Homma]>::new().with_value::<Lines, _>("20");
-        let answer = Answer::of("no last newline".to_string()).choice("20 lines", &line);
+        let line = Line::<Sample, set![Homma]>::new()
+            .with_value::<Lines, _>(Word::read("20").unwrap())
+            .typed();
+        let answer = Answer::of("no last newline".to_string()).choice("20 lines", line.clone());
         let (out, _) = written(&answer, 100, Cut::AtTheCap);
         assert_eq!(out, "no last newline\n20 lines: homma sample --lines=20\n");
-        let alone = Answer::default().choice("20 lines", &line);
+        let alone = Answer::default().choice("20 lines", line);
         let (out, _) = written(&alone, 100, Cut::AtTheCap);
         assert_eq!(out, "20 lines: homma sample --lines=20\n");
     }

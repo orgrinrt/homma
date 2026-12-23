@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The tables of the reading passes: `[search]`, `[summary]` and `[ask]`.
+//! The tables of the reading passes: `[search]`, `[summary]`, `[ask]`, `[more]` and `[read]`.
 
 use std::collections::BTreeMap;
 use std::num::{NonZeroU64, NonZeroUsize};
@@ -159,6 +159,65 @@ impl Default for MoreConfig {
     }
 }
 
+/// What the name of a file ends with, opening with a dot: `.md`, `.md.tmpl`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Ending(String);
+
+impl Ending {
+    /// Whether `name` ends with it.
+    #[must_use]
+    pub fn ends(&self, name: &str) -> bool {
+        name.ends_with(&self.0)
+    }
+}
+
+impl TryFrom<String> for Ending {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        if text.len() > 1 && text.starts_with('.') {
+            Ok(Self(text))
+        } else {
+            Err(format!(
+                "`{text}` is no ending of a file's name: one opens with a dot and has more after it"
+            ))
+        }
+    }
+}
+
+impl From<Ending> for String {
+    fn from(ending: Ending) -> Self {
+        ending.0
+    }
+}
+
+/// What `homma read` gives first, the `[read]` table: up to what size a file is printed whole, which
+/// files a model overviews, and whose overviews are kept with the content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReadConfig {
+    /// Bytes up to which a file is printed whole.
+    pub whole_bytes: u64,
+    /// The endings of the names of prose.
+    pub prose:       Vec<Ending>,
+    /// Whether what is made of a member's committed file is kept in the content repository, as what
+    /// is made of its own is. Off unless set, since a member may have fewer readers.
+    pub members:     bool,
+}
+
+impl Default for ReadConfig {
+    fn default() -> Self {
+        Self {
+            whole_bytes: 24_000,
+            prose:       [".md", ".md.tmpl", ".markdown", ".txt", ".rst", ".adoc"]
+                .map(|ending| Ending(ending.to_string()))
+                .to_vec(),
+            members:     false,
+        }
+    }
+}
+
 /// A workspace's own words for `homma what`, the `[what]` table: groups of
 /// words that mean the same in that workspace, joined to the compiled table.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,6 +287,26 @@ mod tests {
         assert_eq!(m.max_bytes, 16 * 1024 * 1024);
         assert!(toml::from_str::<MoreConfig>("cap_bytes = 0\n").is_err());
         assert!(toml::from_str::<MoreConfig>("keep = 1\n").is_err());
+    }
+
+    /// Failing control: an ending of any text reads `md`, which `format.cmd` ends with too, and a
+    /// default of `true` keeps a member's overview with the content.
+    #[test]
+    fn the_read_table_has_its_defaults_and_refuses_an_ending_with_no_dot_and_an_unknown_key() {
+        let r: ReadConfig = toml::from_str("prose = [\".md\"]\n").unwrap();
+        assert_eq!((r.whole_bytes, r.members), (24_000, false));
+        assert!(r.prose[0].ends("a.md") && !r.prose[0].ends("a.md.tmpl"));
+        assert!(
+            ReadConfig::default()
+                .prose
+                .iter()
+                .any(|e| e.ends("a.md.tmpl"))
+        );
+        for refused in
+            ["prose = [\"md\"]\n", "prose = [\"\"]\n", "prose = [\".\"]\n", "whole = 1\n"]
+        {
+            assert!(toml::from_str::<ReadConfig>(refused).is_err(), "{refused}");
+        }
     }
 
     /// Failing control: a default of `true`, or a table that reads an unknown key, fails here.
