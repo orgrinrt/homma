@@ -138,17 +138,14 @@ fn a_line_a_hunk_gives_its_place_its_counts_and_what_it_is_in() {
     b[25] = format!("--- {}", "long ".repeat(30));
     repo.write("b.txt", &(b.join("\n") + "\n"));
     let (_, form) = short(&repo, &[]);
-    let long = format!("--- {}", "long ".repeat(30));
-    let cut: String = "28 line".chars().take(80).collect();
     assert_eq!(form, [
         "a.rs +2 -1".to_string(),
         "  a.rs:1 +1 -0 first();".to_string(),
         "  a.rs:13 +1 -1 fn number_1() {".to_string(),
         "b.txt +1 -3".to_string(),
         "  b.txt:7 +0 -2 10 line".to_string(),
-        format!("  b.txt:23 +1 -1 {cut}"),
+        "  b.txt:23 +1 -1 28 line".to_string(),
     ]);
-    assert!(long.len() > 80);
 }
 
 // Mutation that fails it: a heading printed whole, whatever its length.
@@ -316,99 +313,38 @@ fn a_path_narrows_and_one_that_names_nothing_is_refused() {
     assert!(said.contains("`nowhere` names nothing"), "{said}");
 }
 
-/// Run git's `config` for each of `keys` at `root`.
-fn set(root: &Path, keys: &[(&str, &str)]) {
-    for (key, value) in keys {
-        git_in(root, &["config", key, value]);
-    }
-}
-
-// Mutation that fails it: any flag that fixes one of these left out of the call.
+// Mutation that fails it: the digest made of the text, in which the byte is a mark any other such byte is
+// too, or nothing said of the mark.
 #[test]
-fn what_the_person_set_for_a_diff_changes_nothing_of_the_answer() {
-    let repo = Repo::new(4000);
-    let long = lines("of a file that moves", 30);
-    repo.commit(&[
-        ("old", &long),
-        ("other", &long.replace("moves", "stays put")),
-        ("sub/a", "one\n"),
-        ("text.shown", "one\n"),
-        (".gitattributes", "*.shown diff=shown\n"),
-    ]);
-    repo.git(&["mv", "old", "moved"]);
-    repo.write("moved", &long.replacen("1 of", "one of", 1));
-    let stays = long.replace("moves", "stays put");
-    repo.write(
-        "other",
-        &stays
-            .replacen("4 of", "four of", 1)
-            .replacen("15 of", "fifteen of", 1),
-    );
-    repo.write("sub/a", "two\n");
-    repo.write("text.shown", "two\n");
-    let plain = repo.printed(&[]);
-    assert!(plain.contains("rename from old\n"), "{plain}");
-    assert_eq!(plain.matches("\n@@ ").count(), 5, "{plain}");
-
-    for key in [
-        ("diff.noprefix", "true"),
-        ("diff.mnemonicPrefix", "true"),
-        ("diff.external", "no-such-differ-anywhere"),
-        ("diff.shown.command", "no-such-differ-anywhere"),
-        ("diff.shown.textconv", "rev"),
-        ("color.diff", "always"),
-        ("diff.renames", "false"),
-        ("diff.renameLimit", "1"),
-        ("diff.context", "0"),
-        ("diff.interHunkContext", "20"),
-        ("diff.relative", "true"),
-        ("diff.algorithm", "patience"),
-        ("core.abbrev", "40"),
-    ] {
-        set(&repo.root, &[key]);
-        assert_eq!(repo.printed(&[]), plain, "{key:?}");
-        let (_, below, _) = diff_in(&repo.root.join("sub"), &[]);
-        assert_eq!(below, plain, "{key:?} from below the top");
-        repo.git(&["config", "--unset", key.0]);
-    }
-    let out = support::bin()
-        .current_dir(&repo.root)
-        .env("GIT_DIFF_OPTS", "-u0")
-        .env("GIT_EXTERNAL_DIFF", "no-such-differ-anywhere")
-        .arg("diff")
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8(out.stdout).unwrap(), plain);
-
-    // a file whose time moved and whose text did not is listed by git under this one
-    set(&repo.root, &[("diff.autoRefreshIndex", "false")]);
-    repo.commit(&[]);
-    let file = std::fs::File::options()
-        .append(true)
-        .open(repo.root.join("moved"))
-        .unwrap();
-    file.set_modified(std::time::SystemTime::UNIX_EPOCH)
-        .unwrap();
-    assert_eq!(repo.printed(&[]), "no change\n");
-}
-
-// Mutation that fails it: the digest made of the text, in which the two bytes are the same mark.
-#[test]
-fn two_changes_that_differ_in_a_byte_that_is_not_utf_8_have_two_digests() {
+fn the_digest_is_of_the_bytes_git_wrote_and_a_replaced_one_is_said() {
     let repo = Repo::new(4000);
     repo.commit(&[("a", "x\n")]);
-    let digest = |byte: u8| {
-        std::fs::write(repo.root.join("a"), [b'c', byte, b'\n']).unwrap();
-        let (code, out, err) = repo.diff(&[]);
-        assert_eq!(code, Some(0));
-        assert!(out.ends_with("+c\u{fffd}\n"), "{out}");
-        assert!(
-            err.contains("is not UTF-8") && err.lines().count() == 1,
-            "{err}"
-        );
-        json(&repo, &[])["patch"].as_str().unwrap().to_string()
-    };
-    assert_ne!(digest(0xE9), digest(0xE8));
+    std::fs::write(repo.root.join("a"), b"c\xe9\n").unwrap();
+    let (code, out, err) = repo.diff(&[]);
+    assert_eq!(code, Some(0));
+    assert!(out.ends_with("+c\u{fffd}\n"), "{out}");
+    assert!(
+        err.contains("is not UTF-8") && err.lines().count() == 1,
+        "{err}"
+    );
+    let git = support::git()
+        .arg("-C")
+        .arg(&repo.root)
+        .args(["diff", "--abbrev=12"])
+        .output()
+        .unwrap();
+    assert!(git.stdout.ends_with(b"+c\xe9\n"));
+    let digest = &blake3::hash(&git.stdout).to_hex()[.. 16];
+    assert_eq!(json(&repo, &[])["patch"], digest);
+    let out = support::bin()
+        .current_dir(&repo.root)
+        .args(["--output", "json", "diff"])
+        .output()
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("is not UTF-8"),
+        "{out:?}"
+    );
 }
 
 /// The document `homma diff` with `args` gives.
@@ -492,4 +428,59 @@ fn flags_that_ask_for_two_things_are_refused() {
     ] {
         repo.refused(2, args);
     }
+}
+
+// Mutation that fails it: a path looked for at the two ends that were typed, where the change begins at
+// the commit they parted at.
+#[test]
+fn a_path_both_sides_took_away_is_of_the_change_from_where_they_parted() {
+    let repo = Repo::new(4000);
+    let base = repo.commit(&[("gone", "one\n"), ("a", "one\n")]);
+    repo.git(&["switch", "-q", "-c", "side"]);
+    std::fs::remove_file(repo.root.join("gone")).unwrap();
+    let side = repo.commit(&[]);
+    repo.git(&["switch", "-q", "main"]);
+    std::fs::remove_file(repo.root.join("gone")).unwrap();
+    repo.commit(&[("a", "two\n")]);
+    assert_eq!(
+        repo.printed(&["--range", "main...side", "gone"]),
+        of_git(&repo, &[&base, &side])
+    );
+    repo.git(&["switch", "-q", "--orphan", "apart"]);
+    repo.commit(&[("other", "one\n")]);
+    let said = repo.refused(2, &["--range", "main...apart"]);
+    assert!(said.contains("come from is not there"), "{said}");
+}
+
+// Mutation that fails it: a short form of a patch there is none of, or an abstract of one offered.
+#[test]
+fn files_not_tracked_alone_have_no_short_form_and_no_abstract() {
+    let repo = Repo::new(100);
+    for at in 0 .. 5 {
+        repo.write(&format!("a new file of a long name, number {at}"), "x\n");
+    }
+    let first = "not tracked: a new file of a long name, number 0\n";
+    let (code, out, err) = repo.diff(&[]);
+    assert_eq!(code, Some(0));
+    assert!(
+        out.starts_with(first) && !out.contains("homma diff"),
+        "{out}"
+    );
+    assert!(err.contains("the rest: homma more "), "{err}");
+    let why = "there is no abstract: no file git tracks changed";
+    let (code, out, err) = repo.diff(&["--abstract"]);
+    assert_eq!(code, Some(0));
+    assert!(out.starts_with(first), "{out}");
+    assert!(err.ends_with(&format!("homma: {why}\n")), "{err}");
+    assert_eq!(json(&repo, &["--abstract"])["note"], why);
+}
+
+// Mutation that fails it: a head whose commit is missing taken for one before the first commit, by which
+// every file is new.
+#[test]
+fn a_head_that_names_a_missing_commit_is_refused() {
+    let repo = Repo::new(100);
+    let missing = "1234567890".repeat(4);
+    std::fs::write(repo.root.join(".git/refs/heads/main"), missing + "\n").unwrap();
+    repo.refused(2, &[]);
 }

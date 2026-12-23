@@ -39,6 +39,13 @@ pub fn of(
     digest: &str,
     text: &str,
 ) -> Result<Gist, String> {
+    if !settings.enabled {
+        return Err(
+            "there is no abstract: `enabled = true` under `[summary]` in homma.toml turns the \
+             summarising pass on"
+                .to_string(),
+        );
+    }
     let key = answer_key(BRIEF, &rules_version(), Asker::from(settings), &[digest]);
     let cache = homma_dir(top, "diff").map(Cache::at);
     if let Ok(cache) = &cache {
@@ -53,13 +60,6 @@ pub fn of(
                 kept: true,
             });
         }
-    }
-    if !settings.enabled {
-        return Err(
-            "there is no abstract: `enabled = true` under `[summary]` in homma.toml turns the \
-             summarising pass on"
-                .to_string(),
-        );
     }
     let made = summary::pass(settings, BRIEF, text);
     let text = made.summary.ok_or_else(|| {

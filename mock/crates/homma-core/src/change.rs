@@ -165,6 +165,18 @@ fn empty_tree(cwd: &Path) -> Result<String, GitError> {
     Ok(name.trim().to_string())
 }
 
+/// Whether `HEAD` names no commit at all, which is before the first one, and not one that is missing.
+fn is_unborn(cwd: &Path) -> bool {
+    said(cwd, &["rev-parse", "--verify", "--quiet", "HEAD"], None).is_err()
+}
+
+/// The commit `a` and `b` parted at.
+fn parted(cwd: &Path, a: &str, b: &str) -> Result<String, GitError> {
+    let base = said(cwd, &["merge-base", a, b], None)
+        .map_err(|_| GitError::Missing(format!("a commit both {a} and {b} come from")))?;
+    Ok(base.trim().to_string())
+}
+
 /// The first parent `commit` names, none where it has none.
 fn parent(cwd: &Path, commit: &str) -> Result<Option<String>, Unread> {
     // the object itself: every other read of a commit leaves out a parent a shallow clone lacks
@@ -202,7 +214,7 @@ fn asked(cwd: &Path, of: Of<'_>) -> Result<Asked, Unread> {
             to_tree(match git::head(cwd) {
                 Ok(head) => head,
                 // before the first commit
-                Err(GitError::Missing(_)) => empty_tree(cwd)?,
+                Err(GitError::Missing(_)) if is_unborn(cwd) => empty_tree(cwd)?,
                 Err(e) => return Err(e.into()),
             })
         },
@@ -212,11 +224,7 @@ fn asked(cwd: &Path, of: Of<'_>) -> Result<Asked, Unread> {
                 Ends::Two(a, b) => between(git::sha(cwd, a)?, git::sha(cwd, b)?),
                 Ends::Parted(a, b) => {
                     let (a, b) = (git::sha(cwd, a)?, git::sha(cwd, b)?);
-                    Asked {
-                        of:      vec![format!("{a}...{b}")],
-                        ends:    vec![a, b],
-                        of_tree: false,
-                    }
+                    between(parted(cwd, &a, &b)?, b)
                 },
             }
         },

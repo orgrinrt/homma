@@ -8,7 +8,7 @@
 //! file are read from the listing, whose fields end in a zero byte and quote nothing, and the patch is
 //! walked beside it, its sections in the same order.
 
-use std::collections::BTreeMap;
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::path::Path;
 
@@ -132,6 +132,9 @@ impl Patch {
 pub fn read(cwd: &Path, shape: Shape, of: &[&str], specs: &[&str]) -> Result<Patch, GitError> {
     let context = format!("--unified={}", shape.context);
     let mut args = vec![
+        // how a name is written in the headers, and so in the digest
+        "-c",
+        "core.quotePath=true",
         "diff",
         "--raw",
         "--numstat",
@@ -176,6 +179,7 @@ pub fn read(cwd: &Path, shape: Shape, of: &[&str], specs: &[&str]) -> Result<Pat
 
 /// What the listing's first half says of one file.
 struct Raw<'a> {
+    path:   &'a str,
     before: &'a str,
     after:  &'a str,
     status: u8,
@@ -191,7 +195,8 @@ fn name<'a>(fields: &mut std::str::Split<'a, char>) -> Result<&'a str, &'static 
 /// whose time moved and whose text did not may be listed with none.
 fn listed(listing: &str) -> Result<Vec<FileChange>, &'static str> {
     const SHORT: &str = "git's listing of the change ends inside a file";
-    let mut raws = BTreeMap::new();
+    // in the order of the counts, so two names that read alike once a byte is replaced are not one
+    let mut raws = VecDeque::new();
     let mut files = Vec::new();
     let mut fields = listing.split('\0');
     while let Some(field) = fields.next() {
@@ -208,7 +213,8 @@ fn listed(listing: &str) -> Result<Vec<FileChange>, &'static str> {
             if matches!(status, b'R' | b'C') {
                 path = name(&mut fields)?;
             }
-            raws.insert(path, Raw {
+            raws.push_back(Raw {
+                path,
                 before,
                 after,
                 status,
@@ -221,8 +227,11 @@ fn listed(listing: &str) -> Result<Vec<FileChange>, &'static str> {
             "" => (Some(name(&mut fields)?), name(&mut fields)?),
             path => (None, path),
         };
+        while raws.front().is_some_and(|raw: &Raw<'_>| raw.path != path) {
+            raws.pop_front();
+        }
         let raw = raws
-            .get(path)
+            .pop_front()
             .ok_or("git's listing of the change counts a file it does not list")?;
         files.push(FileChange {
             path:     path.to_string(),
@@ -423,5 +432,19 @@ mod tests {
     fn a_file_listed_without_counts_is_no_file_of_the_change() {
         assert_eq!(parsed(":100644 100644 aa 00 M\0f\0", "").unwrap(), []);
         assert_eq!(parsed("", "").unwrap(), []);
+    }
+
+    // Mutation that fails it: what became of a file looked up by its name, where two names read alike
+    // once a byte is replaced.
+    #[test]
+    fn two_names_that_read_alike_keep_what_became_of_each() {
+        let listing = ":100644 000000 aa 00 D\0a\u{fffd}\0:000000 100644 00 bb A\0a\u{fffd}\0\
+                       0\t1\ta\u{fffd}\01\t0\ta\u{fffd}\0\0";
+        let became: Vec<_> = listed(listing)
+            .unwrap()
+            .into_iter()
+            .map(|f| f.became)
+            .collect();
+        assert_eq!(became, [Became::TakenAway, Became::New]);
     }
 }

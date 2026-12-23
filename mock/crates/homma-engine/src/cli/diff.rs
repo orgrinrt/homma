@@ -7,7 +7,7 @@
 
 use kolli::{Rest, Switch, Value, Values, command, flag, operand};
 
-use crate::cli::bounds::{PATHS, REPEATED};
+use crate::cli::bounds::{HUNKS, PATHS};
 use crate::cli::values::{Between, FilePath, Place, Revision};
 
 flag! {
@@ -16,7 +16,7 @@ flag! {
 }
 flag! { pub Commit: Value<Revision> = "commit", "What this commit changed" }
 flag! {
-    pub Hunk: Values<Place<'static>, REPEATED> = "hunk",
+    pub Hunk: Values<Place<'static>, HUNKS> = "hunk",
     "Only the hunk that begins at `<path>:<line>`, as the short form names it. Repeatable"
 }
 flag! { pub Whole: Switch = "whole", "The patch, whatever its length" }

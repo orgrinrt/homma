@@ -108,29 +108,37 @@ fn every(change: &Change) -> Vec<Given<'_>> {
 /// type is given whole, since one of its two sections does not apply without the other.
 fn chosen<'a>(change: &'a Change, places: &[Place<'_>]) -> Result<Vec<Given<'a>>, String> {
     let files = &change.patch.files;
+    let named = |file: &FileChange, at: &Place<'_>| short::shown(&file.path) == at.path;
     for at in places {
-        let Some(file) = files
+        let mut hunks = files
             .iter()
-            .find(|file| short::shown(&file.path) == at.path)
-        else {
-            let known: Vec<_> = files.iter().map(|file| short::shown(&file.path)).collect();
+            .filter(|file| named(file, at))
+            .flat_map(|file| file.hunks().map(move |hunk| (file, hunk)))
+            .peekable();
+        if hunks.peek().is_none() {
+            let known = files
+                .iter()
+                .map(|file| short::shown(&file.path).into_owned());
             return Err(format!(
-                "no hunk begins at {at}: the files of the change are {}",
-                listed(&known)
+                "no hunk begins at {at}: the change has none in such a file, and its files are {}",
+                some_of(known.collect())
             ));
-        };
-        if !file.hunks().any(|hunk| hunk.line == at.line) {
-            let known: Vec<_> = file.hunks().map(|hunk| short::place(file, hunk)).collect();
+        }
+        let mut known: Vec<_> = hunks.collect();
+        if !known.iter().any(|(_, hunk)| hunk.line == at.line) {
+            // the nearest first, since a place that is none is most often one that moved
+            known.sort_by_key(|(_, hunk)| hunk.line.abs_diff(at.line));
+            let known = known.iter().map(|(file, hunk)| short::place(file, hunk));
             return Err(format!(
-                "no hunk begins at {at}: those of the file begin at {}",
-                listed(&known)
+                "no hunk begins at {at}: the nearest of the file are {}",
+                some_of(known.collect())
             ));
         }
     }
     let asked = |file: &FileChange, hunk: &Hunk| {
         places
             .iter()
-            .any(|at| at.line == hunk.line && short::shown(&file.path) == at.path)
+            .any(|at| at.line == hunk.line && named(file, at))
     };
     Ok(files
         .iter()
@@ -146,13 +154,17 @@ fn chosen<'a>(change: &'a Change, places: &[Place<'_>]) -> Result<Vec<Given<'a>>
         .collect())
 }
 
-/// `names` on one line, `none` where there are none.
-fn listed(names: &[impl AsRef<str>]) -> String {
-    if names.is_empty() {
-        return "none".to_string();
+/// The first few of `names` on one line, and how many more there are.
+fn some_of(names: Vec<String>) -> String {
+    const FEW: usize = 5;
+    let more = names.len().saturating_sub(FEW);
+    let few = names.iter().take(FEW).map(String::as_str);
+    let few = few.collect::<Vec<_>>().join(", ");
+    match (names.len(), more) {
+        (0, _) => "none".to_string(),
+        (_, 0) => few,
+        _ => format!("{few} and {more} more"),
     }
-    let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
-    names.join(", ")
 }
 
 /// A patch of the hunks of `given`.
@@ -247,6 +259,7 @@ fn short_form(change: &Change, digest: &str, asked: &Asked<'_>, on: bool) -> Ans
     }
     answer
 }
+
 /// One line on standard error. A stream whose reader is gone has nobody to tell.
 fn tell(line: &str) {
     let _ = writeln!(std::io::stderr(), "homma: {line}");
@@ -304,8 +317,12 @@ pub fn run(
 
     // why the abstract asked for is not there
     let mut none = None;
-    if asked.form == Form::Abstract && !patch.text.is_empty() {
-        let made = gist::of(tree.root(), &summary, &bounds(cfg)?, digest, &patch.text);
+    if asked.form == Form::Abstract && (json || !change.is_none()) {
+        let made = if patch.text.is_empty() {
+            Err("there is no abstract: no file git tracks changed".to_string())
+        } else {
+            gist::of(tree.root(), &summary, &bounds(cfg)?, digest, &patch.text)
+        };
         if json {
             return say_json(serde_json::to_string_pretty(&AbstractDocument {
                 patch:      digest,
@@ -323,14 +340,6 @@ pub fn run(
             Err(why) => none = Some(why),
         }
     }
-    if json {
-        return say_json(serde_json::to_string_pretty(&document(
-            &change, digest, &given,
-        )));
-    }
-    if change.is_none() {
-        return say(Cut::Never, "no change\n".to_string());
-    }
 
     let text = match asked.form {
         Form::Hunks(_) => patch_of(&change, &given),
@@ -338,16 +347,25 @@ pub fn run(
     };
     let two_caps = usize::try_from(more.cap_bytes.get().saturating_mul(2)).unwrap_or(usize::MAX);
     let too_large = asked.form == Form::Fitting && text.len() > two_caps;
-    if too_large || none.is_some() {
+    // what is beside a patch has no shorter form
+    let is_short = !patch.text.is_empty() && (too_large || none.is_some());
+    let replaced =
+        (json || !is_short) && !patch.is_text() && text.contains(char::REPLACEMENT_CHARACTER);
+    let outcome = if json {
+        say_json(serde_json::to_string_pretty(&document(
+            &change, digest, &given,
+        )))?
+    } else if change.is_none() {
+        say(Cut::Never, "no change\n".to_string())?
+    } else if is_short {
         let answer = short_form(&change, digest, asked, summary.enabled);
-        let outcome = more::said(root, &more, Cut::AtTheCap, &answer)?;
-        if let Some(why) = none {
-            tell(&why);
-        }
-        return Ok(outcome);
+        more::said(root, &more, Cut::AtTheCap, &answer)?
+    } else {
+        say(Cut::AtTheCap, text)?
+    };
+    if let Some(why) = none {
+        tell(&why);
     }
-    let replaced = !patch.is_text() && text.contains(char::REPLACEMENT_CHARACTER);
-    let outcome = say(Cut::AtTheCap, text)?;
     if replaced {
         tell("a byte that is not UTF-8 is printed replaced, so this does not apply as a patch");
     }

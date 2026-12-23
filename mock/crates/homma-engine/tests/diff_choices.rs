@@ -80,13 +80,13 @@ fn a_place_that_begins_no_hunk_is_refused_with_those_there_are() {
     let said = repo.refused(1, &["--hunk", "a file:17", "--hunk", "a file:18"]);
     assert_eq!(
         said,
-        "homma: no hunk begins at a file:18: those of the file begin at a file:1, a file:17, a \
+        "homma: no hunk begins at a file:18: the nearest of the file are a file:17, a file:1, a \
          file:39\n"
     );
     let said = repo.refused(1, &["--hunk", "b:1"]);
     assert_eq!(
         said,
-        "homma: no hunk begins at b:1: the files of the change are a file\n"
+        "homma: no hunk begins at b:1: the change has none in such a file, and its files are a file\n"
     );
 }
 
@@ -108,13 +108,16 @@ fn a_place_in_a_file_of_another_type_gives_both_its_sections() {
 #[test]
 fn a_name_that_would_break_a_line_is_written_escaped_and_taken_so() {
     let repo = Repo::new(150);
-    repo.commit(&[("a\nb", "one\n")]);
+    repo.commit(&[("a\nb", "one\n"), ("a\\nb", "one\n")]);
+    repo.write("a\\nb", "2\n");
     repo.write("a\nb", &("two\n".to_string() + &lines("line", 40)));
     let out = repo.printed(&[]);
     assert!(
         out.contains("\na\\nb +41 -1\n  a\\nb:1 +41 -1 one\n"),
         "{out}"
     );
+    // another file, whose name is what the first is written as
+    assert!(out.contains("\na\\\\nb +1 -1\n"), "{out}");
     let (code, hunk, _) = typed(&repo.root, offered(&out, ONE_HUNK).unwrap());
     assert_eq!(code, Some(0));
     assert!(hunk.starts_with("diff --git \"a/a\\nb\" "), "{hunk}");
@@ -285,4 +288,24 @@ fn a_choice_under_json_is_a_document_of_what_was_chosen() {
             .starts_with("there is no abstract")
     );
     assert_eq!(none["abstract"], serde_json::Value::Null);
+}
+
+// Mutation that fails it: every hunk named on the line of a slip.
+#[test]
+fn a_slip_of_a_place_is_told_the_nearest_few_and_how_many_more_there_are() {
+    let repo = Repo::new(4000);
+    let text = lines("line", 200);
+    repo.commit(&[("a", &text)]);
+    let changed: String = text
+        .lines()
+        .enumerate()
+        .map(|(at, line)| if at % 20 == 10 { "x\n".to_string() } else { format!("{line}\n") })
+        .collect();
+    repo.write("a", &changed);
+    let said = repo.refused(1, &["--hunk", "a:69"]);
+    assert_eq!(
+        said,
+        "homma: no hunk begins at a:69: the nearest of the file are a:68, a:88, a:48, a:108, a:28 \
+         and 5 more\n"
+    );
 }

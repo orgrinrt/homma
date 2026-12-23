@@ -14,13 +14,14 @@ use homma_core::release::git::patch::{Became, FileChange, Hunk, Patch};
 /// The characters of a hunk's heading that are shown.
 const HEADING: usize = 80;
 
-/// `path` as it is shown, on one line whatever it holds.
+/// `path` as it is shown, on one line whatever it holds, and no two that are text alike.
 pub fn shown(path: &str) -> Cow<'_, str> {
-    if !path.contains(char::is_control) {
+    let escaped = |c: char| c.is_control() || c == '\\';
+    if !path.contains(escaped) {
         return path.into();
     }
     path.chars()
-        .map(|c| if c.is_control() { c.escape_default().to_string() } else { c.to_string() })
+        .map(|c| if escaped(c) { c.escape_default().to_string() } else { c.to_string() })
         .collect()
 }
 
