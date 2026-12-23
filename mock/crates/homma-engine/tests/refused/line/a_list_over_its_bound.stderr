@@ -1,0 +1,28 @@
+error[E0080]: evaluation panicked: the command takes no more words than its bound
+ --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+  |
+  | /             assert!(
+  | |                 K <= <O::Kind as Tail>::MOST,
+  | |                 "the command takes no more words than its bound"
+  | |             );
+  | |_____________^ evaluation of `tool::line::Line::<tool::Read, kolli::Cons<tool::Tool, kolli::Empty>, kolli::Empty, kolli::Cons<tool::Files, kolli::Empty>>::operands::<3>::{constant#1}` failed here
+
+note: erroneous constant encountered
+ --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+  |
+  | /         const {
+  | |             assert!(
+  | |                 K >= <O::Kind as Tail>::LEAST,
+  | |                 "the command takes at least one word here"
+... |
+  | |             );
+  | |         }
+  | |_________^
+
+note: the above error was encountered while instantiating `fn line::Line::<tool::Read, Cons<tool::Tool, kolli::Empty>, kolli::Empty, Cons<Files, kolli::Empty>>::operands::<3>`
+  --> tests/refused/line/a_list_over_its_bound.rs:14:13
+   |
+14 |       let _ = Line::<Read, set![Tool]>::new()
+   |  _____________^
+15 | |         .operands([text("a"), text("b"), text("c")])
+   | |____________________________________________________^

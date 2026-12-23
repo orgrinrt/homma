@@ -1,0 +1,31 @@
+error[E0599]: the method `typed` exists for struct `line::Line<tool::Copy, Cons<tool::Tool, kolli::Empty>, kolli::Empty, Cons<tool::From, Cons<To, kolli::Empty>>>`, but its trait bounds were not satisfied
+   --> /root/.cargo/git/checkouts/kolli-723045f27a501927/cc7b009/mock/crates/kolli-api/src/sets.rs:197:1
+    |
+197 |   pub struct Cons<H, T>(core::marker::PhantomData<(H, T)>);
+    |   --------------------- doesn't satisfy `Cons<tool::From, Cons<To, kolli::Empty>>: Filled`
+    |
+   ::: /root/.cargo/git/checkouts/kolli-723045f27a501927/cc7b009/mock/crates/kolli-args/src/kinds.rs:365:1
+    |
+365 |   pub struct One<V>(PhantomData<V>);
+    |   ----------------- doesn't satisfy `kolli::One<Text>: Omitted`
+    |
+   ::: tests/refused/line/tool/../../../../src/cmd/more/line.rs
+    |
+    | / pub struct Line<
+    | |     C: Command,
+    | |     P,
+    | |     G = <<C as Command>::Flags as Places>::Fresh,
+    | |     O = <C as Command>::Operands,
+    | | > where
+    | |_- method `typed` not found for this struct
+    |
+   ::: tests/refused/line/a_required_operand_left_out.rs:14:45
+    |
+ 14 |       let _ = Line::<Copy, set![Tool]>::new().typed();
+    |                                               ^^^^^
+    |
+note: trait bound `kolli::One<Text>: Omitted` was not satisfied
+   --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+    |
+    | impl<O: Operand, T: Filled> Filled for Cons<O, T> where O::Kind: Omitted {}
+    |                             ------     ----------                ^^^^^^^ unsatisfied trait bound introduced here

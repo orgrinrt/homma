@@ -1,0 +1,9 @@
+error[E0451]: fields `text` and `of` of struct `line::Word` are private
+  --> tests/refused/line/a_word_never_read.rs:16:13
+   |
+15 |         .with_value::<Limit, _>(Word {
+   |                                 ---- in this type
+16 |             text: "many".to_string(),
+   |             ^^^^ private field
+17 |             of:   std::marker::PhantomData,
+   |             ^^ private field

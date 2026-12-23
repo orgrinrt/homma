@@ -1,0 +1,28 @@
+error[E0599]: the method `typed` exists for struct `line::Line<tool::Owing, Cons<tool::Tool, kolli::Empty>, Cons<Owed, kolli::Empty>, kolli::Empty>`, but its trait bounds were not satisfied
+   --> /root/.cargo/git/checkouts/kolli-723045f27a501927/cc7b009/mock/crates/kolli-api/src/sets.rs:197:1
+    |
+197 |   pub struct Cons<H, T>(core::marker::PhantomData<(H, T)>);
+    |   --------------------- doesn't satisfy `Cons<Owed, kolli::Empty>: Settled`
+    |
+   ::: tests/refused/line/tool/../../../../src/cmd/more/line.rs
+    |
+    | / pub struct Line<
+    | |     C: Command,
+    | |     P,
+    | |     G = <<C as Command>::Flags as Places>::Fresh,
+    | |     O = <C as Command>::Operands,
+    | | > where
+    | |_- method `typed` not found for this struct
+    |
+   ::: tests/refused/line/a_needed_flag_left_out.rs:14:46
+    |
+ 14 |       let _ = Line::<Owing, set![Tool]>::new().typed();
+    |                                                ^^^^^
+    |
+note: trait bound `Cons<Owed, kolli::Empty>: Settled` was not satisfied
+   --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+    |
+    | impl<C: Command, P: Trail, G: Settled, O: Filled> Line<C, P, G, O>
+    |                               ^^^^^^^             ----------------
+    |                               |
+    |                               unsatisfied trait bound introduced here

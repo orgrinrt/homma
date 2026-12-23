@@ -3,112 +3,402 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! A line of homma built from the declarations, for a choice an answer offers.
+//! A line of homma built from the declarations, for a choice an answer offers, and one the reader
+//! takes once it is typed.
 //!
 //! The command is a type under the trail that reaches it and each flag is a type of the command's
-//! own, so the words are the names and spellings the declarations hold, and a flag the command does
-//! not declare has no place in its set and does not build.
+//! own, so the words are the names and spellings the declarations hold. A [`Line`] holds in its type
+//! which flags it was given and which operands are left, and a [`Word`] is a text its value type has
+//! read, so a line the reader would refuse is refused where it is written: by the build, or by the
+//! reading of the word.
+//!
+//! The module names nothing of the engine, since the fixtures of what the build refuses take the
+//! file in by its path.
 
+use std::fmt;
 use std::marker::PhantomData;
 
-use kolli::{Command, Cons, Flag, List, Takes, Trail};
-use kolli_args::{FlagKind, FlagSet, Has, OperandSet};
+use kolli::{
+    Attached,
+    Command,
+    CommandSet,
+    Cons,
+    Empty,
+    Flag,
+    FromArg,
+    Needed,
+    One,
+    Operand,
+    Optional,
+    Outcome,
+    Rest,
+    Several,
+    Switch,
+    Trail,
+    Value,
+    Values,
+};
+use kolli_args::{FlagKind, FlagSet, Has, Here, OperandKind, There};
 
-/// The line that runs the command `C`, reached by the trail `P`.
-pub struct Line<C, P> {
-    flags:    Vec<String>,
-    operands: Vec<String>,
-    of:       PhantomData<fn() -> (C, P)>,
+/// A text the value type `V` has read, which is the one way to make one: the reader reads it again
+/// when the line is typed, and takes it.
+pub struct Word<V> {
+    text: String,
+    of:   PhantomData<fn() -> V>,
 }
 
-impl<C: Command, P: Trail> Line<C, P>
+/// Why a text is no word.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unread<E> {
+    /// It holds a NUL, which no argument of a process does.
+    Nul,
+    /// The value type refused it.
+    Refused(E),
+}
+
+impl<E: fmt::Display> fmt::Display for Unread<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Nul => f.write_str("an argument holds no NUL"),
+            Self::Refused(why) => why.fmt(f),
+        }
+    }
+}
+
+impl<E: fmt::Debug + fmt::Display> std::error::Error for Unread<E> {}
+
+impl<V> fmt::Debug for Word<V> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Word").field(&self.text).finish()
+    }
+}
+
+impl<V: FromArg> Word<V> {
+    /// `text` as a value of `V`.
+    ///
+    /// # Errors
+    /// `V` refuses the text, or it holds a NUL.
+    pub fn read(text: &str) -> Result<Self, Unread<V::Err>> {
+        if text.contains('\0') {
+            return Err(Unread::Nul);
+        }
+        match V::from_arg(text) {
+            Outcome::Ok(_) => {
+                Ok(Self {
+                    text: text.to_string(),
+                    of:   PhantomData,
+                })
+            },
+            Outcome::Err(why) => Err(Unread::Refused(why)),
+        }
+    }
+}
+
+/// The place of a flag the line may leave out, and was not given.
+pub struct Open;
+/// The place of a flag that must be given, and was not.
+pub struct Owed;
+/// The place of a flag the line was given.
+pub struct Given;
+
+/// A place a flag can still be given at.
+#[diagnostic::on_unimplemented(message = "the flag is given on this line already")]
+pub trait Free {}
+impl Free for Open {}
+impl Free for Owed {}
+
+/// A flag's kind that a line can hold: the place of such a flag before it is given.
+///
+/// A counted flag has none, so a command that declares one has no line.
+#[diagnostic::on_unimplemented(message = "a line holds no flag of the kind `{Self}`")]
+pub trait Placed: FlagKind {
+    type Place;
+}
+impl Placed for Switch {
+    type Place = Open;
+}
+impl<V: FromArg> Placed for Value<V> {
+    type Place = Open;
+}
+impl<V: FromArg> Placed for Attached<V> {
+    type Place = Open;
+}
+impl<V: FromArg, const N: usize> Placed for Values<V, N> {
+    type Place = Open;
+}
+impl<V: FromArg> Placed for Needed<V> {
+    type Place = Owed;
+}
+
+/// A flag given with no value.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the frame's first caller offers no switch")
+)]
+#[diagnostic::on_unimplemented(message = "a flag that takes a value is given one, by `with_value`")]
+pub trait Bare: FlagKind {}
+impl Bare for Switch {}
+
+/// A flag given with one value, and the type that reads it.
+#[diagnostic::on_unimplemented(message = "the flag takes no value a line can give")]
+pub trait Valued: FlagKind {
+    type Of: FromArg;
+}
+impl<V: FromArg> Valued for Value<V> {
+    type Of = V;
+}
+impl<V: FromArg> Valued for Attached<V> {
+    type Of = V;
+}
+impl<V: FromArg> Valued for Needed<V> {
+    type Of = V;
+}
+
+/// The places of a command's flags before any is given, in the order they are declared.
+pub trait Places: FlagSet {
+    type Fresh;
+}
+impl Places for Empty {
+    type Fresh = Empty;
+}
+impl<F: Flag, T: Places> Places for Cons<F, T>
 where
-    C::Flags: FlagSet,
-    C::Operands: OperandSet,
+    F::Kind: Placed,
+{
+    type Fresh = Cons<<F::Kind as Placed>::Place, T::Fresh>;
+}
+
+/// Giving the flag at the place `I`, the one the compiler finds it at in the command's set.
+pub trait Give<I> {
+    /// The place it is given at, as it was.
+    type At;
+    /// The places once it is.
+    type After;
+}
+impl<S, T> Give<Here> for Cons<S, T> {
+    type After = Cons<Given, T>;
+    type At = S;
+}
+impl<S, T: Give<I>, I> Give<There<I>> for Cons<S, T> {
+    type After = Cons<S, T::After>;
+    type At = T::At;
+}
+
+/// Places with none owed.
+#[diagnostic::on_unimplemented(message = "a flag that must be given is left out of this line")]
+pub trait Settled {}
+impl Settled for Empty {}
+impl<T: Settled> Settled for Cons<Open, T> {}
+impl<T: Settled> Settled for Cons<Given, T> {}
+
+/// An operand that takes one word, and the type that reads it.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the frame's first caller takes no operand")
+)]
+#[diagnostic::on_unimplemented(message = "the operand takes its words at once, by `operands`")]
+pub trait Single: OperandKind {
+    type Of: FromArg;
+}
+impl<V: FromArg> Single for One<V> {
+    type Of = V;
+}
+impl<V: FromArg> Single for Optional<V> {
+    type Of = V;
+}
+
+/// An operand that takes the words left, the type that reads them, and how many it takes.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the frame's first caller takes no operand")
+)]
+#[diagnostic::on_unimplemented(message = "the operand takes one word, by `operand`")]
+pub trait Tail: OperandKind {
+    type Of: FromArg;
+    const LEAST: usize;
+    const MOST: usize;
+}
+impl<V: FromArg, const N: usize> Tail for Rest<V, N> {
+    type Of = V;
+
+    const LEAST: usize = 0;
+    const MOST: usize = N;
+}
+impl<V: FromArg, const N: usize> Tail for Several<V, N> {
+    type Of = V;
+
+    const LEAST: usize = 1;
+    const MOST: usize = N;
+}
+
+/// An operand a line may leave out.
+#[diagnostic::on_unimplemented(message = "an operand that must be given is left out of this line")]
+pub trait Omitted {}
+impl<V> Omitted for Optional<V> {}
+impl<V, const N: usize> Omitted for Rest<V, N> {}
+
+/// Operands left of which none must be given.
+pub trait Filled {}
+impl Filled for Empty {}
+impl<O: Operand, T: Filled> Filled for Cons<O, T> where O::Kind: Omitted {}
+
+/// A trail with a command on it, so what it reaches is under the root.
+#[diagnostic::on_unimplemented(
+    message = "a choice is a command under the root: the root's flags are the caller's to give"
+)]
+pub trait UnderRoot: Trail {}
+impl<C: Command, P: Trail> UnderRoot for Cons<C, P> where C::Flags: FlagSet {}
+
+/// The line that runs the command `C`, reached by the trail `P`, with the places of its flags in `G`
+/// and the operands left to give in `O`.
+pub struct Line<
+    C: Command,
+    P,
+    G = <<C as Command>::Flags as Places>::Fresh,
+    O = <C as Command>::Operands,
+> where
+    C::Flags: Places,
+{
+    flags:    Vec<String>,
+    operands: Vec<String>,
+    #[expect(clippy::type_complexity, reason = "the four parameters and nothing else")]
+    of:       PhantomData<fn() -> (C, P, G, O)>,
+}
+
+impl<C: Command, P: UnderRoot> Line<C, P>
+where
+    C::Flags: Places,
 {
     /// The command named bare.
     #[must_use]
     pub fn new() -> Self {
-        const {
-            assert!(
-                !matches!(P::TRAIL, List::End),
-                "a choice is a command under the root: the root's flags are the caller's to give"
-            );
-        }
         Self {
             flags:    Vec::new(),
             operands: Vec::new(),
             of:       PhantomData,
         }
     }
+}
 
-    /// With the flag `F`, one that takes no value.
+impl<C: Command, P, G, O> Line<C, P, G, O>
+where
+    C::Flags: Places,
+{
+    /// The line under other places and other operands left.
+    fn now<H, Q>(self) -> Line<C, P, H, Q> {
+        Line {
+            flags:    self.flags,
+            operands: self.operands,
+            of:       PhantomData,
+        }
+    }
+
+    /// With the switch `F`.
     #[cfg_attr(
         not(test),
         expect(dead_code, reason = "the frame's first caller offers no switch")
     )]
     #[must_use]
-    pub fn with<F: Flag, I>(mut self) -> Self
+    pub fn with<F: Flag, I>(mut self) -> Line<C, P, G::After, O>
     where
-        F::Kind: FlagKind,
+        F::Kind: Bare,
         C::Flags: Has<F, I>,
+        G: Give<I, At: Free>,
     {
-        const {
-            assert!(
-                matches!(<F::Kind as FlagKind>::TAKES, Takes::Nothing),
-                "a flag that takes a value is given one"
-            );
-        }
         self.flags.push(format!("--{}", F::LONG));
-        self
+        self.now()
     }
 
     /// With the flag `F` and its value, written onto it: the reader takes no separated value that
     /// opens with a dash.
     #[must_use]
-    pub fn with_value<F: Flag, I>(mut self, value: &str) -> Self
+    pub fn with_value<F: Flag, I>(
+        mut self,
+        value: Word<<F::Kind as Valued>::Of>,
+    ) -> Line<C, P, G::After, O>
     where
-        F::Kind: FlagKind,
+        F::Kind: Valued,
         C::Flags: Has<F, I>,
+        G: Give<I, At: Free>,
     {
-        const {
-            assert!(
-                !matches!(<F::Kind as FlagKind>::TAKES, Takes::Nothing),
-                "a flag that takes no value is given none"
-            );
-        }
-        self.flags.push(format!("--{}={value}", F::LONG));
-        self
+        self.flags.push(format!("--{}={}", F::LONG, value.text));
+        self.now()
     }
+}
 
+impl<C: Command, P, G, O: Operand, T> Line<C, P, G, Cons<O, T>>
+where
+    C::Flags: Places,
+{
     /// With `word` as the next operand.
     #[cfg_attr(
         not(test),
         expect(dead_code, reason = "the frame's first caller takes no operand")
     )]
     #[must_use]
-    pub fn operand(mut self, word: &str) -> Self {
-        const {
-            assert!(
-                !matches!(<C::Operands as OperandSet>::LIST, List::End),
-                "the command takes no operand"
-            );
-        }
-        self.operands.push(word.to_string());
-        self
+    pub fn operand(mut self, word: Word<<O::Kind as Single>::Of>) -> Line<C, P, G, T>
+    where
+        O::Kind: Single,
+    {
+        self.operands.push(word.text);
+        self.now()
     }
 
-    /// The words of the line, the program's name first: the commands from the root down, the flags,
-    /// and the operands, after `--` where one of them opens with a dash.
+    /// With `words` as the operands left, all of them.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the frame's first caller takes no operand")
+    )]
     #[must_use]
-    pub fn words(&self) -> Vec<String> {
+    pub fn operands<const K: usize>(
+        mut self,
+        words: [Word<<O::Kind as Tail>::Of>; K],
+    ) -> Line<C, P, G, T>
+    where
+        O::Kind: Tail,
+    {
+        const {
+            assert!(
+                K >= <O::Kind as Tail>::LEAST,
+                "the command takes at least one word here"
+            );
+            assert!(
+                K <= <O::Kind as Tail>::MOST,
+                "the command takes no more words than its bound"
+            );
+        }
+        self.operands.extend(words.map(|word| word.text));
+        self.now()
+    }
+}
+
+/// A line written out, as it is typed into a shell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Typed(String);
+
+impl fmt::Display for Typed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl<C: Command, P: Trail, G: Settled, O: Filled> Line<C, P, G, O>
+where
+    C::Flags: Places,
+{
+    /// The words of the line, the program's name first: the commands from the root down, the flags,
+    /// and the operands, after `--` where one of them opens with a dash, or could be read as the
+    /// name of a command under this one.
+    fn words(&self) -> Vec<String> {
         let mut words: Vec<String> = <Cons<C, P> as Trail>::TRAIL
             .iter()
             .map(|name| (*name).to_string())
             .collect();
         words.reverse();
         words.extend(self.flags.iter().cloned());
-        if self.operands.iter().any(|word| word.starts_with('-')) {
+        let holds_commands = *<C::Sub as CommandSet>::LEN != 0;
+        let dashed = self.operands.iter().any(|word| word.starts_with('-'));
+        if dashed || (holds_commands && !self.operands.is_empty()) {
             words.push("--".to_string());
         }
         words.extend(self.operands.iter().cloned());
@@ -117,37 +407,63 @@ where
 
     /// The line as it is typed into a shell.
     #[must_use]
-    pub fn typed(&self) -> String {
+    pub fn typed(&self) -> Typed {
         let words: Vec<String> = self.words().iter().map(|word| quoted(word)).collect();
-        words.join(" ")
+        Typed(words.join(" "))
     }
 }
 
-/// `word` as a shell reads it back whole: as it is where it holds nothing a shell reads as more than
-/// itself, else in single quotes, a single quote inside written `'\''`.
+/// `word` as a shell reads it back whole, on one line: as it is where it holds nothing a shell reads
+/// as more than itself, else in single quotes, a single quote inside written `'\''`, and with a
+/// control character in it as `$'...'`, that character spelled out.
 fn quoted(word: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "_@%+=:,./-".contains(c);
     if !word.is_empty() && word.chars().all(plain) {
         return word.to_string();
     }
-    format!("'{}'", word.replace('\'', "'\\''"))
+    if !word.chars().any(char::is_control) {
+        return format!("'{}'", word.replace('\'', "'\\''"));
+    }
+    let mut out = String::from("$'");
+    for c in word.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\'' => out.push_str("\\'"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {
+                for byte in c.encode_utf8(&mut [0; 4]).bytes() {
+                    out.push_str(&format!("\\x{byte:02x}"));
+                }
+            },
+            c => out.push(c),
+        }
+    }
+    out.push('\'');
+    out
 }
 
 #[cfg(test)]
 mod tests {
-    use kolli::set;
+    use kolli::{Number, Text, set};
 
     use super::*;
     use crate::cli::recording::ran;
+    use crate::cli::values::{AtLeastOne, FilePath};
     use crate::cli::{Homma, sample, what};
+
+    fn text(text: &str) -> Word<Text> {
+        Word::read(text).unwrap()
+    }
 
     // Mutation that fails it: the trail written nearest first, which gives `sample homma`, or a
     // value put after its flag as a word of its own.
     #[test]
     fn a_line_names_the_commands_from_the_root_and_writes_a_value_onto_its_flag() {
-        let line = Line::<sample::Sample, set![Homma]>::new().with_value::<sample::Lines, _>("40");
+        let line = Line::<sample::Sample, set![Homma]>::new()
+            .with_value::<sample::Lines, _>(Word::read("40").unwrap());
         assert_eq!(line.words(), ["homma", "sample", "--lines=40"]);
-        assert_eq!(line.typed(), "homma sample --lines=40");
+        assert_eq!(line.typed().to_string(), "homma sample --lines=40");
     }
 
     // Mutation that fails it: no `--` before an operand that opens with a dash, which the reader
@@ -156,34 +472,78 @@ mod tests {
     fn a_line_is_read_back_by_the_reader_as_the_words_it_was_built_of() {
         let line = Line::<what::What, set![Homma]>::new()
             .with::<what::NoMock, _>()
-            .with_value::<what::Limit, _>("3")
-            .operand("-x y")
-            .operand("land");
+            .with_value::<what::Brief, _>(Word::read("a b").unwrap())
+            .operands([text("-x y"), text("land")]);
         let words = line.words();
         let after: Vec<&str> = words[1 ..].iter().map(String::as_str).collect();
         let seen = ran(&after);
         assert_eq!(seen.ran, "what");
         assert!(seen.on("no-mock"));
-        assert_eq!(seen.one("limit"), Some("3"));
+        assert_eq!(seen.one("brief"), Some("a b"));
         assert_eq!(seen.all("word"), ["-x y", "land"]);
     }
 
-    // Mutation that fails it: a quote inside a word closed and not opened again, or a `$` or a
-    // glob left where a shell expands it, under which the shell hands on other words.
+    // Mutation that fails it: `--` written only before a word that opens with a dash, under which an
+    // operand that is a command's name runs that command.
+    #[test]
+    fn an_operand_named_as_a_command_beside_it_is_an_operand() {
+        use crate::cli::release::versions::Versions;
+        use crate::cli::release::{Release, Repo};
+
+        let line =
+            Line::<Versions, set![Release, Homma]>::new().operand(Word::read("plan").unwrap());
+        let words = line.words();
+        assert_eq!(words, ["homma", "release", "versions", "--", "plan"]);
+        let after: Vec<&str> = words[1 ..].iter().map(String::as_str).collect();
+        let seen = ran(&after);
+        assert_eq!(seen.ran, "release versions");
+        assert_eq!(seen.one(<Repo as Operand>::NAME), Some("plan"));
+    }
+
+    // Mutation that fails it: a word made of any text, which the reader refuses once it is typed.
+    #[test]
+    fn a_text_its_value_type_refuses_and_one_with_a_nul_make_no_word() {
+        assert!(matches!(
+            Word::<Number>::read("many"),
+            Err(Unread::Refused(_))
+        ));
+        assert!(matches!(
+            Word::<AtLeastOne>::read("0"),
+            Err(Unread::Refused(_))
+        ));
+        assert!(matches!(
+            Word::<FilePath>::read(""),
+            Err(Unread::Refused(_))
+        ));
+        assert!(matches!(Word::<Text>::read("a\0b"), Err(Unread::Nul)));
+        assert!(Word::<Text>::read("").is_ok());
+    }
+
+    // Mutation that fails it: a quote inside a word closed and not opened again, a `$` or a glob
+    // left where a shell expands it, or a newline left as it is, which is two lines.
     #[cfg(unix)]
     #[test]
-    fn a_typed_line_is_read_back_by_a_shell_as_the_words_it_was_built_of() {
+    fn a_typed_line_is_one_line_a_shell_reads_back_as_the_words_it_was_built_of() {
         let line = Line::<what::What, set![Homma]>::new()
-            .with_value::<what::Brief, _>("a b's $HOME *")
-            .operand("-x y")
-            .operand("it's \"so\"");
-        let script = format!("printf '%s\\n' {}", line.typed());
+            .with_value::<what::Brief, _>(Word::read("a b's $HOME *").unwrap())
+            .operands([
+                text("-x y"),
+                text("it's \"so\""),
+                text("two\nlines, a \\n, it's\t\u{1b}[1m \u{85}7"),
+            ]);
+        let typed = line.typed().to_string();
+        assert!(!typed.chars().any(char::is_control), "{typed:?}");
+        let script = format!("printf '%s\\0' {typed}");
         let out = std::process::Command::new("bash")
             .args(["--noprofile", "--norc", "-c", &script])
             .output()
             .unwrap();
         assert!(out.status.success(), "{out:?}");
-        let read: Vec<&str> = std::str::from_utf8(&out.stdout).unwrap().lines().collect();
+        let mut read: Vec<&str> = std::str::from_utf8(&out.stdout)
+            .unwrap()
+            .split('\0')
+            .collect();
+        assert_eq!(read.pop(), Some(""));
         assert_eq!(read, line.words());
     }
 
@@ -196,6 +556,7 @@ mod tests {
         assert_eq!(quoted("it's"), "'it'\\''s'");
         assert_eq!(quoted("$HOME"), "'$HOME'");
         assert_eq!(quoted("a*"), "'a*'");
+        assert_eq!(quoted("a\nb"), "$'a\\nb'");
         assert_eq!(quoted(""), "''");
     }
 }

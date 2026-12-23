@@ -1,0 +1,26 @@
+error[E0080]: evaluation panicked: the command takes at least one word here
+ --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+  |
+  | /             assert!(
+  | |                 K >= <O::Kind as Tail>::LEAST,
+  | |                 "the command takes at least one word here"
+  | |             );
+  | |_____________^ evaluation of `tool::line::Line::<tool::Read, kolli::Cons<tool::Tool, kolli::Empty>, kolli::Empty, kolli::Cons<tool::Files, kolli::Empty>>::operands::<0>::{constant#1}` failed here
+
+note: erroneous constant encountered
+ --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+  |
+  | /         const {
+  | |             assert!(
+  | |                 K >= <O::Kind as Tail>::LEAST,
+  | |                 "the command takes at least one word here"
+... |
+  | |             );
+  | |         }
+  | |_________^
+
+note: the above error was encountered while instantiating `fn line::Line::<tool::Read, Cons<tool::Tool, kolli::Empty>, kolli::Empty, Cons<Files, kolli::Empty>>::operands::<0>`
+  --> tests/refused/line/an_empty_list_where_one_is_needed.rs:14:13
+   |
+14 |     let _ = Line::<Read, set![Tool]>::new().operands([]).typed();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

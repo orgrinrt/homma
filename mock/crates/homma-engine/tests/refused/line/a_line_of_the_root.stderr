@@ -1,0 +1,32 @@
+error[E0599]: the associated function or constant `new` exists for struct `line::Line<tool::Tool, kolli::Empty, Cons<Open, kolli::Empty>, kolli::Empty>`, but its trait bounds were not satisfied
+   --> tests/refused/line/a_line_of_the_root.rs:14:35
+    |
+ 14 |       let _ = Line::<Tool, set![]>::new().typed();
+    |                                     ^^^ associated function or constant cannot be called due to unsatisfied trait bounds
+    |
+   ::: /root/.cargo/git/checkouts/kolli-723045f27a501927/cc7b009/mock/crates/kolli-api/src/sets.rs:190:1
+    |
+190 |   pub struct Empty;
+    |   ---------------- doesn't satisfy `kolli::Empty: UnderRoot`
+    |
+   ::: tests/refused/line/tool/../../../../src/cmd/more/line.rs
+    |
+    | / pub struct Line<
+    | |     C: Command,
+    | |     P,
+    | |     G = <<C as Command>::Flags as Places>::Fresh,
+    | |     O = <C as Command>::Operands,
+    | | > where
+    | |_- associated function or constant `new` not found for this struct
+    |
+note: trait bound `kolli::Empty: UnderRoot` was not satisfied
+   --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+    |
+    | impl<C: Command, P: UnderRoot> Line<C, P>
+    |                     ^^^^^^^^^  ----------
+    |                     |
+    |                     unsatisfied trait bound introduced here
+    = help: items from traits can only be used if the trait is implemented and in scope
+    = note: the following traits define an item `new`, perhaps you need to implement one of them:
+            candidate #1: `HasTrivialCtor`
+            candidate #2: `notko::ctor::const_path::HasTrivialCtor`

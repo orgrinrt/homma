@@ -1,0 +1,28 @@
+error[E0277]: the trait bound `Cons<Limit, kolli::Empty>: Has<tool::Stray, Here>` is not satisfied
+   --> tests/refused/line/a_flag_the_command_does_not_declare.rs:14:46
+    |
+ 14 |     let _ = Line::<Plain, set![Tool]>::new().with::<Stray, _>().typed();
+    |                                              ^^^^ the trait `Has<tool::Stray, Here>` is not implemented for `Cons<Limit, kolli::Empty>`
+    |
+help: the following other types implement trait `Has<F, I>`
+   --> /root/.cargo/git/checkouts/kolli-723045f27a501927/cc7b009/mock/crates/kolli-args/src/sets.rs:377:1
+    |
+377 | / impl<F: Flag, T: FlagSet> Has<F, Here> for Cons<F, T>
+378 | | where
+379 | |     F::Kind: FlagKind,
+    | |______________________^ `Cons<F, T>` implements `Has<F, Here>`
+...
+386 | / impl<F: Flag, H: Flag, T: Has<F, I>, I> Has<F, There<I>> for Cons<H, T>
+387 | | where
+388 | |     F::Kind: FlagKind,
+389 | |     H::Kind: FlagKind,
+    | |______________________^ `Cons<H, T>` implements `Has<F, There<I>>`
+    = note: required for `Cons<Loud, Cons<Limit, kolli::Empty>>` to implement `Has<tool::Stray, There<Here>>`
+note: required by a bound in `line::Line::<C, P, G, O>::with`
+   --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+    |
+    |     pub fn with<F: Flag, I>(mut self) -> Line<C, P, G::After, O>
+    |            ---- required by a bound in this associated function
+...
+    |         C::Flags: Has<F, I>,
+    |                   ^^^^^^^^^ required by this bound in `Line::<C, P, G, O>::with`

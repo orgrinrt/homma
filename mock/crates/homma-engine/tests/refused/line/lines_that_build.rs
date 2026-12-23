@@ -1,0 +1,39 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+
+//! Each line the build refuses in the fixtures beside this one, put right in the one thing.
+
+#[path = "tool/mod.rs"]
+mod tool;
+
+use tool::*;
+
+fn main() {
+    // a flag the command declares
+    let _ = Line::<Plain, set![Tool]>::new().with::<Loud, _>().typed();
+    // a command under the root
+    let _ = Line::<Plain, set![Tool]>::new().typed();
+    // a flag with a value given one, of its own type, once, and a switch given bare
+    let _ = Line::<Plain, set![Tool]>::new()
+        .with_value::<Limit, _>(number("3"))
+        .typed();
+    // what must be given, given
+    let _ = Line::<Owing, set![Tool]>::new()
+        .with_value::<Brief, _>(text("b"))
+        .typed();
+    // the operands the command takes, the last of which it may leave out
+    let _ = Line::<Copy, set![Tool]>::new().operand(text("a")).typed();
+    let _ = Line::<Copy, set![Tool]>::new()
+        .operand(text("a"))
+        .operand(text("b"))
+        .typed();
+    // a list of its bound, and of one
+    let _ = Line::<Read, set![Tool]>::new()
+        .operands([text("a"), text("b")])
+        .typed();
+    let _ = Line::<Read, set![Tool]>::new()
+        .operands([text("a")])
+        .typed();
+}

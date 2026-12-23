@@ -1,0 +1,26 @@
+error[E0277]: the flag is given on this line already
+  --> tests/refused/line/a_valued_flag_given_twice.rs:16:10
+   |
+16 |         .with_value::<Limit, _>(number("4"))
+   |          ^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Free` is not implemented for `Given`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | pub struct Given;
+   | ^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Free`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl Free for Open {}
+   | ^^^^^^^^^^^^^^^^^^ `Open`
+   | impl Free for Owed {}
+   | ^^^^^^^^^^^^^^^^^^ `Owed`
+note: required by a bound in `line::Line::<C, P, G, O>::with_value`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn with_value<F: Flag, I>(
+   |            ---------- required by a bound in this associated function
+...
+   |         G: Give<I, At: Free>,
+   |                        ^^^^ required by this bound in `Line::<C, P, G, O>::with_value`
