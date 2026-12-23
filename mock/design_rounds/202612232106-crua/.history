@@ -1,0 +1,50 @@
+9012c28f chore: lock src changelist 202612232106-crua
+63c0a525 fix: run the login of gh with no browser where the flag asks for none
+1df3ebb2 docs: list the source the round on a dropped flag changes
+c2f934ce chore: lock doc changelist 202612232106-crua
+e5c45403 docs: have a tool's own login heed the flag for no browser
+25f289a6 docs: list what the round on a dropped flag changes in the design
+bfdff687 docs: open the round on a flag a tool's own login drops
+0a0e6d8b chore: close design round 202612231957-lbov
+44efdb95 chore: lock src changelist 202612231957-lbov
+54cee38f fix: open a pull request only where the forge refused the ref
+3a49274f docs: list the review's fixes in the source changelist
+adbebd4d chore: lock doc changelist 202612231957-lbov
+3d3d2e64 docs: read a refused push off the line of its ref
+5b095e13 docs: add the doc changelist with the refusal of a ref
+dba8aa46 docs: say which refusal of a push is the forge's
+aa408660 chore: unlock design round, deprecate its locked design
+5008d214 chore: lock doc changelist 202612231957-lbov
+e05b3bc9 docs: have a lease ask the remote whether it lost
+0bba1b61 docs: add the doc changelist with the swap's sentence
+369871b3 docs: say where a swap learns that it lost
+3dd2ec97 chore: unlock design round, deprecate its locked design
+8bcb7579 fix: ask the remote for a tag and a lost push, and hand a body by file
+865ce75f docs: add the source changelist of what a release reads back
+02de8524 chore: lock doc changelist 202612231957-lbov
+0edb8cfa docs: ask the remote for a tag and hand the route a file
+24e6d447 docs: add the doc changelist of what a release reads back
+79d406e3 docs: say what a release reads back and hands on
+b98bdaaf test: record the suite over a release's kind and its flags
+7134eab9 chore: regenerate generated files after merge
+68e20999 chore: merge dev into work/homma-release-run-faults
+99dfb690 fix: move every lock with a bump and put a refused bump back whole
+10a1a1cc chore: close design round 202612231902-am86
+7a26c1b2 chore: lock src changelist 202612231902-am86
+cf9dc386 fix: hold a command to no lock its bump could not move
+708efbda docs: add the source changelist of the lock that names a copy
+3dd974b7 chore: lock doc changelist 202612231902-am86
+a69168a7 docs: hold a command to the locks its bump could move
+e8ceb6d2 docs: add the doc changelist of the lock that names a copy
+ead28beb docs: say what a lock naming a copy of the bumped package is
+551faffa chore: close design round 202612231815-mmzb
+6ce745a1 chore: lock src changelist 202612231815-mmzb
+2096ac92 fix: refuse the browser flag on the verbs that open no page
+ea40980f chore: lock doc changelist 202612231815-mmzb
+c932b63a docs: say whose release is the latest and who reads the browser flag
+36d5f2d1 docs: changelist of the latest release and of a flag most verbs ignore
+90541eb6 docs: topic of which release a forge gives as its latest
+570631f1 chore: unlock design round, deprecate its locked design
+37f2bd4d fix: mark a candidate on every forge, and refuse a flag nobody reads
+dcfc16f3 fix: refuse a named workspace by its directory and a setting by kind
+003f2a5e docs: changelist of the source of a candidate on every forge

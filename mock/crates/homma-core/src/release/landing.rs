@@ -18,10 +18,10 @@ use homma_api::Version;
 use super::git::{self, GitError};
 use super::run::{ReleaseError, Setup};
 
-/// Whether a failed push is the forge refusing it outright, a ruleset, in
-/// git's words for it. The workspace's landing scripts read the same words.
+/// Whether a failed push is the forge refusing it outright, a ruleset, as git says of the ref and
+/// not as anything else in what the push printed says.
 pub fn refused(e: &GitError) -> bool {
-    matches!(e, GitError::Failed { stderr, .. } if stderr.contains("[remote rejected]"))
+    matches!(e, GitError::Refused { .. })
 }
 
 /// What a bump commit's subject opens with, the release's name after it.

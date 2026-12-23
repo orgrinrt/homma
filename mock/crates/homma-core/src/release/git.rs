@@ -19,6 +19,12 @@ pub enum GitError {
         command: String,
         stderr:  String,
     },
+    /// The remote refused the ref a push named, which git says of the ref itself; the command line
+    /// and what the push printed.
+    Refused {
+        command: String,
+        said:    String,
+    },
     /// `git` could not be started.
     Spawn(sh::Spawn),
     /// A ref or an object that was asked for is not there.
@@ -37,6 +43,10 @@ impl fmt::Display for GitError {
                 command,
                 stderr,
             } => write!(f, "`{command}` failed: {}", stderr.trim()),
+            GitError::Refused {
+                command,
+                said,
+            } => write!(f, "`{command}` failed: {}", said.trim()),
             GitError::Spawn(s) => write!(f, "{s}"),
             GitError::Missing(what) => write!(f, "{what} is not there"),
             GitError::Scratch(e) => write!(f, "a scratch file could not be written: {e}"),
@@ -384,11 +394,39 @@ pub fn tag_annotated(cwd: &Path, name: &str, sha: &str, message: &str) -> Result
 
 /// Push one refspec to `remote`; `force` for the badges branch only.
 pub fn push(cwd: &Path, remote: &str, refspec: &str, force: bool) -> Result<(), GitError> {
+    let mut args = vec!["push", "--quiet", "--porcelain"];
     if force {
-        git(cwd, &["push", "--quiet", "--force", remote, refspec]).map(|_| ())
-    } else {
-        git(cwd, &["push", "--quiet", remote, refspec]).map(|_| ())
+        args.push("--force");
     }
+    args.extend([remote, refspec]);
+    let out = named(cwd, &args, &[], None)?;
+    if out.ok() {
+        return Ok(());
+    }
+    let command = out.command_line();
+    Err(if out.stdout.lines().any(refuses_a_ref) {
+        GitError::Refused {
+            command,
+            said: out.log(),
+        }
+    } else {
+        GitError::Failed {
+            command,
+            stderr: out.log(),
+        }
+    })
+}
+
+/// Whether `line` of a push's `--porcelain` output says the remote refused a ref: the flag, the
+/// refs and the reason, a tab between each. A push that a hook of the clone stopped, or that lost
+/// its connection, has no such line, whatever either printed.
+fn refuses_a_ref(line: &str) -> bool {
+    let mut parts = line.split('\t');
+    parts.next() == Some("!")
+        && parts.next().is_some()
+        && parts
+            .next()
+            .is_some_and(|why| why.starts_with("[remote rejected]"))
 }
 
 /// Delete `branch` on `remote` where it is at `head`, and refuse where it has
@@ -610,12 +648,29 @@ pub fn made_show(cwd: &Path, path: &str) -> Result<Option<String>, GitError> {
 }
 
 /// The object the tag `tag` names on `remote`, the tag object for an annotated
-/// one, fetched into the clone's objects without writing any ref, so a tag the
-/// clone should not hold is looked at and not kept.
+/// one, as the remote answers it, brought into the clone's objects without
+/// writing any ref, so a tag the clone should not hold is looked at and not kept.
+/// What git writes of its last fetch is neither read nor written, since any other
+/// session's fetch writes it over.
 pub fn fetch_tag_object(cwd: &Path, remote: &str, tag: &str) -> Result<String, GitError> {
     let refspec = format!("refs/tags/{tag}");
-    git(cwd, &["fetch", "--quiet", "--no-tags", remote, &refspec])?;
-    trimmed(cwd, &["rev-parse", "--verify", "FETCH_HEAD"])
+    let object = remote::tag_object(cwd, remote, tag)?;
+    git(cwd, &[
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        remote,
+        &refspec,
+    ])?;
+    // a tag moved since it was answered brings another object than the one asked for
+    trimmed(cwd, &[
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        &format!("{object}^{{object}}"),
+    ])
+    .map_err(|_| GitError::Missing(format!("the object of `{tag}` on `{remote}`, {object},")))
 }
 
 /// The tag `tag` in the clone, naming `object`, where the clone holds no tag of
@@ -635,7 +690,8 @@ pub fn create_tag_ref(cwd: &Path, tag: &str, object: &str) -> Result<(), GitErro
 pub fn fetch_branch(cwd: &Path, remote: &str, branch: &str) -> Result<String, GitError> {
     let spec = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
     git(cwd, &["fetch", "--quiet", "--no-tags", remote, &spec])?;
-    sha(cwd, &format!("{remote}/{branch}"))
+    // by its whole name: git takes a short one for a tag or a branch of the clone first
+    sha(cwd, &format!("refs/remotes/{remote}/{branch}"))
 }
 
 /// The tree a commit records.

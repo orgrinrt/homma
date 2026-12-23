@@ -588,7 +588,7 @@ fn a_push_that_fails_mid_release_hands_the_tree_back_to_the_trunk_clean() {
 const ROUTE: &str = "/ws/route";
 
 /// A runner standing for the workspace's forge route. It records each call
-/// with the `FR_NOTES` it was given. Asked for a tag, it makes it in the
+/// with the body of the file it was given, the file itself left out. Asked for a tag, it makes it in the
 /// fixture's origin and nowhere else, with a message of its own, as the
 /// console's Worker does, where `makes_tag` is set, and refuses a tag the
 /// origin already holds as the route does; with `makes_tag` unset it answers
@@ -638,10 +638,17 @@ impl Runner for Routed<'_> {
         args: &[&str],
         env: &[(&str, &str)],
     ) -> Result<sh::Output, sh::Spawn> {
-        let notes = env
-            .iter()
-            .find(|(k, _)| *k == "FR_NOTES")
-            .map(|(_, v)| v.to_string());
+        // the body is a file, which is gone once the call is over
+        let (args, notes) = match args {
+            ["release", root, tag, file] => {
+                (
+                    &["release", root, tag][..],
+                    Some(std::fs::read_to_string(file).unwrap()),
+                )
+            },
+            _ => (args, None),
+        };
+        assert!(env.is_empty() || program != ROUTE, "{env:?}");
         self.calls
             .borrow_mut()
             .push((format!("{program} {}", args.join(" ")), notes));
@@ -836,3 +843,6 @@ mod built;
 
 #[path = "run_bump_tests.rs"]
 mod bump;
+
+#[path = "run_route_body_tests.rs"]
+mod route_body;
