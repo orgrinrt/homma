@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use super::{GitError, git, head};
+use super::{GitError, git, head, trimmed};
 
 /// `path` as git takes one that means itself, whatever characters it holds, read from the directory
 /// git runs in.
@@ -49,6 +49,11 @@ pub fn staged(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
         &["diff", "--cached", "--name-only", "--no-renames", "-z"],
         specs,
     )
+}
+
+/// What the index holds, whole, as the name of a tree. A file in conflict has it be none.
+pub fn staged_tree(cwd: &Path) -> Result<String, GitError> {
+    trimmed(cwd, &["write-tree"])
 }
 
 /// The files that differ between `from` and `to`, every file of `to` where there is no `from`, each

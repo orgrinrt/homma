@@ -251,32 +251,39 @@ fn commit(cwd: &Path, branch: &str, asked: Asked<'_>) -> Result<Made, Unsaved> {
         return Ok(made);
     }
 
-    // what the commit is to take in, which tells it from another session's
+    // what the commit is to take in, by what each file holds, which tells it from another session's
     let wanted = git::staged(cwd, &specs).map_err(refused)?;
+    let staged = git::staged_tree(cwd);
     let was = at(cwd, branch).ok();
     let committed = git::commit_staged(cwd, &specs, asked.message);
-    let Some(is) = at(cwd, branch).ok().filter(|is| was.as_ref() != Some(is)) else {
-        return Err(match committed {
-            Err(e) => refused(e),
-            Ok(commit) => {
-                Unsaved::OnAnother {
-                    commit,
-                    branch: branch.to_string(),
-                }
-            },
-        });
+    let is = at(cwd, branch).ok().filter(|is| was.as_ref() != Some(is));
+    let holds_it = |is: &str| {
+        let differs = |staged: &String| git::changed(cwd, Some(staged), is).ok();
+        let differs = staged.as_ref().ok().and_then(differs);
+        differs.is_some_and(|differs| !wanted.iter().any(|file| differs.contains(file)))
     };
-    let changed = git::changed(cwd, was.as_deref(), &is).unwrap_or_default();
-    match committed {
+    let is = match (committed, is) {
         // git may make the commit and fail over what comes after it, or the branch may have moved by
         // another session's
-        Err(e) if !wanted.iter().all(|file| changed.contains(file)) => Err(refused(e)),
-        _ => {
-            made.any = true;
-            made.index_behind = index_to(cwd, branch, &changed, &beside);
-            Ok(made)
+        (Err(_), Some(is)) if holds_it(&is) => is,
+        (Err(e), _) => return Err(refused(e)),
+        // a head moved before the commit has it on another branch, and one moved after it does not
+        (Ok(commit), Some(is))
+            if git::is_ancestor(cwd, &commit, &is).unwrap_or(false) || holds_it(&is) =>
+        {
+            is
         },
-    }
+        (Ok(commit), _) => {
+            return Err(Unsaved::OnAnother {
+                commit,
+                branch: branch.to_string(),
+            });
+        },
+    };
+    let changed = git::changed(cwd, was.as_deref(), &is).unwrap_or_default();
+    made.any = true;
+    made.index_behind = index_to(cwd, branch, &changed, &beside);
+    Ok(made)
 }
 
 /// Bring the index to the last commit of `branch` at each of the files it `changed` that is staged

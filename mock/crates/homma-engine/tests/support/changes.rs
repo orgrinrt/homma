@@ -146,3 +146,13 @@ pub fn offered<'a>(out: &'a str, gives: &str) -> Option<&'a str> {
 pub const ONE_HUNK: &str = "one hunk by its place, the largest";
 pub const WHOLE: &str = "the whole patch";
 pub const ABSTRACT: &str = "an abstract of it";
+
+/// The patch git prints for `args`, as the verb asks for it.
+pub fn of_git(repo: &Repo, args: &[&str]) -> String {
+    let args: Vec<&str> = ["diff", "--abbrev=12"]
+        .iter()
+        .chain(args)
+        .copied()
+        .collect();
+    repo.git(&args) + "\n"
+}

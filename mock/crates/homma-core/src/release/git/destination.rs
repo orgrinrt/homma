@@ -204,11 +204,16 @@ impl PushedTo {
         trimmed(cwd, &args).map(|_| ()).map_err(|e| self.told(e))
     }
 
-    /// Push `commit` to `branch` there, without force. A failure carries both of git's streams,
+    /// Push `commit` to `branch` there, without force, and no tag with it. A failure carries both of git's streams,
     /// since a hook of the clone says why on either.
     pub fn push(&self, cwd: &Path, commit: &str, branch: &str) -> Result<(), GitError> {
         let refspec = format!("{commit}:refs/heads/{branch}");
-        let out = named(cwd, &["push", "--quiet", &self.remote, &refspec], &[], None)?;
+        let out = named(
+            cwd,
+            &["push", "--quiet", "--no-follow-tags", &self.remote, &refspec],
+            &[],
+            None,
+        )?;
         if out.ok() {
             return Ok(());
         }

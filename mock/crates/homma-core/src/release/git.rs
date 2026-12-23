@@ -93,6 +93,7 @@ pub use paths::{
     not_tracked,
     stage,
     staged,
+    staged_tree,
     under_at,
     unstage,
 };
@@ -645,7 +646,8 @@ pub fn set_branch(cwd: &Path, branch: &str, rev: &str) -> Result<(), GitError> {
 
 /// Fast-forward the checked-out branch to `rev`, and nothing else. A file `rev` writes that is
 /// edited and not saved, or that git ignores, refuses the move and is left as it is: the one is
-/// never stashed and put back, whatever the person's settings say, and the other never written over.
+/// never stashed and put back, whatever the person's settings say, and the other never written over. Nor
+/// is it made the squash a setting may ask for, which stages the files of `rev` and moves nothing.
 pub fn fast_forward(cwd: &Path, rev: &str) -> Result<(), GitError> {
     git(cwd, &[
         "merge",
@@ -653,6 +655,7 @@ pub fn fast_forward(cwd: &Path, rev: &str) -> Result<(), GitError> {
         "--ff-only",
         "--no-autostash",
         "--no-overwrite-ignore",
+        "--no-squash",
         rev,
     ])
     .map(|_| ())
