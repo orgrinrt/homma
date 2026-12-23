@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use anyhow::{Result, anyhow};
 use homma_api::agent_hooks::EVERY_TOOL;
-use homma_api::{ContainedPath, Nudges, Root};
+use homma_api::{ContainedPath, Handler, Nudges, Root};
 
 use crate::cmd::aggregate::{self, HookEntry, MANAGED_MARK, sh_single_quote_escape};
 use crate::cmd::declared::Declared;
@@ -42,7 +42,12 @@ pub(crate) fn install_wrappers(
             continue;
         }
         let matcher = matcher(nudges, event);
-        let script = aggregate::carrying(wrapper(nudges, event), [(event, matcher.as_str(), "")]);
+        let script = aggregate::carrying(wrapper(nudges, event), [(
+            event,
+            matcher.as_str(),
+            "",
+            &Handler::default(),
+        )]);
         crate::cmd::hold::write_executable(root, &target, script)?;
         out.entries.push(HookEntry {
             event: event.to_string(),

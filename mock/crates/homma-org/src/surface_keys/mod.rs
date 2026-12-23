@@ -56,6 +56,7 @@ pub use record::{
     WriteRecord,
     WrittenBy,
     register,
+    user_hooks_otherwise,
     user_registrations,
 };
 pub use registrations::{

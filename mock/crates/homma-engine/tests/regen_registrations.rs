@@ -144,6 +144,41 @@ fn a_regen_of_one_repository_keeps_the_registrations_of_every_other() {
     }
 }
 
+// Mutation that fails it: the fields of a row's handler dropped between the wrapper's line and the
+// registration built from it, or put on the registration of a row that gives none.
+#[test]
+fn the_handler_of_a_row_is_written_onto_its_registration_and_onto_no_other() {
+    let d = workspace();
+    let manifest = std::fs::read_to_string(d.path().join("homma.toml")).unwrap();
+    put(
+        d.path(),
+        "homma.toml",
+        &format!(
+            "{manifest}handler = {{ timeout = 5, onFailure = \"block\" }}\n\n[[agent.hooks.Stop]]\n\
+             run = \"scripts/guard\"\n"
+        ),
+    );
+    let out = regen(d.path(), None, None);
+    assert!(out.status.success(), "{}", text(&out));
+    let held: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(local_file(d.path())).unwrap()).unwrap();
+    let of = |event: &str, matcher: &str| {
+        held["hooks"][event]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|g| g["matcher"] == matcher)
+            .unwrap()["hooks"][0]
+            .clone()
+    };
+    let guard = of("PreToolUse", "Edit");
+    assert_eq!(guard["type"], "command", "{guard}");
+    assert_eq!(guard["timeout"], 5, "{guard}");
+    assert_eq!(guard["onFailure"], "block", "{guard}");
+    let plain = of("Stop", "*");
+    assert_eq!(plain.as_object().unwrap().len(), 2, "{plain}");
+}
+
 #[test]
 fn a_repository_the_regen_failed_on_keeps_its_registrations() {
     let d = regenerated();

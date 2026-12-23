@@ -14,12 +14,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use homma_api::surface_keys::Form;
-use homma_api::{AgentHook, ContainedPath, HandlerValue, HookPlace, Root};
+use homma_api::{AgentHook, ContainedPath, Handler, HandlerValue, HookPlace, Root};
 use serde::{Deserialize, Serialize};
 
 use super::committed::{TomlRefused, toml_at};
 use super::route::{Route, UserHook};
-use super::{Guarded, KeyLevels, PlaceGiven, Writable};
+use super::{Guarded, KeyLevels, PlaceGiven, Word, Writable};
 
 /// A registration of the user settings, by its event, its matcher where it
 /// has one, and its command.
@@ -61,6 +61,15 @@ impl Registration {
     /// its command in a group of its event carrying its matcher, or none
     /// where it carries none.
     pub fn held_in(&self, map: &serde_json::Map<String, serde_json::Value>) -> bool {
+        self.handlers_in(map).next().is_some()
+    }
+
+    /// Every handler the hooks of the settings `map` hold for this, whatever
+    /// fields it holds beside the command.
+    fn handlers_in<'a>(
+        &'a self,
+        map: &'a serde_json::Map<String, serde_json::Value>,
+    ) -> impl Iterator<Item = &'a serde_json::Value> {
         use serde_json::Value;
         map.get("hooks")
             .and_then(|h| h.get(&self.event))
@@ -74,24 +83,34 @@ impl Registration {
                     .into_iter()
                     .flatten()
             })
-            .any(|h| h.get("command").and_then(Value::as_str) == Some(self.command.as_str()))
+            .filter(|h| h.get("command").and_then(Value::as_str) == Some(self.command.as_str()))
     }
 }
 
-/// A registration a hook row of the user place gives, with the matcher group
-/// it is written as.
+/// A registration a hook row gives, with the handler it is written as.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Registered {
     registration: Registration,
-    group:        serde_json::Value,
+    handler:      serde_json::Value,
 }
 
 impl Registered {
-    /// `registration`, written as the matcher group `group`.
-    pub(crate) const fn new(registration: Registration, group: serde_json::Value) -> Self {
+    /// `registration` with the host's own handler fields `fields`: its
+    /// handler is its command and those fields.
+    pub(crate) fn new(registration: Registration, fields: &Handler) -> Self {
+        let mut handler = serde_json::Map::new();
+        handler.insert("type".into(), "command".into());
+        handler.insert("command".into(), registration.command.clone().into());
+        for (field, value) in fields.fields() {
+            handler.insert(field.clone(), match value {
+                HandlerValue::Flag(b) => (*b).into(),
+                HandlerValue::Number(n) => (*n).into(),
+                HandlerValue::Text(t) => t.clone().into(),
+            });
+        }
         Self {
             registration,
-            group,
+            handler: handler.into(),
         }
     }
 
@@ -102,9 +121,54 @@ impl Registered {
 
     /// The matcher group a settings file holds it in: the matcher where the
     /// row gives one, and the one handler.
-    pub const fn group(&self) -> &serde_json::Value {
-        &self.group
+    fn group(&self) -> serde_json::Value {
+        let mut group = serde_json::Map::new();
+        if let Some(m) = &self.registration.matcher {
+            group.insert("matcher".into(), m.clone().into());
+        }
+        group.insert(
+            "hooks".into(),
+            serde_json::Value::Array(vec![self.handler.clone()]),
+        );
+        group.into()
     }
+}
+
+/// How the hooks of the settings `map` hold the registrations `given`
+/// otherwise than they are given, each word once: `missing` where no handler
+/// stands for one, and `differs` where a handler that does is none of those
+/// given for it, in any of its fields, or one given for it is not there.
+pub(crate) fn held_otherwise(
+    map: &serde_json::Map<String, serde_json::Value>,
+    given: &[&Registered],
+) -> BTreeSet<Word> {
+    given
+        .iter()
+        .filter_map(|g| {
+            let held: Vec<_> = g.registration.handlers_in(map).collect();
+            if held.is_empty() {
+                return Some(Word::Missing);
+            }
+            // Two rows may give one registration with two handlers, each of which then stands.
+            let given_for_it = |h: &serde_json::Value| {
+                given
+                    .iter()
+                    .any(|o| o.registration == g.registration && o.handler == *h)
+            };
+            let stands = held.contains(&&g.handler) && held.into_iter().all(given_for_it);
+            (!stands).then_some(Word::Differs)
+        })
+        .collect()
+}
+
+/// [`held_otherwise`] of the registrations the hook rows of the user place
+/// `given` give, against the user settings `map`.
+pub fn user_hooks_otherwise(
+    map: &serde_json::Map<String, serde_json::Value>,
+    given: &[Writable<UserHook>],
+) -> BTreeSet<Word> {
+    let given: Vec<&Registered> = given.iter().map(Writable::key).collect();
+    held_otherwise(map, &given)
 }
 
 /// The registrations the hook rows of the user place `rows` give, each its
@@ -119,29 +183,10 @@ pub fn user_registrations(rows: &[(String, AgentHook)], root: &Path) -> Vec<Writ
     rows.iter()
         .filter(|(_, row)| row.place() == HookPlace::User)
         .map(|(event, row)| {
-            let registration = registration_of(event, row, root);
-            let mut handler = serde_json::Map::new();
-            handler.insert("type".into(), "command".into());
-            handler.insert("command".into(), registration.command.clone().into());
-            for (field, value) in row.handler() {
-                handler.insert(field.clone(), match value {
-                    HandlerValue::Flag(b) => (*b).into(),
-                    HandlerValue::Number(n) => (*n).into(),
-                    HandlerValue::Text(t) => t.clone().into(),
-                });
-            }
-            let mut group = serde_json::Map::new();
-            if let Some(m) = &registration.matcher {
-                group.insert("matcher".into(), m.clone().into());
-            }
-            group.insert(
-                "hooks".into(),
-                serde_json::Value::Array(vec![serde_json::Value::Object(handler)]),
-            );
-            Guarded::pass_registration(Registered {
-                registration,
-                group: serde_json::Value::Object(group),
-            })
+            Guarded::pass_registration(Registered::new(
+                registration_of(event, row, root),
+                row.handler(),
+            ))
         })
         .collect()
 }
@@ -511,12 +556,12 @@ pub(crate) fn take_then_add(
             events.remove(event);
         }
     }
-    let mut by_event: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
+    let mut by_event: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
     for g in given {
         by_event
             .entry(g.registration.event.as_str())
             .or_default()
-            .push(&g.group);
+            .push(g.group());
     }
     for (event, groups) in by_event {
         let events = map
@@ -527,7 +572,7 @@ pub(crate) fn take_then_add(
                 .entry(event.to_string())
                 .or_insert_with(|| Value::Array(Vec::new()));
             if let Value::Array(held) = held {
-                held.extend(groups.into_iter().cloned());
+                held.extend(groups);
             }
         }
     }

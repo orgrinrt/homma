@@ -66,12 +66,16 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// A command is split on everything that cannot be part of a path, which takes
 /// quotes, separators, redirections and the `=` of `--flag=path` apart. A file
 /// or a piece climbing with `..` lands everywhere, and a directory's absolute path anywhere
-/// in the command counts, which is what catches one with a space in it. Not
+/// in the command counts, which is what catches one with a space in it. A call
+/// that is empty or that `jq` cannot read lands everywhere too. Not
 /// seen: a relative path with a space in it, a path spelled through a variable,
 /// and what a script the command runs does next.
-pub(crate) const LANDS_IN_SH: &str = r#"FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.path // empty' 2>/dev/null)
-CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null)
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
+pub(crate) const LANDS_IN_SH: &str = r#"# A call that does not read says nothing of where it lands, so it lands everywhere.
+UNREAD=
+[ -n "$INPUT" ] || UNREAD=1
+FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.path // empty' 2>/dev/null) || UNREAD=1
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null) || UNREAD=1
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || UNREAD=1
 [ -n "$CWD" ] || CWD=$PWD
 
 under() {
@@ -86,6 +90,7 @@ under() {
 # guard that denies can deny a call that never touched its repository.
 lands_in() {
     local root=$1 w
+    [ -z "$UNREAD" ] || return 0
     if [ -n "$FILE" ]; then
         case "$FILE" in
             ..|../*|*/..|*/../*) return 0 ;;

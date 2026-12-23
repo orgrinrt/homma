@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::{AgentTable, Root};
+use homma_api::{AgentHook, AgentTable, Root};
 
 use crate::cmd::aggregate::{self, HookEntry, LANDS_IN_SH, MANAGED_MARK, sh_single_quote_escape};
 
@@ -124,10 +124,11 @@ pub(crate) fn install_declared(
             ));
             continue;
         }
-        let script = aggregate::carrying(declared_wrapper(event, row.run(), &roots), [(
+        let script = aggregate::carrying(declared_wrapper(event, row, &roots), [(
             event,
             row.matcher(),
             "",
+            row.handler(),
         )]);
         crate::cmd::hold::write_executable(root, &target, script)?;
         out.entries.push(HookEntry {
@@ -189,9 +190,39 @@ fn slug(run: &str) -> String {
 /// The wrapper for one row. Like an aggregated wrapper it finds the workspace
 /// from its own location and names no machine; unlike one, it runs a script of
 /// the workspace's own, and with no repositories to narrow to it hands every
-/// call straight on.
-fn declared_wrapper(event: &str, run: &str, roots: &[String]) -> String {
+/// call straight on. Where it cannot run its script it declines, and under a
+/// row whose failure refuses the call it fails, so the host refuses.
+fn declared_wrapper(event: &str, row: &AgentHook, roots: &[String]) -> String {
+    let run = row.run();
     let run_q = sh_single_quote_escape(run);
+    let found = if row.handler().blocks() {
+        format!(
+            r##"# The row says `onFailure = "block"`, so a hook that cannot be run is a failure and no approval,
+# and the host refuses what it was run for. An exit of 2 would say that the hook refused.
+unrun() {{
+    printf 'homma: the hook `%s` was not run, since %s\n' '{run_q}' "$1" >&2
+    exit 1
+}}
+
+WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." 2>/dev/null && pwd) ||
+    unrun 'the workspace of its wrapper was not found'
+HOOK="$WS"/'{run_q}'
+
+[ -e "$HOOK" ] || unrun 'it is not there'
+[ -x "$HOOK" ] || unrun 'it is not executable'
+"##
+        )
+    } else {
+        format!(
+            r##"WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
+HOOK="$WS"/'{run_q}'
+
+# Not in this tree: there is nothing here to run, and declining is the honest
+# answer rather than an approval nobody made.
+[ -x "$HOOK" ] || exit 0
+"##
+        )
+    };
     let mut out = format!(
         r##"#!/usr/bin/env bash
 # Declared under `[agent.hooks.{event}]` in the manifest, written {MANAGED_MARK}.
@@ -199,13 +230,7 @@ fn declared_wrapper(event: &str, run: &str, roots: &[String]) -> String {
 
 set -u
 
-WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
-HOOK="$WS"/'{run_q}'
-
-# Not in this tree: there is nothing here to run, and declining is the honest
-# answer rather than an approval nobody made.
-[ -x "$HOOK" ] || exit 0
-
+{found}
 # The one layer a hook's notice passes through, where this workspace has it: a line already
 # said in this session within the TTL is left out. It never touches a block, a deny or an error.
 DEDUP=()
@@ -254,3 +279,7 @@ exit 0
 #[cfg(test)]
 #[path = "declared_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "declared_rule_tests.rs"]
+mod rule_tests;

@@ -94,7 +94,12 @@ pub(crate) fn install_workspace_gate(
              is not written over it; move that file aside or rename it"
         ));
     }
-    let body = crate::cmd::aggregate::carrying(gate_script(&repos), [("PreToolUse", "Bash", "")]);
+    let body = crate::cmd::aggregate::carrying(gate_script(&repos), [(
+        "PreToolUse",
+        "Bash",
+        "",
+        &homma_api::Handler::default(),
+    )]);
     crate::cmd::hold::write_executable(root, &target, body)?;
     // `${CLAUDE_PROJECT_DIR}`, for the same reason the per-repo wrappers use
     // it: the host substitutes the project root regardless of the working

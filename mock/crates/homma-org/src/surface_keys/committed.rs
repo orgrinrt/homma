@@ -229,6 +229,7 @@ impl UserRegistration {
             .map(|(event, row)| {
                 let handler = row
                     .handler()
+                    .fields()
                     .iter()
                     .map(|(field, value)| {
                         serde_json::to_string(value)

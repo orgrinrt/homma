@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use homma_api::session::RoleName;
-use homma_api::{AbsPath, AgentHook, AgentHooks, HandlerValue, HookPlace, Root};
+use homma_api::{AbsPath, AgentHook, AgentHooks, Handler, HandlerValue, HookPlace, Root};
 use homma_core::Config;
 use homma_org::agents::Facets;
 use homma_org::seats::{ComposedSeat, RecordUnread, RecordedRows};
@@ -62,7 +62,7 @@ impl RecordedHook {
                     matcher: row.matcher().to_string(),
                     run:     row.run().to_string(),
                     args:    row.args().to_vec(),
-                    handler: row.handler().clone(),
+                    handler: row.handler().fields().clone(),
                 }
             })
             .collect()
@@ -274,13 +274,11 @@ impl Recorded {
         self.hooks
             .iter()
             .map(|h| {
-                AgentHook::user(
-                    h.matcher.clone(),
-                    h.run.clone(),
-                    h.args.clone(),
-                    h.handler.clone(),
-                )
-                .map(|row| (h.event.clone(), row))
+                Handler::new(h.handler.clone())
+                    .and_then(|handler| {
+                        AgentHook::user(h.matcher.clone(), h.run.clone(), h.args.clone())
+                            .map(|row| (h.event.clone(), row.with_handler(handler)))
+                    })
                 .map_err(|e| {
                     super::RecordUnread::says(format!(
                         "the binding record holds a hook row of `{}` that does not read; a start \
