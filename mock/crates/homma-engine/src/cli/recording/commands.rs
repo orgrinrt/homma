@@ -173,7 +173,7 @@ records!(
 );
 records!(
     milestone::Branches, [milestone::Milestone, Homma], "milestone branches",
-    word milestone::RepoName
+    switch milestone::Conflicts, word milestone::RepoName
 );
 
 records!(engine::Engine, [Homma], "engine", handed shared::ToolVerb);
