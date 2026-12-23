@@ -24,7 +24,8 @@ use homma_core::Config;
 
 use crate::cli::OutputFormat;
 use crate::cmd::Outcome;
-use crate::cmd::more::{self, Answer, Cut};
+use crate::cmd::more::quoted::spelled;
+use crate::cmd::more::{self, Answer, Cut, quoted_whole};
 use crate::cmd::summary::{self, Budget, OneShot, call, version_of};
 
 pub mod cache;
@@ -374,7 +375,7 @@ pub fn run(
             for n in &asked.notes {
                 eprintln!("ask: {n}");
             }
-            println!("{}", asked.answer);
+            print!("{}", quoted_whole(&asked.answer));
             println!();
             let from = if asked.whole {
                 "the whole answer came from the cache".to_string()
@@ -416,26 +417,24 @@ fn over_files(
     let (answered, many) = match answered {
         Ok(answered) => answered,
         Err(why) => {
-            eprintln!("ask: {why}; no answer");
+            eprintln!("ask: {}; no answer", spelled(&why));
             return Ok(Outcome::ReportedFailure);
         },
     };
-    let json = matches!(output, OutputFormat::Json);
-    let text = if json {
+    let (cut, answer) = if matches!(output, OutputFormat::Json) {
         let document = serde_json::json!({
             "answer": answered.text, "inputs": many, "kept": answered.kept,
         });
-        format!("{document}\n")
+        (Cut::Never, Answer::of(format!("{document}\n")))
     } else {
-        format!(
-            "{}\n\n{many} input{}, the answer {}\n",
-            answered.text,
+        let own = format!(
+            "\n{many} input{}, the answer {}\n",
             if many == 1 { "" } else { "s" },
             if answered.kept { "kept" } else { "made now" }
-        )
+        );
+        (Cut::AtTheCap, Answer::made(answered.text).and(own))
     };
-    let cut = if json { Cut::Never } else { Cut::AtTheCap };
-    let outcome = more::said(root, &more::settings(Some(cfg))?, cut, &Answer::of(text))?;
+    let outcome = more::said(root, &more::settings(Some(cfg))?, cut, &answer)?;
     if let Some(why) = answered.not_kept {
         eprintln!("ask: the answer was not kept: {why}");
     }

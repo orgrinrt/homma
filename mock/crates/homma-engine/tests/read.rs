@@ -10,9 +10,13 @@ mod support;
 
 use std::fs;
 
-use support::reading::{SUMMARY, Said, Space, WHOLE, an_abstract, text_of};
+use support::reading::{Said, Space, WHOLE, an_abstract, text_of};
 
 const ABSTRACT: &str = "A list of lines.\n- line 2: the second line\n";
+/// [`ABSTRACT`] as it is printed.
+const QUOTED: &str = "> A list of lines.\n> - line 2: the second line\n";
+/// The summary of the stand-in as it is printed.
+const QUOTED_SUMMARY: &str = "> - line 1: the first line\n> - line 2: the second line";
 
 /// What the frame prints first of `text`, cut at the planted cap of 100 bytes.
 fn head(said: &Said, text: &str) {
@@ -41,7 +45,7 @@ fn a_prose_file_of_the_threshold_is_whole_and_one_a_byte_longer_gives_its_abstra
     assert_eq!(
         said.out,
         format!(
-            "{ABSTRACT}the full summary: homma read --summary long.md\nthe full raw file: homma read \
+            "{QUOTED}the full summary: homma read --summary long.md\nthe full raw file: homma read \
              --whole long.md\n"
         )
     );
@@ -83,7 +87,7 @@ fn a_threshold_under_a_cap_and_an_abstract_is_those() {
     space.holds("a.md", &text);
     assert_eq!(space.read(&["a.md"]).out, text);
     space.holds("b.md", &text_of(4101));
-    assert!(space.read(&["b.md"]).out.starts_with(ABSTRACT));
+    assert!(space.read(&["b.md"]).out.starts_with(QUOTED));
 }
 
 // Mutation that fails it: lines counted from nothing, a last line left out, or a range cut.
@@ -149,7 +153,7 @@ fn each_choice_run_as_printed_prints_what_it_names() {
                 .unwrap();
             String::from_utf8(out.stdout).unwrap()
         };
-        assert_eq!(run(&typed[0]).trim_end(), SUMMARY);
+        assert_eq!(run(&typed[0]).trim_end(), QUOTED_SUMMARY);
         assert_eq!(run(&typed[1]), text);
     }
 
@@ -159,7 +163,7 @@ fn each_choice_run_as_printed_prints_what_it_names() {
     let said = whole.read(&["long.md"]);
     assert_eq!(
         said.out,
-        format!("{ABSTRACT}the full raw file: homma read --whole long.md\n")
+        format!("{QUOTED}the full raw file: homma read --whole long.md\n")
     );
 }
 
@@ -226,7 +230,7 @@ fn a_summary_is_of_prose_over_the_threshold_and_never_longer_than_its_file() {
     space.holds("long.md", &long);
     assert_eq!(
         space.read(&["--summary", "long.md"]).out.trim_end(),
-        SUMMARY
+        QUOTED_SUMMARY
     );
 
     space.answers("summary", &format!("- line 1: {}", "x".repeat(7000)));

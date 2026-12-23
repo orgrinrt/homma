@@ -29,13 +29,6 @@ fn main() {
         .operand(text("a"))
         .operand(text("b"))
         .typed();
-    // a list of its bound, and of one
-    let _ = Line::<Read, set![Tool]>::new()
-        .operands([text("a"), text("b")])
-        .typed();
-    let _ = Line::<Read, set![Tool]>::new()
-        .operands([text("a")])
-        .typed();
     // a command through the group that holds it, from the root
     let _ = Line::<Leaf, set![Group, Tool]>::new().typed();
     // a flag read with a value written onto it, one of many left out, and a tail of none

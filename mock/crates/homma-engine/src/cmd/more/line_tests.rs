@@ -8,7 +8,7 @@ use kolli::{Number, Text, set};
 use super::*;
 use crate::cli::recording::ran;
 use crate::cli::values::{AtLeastOne, FilePath};
-use crate::cli::{Homma, sample, what};
+use crate::cli::{Homma, local, sample, what};
 
 fn text(text: &str) -> Word<Text> {
     Word::read(text).unwrap()
@@ -30,15 +30,19 @@ fn a_line_names_the_commands_from_the_root_and_writes_a_value_onto_its_flag() {
 fn a_line_is_read_back_by_the_reader_as_the_words_it_was_built_of() {
     let line = Line::<what::What, set![Homma]>::new()
         .with::<what::NoMock, _>()
-        .with_value::<what::Brief, _>(Word::read("a b").unwrap())
-        .operands([text("-x y"), text("land")]);
-    let words = line.words();
-    let after: Vec<&str> = words[1 ..].iter().map(String::as_str).collect();
-    let seen = ran(&after);
+        .with_value::<what::Brief, _>(Word::read("a b").unwrap());
+    let seen = read_back(&line.words());
     assert_eq!(seen.ran, "what");
     assert!(seen.on("no-mock"));
     assert_eq!(seen.one("brief"), Some("a b"));
-    assert_eq!(seen.all("word"), ["-x y", "land"]);
+
+    let line = Line::<local::Set, set![local::Local, Homma]>::new()
+        .operand(text("-x y"))
+        .operand(text("land"));
+    let seen = read_back(&line.words());
+    assert_eq!(seen.ran, "local set");
+    assert_eq!(seen.one(local::Key::NAME), Some("-x y"));
+    assert_eq!(seen.one(local::Setting::NAME), Some("land"));
 }
 
 /// What the reader ran of `words`, the program's name first among them.
@@ -51,7 +55,7 @@ fn read_back(words: &[String]) -> crate::cli::recording::Seen {
 // the operands written in another order than they were given.
 #[test]
 fn a_needed_and_an_attached_flag_and_each_kind_of_operand_are_read_back() {
-    use crate::cli::{ask, local, summarise};
+    use crate::cli::summarise;
 
     let line = Line::<summarise::Summarise, set![Homma]>::new()
         .with_value::<summarise::Brief, _>(text("what is kept"))
@@ -70,11 +74,6 @@ fn a_needed_and_an_attached_flag_and_each_kind_of_operand_are_read_back() {
     assert_eq!(seen.ran, "local set");
     assert_eq!(seen.one(local::Key::NAME), Some("tools.msg.as"));
     assert_eq!(seen.one(local::Setting::NAME), Some("a name"));
-
-    let line = Line::<ask::Ask, set![Homma]>::new().operands([text("which"), text("one")]);
-    let seen = read_back(&line.words());
-    assert_eq!(seen.ran, "ask");
-    assert_eq!(seen.all("question"), ["which", "one"]);
 
     #[cfg(feature = "search")]
     {
@@ -128,13 +127,23 @@ fn a_text_its_value_type_refuses_and_one_with_a_nul_make_no_word() {
 #[cfg(unix)]
 #[test]
 fn a_typed_line_is_one_line_a_shell_reads_back_as_the_words_it_was_built_of() {
-    let line = Line::<what::What, set![Homma]>::new()
-        .with_value::<what::Brief, _>(Word::read("a b's $HOME *").unwrap())
-        .operands([
-            text("-x y"),
-            text("it's \"so\""),
-            text("two\nlines, a \\n, it's\t\u{1b}[1m \u{85}7"),
-        ]);
+    read_back_by_a_shell(
+        &Line::<what::What, set![Homma]>::new()
+            .with_value::<what::Brief, _>(Word::read("a b's \"so\" $HOME *").unwrap()),
+    );
+    read_back_by_a_shell(
+        &Line::<local::Set, set![local::Local, Homma]>::new()
+            .operand(text("-x y"))
+            .operand(text("two\nlines, a \\n, it's\t\u{1b}[1m \u{85}7")),
+    );
+}
+
+/// Holds `line` to one line that a shell reads back as its words.
+#[cfg(unix)]
+fn read_back_by_a_shell<C: Command, P: Trail, G: Settled, O: Filled>(line: &Line<C, P, G, O>)
+where
+    C::Flags: Places,
+{
     let typed = line.typed().to_string();
     assert!(!typed.chars().any(char::is_control), "{typed:?}");
     let script = format!("printf '%s\\0' {typed}");

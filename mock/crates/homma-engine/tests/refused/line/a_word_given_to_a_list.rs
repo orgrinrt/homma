@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! A list of at most two takes no three.
+//! No line gives the words of a list.
 
 #[path = "tool/mod.rs"]
 mod tool;
@@ -11,7 +11,5 @@ mod tool;
 use tool::*;
 
 fn main() {
-    let _ = Line::<Read, set![Tool]>::new()
-        .operands([text("a"), text("b"), text("c")])
-        .typed();
+    let _ = Line::<Read, set![Tool]>::new().operand(text("a")).typed();
 }

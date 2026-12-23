@@ -139,12 +139,16 @@ impl Space {
 
     /// `homma <args>` in the workspace at `root`.
     pub fn run(&self, root: &Path, args: &[&str]) -> Said {
-        let out = bin()
-            .current_dir(root)
-            .env("HOME", self.dir.path())
-            .args(args)
-            .output()
-            .unwrap();
+        self.ended(bin().current_dir(root).args(args))
+    }
+
+    /// `homma <args>` from the root of the workspace, with `text` piped to it.
+    pub fn piped(&self, args: &[&str], text: &str) -> Said {
+        self.ended(bin().current_dir(&self.root).args(args).write_stdin(text))
+    }
+
+    fn ended(&self, run: &mut assert_cmd::Command) -> Said {
+        let out = run.env("HOME", self.dir.path()).output().unwrap();
         Said {
             out:  String::from_utf8(out.stdout).unwrap(),
             err:  String::from_utf8(out.stderr).unwrap(),

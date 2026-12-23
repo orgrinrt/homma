@@ -7,7 +7,7 @@ use std::cell::RefCell;
 
 use homma_api::SummaryConfig;
 
-use super::made::{ABSTRACT_BYTES, Maker, held_to_form, key_of, parted};
+use super::made::{ABSTRACT_BYTES, Maker, held_to_form, key_of, parted, places_of};
 use super::store::{Kept, first_of};
 use crate::cmd::summary::{Budget, OneShot, version_of};
 
@@ -156,4 +156,25 @@ fn an_abstract_is_never_made_of_no_place() {
     assert_eq!(indented.1.take(), [
         "- line 1: indented\n- line 1: indented\n"
     ]);
+}
+
+// Mutation that fails it: an abstract asked for of nothing, or of more than one call takes.
+#[test]
+fn a_summary_with_no_place_and_one_over_a_call_have_no_places_to_hand_on() {
+    assert_eq!(
+        places_of("part 1 of 2, lines 1-9\n  - line 1: a\n\n1 summary line(s) above"),
+        Ok("- line 1: a\n".to_string())
+    );
+    assert!(
+        places_of("part 1 of 2, lines 1-9\nnothing")
+            .unwrap_err()
+            .contains("no line of a place")
+    );
+    let room = Budget::DEFAULT.part_bytes(0);
+    let long = "- line 1: a part of it\n".repeat(room / 23 + 1);
+    assert!(
+        places_of(&long)
+            .unwrap_err()
+            .contains("does not fit one call")
+    );
 }

@@ -1,0 +1,50 @@
+a9ac7e9a chore: lock src changelist 202612230635-f9za
+3846b997 fix: quote what a model made so no line of it reads as a choice
+14140ae5 docs: list the source of quoting what a model made
+8a429455 chore: lock doc changelist 202612230635-f9za
+c8a41e0d docs: say that what a model made is quoted
+12840e32 docs: regenerate the design with no list on a line
+37f3168c chore: close design round 202612230618-tz0e
+c4954bad chore: lock src changelist 202612230618-tz0e
+04ad0207 test: record the whole suite with no list on a line
+a47347e6 refactor: take the giving of a list out of a line of a choice
+4912495f docs: list the source of a line that gives no list
+70d56aa6 chore: lock doc changelist 202612230618-tz0e
+68ea733a docs: say that a line of a choice gives no list
+2a5d5549 chore: close design round 202612230558-ccvn
+bbe21493 chore: lock src changelist 202612230558-ccvn
+eca3b652 test: record the whole suite over the merged tree
+cbca6a78 fix: hold a read to its own repository by a test and bound its lock
+3d840fa0 chore: merge dev into work/homma-read-and-ask
+5b270bdf docs: list the source of what a read sends and leaves behind
+6b755d24 chore: lock doc changelist 202612230558-ccvn
+05d2c3e5 docs: say what a read sends and leaves behind
+4f114104 chore: regenerate generated files after merge
+bdd88971 chore: merge dev into work/homma-read-and-ask
+43270ed8 chore: close design round 202612230425-ilrj
+4e7b52e4 chore: lock src changelist 202612230425-ilrj
+bb8773c0 fix: ask a read's repository and not its top directory alone
+f992f784 feat: count a branch's conflicts and narrow a status by population
+aa76f708 chore: merge dev into work/homma-small-verbs
+f0f4bb78 chore: close design round 202612230430-b3yv
+d2bc0b82 chore: lock src changelist 202612230430-b3yv
+30d95661 test: record the whole suite
+9089413c feat: add `homma read`, a file whole or first what a long one holds
+cd8cde90 test: hold that a population left out is not read
+7c24fbf9 chore: lock doc changelist 202612230430-b3yv
+9d897f9b docs: say what every status answer holds and what a selection leaves
+bda73b20 docs: open the correction on what every status answer holds
+21944ac0 chore: unlock design round, deprecate its locked design
+6c542013 test: record the suite over the selection of a status
+eb8d527f docs: list the source of a read
+c050f71f chore: lock doc changelist 202612230425-ilrj
+a64018a3 docs: keep with the content only what is made of committed bytes
+14026139 feat: read only the populations a status is asked for
+34df5730 test: hold a corpus that says who wrote it to its two filters
+60a5108e docs: list the source of a status of the populations named
+3b17efff chore: lock doc changelist 202612230430-b3yv
+1f67c1cc docs: have a status read only the populations it is asked for
+af4b12c7 docs: open a round on a status of the populations named
+89698914 chore: close design round 202612230403-cx1h
+c70406c9 chore: lock src changelist 202612230403-cx1h
+41ffcad9 fix: keep a branch on one line whatever git said of it

@@ -122,7 +122,8 @@ fn every_line_goes_with_its_number_and_a_line_with_no_place_is_counted() {
     assert!(calls[0].0.starts_with(RULES) && calls[0].0.ends_with("what is where\n"));
     let summary = got.summary.unwrap();
     assert!(
-        summary.ends_with("2 summary line(s) above name no place; open the output for those"),
+        summary
+            .ends_with("2 summary line(s) above name no place; look for those in the whole text"),
         "{summary}"
     );
 

@@ -34,7 +34,6 @@ use kolli::{
     Optional,
     Outcome,
     Rest,
-    Several,
     Switch,
     Trail,
     Value,
@@ -203,7 +202,7 @@ impl<F, T: Settled> Settled for Cons<Place<F, Open>, T> {}
 impl<F, T: Settled> Settled for Cons<Place<F, Given>, T> {}
 
 /// An operand that takes one word, and the type that reads it.
-#[diagnostic::on_unimplemented(message = "the operand takes its words at once, by `operands`")]
+#[diagnostic::on_unimplemented(message = "no line gives the words of a list")]
 pub trait Single: OperandKind {
     type Of: FromArg;
 }
@@ -212,27 +211,6 @@ impl<V: FromArg> Single for One<V> {
 }
 impl<V: FromArg> Single for Optional<V> {
     type Of = V;
-}
-
-/// An operand that takes the words left, the type that reads them, and how many it takes.
-#[cfg_attr(not(test), expect(dead_code, reason = "no verb offers a line of a list"))]
-#[diagnostic::on_unimplemented(message = "the operand takes one word, by `operand`")]
-pub trait Tail: OperandKind {
-    type Of: FromArg;
-    const LEAST: usize;
-    const MOST: usize;
-}
-impl<V: FromArg, const N: usize> Tail for Rest<V, N> {
-    type Of = V;
-
-    const LEAST: usize = 0;
-    const MOST: usize = N;
-}
-impl<V: FromArg, const N: usize> Tail for Several<V, N> {
-    type Of = V;
-
-    const LEAST: usize = 1;
-    const MOST: usize = N;
 }
 
 /// An operand a line may leave out.
@@ -287,6 +265,10 @@ where
 {
 }
 
+/// What a line holds in its type alone: the command, its trail, the places of its flags and the
+/// operands left.
+type Held<C, P, G, O> = PhantomData<fn() -> (C, P, G, O)>;
+
 /// The line that runs the command `C`, reached by the trail `P`, with the places of its flags in `G`
 /// and the operands left to give in `O`.
 pub struct Line<
@@ -299,8 +281,7 @@ pub struct Line<
 {
     flags:    Vec<String>,
     operands: Vec<String>,
-    #[expect(clippy::type_complexity, reason = "the four parameters and nothing else")]
-    of:       PhantomData<fn() -> (C, P, G, O)>,
+    of:       Held<C, P, G, O>,
 }
 
 impl<C: Command, P> Line<C, P>
@@ -373,30 +354,6 @@ where
         O::Kind: Single,
     {
         self.operands.push(word.text);
-        self.now()
-    }
-
-    /// With `words` as the operands left, all of them.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no verb offers a line of a list"))]
-    #[must_use]
-    pub fn operands<const K: usize>(
-        mut self,
-        words: [Word<<O::Kind as Tail>::Of>; K],
-    ) -> Line<C, P, G, T>
-    where
-        O::Kind: Tail,
-    {
-        const {
-            assert!(
-                K >= <O::Kind as Tail>::LEAST,
-                "the command takes at least one word here"
-            );
-            assert!(
-                K <= <O::Kind as Tail>::MOST,
-                "the command takes no more words than its bound"
-            );
-        }
-        self.operands.extend(words.map(|word| word.text));
         self.now()
     }
 }

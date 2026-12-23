@@ -285,7 +285,10 @@ pub fn run(
         let text = format!("{}\n", serde_json::to_string(&document)?);
         return printed(root, &more, Cut::Never, &Answer::of(text), &told);
     }
-    let mut answer = Answer::of(told.text.clone());
+    let mut answer = match told.form {
+        Form::Whole | Form::Range => Answer::of(told.text.clone()),
+        Form::Abstract | Form::Summary => Answer::made(told.text.clone()),
+    };
     if let Some(holds) = told.holds_whole {
         let line = || Line::<cli::Read, set![Homma]>::new();
         let file = || Word::<FilePath>::read(path);

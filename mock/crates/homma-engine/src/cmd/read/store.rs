@@ -16,6 +16,10 @@ use homma_core::release::git::{self, work_tree};
 
 use crate::cmd::summary::version_of;
 use crate::cmd::util::{homma_dir, kept, resolve_local_path};
+use crate::files::Lock;
+
+/// How long a run waits for another that is writing an entry of the content.
+const WAIT: Duration = Duration::from_secs(5);
 
 /// What names an entry, less the digest of its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -147,22 +151,15 @@ impl Stores {
     }
 
     /// [`Content::keep`] one run at a time: the way homma writes a file gives the unfinished one a single
-    /// name, which two runs at once would take from each other. The lock is the system's on an open
-    /// file of the clone, so it ends with the run that holds it.
+    /// name, which two runs at once would take from each other. One that holds the lock past [`WAIT`] is
+    /// said, and the read goes on.
     fn keep_with_content(&self, entry: &Kept, text: &str) -> Result<(), String> {
         let dir = self.clone.as_ref().map_err(|why| first_line(why))?;
-        let path = dir.with_extension("lock");
-        let said = |e: std::io::Error| format!("{}: {e}", path.display());
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(said)?;
+        if let Some(parent) = dir.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
-        let lock = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&path)
-            .map_err(said)?;
-        lock.lock().map_err(said)?;
+        let _held = Lock::take(dir.with_extension("lock"), WAIT, "read")
+            .map_err(|why| first_line(&format!("{why:#}")))?;
         self.content.keep(entry, text)
     }
 

@@ -106,7 +106,7 @@ fn an_answer_names_each_input_and_the_line_that_holds_the_quote() {
     let said = ask(&space, &["which", "is", "second"]);
     assert_eq!(
         said.out,
-        "- one.md:2: beta is second\n- a two.rs:1: fn delta()\n\nAnswer: beta [one.md:2] and \"fn \
+        "> - one.md:2: beta is second\n> - a two.rs:1: fn delta()\n>\n> Answer: beta [one.md:2] and \"fn \
          delta\" [a two.rs:1, one.md:2].\n\n2 inputs, the answer made now\n",
         "{said:?}"
     );
@@ -134,7 +134,7 @@ fn the_same_question_over_the_same_inputs_makes_no_call() {
     assert_eq!(space.calls().len(), 3);
     fs::rename(space.root.join("one.md"), space.root.join("1.md")).unwrap();
     let renamed = space.run(&space.root, &["ask", "--of=1.md", "--of=a two.rs", "which"]);
-    assert!(renamed.out.starts_with("- 1.md:1: "), "{renamed:?}");
+    assert!(renamed.out.starts_with("> - 1.md:1: "), "{renamed:?}");
 }
 
 // Mutation that fails it: a kept rest named by a number a file could have, or not read at all.
@@ -156,7 +156,7 @@ fn a_rest_the_frame_kept_is_an_input_beside_the_files() {
     assert_eq!(
         said.out,
         format!(
-            "- one.md:1: alpha is first\n- a two.rs:1: fn delta()\n- kept {n}:1: {first}\n\nAnswer: \
+            "> - one.md:1: alpha is first\n> - a two.rs:1: fn delta()\n> - kept {n}:1: {first}\n>\n> Answer: \
              there [kept {n}:1, one.md:1, a two.rs:1].\n\n3 inputs, the answer made now\n"
         ),
         "{said:?}"
@@ -173,7 +173,7 @@ fn an_answer_that_the_files_do_not_say_needs_no_quote() {
     let said = ask(&space, &["which"]);
     assert!(
         said.out
-            .starts_with("Answer: not in the files; they name letters.\n"),
+            .starts_with("> Answer: not in the files; they name letters.\n"),
         "{said:?}"
     );
     assert_eq!(said.code, Some(0));
@@ -238,7 +238,7 @@ fn a_quoted_text_is_printed_as_its_input_has_it() {
     let said = space.run(&space.root, &["ask", "--of=log", "when"]);
     assert!(
         said.out.contains(
-            "\nAnswer: \"[12:30] started\" at 12:30, and \"y = x[1:3]\" [log:1, log:2].\n"
+            "\n> Answer: \"[12:30] started\" at 12:30, and \"y = x[1:3]\" [log:1, log:2].\n"
         ),
         "{said:?}"
     );

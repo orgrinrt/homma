@@ -7,8 +7,6 @@
 //! each kind a line can give and of each it cannot. The line itself is the engine's own file, taken
 //! in by its path, since a program has no library to name.
 
-#![allow(dead_code, unused_imports, unfulfilled_lint_expectations)]
-
 #[path = "../../../../src/cmd/more/line.rs"]
 pub mod line;
 
