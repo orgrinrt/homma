@@ -4,7 +4,8 @@
 //--------------------------------------------------------------------------------------------------
 
 //! What a search prints: its hits, a line per index, and the summary in their place where there is
-//! one, in the human form and the JSON.
+//! one, in the JSON and as a person reads it. The summary is a model's, so to a person the frame prints
+//! it, and what is homma's own here follows it.
 
 use std::io::Write;
 
@@ -14,7 +15,6 @@ use super::beside::BesideOut;
 use super::current::Currency;
 use super::preset;
 use crate::cmd::more::quoted::{spelled, spelled_under};
-use crate::cmd::more::quoted_whole;
 use crate::cmd::summary::Pass;
 use crate::output::HumanRender;
 
@@ -88,7 +88,7 @@ pub struct SearchOut {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub beside:       Vec<BesideOut>,
     pub indexes:      Vec<IndexOut>,
-    /// The hits summarised, printed in their place, where `--summarise` asked and there is one.
+    /// The hits summarised, which the frame prints in their place, where `--summarise` asked and there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary:      Option<String>,
     /// Why `--summarise` gave no summary, where it did not.
@@ -212,9 +212,8 @@ impl HumanRender for SearchOut {
         if let Some(why) = &self.uncited {
             writeln!(out, "{}", spelled(why))?;
         }
-        match &self.summary {
-            Some(s) => out.write_all(quoted_whole(s).as_bytes())?,
-            None => self.render_hits(out)?,
+        if self.summary.is_none() {
+            self.render_hits(out)?;
         }
         if let Some(n) = &self.summary_note {
             writeln!(out, "{}", spelled_under(n, "  "))?;

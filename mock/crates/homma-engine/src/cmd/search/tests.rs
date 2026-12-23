@@ -297,11 +297,7 @@ fn a_summarised_search_prints_the_summary_in_place_of_the_hits() {
     let a = t.path().join("a.sqlite");
     index(&a, &[("one.md", "# One\n\nthe saturation of the air\n")]);
     let places = vec![Place::at("first".to_string(), a)];
-    let render = |out: &SearchOut| {
-        let mut text = Vec::new();
-        out.render_human(&mut text).unwrap();
-        String::from_utf8(text).unwrap()
-    };
+    let render = tests_framed::printed;
 
     let on = SummaryConfig {
         enabled: true,

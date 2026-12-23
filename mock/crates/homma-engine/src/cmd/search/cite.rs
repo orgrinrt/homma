@@ -13,16 +13,13 @@ use std::io::{BufRead, BufReader, Read as _, Write};
 use std::num::{NonZeroU64, NonZeroUsize};
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
 use letkajenkka::{Query, Selector, into_option, into_result};
 use pulldown_cmark::{Event, OffsetIter, Parser, Tag, TagEnd};
 use serde::Serialize;
 
-use crate::cli::OutputFormat;
 use crate::cli::values::Form;
-use crate::cmd::Outcome;
 use crate::cmd::more::quoted::spelled;
-use crate::output::{HumanRender, emit};
+use crate::output::HumanRender;
 
 /// Git's own directory, which no step names an entry of and no path goes through.
 const GIT: &str = ".git";
@@ -308,15 +305,6 @@ fn step(words: &str) -> String {
         .map(str::to_lowercase)
         .collect::<Vec<_>>()
         .join("_")
-}
-
-/// Print the places a citation names.
-///
-/// # Errors
-/// What the printing gives.
-pub fn print(places: &CiteOut, format: OutputFormat) -> Result<Outcome> {
-    emit(places, format)?;
-    Ok(Outcome::Ok)
 }
 
 /// The places `question` names where it is a citation of `bases`; and where it is not, or `form` says

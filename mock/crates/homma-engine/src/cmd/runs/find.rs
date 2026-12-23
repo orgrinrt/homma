@@ -121,6 +121,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         use anyhow::Context as _;
 
         use crate::cmd::search;
+        use crate::cmd::search::framed::Frame;
 
         let g = globals!(self, args);
         let asked = cli::search::search_args!(args);
@@ -147,14 +148,16 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
                 corpora:   Vec::new(),
                 max_bytes: homma_api::SearchConfig::default().cite_max_bytes,
             };
+            let frame = Frame::of(&root, super::more::manifest(&g)?.as_ref(), g.output)?;
             return match search::cited(&words, asked.form, &bases) {
-                Ok(places) => search::cite::print(&places, g.output),
+                Ok(places) => frame.say(&places, None),
                 Err(uncited) => {
-                    search::files::run(&here, &words, asked.form, limit, uncited, g.output)
+                    search::files::run(&here, &words, asked.form, limit, uncited, &frame)
                 },
             };
         }
         let cfg = load_config(&g)?;
+        let frame = Frame::of(&root, Some(&cfg), g.output)?;
         let settings = search::discover::search_config(&cfg, asked.members)?;
         let one = |v: &Option<String>| v.iter().cloned().collect::<Vec<_>>();
         let flags = [
@@ -191,7 +194,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
                 max_bytes: settings.cite_max_bytes,
             };
             match search::cited(&words, None, &bases) {
-                Ok(found) => return search::cite::print(&found, g.output),
+                Ok(found) => return frame.say(&found, None),
                 Err(uncited) => uncited,
             }
         } else {
@@ -205,7 +208,7 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
             &beside,
             summary.as_ref(),
             uncited,
-            g.output,
+            &frame,
         )
     }
 }

@@ -24,12 +24,12 @@ use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 use serde::Serialize;
 
+use super::framed::Frame;
 use super::{QUESTION_LIMIT, shortened};
-use crate::cli::OutputFormat;
 use crate::cli::values::Form;
 use crate::cmd::Outcome;
 use crate::cmd::more::quoted::spelled;
-use crate::output::{HumanRender, emit};
+use crate::output::HumanRender;
 
 /// The most hits a pattern or a glob gives where no limit is asked.
 pub const FILES_LIMIT: usize = 100;
@@ -109,22 +109,22 @@ impl HumanRender for FilesOut {
     }
 }
 
-/// `question` asked of the files under `dir`, as `form` or the form its shape tells, and printed.
+/// `question` asked of the files under `dir`, as `form` or the form its shape tells, and printed
+/// through `frame`.
 ///
 /// # Errors
-/// An empty question, or one that does not read in its form.
+/// An empty question, one that does not read in its form, or what the printing gives.
 pub fn run(
     dir: &Path,
     question: &str,
     form: Option<Form>,
     limit: Option<usize>,
     uncited: Option<String>,
-    format: OutputFormat,
+    frame: &Frame<'_>,
 ) -> Result<Outcome> {
     let mut out = asked(dir, question, form, limit)?;
     out.uncited = uncited;
-    emit(&out, format)?;
-    Ok(Outcome::Ok)
+    frame.say(&out, None)
 }
 
 /// What [`run`] prints.

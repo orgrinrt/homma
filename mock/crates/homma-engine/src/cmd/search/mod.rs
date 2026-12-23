@@ -19,16 +19,15 @@ use homma_api::SummaryConfig;
 use muisti::layer::{self, Across, Member, Question};
 use muisti::repo::Words;
 
-use crate::cli::OutputFormat;
 use crate::cmd::Outcome;
 use crate::cmd::summary::{self, OneShot, Pass};
-use crate::output::emit;
 
 pub mod beside;
 pub mod cite;
 pub mod current;
 pub mod discover;
 pub mod files;
+pub mod framed;
 pub mod out;
 pub mod preset;
 pub mod route;
@@ -37,6 +36,7 @@ pub use beside::Beside;
 pub use cite::cited;
 use current::Currency;
 use discover::Place;
+use framed::Frame;
 pub use out::{HitOut, IndexOut, SearchOut};
 pub use preset::Asked;
 
@@ -51,6 +51,8 @@ mod tests_cite;
 #[cfg(test)]
 mod tests_current;
 #[cfg(test)]
+mod tests_framed;
+#[cfg(test)]
 mod tests_fresh;
 #[cfg(test)]
 mod tests_fresh_edges;
@@ -63,12 +65,11 @@ mod tests_spelled;
 #[cfg(test)]
 mod tests_worktree;
 
-/// `homma search`: discover the indexes under `root`, ask them, and the groups `beside` holds, print the
-/// answer. Fails as a
-/// reported failure when no index answered.
+/// `homma search`: ask the indexes at `places`, and the groups `beside` holds, and print the answer
+/// through `frame`. Fails as a reported failure when no index answered.
 ///
 /// # Errors
-/// What kept the indexes from being listed, or a name `only` gives that no index carries.
+/// A name `only` gives that no index carries, or what the printing gives.
 pub fn run(
     places: Vec<Place>,
     asked: &Asked,
@@ -76,7 +77,7 @@ pub fn run(
     beside: &Beside,
     summarise: Option<&SummaryConfig>,
     uncited: Option<String>,
-    format: OutputFormat,
+    frame: &Frame<'_>,
 ) -> Result<Outcome> {
     let places = discover::narrowed(places, &asked.only)?;
     let model = summarise.map(summary::call::Asked::from);
@@ -85,9 +86,9 @@ pub fn run(
     let mut out = answer(&places, asked, limit, summarise, now);
     out.beside = beside.of(&out.hits, now);
     out.uncited = uncited;
-    emit(&out, format)?;
+    let printed = frame.say(&out, out.summary.as_deref())?;
     Ok(if out.indexes.iter().any(|i| i.answered) {
-        Outcome::Ok
+        printed
     } else {
         Outcome::ReportedFailure
     })
