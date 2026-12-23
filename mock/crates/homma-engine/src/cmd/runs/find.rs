@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use kolli::{Bound, Runs, set};
 
 use super::{given, os, owned, path, tools_root, value};
@@ -123,13 +123,20 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         let g = globals!(self, args);
         let asked = cli::search::search_args!(args);
         let words = asked.words.join(" ");
-        let here = std::env::current_dir()?;
         let limit = asked.limit.map(|n| n as usize);
         let root = tools_root(&g);
+        let found = config_path(&g).exists();
+        // A directory that is gone is outside no workspace that is there.
+        let here = match std::env::current_dir() {
+            Err(_) if found => root.clone(),
+            here => {
+                here.context("reading the working directory, which the question is asked in")?
+            },
+        };
         let ws = search::route::Workspace {
-            found: config_path(&g).exists(),
+            found,
             named: g.config.is_some(),
-            root:  &root,
+            root: &root,
         };
         if search::route::of(&ws, &here, &asked)? == search::route::Route::Files {
             let bases = search::cite::Bases {
@@ -177,7 +184,8 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         };
         let places =
             |only: &[String]| search::discover::places(&root, &content, &settings, members(), only);
-        let uncited = if composed.preset.is_none()
+        let uncited = if search::cite::written(&words)
+            && composed.preset.is_none()
             && composed.fields.is_empty()
             && composed.only.is_empty()
         {

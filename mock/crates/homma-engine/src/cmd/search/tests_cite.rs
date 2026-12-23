@@ -87,6 +87,49 @@ fn a_path_names_a_line_or_a_heading_from_where_it_is_asked_and_from_the_root() {
     );
 }
 
+// Mutation that fails it: a heading in a path folded as a file's name is, which cuts it at its first
+// dot; or the first of the two directories' files taken though it holds no such place.
+#[test]
+fn a_heading_keeps_its_dots_and_the_root_is_looked_in_where_the_nearer_file_has_no_such_place() {
+    let (d, bases) = workspace();
+    put(
+        d.path(),
+        "docs/dots.md",
+        "# Homma\n\n## homma.toml\n\n## v0.2 notes\n",
+    );
+    assert_eq!(
+        read("docs/dots.md#homma.toml", &bases),
+        place("docs/dots.md", 3, "## homma.toml")
+    );
+    assert_eq!(
+        read("dots.md#v0.2-notes", &bases),
+        place("docs/dots.md", 5, "## v0.2 notes")
+    );
+    put(d.path(), "README.md", "1\n2\n3\n");
+    put(d.path(), "docs/README.md", "one\n");
+    assert_eq!(
+        read("README.md:1", &bases),
+        place("docs/README.md", 1, "one")
+    );
+    assert_eq!(read("README.md:3", &bases), place("README.md", 3, "3"));
+}
+
+// Mutation that fails it: a comment of a file that is no markdown read as a heading, which takes the
+// search of a path of code for a place.
+#[test]
+fn a_comment_is_no_heading_and_a_file_of_other_letters_reads() {
+    let (d, bases) = workspace();
+    put(d.path(), "homma.toml", "# trunk\n[workspace]\n");
+    assert_eq!(read("homma::trunk", &bases), Read::Nowhere);
+    assert_eq!(read("homma.toml#trunk", &bases), Read::Nowhere);
+    assert_eq!(read("homma::1", &bases), place("homma.toml", 1, "# trunk"));
+    std::fs::write(d.path().join("docs/old.md"), b"caf\xe9\nlamp\n").unwrap();
+    assert_eq!(
+        read("docs/old.md:2", &bases),
+        place("docs/old.md", 2, "lamp")
+    );
+}
+
 // Mutation that fails it: the first of two entries given alone.
 #[test]
 fn a_name_two_files_carry_gives_both() {

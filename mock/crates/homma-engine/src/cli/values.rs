@@ -68,6 +68,7 @@ impl fmt::Display for NotOne {
 }
 
 /// The form of a question asked of the files under a directory.
+#[cfg(feature = "search")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Form {
     /// An expression each line is matched with.
@@ -78,6 +79,7 @@ pub enum Form {
     Prose,
 }
 
+#[cfg(feature = "search")]
 impl Form {
     /// The word `--form` takes for it.
     pub const fn word(self) -> &'static str {
@@ -130,6 +132,7 @@ words! {
     }
 }
 
+#[cfg(feature = "search")]
 words! {
     /// The form of a question asked of files.
     FormWord: Form = "form", "it is `pattern`, `glob` or `prose`", {

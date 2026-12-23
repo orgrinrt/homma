@@ -12,13 +12,12 @@ mod form;
 
 use std::cmp::Reverse;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Result, anyhow};
 pub use form::told;
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
-use grep_searcher::sinks::Lossy;
-use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder};
+use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, Sink, SinkMatch};
 use ignore::WalkBuilder;
 use ignore::overrides::OverrideBuilder;
 use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
@@ -33,6 +32,9 @@ use crate::output::{HumanRender, emit};
 
 /// The most hits a pattern or a glob gives where no limit is asked.
 pub const FILES_LIMIT: usize = 100;
+
+/// How many of the files that could not be read are named to a person.
+const UNREAD_SHOWN: usize = 3;
 
 /// One hit: a file, or a line of one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -56,9 +58,9 @@ pub struct FilesOut {
     /// The limit, where a pattern's or a glob's hits reached it and more were there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cut:      Option<usize>,
-    /// How many files or directories could not be read, where any could not.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub unread:   Option<usize>,
+    /// What could not be read, each with why.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unread:   Vec<String>,
     /// Why the question was not read as a citation, where it is written as one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uncited:  Option<String>,
@@ -89,8 +91,16 @@ impl HumanRender for FilesOut {
                 "cut at the limit, {n}: there are more, so raise it with `--limit`"
             )?;
         }
-        if let Some(n) = self.unread {
-            writeln!(out, "{n} could not be read")?;
+        for why in self.unread.iter().take(UNREAD_SHOWN) {
+            writeln!(out, "not read: {why}")?;
+        }
+        if let Some(more) = self
+            .unread
+            .len()
+            .checked_sub(UNREAD_SHOWN)
+            .filter(|n| *n > 0)
+        {
+            writeln!(out, "and {more} more not read")?;
         }
         Ok(())
     }
@@ -149,7 +159,7 @@ pub fn asked(
         dir: dir.display().to_string(),
         hits,
         cut,
-        unread: (tree.unread > 0).then_some(tree.unread),
+        unread: tree.unread,
         uncited: None,
     })
 }
@@ -157,47 +167,60 @@ pub fn asked(
 /// The files under a directory, as one search walks them.
 struct Tree<'d> {
     dir:    &'d Path,
-    unread: usize,
+    unread: Vec<String>,
 }
 
 impl<'d> Tree<'d> {
     const fn new(dir: &'d Path) -> Self {
         Self {
             dir,
-            unread: 0,
+            unread: Vec::new(),
         }
     }
 
-    /// Every file, in the order of their paths, handed to `each` until it says to stop.
+    /// Every file, in the order of their paths, handed to `each` until it says to stop. Another file
+    /// system mounted below is not gone into: a system's own holds files whose reading does not end.
     fn walk(&mut self, mut each: impl FnMut(&mut Self, &Path) -> bool) {
         let walk = WalkBuilder::new(self.dir)
+            .same_file_system(true)
             .sort_by_file_path(Ord::cmp)
             .build();
         for entry in walk {
-            match entry {
-                Ok(entry) if entry.file_type().is_some_and(|kind| kind.is_file()) => {
-                    if !each(self, entry.path()) {
-                        return;
-                    }
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(why) => {
+                    self.unread.push(why.to_string());
+                    continue;
                 },
-                Ok(_) => {},
-                Err(_) => self.unread += 1,
+            };
+            // An ignore file that reads in part is said beside the entry it is met at.
+            if let Some(why) = entry.error() {
+                self.unread.push(why.to_string());
+            }
+            let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
+            if is_file && !each(self, entry.path()) {
+                return;
             }
         }
     }
 
-    /// Each line of `file` that `matcher` takes, handed to `each` until it says to stop.
+    /// Each line of `file` that `matcher` takes, handed to `each` until it says to stop. Whether the
+    /// file is text: one found to be binary is none, whatever lines came before.
     fn lines(
         &mut self,
         searcher: &mut Searcher,
         matcher: &RegexMatcher,
         file: &Path,
-        mut each: impl FnMut(u64, &str) -> bool,
-    ) {
-        let sink = Lossy(|line, text| Ok(each(line, text)));
-        if searcher.search_path(matcher, file, sink).is_err() {
-            self.unread += 1;
+        each: impl FnMut(u64, &str) -> bool,
+    ) -> bool {
+        let mut sink = Lines {
+            each,
+            binary: false,
+        };
+        if let Err(why) = searcher.search_path(matcher, file, &mut sink) {
+            self.unread.push(format!("{}: {why}", self.shown(file)));
         }
+        !sink.binary
     }
 
     fn shown(&self, file: &Path) -> String {
@@ -213,8 +236,8 @@ impl<'d> Tree<'d> {
         let mut searcher = searcher();
         let mut hits = Vec::new();
         self.walk(|tree, file| {
-            let path = tree.shown(file);
-            tree.lines(&mut searcher, &matcher, file, |line, text| {
+            let (path, before) = (tree.shown(file), hits.len());
+            let is_text = tree.lines(&mut searcher, &matcher, file, |line, text| {
                 hits.push(FileHit {
                     path: path.clone(),
                     line: Some(line),
@@ -222,6 +245,9 @@ impl<'d> Tree<'d> {
                 });
                 hits.len() <= limit
             });
+            if !is_text {
+                hits.truncate(before);
+            }
             hits.len() <= limit
         });
         Ok(hits)
@@ -229,8 +255,17 @@ impl<'d> Tree<'d> {
 
     /// The files whose path the glob `question` takes, to one past `limit`.
     fn named(&mut self, question: &str, limit: usize) -> Result<Vec<FileHit>> {
+        let glob = question.strip_prefix("./").unwrap_or(question);
+        if glob.starts_with('!')
+            || Path::new(glob)
+                .components()
+                .any(|c| c == Component::ParentDir)
+        {
+            let why = "a glob is of paths under the directory the question is asked in";
+            return Err(unread(Form::Glob, question, &why));
+        }
         let globs = OverrideBuilder::new(self.dir)
-            .add(question)
+            .add(glob)
             .and_then(|globs| globs.build())
             .map_err(|e| unread(Form::Glob, question, &e))?;
         let mut hits = Vec::new();
@@ -249,10 +284,16 @@ impl<'d> Tree<'d> {
         Ok(hits)
     }
 
-    /// The `limit` lines nearest to the words `question`, best first.
+    /// The `limit` lines nearest to the words `question`, best first. What stands at either end of a
+    /// word and is no letter or digit is the sentence's and not the word's.
     fn nearest(&mut self, question: &str, limit: usize) -> Result<Vec<FileHit>> {
+        let bare: Vec<&str> = question
+            .split_whitespace()
+            .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric()))
+            .filter(|word| !word.is_empty())
+            .collect();
         let words = Pattern::new(
-            question,
+            &if bare.is_empty() { question.to_string() } else { bare.join(" ") },
             CaseMatching::Smart,
             Normalization::Smart,
             AtomKind::Fuzzy,
@@ -261,18 +302,18 @@ impl<'d> Tree<'d> {
         let (mut searcher, mut matcher) = (searcher(), Matcher::new(Config::DEFAULT));
         let (mut chars, mut best) = (Vec::new(), Vec::new());
         self.walk(|tree, file| {
-            let path: PathBuf = file.to_path_buf();
-            tree.lines(&mut searcher, &every, file, |line, text| {
-                if let Some(score) =
-                    words.score(Utf32Str::new(text.trim(), &mut chars), &mut matcher)
-                {
-                    best.push((score, path.clone(), line, shortened(text)));
-                    if best.len() > limit.saturating_mul(4).max(64) {
-                        keep(&mut best, limit);
-                    }
+            let mut own = Vec::new();
+            let is_text = tree.lines(&mut searcher, &every, file, |line, text| {
+                let said = Utf32Str::new(text.trim(), &mut chars);
+                if let Some(score) = words.score(said, &mut matcher) {
+                    own.push((score, file.to_path_buf(), line, shortened(text)));
                 }
                 true
             });
+            if is_text && !own.is_empty() {
+                best.append(&mut own);
+                keep(&mut best, limit);
+            }
             true
         });
         keep(&mut best, limit);
@@ -286,6 +327,26 @@ impl<'d> Tree<'d> {
                 }
             })
             .collect())
+    }
+}
+
+/// The lines a search hands on, and whether the file they are of is binary.
+struct Lines<F> {
+    each:   F,
+    binary: bool,
+}
+
+impl<F: FnMut(u64, &str) -> bool> Sink for Lines<F> {
+    type Error = std::io::Error;
+
+    fn matched(&mut self, _: &Searcher, found: &SinkMatch<'_>) -> Result<bool, Self::Error> {
+        let line = found.line_number().unwrap_or_default();
+        Ok((self.each)(line, &String::from_utf8_lossy(found.bytes())))
+    }
+
+    fn binary_data(&mut self, _: &Searcher, _: u64) -> Result<bool, Self::Error> {
+        self.binary = true;
+        Ok(false)
     }
 }
 

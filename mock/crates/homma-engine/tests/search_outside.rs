@@ -33,7 +33,7 @@ fn git_in(dir: &Path, args: &[&str]) -> String {
 }
 
 /// A repository with a source file, a note, an ignored file, a hidden one and a binary one, each
-/// holding the word `lantern`.
+/// holding a line on where the lantern is lit.
 fn tree() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     git_in(d.path(), &["init", "-q", "-b", "main"]);
@@ -44,9 +44,14 @@ fn tree() -> tempfile::TempDir {
         "notes.md",
         b"the pier\nwhere the lantern is lit\nan oar\n",
     );
-    put(d.path(), "built/out.rs", b"lantern\n");
-    put(d.path(), ".hidden.rs", b"lantern\n");
-    put(d.path(), "image.bin", b"\0\0lantern\n");
+    put(d.path(), "built/out.rs", b"where the lantern is lit\n");
+    put(d.path(), ".hidden.rs", b"where the lantern is lit\n");
+    put(d.path(), "image.bin", b"\0\0\nwhere the lantern is lit\n");
+    // And one whose first byte that is no text's comes long after such a line.
+    let mut late = b"where the lantern is lit\n".to_vec();
+    late.extend(b"an oar\n".repeat(60_000));
+    late.push(0);
+    put(d.path(), "late.bin", &late);
     d
 }
 
@@ -102,6 +107,7 @@ fn a_glob_gives_each_file_it_takes_and_none_that_is_ignored() {
         ("src/*", &["src/main.rs"]),
         ("*.{md,rs}", &["notes.md", "src/main.rs"]),
         ("*.toml", &[]),
+        ("./src/*.rs", &["src/main.rs"]),
     ] {
         let (exit, answer, _) = asked(d.path(), &["search", glob]);
         assert_eq!(
@@ -119,7 +125,7 @@ fn a_glob_gives_each_file_it_takes_and_none_that_is_ignored() {
 fn prose_gives_the_nearest_lines_best_first_in_any_order_of_the_words() {
     let d = tree();
     put(d.path(), "a.md", b"l-a-n-t-e-r-n l-i-t\nnothing of it\n");
-    for question in ["lantern lit", "lit lantern"] {
+    for question in ["lantern lit", "lit lantern", "lantern, lit?"] {
         let (exit, answer, _) = asked(d.path(), &["search", question]);
         assert_eq!((exit, answer["form"].as_str()), (Some(0), Some("prose")));
         assert_eq!(places(&answer), ["notes.md:2", "a.md:1"], "{question}");
@@ -132,6 +138,11 @@ fn the_form_is_said_outright_by_the_flag_and_one_that_does_not_read_is_refused_b
     let d = tree();
     let (_, answer, _) = asked(d.path(), &["search", "--form", "prose", "lantern"]);
     assert_eq!(answer["form"], "prose");
+    let (_, answer, _) = asked(d.path(), &["search", "--form", "glob", "notes.md"]);
+    assert_eq!(
+        (answer["form"].as_str(), places(&answer)),
+        (Some("glob"), vec!["notes.md".to_string()])
+    );
     let (_, answer, _) = asked(d.path(), &["search", "--form", "pattern", "the lantern"]);
     assert_eq!(
         (answer["form"].as_str(), places(&answer)),
@@ -143,6 +154,11 @@ fn the_form_is_said_outright_by_the_flag_and_one_that_does_not_read_is_refused_b
         said.contains("taken for a pattern") && said.contains("--form"),
         "{said}"
     );
+    for glob in ["../*.md", "!*.md"] {
+        let (exit, _, said) = asked(d.path(), &["search", glob]);
+        assert_ne!(exit, Some(0), "{glob}");
+        assert!(said.contains("under the directory"), "{said}");
+    }
 }
 
 // Mutation that fails it: the limit not held, or a cut said of an answer that is whole.
@@ -163,6 +179,58 @@ fn a_limit_cuts_a_pattern_and_a_glob_and_the_answer_says_so() {
             "{question}"
         );
     }
+}
+
+// Mutation that fails it: either default taken for the other, or a line printed whole however long.
+#[test]
+fn where_no_limit_is_asked_prose_gives_ten_and_a_pattern_a_hundred_and_a_line_is_shortened() {
+    let d = tempfile::tempdir().unwrap();
+    put(
+        d.path(),
+        "many.md",
+        "a lantern lit\n".repeat(150).as_bytes(),
+    );
+    let (_, prose, _) = asked(d.path(), &["search", "lantern lit"]);
+    assert_eq!((places(&prose).len(), prose.get("cut")), (10, None));
+    let (_, pattern, _) = asked(d.path(), &["search", "lantern"]);
+    assert_eq!(
+        (places(&pattern).len(), &pattern["cut"]),
+        (100, &serde_json::json!(100))
+    );
+    put(
+        d.path(),
+        "long.txt",
+        format!("oar{}\n", "x".repeat(5000)).as_bytes(),
+    );
+    let (_, long, _) = asked(d.path(), &["search", "oar"]);
+    assert_eq!(
+        long["hits"][0]["text"].as_str().unwrap().chars().count(),
+        200
+    );
+}
+
+// Mutation that fails it: the form not said, or what could not be read passed over in silence.
+#[cfg(unix)]
+#[test]
+fn a_person_is_told_the_form_and_what_could_not_be_read() {
+    let d = tree();
+    put(d.path(), "src/.ignore", b"{unclosed\n");
+    let out = bin()
+        .args(["search", "lantern"])
+        .current_dir(d.path())
+        .output()
+        .unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    let first = said.lines().next().unwrap();
+    assert!(
+        first.contains(", as pattern;") && first.contains("--form"),
+        "{said}"
+    );
+    assert!(said.contains("src/main.rs:2: lantern();"), "{said}");
+    assert!(
+        said.contains("not read: ") && said.contains(".ignore"),
+        "{said}"
+    );
 }
 
 /// A workspace that has no index, at `ws` under a directory of its own.

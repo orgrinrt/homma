@@ -44,14 +44,16 @@ pub fn of(ws: &Workspace<'_>, here: &Path, asked: &SearchArgs) -> Result<Route> 
     match (indexes, of_an_index, asked.form) {
         (true, _, Some(_)) => {
             Err(anyhow!(
-                "`--form` is for a question asked of files, and this one is asked of the indexes of a \
-                 workspace"
+                "`--form` is for a question asked of files, and this one is asked of the indexes of the \
+                 workspace at {}; leave the flag out, or ask from a directory outside it",
+                ws.root.display()
             ))
         },
         (true, _, None) => Ok(Route::Indexes),
         (false, Some(flag), _) => {
             Err(anyhow!(
-                "`--{flag}` is asked of an index, and there is no workspace here"
+                "`--{flag}` is asked of an index, and there is no workspace here: leave it out to search \
+                 the files, or name a workspace with `--config <its homma.toml>`"
             ))
         },
         (false, None, _) => Ok(Route::Files),

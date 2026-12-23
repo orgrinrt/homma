@@ -158,6 +158,46 @@ fn a_group_with_no_hit_is_an_empty_list_and_one_not_asked_says_why() {
     );
 }
 
+// Mutation that fails it: a preset of no index refusing the whole question, which leaves every search
+// of a workspace with nothing.
+#[test]
+fn a_group_whose_index_is_not_there_says_so_and_the_question_is_answered() {
+    let t = tempfile::tempdir().unwrap();
+    let places = notes_and_rules(t.path());
+    let table = search("beside = [\"gone\"]\n[presets.gone]\nin = [\"nowhere\"]\n");
+    let (out, text) = run_over(&places, &table, &asked(&table, "lantern", None, &["notes"]));
+    assert!(!out.hits.is_empty());
+    assert!(
+        text.contains("BESIDE, by the preset `gone`\n  not asked: no index is named `nowhere`"),
+        "{text}"
+    );
+}
+
+// Mutation that fails it: the hits of one group not taken off the next, or a name asked twice.
+#[test]
+fn two_groups_give_no_hit_twice_and_a_name_listed_twice_is_one_group() {
+    let t = tempfile::tempdir().unwrap();
+    let places = notes_and_rules(t.path());
+    let table = search(
+        "beside = [\"rules\", \"again\", \"rules\"]\nbeside_limit = 2\n[presets.rules]\nin = \
+         [\"rules\"]\n[presets.again]\nin = [\"rules\"]\n",
+    );
+    let (out, _) = run_over(&places, &table, &asked(&table, "lantern", None, &["notes"]));
+    let named: Vec<&str> = out.beside.iter().map(|g| g.preset.as_str()).collect();
+    assert_eq!(named, ["rules", "again"]);
+    let mut given: Vec<_> = out
+        .beside
+        .iter()
+        .flat_map(|g| &g.hits)
+        .map(|h| (h.path.clone(), h.line))
+        .collect();
+    let all = given.len();
+    given.sort();
+    given.dedup();
+    assert_eq!((given.len(), all), (all, 2 + out.beside[1].hits.len()));
+    assert!(!out.beside[1].hits.is_empty());
+}
+
 // Mutation that fails it: the names of `beside` not checked where the table is read.
 #[test]
 fn a_name_no_preset_carries_is_refused_where_the_table_is_read() {

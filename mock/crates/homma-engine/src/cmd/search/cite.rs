@@ -24,6 +24,9 @@ use crate::output::{HumanRender, emit};
 /// Git's own directory, which no step names an entry of.
 const GIT: &str = ".git";
 
+/// The extension of a file of markdown.
+const MARKDOWN: &str = "md";
+
 /// The directories a citation is looked for in.
 #[derive(Debug, Clone, Default)]
 pub struct Bases {
@@ -77,6 +80,12 @@ enum Within {
     Heading(String),
 }
 
+/// Whether `question` is written as a citation, of a place that is there or not.
+pub fn written(question: &str) -> bool {
+    !question.contains(char::is_whitespace)
+        && (steps(question).is_some() || path(question).is_some())
+}
+
 /// `question` read as a citation, its place looked for in `bases`.
 pub fn read(question: &str, bases: &Bases) -> Read {
     if question.is_empty() || question.contains(char::is_whitespace) {
@@ -111,7 +120,7 @@ fn steps(question: &str) -> Option<Vec<Selector<'_>>> {
 /// comes before is a path by its slash or its dot, so a word with a `#` or a `:` is a word.
 fn path(question: &str) -> Option<(PathBuf, Within)> {
     let (path, within) = match question.rsplit_once('#') {
-        Some((path, heading)) => (path, Within::Heading(folded(heading))),
+        Some((path, heading)) => (path, Within::Heading(step(heading))),
         None => {
             let (path, line) = question.rsplit_once(':')?;
             (path, Within::Line(line.parse().ok().filter(|n| *n > 0)?))
@@ -177,20 +186,23 @@ fn pathed(path: &Path, within: &Within, bases: &Bases) -> Vec<Cited> {
     std::iter::once(&bases.here)
         .chain(&bases.root)
         .map(|dir| dir.join(path))
-        .find(|file| file.is_file())
-        .and_then(|file| within_file(&file, within, bases))
+        .find_map(|file| within_file(&file, within, bases))
         .into_iter()
         .collect()
 }
 
-/// The place `within` the file `file`, none where the file holds no such line or heading or is no
-/// text.
+/// The place `within` the file `file`, none where it is no file that reads or holds no such line or
+/// heading. Only a file of markdown has headings: a comment of another kind of file begins as one does.
 fn within_file(file: &Path, within: &Within, bases: &Bases) -> Option<Cited> {
-    let text = std::fs::read_to_string(file).ok()?;
+    if !file.is_file() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&std::fs::read(file).ok()?).into_owned();
     let line = match within {
         Within::Whole => 1,
         Within::Line(line) => *line,
-        Within::Heading(name) => heading(&text, name)?,
+        Within::Heading(name) if is_markdown(file) => heading(&text, name)?,
+        Within::Heading(_) => return None,
     };
     let base = bases.root.as_ref().unwrap_or(&bases.here);
     Some(Cited {
@@ -206,6 +218,16 @@ fn within_file(file: &Path, within: &Within, bases: &Bases) -> Option<Cited> {
             None if line == 1 => String::new(),
             None => return None,
         },
+    })
+}
+
+/// Whether `file` is of markdown: `md` among the extensions of its name, as `DESIGN.md.tmpl` has it.
+fn is_markdown(file: &Path) -> bool {
+    file.file_name().is_some_and(|name| {
+        name.to_string_lossy()
+            .split('.')
+            .skip(1)
+            .any(|e| e == MARKDOWN)
     })
 }
 
@@ -278,8 +300,8 @@ pub fn cited(question: &str, form: Option<Form>, bases: &Bases) -> Result<CiteOu
         Read::Not => Err(None),
         Read::Nowhere => {
             Err(Some(format!(
-                "`{question}` is written as a citation and names no place here, so it is asked as \
-                 words"
+                "`{question}` is written as a citation and names no place that reads here, so it is \
+                 searched for"
             )))
         },
     }
