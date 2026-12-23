@@ -659,10 +659,13 @@ nothing to do; a `Refusal` names why.
 
 **The swap is the trunk.** homma-core's `swap_file` writes one file, or removes it,
 as a commit on the fetched tip of the branch, built through the plumbing so no
-working tree is read or touched, and pushes it without force. A push the remote
-refuses as not a fast-forward means somebody else's swap landed first: the branch
+working tree is read or touched, and pushes it without force. Where the push does
+not go through, the remote is asked where the branch is, since the words of a push
+hold what an address or a server puts there. At a commit that is neither the tip
+the write was built on nor the write, somebody else's swap landed first: the branch
 is fetched again, the record read again and `decide` asked again, up to five
-times. Two sessions can never both land a take of one name, since the second
+times. At the write it landed, whatever the push said, and at the tip the push was
+refused for another reason, which is the error and is not tried again. Two sessions can never both land a take of one name, since the second
 always builds on the first's commit or is refused.
 
 `homma identity lease take <handle> --session <id> --job <job> [--replaces <id>]
