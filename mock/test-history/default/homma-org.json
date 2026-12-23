@@ -2,21 +2,28 @@
   "version": 2,
   "flavour": "",
   "member": "homma-org",
-  "green": {
-    "full": "b5169ba9f0148d0d90bf2dedf8bdc6c256345a992e46fce0477f9d1693d13ad7",
-    "own": {
-      "homma-api": "9b3962a188ccd5866f960b41fdc17ab01b3c80c05154f95d6f1f5211c3d64c13",
-      "homma-core": "e228fe5c0f49e4d2db1b9645f59f620b77a5310e37607894e6e1f5181bcff146",
-      "homma-org": "7cb597c8101f64ccf16501403a3191cd5282e876ec9020b56a0d9489f64a267a",
-      "homma-tls": "40bf74c7aa6d140e68d825ad797d95b01ca2f5207ac5f17fb7e9e9f1aeb66581"
-    }
-  },
+  "green": null,
   "tests": {
     "homma-org::compile_fail": {
       "a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks": {
-        "secs": 57.6,
+        "secs": 25.4,
         "passed": true,
-        "passed_at": "0740f56bce4e42bd9b8a3be7166e2b53c5bf74998b634e7187abc89ef0fd3503"
+        "passed_at": "12bb1098a9227f4dd1ca341341ec26ae9ed7c2c8456d897da05bdb374fae43a0"
+      },
+      "a_denial_s_text_leaves_a_loaded_set_only_through_the_binding_record": {
+        "secs": 16.0,
+        "passed": true,
+        "passed_at": "12bb1098a9227f4dd1ca341341ec26ae9ed7c2c8456d897da05bdb374fae43a0"
+      },
+      "a_place_built_outside_the_layout_does_not_compile": {
+        "secs": 11.5,
+        "passed": true,
+        "passed_at": "12bb1098a9227f4dd1ca341341ec26ae9ed7c2c8456d897da05bdb374fae43a0"
+      },
+      "a_shared_file_built_outside_the_regen_does_not_compile": {
+        "secs": 13.5,
+        "passed": true,
+        "passed_at": "12bb1098a9227f4dd1ca341341ec26ae9ed7c2c8456d897da05bdb374fae43a0"
       },
       "a_writable_key_of_one_route_is_not_taken_where_another_route_s_is": {
         "secs": 46.7,
@@ -35,29 +42,5 @@
       }
     }
   },
-  "bins": {
-    "homma-org": "1b5b1295569bb1cb2b2b7a11c69cfb0665d90a85b8488f60fa176b169e4327e3",
-    "homma-org::agents_corpus": "e2927e1ccfcfe8c9fa8054a31ed9bcf22dd4084a7a1ee2a4c6e4b78d28e55623",
-    "homma-org::agents_facets": "3a7acdb10d9104a8d0b225af8cc34200bcee660faf8451c8131712a348da5f2e",
-    "homma-org::audience": "a9a3e724f102b1818ec8bf114763731e394e6b31f704bcb1788f7ede4350b5c6",
-    "homma-org::character_places": "4bb879c9bad77f91c7f0d0c51b7c70dbe16a4d96ee9109af9174b3ba3c5694f1",
-    "homma-org::characters": "30bb10d7ddfb7d92593c45a29c0c91e7aec3352397249d9663303379855bf369",
-    "homma-org::compile_fail": "0740f56bce4e42bd9b8a3be7166e2b53c5bf74998b634e7187abc89ef0fd3503",
-    "homma-org::composition_law": "9ff3326ca17a580a25ef1f7f9fbe8f3417304ee39d62a18894e722217a918d77",
-    "homma-org::modes_corpus": "f3bf587088e49b623771ff550eafac8fd68cdf96e3b37f1f93e080efefb6697a",
-    "homma-org::principles_corpus": "5f38a86b7eea608fce7ff13fffce017c5336457d3e88067a26243a0bcd8fcef1",
-    "homma-org::provisioned_commit": "affe84b0a1beddd37947db9653fdcf807b028191387e68328ec7f2d536d4ee42",
-    "homma-org::rules_cards": "4c5806549b1368bf9731cd689a38c81a918fdf3acecb22cbbb06a95bd6e3f2d0",
-    "homma-org::rules_corpus": "792cabff242f56dd986f61d1fd8873424351cc04488fb9e0d2b3f273be17454f",
-    "homma-org::seats": "7182c025284ecae8eb6618f28907868865136496eb7643b99b03d9c26216c836",
-    "homma-org::seats_start": "01a6cb9a68ade8f55a2dd7880e0c2b6f213d9634b4121e4e627b86cb493d5e4f",
-    "homma-org::skills_corpus": "4ed44e48bba09447b2e54129b0cd6cb8c0349ca80d2567a3031922a0103f3af6",
-    "homma-org::surface_compare": "14a54b41cae7afc105c2e6469c5d1ebc7fc71818a8b9df839561483b38dcb211",
-    "homma-org::surface_guard": "38179660dec7cc44744d40e2d6a149e911e1b6a0941054864ddf6cc5f61340c8",
-    "homma-org::surface_keys": "2cee3e80e010023e3f38b79644be420aef78e0d4187f0c5c60901c5498cac32d",
-    "homma-org::surface_layout": "8250158c3cd37fcd7173fe8ed5765e3e13f2f9da5f5eeb82eb46b68622fd7299",
-    "homma-org::surface_lists": "7c0d992d0d4755c7abfcc7dbc7a177021431f2576c7c78b2527dbda50447f160",
-    "homma-org::surface_members": "3b8239dc5bf7c2cc95117ee26e79d5c380d85ac8a4fd73acd2bee322444fd869",
-    "homma-org::surface_permissions": "d69cb4bf8147b124cd99732f8dd838d2acb5011d5d3fb194ecde742278d9581d"
-  }
+  "bins": {}
 }

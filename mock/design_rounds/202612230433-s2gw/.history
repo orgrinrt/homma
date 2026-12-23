@@ -1,0 +1,50 @@
+94d5d5f0 chore: lock src changelist 202612230433-s2gw
+32e07c6f test: record the runs over the ecosystems as rows
+a314305a fix: name the refusal of a row apart from the seats' rows
+7bb02128 fix: refuse a date in a row of the ecosystems
+761ea6e6 chore: regenerate generated files after merge
+0155c657 chore: merge dev into work/homma-config-variants
+046c1870 fix: name the row at fault and stage in no repository but the member's
+7874f8b9 fix: refuse a blank row and say by the exit what was not placed
+64ad1979 chore: lock doc changelist 202612230433-s2gw
+79c134d4 docs: refuse a blank row and two copies neither of which is narrower
+6169dd75 docs: list the design as the reading of its source corrects it
+2ee9ce24 chore: unlock design round, deprecate its locked design
+f992f784 feat: count a branch's conflicts and narrow a status by population
+b2dbda3e feat: read a shared config's ecosystems as rows, place by one command
+aa76f708 chore: merge dev into work/homma-small-verbs
+f0f4bb78 chore: close design round 202612230430-b3yv
+d2bc0b82 chore: lock src changelist 202612230430-b3yv
+30d95661 test: record the whole suite
+32a583a8 docs: list the source of where a shared config belongs
+cd8cde90 test: hold that a population left out is not read
+7c24fbf9 chore: lock doc changelist 202612230430-b3yv
+9d897f9b docs: say what every status answer holds and what a selection leaves
+bda73b20 docs: open the correction on what every status answer holds
+21944ac0 chore: unlock design round, deprecate its locked design
+6c542013 test: record the suite over the selection of a status
+bb1e1755 chore: lock doc changelist 202612230433-s2gw
+4c5b4e70 docs: make an ecosystem a row of data and placing one command's
+0dda52c7 docs: list the design of where a shared config belongs
+7819e0b3 docs: open a round on where a shared config belongs and who places it
+14026139 feat: read only the populations a status is asked for
+34df5730 test: hold a corpus that says who wrote it to its two filters
+60a5108e docs: list the source of a status of the populations named
+3b17efff chore: lock doc changelist 202612230430-b3yv
+1f67c1cc docs: have a status read only the populations it is asked for
+af4b12c7 docs: open a round on a status of the populations named
+89698914 chore: close design round 202612230403-cx1h
+c70406c9 chore: lock src changelist 202612230403-cx1h
+41ffcad9 fix: keep a branch on one line whatever git said of it
+b7395391 feat: count the conflicts of a branch and name them where asked
+0cff90d7 docs: list the source of the count of conflicts
+9e90b76e chore: lock doc changelist 202612230403-cx1h
+a4fe54bb docs: count the conflicts of a branch and name them where asked
+fda5b605 docs: open a round on what the branches print of a conflict
+cce1378e chore: close design round 202612230350-wqq4
+8babffab chore: lock src changelist 202612230350-wqq4
+431bf8b5 test: hold a corpus to its author through a refresh and in a listing
+0d08a4f3 docs: say what a question and a listing keep of a corpus by its author
+bd2d0cf5 chore: lock doc changelist 202612230350-wqq4
+66bf82f6 docs: open the correction, a listing takes a document whole
+ccc2b79e chore: unlock design round, deprecate its locked design
