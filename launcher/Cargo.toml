@@ -32,7 +32,7 @@ keywords = ["homma", "workspace", "multi-repo", "git"]
 include = ["src/**/*.rs", "LICENSE"]
 
 # The launcher machinery is `renki` and is shared with every other tool built
-# the same way. What is left here is this tool's own: a descriptor, its four
+# the same way. What is left here is this tool's own: a descriptor, its five
 # settings, and `homma workspace`, which is its own beside the `config` and
 # `locate` that `renki` gives every tool.
 [dependencies]
