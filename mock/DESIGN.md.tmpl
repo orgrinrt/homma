@@ -2591,8 +2591,11 @@ opened in a member never loads the workspace's local file. It is written by the
 same place writer, with no wrapper: its command is `run` made absolute under the
 workspace root, followed by the row's `args`, a list of text, each quoted for
 the shell, and the host's own fields of a handler the row gives under `handler`
-(`async`, `timeout`, `asyncRewake`, `rewakeSummary`) are carried onto it as
-they are. Its registration carries the row's matcher where the row gives one and
+(`async`, `timeout`, `asyncRewake`, `rewakeSummary`, `onFailure`) are carried
+onto it as they are. The host goes on with a call whose hook fails, by running
+past its `timeout`, by a crash or by any exit but 0 and 2; under `onFailure =
+"block"` it refuses that call, so a guard that must not be passed by failing
+says so on its row. Its registration carries the row's matcher where the row gives one and
 none where it gives none, since the host reads no matcher as every call. `repos`
 narrows nothing
 there and is refused on such a row, as `args`
@@ -3139,7 +3142,13 @@ key it needs unset, and a binding record that does not read, each
 print one line naming the key or the record and exit 1, which the host's
 documentation reads as an error that lets the call go on: the host's lines go
 on refusing every call they refuse, and exiting 2 would hold every call of the
-session for want of a reason. The binding record holds the denial rows of the
+session for want of a reason. A reading the
+host cuts off at the hook's time, and one that ends the process it is in, out
+of stack for one, end with neither 0 nor 2 and may print nothing, so the host
+reads both as that error too. A content repository that wants a call refused
+where its text was not read says `onFailure = "block"` on the hook row. The host
+then refuses both of those, and with them an engine that does not start, a text
+that does not read and an unset key. The binding record holds the denial rows of the
 seat's classes in their row form, as it holds the key rows, read back through
 the read of a row, so a denial committed after a start reaches no answer
 before a new start.
@@ -3812,6 +3821,10 @@ Each runs over every member of its family, never a chosen few:
   unset and the command's field missing, each one line and exit 1, and the key
   unset under a seat with no such line, nothing and exit 0. A reading that
   panics is a refusal.
+- A reading of a call cut off at the hook's time and one whose process runs out
+  of stack, each no exit of 0 and no refusal of its own, and each refused by a
+  row whose `onFailure` is `block`; the field carried onto the registration of a
+  row of the user place.
 - The commit gate under an answer without the hooks: no path set, and one set
   beside another surface, judged as with the answer whole; one set with neither,
   one line on standard error and no refusal.
