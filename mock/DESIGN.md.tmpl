@@ -1231,8 +1231,9 @@ asked beside it that only an index answers, which is a filter, a preset, `--in`,
   question is asked in or, where the file there has no such place, from the workspace root. It is read
   where it points, by `..`, by a link or from `/`, out of the workspace too, as any program given the
   path would read it. One that goes through `.git` names no place, as no step names an entry of it,
-  and neither does one that a link leads into it. A question asked in a directory of git's reads what is
-  under that one. A column after the line, `docs/search.md:12:4` as a compiler prints one, is passed over.
+  and neither does one that a link leads into a directory of that name. What git keeps under another name,
+  as where `.git` is itself a link, is read as any directory is. A question asked in a directory of git's
+  reads what is under that one. A column after the line, `docs/search.md:12:4` as a compiler prints one, is passed over.
 
 A file is read to the end of the line asked, or to its own end for a heading, and never more than
 `cite_max_bytes` of it, 8 MiB unless `[search]` sets it. Outside a workspace `[search]` is not read, so
@@ -1240,10 +1241,12 @@ there it is 8 MiB. A line that ends past them, or a heading that stands there, i
 nothing is not opened, since a system's own files say so of themselves and the reading of one may not
 end. It has no line, and a reference path that names it alone gives it with no text.
 
-A file of markdown may open with a block of settings, between two lines of `---` or of `+++`, which its
-reader tells from the text. A reference path that names such a file alone gives the first line after the
-block that holds anything, and no heading is read in the block. A file with nothing after it is given at
-its first line, and so is one of another kind.
+A file of markdown may open with a block of settings, from a line of `---` to one of `---` or `...`, or
+between two of `+++`, which its reader tells from the text. A reference path that names such a file alone
+gives the first line after the block that holds anything, and no heading is read in the block. A file with
+nothing after it is given at its first line, and so is one of another kind. A block with no line in it is
+none, and one that ends past the bytes read is read as text. A byte order mark is no part of a file's first
+line.
 
 What it names is printed as `<path>:<line>` and the text of that line, both as a hit's are, and no index
 is asked. The JSON
@@ -1255,8 +1258,8 @@ it is looked for in, since a step is a name and never `..`.
 
 Held by a test of each spelling, of a heading in each, of a name two files carry and of the limit on them,
 of one that names nothing, of a line 0 in each, of a line on either side of the bound, of a file that says
-it has no size, of a link into `.git`, of a file that opens with settings in each form and of one that holds
-nothing else, and of a citation beside each flag that only an index answers.
+it has no size, of a link into `.git`, of a file that opens with settings in each form, of one that holds
+nothing else and of a block that is none, and of a citation beside each flag that only an index answers.
 
 ### A question asked outside its workspace
 
