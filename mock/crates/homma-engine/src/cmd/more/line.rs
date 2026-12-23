@@ -33,7 +33,6 @@ use kolli::{
     Optional,
     Outcome,
     Rest,
-    Several,
     Switch,
     Trail,
     Value,
@@ -197,7 +196,7 @@ impl<F, T: Settled> Settled for Cons<Place<F, Open>, T> {}
 impl<F, T: Settled> Settled for Cons<Place<F, Given>, T> {}
 
 /// An operand that takes one word, and the type that reads it.
-#[diagnostic::on_unimplemented(message = "the operand takes its words at once, by `operands`")]
+#[diagnostic::on_unimplemented(message = "no line gives the words of a list")]
 pub trait Single: OperandKind {
     type Of: FromArg;
 }
@@ -206,27 +205,6 @@ impl<V: FromArg> Single for One<V> {
 }
 impl<V: FromArg> Single for Optional<V> {
     type Of = V;
-}
-
-/// An operand that takes the words left, the type that reads them, and how many it takes.
-#[cfg_attr(not(test), expect(dead_code, reason = "no verb offers a line of a list"))]
-#[diagnostic::on_unimplemented(message = "the operand takes one word, by `operand`")]
-pub trait Tail: OperandKind {
-    type Of: FromArg;
-    const LEAST: usize;
-    const MOST: usize;
-}
-impl<V: FromArg, const N: usize> Tail for Rest<V, N> {
-    type Of = V;
-
-    const LEAST: usize = 0;
-    const MOST: usize = N;
-}
-impl<V: FromArg, const N: usize> Tail for Several<V, N> {
-    type Of = V;
-
-    const LEAST: usize = 1;
-    const MOST: usize = N;
 }
 
 /// An operand a line may leave out.
@@ -278,6 +256,10 @@ where
 {
 }
 
+/// What a line holds in its type alone: the command, its trail, the places of its flags and the
+/// operands left.
+type Held<C, P, G, O> = PhantomData<fn() -> (C, P, G, O)>;
+
 /// The line that runs the command `C`, reached by the trail `P`, with the places of its flags in `G`
 /// and the operands left to give in `O`.
 pub struct Line<
@@ -290,8 +272,7 @@ pub struct Line<
 {
     flags:    Vec<String>,
     operands: Vec<String>,
-    #[expect(clippy::type_complexity, reason = "the four parameters and nothing else")]
-    of:       PhantomData<fn() -> (C, P, G, O)>,
+    of:       Held<C, P, G, O>,
 }
 
 impl<C: Command, P> Line<C, P>
@@ -363,30 +344,6 @@ where
         O::Kind: Single,
     {
         self.operands.push(word.text);
-        self.now()
-    }
-
-    /// With `words` as the operands left, all of them.
-    #[cfg_attr(not(test), expect(dead_code, reason = "no verb offers a line of a list"))]
-    #[must_use]
-    pub fn operands<const K: usize>(
-        mut self,
-        words: [Word<<O::Kind as Tail>::Of>; K],
-    ) -> Line<C, P, G, T>
-    where
-        O::Kind: Tail,
-    {
-        const {
-            assert!(
-                K >= <O::Kind as Tail>::LEAST,
-                "the command takes at least one word here"
-            );
-            assert!(
-                K <= <O::Kind as Tail>::MOST,
-                "the command takes no more words than its bound"
-            );
-        }
-        self.operands.extend(words.map(|word| word.text));
         self.now()
     }
 }
@@ -473,7 +430,7 @@ mod tests {
     use super::*;
     use crate::cli::recording::ran;
     use crate::cli::values::{AtLeastOne, FilePath};
-    use crate::cli::{Homma, sample, what};
+    use crate::cli::{Homma, local, sample, what};
 
     fn text(text: &str) -> Word<Text> {
         Word::read(text).unwrap()
@@ -495,15 +452,19 @@ mod tests {
     fn a_line_is_read_back_by_the_reader_as_the_words_it_was_built_of() {
         let line = Line::<what::What, set![Homma]>::new()
             .with::<what::NoMock, _>()
-            .with_value::<what::Brief, _>(Word::read("a b").unwrap())
-            .operands([text("-x y"), text("land")]);
-        let words = line.words();
-        let after: Vec<&str> = words[1 ..].iter().map(String::as_str).collect();
-        let seen = ran(&after);
+            .with_value::<what::Brief, _>(Word::read("a b").unwrap());
+        let seen = read_back(&line.words());
         assert_eq!(seen.ran, "what");
         assert!(seen.on("no-mock"));
         assert_eq!(seen.one("brief"), Some("a b"));
-        assert_eq!(seen.all("word"), ["-x y", "land"]);
+
+        let line = Line::<local::Set, set![local::Local, Homma]>::new()
+            .operand(text("-x y"))
+            .operand(text("land"));
+        let seen = read_back(&line.words());
+        assert_eq!(seen.ran, "local set");
+        assert_eq!(seen.one(local::Key::NAME), Some("-x y"));
+        assert_eq!(seen.one(local::Setting::NAME), Some("land"));
     }
 
     /// What the reader ran of `words`, the program's name first among them.
@@ -516,7 +477,7 @@ mod tests {
     // the operands written in another order than they were given.
     #[test]
     fn a_needed_and_an_attached_flag_and_each_kind_of_operand_are_read_back() {
-        use crate::cli::{ask, local, summarise};
+        use crate::cli::summarise;
 
         let line = Line::<summarise::Summarise, set![Homma]>::new()
             .with_value::<summarise::Brief, _>(text("what is kept"))
@@ -535,11 +496,6 @@ mod tests {
         assert_eq!(seen.ran, "local set");
         assert_eq!(seen.one(local::Key::NAME), Some("tools.msg.as"));
         assert_eq!(seen.one(local::Setting::NAME), Some("a name"));
-
-        let line = Line::<ask::Ask, set![Homma]>::new().operands([text("which"), text("one")]);
-        let seen = read_back(&line.words());
-        assert_eq!(seen.ran, "ask");
-        assert_eq!(seen.all("question"), ["which", "one"]);
 
         #[cfg(feature = "search")]
         {
@@ -594,13 +550,23 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_typed_line_is_one_line_a_shell_reads_back_as_the_words_it_was_built_of() {
-        let line = Line::<what::What, set![Homma]>::new()
-            .with_value::<what::Brief, _>(Word::read("a b's $HOME *").unwrap())
-            .operands([
-                text("-x y"),
-                text("it's \"so\""),
-                text("two\nlines, a \\n, it's\t\u{1b}[1m \u{85}7"),
-            ]);
+        read_back_by_a_shell(
+            &Line::<what::What, set![Homma]>::new()
+                .with_value::<what::Brief, _>(Word::read("a b's \"so\" $HOME *").unwrap()),
+        );
+        read_back_by_a_shell(
+            &Line::<local::Set, set![local::Local, Homma]>::new()
+                .operand(text("-x y"))
+                .operand(text("two\nlines, a \\n, it's\t\u{1b}[1m \u{85}7")),
+        );
+    }
+
+    /// Holds `line` to one line that a shell reads back as its words.
+    #[cfg(unix)]
+    fn read_back_by_a_shell<C: Command, P: Trail, G: Settled, O: Filled>(line: &Line<C, P, G, O>)
+    where
+        C::Flags: Places,
+    {
         let typed = line.typed().to_string();
         assert!(!typed.chars().any(char::is_control), "{typed:?}");
         let script = format!("printf '%s\\0' {typed}");

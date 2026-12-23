@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! A list of at least one is not given none.
+//! A command that must have a word in its list has no line.
 
 #[path = "tool/mod.rs"]
 mod tool;
@@ -11,5 +11,5 @@ mod tool;
 use tool::*;
 
 fn main() {
-    let _ = Line::<Read, set![Tool]>::new().operands([]).typed();
+    let _ = Line::<Read, set![Tool]>::new().typed();
 }
