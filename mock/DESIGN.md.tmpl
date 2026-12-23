@@ -1197,6 +1197,9 @@ that is not there among them, is said under the group's name with why, and the q
 the same. A listing asks no words, so
 nothing stands beside it. A summary stands in the place of the hits and not of the groups.
 
+An index is brought current once in a run. A group asks one the question has asked as it then stands, and
+one a group before it asked as well.
+
 The path and the text of a hit are printed to a person with each control character but the tab spelled
 out, a hit of the main list and one beside it alike. An index may hold pages of the web, and what one says
 is not to move a terminal. So is every other part of the answer that is not homma's own words: the name of
@@ -1205,12 +1208,14 @@ printed on as many, each under its index. A character that turns the direction o
 moves no terminal and is printed.
 
 Held by a test: a question with a rule on its subject shows the rule apart, a hit is never given
-twice, a filter of the run does not reach a group, an index not there leaves the question answered, and a name no
+twice, a filter of the run does not reach a group, an index is brought current once however many ask it, an index not there leaves the question answered, and a name no
 preset carries is refused.
 
 ### A citation
 
-A question of one word may name a place. It is read as one in two spellings, where no filter, preset or index is asked beside it:
+A question of one word may name a place. It is read as one in two spellings, where nothing is
+asked beside it that only an index answers, which is a filter, a preset, `--in`, `--members` or
+`--summarise`:
 
 - **A reference path**, `docs::search::what_a_citation_names`, read by `letkajenkka`, whose steps
   are names, two of them at least, but that the last may be a number, which is a line counted from one,
@@ -1225,8 +1230,9 @@ A question of one word may name a place. It is read as one in two spellings, whe
 - **A path**, `docs/search.md:12` or `docs/search.md#what-a-citation-names`, from the directory the
   question is asked in or, where the file there has no such place, from the workspace root. It is read
   where it points, by `..`, by a link or from `/`, out of the workspace too, as any program given the
-  path would read it. One that goes through `.git` names no place, as no step names an entry of it. A
-  column after the line, `docs/search.md:12:4` as a compiler prints one, is passed over.
+  path would read it. One that goes through `.git` names no place, as no step names an entry of it,
+  and neither does one that a link leads into it. A question asked in a directory of git's reads what is
+  under that one. A column after the line, `docs/search.md:12:4` as a compiler prints one, is passed over.
 
 A file is read to the end of the line asked, or to its own end for a heading, and never more than
 `cite_max_bytes` of it, 8 MiB unless `[search]` sets it. Outside a workspace `[search]` is not read, so
@@ -1234,16 +1240,23 @@ there it is 8 MiB. A line that ends past them, or a heading that stands there, i
 nothing is not opened, since a system's own files say so of themselves and the reading of one may not
 end. It has no line, and a reference path that names it alone gives it with no text.
 
+A file of markdown may open with a block of settings, between two lines of `---` or of `+++`, which its
+reader tells from the text. A reference path that names such a file alone gives the first line after the
+block that holds anything, and no heading is read in the block. A file with nothing after it is given at
+its first line, and so is one of another kind.
+
 What it names is printed as `<path>:<line>` and the text of that line, both as a hit's are, and no index
 is asked. The JSON
 is the question and `places`, with no hits. A step
-that names two entries, which two files told apart by their extension do, gives both. One that names
+that names two entries, which two files told apart by their extension do, gives both. `--limit` bounds the
+places, and an answer cut there says so and holds the limit as `cut`. One that names
 no place says so in one line, and the question then goes on as words. No step leaves the directory
 it is looked for in, since a step is a name and never `..`.
 
-Held by a test of each spelling, of a heading in each, of a name two files carry, of one that names
-nothing, of a line 0 in each, of a line on either side of the bound, and of a file that says it has no
-size.
+Held by a test of each spelling, of a heading in each, of a name two files carry and of the limit on them,
+of one that names nothing, of a line 0 in each, of a line on either side of the bound, of a file that says
+it has no size, of a link into `.git`, of a file that opens with settings in each form and of one that holds
+nothing else, and of a citation beside each flag that only an index answers.
 
 ### A question asked outside its workspace
 
@@ -1281,9 +1294,11 @@ with why, three to a person and all of it in the JSON's `unread`. `ignore`, `gre
 own, and starts no program for a search.
 
 The form is told by the question's shape. It has a sign of an expression where it holds one of
-`\ ^ $ | ( ) +`, or a `.*` and the whole reads as an expression. Then it is a pattern. A brace is a
-glob's as much and is no sign. One word with a `*`, a `?` or a `[` and no such
-sign is a glob. Several words with none are prose, and one plain word is a pattern. An expression
+`\ ^ $ |`, or a `.*` and the whole reads as an expression. In one word `(`, `)` and `+` are signs as well.
+Among several they tell nothing, since a sentence holds them too: `where is foo() called`. A question with a
+sign is a pattern. One word with a `*`, a `?` or a `[` and no such sign is a glob, and so is one with a brace
+that does not read as an expression: `{a,b}.md`, and not `x{2,3}`, which counts repeats. Several words with
+no sign are prose, and one plain word is a pattern. An expression
 that does not read is refused in the crate's words, naming the form it was taken for. The first line
 of the answer says the form, so a wrong guess is seen, and `--form <form>` says it outright. In a
 workspace `--form` is refused, since a question there has no form.
