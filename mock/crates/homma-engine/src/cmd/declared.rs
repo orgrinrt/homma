@@ -75,6 +75,8 @@ pub(crate) fn install_declared(
         let script = root.as_abs().join(row.run());
         let stopped = if !script.is_file() {
             Some("names no file under the workspace")
+        } else if fs::metadata(&script).is_ok_and(|m| m.len() == 0) {
+            Some("names an empty file, which a shell takes for a program that ended well")
         } else if !aggregate::is_executable(&script) {
             Some("names a file that is not executable, so the host could not run it")
         } else {
@@ -213,6 +215,7 @@ fn declared_wrapper(event: &str, row: &AgentHook, roots: &[String]) -> String {
     let run = row.run();
     let Handoff {
         found,
+        unread,
         hook,
         unhanded,
     } = Handoff::of(row);
@@ -236,7 +239,7 @@ set -u
     let list = list.join(" ");
     out.push_str(&format!(
         r##"
-INPUT=$(cat)
+INPUT=$(cat){unread}
 
 # Without `jq` this cannot read where the call lands, so it forwards rather
 # than guessing, which runs the hook more often than it needs and never skips it.
@@ -268,6 +271,8 @@ exit 0
 struct Handoff {
     /// The lines that find the workspace and the script.
     found:    String,
+    /// What follows the read of the call from the wrapper's input where that fails.
+    unread:   &'static str,
     /// The command that becomes the hook, its input what the wrapper gives it.
     hook:     &'static str,
     /// What follows the command where the shell could not give it its input.
@@ -298,11 +303,13 @@ HOOK="$WS"/'{run_q}'
 # the host reads how the hook ended and not how something else says it did.
 hook() {{
     [ -e "$HOOK" ] || unrun 'it is not there'
+    [ -s "$HOOK" ] || unrun 'it is empty'
     [ -x "$HOOK" ] || unrun 'it is not executable'
     exec "$HOOK" "$@"
 }}
 "##
                 ),
+                unread:   " || unrun 'the call could not be read'",
                 hook:     r#"hook "$@""#,
                 unhanded: " || unrun 'the call could not be handed to it'",
             };
@@ -322,6 +329,7 @@ DEDUP=()
 [ -x "$WS/tools/hookdedup/hookdedup" ] && DEDUP=("$WS/tools/hookdedup/hookdedup" run)
 "##
             ),
+            unread:   "",
             hook:     r#"exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@""#,
             unhanded: "",
         }

@@ -103,6 +103,25 @@ fn a_place_the_table_does_not_know_is_refused() {
     assert!(err.contains("home"), "{err}");
 }
 
+// Mutation that fails it: a limit carried whatever it holds, which the host may drop the hook for.
+#[test]
+fn a_limit_that_is_no_whole_number_above_zero_is_refused_naming_the_field() {
+    for place in PLACES {
+        for value in ["\"5\"", "true", "0", "-1"] {
+            for rule in ["", ", onFailure = \"block\""] {
+                let err = guard(place, "PreToolUse", &format!("timeout = {value}{rule}"));
+                assert!(
+                    err.as_ref()
+                        .is_err_and(|e| e.contains("`timeout`") && e.contains("above zero")),
+                    "{place}, {value}: {err:?}"
+                );
+            }
+        }
+        // The control: the least there is.
+        assert!(guard(place, "PreToolUse", "timeout = 1").is_ok(), "{place}");
+    }
+}
+
 #[test]
 fn a_handler_field_the_host_does_not_have_is_refused() {
     for place in PLACES {

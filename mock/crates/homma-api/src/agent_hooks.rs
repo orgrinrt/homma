@@ -16,7 +16,7 @@ use std::path::{Component, Path};
 use crate::agent_nudges::Nudges;
 
 mod handler;
-use handler::BLOCKS;
+use handler::{BLOCKS, LIMIT};
 pub use handler::{FAILURE_RULE, FAILURE_WORDS, HANDLER_FIELDS, Handler, HandlerValue};
 
 /// The events the agent host runs a hook for, by the names it gives them. A
@@ -369,6 +369,8 @@ pub enum InvalidAgentHooks {
     NotOnThePlace(&'static str, HookPlace),
     /// A handler field the host does not have.
     HandlerField(String),
+    /// A limit that is no whole number of seconds above zero.
+    NoLimit,
     /// A failure rule that is neither of the host's two words.
     FailureWord,
     /// A row that refuses where it fails and carries this field, under which the host waits for no
@@ -423,6 +425,12 @@ impl fmt::Display for InvalidAgentHooks {
                     "an agent hook row's handler carries `{field}`, which is no field of a \
                      handler the host has; the fields are {}",
                     HANDLER_FIELDS.join(", ")
+                )
+            },
+            InvalidAgentHooks::NoLimit => {
+                write!(
+                    f,
+                    "an agent hook row's `{LIMIT}` is no whole number of seconds above zero"
                 )
             },
             InvalidAgentHooks::FailureWord => {

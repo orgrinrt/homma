@@ -71,14 +71,17 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// holds something other than a text in a field read here. Not
 /// seen: a relative path with a space in it, a path spelled through a variable,
 /// and what a script the command runs does next.
-pub(crate) const LANDS_IN_SH: &str = r#"# A call that does not read says nothing of where it lands, so it lands everywhere.
+pub(crate) const LANDS_IN_SH: &str = r#"# A call that does not read says nothing of where it lands, so it lands everywhere: one that is no
+# one table, one with a field that is no text, one that names a place in a field not read here,
+# and one a program below fails on.
 UNREAD=
 FILE=$(printf '%s' "$INPUT" | jq -rs 'def text: if . == null or type == "string" then . else error("no text") end;
     if length == 1 and (.[0] | type) == "object" then .[0] else error("no one table") end
-    | [.cwd, (.tool_input | .file_path, .path, .cwd, .command)] | map(text)
-    | .[1] // .[2] // empty' 2>/dev/null) || UNREAD=1
-CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null)
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
+    | if has("tool_calls") or has("file_path") or has("worktree_path") then error("a place not read") else . end
+    | [.cwd, (.tool_input | .file_path, .path, .notebook_path, .cwd, .command)] | map(text)
+    | .[1] // .[2] // .[3] // empty' 2>/dev/null) || UNREAD=1
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null) || UNREAD=1
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || UNREAD=1
 [ -n "$CWD" ] || CWD=$PWD
 
 under() {
@@ -88,20 +91,36 @@ under() {
     return 1
 }
 
+# Puts the path `$1` into `P` with each `.` component and each doubled `/` taken out, so a place
+# spelled another way is the same place.
+fold() {
+    P=$1
+    while [ "${P//\/.\//\/}" != "$P" ]; do
+        P=${P//\/.\//\/}
+    done
+    while [ "${P//\/\//\/}" != "$P" ]; do
+        P=${P//\/\//\/}
+    done
+    P=${P%/.}
+}
+fold "$CWD"
+CWD=$P
+
 # A path or piece climbing with `..` lands everywhere, since a guard skipped
 # costs what the guard is for. Running one too often is not free either: a
 # guard that denies can deny a call that never touched its repository.
 lands_in() {
-    local root=$1 w
+    local root=$1 w words
     [ -z "$UNREAD" ] || return 0
     if [ -n "$FILE" ]; then
         case "$FILE" in
             ..|../*|*/..|*/../*) return 0 ;;
         esac
         case "$FILE" in
-            /*) under "$root" "$FILE" ;;
-            *)  under "$root" "$CWD/$FILE" ;;
+            /*) fold "$FILE" ;;
+            *)  fold "$CWD/$FILE" ;;
         esac
+        under "$root" "$P"
         return
     fi
     under "$root" "$CWD" && return 0
@@ -111,20 +130,17 @@ lands_in() {
     case "$CMD" in
         *"$root"|*"$root"[!A-Za-z0-9_.@%+,:~-]*) return 0 ;;
     esac
+    words=$(printf '%s' "$CMD" | tr -c 'A-Za-z0-9_./~@%+,:-' ' ') || return 0
     local IFS=$' \t\n'
     set -f
-    for w in $(printf '%s' "$CMD" | tr -c 'A-Za-z0-9_./~@%+,:-' ' '); do
+    for w in $words; do
         case "$w" in
             '~/'*) w=${HOME:-}/${w#'~/'} ;;
             /*) ;;
             *) w=$CWD/$w ;;
         esac
-        # A `.` component names the directory it sits in, so `./engine` is
-        # `engine`.
-        while [ "${w//\/.\//\/}" != "$w" ]; do
-            w=${w//\/.\//\/}
-        done
-        w=${w%/.}
+        fold "$w"
+        w=$P
         case "$w" in
             */..|*/../*) set +f; return 0 ;;
         esac

@@ -108,6 +108,10 @@ fn a_wrapper_whose_script_cannot_run_fails_only_under_a_rule_that_blocks() {
             let out = run_with_payload(&wrapper, &call(ws.path()), &[]);
             held_to_the_rule(&out, refuses, "not executable", &case);
 
+            homma_fixture::script(&script, "", 0o755);
+            let out = run_with_payload(&wrapper, &call(ws.path()), &[]);
+            held_to_the_rule(&out, refuses, "empty", &case);
+
             std::fs::remove_file(&script).unwrap();
             let out = run_with_payload(&wrapper, &call(ws.path()), &[]);
             held_to_the_rule(&out, refuses, "not there", &case);
@@ -261,14 +265,20 @@ fn a_row_that_blocks_is_registered_and_reported_while_its_script_cannot_run() {
         let there = regen(ws.path(), rule);
         assert!(there.problems.is_empty(), "{:?}", there.problems);
         let script = ws.path().join("scripts/guard");
-        homma_fixture::script(&script, "#!/usr/bin/env bash\n", 0o644);
-        for why in ["not executable", "no file"] {
+        for (why, now) in [
+            ("not executable", Some(("#!/usr/bin/env bash\n", 0o644))),
+            ("empty file", Some(("", 0o755))),
+            ("no file", None),
+        ] {
+            match now {
+                Some((text, mode)) => homma_fixture::script(&script, text, mode),
+                None => std::fs::remove_file(&script).unwrap(),
+            }
             let d = regen(ws.path(), rule);
             assert_eq!(d.problems.len(), 1, "{rule}: {:?}", d.problems);
             assert!(d.problems[0].contains(why), "{rule}: {:?}", d.problems);
             assert_eq!(d.entries.len(), usize::from(refuses), "{rule}, {why}");
             assert_eq!(ws.path().join(name).exists(), refuses, "{rule}, {why}");
-            let _ = std::fs::remove_file(&script);
         }
 
         plant(ws.path());
@@ -286,9 +296,9 @@ fn a_row_that_blocks_is_registered_and_reported_while_its_script_cannot_run() {
 }
 
 /// Calls no reader finds a place in: an empty one and a blank one, two that are no JSON, two that are
-/// no table, two in one text, one whose input is no table, and one for each field that is there and
-/// is no text.
-const UNREAD: [&str; 14] = [
+/// no table, two in one text, one whose input is no table, one for each field that is there and is no
+/// text, and one for each field that names a place and is not read.
+const UNREAD: [&str; 17] = [
     "",
     " \n",
     "no call",
@@ -303,7 +313,117 @@ const UNREAD: [&str; 14] = [
     "{\"tool_input\":{\"file_path\":5}}",
     "{\"tool_input\":{\"path\":[]}}",
     "{\"cwd\":5,\"tool_input\":{\"command\":\"ls\"}}",
+    "{\"cwd\":\"/\",\"tool_calls\":[{\"tool_input\":{\"file_path\":\"/x\"}}]}",
+    "{\"cwd\":\"/\",\"file_path\":\"/x\"}",
+    "{\"cwd\":\"/\",\"worktree_path\":\"/x\"}",
 ];
+
+/// `wrapper` run over `payload` with the programs of `stubs` found before every other.
+fn run_with_stubs(wrapper: &Path, payload: &str, stubs: &Path) -> Output {
+    let run = stubs.join("run");
+    homma_fixture::script(
+        &run,
+        &format!(
+            "#!/bin/bash\nPATH='{}':\"$PATH\" exec bash '{}'\n",
+            stubs.display(),
+            wrapper.display()
+        ),
+        0o755,
+    );
+    run_with_payload(&run, payload, &[])
+}
+
+// Mutation that fails it: the failure of one of the programs a call is read with passed over, so the
+// call has no directory, no command or no words, and lands nowhere.
+#[test]
+fn a_call_of_the_row_s_own_reaches_its_hook_whichever_program_it_is_read_with_fails() {
+    let ws = tempfile::tempdir().unwrap();
+    let marker = plant(ws.path());
+    let wrapper = written(ws.path(), &row(&format!("{}{}", NARROWED[1], RULES[3].0)));
+    let from_the_root = serde_json::json!({
+        "cwd": ws.path().display().to_string(),
+        "tool_input": { "command": "rm -rf acre/src" },
+    })
+    .to_string();
+    let killed = |program: &str, at: usize| {
+        let stubs = tempfile::tempdir().unwrap();
+        let count = stubs.path().join("count");
+        homma_fixture::script(
+            &stubs.path().join(program),
+            &format!(
+                "#!/bin/bash\necho >> '{0}'\n[ \"$(wc -l < '{0}')\" -ne {at} ] || kill -KILL $$\n\
+                 PATH=${{PATH#*:}}\nexec {program} \"$@\"\n",
+                count.display()
+            ),
+            0o755,
+        );
+        stubs
+    };
+    // The control: no program fails.
+    let stubs = killed("jq", 0);
+    run_with_stubs(&wrapper, &from_the_root, stubs.path());
+    assert!(marker.exists(), "the control skipped the hook");
+    let runs = std::fs::read_to_string(stubs.path().join("count"))
+        .unwrap()
+        .lines()
+        .count();
+    assert!(runs > 0, "the stand-in was not run");
+    for (program, runs) in [("jq", runs), ("tr", 1)] {
+        for at in 1 ..= runs {
+            std::fs::remove_file(&marker).unwrap();
+            for payload in [from_the_root.clone(), call(ws.path())] {
+                let stubs = killed(program, at);
+                let out = run_with_stubs(&wrapper, &payload, stubs.path());
+                assert!(marker.exists(), "run {at} of {program}: {payload}: {out:?}");
+            }
+        }
+    }
+}
+
+// Mutation that fails it: a call that cannot be read from its input handed on as an empty one.
+#[test]
+fn a_call_that_cannot_be_read_from_its_input_is_a_failure_under_a_rule_that_blocks() {
+    let stubs = tempfile::tempdir().unwrap();
+    homma_fixture::script(&stubs.path().join("cat"), "#!/bin/bash\nexit 1\n", 0o755);
+    for (rule, refuses) in RULES {
+        let ws = tempfile::tempdir().unwrap();
+        plant(ws.path());
+        let wrapper = written(ws.path(), &row(&format!("{}{rule}", NARROWED[1])));
+        let out = run_with_stubs(&wrapper, &call(ws.path()), stubs.path());
+        held_to_the_rule(&out, refuses, "could not be read", rule);
+    }
+}
+
+// Mutation that fails it: a path compared as it was spelled, or a notebook's not read as a file's.
+#[test]
+fn a_place_spelled_another_way_is_the_same_place() {
+    let ws = tempfile::tempdir().unwrap();
+    let marker = plant(ws.path());
+    let wrapper = written(ws.path(), &row(NARROWED[1]));
+    let root = ws.path().display().to_string();
+    let runs = |input: serde_json::Value| {
+        let _ = std::fs::remove_file(&marker);
+        let call = serde_json::json!({ "cwd": root, "tool_input": input });
+        run_with_payload(&wrapper, &call.to_string(), &[]);
+        marker.exists()
+    };
+    for repo in ["acre", "bran"] {
+        for path in ["//{}/x", "/./{}/x", "/.//{}/./x", "/{}//x", "///{}"] {
+            let path = path.replace("{}", repo);
+            for field in ["file_path", "path", "notebook_path"] {
+                let input = serde_json::json!({ field: format!("{root}{path}") });
+                assert_eq!(runs(input), repo == "acre", "{field} {path}");
+            }
+        }
+        for words in ["rm .//{}/x", "rm ./{}//x", "rm {}/./x", "rm .././/{}/../{}"] {
+            let command = words.replace("{}", repo);
+            // A word that climbs lands everywhere, whichever repository it names.
+            let lands = repo == "acre" || command.contains("..");
+            let input = serde_json::json!({ "command": command });
+            assert_eq!(runs(input), lands, "{command}");
+        }
+    }
+}
 
 // Mutation that fails it: a call that does not read taken for one that lands nowhere, so the hook is
 // skipped at exit 0.
