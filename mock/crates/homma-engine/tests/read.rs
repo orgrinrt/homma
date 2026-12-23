@@ -323,3 +323,57 @@ fn what_cannot_be_read_is_said_and_nothing_is_printed() {
         );
     }
 }
+
+// Mutation that fails it: the pass's own words on the output handed on, of a file that is cut.
+#[test]
+fn a_file_that_is_cut_is_never_said_to_be_whole() {
+    let space = Space::new();
+    space.answers("summary", "");
+    let long = text_of(6000);
+    space.holds("long.md", &long);
+    let said = space.read(&["--summary", "long.md"]);
+    head(&said, &long);
+    assert!(
+        said.err
+            .contains("no summary of `long.md`: the call for part 1 of 1 failed"),
+        "{said:?}"
+    );
+    assert!(!said.err.contains("whole"), "{said:?}");
+}
+
+// Mutation that fails it: the document printed and nothing said, or a pipe closed early taken for a
+// fault.
+#[test]
+fn beside_the_document_standard_error_is_told_the_same_and_a_closed_pipe_is_no_fault() {
+    let space = Space::new();
+    space.holds("long.md", &text_of(6000));
+    fs::write(space.root.join(".data"), "a file where the store goes").unwrap();
+    let said = space.run(&space.root, &["--output", "json", "read", "long.md"]);
+    assert!(
+        said.err
+            .contains("homma: an abstract, made now, of 6000 bytes"),
+        "{said:?}"
+    );
+    assert!(
+        said.err.contains("homma: the abstract is not kept: "),
+        "{said:?}"
+    );
+
+    space.holds("big.txt", &text_of(400_000));
+    let engine = assert_cmd::cargo::cargo_bin("homma-engine");
+    let out = std::process::Command::new("bash")
+        .args(["--noprofile", "--norc", "-c"])
+        .arg(format!(
+            "{} --output json read --whole big.txt | head -c1; exit ${{PIPESTATUS[0]}}",
+            engine.display()
+        ))
+        .current_dir(&space.root)
+        .env("HOME", space.aside(""))
+        .output()
+        .unwrap();
+    assert_eq!(
+        (out.status.code(), out.stdout.as_slice()),
+        (Some(0), &b"{"[..]),
+        "{out:?}"
+    );
+}

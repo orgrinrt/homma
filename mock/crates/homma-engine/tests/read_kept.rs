@@ -246,3 +246,185 @@ fn a_link_to_a_committed_file_is_kept_as_the_file_is() {
     space.read(&["alias.md"]);
     assert_eq!((space.calls().len(), space.entries().len()), (1, 1));
 }
+
+// Mutation that fails it: the top of a tree taken as the repository, a file above the root taken as in
+// it, or a file a filter of git's writes another way taken as the bytes it holds.
+#[test]
+fn another_repository_s_file_another_tree_s_and_a_filtered_one_stay_out_of_the_content() {
+    let text = text_of(6000);
+    let space = Space::with("\n[read]\nwhole_bytes = 5000\nmembers = true\n");
+
+    // a repository inside a directory, which is no member
+    let nested = space.root.join("private/nested");
+    repository(&nested);
+    fs::write(nested.join("long.md"), format!("nested\n{text}")).unwrap();
+    git_in(&nested, &["add", "."]);
+    git_in(&nested, &["commit", "-qm", "first"]);
+
+    // a linked worktree of the workspace's own repository
+    git_in(&space.root, &[
+        "worktree",
+        "add",
+        "-q",
+        "private/tree",
+        "-b",
+        "other",
+    ]);
+    let tree = space.root.join("private/tree");
+    fs::write(tree.join("long.md"), format!("tree\n{text}")).unwrap();
+    git_in(&tree, &["add", "."]);
+    git_in(&tree, &["commit", "-qm", "of the tree"]);
+
+    // one whose bytes git holds with other endings of its lines
+    space.write(".gitattributes", "*.md text\n");
+    space.holds("crlf.md", &text.replace('\n', "\r\n"));
+
+    // a repository beside the workspace whose name differs by a newline alone
+    let beside = space.aside("space\n");
+    repository(&beside);
+    fs::write(beside.join("long.md"), format!("beside\n{text}")).unwrap();
+    git_in(&beside, &["add", "."]);
+    git_in(&beside, &["commit", "-qm", "first"]);
+
+    let beside = beside.join("long.md");
+    for path in [
+        "private/nested/long.md",
+        "private/tree/long.md",
+        "crlf.md",
+        beside.to_str().unwrap(),
+    ] {
+        let said = space.read(&[path]);
+        assert!(
+            said.out.starts_with("A list of lines."),
+            "{path:?}: {said:?}"
+        );
+        assert!(space.entries().is_empty(), "{path:?}");
+    }
+}
+
+// Mutation that fails it: the repository the root is in taken for the root.
+#[test]
+fn a_file_above_the_root_in_the_root_s_own_repository_is_outside() {
+    let space = Space::new();
+    let within = space.root.join("within");
+    fs::create_dir(&within).unwrap();
+    fs::copy(space.root.join("homma.toml"), within.join("homma.toml")).unwrap();
+    fs::write(within.join("below.md"), text_of(6001)).unwrap();
+    space.holds("above.md", &text_of(6000));
+    space.run(&within, &["read", "../above.md"]);
+    assert!(entries_at(&within).is_empty());
+    space.run(&within, &["read", "below.md"]);
+    assert_eq!(entries_at(&within).len(), 1);
+    assert_eq!(space.calls().len(), 2);
+}
+
+// Mutation that fails it: git asked of the link and not of what it leads to.
+#[test]
+fn a_committed_link_to_a_file_that_is_not_leaves_nothing_with_the_content() {
+    let space = Space::new();
+    let text = text_of(6000);
+    space.holds("edited.md", &text);
+    for (link, to) in [("a.md", "edited.md"), ("b.md", "new.md"), ("c.md", "staged.md")] {
+        symlink(to, space.root.join(link)).unwrap();
+    }
+    space.commit("links");
+    for name in ["edited.md", "new.md", "staged.md"] {
+        space.write(name, &format!("{name}\n{text}"));
+    }
+    git_in(&space.root, &["add", "staged.md"]);
+    for link in ["a.md", "b.md", "c.md"] {
+        space.read(&[link]);
+        assert!(!space.root.join(".data").exists(), "{link}");
+    }
+    assert_eq!(space.calls().len(), 3);
+}
+
+// Mutation that fails it: the content written by where the root is no repository, since a member's
+// file is committed in its own.
+#[test]
+fn a_root_in_no_repository_keeps_no_member_s_file() {
+    let space = Space::with("\n[read]\nwhole_bytes = 5000\nmembers = true\n");
+    let member = space.root.join("notch");
+    repository(&member);
+    fs::write(member.join("long.md"), text_of(6000)).unwrap();
+    git_in(&member, &["add", "."]);
+    git_in(&member, &["commit", "-qm", "first"]);
+    fs::remove_dir_all(space.root.join(".git")).unwrap();
+    let said = space.read(&["notch/long.md"]);
+    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(
+        said.err.contains("homma: the abstract is not kept: "),
+        "{said:?}"
+    );
+    assert!(!space.root.join(".data").exists());
+}
+
+// Mutation that fails it: the places homma never writes asked for before what is kept is.
+#[test]
+fn with_no_home_a_long_file_is_read_and_a_kept_one_too() {
+    let space = Space::new();
+    space.holds("long.md", &text_of(6000));
+    let homeless = || {
+        let out = support::bin()
+            .current_dir(&space.root)
+            .env_remove("HOME")
+            .args(["read", "long.md"])
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    };
+    let (code, out, err) = homeless();
+    assert_eq!(code, Some(0), "{err}");
+    assert!(out.starts_with("A list of lines."), "{out}");
+    assert!(err.contains("homma: the abstract is not kept: "), "{err}");
+    space.read(&["long.md"]);
+    let (code, _, err) = homeless();
+    assert_eq!(code, Some(0));
+    assert!(err.contains("an abstract, kept,"), "{err}");
+}
+
+// Mutation that fails it: a run that lost the race for one entry saying that nothing is kept.
+#[test]
+fn runs_at_once_over_one_file_each_answer_and_none_says_it_is_not_kept() {
+    let space = Space::new();
+    for round in 1 ..= 12 {
+        space.holds("long.md", &text_of(6000 + round));
+        let said: Vec<_> = std::thread::scope(|scope| {
+            let runs: Vec<_> = (0 .. 12)
+                .map(|_| scope.spawn(|| space.read(&["long.md"])))
+                .collect();
+            runs.into_iter().map(|run| run.join().unwrap()).collect()
+        });
+        for said in said {
+            assert!(said.out.starts_with("A list of lines."), "{said:?}");
+            assert!(!said.err.contains("is not kept"), "{said:?}");
+        }
+        assert_eq!(space.entries().len(), round);
+    }
+}
+
+// Mutation that fails it: a kept entry of the content stamped as it is read, which git then reads
+// again at every status.
+#[test]
+fn reading_an_entry_of_the_content_leaves_it_as_it_was() {
+    let space = Space::new();
+    space.holds("long.md", &text_of(6000));
+    space.read(&["long.md"]);
+    let entry = space
+        .root
+        .join(".data/summaries")
+        .join(space.entries().remove(0));
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    fs::File::options()
+        .append(true)
+        .open(&entry)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    space.read(&["long.md"]);
+    assert_eq!(fs::metadata(&entry).unwrap().modified().unwrap(), old);
+}

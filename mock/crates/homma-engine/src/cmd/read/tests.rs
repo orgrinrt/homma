@@ -123,5 +123,37 @@ fn an_entry_whose_text_is_not_of_its_digest_is_passed_over() {
     put(&version_of(&[one]), one);
     put(&version_of(&[two]), two);
     let first = if version_of(&[one]) < version_of(&[two]) { one } else { two };
-    assert_eq!(first_of(dir.path(), &entry).as_deref(), Some(first));
+    assert_eq!(
+        first_of(dir.path(), &entry)
+            .map(|(_, text)| text)
+            .as_deref(),
+        Some(first)
+    );
+}
+
+/// A model whose summaries are what it holds, and which counts what it is asked for an abstract of.
+struct Says(&'static str, RefCell<Vec<String>>);
+
+impl OneShot for &Says {
+    fn ask(&self, system: &str, content: &str) -> Result<String, String> {
+        if !system.contains("Holds: whole") {
+            return Ok(self.0.to_string());
+        }
+        self.1.borrow_mut().push(content.to_string());
+        Ok("A list.\n- line 1: a part\nHolds: part".to_string())
+    }
+}
+
+// Mutation that fails it: an indented line of a summary dropped, after which an abstract is asked for of
+// nothing and printed as the file's.
+#[test]
+fn an_abstract_is_never_made_of_no_place() {
+    let text = "a line of the file\n".repeat((Budget::DEFAULT.part_bytes(0) + 1000) / 19);
+    let of =
+        |says: &Says| Maker::with(Some(says), SummaryConfig::default(), None).abstract_of(&text);
+    let indented = Says("Summary:\n  - line 1: indented", RefCell::default());
+    assert!(of(&indented).is_ok());
+    assert_eq!(indented.1.take(), [
+        "- line 1: indented\n- line 1: indented\n"
+    ]);
 }

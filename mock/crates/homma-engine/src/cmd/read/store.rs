@@ -9,10 +9,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use homma_api::{AbsPath, AskConfig, Denied, Root, Workspace};
 use homma_core::Config;
-use homma_core::release::git;
+use homma_core::release::git::{self, work_tree};
 
 use crate::cmd::summary::version_of;
 use crate::cmd::util::{homma_dir, kept, resolve_local_path};
@@ -59,7 +59,8 @@ pub struct Stores {
 struct Content {
     root:   PathBuf,
     dir:    PathBuf,
-    denied: Denied,
+    /// The places homma never writes, or why they are not known, which leaves nothing to write by.
+    denied: Result<Denied, String>,
 }
 
 impl Stores {
@@ -67,7 +68,7 @@ impl Stores {
     /// numbers of `[ask]`.
     ///
     /// # Errors
-    /// `[ask]` does not read, or the places homma never writes are not known.
+    /// `[ask]` does not read.
     pub fn of(
         root: &Path,
         cfg: &Config,
@@ -80,7 +81,9 @@ impl Stores {
             None => AskConfig::default(),
         };
         let root = std::path::absolute(root).context("finding the workspace root")?;
-        let at = AbsPath::new(root.clone()).map_err(|e| anyhow!("{e}"))?;
+        let denied = AbsPath::new(root.clone())
+            .map_err(|e| e.to_string())
+            .and_then(|at| Denied::for_the_workspace(ws, &at).map_err(|e| e.to_string()));
         let clone = homma_dir(&root, "read");
         if let Ok(dir) = &clone {
             kept::sweep(
@@ -97,9 +100,9 @@ impl Stores {
             .map(|entry| resolve_local_path(&cfg.workspace.path, &entry.local_path));
         Ok(Self {
             content: Content {
-                denied: Denied::for_the_workspace(ws, &at)?,
-                dir:    ws.paths.summaries.as_path().to_path_buf(),
-                root:   root.clone(),
+                denied,
+                dir: ws.paths.summaries.as_path().to_path_buf(),
+                root: root.clone(),
             },
             clone,
             file: path.to_path_buf(),
@@ -111,13 +114,15 @@ impl Stores {
     /// What is kept as `entry` of `text`, the content repository's first. One the clone alone has is
     /// kept with the content too, where the bytes are committed by now.
     pub fn get(&mut self, entry: &Kept, text: &str) -> Option<Found> {
-        if let Some(text) = first_of(&self.content.root.join(&self.content.dir), entry) {
+        if let Some((_, text)) = first_of(&self.content.root.join(&self.content.dir), entry) {
             return Some(Found {
                 text,
                 not_kept: None,
             });
         }
-        let found = first_of(self.clone.as_ref().ok()?, entry)?;
+        let (path, found) = first_of(self.clone.as_ref().ok()?, entry)?;
+        // Read again for its stamp, by which the clone is swept; the content is not.
+        let found = kept::read(&path).unwrap_or(found);
         let not_kept = if self.is_committed(text) {
             self.content.keep(entry, &found).err()
         } else {
@@ -154,22 +159,25 @@ impl Stores {
     }
 
     fn holds(&self, text: &str) -> Option<bool> {
-        let file = self.file.canonicalize().ok()?;
-        let (dir, name) = (file.parent()?, file.file_name()?.to_str()?);
-        let asked = |args: &[&str], stdin: Option<&str>| {
-            let out = git::named(dir, args, &[], stdin).ok()?;
-            out.ok()
-                .then(|| out.stdout.trim_end_matches('\n').to_string())
-        };
-        let top = asked(&["rev-parse", "--show-toplevel"], None)?;
-        let top = Path::new(&top).canonicalize().ok()?;
-        if !self
-            .held_in
-            .iter()
-            .any(|held| top_of(held).is_some_and(|held| held == top))
-        {
+        // Where the root is in no repository there is no content for a clone to carry.
+        if self.clone.is_err() {
             return Some(false);
         }
+        let file = self.file.canonicalize().ok()?;
+        let (dir, name) = (file.parent()?, file.file_name()?.to_str()?);
+        // The repository that answers for the file, and not only the directory it says is its top.
+        let tree = work_tree::locate(dir).ok()??;
+        let held = self.held_in.iter().any(|held| {
+            held.canonicalize().is_ok_and(|held| file.starts_with(held))
+                && work_tree::locate(held).is_ok_and(|held| held.as_ref() == Some(&tree))
+        });
+        if !held {
+            return Some(false);
+        }
+        let asked = |args: &[&str], stdin: Option<&str>| {
+            let out = git::named(dir, args, &[], stdin).ok()?;
+            out.ok().then(|| out.stdout.trim().to_string())
+        };
         let committed = asked(
             &["rev-parse", "--verify", "--quiet", &format!("HEAD:./{name}")],
             None,
@@ -178,38 +186,33 @@ impl Stores {
     }
 }
 
-/// The top of the work tree `dir` is in, resolved.
-fn top_of(dir: &Path) -> Option<PathBuf> {
-    let out = git::named(dir, &["rev-parse", "--show-toplevel"], &[], None).ok()?;
-    if !out.ok() {
-        return None;
-    }
-    Path::new(out.stdout.trim_end_matches('\n'))
-        .canonicalize()
-        .ok()
-}
-
 impl Content {
     /// Write `text` as `entry`, by the one way homma writes a file. One that is there stands.
     fn keep(&self, entry: &Kept, text: &str) -> Result<(), String> {
         let said = |e: &dyn std::fmt::Display| first_line(&e.to_string());
         let dir = self.root.join(&self.dir);
         let name = entry.name(text);
-        if std::fs::read_to_string(dir.join(&name)).is_ok_and(|held| held == text) {
+        let there = || std::fs::read_to_string(dir.join(&name)).is_ok_and(|held| held == text);
+        if there() {
             return Ok(());
         }
+        let denied = self.denied.clone().map_err(|why| first_line(&why))?;
         let at = |path: PathBuf| AbsPath::new(path).map_err(|e| said(&e));
-        let root = Root::new(&at(self.root.clone())?, self.denied.clone()).map_err(|e| said(&e))?;
+        let root = Root::new(&at(self.root.clone())?, denied).map_err(|e| said(&e))?;
         let contained = root.contain(&at(dir.clone())?).map_err(|e| said(&e))?;
         root.create_dir_all(&contained).map_err(|e| said(&e))?;
-        let file = root.contain(&at(dir.join(name))?).map_err(|e| said(&e))?;
-        root.write(&file, text).map_err(|e| said(&e))
+        let file = root.contain(&at(dir.join(&name))?).map_err(|e| said(&e))?;
+        match root.write(&file, text) {
+            // Another run writing the same entry takes this one's unfinished file away, and leaves it.
+            Err(_) if there() => Ok(()),
+            written => written.map_err(|e| said(&e)),
+        }
     }
 }
 
 /// The first by name of the entries of `dir` that are `entry` and hold the text their name says, so
 /// one half written or merged by hand is passed over.
-pub fn first_of(dir: &Path, entry: &Kept) -> Option<String> {
+pub fn first_of(dir: &Path, entry: &Kept) -> Option<(PathBuf, String)> {
     let stem = entry.stem();
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .ok()?
@@ -221,7 +224,7 @@ pub fn first_of(dir: &Path, entry: &Kept) -> Option<String> {
     names.into_iter().find_map(|name| {
         let path = dir.join(&name);
         let text = std::fs::read_to_string(&path).ok()?;
-        (entry.name(&text) == name).then(|| kept::read(&path).unwrap_or(text))
+        (entry.name(&text) == name).then_some((path, text))
     })
 }
 

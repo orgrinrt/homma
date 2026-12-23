@@ -147,9 +147,13 @@ impl<M: OneShot> Maker<M> {
             let summary = maker.summary_of(text)?.text;
             let places: String = summary
                 .lines()
+                .map(str::trim_start)
                 .filter(|line| line.starts_with("- "))
                 .flat_map(|line| [line, "\n"])
                 .collect();
+            if places.is_empty() {
+                return Err("its summary has no line of a place".to_string());
+            }
             if places.len() > Budget::DEFAULT.part_bytes(OF_A_SUMMARY.len() + FORM.len()) {
                 return Err("its summary does not fit one call either".to_string());
             }
@@ -163,8 +167,7 @@ impl<M: OneShot> Maker<M> {
     /// Why there is none, in a line.
     pub fn summary_of(&mut self, text: &str) -> Result<Made, String> {
         self.kept_or("summary", text, |maker| {
-            let pass = summary::summarise(maker.model()?, &Budget::DEFAULT, BRIEF, text);
-            pass.summary.ok_or_else(|| pass.note.unwrap_or_default())
+            summary::made(maker.model()?, &Budget::DEFAULT, BRIEF, text)
         })
     }
 

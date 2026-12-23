@@ -12,7 +12,7 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use homma_api::{ReadConfig, Workspace};
+use homma_api::{MoreConfig, ReadConfig, Workspace};
 use homma_core::Config;
 use kolli::set;
 use serde::Serialize;
@@ -282,10 +282,10 @@ pub fn run(
             holds_whole: told.holds_whole,
             note: told.note.as_deref(),
         };
-        println!("{}", serde_json::to_string(&document)?);
-        return Ok(Outcome::Ok);
+        let text = format!("{}\n", serde_json::to_string(&document)?);
+        return printed(root, &more, Cut::Never, &Answer::of(text), &told);
     }
-    let mut answer = Answer::of(told.text);
+    let mut answer = Answer::of(told.text.clone());
     if let Some(holds) = told.holds_whole {
         let line = || Line::<cli::Read, set![Homma]>::new();
         let file = || Word::<FilePath>::read(path);
@@ -296,7 +296,18 @@ pub fn run(
         let typed = line().with::<cli::Whole, _>().operand(file()?).typed();
         answer = answer.choice("the full raw file", typed);
     }
-    let outcome = more::said(root, &more, told.cut, &answer)?;
+    printed(root, &more, told.cut, &answer, &told)
+}
+
+/// `answer` through the frame, then what standard error is told of it.
+fn printed(
+    root: &Path,
+    more: &MoreConfig,
+    cut: Cut,
+    answer: &Answer,
+    told: &Told,
+) -> Result<Outcome> {
+    let outcome = more::said(root, more, cut, answer)?;
     for line in told.note.iter().chain(&told.said) {
         eprintln!("homma: {line}");
     }
