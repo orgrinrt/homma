@@ -14,7 +14,7 @@ use std::path::Path;
 use support::handing::{TAKES, bare, filed, took_ids};
 use support::seats::{put, run_git, text};
 use support::start::{PROMPT_TABLE, flag, prompt_with, record, run, said, without_a_role};
-use support::steps::{marks, with_steps};
+use support::steps::{held, marks, with_steps};
 use support::surface::put_value;
 
 /// A row of a variable given by hand in the cloud environment's dialog, with a value of its own and
@@ -201,4 +201,43 @@ fn the_record_lists_each_drift_and_miss_of_the_latest_start_by_kind_each_start_r
     let out = go(d.path(), "resume", &[]);
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     assert!(named(d.path()).is_empty(), "{:?}", named(d.path()));
+}
+
+// Mutation that fails it: what the check could not read with no seat handed up as an error, so the
+// start stops and every call is held; or passed over, so the start says nothing of the file.
+#[test]
+fn a_start_with_no_seat_goes_on_over_a_local_file_that_does_not_parse_and_holds_no_call() {
+    let d = bare("", TAKES);
+    without_a_role(d.path());
+    rows(d.path(), "zone.toml", ZONE);
+    let local = d.path().join(".claude/settings.local.json");
+    std::fs::create_dir_all(local.parent().unwrap()).unwrap();
+    std::fs::write(&local, "{ \"hooks\": SENTINEL").unwrap();
+    let inner = [("FIXTURE_ZONE", "inner")];
+    for source in ["startup", "resume", "clear"] {
+        let out = go(d.path(), source, &inner);
+        assert_eq!(out.status.code(), Some(0), "{source}: {}", said(&out));
+        assert!(
+            said(&out).contains("settings.local.json:1:") && !said(&out).contains("SENTINEL"),
+            "{source}: {}",
+            said(&out)
+        );
+        let calls = held(d.path());
+        assert_eq!(calls.status.code(), Some(0), "{source}: {}", said(&calls));
+    }
+    assert_eq!(
+        std::fs::read_to_string(&local).unwrap(),
+        "{ \"hooks\": SENTINEL",
+        "the file is left as it is"
+    );
+
+    // What stops a start stops this one: a value the session lacks and its row stops for.
+    let out = go(d.path(), "startup", &[]);
+    assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+    assert!(
+        said(&out).contains("settings.local.json:1:") && said(&out).contains("FIXTURE_ZONE"),
+        "{}",
+        said(&out)
+    );
+    assert_eq!(held(d.path()).status.code(), Some(2));
 }

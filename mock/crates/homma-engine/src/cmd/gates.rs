@@ -38,7 +38,7 @@
 
 use anyhow::Result;
 
-use crate::cmd::aggregate::HookEntry;
+use crate::cmd::aggregate::{HookEntry, IN_BASH_SH};
 
 /// File name for the generated workspace gate script.
 pub(crate) const GATE_SCRIPT_NAME: &str = "_workspace--mockspace-gate.sh";
@@ -94,7 +94,12 @@ pub(crate) fn install_workspace_gate(
              is not written over it; move that file aside or rename it"
         ));
     }
-    let body = crate::cmd::aggregate::carrying(gate_script(&repos), [("PreToolUse", "Bash", "")]);
+    let body = crate::cmd::aggregate::carrying(gate_script(&repos), [(
+        "PreToolUse",
+        "Bash",
+        "",
+        &homma_api::Handler::default(),
+    )]);
     crate::cmd::hold::write_executable(root, &target, body)?;
     // `${CLAUDE_PROJECT_DIR}`, for the same reason the per-repo wrappers use
     // it: the host substitutes the project root regardless of the working
@@ -128,7 +133,7 @@ fn gate_script(repos: &[(String, String)]) -> String {
 # bootstrap is missing or broken. Per-repo git hooks remain the primary
 # enforcement; this gate covers the case where they would not fire.
 
-set -u
+{IN_BASH_SH}set -u
 
 # The workspace this file sits in, found from its own location: a gate script
 # lives at `<workspace>/.claude/hooks/`, a fixed depth, so it needs no baked

@@ -7,12 +7,14 @@
 //!
 //! For a session with no binding nothing is composed, so no place is compared
 //! with a seat: no drift of a seat, no stale key and no produced miss is
-//! named. What depends on the rows alone is still checked: a row's key found
-//! in the shared project file, one line each; once each place no session can
-//! read, as not checked; and each by-hand place of the rows against the
-//! session's environment, a secret by its name alone, one of `miss = stop`
-//! stopping the start with exit `2` and any other printing its line and
-//! passing. Each drift is handed back by its row and its place: one at a place
+//! named. The registrations of the clone's own wrappers are compared all the
+//! same, and where they cannot be read that is a line of the check, which then
+//! exits `1` where nothing else stops it. What depends on the rows alone is
+//! still checked: a row's key found in the shared project file, one line each;
+//! once each place no session can read, as not checked; and each by-hand place
+//! of the rows against the session's environment, a secret by its name alone,
+//! one of `miss = stop` stopping the start with exit `2` and any other printing
+//! its line and passing. Each drift is handed back by its row and its place: one at a place
 //! the generator writes never stops, and one at a place a person writes, the
 //! session's environment and the shared project file, stops where its row says
 //! `miss = stop`.
@@ -34,15 +36,19 @@ use homma_org::surface_keys::{
     Shown,
     SurfaceValue,
     Word,
+    user_hooks_otherwise,
 };
 use serde_json::{Map, Value};
 
 use super::drift::{Drift, Drifts, SHARED_PLACE, id_of, stops};
 use super::env::Env;
 use super::place::{json, read, value_at};
-use super::write::{Given, home_moved, path, writer};
+use super::write::{Given, home_moved, path, wrappers_otherwise, writer};
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, seat};
+
+/// The key of a settings file the registrations lie under.
+const HOOKS: &str = "hooks";
 
 /// A miss the check reports and hands on: a key set by hand whose row says `miss = report`, by the
 /// levels of its key joined by a dot, which is its stable id, with the line the check printed.
@@ -57,8 +63,9 @@ pub(crate) struct Reported {
 /// What a check hands back beside the lines it printed: how it ended, and the misses and drifts it
 /// found by their kind, so no caller tells one from a word or a prefix of a printed line.
 pub(crate) struct Checked {
-    /// Exit 0, or 1 where the rows or lists of the seat did not read, or 2 where a stopping miss
-    /// or a drift that stops was found.
+    /// Exit 0, or 1 where the rows or lists of the seat did not read, or, with no seat, the
+    /// registrations of the clone's wrappers, or 2 where a stopping miss or a drift that stops was
+    /// found.
     pub(crate) outcome:  Outcome,
     /// The misses of `miss = report`, each key once.
     pub(crate) reported: Vec<Reported>,
@@ -122,9 +129,19 @@ pub(crate) fn checked_in(
         return Ok(Checked::ended(Outcome::Exit(1)));
     };
     let mut drifts = Drifts::default();
+    // With no seat no line of one was written, so a local file that cannot be read leaves no other
+    // seat's behind: it is a line of the check, and no error, which would stop a start over it.
+    let unread = wrappers_drift(cfg, &mut drifts, out).err();
+    if let Some(why) = &unread {
+        out.refusal(&format!("{why:#}"));
+    }
     shared(cfg, &rows, &mut drifts, out)?;
     not_checked(&rows, out);
-    Ok(misses(&rows, None, env, out).with(drifts))
+    let mut found = misses(&rows, None, env, out).with(drifts);
+    if unread.is_some() && matches!(found.outcome, Outcome::Ok) {
+        found.outcome = Outcome::Exit(1);
+    }
+    Ok(found)
 }
 
 /// The check of the seat `record` binds, from the key rows and the hook rows
@@ -217,6 +234,7 @@ fn bound(
         &mut drifts,
         out,
     );
+    wrappers_drift(cfg, &mut drifts, out)?;
     shared(cfg, &given.rows, &mut drifts, out)?;
     not_checked(&given.rows, out);
     Ok(misses(&given.rows, Some(&user), env, out).with(drifts))
@@ -272,9 +290,9 @@ pub(crate) fn entry_of<'g>(guarded: &'g Guarded, path: &[String]) -> Option<&'g 
 /// Each guarded key of the seat's lists, and the registrations of the user
 /// settings, that `held` holds otherwise than `owned` gives them at `place`:
 /// a line each guarded entry and word, naming the entry. The lines of a list
-/// are compared as a set. A registration is homma's where the write record of
-/// the user settings holds it: one given and not held is missing, and one the
-/// record holds, not given and still held, differs.
+/// are compared as a set. A registration given and not held is missing, and one
+/// held with any other handler than it is given differs; and so does one the
+/// write record of the user settings holds, not given and still held.
 fn guarded_drift(
     guarded: &Guarded,
     place: Reachable,
@@ -309,12 +327,9 @@ fn guarded_drift(
         }
     }
     if let Some(given) = owned.hooks() {
-        let hooks_at = ["hooks".to_string()];
-        if given
-            .iter()
-            .any(|g| !g.registered().registration().held_in(held))
-        {
-            drift(&hooks_at, Word::Missing);
+        let hooks_at = [HOOKS.to_string()];
+        for word in user_hooks_otherwise(held, given) {
+            drift(&hooks_at, word);
         }
         let record = writer.registered()?;
         if record
@@ -333,6 +348,27 @@ fn guarded_drift(
             .key_place(here)
             .word(word);
         named.name(out, id_of(entry.levels().as_slice()), here, line, false);
+    }
+    Ok(())
+}
+
+/// The registrations of the clone's local file that hold otherwise than the
+/// lines of the wrappers homma wrote there give them, a line each word. They
+/// are the clone's and no seat's, so they are compared whether or not one is
+/// bound.
+fn wrappers_drift(cfg: &Config, drifts: &mut Drifts, out: &mut Printer) -> Result<()> {
+    let hooks_at = [HOOKS.to_string()];
+    let guarded = guard(cfg);
+    let Some(entry) = entry_of(&guarded, &hooks_at) else {
+        return Ok(());
+    };
+    let here = KeyPlace::Reachable(Reachable::ProjectSettings);
+    for word in wrappers_otherwise(cfg)? {
+        let line = Shown::line()
+            .levels(entry.levels())
+            .key_place(here)
+            .word(word);
+        drifts.name(out, id_of(entry.levels().as_slice()), here, line, false);
     }
     Ok(())
 }

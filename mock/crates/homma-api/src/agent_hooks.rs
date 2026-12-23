@@ -15,6 +15,10 @@ use std::path::{Component, Path};
 
 use crate::agent_nudges::Nudges;
 
+mod handler;
+use handler::{BLOCKS, LIMIT};
+pub use handler::{FAILURE_RULE, FAILURE_WORDS, HANDLER_FIELDS, Handler, HandlerValue};
+
 /// The events the agent host runs a hook for, by the names it gives them. A
 /// table naming anything else is refused when it loads.
 pub const AGENT_EVENTS: &[&str] = &[
@@ -22,6 +26,7 @@ pub const AGENT_EVENTS: &[&str] = &[
     "Setup",
     "UserPromptSubmit",
     "UserPromptExpansion",
+    "PreSkillShellCommand",
     "PreToolUse",
     "PermissionRequest",
     "PermissionDenied",
@@ -92,30 +97,14 @@ impl HookPlace {
     }
 }
 
-/// The host's own fields of a handler a row of the user place carries onto
-/// its registration as they are.
-pub const HANDLER_FIELDS: &[&str] =
-    &["async", "timeout", "asyncRewake", "rewakeSummary", FAILURE_RULE];
-
-/// The field that says what the host makes of a call whose hook failed.
-pub const FAILURE_RULE: &str = "onFailure";
-
-/// The two words the host takes for it: the call goes on, or it is refused.
-pub const FAILURE_WORDS: [&str; 2] = ["continue", BLOCKS];
-
-/// The word under which a hook that fails refuses the call.
-const BLOCKS: &str = "block";
-
-/// The fields that have the host start a hook and not wait for it, under which it reads no failure.
-const UNWAITED: [&str; 2] = ["async", "asyncRewake"];
-
 /// The events on which the host refuses what a hook was run for where the hook fails under
-/// [`BLOCKS`], by its own documentation. On every other the call has run, nothing waits for an
+/// `block`, by its own documentation. On every other the call has run, nothing waits for an
 /// answer, or the host does not read the rule, so an event added to [`AGENT_EVENTS`] and not here
 /// takes no such row.
 pub const REFUSABLE_EVENTS: &[&str] = &[
     "UserPromptSubmit",
     "UserPromptExpansion",
+    "PreSkillShellCommand",
     "PreToolUse",
     "PermissionRequest",
     "PostToolBatch",
@@ -129,28 +118,11 @@ pub const REFUSABLE_EVENTS: &[&str] = &[
     "ElicitationResult",
 ];
 
-/// The value of one handler field, as the row wrote it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-pub enum HandlerValue {
-    /// A flag.
-    Flag(bool),
-    /// An integer.
-    Number(i64),
-    /// A text.
-    Text(String),
-}
-
-/// Whether the handler fields `handler` say that a hook that fails refuses the call.
-fn blocks(handler: &BTreeMap<String, HandlerValue>) -> bool {
-    matches!(handler.get(FAILURE_RULE), Some(HandlerValue::Text(word)) if word == BLOCKS)
-}
-
 /// One row: where it is registered, which tools it fires for, the script it
-/// runs, and the repositories it is narrowed to, or the arguments and handler
-/// fields of a row of the user place. Built through [`AgentHook::new`] and
-/// [`AgentHook::user`] and nowhere else, so a row running nothing, or running
-/// something outside the workspace, does not exist.
+/// runs, the handler fields it gives, and the repositories it is narrowed to or
+/// the arguments of a row of the user place. Built through [`AgentHook::new`]
+/// and [`AgentHook::user`] and nowhere else, so a row running nothing, or
+/// running something outside the workspace, does not exist.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct AgentHook {
     place:   HookPlace,
@@ -160,41 +132,20 @@ pub struct AgentHook {
     repos:   Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     args:    Vec<String>,
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    handler: BTreeMap<String, HandlerValue>,
+    #[serde(skip_serializing_if = "Handler::is_empty")]
+    handler: Handler,
 }
 
 impl AgentHook {
     /// A row of the user place, or why it cannot be one: `run` as for
-    /// [`AgentHook::new`], `args` the arguments after it, and `handler` only
-    /// the host's own fields of a handler. A row naming no matcher has none,
-    /// and is registered with none, which the host reads as every call.
+    /// [`AgentHook::new`], and `args` the arguments after it. A row naming no
+    /// matcher has none, and is registered with none, which the host reads as
+    /// every call.
     pub fn user(
         matcher: impl Into<String>,
         run: impl Into<String>,
         args: Vec<String>,
-        handler: BTreeMap<String, HandlerValue>,
     ) -> Result<Self, InvalidAgentHooks> {
-        if let Some(f) = handler
-            .keys()
-            .find(|f| !HANDLER_FIELDS.contains(&f.as_str()))
-        {
-            return Err(InvalidAgentHooks::HandlerField(f.clone()));
-        }
-        if let Some(rule) = handler.get(FAILURE_RULE) {
-            if !matches!(rule, HandlerValue::Text(word) if FAILURE_WORDS.contains(&word.as_str())) {
-                return Err(InvalidAgentHooks::FailureWord);
-            }
-        }
-        if blocks(&handler) {
-            if let Some(field) = UNWAITED.into_iter().find(|f| {
-                handler
-                    .get(*f)
-                    .is_some_and(|v| *v != HandlerValue::Flag(false))
-            }) {
-                return Err(InvalidAgentHooks::BlocksUnwaited(field));
-            }
-        }
         let matcher = matcher.into();
         let named = !matcher.trim().is_empty();
         let mut row = Self::new(matcher, run, Vec::new())?;
@@ -203,11 +154,17 @@ impl AgentHook {
         }
         row.place = HookPlace::User;
         row.args = args;
-        row.handler = handler;
         Ok(row)
     }
 
-    /// A row, or why it cannot be one.
+    /// The row, of either place, giving the handler fields `handler`.
+    #[must_use]
+    pub fn with_handler(mut self, handler: Handler) -> Self {
+        self.handler = handler;
+        self
+    }
+
+    /// A row of the project, or why it cannot be one.
     ///
     /// `run` is a path under the workspace and not a command line: the host
     /// hands a hook its input on stdin, so a hook wanting arguments ships a
@@ -243,7 +200,7 @@ impl AgentHook {
             run,
             repos,
             args: Vec::new(),
-            handler: BTreeMap::new(),
+            handler: Handler::default(),
         })
     }
 
@@ -269,9 +226,8 @@ impl AgentHook {
         command
     }
 
-    /// The handler fields carried onto the registration, on a row of the user
-    /// place.
-    pub const fn handler(&self) -> &BTreeMap<String, HandlerValue> {
+    /// The handler fields carried onto the registration.
+    pub const fn handler(&self) -> &Handler {
         &self.handler
     }
 
@@ -303,7 +259,8 @@ struct Row {
     run:     String,
     repos:   Option<Vec<String>>,
     args:    Option<Vec<String>>,
-    handler: Option<BTreeMap<String, HandlerValue>>,
+    #[serde(default)]
+    handler: Handler,
 }
 
 impl<'de> serde::Deserialize<'de> for AgentHook {
@@ -313,11 +270,6 @@ impl<'de> serde::Deserialize<'de> for AgentHook {
             HookPlace::Project => {
                 if row.args.is_some() {
                     Err(InvalidAgentHooks::NotOnThePlace("args", HookPlace::Project))
-                } else if row.handler.is_some() {
-                    Err(InvalidAgentHooks::NotOnThePlace(
-                        "handler",
-                        HookPlace::Project,
-                    ))
                 } else {
                     Self::new(row.matcher, row.run, row.repos.unwrap_or_default())
                 }
@@ -326,16 +278,12 @@ impl<'de> serde::Deserialize<'de> for AgentHook {
                 if row.repos.is_some() {
                     Err(InvalidAgentHooks::NotOnThePlace("repos", HookPlace::User))
                 } else {
-                    Self::user(
-                        row.matcher,
-                        row.run,
-                        row.args.unwrap_or_default(),
-                        row.handler.unwrap_or_default(),
-                    )
+                    Self::user(row.matcher, row.run, row.args.unwrap_or_default())
                 }
             },
         };
-        made.map_err(serde::de::Error::custom)
+        made.map(|made| made.with_handler(row.handler))
+            .map_err(serde::de::Error::custom)
     }
 }
 
@@ -353,7 +301,7 @@ impl AgentHooks {
                 return Err(InvalidAgentHooks::Event(event.clone()));
             }
             if !REFUSABLE_EVENTS.contains(&event.as_str())
-                && rows.iter().any(|row| blocks(&row.handler))
+                && rows.iter().any(|row| row.handler.blocks())
             {
                 return Err(InvalidAgentHooks::BlocksNothing(event.clone()));
             }
@@ -421,6 +369,8 @@ pub enum InvalidAgentHooks {
     NotOnThePlace(&'static str, HookPlace),
     /// A handler field the host does not have.
     HandlerField(String),
+    /// A limit that is no whole number of seconds above zero.
+    NoLimit,
     /// A failure rule that is neither of the host's two words.
     FailureWord,
     /// A row that refuses where it fails and carries this field, under which the host waits for no
@@ -475,6 +425,12 @@ impl fmt::Display for InvalidAgentHooks {
                     "an agent hook row's handler carries `{field}`, which is no field of a \
                      handler the host has; the fields are {}",
                     HANDLER_FIELDS.join(", ")
+                )
+            },
+            InvalidAgentHooks::NoLimit => {
+                write!(
+                    f,
+                    "an agent hook row's `{LIMIT}` is no whole number of seconds above zero"
                 )
             },
             InvalidAgentHooks::FailureWord => {
