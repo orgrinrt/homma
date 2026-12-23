@@ -312,58 +312,6 @@ fn a_commit_the_repositorys_hook_refuses_leaves_the_tree_as_it_was_and_says_what
 }
 
 #[test]
-fn a_command_that_fails_refuses_the_bump_and_what_it_made_is_gone() {
-    // Mutation: its exit passed over commits what it left half made; the untracked file it made
-    // left behind refuses the next run; and what git ignored before the command ran, listed as
-    // new once the command took it out of `.gitignore`, is a person's file and not the step's.
-    let f = generated("pre-release-hook = [\"sh\", \"broken.sh\"]\n");
-    put(
-        &f,
-        "broken.sh",
-        "echo half > made/half.md\nrm make.sh\n: > .gitignore\necho 'no such page' >&2\nexit 3\n",
-    );
-    land(&f);
-    put(&f, "ignored.txt", "kept\n");
-    let tip = f.git(&["rev-parse", "dev"]);
-    let said = patch(&f, &Updating::new(), false).unwrap_err().to_string();
-    assert!(
-        said.contains("sh broken.sh") && said.contains("no such page"),
-        "{said}"
-    );
-    as_found(&f, &tip);
-    assert!(!f.root().join("made/half.md").exists());
-    assert_eq!(read(&f, "make.sh"), MAKE);
-    assert_eq!(read(&f, "ignored.txt"), "kept\n");
-}
-
-#[test]
-fn a_change_that_was_there_before_the_step_outlives_its_refusal() {
-    // Mutation: the tree brought to the last commit takes with it what a run killed between its
-    // writes and its commit left, and what a person staged.
-    let f = generated("");
-    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
-    put(&f, "lib.rs", "// staged");
-    f.git(&["add", "lib.rs"]);
-    put(&f, "lib.rs", "// and edited");
-    put(&f, "new.rs", "// new");
-    let before = f.git(&["status", "--porcelain"]);
-    let runner = Updating::new();
-    let forge = Recorder::default();
-    let p = published();
-    step_bump(
-        &setup(&runner, &client(&forge), &p, "dev"),
-        f.root(),
-        &plan,
-        None,
-    )
-    .unwrap_err();
-    assert_eq!(f.git(&["status", "--porcelain"]), before);
-    assert_eq!(f.git(&["show", ":lib.rs"]), "// staged");
-    assert_eq!(read(&f, "lib.rs"), "// and edited");
-    assert_eq!(read(&f, "new.rs"), "// new");
-}
-
-#[test]
 fn a_command_that_does_not_read_as_one_refuses_the_plan() {
     // Mutation: a key of another shape, an empty command or a placeholder nothing fills, passed
     // over or handed on, releases with the setting doing nothing or the wrong thing.
@@ -413,3 +361,172 @@ fn the_plan_names_the_locks_that_move_and_the_commands_that_run() {
         "{bare}"
     );
 }
+
+/// The fixture crate whose command is `script`, run by `sh`, which refuses the bump where it does
+/// not end well.
+fn commanded(script: &str) -> Fixture {
+    let f = generated("pre-release-hook = [\"sh\", \"broken.sh\"]\n");
+    put(&f, "broken.sh", script);
+    put(&f, "local.conf", "shared\n");
+    land(&f);
+    f
+}
+
+fn refused(f: &Fixture) -> String {
+    patch(f, &Updating::new(), false).unwrap_err().to_string()
+}
+
+#[test]
+fn a_file_git_ignored_before_the_step_is_never_committed() {
+    // Mutation: every file new after the command committed with the bump publishes what the rules
+    // it rewrote were hiding.
+    let f = commanded("sh make.sh\n: > .gitignore\necho new > made/new.md\n");
+    put(&f, "ignored.txt", "a token\n");
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let held = f.git(&["show", "--name-only", "--format=", &done.bump_sha]);
+    let held: Vec<&str> = held.lines().collect();
+    assert!(
+        held.contains(&"made/new.md") && held.contains(&".gitignore"),
+        "{held:?}"
+    );
+    assert!(!held.contains(&"ignored.txt"), "{held:?}");
+}
+
+#[test]
+fn what_a_command_moves_or_removes_through_git_is_committed_as_changed() {
+    // Mutation: a path the command took out of the index named on `git add` matches nothing, and
+    // a bump that is right is refused.
+    let f = commanded(
+        "sh make.sh\ngit rm -q --cached make.sh\nrm make.sh\ngit mv local.conf moved.conf\n",
+    );
+    let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
+    let held = f.git(&["show", "--no-renames", "--name-status", "--format=", &done.bump_sha]);
+    for line in ["D\tmake.sh", "D\tlocal.conf", "A\tmoved.conf"] {
+        assert!(held.lines().any(|l| l == line), "{line}: {held}");
+    }
+    assert!(git::is_clean(f.root()).unwrap());
+}
+
+#[test]
+fn a_command_that_cannot_be_started_refuses_the_bump() {
+    // Mutation: a program that is not there read as one with nothing to do.
+    let f = generated("pre-release-hook = \"homma-no-such-program-xyz\"\n");
+    let tip = f.git(&["rev-parse", "dev"]);
+    let said = refused(&f);
+    assert!(said.contains("homma-no-such-program-xyz"), "{said}");
+    as_found(&f, &tip);
+}
+
+#[test]
+fn the_roots_command_runs_and_then_each_bumped_packages_in_its_own_directory() {
+    // Mutation: one command run of several, or each in the root, or the ones of packages that
+    // never publish or of a root that is none passed over, as the lines that move are.
+    let f = Fixture::with_manifest(
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"in\", \"apart\"]\n\n[workspace.package]\nversion = \"0.1.0\"\n",
+    );
+    let said = "pre-release-hook = [\"sh\", \"-c\", \"echo $CRATE_NAME > made\"]\n";
+    for (dir, version) in [
+        ("in", "version.workspace = true\npublish = false"),
+        ("apart", "version = \"3.0.0\""),
+    ] {
+        put(
+            &f,
+            &format!("{dir}/Cargo.toml"),
+            &format!("[package]\nname = \"{dir}\"\n{version}\n"),
+        );
+        put(&f, &format!("{dir}/release.toml"), said);
+    }
+    put(&f, "release.toml", said);
+    land(&f);
+    let plan = plan::plan(
+        f.root(),
+        "x",
+        homma_api::Markers::defaults(),
+        "dev",
+        Level::Patch,
+        "d",
+    )
+    .unwrap();
+    let dirs: Vec<&str> = plan.hooks.iter().map(|h| h.dir.as_str()).collect();
+    assert_eq!(dirs, [".", "in"]);
+    let runner = Updating::new();
+    let forge = Recorder::default();
+    let p = published();
+    let w = client(&forge);
+    step_bump(&setup(&runner, &w, &p, "dev"), f.root(), &plan, None).unwrap();
+    // the repository is `x` where the workspace names it
+    assert_eq!(f.git(&["show", "dev:made"]), "x");
+    assert_eq!(f.git(&["show", "dev:in/made"]), "in");
+    assert!(!f.root().join("apart/made").exists());
+}
+
+#[test]
+fn a_nutshell_repositorys_command_is_read() {
+    // Mutation: the packages read off cargo's manifests alone leave such a repository's out.
+    let f = Fixture::with_manifest(
+        "nut.toml",
+        "[package]\nname = \"lib\"\nversion = \"0.1.0\"\n",
+    );
+    put(&f, "release.toml", "pre-release-hook = \"make-it\"\n");
+    land(&f);
+    let hooks = crate::release::pre_release::planned(
+        f.root(),
+        "x",
+        homma_api::RepoKind::Nut,
+        &crate::release::workspace::Layout::Single,
+    )
+    .unwrap();
+    assert_eq!(hooks.len(), 1);
+    assert_eq!(
+        (hooks[0].dir.as_str(), hooks[0].package.as_str()),
+        (".", "lib")
+    );
+}
+
+#[test]
+fn a_run_whose_version_does_not_move_moves_no_lock_and_runs_no_command() {
+    // Mutation: both planned whatever the version does.
+    let f = two_workspaces();
+    put(&f, "release.toml", "pre-release-hook = \"make-it\"\n");
+    put(
+        &f,
+        "Cargo.toml",
+        "[package]\nname = \"x\"\nversion = \"0.1.1\"\nedition = \"2021\"\n",
+    );
+    land(&f);
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    assert_eq!(plan.current, plan.next);
+    assert!(plan.locks.is_empty() && plan.hooks.is_empty(), "{plan}");
+}
+
+#[test]
+fn a_lock_is_moved_with_nothing_fetched() {
+    // Mutation: an update that may fetch moves versions nobody asked for.
+    let f = Fixture::new();
+    put(&f, "Cargo.lock", &lock_of(&[("x", "")]));
+    land(&f);
+    let tip = f.git(&["rev-parse", "dev"]);
+    let runner = Fake(RefCell::new(Vec::new()));
+    let forge = Recorder::default();
+    let p = published();
+    let w = client(&forge);
+    release(
+        &setup(&runner, &w, &p, "dev"),
+        f.root(),
+        Level::Patch,
+        Some(&green_run(&tip)),
+        false,
+    )
+    .unwrap()
+    .unwrap();
+    let ran = runner.0.borrow();
+    assert!(
+        ran.iter()
+            .any(|l| l == "cargo update --workspace --offline"),
+        "{ran:?}"
+    );
+}
+
+#[path = "run_bump_refusal_tests.rs"]
+mod refusal;

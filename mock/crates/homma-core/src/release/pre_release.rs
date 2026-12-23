@@ -9,12 +9,14 @@
 use std::fmt;
 use std::path::Path;
 
-use homma_api::Version;
+use homma_api::{RepoKind, Version};
 
 use super::gate::Runner;
+use super::plan::PlanError;
 use super::run::ReleaseError;
-use super::version_lines::Moving;
-use super::{lines, toml_doc};
+use super::version_lines::{self, Moving};
+use super::workspace::Layout;
+use super::{lines, packages, toml_doc, version};
 
 /// The key of `release.toml` naming the command.
 pub const KEY: &str = "pre-release-hook";
@@ -77,22 +79,41 @@ pub fn read(value: &tomlfuse_parse::Entry<'_, '_>) -> Result<Command, String> {
     }
 }
 
-/// The commands the packages `moving` declare, in their order, a directory's once.
-pub fn planned(root: &Path, moving: &[Moving]) -> Result<Vec<Hook>, lines::Unread> {
-    let mut out: Vec<Hook> = Vec::new();
-    for m in moving {
-        if out.iter().any(|h| h.dir == m.dir) {
-            continue;
-        }
+/// The commands of a bump in the order they run: the root's, whatever the root declares, and then
+/// that of each package whose version the bump writes. `repo` is the repository's name, which the
+/// root's is handed where the root declares no package.
+pub fn planned(
+    root: &Path,
+    repo: &str,
+    kind: RepoKind,
+    layout: &Layout,
+) -> Result<Vec<Hook>, PlanError> {
+    let mut from = vec![Moving {
+        name: root_name(root, kind).unwrap_or_else(|| repo.to_string()),
+        dir:  ".".to_string(),
+    }];
+    if kind.has_crate() {
+        let bumped = version_lines::bumped(root, layout)?;
+        from.extend(bumped.into_iter().filter(|m| m.dir != "."));
+    }
+    let mut out = Vec::new();
+    for m in from {
         if let Some(command) = lines::declaration(root, &m.dir)?.pre_release_hook {
             out.push(Hook {
-                dir: m.dir.clone(),
-                package: m.name.clone(),
+                dir: m.dir,
+                package: m.name,
                 command,
             });
         }
     }
     Ok(out)
+}
+
+/// The name of the package the root of a repository of `kind` declares.
+fn root_name(root: &Path, kind: RepoKind) -> Option<String> {
+    version::manifests(kind)
+        .find_map(|file| packages::declared_name(root, file))
+        .or_else(|| packages::packages(root, kind).jsr)
 }
 
 /// `hook` run in its package's directory for the bump of `from` to `to`, refused with what it

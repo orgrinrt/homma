@@ -7,11 +7,12 @@
 
 use std::path::Path;
 
-use homma_api::RepoKind;
+use homma_api::{RepoKind, Version};
 
 use super::gate::Runner;
 use super::plan::PlanError;
 use super::run::ReleaseError;
+use super::version_lines::Moving;
 use super::workspace::Layout;
 use super::{git, lines, toml_doc, tree, version_lines};
 
@@ -20,8 +21,14 @@ use super::{git, lines, toml_doc, tree, version_lines};
 const UPDATE: [&str; 3] = ["update", "--workspace", "--offline"];
 
 /// Every lock a bump moves, relative to the root, the root's own first where there is one: each
-/// one git tracks that has a manifest beside it and names a package whose version the bump writes.
-pub fn moving(root: &Path, kind: RepoKind, layout: &Layout) -> Result<Vec<String>, PlanError> {
+/// one git tracks that has a manifest beside it and names a package whose version the bump writes, at
+/// the version `from` it moves from.
+pub fn moving(
+    root: &Path,
+    kind: RepoKind,
+    layout: &Layout,
+    from: &Version,
+) -> Result<Vec<String>, PlanError> {
     let mut out = Vec::new();
     if !kind.has_crate() {
         return Ok(out);
@@ -29,15 +36,14 @@ pub fn moving(root: &Path, kind: RepoKind, layout: &Layout) -> Result<Vec<String
     if root.join(lines::LOCK).is_file() {
         out.push(lines::LOCK.to_string());
     }
-    let mut bumped = Vec::new();
-    for manifest in version_lines::written(root, layout)? {
-        bumped.extend(package_name(root, &manifest));
-    }
+    let bumped = version_lines::bumped(root, layout)?;
+    let from = from.to_string();
     for lock in git::tracked(root, &[&format!(":(glob)**/{}", lines::LOCK)])? {
         let manifest = tree::join(lines::dir_of(&lock), "Cargo.toml");
         if lock != lines::LOCK
             && root.join(manifest).is_file()
-            && std::fs::read_to_string(root.join(&lock)).is_ok_and(|text| names(&text, &bumped))
+            && std::fs::read_to_string(root.join(&lock))
+                .is_ok_and(|text| names(&text, &bumped, &from))
         {
             out.push(lock);
         }
@@ -45,26 +51,16 @@ pub fn moving(root: &Path, kind: RepoKind, layout: &Layout) -> Result<Vec<String
     Ok(out)
 }
 
-/// The name of the package the manifest at `manifest` declares, or none where it declares none.
-fn package_name(root: &Path, manifest: &str) -> Option<String> {
-    let text = std::fs::read_to_string(root.join(manifest)).ok()?;
-    toml_doc::read(&text, |doc| {
-        doc.get(["package", "name"])
-            .and_then(|e| toml_doc::string(&e))
-    })
-    .ok()?
-}
-
-/// Whether the lock `lock` names one of `packages` as cargo names a package taken by path, with no
-/// `source`. One that does not read as toml names none.
-fn names(lock: &str, packages: &[String]) -> bool {
+/// Whether the lock `lock` names one of `packages` at `version` as cargo names a package taken by path,
+/// with no `source`. One that does not read as toml names none.
+fn names(lock: &str, packages: &[Moving], version: &str) -> bool {
     toml_doc::read(lock, |doc| {
         doc.root().child("package").is_some_and(|all| {
             all.children().any(|p| {
+                let held = |key: &str| p.child(key).and_then(|e| toml_doc::string(&e));
                 p.child("source").is_none()
-                    && p.child("name")
-                        .and_then(|n| toml_doc::string(&n))
-                        .is_some_and(|n| packages.contains(&n))
+                    && held("version").as_deref() == Some(version)
+                    && held("name").is_some_and(|n| packages.iter().any(|m| m.name == n))
             })
         })
     })

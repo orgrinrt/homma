@@ -89,7 +89,8 @@ pub enum ReleaseError {
     },
     /// A step that was refused could not put the tree back as it found it.
     NotAsFound {
-        why:     String,
+        /// Each path, or what else, that is not as it was.
+        left:    Vec<String>,
         /// The refusal that had stopped the step.
         stopped: Box<ReleaseError>,
     },
@@ -232,12 +233,13 @@ impl fmt::Display for ReleaseError {
                 )
             },
             ReleaseError::NotAsFound {
-                why,
+                left,
                 stopped,
             } => {
                 write!(
                     f,
-                    "{stopped}\nand the tree could not be put back as it was: {why}"
+                    "{stopped}\nand not all of the tree could be put back as it was: {}",
+                    left.join(", ")
                 )
             },
             ReleaseError::Built(e) => write!(f, "{e}"),

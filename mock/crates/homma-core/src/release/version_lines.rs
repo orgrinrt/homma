@@ -208,15 +208,8 @@ pub fn moving(
     repo_kind: RepoKind,
     layout: &Layout,
 ) -> Result<Vec<Moving>, LinesError> {
-    if let Layout::Set {
-        primary,
-        ..
-    } = layout
-    {
-        return Ok(vec![Moving {
-            name: primary.name.clone(),
-            dir:  lines::dir_of(&primary.manifest).to_string(),
-        }]);
+    if matches!(layout, Layout::Set { .. }) {
+        return bumped(root, layout);
     }
     let mut out: Vec<Moving> = Vec::new();
     if repo_kind.has_crate() {
@@ -227,10 +220,7 @@ pub fn moving(
                 continue;
             }
             if writes(root, workspace, &c.manifest)? {
-                out.push(Moving {
-                    dir:  lines::dir_of(&c.manifest).to_string(),
-                    name: c.name,
-                });
+                out.push(of(c.name, &c.manifest));
             }
         }
     }
@@ -246,27 +236,34 @@ pub fn moving(
     Ok(out)
 }
 
-/// Every manifest whose package's version the bump writes, published or not,
-/// relative to the root: the root's where it carries its own, each that
-/// inherits the root's, or a set's primary's.
-pub fn written(root: &Path, layout: &Layout) -> Result<Vec<String>, LinesError> {
+/// Every cargo package whose version the bump writes, published or not: the
+/// root's own where it carries its own version, each that inherits the root's,
+/// or a set's primary.
+pub fn bumped(root: &Path, layout: &Layout) -> Result<Vec<Moving>, LinesError> {
     if let Layout::Set {
         primary,
         ..
     } = layout
     {
-        return Ok(vec![primary.manifest.clone()]);
+        return Ok(vec![of(primary.name.clone(), &primary.manifest)]);
     }
     let mut out = Vec::new();
     let workspace = version::cargo_writes_workspace(root)?;
-    for manifest in
-        std::iter::once("Cargo.toml".to_string()).chain(packages::member_manifests(root))
-    {
+    let members = packages::member_manifests(root);
+    for manifest in std::iter::once("Cargo.toml".to_string()).chain(members) {
         if writes(root, workspace, &manifest)? {
-            out.push(manifest);
+            out.extend(packages::declared_name(root, &manifest).map(|name| of(name, &manifest)));
         }
     }
     Ok(out)
+}
+
+/// The package `name` whose manifest is at `manifest`.
+fn of(name: String, manifest: &str) -> Moving {
+    Moving {
+        name,
+        dir: lines::dir_of(manifest).to_string(),
+    }
 }
 
 /// Whether the bump writes the version of the package at `manifest`, where it

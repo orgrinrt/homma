@@ -128,11 +128,12 @@ pub fn step_gate_run(
     }
 }
 
-/// Step 4: the bump commit on the trunk, of what the trunk lacks, and its push; a push the forge refuses is
-/// landed through a pull request, merged with a merge commit, and one the forge
-/// cannot land stops the run, the commit left on the trunk. A `pending` bump a
-/// stopped run left, or a pull request landed, is taken back instead of a
-/// second being written. Returns the bump as the trunk holds it.
+/// Step 4: the bump commit on the trunk, of what the trunk lacks, and its push;
+/// a push the forge refuses is landed through a pull request, merged with a
+/// merge commit, and one the forge cannot land stops the run, the commit left on
+/// the trunk. A `pending` bump a stopped run left, or a pull request landed, is
+/// taken back instead of a second being written. Returns the bump as the trunk
+/// holds it.
 pub fn step_bump(
     setup: &Setup<'_>,
     root: &Path,

@@ -4,6 +4,8 @@
 //--------------------------------------------------------------------------------------------------
 //! Which locks of a repository a bump moves.
 
+use homma_api::Version;
+
 use super::*;
 use crate::release::{sh, workspace};
 
@@ -22,7 +24,7 @@ fn repo(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 fn moved(d: &tempfile::TempDir) -> Vec<String> {
     let layout = workspace::layout(d.path(), RepoKind::Crate, "x").unwrap();
-    moving(d.path(), RepoKind::Crate, &layout).unwrap()
+    moving(d.path(), RepoKind::Crate, &layout, &Version::new(0, 1, 0)).unwrap()
 }
 
 /// A lock whose one package is `name`, with `rest` after its version.
@@ -85,7 +87,8 @@ fn a_sets_primary_moves_the_locks_that_name_it_and_a_rider_none() {
 #[test]
 fn a_lock_that_takes_the_package_from_a_registry_or_has_no_manifest_or_is_not_tracked_stays() {
     // Mutation: a name matched without its source moves a workspace that never sees the bump; a
-    // lock with no manifest beside it has no workspace cargo could update.
+    // lock with no manifest beside it has no workspace cargo could update; and one of a package
+    // that only shares the name, at a version of its own, is none the bump breaks.
     let root = "[package]\nname = \"x\"\nversion = \"0.1.0\"\n";
     let d = repo(&[
         ("Cargo.toml", root),
@@ -94,6 +97,8 @@ fn a_lock_that_takes_the_package_from_a_registry_or_has_no_manifest_or_is_not_tr
         ("bare/Cargo.lock", &lock("x", "")),
         ("broken/Cargo.toml", OTHER),
         ("broken/Cargo.lock", "[[package]\nname = \"x\"\n"),
+        ("elder/Cargo.toml", OTHER),
+        ("elder/Cargo.lock", &lock("x", "").replace("0.1.0", "7.0.0")),
         ("taken/Cargo.toml", OTHER),
         ("taken/Cargo.lock", &lock("x", "")),
     ]);
@@ -107,8 +112,13 @@ fn a_lock_that_takes_the_package_from_a_registry_or_has_no_manifest_or_is_not_tr
 fn a_repository_with_no_crate_moves_none() {
     let d = repo(&[("Cargo.lock", &lock("x", ""))]);
     assert!(
-        moving(d.path(), RepoKind::Deno, &Layout::Single)
-            .unwrap()
-            .is_empty()
+        moving(
+            d.path(),
+            RepoKind::Deno,
+            &Layout::Single,
+            &Version::new(0, 1, 0)
+        )
+        .unwrap()
+        .is_empty()
     );
 }

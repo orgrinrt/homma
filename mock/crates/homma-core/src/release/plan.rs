@@ -338,8 +338,8 @@ pub(super) fn plan_below(
         let moving = version_lines::moving(root, repo_kind, &layout)?;
         (
             version_lines::planned(root, &moving, &current, &next)?,
-            locks::moving(root, repo_kind, &layout)?,
-            pre_release::planned(root, &moving)?,
+            locks::moving(root, repo_kind, &layout, &current)?,
+            pre_release::planned(root, repo, repo_kind, &layout)?,
         )
     };
     Ok(Plan {

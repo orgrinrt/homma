@@ -20,21 +20,21 @@ use super::{changelog, git, landing, lines, locks, pre_release, version, version
 /// the commits since the last tag include the bump itself once a run is resumed. Where anything
 /// refuses before the commit is made, the tree and the index are put back as they were found.
 pub fn write(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, ReleaseError> {
-    // git ignores a lock it does not track, so its status says nothing of one
-    let mut beside = plan.locks.clone();
-    let tracked = git::tracked(root, &[lines::LOCK])?;
-    beside.retain(|lock| lock == lines::LOCK && tracked.is_empty());
-    let found = AsFound::read(root, &beside)?;
-    found.unless(written(setup, root, plan, &found, &beside))
+    let untracked = plan.locks.iter().any(|lock| lock == lines::LOCK)
+        && git::tracked(root, &[lines::LOCK])?.is_empty();
+    let beside = untracked.then_some(lines::LOCK);
+    let found = AsFound::read(root, beside)?;
+    found.unless(written(setup, root, plan, &found, beside))
 }
 
-/// The bump written and committed, over the tree `found`, the locks `uncommitted` left out of it.
+/// The bump written and committed, over the tree `found`, the lock `untracked`, which git
+/// does not track, left out of it.
 fn written(
     setup: &Setup<'_>,
     root: &Path,
     plan: &Plan,
     found: &AsFound<'_>,
-    uncommitted: &[String],
+    untracked: Option<&str>,
 ) -> Result<String, ReleaseError> {
     // a repo whose line stays writes nothing of its own, its version or block
     let has_block = !plan.repo_moves || changelog::holds(root, &plan.next)?;
@@ -67,7 +67,7 @@ fn written(
         paths.extend(write_version(root, plan)?);
         for lock in &plan.locks {
             locks::update(setup.runner, root, lock)?;
-            if !uncommitted.contains(lock) {
+            if untracked != Some(lock.as_str()) {
                 paths.push(lock.clone());
             }
         }
@@ -80,6 +80,8 @@ fn written(
         pre_release::run(setup.runner, root, hook, &plan.current, &plan.next)?;
     }
     if !plan.hooks.is_empty() {
+        // what a command staged is read as what it changed
+        found.set_index()?;
         for made in found.changed_since()? {
             if !paths.contains(&made) {
                 paths.push(made);
