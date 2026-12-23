@@ -320,7 +320,12 @@ says, so a seat bound at its first prompt has its files only after that prompt.
 
 A start writes them into the tree it runs in, as the section on a start says,
 by the same generation `homma agents render` runs for the bound seat, so the two
-write the same bytes from the same rows and templates. `homma agents render
+write the same bytes from the same rows and templates. Where there are templates
+and the render gives none of them, the verb says why in one line, that no seat is
+bound or that the bound one is given none, and exits 1, since a caller that takes
+its exit for agents that are there goes on with none; what it takes away it still
+takes away. With no template there is nothing to give, and it exits 0. A start
+goes on in both. `homma agents render
 --against <dir> [<seat or role>]` renders the files the bound seat, or the seat
 named, composed as `homma seat check` composes it, is given and compares them
 with the directory named,
@@ -1787,20 +1792,22 @@ each has one rule:
   input, and a line in the form of a quote are read as places. The square bracket of pairs, commas between
   them, each one a quote names, is the one that is right. The other form is what a place is printed as, the
   name of an input and a line. The last part of an input's path, in whatever case, with a line after it as
-  `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks between them or none, is refused
+  `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks after the first of the two or none, is refused
   wherever it stands. A pair of numbers anywhere else, a time or a ratio or a port, is none.
 - A file that is no input, named with a line in a square bracket, reads as a place that was checked and is
   refused, whatever stands beside it there and in whichever of up to eight brackets inside one another. A name
   of one has a dot and a letter after that, or a slash and a letter somewhere after the last, or is `kept <n>`;
-  `e.g.` and `i.e.` are none. The line stands after it or before it in any of the ways above. What lies in a quoted text alone is an
-  input's own. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form
+  a word cut short is none, one that ends with a dot and each part of which is a letter, `e.g.`, or one or two that
+  begin with a capital, `Ph.D.`. The line stands after it or before it in any of the ways above. What lies in a quoted text alone is an
+  input's own. A half-open range, a square bracket and a round one around two numbers as in `[0, 5)`, is the text's
+  own and no bracket of a place, wherever the check pairs brackets. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form
   there and are refused with it; the host of a link is not. Outside a square bracket such a name stands, since
   a text may speak of other files' lines and an answer of what it says.
 - A line said in words is the model's own and stands, but for a number known to be wrong: one a quote was named
   on that stands on another line, while no quote stands on a line of that number. The place beside it is printed
   corrected, so the words are refused. They are read in these forms, on one line of the answer, and in no
-  other. `line` or `lines`, white space and a number, which may stand in marks of its own, `**3**`, or after
-  `#`, `no.` or `number`. More numbers written so after the first, joined after `line` by a dash, a slash, `to`
+  other. `line` or `lines`, white space and a number, which may stand in marks of its own, `**3**`, and after
+  `#`, `no.` or `number`, white space between them or none. More numbers written so after the first, joined after `line` by a dash, a slash, `to`
   or `through`, and after `lines` by those and by a comma, `&`, `and` or `or`, with a place in brackets between
   two of them or none. And `L3` or a range of it, with nothing but a mark or an
   opening bracket written onto it from before. A number that goes on, `3,000` or `3.2`, is another. Words that a quote
@@ -1849,7 +1856,8 @@ The tests that hold it, each call a stand-in for the model's:
   start of an item below.
 - A file that is no input is refused with a line in a square bracket, alone, in marks, in a list, beside a right
   place or a quotation, in a bracket inside another or around one, before its line and after it, and with its
-  name alone in a quoted text. It stands outside one. An address in numbers with a port, a time, a date, the
+  name alone in a quoted text, and with its line alone in a bracket inside. It stands outside one, a half-open range on
+  either side of a right place or not, and `Ph.D.` before a line stands in one. An address in numbers with a port, a time, a date, the
   host of a link, a rate with a number after a colon and a version in brackets stand.
 - Words in single quotes, in a code span and in corner marks stand, whatever they say. A quoted text with a stop
   or a comma inside its marks that its line has not, or with its first letter raised, is refused.
@@ -2817,8 +2825,10 @@ gives.
 A call that read no manifest has nothing to name, so its lines typed inside a workspace read that one. The
 engine given a `--dir` that holds no `homma.toml` is such a call, and so is one started by hand with neither
 flag below a workspace's root. And under `HOMMA_ROOT` the launcher runs every verb from outside every
-workspace, where without it a few are let through: a line of any other verb, typed there without the
-variable, is refused by the launcher.
+workspace, where without it a few are let through once `outside_workspace` names one: a line of any other verb,
+typed there without the variable, is refused by the launcher, and with neither every line is. An engine started by
+hand with a `--dir` that its directory finds writes no path either, and under a `HOMMA_ROOT` of another workspace
+the launcher reads that one for the line.
 
 Under `--output json` a verb prints its whole document: nothing is cut and nothing is kept, since a
 program reading it composes its own next line.
@@ -2892,7 +2902,8 @@ without one.
 - A choice and the line of a cut, each run as printed by a shell from the directory of the call, read the
   workspace the call read: with `--config` absolute, relative, and with a blank in it; with a `--dir` that is
   not above the directory, one that is above it with a nearer workspace between, and one outside every
-  workspace, and with one whose manifest is a link to that of the workspace the directory finds. With a `--dir`
+  workspace, and with one whose manifest is a link to that of the workspace the directory finds; and with a
+  `--config` given inside its own workspace, of its manifest and of another beside it. With a `--dir`
   the directory finds itself, through a link among them, with one that holds no manifest, and with neither
   flag, the lines carry no path, and a choice of the one with no manifest reads the workspace it is typed in. Each line begins with `homma` and its verb.
 - A sample's choices are lines that begin with `homma`, and each, run as printed by a shell, prints the
@@ -3816,7 +3827,9 @@ it does not know each time a session opens. It is documented and unobserved here
 Every script homma writes for the host to run is bash. One run by another shell
 hands itself to bash with its arguments and its input before anything else, since
 a shell that cannot read a line of it ends with 2, which would say that the hook
-refused. The `bash` it finds is asked first whether it is one. Where it is another
+refused. The `bash` it finds is asked first whether it is one, and the shell that
+was asked reads the script itself, so no second search for that name can give
+another. Where it is another
 shell under that name nothing can read the script, so it is not started: a row's
 script, a member's wrapper and the gate end with 2 at once and one line that says
 so, whatever the row's rule, and the notices' script ends with 0, as it does where
@@ -5114,7 +5127,9 @@ Each runs over every member of its family, never a chosen few:
   a call it cannot read handed to the hook, each field of another type, each of the
   three fields beside the input and each program it reads with failing alone among
   them; each script homma writes for the host run by another shell and answering as
-  it does under bash, and ending at once where the `bash` it finds is another shell,
+  it does under bash, with a `PATH` on which that shell and bash find two programs
+  named `bash`, with a startup file that says it was read, and by a name with no
+  slash; and ending at once where the `bash` it finds is another shell,
   the notices' with 0 and every other with 2 and its line; a
   row that blocks and is not written said to be not registered; a place
   spelled with a `.` and with a doubled `/`; the rule and the limit written onto the
@@ -6864,6 +6879,10 @@ variables, that script is floor and carries nothing of a seat.
   `0755` when it first appears; the shared file left as it is and each
   registration of homma's in it named without `--sweep-shared`, and swept with
   it.
+- `homma agents render` over templates with no seat bound, and with one that is
+  given none, saying which in its line and in its document, exit 1, an earlier
+  seat's files taken away; with no template, exit 0; and a start with no seat over
+  the same tree going on.
 - `homma agents render --against`: a directory equal to the compared seat's
   files prints nothing and exits 0; a file changed, taken out or added alone is named
   with its word and no text, exit 1; an identity's definition is not extra; a
