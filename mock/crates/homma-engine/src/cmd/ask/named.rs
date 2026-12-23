@@ -11,13 +11,28 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::{Input, Piece, SQUARE, stands_as_a_place};
+use super::{Input, Piece, SQUARE, less_ranges, stands_as_a_place};
+
+/// Marks that may close around the first of a name and a line, before the second.
+macro_rules! closing {
+    () => {
+        r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*"##
+    };
+}
 
 /// Marks that may close around the name of a file, then a line of it, by each way one is written.
-const AFTER_A_NAME: &str = r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##;
+const AFTER_A_NAME: &str = concat!(
+    closing!(),
+    r##"(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##
+);
 
-/// A line of a file before its name, and marks that may open around that.
-const BEFORE_A_NAME: &str = r##"\blines?\s+\d+(?:\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*\d+)*\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##;
+/// A line of a file before its name, marks that may close around the line, and marks that may open
+/// around the name.
+const BEFORE_A_NAME: &str = concat!(
+    r##"\blines?\s+\d+(?:\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*\d+)*"##,
+    closing!(),
+    r##"\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##
+);
 
 /// How many brackets inside one another are looked at.
 const NESTED: usize = 8;
@@ -130,6 +145,7 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
             }
         })
         .collect();
+    text = less_ranges(&text);
     for _ in 0 .. NESTED {
         for square in SQUARE.captures_iter(&text) {
             let (whole, held) = (square.get(0), square.get(1));
@@ -163,7 +179,8 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
 }
 
 /// Whether `name` is one a file has: with a letter after a dot, or in the part after its last slash. The
-/// host of a link is none, and nor is `e.g.`.
+/// host of a link is none, and nor is a word cut short, `e.g.` or `Ph.D.`: one that ends with a dot, each
+/// part of which is a letter, or one or two that begin with a capital.
 fn is_a_file(name: &str) -> bool {
     if name
         .strip_prefix("//")
@@ -171,7 +188,11 @@ fn is_a_file(name: &str) -> bool {
     {
         return false;
     }
-    let short = name.ends_with('.') && name.split('.').all(|part| part.chars().count() < 2);
+    let short = name.ends_with('.')
+        && name.split('.').all(|part| {
+            let most = if part.starts_with(char::is_uppercase) { 2 } else { 1 };
+            part.chars().count() <= most
+        });
     let after_a_dot = name
         .split('.')
         .skip(1)

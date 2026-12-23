@@ -233,6 +233,16 @@ const PAIR: &str = r"[1-9]\d*:[1-9]\d*";
 static SQUARE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[([^\[\]]*)\]").expect("the pattern reads"));
 
+/// `text` with a mark in place of each bracket of a half-open range, `[0, 5)` or `(5, 9]`, a byte for a
+/// byte. Such a range is the text's own, and its square bracket would be paired with another's.
+fn less_ranges(text: &str) -> String {
+    static RANGE: LazyLock<Regex> = LazyLock::new(|| {
+        let ends = r"(\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*)";
+        Regex::new(&format!(r"\[{ends}\)|\({ends}\]")).expect("the pattern reads")
+    });
+    RANGE.replace_all(text, "'${1}${2}'").into_owned()
+}
+
 /// `prose` with every place in it written by the name of its input, each one a quote names.
 ///
 /// # Errors
@@ -248,7 +258,7 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
     });
     let mut out = String::new();
     let mut from = 0;
-    for found in FORMS.captures_iter(prose) {
+    for found in FORMS.captures_iter(&less_ranges(prose)) {
         let whole = found.get(0).expect("a match is there");
         let Some(square) = found.name("square") else {
             if ["open", "round", "line"]
@@ -256,7 +266,7 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
                 .filter_map(|form| found.name(form))
                 .any(|form| names_an_input(form.as_str(), inputs))
             {
-                return stands_as_a_place(whole.as_str());
+                return stands_as_a_place(&prose[whole.range()]);
             }
             continue;
         };
@@ -328,7 +338,7 @@ fn split_places(pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
             }
         })
         .collect();
-    match SQUARE.captures_iter(&bare).find(|square| {
+    match SQUARE.captures_iter(&less_ranges(&bare)).find(|square| {
         let held = &square[1];
         held.contains('"') && names_an_input(held, inputs)
     }) {
