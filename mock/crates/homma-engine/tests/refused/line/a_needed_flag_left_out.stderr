@@ -1,0 +1,21 @@
+error[E0277]: a flag that must be given, or that no line can give, is left out of this line
+  --> tests/refused/line/a_needed_flag_left_out.rs:14:46
+   |
+14 |     let _ = Line::<Owing, set![Tool]>::new().typed();
+   |                                              ^^^^^ the trait `Settled` is not implemented for `Cons<line::Place<Brief, Owed>, kolli::Empty>`
+   |
+help: the following other types implement trait `Settled`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<F, T: Settled> Settled for Cons<Place<F, Open>, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<line::Place<F, Open>, T>`
+   | impl<F, T: Settled> Settled for Cons<Place<F, Given>, T> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<line::Place<F, Given>, T>`
+note: required by a bound in `line::Line::<C, P, G, O>::typed`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn typed(&self) -> Typed
+   |            ----- required by a bound in this associated function
+   |     where
+   |         G: Settled,
+   |            ^^^^^^^ required by this bound in `Line::<C, P, G, O>::typed`

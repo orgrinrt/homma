@@ -1,0 +1,18 @@
+error[E0308]: mismatched types
+  --> tests/refused/line/a_value_of_another_type.rs:15:33
+   |
+15 |         .with_value::<Limit, _>(text("3"))
+   |          ---------------------- ^^^^^^^^^ expected `Word<Number>`, found `Word<Text>`
+   |          |
+   |          arguments to this method are incorrect
+   |
+   = note: expected struct `Word<Number>`
+              found struct `Word<Text>`
+note: method defined here
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   |     pub fn with_value<F: Flag, I>(
+   |            ^^^^^^^^^^
+   |         mut self,
+   |         value: Word<<F::Kind as Valued>::Of>,
+   |         ------------------------------------

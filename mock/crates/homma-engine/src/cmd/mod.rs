@@ -48,6 +48,7 @@ pub mod milestone;
 pub mod more;
 pub mod nudge;
 pub mod org;
+pub mod read;
 pub mod registry;
 pub mod release;
 pub mod repo;

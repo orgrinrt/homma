@@ -1,0 +1,17 @@
+error[E0277]: the flag takes no value a line can give
+  --> tests/refused/line/a_flag_given_many_times.rs:15:10
+   |
+15 |         .with_value::<Many, _>(text("a"))
+   |          ^^^^^^^^^^ the trait `Valued` is not implemented for `kolli::Values<Text, 2>`
+   |
+help: the following other types implement trait `Valued`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<V: FromArg> Valued for Value<V> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `kolli::Value<V>`
+...
+   | impl<V: FromArg> Valued for Attached<V> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `kolli::Attached<V>`
+...
+   | impl<V: FromArg> Valued for Needed<V> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Needed<V>`

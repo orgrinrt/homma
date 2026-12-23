@@ -1,0 +1,43 @@
+error[E0277]: the command does not declare the flag `tool::Stray`
+  --> tests/refused/line/a_flag_the_command_does_not_declare.rs:14:46
+   |
+14 |     let _ = Line::<Plain, set![Tool]>::new().with::<Stray, _>().typed();
+   |                                              ^^^^ the trait `Give<tool::Stray, _>` is not implemented for `kolli::Empty`
+   |
+help: the following other types implement trait `Give<F, I>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<F, S, T> Give<F, Here> for Cons<Place<F, S>, T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<line::Place<F, S>, T>` implements `Give<F, Here>`
+...
+   | impl<F, S, T: Give<F, I>, I> Give<F, There<I>> for Cons<S, T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<S, T>` implements `Give<F, There<I>>`
+note: required for `Cons<line::Place<Limit, Open>, kolli::Empty>` to implement `Give<tool::Stray, There<_>>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<F, S, T: Give<F, I>, I> Give<F, There<I>> for Cons<S, T> {
+   |               ----------     ^^^^^^^^^^^^^^^^^     ^^^^^^^^^^
+   |               |
+   |               unsatisfied trait bound introduced here
+
+error[E0277]: the command does not declare the flag `tool::Stray`
+  --> tests/refused/line/a_flag_the_command_does_not_declare.rs:14:13
+   |
+14 |     let _ = Line::<Plain, set![Tool]>::new().with::<Stray, _>().typed();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Give<tool::Stray, _>` is not implemented for `kolli::Empty`
+   |
+help: the following other types implement trait `Give<F, I>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<F, S, T> Give<F, Here> for Cons<Place<F, S>, T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<line::Place<F, S>, T>` implements `Give<F, Here>`
+...
+   | impl<F, S, T: Give<F, I>, I> Give<F, There<I>> for Cons<S, T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cons<S, T>` implements `Give<F, There<I>>`
+note: required for `Cons<line::Place<Limit, Open>, kolli::Empty>` to implement `Give<tool::Stray, There<_>>`
+  --> tests/refused/line/tool/../../../../src/cmd/more/line.rs
+   |
+   | impl<F, S, T: Give<F, I>, I> Give<F, There<I>> for Cons<S, T> {
+   |               ----------     ^^^^^^^^^^^^^^^^^     ^^^^^^^^^^
+   |               |
+   |               unsatisfied trait bound introduced here

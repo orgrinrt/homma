@@ -14,6 +14,7 @@ use homma_core::config::Config;
 use homma_core::release::sh;
 
 pub(crate) mod bounded;
+pub(crate) mod kept;
 
 /// Resolve a repo-relative path against the workspace root.
 ///

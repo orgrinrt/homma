@@ -211,6 +211,50 @@ impl FromArg for AtLeastOne {
     }
 }
 
+/// Lines of a file, counted from one: `<a>-<b>`, `<a>-` to the end, or `<a>` alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LinesOf {
+    pub first: usize,
+    /// The last of them, none to the end of the file.
+    pub last:  Option<usize>,
+}
+
+/// A range of lines, which opens at one or later and never ends before it opens.
+#[derive(Debug)]
+pub struct LineRange;
+
+impl FromArg for LineRange {
+    type Err = NotOne;
+    type Value<'a> = LinesOf;
+
+    const NAME: &'static str = "a-b";
+
+    fn from_arg(text: &str) -> Outcome<LinesOf, NotOne> {
+        const FORM: &str = "lines are `<a>-<b>`, `<a>-` or `<a>`, whole numbers from one";
+        let number = |text: &str| {
+            let digits = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+            text.parse::<usize>().ok().filter(|n| digits && *n > 0)
+        };
+        let (first, last) = match text.split_once('-') {
+            None => (number(text), number(text).map(Some)),
+            Some((first, "")) => (number(first), Some(None)),
+            Some((first, last)) => (number(first), number(last).map(Some)),
+        };
+        match (first, last) {
+            (Some(first), Some(Some(last))) if last < first => {
+                Outcome::Err(NotOne("the range ends before it starts"))
+            },
+            (Some(first), Some(last)) => {
+                Outcome::Ok(LinesOf {
+                    first,
+                    last,
+                })
+            },
+            _ => Outcome::Err(NotOne(FORM)),
+        }
+    }
+}
+
 /// A path, which is never empty.
 #[derive(Debug)]
 pub struct FilePath;
@@ -280,3 +324,27 @@ noted!(
     /// The directory `--dir` names.
     WorkspaceDir => dir
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Mutation that fails it: a line zero, a sign or a gap read as a number, or a range read backwards.
+    #[test]
+    fn a_range_of_lines_is_read_in_its_three_forms_and_refused_in_any_other() {
+        let read = |text| {
+            match LineRange::from_arg(text) {
+                Outcome::Ok(lines) => Ok((lines.first, lines.last)),
+                Outcome::Err(why) => Err(why.0),
+            }
+        };
+        assert_eq!(read("3"), Ok((3, Some(3))));
+        assert_eq!(read("3-"), Ok((3, None)));
+        assert_eq!(read("3-3"), Ok((3, Some(3))));
+        assert_eq!(read("3-12"), Ok((3, Some(12))));
+        assert_eq!(read("9-3"), Err("the range ends before it starts"));
+        for refused in ["", "-", "-3", "0", "0-3", "+3", "3-+4", "3 -4", "3-4-5", "a", "3:4"] {
+            assert!(read(refused).is_err(), "{refused}");
+        }
+    }
+}

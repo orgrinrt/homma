@@ -1013,6 +1013,7 @@ homma what       which tool, script, verb, skill or rule does a thing, found by 
 homma search     one question across the indexes of the content repository and the members
 homma summarise  a large text read by one isolated call of a small model, and its summary
 homma ask        a question answered over a command's output, with none of the output
+homma read       a file, or first what a long one holds and the lines that give the rest
 homma more       the rest of an answer an earlier call cut, by the number it was kept under
 homma surface    the surface keys of a seat: written to every place homma reaches, checked at a start, listed
 homma start      a session's start: the binding, the surface, and the bound seat's steps and repositories, in order
@@ -1241,8 +1242,8 @@ rules ask for every line of the summary to begin with the place it summarises:
 the `path:line` or key the content names, or else `line <n>`. A summary line is
 one that starts `- `; the function counts those whose first word is neither
 `line` followed by a number nor a word holding a `:`, and where any are, the
-summary carries a last line saying how many, so a summary that lost its evidence
-says so. The rules are a constant of the module, and the first sixteen hex digits
+summary carries a last line saying how many and to look for those in the whole text, so a
+summary that lost its evidence says so. The rules are a constant of the module, and the first sixteen hex digits
 of their BLAKE3 digest are their version, which anything keeping summaries keys
 on.
 
@@ -1427,7 +1428,8 @@ does not fail the ask.
 Nothing is kept forever. An entry, a partial or an answer alike, expires a set
 time after it was last read: a hit stamps it read now, and a written entry is read
 as it is written. The cache is also capped by size, and past the cap the least
-recently read entries go first until it is under. Both numbers are under `[ask]`.
+recently read entries go first until it is under. Both numbers are under `[ask]`, and bound
+what `homma read` keeps in the clone the same way.
 The sweep runs on every ask, before the question is answered, and prints nothing;
 an entry it cannot read or remove is left where it is and the ask goes on. An
 entry is written beside its place under a dot name and renamed over it. The
@@ -1460,6 +1462,138 @@ to the caller's pipeline, which sees it as it sees any, and output of a command
 that failed is asked about like any other. With stdin a terminal, nothing was
 piped and reading it would wait on a person who is not typing, so the ask says
 nothing was piped to it and exits 1 without reading.
+
+### Reading a file
+
+`homma read <path>` prints a file, or first what a long one holds. A file of at most `whole_bytes`
+under `[read]`, 24000 where not set, is printed whole. The figure is two of the frame's caps, worked
+from the same prices and not measured, and it is a value of its own since the size an overview serves
+a reader from and the size an answer is cut at are two questions. It counts as no less than a cap and
+the 4000 bytes an abstract may have, so the raw file always holds at least a cap more than the abstract
+that offers it.
+
+What a longer file gives is chosen in one place, by the ending of its name:
+
+- Prose, a name with one of the endings in `prose` under `[read]`, `.md`, `.md.tmpl`, `.markdown`,
+  `.txt`, `.rst` and `.adoc` where not set, gives its abstract and the choices after it.
+- Any other file is printed through the frame, cut at the cap with its rest under a number, and one
+  line on standard error says that nothing here reads such a file for an outline. No summary is made
+  of it. An outline of code is a third answer of this same choice, for the endings a language's reader
+  takes, and no reader is there yet.
+
+The abstract is one isolated call of the summarising pass's model under rules of its own: a sentence on
+what the file is, at most twelve lines each starting `- ` with the place it names, `line <n>` of the
+file and nothing else, and a last line `Holds: whole` or `Holds: part`, whether the lines say all a
+reader would need to know is in the file. An answer with no summary line, with no such last line or of
+over 4000 bytes is a failed call. The last line is kept and not printed. Where it says `part` the first
+choice is `the full summary`, `homma read --summary <path>`, offered whatever the summary comes to,
+since its length is not known before it is made; the last choice is always `the full raw file`, `homma
+read --whole <path>`. The path is as the caller wrote it.
+
+The summary is the summarising pass over the whole text, with a brief that asks for `line <n>` as every
+place, made when it is asked for and not before. One that is no shorter than the file is kept and not
+printed: the file is printed in its place. A text that does not fit one call has its summary made
+first, in parts, and its abstract made of that summary, given without the headings of the parts and
+with the places to be copied as they stand; both are kept. Where that summary does not fit one call
+either there is no abstract, and the reason says so.
+
+The whole text of the file is what the pass is sent, by the first of the two that is asked for, and that
+holds of a file git ignores and of one outside the workspace as of any other. What is prose is told by
+the name as it was typed, so a link sends whatever it leads to. `--whole`, a range and a short file send
+nothing.
+
+Where nothing is kept and the pass is off, or a call failed, the file is printed through the frame, the
+reason is one line on standard error, and the exit is 0. Nothing is kept of a failed call. Outside a
+workspace every value is its default, so the pass is off.
+
+Three flags ask for one form of a file, and at most one is given:
+
+- `--lines <a>-<b>` prints those lines, `<a>-` from there to the end and `<a>` that line alone, counted
+  from one. A range past the end prints what there is; one that starts past it, and one that ends
+  before it starts, are each refused.
+- `--summary` prints the summary, through the frame, and a file at or under the threshold whole, with
+  no call. It is refused for a file that is not prose.
+- `--whole` prints the file.
+
+The rest of a file that was cut lies where the frame keeps every rest and for as long, a private file's
+too.
+
+A file printed whole and a range are never cut, and are the file's own bytes with nothing before a
+line, so a text found there is in the file. An abstract has one line on standard error: that it is one,
+of how many bytes and lines, and whether it was kept or made now. Under `--output json` the answer is a
+document with `path`, `bytes`, `lines`, `form` (`whole`, `range`, `abstract`, `summary`), `text`,
+`holds_whole` beside an abstract and `note` where a reason was said, and the text is never cut.
+
+A path that is missing, is no file or cannot be read, and a file that is not UTF-8, are each said in a
+line with exit 1 and nothing printed.
+
+An abstract and a summary are kept by a key of the digest of the file's bytes, the names of what
+answers, as `homma ask` keys by, and one version over the abstract's rules, the summary's brief and the
+pass's rules, so a file is read by a model once while its bytes stand, under whatever name, and a
+change of the rules reads it again. A kept one is used before anything else is asked, the pass being
+off or not.
+
+Where they are kept follows from the bytes that were read. Where they are the ones `HEAD` holds, at the
+path the file resolves to, in the repository of the workspace root, or in a member's own clone where
+`members` under `[read]` is true, false where not set, they are kept in the content repository, in
+`summaries` under `[paths]`, made whole where it is missing, so every clone of it has them. homma
+writes there and commits nothing, as with a capture, so the workspace commits the directory. Anything
+else may hold what nobody meant to track, and an overview of it is as private as it is: a file reached
+by a link that leads elsewhere, one edited or only staged, one git ignores, one outside, one a filter of
+git's rewrites, one of a member not named so. Theirs are under `homma/read/` in the workspace root's git
+directory, untracked, and swept by the numbers `[ask]` has for what `homma ask` keeps. Both places are
+asked for an entry, the content repository's first, and one found in the clone for bytes that are
+committed by then is written to the content repository with no call. An entry is read wherever the
+directory leads and is never written through a link out of the root. A member that is a link to a
+repository elsewhere is a member like any other. One run at a time writes an entry with the content,
+under a lock of the clone, so two at once keep one and neither says it is not kept. A store that cannot be written, and
+a workspace root in no repository, are said on standard error and do not fail the read.
+
+An entry of the content repository never changes, so a merge of two clones only adds. A model does not
+answer twice alike, so two clones can make two texts for one key: the name of an entry is its kind, its
+key and then the digest of the text it holds, so both stand, and a reader takes the first by name, the
+same one everywhere. One that is there is not written again, and one whose text is not of the digest in
+its name is no entry. homma takes none away. Each can be made again, so a workspace that finds the store
+too large deletes from it.
+
+The tests that hold it, each call a stand-in for the model's:
+
+- A prose file of exactly the threshold is printed as it is with no call made, and one a byte longer
+  gives its abstract and choices. A file that is not prose, of the same two sizes: whole, and through
+  the frame with its line on standard error, with no call either time. A `whole_bytes` under a cap and
+  4000 is read as those.
+- Each form of a range of a long file is whole and makes no call, one past the end prints what there is,
+  and one that starts past it and one that ends before it starts are refused.
+- The same bytes read again under another name make no call, and nor does a read in a second clone the
+  content was carried to by git, whose own store is empty. A byte changed, other rules and another model
+  each make one.
+- `part` offers the summary and `whole` does not, and each choice, run as printed, prints what it names,
+  of a path with a space in it and of one that opens with a dash.
+- The content directory is unchanged on disk after a read of an ignored file, one never added, one only
+  staged, a tracked one with an edit, one outside the workspace, a tracked link to each, and a member's
+  while `members` is false. A second read of each makes no call. A member's is kept there where it is
+  true.
+- A repository inside the root that has the root for its work tree leaves nothing with the content of what
+  is committed in it.
+- A run that keeps an entry waits while another does.
+- A summary with no line of a place and one over a call refuse the abstract; an entry of the clone longer
+  unread than `[ask]` allows is taken away by a read.
+- An edited file read, committed and read again makes one call, and its entry is in the content
+  repository after the second.
+- Two texts under one key both stand and the first by name is read; one whose text is not of its digest
+  is passed over.
+- A kept entry is printed with the pass off.
+- An answer without its last line, an empty one, one of over 4000 bytes, and the pass off with nothing
+  kept: the file through the frame, the reason, exit 0, nothing kept.
+- A file too long for one call has its summary made first and its abstract made of that, and the
+  places of the abstract are lines of the file.
+- A summary no shorter than its file gives the file. `--summary` of a file that is not prose is refused,
+  and of a short one makes no call.
+- A store that cannot be written, a root in no repository and a file read outside a workspace: the
+  answer all the same.
+- The JSON document of each form.
+- Two of the three flags together are refused, as are a missing file, a directory and a file that is
+  not UTF-8.
 
 `homma capture --title <title>` reads an agent session's transcript and writes
 what the person typed into it, and every question put to them with the options
@@ -2166,13 +2300,27 @@ a deny line of the verb behind it, nor a person asked to approve it would see mo
 a choice is taken by typing its line, a call of the verb it names and allowed as that verb.
 
 A choice's line is built from the declarations and not written as text. It names the command by its
-type under the trail of commands that reaches it, each flag of the command's own by its type, and
-takes the words of its operands as values, so its words are the names and spellings the declarations
-hold. A flag the command does not declare does not build, and neither does a flag of the root, which
-is the caller's to give. It is written out for a shell: `homma` and the names of the commands, a flag
-with its value written onto it, `--flag=value`, since the reader takes no separated value that opens
-with a dash, `--` before the operands where one of them opens with a dash, and a word a shell would
-read as more than itself in single quotes.
+type under the trail of commands that reaches it and each flag of the command's own by its type, so
+its words are the names and spellings the declarations hold, and it is a line the reader takes once
+it is typed. Whatever is known where a line is written is held by the build. These do not build: a flag
+the command does not declare, and one of the root, which is the caller's to give; a switch given a
+value, and a flag that takes one given bare; a flag given twice; a line that leaves out a flag or an
+operand that must be given; an operand more than the command takes; and a word given to a list. No
+verb offers a line that gives a list, so a list that may be left out is left out, and a command that
+must have a word in one has no line here. Nor has one with a tail handed on unread or with a counted
+flag, and a flag that may be given more than once is one a line leaves out.
+
+A value and an operand are each a word that was read by the value type the declaration names, and
+there is no other way to make one, so a word read for one type is not taken for another. What the type
+refuses is refused there, in the type's own words, and so is a text with a NUL in it, which no argument
+of a process holds.
+
+A line is written out for a shell: `homma` and the names of the commands; a flag with its value written
+onto it, `--flag=value`, since the reader takes no separated value that opens with a dash; `--` before
+the operands where one of them opens with a dash, and where the command holds commands, so no operand
+is read as a flag or as a command. A word a shell would read as more than itself is in single quotes,
+and one with a control character in it, a newline or an escape among them, is written `$'...'` with the
+character spelled out, as bash and zsh read it, so a choice is always one line.
 
 Under `--output json` a verb prints its whole document: nothing is cut and nothing is kept, since a
 program reading it composes its own next line.
@@ -2245,8 +2393,11 @@ without one.
   nothing.
 - A sample's choices are lines that begin with `homma`, and each, run as printed by a shell, prints the
   lines of the count it names. A line built with an operand that opens with a dash is read back by the
-  reader as the same words, and one with a value that holds a space, a quote and a `$` by a shell. A
+  reader as the same words, and so is one whose operand is the name of a command beside it; one with a
+  value that holds a space, a quote, a `$` and a newline is read back by a shell, and is one line. A
   cut answer with choices prints them after its head.
+- Each line the build refuses is a fixture that does not compile, beside one that differs in that alone
+  and does. A text its value type refuses, and one with a NUL, make no word.
 - A call that keeps something waits while another holds the store's lock.
 - A number never kept, and one whose entry was taken away, exit 1 with the line; a number is not given
   again after its entry is gone.
@@ -2620,6 +2771,14 @@ refuses nothing for a hook that fails, the tool having run or the exit being
 passed over. The events where it does refuse are listed beside the host's
 events, so one added to those takes no `block` until it is listed as well. A row
 of the project carries no rule, and a failure of its hook is read as under none.
+
+All of this is the host's hooks page's to say, at `code.claude.com/docs/en/hooks`
+as read on 29 October 2026: the field, its two words and the version that reads
+it, the ways a hook fails, the events it lists, and what each does with an exit
+of 2. A failure under `block` does the same, but on `PermissionRequest`, where
+it denies and an exit of 2 does not, and on `Stop`, `SubagentStop`,
+`TaskCompleted` and `TeammateIdle`, where the rule has no effect. It is
+documented and unobserved here.
 
 The registration of a row of the user place carries the row's matcher where the
 row gives one and none where it gives none, since the host reads no matcher as
@@ -3862,7 +4021,11 @@ Each runs over every member of its family, never a chosen few:
   hook failing in each way, its time and a signal among them, refusing the call
   under `block` and letting it go on under `continue` and under no rule, by the
   verb that runs a session's hooks as the host does, but for an object that does
-  not parse, which that verb takes for a refusal under every rule.
+  not parse, which that verb takes for a refusal under every rule. And the whole
+  way at once: a row, the settings file written from it, and a call whose hook
+  gives no answer, a program standing in for the one that reads a shell call,
+  which outlasts its time or ends on a signal, refused under `block` and let go
+  on under no rule.
 - The commit gate under an answer without the hooks: no path set, and one set
   beside another surface, judged as with the answer whole; one set with neither,
   one line on standard error and no refusal.
