@@ -22,9 +22,10 @@ operand! {
 
 command! {
     /// The pages are the files under the `stores` of `[fetch]` in the manifest, each beside a record of
-    /// its address. One that is held is answered with its place, and nothing is asked of the web. Where
-    /// none is, or with `--again`, the `command` of the table is started with the address, and the page
-    /// it filed is the answer. An address is compared without its fragment.
+    /// its address. One that is held, or held under an address near it, is answered with its place, and nothing is
+    /// asked of the web; nor is it where a record that may be of the address does not read. Where none is
+    /// held, or with `--again`, the `command` of the table is started with the address, and the page it
+    /// filed is the answer. An address is compared without its fragment.
     pub Fetch = "fetch", "Where a page of the web is in the workspace, fetched and filed where it is not" {
         flags: [Again],
         operands: [Url, Words],
