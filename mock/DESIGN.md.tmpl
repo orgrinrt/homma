@@ -3719,7 +3719,8 @@ cannot run, as a row of the user place is registered whether
 or not it is, and is reported as any other row that cannot run: its hook then
 fails until the script is back, and the regen that says so does not take the
 guard away. One that names a repository the workspace does not have is reported
-too and held to the others it names, and is not written where it names no other.
+too and held to the others it names, and is not written where it names no other,
+and what is reported of its script then says that it is not registered.
 
 All of this is the host's hooks page's to say, at `code.claude.com/docs/en/hooks`
 as of 2 December 2026: the field, its two words and the version that reads
@@ -3729,6 +3730,11 @@ it denies and an exit of 2 does not, and on `Stop`, `SubagentStop`,
 `TaskCompleted` and `TeammateIdle`, where the rule has no effect.
 `PreSkillShellCommand` needs a host of 2.1.332, and an older one warns of an event
 it does not know each time a session opens. It is documented and unobserved here.
+
+Every script homma writes for the host to run is bash. One run by another shell
+hands itself to bash with its arguments and its input before anything else, since
+a shell that cannot read a line of it ends with 2, which would say that the hook
+refused.
 
 The registration of a row of the user place carries the row's matcher where the
 row gives one and none where it gives none, since the host reads no matcher as
@@ -3777,8 +3783,13 @@ only observes. Where it denies, it costs a false refusal: a bare word equal to a
 repository's path, as in `echo engine`, lands there, and a guard that denies on
 anything it is handed denies a call that touched nothing of its repository.
 What the wrapper cannot see is a relative path with a space in it, a path
-spelled through a variable, and whatever a script the command runs goes on to
-do. A guard that needs those reads the command itself.
+spelled through a variable, a glob or a brace that spells a repository's path, a
+quote or a backslash inside one, a directory above the repository named whole, as
+in `rm -rf .`, and whatever a script the command runs goes on to do. Nor does it
+follow a link: a path through one that leads into the repository is not seen, and
+a session whose directory reaches the workspace through one that its wrapper is
+not reached by is read as being elsewhere. A guard that needs those reads the
+command itself.
 
 A path is read with each `.` component and each doubled `/` in it taken out, in a
 file's path and in a command's words, so a place spelled another way is the same
@@ -3786,10 +3797,12 @@ place.
 
 A call the wrapper cannot read lands everywhere, as a path that climbs does: one
 that is empty, is no JSON or is no one table; one where a field the wrapper
-reads is there and is no text; one that names a place in a field it does not
-read, as a batch of calls does under `tool_calls`, a changed configuration under a
-`file_path` of its own and a worktree taken away under `worktree_path`; and any
-call where a program the wrapper reads with fails. The hook is handed the call as it
+reads is there and is no text; one that names its place in one of three fields
+beside the tool's input, a batch of calls under `tool_calls`, a changed
+configuration under a `file_path` of its own and a worktree taken away under
+`worktree_path`; and any call where a program the wrapper reads with fails. A
+place in any other field is not seen, as one in a tool's `directory` is not, and
+such a call is narrowed by the rest of what it says. The hook is handed the call as it
 came, and what it makes of it is the hook's own, a failure held to its rule among
 them.
 
@@ -4841,7 +4854,11 @@ wrapper there carries, which is the row as the last regen wrote it, so a row
 changed since is the regen's to write and no drift. Those registrations are the
 clone's and no seat's, so they are compared whether or not a seat is bound, and
 `homma agent regen` is what writes them again. Both are named by the entry
-`hooks` and the place, and neither stops a start.
+`hooks` and the place, and neither stops a start. Where no seat is bound and the
+local file or the wrappers cannot be read, a file that does not parse among them,
+the check says so in one line naming the path, makes the rest of the check, and
+exits 1 where nothing in it stops. A start goes on then, as over a registration
+that is missing there: no line of a seat was written for it to run on.
 
 A produced key's value is laid by `put` alone, into both places; `write` lays
 none and leaves the key as the last `put` left it. So `check` compares a
@@ -4992,8 +5009,10 @@ Each runs over every member of its family, never a chosen few:
 - A registration of a hook row changed by hand at each of the two places: each
   field of its handler taken out, changed and put in alone, named `differs` at
   that place and nothing else; the registration taken out, `missing`; as written,
-  no line; the project's named with no seat bound, and a local file that does not
-  parse refused by its place there too.
+  no line; the project's named with no seat bound; a local file that does not
+  parse refused by its place where a seat is bound, and with none named by it at
+  exit 1, a start over it going on at each source with its calls not held, and one
+  whose environment lacks what a row stops for still stopped.
 - The failure rule of a hook row, at each place: each of the host's two words taken, any other
   value refused naming them, and `block` refused beside each field that is not
   waited for and, over every event of the host, on each where a failure refuses
@@ -5006,8 +5025,11 @@ Each runs over every member of its family, never a chosen few:
   notices that answers 0 for each, and a call too long for the shell to hand on,
   each a failure under `block`; a row that blocks written, registered and
   reported while its script cannot run;
-  a call it cannot read handed to the hook, each field of another type, each field
-  it does not read and each program it reads with failing alone among them; a place
+  a call it cannot read handed to the hook, each field of another type, each of the
+  three fields beside the input and each program it reads with failing alone among
+  them; each script homma writes for the host run by another shell and answering as
+  it does under bash; a
+  row that blocks and is not written said to be not registered; a place
   spelled with a `.` and with a doubled `/`; the rule and the limit written onto the
   registration of a guard that stands already; and a
   hook failing in each way, its time and a signal among them, refusing the call
@@ -5142,7 +5164,8 @@ record sees it.
    tree, `homma surface write` for the bound seat, the agent files, then
    `homma surface check` and `unlisted`; a refusal of the first two refuses
    the start at the surface, a stopping miss or a drift that stops stops the
-   start with the check's exit 2 and its one line, and either way no step runs. `unlisted` is handed
+   start with the check's exit 2 and its one line, and either way no step runs. A check that
+   exits 1 has printed its lines, and the start goes on. `unlisted` is handed
    the host's version, the first line of
    what the program `[start] host_version` names prints; where the key is
    unset, it is not handed one and says so once.
@@ -5175,7 +5198,8 @@ seat's surface, in this order, each only once the one before it passed:
    corpus, at every start; for a session with no binding none, the files the
    record holds as homma's taken away by that section's law.
 4. `homma surface check`. A stopping miss, or a drift that stops, stops the
-   start with exit 2 and its line; what 2 and 3 wrote stays written.
+   start with exit 2 and its line; what 2 and 3 wrote stays written. An exit of
+   1 stops nothing.
 5. `homma surface unlisted`.
 
 A start refused at 1 leaves every file of the tree and of the home as they
@@ -5367,7 +5391,9 @@ or the template by name, that `homma start --dir <root>`, its one repair as
 the section on holding the calls says, run after the row, path or template is
 mended, runs part 3 again, and that `homma start show` lists any other cause. Part 3 is refused where git does not ignore
 a path to be written; where the surface's write exits 1, a guarded row among
-its causes; where a place does not parse; where a template does not render; and
+its causes; where a place of a bound seat does not parse, while a start with no
+seat goes on over a local file that does not, as the section on the surface of a
+seat says; where a template does not render; and
 where a class names a template that is not authored, or two classes one, which
 `homma seat check` refuses before any start, the start's refusal standing
 behind it, and where the clone was bound again from another tree while the
