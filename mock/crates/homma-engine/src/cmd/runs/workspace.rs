@@ -34,7 +34,7 @@ use crate::cmd::{
 impl Runs<cli::status::Status, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::status::Status, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
-        let full = **args.flag::<cli::status::Full, _>();
+        let full = args.flag::<cli::status::Full, _>().get();
         let named = args
             .flag::<cli::status::Only, _>()
             .iter()
@@ -99,7 +99,7 @@ impl Runs<cli::org::Add, set![cli::org::Org, Homma]> for Engine {
         let role: RoleArg = given(args.flag::<OrgRole, _>(), "--role")?;
         let handle = given(args.operand::<Handle, _>(), "handle")?;
         let mut id = homma_api::Identity::new(role.into(), handle.to_string());
-        id.staffed = **args.flag::<Staffed, _>();
+        id.staffed = args.flag::<Staffed, _>().get();
         id.nickname = text(args.flag::<Nickname, _>());
         id.full_name = text(args.flag::<FullName, _>());
         id.domain = text(args.flag::<Domain, _>());
@@ -190,7 +190,7 @@ impl Runs<cli::verify::Verify, set![Homma]> for Engine {
     fn run<'a>(&mut self, args: Bound<'a, cli::verify::Verify, set![Homma]>) -> Result<Outcome> {
         let g = globals!(self, args);
         let cfg = load_config(&g)?;
-        verify::run(&cfg, **args.flag::<cli::verify::Forge, _>(), g.output)
+        verify::run(&cfg, args.flag::<cli::verify::Forge, _>().get(), g.output)
     }
 }
 
@@ -310,9 +310,9 @@ impl Runs<cli::migrate::Migrate, set![Homma]> for Engine {
         let cfg = load_config(&g)?;
         let opts = migrate::Opts {
             to_owner: word(args.flag::<ToOwner, _>()),
-            to_org:   **args.flag::<ToOrg, _>(),
+            to_org:   args.flag::<ToOrg, _>().get(),
             source:   word(args.flag::<Source, _>()),
-            dry_run:  **args.flag::<DryRun, _>(),
+            dry_run:  args.flag::<DryRun, _>().get(),
         };
         migrate::run(&cfg, repo, to, opts, g.output)
     }

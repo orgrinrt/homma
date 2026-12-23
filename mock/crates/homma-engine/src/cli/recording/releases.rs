@@ -45,7 +45,7 @@ macro_rules! auth_verb {
                     held:    vec![
                         (
                             <auth::NoBrowser as Flag>::LONG,
-                            if **args.above::<auth::NoBrowser, _>() {
+                            if args.above::<auth::NoBrowser, _>().get() {
                                 vec![String::new()]
                             } else {
                                 Vec::new()

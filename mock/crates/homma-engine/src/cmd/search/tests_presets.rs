@@ -358,7 +358,7 @@ fn the_search_takes_every_field_of_the_crate_as_a_flag_and_no_other() {
         assert!(longs.contains(&field), "no flag for `{field}`: {longs:?}");
     }
     // And no other: every flag but the search's own is a field of the crate.
-    let own = ["in", "preset", "members", "limit", "summarise"];
+    let own = ["in", "preset", "members", "limit", "summarise", "form"];
     let others: Vec<&str> = longs
         .iter()
         .copied()

@@ -26,20 +26,24 @@ use kolli::{
     Count,
     Empty,
     Flag,
+    FlagKind,
+    FlagSet,
     FromArg,
     Handler,
+    Here,
     Needed,
     One,
     Operand,
+    OperandKind,
     Optional,
     Outcome,
     Rest,
     Switch,
+    There,
     Trail,
     Value,
     Values,
 };
-use kolli_args::{FlagKind, FlagSet, Here, OperandKind, There};
 
 /// A text the value type `V` has read, which is the one way to make one: the reader reads it again
 /// when the line is typed, and takes it.
@@ -471,7 +475,7 @@ where
             .collect();
         words.reverse();
         words.extend(self.flags.iter().cloned());
-        let holds_commands = *<C::Sub as CommandSet>::LEN != 0;
+        let holds_commands = <C::Sub as CommandSet>::LEN.host() != 0;
         let dashed = self.operands.iter().any(|word| word.starts_with('-'));
         if dashed || (holds_commands && !self.operands.is_empty()) {
             words.push("--".to_string());

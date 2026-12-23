@@ -7,7 +7,8 @@
 //! settings unless set, or the user settings. `args` and `handler` belong to a
 //! row of the user place only, `repos` to a row of the project only.
 
-use homma_api::{AgentTable, HookPlace};
+use homma_api::agent_hooks::AGENT_EVENTS;
+use homma_api::{AgentTable, HandlerValue, HookPlace};
 
 fn parse(text: &str) -> Result<AgentTable, String> {
     toml::from_str::<AgentTable>(text).map_err(|e| e.to_string())
@@ -110,4 +111,121 @@ fn a_row_of_the_user_place_with_no_matcher_has_none_and_one_with_a_matcher_has_i
         "*",
         "a row of the project is still registered for every tool"
     );
+}
+
+/// A row of the user place on `event` whose handler is `handler`.
+fn guard(event: &str, handler: &str) -> Result<AgentTable, String> {
+    parse(&format!(
+        "[[hooks.{event}]]\nplace = \"user\"\nrun = \"scripts/guard\"\nhandler = {{ {handler} }}\n"
+    ))
+}
+
+// Mutation that fails it: the field left out of the host's own, or a word of it taken for none.
+#[test]
+fn a_row_says_by_either_of_the_host_s_words_what_its_failure_makes_of_the_call() {
+    for word in ["block", "continue"] {
+        let table = guard(
+            "PreToolUse",
+            &format!("timeout = 5, onFailure = \"{word}\""),
+        )
+        .unwrap();
+        let (_, row) = table.hooks.iter().next().unwrap();
+        assert_eq!(
+            row.handler().get("onFailure"),
+            Some(&HandlerValue::Text(word.to_string()))
+        );
+    }
+}
+
+// Mutation that fails it: the name of the field alone checked, so a word the host does not know is
+// registered and the guard refuses nothing.
+#[test]
+fn a_failure_rule_the_host_has_no_word_for_is_refused_naming_the_two_it_has() {
+    for value in ["\"blok\"", "\"Block\"", "\"\"", "true", "1"] {
+        let err = guard("PreToolUse", &format!("onFailure = {value}")).unwrap_err();
+        assert!(err.contains("continue, block"), "{value}: {err}");
+    }
+}
+
+// Mutation that fails it: a row registered that says it refuses, and whose answer the host does not
+// wait for.
+#[test]
+fn a_row_that_would_refuse_and_is_not_waited_for_is_refused_naming_the_field() {
+    for field in ["async", "asyncRewake"] {
+        for value in ["true", "\"true\"", "1"] {
+            let err = guard(
+                "PreToolUse",
+                &format!("onFailure = \"block\", {field} = {value}"),
+            );
+            assert!(
+                err.as_ref()
+                    .is_err_and(|e| e.contains(&format!("a `{field}` that is not false"))),
+                "{value}: {err:?}"
+            );
+        }
+        // The controls: the field off, and a rule that lets the call go on.
+        for handler in [
+            format!("onFailure = \"block\", {field} = false"),
+            format!("onFailure = \"continue\", {field} = true"),
+        ] {
+            assert!(guard("PreToolUse", &handler).is_ok(), "{handler}");
+        }
+    }
+}
+
+/// Every event of the host, and whether its documentation has a hook that fails under `block` refuse
+/// what it was run for.
+const REFUSES: [(&str, bool); 33] = [
+    ("SessionStart", false),
+    ("Setup", false),
+    ("UserPromptSubmit", true),
+    ("UserPromptExpansion", true),
+    ("PreToolUse", true),
+    ("PermissionRequest", true),
+    ("PermissionDenied", false),
+    ("PostToolUse", false),
+    ("PostToolUseFailure", false),
+    ("PostToolBatch", true),
+    ("Notification", false),
+    ("MessageDisplay", false),
+    ("SubagentStart", false),
+    ("SubagentStop", false),
+    ("TaskCreated", true),
+    ("TaskCompleted", false),
+    ("Stop", false),
+    ("StopFailure", false),
+    ("TeammateIdle", false),
+    ("InstructionsLoaded", false),
+    ("ConfigChange", true),
+    ("CwdChanged", false),
+    ("DirectoryAdded", false),
+    ("FileChanged", false),
+    ("WorktreeCreate", true),
+    ("WorktreeRemove", true),
+    ("PreCompact", true),
+    ("PostCompact", false),
+    ("PreModelSwitch", true),
+    ("PostModelSwitch", false),
+    ("Elicitation", true),
+    ("ElicitationResult", true),
+    ("SessionEnd", false),
+];
+
+// Mutation that fails it: an event left out of those a failure refuses on, or one added to them.
+#[test]
+fn a_row_says_that_its_failure_refuses_only_on_an_event_where_the_host_refuses() {
+    assert_eq!(REFUSES.map(|(event, _)| event), AGENT_EVENTS);
+    for (event, refuses) in REFUSES {
+        let made = guard(event, "onFailure = \"block\"");
+        if refuses {
+            assert!(made.is_ok(), "{event}: {made:?}");
+        } else {
+            assert!(
+                made.as_ref()
+                    .is_err_and(|e| e.contains("the host refuses nothing on that event")),
+                "{event}: {made:?}"
+            );
+        }
+        assert!(guard(event, "onFailure = \"continue\"").is_ok(), "{event}");
+    }
 }

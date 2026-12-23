@@ -11,12 +11,11 @@
 //! exits non-zero.
 
 use std::fmt;
-use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use homma_core::Config;
-use kolli::{Handler, Maybe, Refusal};
+use kolli::{Handler, Maybe, Refusal, USize};
 
 use crate::cli::{Homma, OutputFormat};
 
@@ -114,7 +113,7 @@ impl Globals {
         config: &Maybe<&str>,
         dir: &Maybe<&str>,
         output: &Maybe<OutputFormat>,
-        verbosity: &impl Deref<Target = usize>,
+        verbosity: &USize,
     ) -> Self {
         let path = |held: &Maybe<&str>| {
             match held {
@@ -129,7 +128,7 @@ impl Globals {
                 Maybe::Is(format) => *format,
                 Maybe::Isnt => OutputFormat::Human,
             },
-            verbosity: u8::try_from(**verbosity).unwrap_or(u8::MAX),
+            verbosity: u8::try_from(verbosity.host()).unwrap_or(u8::MAX),
         }
     }
 }
@@ -153,7 +152,7 @@ impl Engine {
         config: &Maybe<&str>,
         dir: &Maybe<&str>,
         output: &Maybe<OutputFormat>,
-        verbosity: &impl Deref<Target = usize>,
+        verbosity: &USize,
     ) -> Globals {
         let globals = Globals::from_held(config, dir, output, verbosity);
         (self.logging)(globals.verbosity);

@@ -20,6 +20,8 @@ pub use homma_core::testing::global_configs_now;
 
 #[cfg(unix)]
 pub mod changes;
+#[cfg(feature = "search")]
+pub mod corpus;
 #[cfg(target_os = "linux")]
 pub mod ended;
 pub mod handing;
