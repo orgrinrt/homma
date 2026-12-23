@@ -310,8 +310,9 @@ were written as, empty unless set; and `listing_limit`, `LISTING_LIMIT`, a
 thousand, by default, the most hits a listing gives where `--limit` is not
 given; `beside`, the names of the presets whose top hits stand beside a
 question's, none unless set; `beside_limit`, `BESIDE_LIMIT`, three, by
-default, how many each of them gives; and `cite_max_bytes`, `CITE_MAX_BYTES`, 8 MiB by default and
-never nothing, how much of a file a citation is looked for in. `SearchConfig::shipped` is the presets homma ships, read from a TOML
+default, how many each of them gives; `cite_max_bytes`, `CITE_MAX_BYTES`, 8 MiB by default and
+never nothing, how much of a file a citation is looked for in; and `wait_secs`, `WAIT_SECS`, 10 by default,
+the most seconds a run waits for other writers of its indexes, where 0 is no wait. `SearchConfig::shipped` is the presets homma ships, read from a TOML
 table in the crate's own data through the same serde path, and
 `SearchConfig::preset` takes a preset by its name from `presets` first and from
 the shipped ones after, a declared row of a shipped name replacing it whole;

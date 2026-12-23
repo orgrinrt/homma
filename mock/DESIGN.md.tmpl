@@ -1099,13 +1099,15 @@ crate's trunk reads it. A version that does not read as a number on either side
 gets no word beyond the crate's. A search in which no index could be asked, each
 refused or not built, opens with `no index could be asked` and the question;
 `nothing in any index answers` is said only where an index was asked and held
-no hit. A listing is the same: with no index asked it opens with `no index
+no hit, and the same line says how many of the indexes were not asked, so an answer from a clone whose
+indexes are not built yet does not read as there being nothing. A listing is the same: with no index asked it opens with `no index
 could be asked` and the filters it lists by, and `nothing any index holds is
-kept by` is said only where an index was asked and listed nothing. Every member opened
+kept by` is said only where an index was asked and listed nothing, with the same count of the others. Every member opened
 for is a line: one whose index is not built is reported so by the index crate,
 and one whose clone is not there is not asked, its line reading `no clone` with no prefix of the index crate. A
 corpus whose own `corpus.index` leaves the content repository, by an absolute
-path or by climbing out, is refused and not asked, and a corpus config that
+path or by climbing out, is refused and not asked, one placed with a `..` that stays inside is named and
+opened by the path without it, so an index has one name, and a corpus config that
 does not read is a note on its line, its index then the default.
 
 A search run from a linked worktree of the content repository asks the indexes of
@@ -1127,15 +1129,37 @@ commits read, or that it was current, and each caveat the refresh reports, a
 file skipped and why or a recorded definition found changed, is a note on the
 line, as the caveats of its answer are. Where it cannot be, it is asked as it
 stands and its line says how far behind it is, by the crate's `Index::behind`,
-and why: an index of another model than the verb's embedder is not refreshed
+and why, or that it is current by its files where it is behind by none: an index of another model than
+the verb's embedder is not refreshed
 and names its model; a refresh refused or failed gives its words; a file that
 records no definition, written before the record was kept, says how far behind
 is not known and names its `corpus_build` or `member_build` command as the one
 that writes a definition. An index not built is not asked, and its line names the command
 that builds it, `corpus_build` or `member_build` under `[search]`; the verb never
 builds an index from nothing inside a question. Each line still says when the
-file was last written. The verb brings no embedder beyond the words, so every
-index answers by its words and its line names its model. The verb is behind the engine's `search` feature, on
+file was last written.
+
+Another writer may hold an index, as a member's own refresh does. What a run waits for such writers is
+bounded once for all its indexes, those of the groups beside the hits among them: `wait_secs` under
+`[search]`, 10 unless set, and none at 0. An index is first tried with no wait. One that is held is waited
+for as long as is left of the bound, what that took is taken off it, the refresh after the wait too, and a
+wait in vain leaves nothing for the next. An index still held is asked as it stands, since a reader takes no
+lock, and is measured and said as any that could not be brought current, its line naming the writer, the
+bound and its key. The search's own refresh has no bound: it is what makes an answer current, and one that
+is right is worth more than one that is quick. So the first question after a long while pays for what
+changed since. An index not built starts nothing: it is made of all its repository holds, by the
+repository's own command.
+
+The verb brings no embedder beyond the words, so every
+index answers by its words and its line names its model.
+
+Held by a test: what is waited for over several indexes, free, let go and held; an index of each kind that
+is held, asked as it stands by a search, a group and a fetch, and brought current once it is let go; each
+way an index is not brought current, on its own line; one that is behind by nothing; the build commands of
+the manifest, and none named for a place that is not opened; a repository's index of several roots, which
+keeps the class of each document; and a corpus's index placed by a `..`.
+
+The verb is behind the engine's `search` feature, on
 by default. The feature only leaves the verb and its code out of the build:
 cargo resolves the index crate whether the feature is on or not, so homma is
 publishable only once the index crate is reachable by a public build.
