@@ -2549,9 +2549,12 @@ holds, and is never a pattern. A verb takes 512 paths at most.
   the answer, and the save goes on: once a commit is made, nothing says that none was.
 - A commit that is refused leaves staged what was staged for it. It is told as made only where the
   branch holds what was staged at the paths, whatever git said and whoever else commits to the branch
-  meanwhile.
-- A commit that went to another branch, the head having been moved by a hook before it, is said to be
-  there, and nothing is pushed.
+  meanwhile. What was staged is what the index held when the commit was asked for, and it is held against
+  the branch file by file by what each holds: another session's commit of another version of the same
+  file is not this one.
+- A commit that went to another branch, the head having been moved before it, is said to be there, and
+  nothing is pushed, whether or not the first branch moved as well. It is told by the branch neither
+  having the commit nor holding what was staged.
 
 The message is held to no form here: the repository's commit hook holds it, and its refusal is said.
 
@@ -2565,7 +2568,9 @@ To the branch of the name that is checked out, read once, and pushed from that b
 ref of its whole name. So a tag of the same name is never taken for it, and a head moved to another
 branch while the call runs pushes nothing of the other's. The branch's upstream is never what is pushed
 to, nor is it set: a branch cut from another's remote branch tracks that one, and a push to the
-upstream would put it on a trunk it was cut to stay off. A branch the remote lacks is made there.
+upstream would put it on a trunk it was cut to stay off. A branch the remote lacks is made there. No tag
+goes with it, whatever the person's settings say. Whether a push takes submodules along or refuses over
+one is theirs, since a refusal there is a guard somebody set.
 
 The remote is the one git's settings name for a push of the branch, in git's order:
 `branch.<name>.pushRemote`, `remote.pushDefault`, `branch.<name>.remote`. Where they name none, or name
@@ -2586,7 +2591,8 @@ remote.
 
 Where the remote's branch holds commits the clone does not, the two are merged and the push is made of
 the merge. No commit is rewritten: one ahead of this branch may be in another clone, which git cannot
-be asked. After a save the clone is at what it pushed.
+be asked. After a save the clone is at what it pushed, and no setting of the person's has the move stage
+the other side's files in the place of moving.
 
 What is merged is the commit the remote answered for its branch. A fetch brings it and is asked
 nothing: what git keeps of the last fetch is every session's of the clone.
@@ -2729,9 +2735,13 @@ Every remote is a bare repository made in the test's own directory.
   upstream as it was. The remote of `branch.<name>.pushRemote`, that of `remote.pushDefault` and one
   with an address of its own to push to are each where the save lands and is read.
 - A tag of the name of the branch is left as it was, and the branch is where the save lands. A head a
-  hook moves to another branch pushes nothing of that one, and a commit it sent there is said to be.
+  hook moves to another branch pushes nothing of that one, and a commit it sent there is said to be, where
+  the first branch moved too.
 - A commit refused, and one git accepts, while another session's lands on the branch is not told as
-  saved, and what was staged for it is staged still.
+  saved, and what was staged for it is staged still, where the other's is of an older version of the same
+  file too.
+- An annotated tag of the clone stays there under `push.followTags`, and a branch that moved leaves the
+  clone at what the remote holds under `--squash` among the branch's merge options.
 - The first commit of a clone lands on the remote its settings name, whatever its name.
 - An address with a credential in it, one to push to and one a branch names in the place of a remote, is
   in no word that is printed, a hook's that prints the address it was handed among them, and in no
@@ -2743,7 +2753,8 @@ Every remote is a bare repository made in the test's own directory.
   refusal too. A hook
   that rewrites a file already staged leaves the tree clean.
 - A sequence of picks between two of them is refused.
-- A push that says it failed and landed is saved; one that was taken and could not be read is not
+- A push that says it failed and landed is saved; one that was taken and could not be read, or whose branch
+  is then at a commit that cannot be brought, is not
   confirmed.
 - A remote that takes the push and drops the branch is a push not confirmed, exit 1, and one another
   writer pushed to before it was read is saved.
