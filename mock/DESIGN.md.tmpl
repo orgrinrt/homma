@@ -596,7 +596,8 @@ read of git, the head check and the record's directory among them, names its
 repository by its directory, and homma's reader of git clears for it every
 variable git names as local to a repository, the list `git rev-parse
 --local-env-vars` prints with `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE`
-among them, before each git it starts, so it reaches the repository its caller
+among them, and the four that have it read every path as a pattern, as none or in any case, before each git
+it starts, so it reaches the repository its caller
 names and no other and never reads a hook's index file. Every other git the
 engine starts, a write among them, a push, a tag moved, a blob written or an
 install, goes through the same reader; a test that starts git itself starts no
@@ -2865,8 +2866,9 @@ files and a line for each hunk, with a line to type for each thing left out.
 ### Which change
 
 - With nothing given, the working tree against the last commit, what is staged and what is not alike.
-  Before the first commit it is taken against nothing, so what is staged is new. A `HEAD` that names a commit
-  the repository does not hold is no such one, and is refused.
+  Before the first commit, where the branch is not there at all, it is taken against nothing, so what is
+  staged is new. A `HEAD` that does not read, or names a commit
+  the repository does not hold, is refused.
 - `--range <range>`: `a..b`, `a...b` for what `b` changed from the commit the two parted at, or one revision for the
   working tree against it. An end left empty is `HEAD`. Each end is made a commit's name before git is
   given it, so nothing else is taken: not an option of git's, not a revision with a `^` before it.
@@ -2900,7 +2902,7 @@ the verb's own: that is what the frame prints whole of any answer. Over that:
 
 It is read from the patch with no model, and is one of the frame's answers: cut where it is itself of
 over two caps. Paths are named from the top of the repository. A name and a heading are spelled out as the
-frame spells a line, so each is on one line, and a backslash in a name is written twice, so no two names
+frame spells a line, so each is on one line, and a backslash in a name is written twice, so no two names that are text
 are one. Where git wrote no patch, as with files not tracked and nothing else, there is no short form: they
 are given as they are.
 
