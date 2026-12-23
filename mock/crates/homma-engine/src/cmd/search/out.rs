@@ -13,6 +13,7 @@ use serde::Serialize;
 use super::beside::BesideOut;
 use super::current::Currency;
 use super::preset;
+use crate::cmd::more::quoted::spelled;
 use crate::cmd::more::quoted_whole;
 use crate::cmd::summary::Pass;
 use crate::output::HumanRender;
@@ -193,10 +194,16 @@ pub(super) fn render_each(hits: &[HitOut], out: &mut dyn Write) -> std::io::Resu
             said.push(a.clone());
         }
         let said = if said.is_empty() { String::new() } else { format!("  ({})", said.join(", ")) };
-        writeln!(out, "{:width$}  {}:{}{said}", h.index, h.path, h.line)?;
-        writeln!(out, "{:width$}      {}", "", h.excerpt)?;
+        writeln!(
+            out,
+            "{:width$}  {}:{}{said}",
+            h.index,
+            spelled(&h.path),
+            h.line
+        )?;
+        writeln!(out, "{:width$}      {}", "", spelled(&h.excerpt))?;
         for c in &h.copies {
-            writeln!(out, "{:width$}      also {c}", "")?;
+            writeln!(out, "{:width$}      also {}", "", spelled(c))?;
         }
     }
     Ok(())

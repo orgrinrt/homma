@@ -629,3 +629,30 @@ fn a_preset_that_cannot_be_asked_is_said_and_refuses_nothing() {
         "{out}"
     );
 }
+
+// Mutation that fails it: the text of a hit printed as it is, which lets a page an index holds move the
+// terminal of the one who reads.
+#[cfg(feature = "search")]
+#[test]
+fn a_hit_whose_text_moves_a_terminal_is_printed_with_that_spelled_out() {
+    let d = citing(&files(9), "[\"notes\"]", NOTES);
+    let notes = d.path().join("notes");
+    put(
+        d.path(),
+        "notes/lamps.md",
+        "Read \u{1b}[2Jat https://pier.invalid/lamp in the dusk.\n",
+    );
+    std::fs::remove_file(notes.join(".muisti/index.sqlite")).unwrap();
+    support::corpus::index(&notes, &muisti::Corpus::new(&notes));
+    hold(d.path(), "old", LAMP, 86_400);
+    let (_, out, _) = fetch(d.path(), &[LAMP]);
+    assert!(
+        out.contains("Read \\u{1b}[2Jat https://pier.invalid/lamp"),
+        "{out:?}"
+    );
+    assert!(!out.contains('\u{1b}'), "{out:?}");
+    // THE CONTROL: the document has the text as it is, which its own form writes as an escape.
+    let got = document(d.path(), &[LAMP]);
+    let text = got["cited"][0]["hits"][0]["excerpt"].as_str().unwrap();
+    assert!(text.contains('\u{1b}'), "{got}");
+}
