@@ -19,7 +19,16 @@ use homma_core::milestone::record::RECORD_PATH;
 use homma_core::release::git;
 use homma_org::workspace::relative_from;
 use kolli::set;
-use mockspace_store::{DirStore, Edit, Refuse, Splice, Store, StoreError, symlinks_on};
+use mockspace_store::{
+    DirStore,
+    Edit,
+    Refuse,
+    Splice,
+    Store,
+    StoreError,
+    symlinks_on,
+    validate_path,
+};
 use serde::Serialize;
 
 use crate::cli::Homma;
@@ -250,6 +259,15 @@ pub fn run(
     let passed = found.passed_over();
     if found.held.is_empty() {
         return Ok(refused(&format!("the text is in no file there{passed}")));
+    }
+
+    // the edit would refuse it on the second call, after the first had offered it
+    if let Some(why) = found
+        .held
+        .iter()
+        .find_map(|file| validate_path(&file.path).err())
+    {
+        return Ok(refused(&format!("{why}, and nothing was written")));
     }
 
     let record = (RECORD_PATH.to_string(), RECORD_VERB.to_string());

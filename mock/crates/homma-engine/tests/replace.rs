@@ -316,6 +316,21 @@ fn a_place_in_a_file_one_verb_writes_refuses_the_whole() {
     assert!(out.starts_with("1 place in 1 file,"), "{out}");
 }
 
+// Mutation that fails it: a file of a name the edit does not take offered with a line that can never
+// write it, or passed over with the text left in it.
+#[test]
+fn a_file_whose_name_the_edit_does_not_take_is_named_at_the_first_call() {
+    let (_dir, root) = holding(&[("a", "old\n"), ("two\nlines", "old\n")]);
+    let before = files(&root);
+    let (code, out, err) = replace(&root, &["--from", "old", "--to", "new", "."]);
+    assert_eq!((code, out.as_str()), (Some(1), ""));
+    assert!(
+        err.contains("lines") && err.contains("nothing was written"),
+        "{err}"
+    );
+    assert_eq!(files(&root), before);
+}
+
 // Mutation that fails it: a line printed whole, or cut at its start with its place left out.
 #[test]
 fn a_place_far_into_a_long_line_is_shown_with_what_is_round_it() {

@@ -9,148 +9,23 @@
 
 mod support;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use homma_core::testing::set_hooks_path;
+use support::remote::{
+    Remote,
+    committed,
+    failed,
+    head,
+    hook,
+    hooked,
+    landed,
+    read,
+    said,
+    save,
+    theirs,
+    write,
+};
 use support::{bin, git, git_in, minimal_config_toml};
-
-/// A bare repository in a directory of its own, and clones of it beside it.
-struct Remote {
-    dir: tempfile::TempDir,
-}
-
-impl Remote {
-    /// A remote with nothing on it.
-    fn empty() -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        git_in(dir.path(), &[
-            "init",
-            "-q",
-            "--bare",
-            "-b",
-            "main",
-            "remote.git",
-        ]);
-        Self {
-            dir,
-        }
-    }
-
-    /// A remote whose `main` holds the file `seed`, of three lines.
-    fn seeded() -> Self {
-        let remote = Self::empty();
-        let seed = remote.clone_named("seeding");
-        write(&seed, "seed", "one\ntwo\nthree\n");
-        committed(&seed, "seed", "feat: seed");
-        git_in(&seed, &["push", "-q", "origin", "main"]);
-        remote
-    }
-
-    fn git_dir(&self) -> PathBuf {
-        self.dir.path().join("remote.git")
-    }
-
-    /// A clone whose own hooks run, whatever the machine names for every repository.
-    fn clone_named(&self, name: &str) -> PathBuf {
-        git_in(self.dir.path(), &["clone", "-q", "remote.git", name]);
-        let clone = self.dir.path().join(name);
-        for (key, value) in [("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")]
-        {
-            git_in(&clone, &["config", key, value]);
-        }
-        set_hooks_path(&clone, ".git/hooks");
-        clone
-    }
-
-    /// The commit `branch` is at on the remote, empty where it has none.
-    fn tip(&self, branch: &str) -> String {
-        said(&self.git_dir(), &[
-            "for-each-ref",
-            "--format=%(objectname)",
-            &format!("refs/heads/{branch}"),
-        ])
-    }
-}
-
-fn write(root: &Path, path: &str, text: &str) {
-    let file = root.join(path);
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    std::fs::write(file, text).unwrap();
-}
-
-fn read(root: &Path, path: &str) -> String {
-    std::fs::read_to_string(root.join(path)).unwrap()
-}
-
-/// What git answers `args` with at `root`.
-fn said(root: &Path, args: &[&str]) -> String {
-    let out = git().arg("-C").arg(root).args(args).output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {out:?}");
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .trim_end()
-        .to_string()
-}
-
-fn head(root: &Path) -> String {
-    said(root, &["rev-parse", "HEAD"])
-}
-
-/// `path` committed at `root`, and the commit.
-fn committed(root: &Path, path: &str, subject: &str) -> String {
-    git_in(root, &["add", path]);
-    git_in(root, &["commit", "-q", "-m", subject]);
-    head(root)
-}
-
-/// An executable hook `name` of the clone at `root`.
-fn hook(root: &Path, name: &str, body: &str) {
-    use std::os::unix::fs::PermissionsExt as _;
-    let hooks = root.join(".git/hooks");
-    std::fs::create_dir_all(&hooks).unwrap();
-    let file = hooks.join(name);
-    std::fs::write(&file, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
-}
-
-/// A run's exit, and what it printed on each stream.
-type Ran = (Option<i32>, String, String);
-
-/// What `homma save` with `args` gave, called in `here`.
-fn save(here: &Path, args: &[&str]) -> Ran {
-    let out = bin()
-        .current_dir(here)
-        .arg("save")
-        .args(args)
-        .output()
-        .unwrap();
-    (
-        out.status.code(),
-        String::from_utf8(out.stdout).unwrap(),
-        String::from_utf8(out.stderr).unwrap(),
-    )
-}
-
-/// That the save of `here` landed on `branch`: one line says it, and the remote and the clone are at
-/// the commit it names.
-fn landed(remote: &Remote, here: &Path, branch: &str, ran: &Ran) {
-    assert_eq!((ran.0, ran.2.as_str()), (Some(0), ""), "{}", ran.1);
-    let at = head(here);
-    assert_eq!(
-        remote.tip(branch),
-        at,
-        "the remote's branch is at the clone's head"
-    );
-    let line = format!("saved {} on origin/{branch}", &at[.. 12]);
-    assert!(ran.1.starts_with(&line), "{}", ran.1);
-    assert_eq!(ran.1.lines().count(), 1, "{}", ran.1);
-}
-
-/// That the save failed with nothing on standard output, and what it said.
-fn failed(ran: Ran) -> String {
-    assert_eq!((ran.0, ran.1.as_str()), (Some(1), ""), "{}", ran.2);
-    ran.2
-}
 
 // Mutation that fails it: the push left out, or an exit of 0 whatever it gave.
 #[test]
@@ -228,15 +103,6 @@ fn a_commit_a_hook_refuses_fails_the_save_and_nothing_is_pushed() {
     assert!(err.starts_with("homma: nothing was committed"), "{err}");
     assert!(err.contains("no such subject"), "{err}");
     assert_eq!((head(&a), remote.tip("main")), (before.clone(), before));
-}
-
-/// A commit of another clone that writes `path`, pushed to `main`.
-fn theirs(remote: &Remote, path: &str, text: &str) -> String {
-    let b = remote.clone_named("b");
-    write(&b, path, text);
-    let at = committed(&b, path, "feat: theirs");
-    git_in(&b, &["push", "-q", "origin", "main"]);
-    at
 }
 
 // Mutation that fails it: the branch rebased onto the remote's, which renames the clone's commit, or
@@ -474,7 +340,7 @@ fn a_save_under_json_is_one_document() {
         read,
         serde_json::json!({
             "commit": head(&a), "remote": "origin", "branch": "main", "commits": 1, "merged": false,
-            "unchanged": [],
+            "unchanged": [], "index_behind": [],
         })
     );
 }
@@ -645,29 +511,6 @@ fn a_save_lands_and_is_read_where_git_pushes_the_branch() {
     let err = failed(save(&a, &["-m", "feat: mine", "mine"]));
     assert!(err.starts_with("homma: there is no remote"), "{err}");
     assert_eq!(head(&a), before);
-}
-
-/// A repository whose own git directory is `.git` and has no working tree, so its hooks are where a
-/// clone's are, holding what `remote` does, and a clone of it.
-fn hooked(remote: &Remote) -> (PathBuf, PathBuf) {
-    let root = remote.dir.path().join("hooked");
-    git_in(remote.dir.path(), &[
-        "clone",
-        "-q",
-        "--bare",
-        "remote.git",
-        "hooked/.git",
-    ]);
-    let hooks = root.join(".git/hooks");
-    set_hooks_path(&root, hooks.to_str().unwrap());
-    let a = remote.clone_named("a");
-    git_in(&a, &[
-        "remote",
-        "set-url",
-        "origin",
-        root.join(".git").to_str().unwrap(),
-    ]);
-    (root, a)
 }
 
 // Mutation that fails it: an exit of 0 on the word of the push alone.

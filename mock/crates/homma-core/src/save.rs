@@ -28,15 +28,17 @@ pub struct Asked<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Saved {
     /// The commit the clone is at.
-    pub commit:    String,
-    pub remote:    String,
-    pub branch:    String,
+    pub commit:       String,
+    pub remote:       String,
+    pub branch:       String,
     /// How many commits the remote's branch gained, a merge made here among them.
-    pub commits:   usize,
+    pub commits:      usize,
     /// Whether what the remote's branch had gained was merged in.
-    pub merged:    bool,
+    pub merged:       bool,
     /// The paths asked for that did not differ from the last commit.
-    pub unchanged: Vec<String>,
+    pub unchanged:    Vec<String>,
+    /// The files a commit hook changed whose index could not be brought to the commit.
+    pub index_behind: Vec<String>,
 }
 
 /// Why nothing landed.
@@ -44,7 +46,7 @@ pub struct Saved {
 pub enum Unsaved {
     /// The head is on no branch.
     Detached,
-    /// A merge, a cherry-pick or a revert is open, in git's word for it.
+    /// A merge, or another thing git does in steps, is open, in git's word for it.
     UnderWay(&'static str),
     /// The clone has no remote to push the branch to.
     NoRemote(GitError),
@@ -78,6 +80,11 @@ pub enum Unpushed {
         theirs: String,
         paths:  Vec<String>,
     },
+    /// A file the merge writes is edited and not saved, or is one git ignores, and the clone was
+    /// not moved over it.
+    InTheWay(GitError),
+    /// The branch is no longer the one checked out.
+    Left,
     /// The clone's history is cut short, and git finds no commit the two share.
     CutShort(GitError),
     /// The branch moved under each of `tries` pushes, the last of which said this.
@@ -111,6 +118,13 @@ impl fmt::Display for Unpushed {
                     paths.join(", ")
                 )
             },
+            Self::InTheWay(_) => {
+                f.write_str(
+                    "the clone could not be moved to the merge with what the branch gained there, \
+                     over a file that is here",
+                )
+            },
+            Self::Left => f.write_str("it is no longer the branch checked out here"),
             Self::CutShort(_) => {
                 f.write_str(
                     "the history here is cut short of what the two share, which `git fetch \
@@ -136,72 +150,142 @@ impl Unpushed {
     #[must_use]
     pub const fn said(&self) -> Option<&GitError> {
         match self {
-            Self::Git(e) | Self::CutShort(e) => Some(e),
+            Self::Git(e) | Self::CutShort(e) | Self::InTheWay(e) => Some(e),
             Self::Moved {
                 last,
                 ..
             } => last.as_ref(),
             Self::Unconfirmed(e) => e.as_ref(),
-            Self::Conflicts {
+            Self::Left
+            | Self::Conflicts {
                 ..
             } => None,
         }
     }
+
+    /// Whether the caller has something to settle in the clone before a push can land.
+    #[must_use]
+    pub const fn wants_settling(&self) -> bool {
+        matches!(
+            self,
+            Self::CutShort(_) | Self::InTheWay(_) | Self::Left | Self::Conflicts { .. }
+        )
+    }
 }
 
-/// Commit what `asked` names where any of it differs from the last commit. The paths that did not,
-/// and whether a commit was made.
-fn commit(cwd: &Path, asked: Asked<'_>) -> Result<(Vec<String>, bool), Unsaved> {
-    let specs: Vec<String> = asked.paths.iter().map(|path| git::literal(path)).collect();
-    let specs: Vec<&str> = specs.iter().map(String::as_str).collect();
-    let tracks = |spec| git::tracked(cwd, &[spec]).map(|held| !held.is_empty());
-    let stages = |spec| git::staged(cwd, &[spec]).map(|held| !held.is_empty());
+/// What a commit made of paths came to.
+#[derive(Default)]
+struct Made {
+    /// Whether there was anything to commit.
+    any:          bool,
+    /// The paths that did not differ from the last commit.
+    unchanged:    Vec<String>,
+    /// The files whose index could not be brought to the commit.
+    index_behind: Vec<String>,
+}
 
+/// The commit `branch` is at in the clone, whatever is checked out.
+fn at(cwd: &Path, branch: &str) -> Result<String, GitError> {
+    git::sha(cwd, &format!("refs/heads/{branch}"))
+}
+
+/// Commit what `asked` names, on `branch`, where any of it differs from the last commit.
+fn commit(cwd: &Path, remote: &str, branch: &str, asked: Asked<'_>) -> Result<Made, Unsaved> {
+    let refused = Unsaved::Uncommitted;
+    let tracks = |spec: &str| git::tracked(cwd, &[spec]).map(|held| !held.is_empty());
+    let stages = |spec: &str| git::staged(cwd, &[spec]).map(|held| !held.is_empty());
+
+    let mut made = Made::default();
+    // each path git may commit something of, and whether it is staged first
+    let mut held: Vec<(&str, String)> = Vec::new();
     let mut to_stage = Vec::new();
-    for (path, spec) in asked.paths.iter().zip(&specs) {
+    for path in asked.paths {
+        let spec = git::literal(path);
         let on_disk = std::fs::symlink_metadata(cwd.join(path)).is_ok();
-        if on_disk || tracks(spec).map_err(Unsaved::Uncommitted)? {
-            to_stage.push(*spec);
-        } else if !stages(spec).map_err(Unsaved::Uncommitted)? {
+        if on_disk || tracks(&spec).map_err(refused)? {
+            to_stage.push(spec.clone());
+        } else if !stages(&spec).map_err(refused)? {
+            // taken away by a commit of the branch that is still owed, and unchanged since
+            if git::changed_unpushed(cwd, branch, &spec).unwrap_or(false) {
+                made.unchanged.push((*path).to_string());
+                continue;
+            }
             return Err(Unsaved::NotHeld((*path).to_string()));
         }
-        let listed = git::listed_under(cwd, &[spec]).map_err(Unsaved::Uncommitted)?;
+        let listed = git::listed_under(cwd, &[&spec]).map_err(refused)?;
         if let Some(inner) = listed.into_iter().find(|name| name.ends_with('/')) {
             return Err(Unsaved::Repository(inner));
         }
+        held.push((path, spec));
     }
-    let staged_before = git::staged(cwd, &[]).map_err(Unsaved::Uncommitted)?;
+    let specs: Vec<&str> = held.iter().map(|(_, spec)| spec.as_str()).collect();
+    if specs.is_empty() {
+        return Ok(made);
+    }
+    let named = git::staged(cwd, &specs).map_err(refused)?;
+    let beside: Vec<String> = git::staged(cwd, &[])
+        .map_err(refused)?
+        .into_iter()
+        .filter(|file| !named.contains(file))
+        .collect();
     if !to_stage.is_empty() {
-        git::stage(cwd, &to_stage).map_err(Unsaved::Uncommitted)?;
+        let to_stage: Vec<&str> = to_stage.iter().map(String::as_str).collect();
+        git::stage(cwd, &to_stage).map_err(refused)?;
     }
-
-    let mut unchanged = Vec::new();
-    for (path, spec) in asked.paths.iter().zip(&specs) {
-        if !stages(spec).map_err(Unsaved::Uncommitted)? {
-            if !tracks(spec).map_err(Unsaved::Uncommitted)? {
+    let before = made.unchanged.len();
+    for (path, spec) in &held {
+        if !stages(spec).map_err(refused)? {
+            if !tracks(spec).map_err(refused)? {
                 return Err(Unsaved::NotHeld((*path).to_string()));
             }
-            unchanged.push((*path).to_string());
+            made.unchanged.push((*path).to_string());
         }
     }
-    if unchanged.len() == specs.len() {
-        return Ok((unchanged, false));
+    if made.unchanged.len() - before == held.len() {
+        return Ok(made);
     }
-    git::commit_staged(cwd, &specs, asked.message).map_err(Unsaved::Uncommitted)?;
-    // What a hook staged is in the commit, and git leaves the index of a commit made of paths
-    // without it, so it reads as taken away. A file another session staged meanwhile is in no
-    // commit, and stays as it is.
-    let staged_after = git::staged(cwd, &[]).map_err(Unsaved::Uncommitted)?;
-    let made = git::in_last_commit(cwd).map_err(Unsaved::Uncommitted)?;
-    let by_a_hook: Vec<&str> = staged_after
-        .iter()
-        .filter(|file| !staged_before.contains(file) && made.contains(file))
-        .map(String::as_str)
+
+    let was = at(cwd, branch).ok();
+    let committed = git::commit_staged(cwd, &specs, asked.message);
+    let is = at(cwd, branch).ok();
+    match (committed, is) {
+        // git may make the commit and fail over what comes after it
+        (_, Some(is)) if was.as_deref() != Some(is.as_str()) => {
+            made.any = true;
+            made.index_behind = index_to(cwd, branch, &is, &beside);
+            Ok(made)
+        },
+        (Err(e), _) => Err(refused(e)),
+        (Ok(elsewhere), _) => {
+            Err(Unsaved::Unpushed {
+                commit: elsewhere,
+                remote: remote.to_string(),
+                branch: branch.to_string(),
+                why:    Box::new(Unpushed::Left),
+            })
+        },
+    }
+}
+
+/// Bring the index to `commit`, just made on `branch`, at each file it changed that is staged other
+/// than as it holds it, which is what a hook of the commit staged or wrote over. What was staged
+/// `beside` the paths asked for is somebody else's and stays. The files it could not be done for.
+fn index_to(cwd: &Path, branch: &str, commit: &str, beside: &[String]) -> Vec<String> {
+    if git::current_branch(cwd).ok().flatten().as_deref() != Some(branch) {
+        return Vec::new();
+    }
+    let (Ok(staged), Ok(changed)) = (git::staged(cwd, &[]), git::files_of(cwd, commit)) else {
+        return Vec::new();
+    };
+    let behind: Vec<String> = staged
+        .into_iter()
+        .filter(|file| changed.contains(file) && !beside.contains(file))
         .collect();
-    if !by_a_hook.is_empty() {
-        git::unstage(cwd, &by_a_hook).map_err(Unsaved::Uncommitted)?;
+    let files: Vec<&str> = behind.iter().map(String::as_str).collect();
+    if files.is_empty() || git::unstage(cwd, &files).is_ok() {
+        return Vec::new();
     }
-    Ok((unchanged, true))
+    behind
 }
 
 /// Commit what `asked` names, where it is given, and push the branch checked out at `cwd` to the
@@ -217,19 +301,19 @@ pub fn save(cwd: &Path, asked: Option<Asked<'_>>, tries: NonZeroU32) -> Result<S
     if let Some(what) = git::under_way(cwd) {
         return Err(Unsaved::UnderWay(what));
     }
-    let to = git::pushed_to(cwd, &branch).map_err(Unsaved::NoRemote)?;
-    let (unchanged, committed) = match asked {
-        Some(asked) => commit(cwd, asked)?,
-        None => (Vec::new(), false),
+    let to = PushedTo::of(cwd, &branch).map_err(Unsaved::NoRemote)?;
+    let remote = to.name().to_string();
+    let made = match asked {
+        Some(asked) => commit(cwd, &remote, &branch, asked)?,
+        None => Made::default(),
     };
-    let remote = to.remote.clone();
-    let Ok(made) = git::head(cwd) else {
+    let Ok(head) = at(cwd, &branch) else {
         return Err(Unsaved::Nothing {
             remote,
             branch,
         });
     };
-    match pushed(cwd, &to, &branch, committed, tries) {
+    match pushed(cwd, &to, &branch, made.any, tries) {
         Ok(Some((commit, commits, merged))) => {
             Ok(Saved {
                 commit,
@@ -237,7 +321,8 @@ pub fn save(cwd: &Path, asked: Option<Asked<'_>>, tries: NonZeroU32) -> Result<S
                 branch,
                 commits,
                 merged,
-                unchanged,
+                unchanged: made.unchanged,
+                index_behind: made.index_behind,
             })
         },
         Ok(None) => {
@@ -249,7 +334,7 @@ pub fn save(cwd: &Path, asked: Option<Asked<'_>>, tries: NonZeroU32) -> Result<S
         Err(why) => {
             Err(Unsaved::Unpushed {
                 // a merge made here is what is owed from then on
-                commit: git::head(cwd).unwrap_or(made),
+                commit: at(cwd, &branch).unwrap_or(head),
                 remote,
                 branch,
                 why: Box::new(why),
@@ -271,38 +356,31 @@ fn pushed(
     let mut merged = false;
     let mut last = None;
     for _ in 0 .. tries.get() {
-        let mut head = git::head(cwd)?;
-        let mut over = None;
-        if let Some(tip) = git::branch_tip(cwd, &to.url, branch)? {
-            let theirs = if git::sha(cwd, &tip).is_ok() {
-                tip
-            } else {
-                git::fetched(cwd, &to.url, branch)?
-            };
+        let mut head = at(cwd, branch)?;
+        let there = to.tip(cwd, branch)?;
+        if let Some(theirs) = &there {
             // Nothing was owed, or a push of this call was taken though it said otherwise.
-            if git::is_ancestor(cwd, &head, &theirs)? {
+            if holds(cwd, to, branch, theirs, &head)? {
                 return Ok(owed.then_some((head, 0, merged)));
             }
-            if !git::is_ancestor(cwd, &theirs, &head)? {
-                head = take_in(cwd, &to.remote, branch, &head, &theirs)?;
+            if !git::is_ancestor(cwd, theirs, &head)? {
+                head = take_in(cwd, to.name(), branch, &head, theirs)?;
                 merged = true;
             }
-            over = Some(theirs);
         }
         owed = true;
-        let commits = git::gained(cwd, &head, over.as_deref(), &to.remote)?;
-        let refspec = format!("{head}:refs/heads/{branch}");
-        let push = git::push(cwd, &to.remote, &refspec, false);
-        let now = git::branch_tip(cwd, &to.url, branch);
+        let commits = git::gained(cwd, &head, there.as_deref(), to.name())?;
+        let push = to.push(cwd, &head, branch);
+        let now = to.tip(cwd, branch);
         if let Ok(Some(now)) = &now {
-            if *now == head || holds(cwd, to, branch, &head) {
+            if holds(cwd, to, branch, now, &head).unwrap_or(false) {
                 return Ok(Some((head, commits, merged)));
             }
         }
         match (push, now) {
             (Ok(()), now) => return Err(Unpushed::Unconfirmed(now.err())),
             (Err(refused), Err(_)) => return Err(refused.into()),
-            (Err(refused), Ok(now)) if now == over => return Err(refused.into()),
+            (Err(refused), Ok(now)) if now == there => return Err(refused.into()),
             (Err(refused), Ok(_)) => last = Some(refused),
         }
     }
@@ -312,11 +390,22 @@ fn pushed(
     })
 }
 
-/// Whether the branch of the remote, as it is when asked, holds `head`; no where it cannot be asked.
-fn holds(cwd: &Path, to: &PushedTo, branch: &str, head: &str) -> bool {
-    git::fetched(cwd, &to.url, branch)
-        .and_then(|theirs| git::is_ancestor(cwd, head, &theirs))
-        .unwrap_or(false)
+/// Whether `theirs`, the commit the remote answered for its `branch`, is or holds `head`. It is
+/// brought into the clone where the clone has not got it.
+fn holds(
+    cwd: &Path,
+    to: &PushedTo,
+    branch: &str,
+    theirs: &str,
+    head: &str,
+) -> Result<bool, GitError> {
+    if theirs == head {
+        return Ok(true);
+    }
+    if git::sha(cwd, theirs).is_err() {
+        to.bring(cwd, branch)?;
+    }
+    git::is_ancestor(cwd, head, theirs)
 }
 
 /// Merge `theirs`, what the remote's branch is at, and the branch at `head`, without the working
@@ -336,11 +425,16 @@ fn take_in(
                 paths,
             });
         },
-        Err(e) if git::is_shallow(cwd)? => return Err(Unpushed::CutShort(e)),
+        Err(e) if git::is_shallow(cwd)? && !git::share_history(cwd, head, theirs)? => {
+            return Err(Unpushed::CutShort(e));
+        },
         Err(e) => return Err(e.into()),
     };
     let subject = format!("chore: merge {remote}/{branch} into {branch}");
     let merge = git::merge_commit(cwd, &tree, head, theirs, &subject)?;
-    git::fast_forward(cwd, &merge)?;
+    if git::current_branch(cwd)?.as_deref() != Some(branch) {
+        return Err(Unpushed::Left);
+    }
+    git::fast_forward(cwd, &merge).map_err(Unpushed::InTheWay)?;
     Ok(merge)
 }

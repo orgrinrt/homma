@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use super::paths::fields;
-use super::{GitError, named, sha, trimmed};
+use super::{GitError, git_dir, named, trimmed};
 
 /// What two commits make merged.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,7 +39,8 @@ pub fn merged(cwd: &Path, ours: &str, theirs: &str) -> Result<Merged, GitError> 
     }
 }
 
-/// The commit of `tree` on `ours` and `theirs`, on no branch.
+/// The commit of `tree` on `ours` and `theirs`, on no branch, signed where the person's settings
+/// sign every commit.
 pub fn merge_commit(
     cwd: &Path,
     tree: &str,
@@ -47,28 +48,41 @@ pub fn merge_commit(
     theirs: &str,
     subject: &str,
 ) -> Result<String, GitError> {
-    trimmed(cwd, &[
-        "commit-tree",
-        tree,
-        "-p",
-        ours,
-        "-p",
-        theirs,
-        "-m",
-        subject,
-    ])
+    let mut args = vec!["commit-tree", tree, "-p", ours, "-p", theirs, "-m", subject];
+    let signs = ["config", "--type=bool", "--get", "commit.gpgsign"];
+    if named(cwd, &signs, &[], None)?.stdout.trim() == "true" {
+        args.push("-S");
+    }
+    trimmed(cwd, &args)
 }
 
-/// What is begun in the working tree at `cwd` and not ended, in git's word for it.
+/// What is begun in the working tree at `cwd` and not ended, in git's word for it. A sequence of
+/// picks or reverts leaves no head of its own between two of them, only its list.
 #[must_use]
 pub fn under_way(cwd: &Path) -> Option<&'static str> {
+    let git_dir = git_dir(cwd).ok()?;
     [
         ("MERGE_HEAD", "merge"),
         ("CHERRY_PICK_HEAD", "cherry-pick"),
         ("REVERT_HEAD", "revert"),
+        ("sequencer", "sequence of picks or reverts"),
+        ("rebase-merge", "rebase"),
+        ("rebase-apply", "rebase or a mailbox"),
     ]
     .into_iter()
-    .find_map(|(head, what)| sha(cwd, head).is_ok().then_some(what))
+    .find_map(|(left, what)| git_dir.join(left).exists().then_some(what))
+}
+
+/// Whether the two commits have a commit in common, as far as the clone's history goes.
+pub fn share_history(cwd: &Path, a: &str, b: &str) -> Result<bool, GitError> {
+    Ok(named(cwd, &["merge-base", a, b], &[], None)?.ok())
+}
+
+/// Whether a commit no branch of a remote is known to hold changed what is at `spec`, on `branch`.
+pub fn changed_unpushed(cwd: &Path, branch: &str, spec: &str) -> Result<bool, GitError> {
+    let branch = format!("refs/heads/{branch}");
+    let args = ["rev-list", "-1", &branch, "--not", "--remotes", "--", spec];
+    Ok(!trimmed(cwd, &args)?.is_empty())
 }
 
 /// How many commits `head` holds that `over` does not, or, with no `over`, that no branch of

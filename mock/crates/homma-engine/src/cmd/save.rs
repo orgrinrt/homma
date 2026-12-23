@@ -20,12 +20,13 @@ use crate::cmd::more::{self, Answer, Cut};
 /// The answer under `--output json`.
 #[derive(Debug, Serialize)]
 struct Document<'a> {
-    commit:    &'a str,
-    remote:    &'a str,
-    branch:    &'a str,
-    commits:   usize,
-    merged:    bool,
-    unchanged: &'a [String],
+    commit:       &'a str,
+    remote:       &'a str,
+    branch:       &'a str,
+    commits:      usize,
+    merged:       bool,
+    unchanged:    &'a [String],
+    index_behind: &'a [String],
 }
 
 /// The `[save]` table of `cfg`, its defaults where there is no manifest or no table.
@@ -57,6 +58,12 @@ fn landed(saved: &Saved) -> String {
     }
     if !saved.unchanged.is_empty() {
         line.push_str(&format!(", no change in {}", saved.unchanged.join(", ")));
+    }
+    if !saved.index_behind.is_empty() {
+        line.push_str(&format!(
+            ", the index left behind at {}",
+            saved.index_behind.join(", ")
+        ));
     }
     line.push('\n');
     line
@@ -123,8 +130,9 @@ fn unlanded(why: &Unsaved) -> (String, Option<&GitError>) {
             };
             (
                 format!(
-                    "{} {state} {remote}/{branch}: {why}; `homma save` pushes it",
-                    short(commit)
+                    "{} {state} {remote}/{branch}: {why}; `homma save` pushes it{}",
+                    short(commit),
+                    if why.wants_settling() { " then" } else { "" }
                 ),
                 why.said(),
             )
@@ -180,12 +188,13 @@ pub fn run(
     };
     let text = if json {
         let document = Document {
-            commit:    &saved.commit,
-            remote:    &saved.remote,
-            branch:    &saved.branch,
-            commits:   saved.commits,
-            merged:    saved.merged,
-            unchanged: &saved.unchanged,
+            commit:       &saved.commit,
+            remote:       &saved.remote,
+            branch:       &saved.branch,
+            commits:      saved.commits,
+            merged:       saved.merged,
+            unchanged:    &saved.unchanged,
+            index_behind: &saved.index_behind,
         };
         serde_json::to_string_pretty(&document)? + "\n"
     } else {

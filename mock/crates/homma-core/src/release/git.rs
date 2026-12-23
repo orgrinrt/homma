@@ -59,6 +59,7 @@ pub struct Subject {
     pub pr:      Option<u64>,
 }
 
+mod destination;
 mod ignored;
 mod merged;
 mod message;
@@ -66,12 +67,22 @@ mod paths;
 mod remote;
 mod vars;
 pub mod work_tree;
+pub use destination::PushedTo;
 pub use ignored::not_ignored;
-pub use merged::{Merged, gained, is_shallow, merge_commit, merged, under_way};
+pub use merged::{
+    Merged,
+    changed_unpushed,
+    gained,
+    is_shallow,
+    merge_commit,
+    merged,
+    share_history,
+    under_way,
+};
 pub use message::tag_message;
-pub use paths::{commit_staged, in_last_commit, listed_under, literal, stage, staged, unstage};
+pub use paths::{commit_staged, files_of, listed_under, literal, stage, staged, unstage};
 pub(crate) use remote::bounded;
-pub use remote::{PushedTo, branch_tip, fetched, pushed_to, remote_tags};
+pub use remote::remote_tags;
 use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
@@ -133,13 +144,12 @@ pub fn head(cwd: &Path) -> Result<String, GitError> {
     sha(cwd, "HEAD")
 }
 
-/// The branch `HEAD` is on, or `None` when it is detached.
+/// The branch `HEAD` is on, or `None` when it is detached. Read by its whole name, since git's
+/// short one is longer where a tag has the same.
 pub fn current_branch(cwd: &Path) -> Result<Option<String>, GitError> {
-    let s = trimmed(cwd, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
-    match s {
-        Ok(b) if !b.is_empty() => Ok(Some(b)),
-        _ => Ok(None),
-    }
+    Ok(trimmed(cwd, &["symbolic-ref", "--quiet", "HEAD"])
+        .ok()
+        .and_then(|name| name.strip_prefix("refs/heads/").map(str::to_string)))
 }
 
 /// Whether the tree has no change, staged or not, tracked or untracked.
@@ -339,22 +349,13 @@ pub fn tag_annotated(cwd: &Path, name: &str, sha: &str, message: &str) -> Result
     git(cwd, &["tag", "-a", name, sha, "-m", message]).map(|_| ())
 }
 
-/// Push one refspec to `remote`; `force` for the badges branch only. A failure carries both of
-/// git's streams, since a hook of the clone says why on either.
+/// Push one refspec to `remote`; `force` for the badges branch only.
 pub fn push(cwd: &Path, remote: &str, refspec: &str, force: bool) -> Result<(), GitError> {
-    let args: &[&str] = if force {
-        &["push", "--quiet", "--force", remote, refspec]
+    if force {
+        git(cwd, &["push", "--quiet", "--force", remote, refspec]).map(|_| ())
     } else {
-        &["push", "--quiet", remote, refspec]
-    };
-    let out = named(cwd, args, &[], None)?;
-    if out.ok() {
-        return Ok(());
+        git(cwd, &["push", "--quiet", remote, refspec]).map(|_| ())
     }
-    Err(GitError::Failed {
-        command: out.command_line(),
-        stderr:  out.log(),
-    })
 }
 
 /// Delete `branch` on `remote` where it is at `head`, and refuse where it has
@@ -523,12 +524,7 @@ pub fn git_dir(cwd: &Path) -> Result<std::path::PathBuf, GitError> {
 pub fn tracked(cwd: &Path, paths: &[&str]) -> Result<Vec<String>, GitError> {
     let mut args = vec!["ls-files", "-z", "--"];
     args.extend_from_slice(paths);
-    Ok(git(cwd, &args)?
-        .stdout
-        .split('\0')
-        .filter(|p| !p.is_empty())
-        .map(str::to_string)
-        .collect())
+    Ok(paths::fields(&git(cwd, &args)?.stdout))
 }
 
 /// Every tracked path at `rev`.
@@ -618,15 +614,16 @@ pub fn set_branch(cwd: &Path, branch: &str, rev: &str) -> Result<(), GitError> {
     git(cwd, &["branch", "--force", branch, rev]).map(|_| ())
 }
 
-/// Fast-forward the checked-out branch to `rev`, and nothing else. What is edited and not saved is
-/// never stashed and put back, whatever the person's settings say, so a file `rev` changes that is
-/// edited refuses the move and is left as it is.
+/// Fast-forward the checked-out branch to `rev`, and nothing else. A file `rev` writes that is
+/// edited and not saved, or that git ignores, refuses the move and is left as it is: the one is
+/// never stashed and put back, whatever the person's settings say, and the other never written over.
 pub fn fast_forward(cwd: &Path, rev: &str) -> Result<(), GitError> {
     git(cwd, &[
         "merge",
         "--quiet",
         "--ff-only",
         "--no-autostash",
+        "--no-overwrite-ignore",
         rev,
     ])
     .map(|_| ())

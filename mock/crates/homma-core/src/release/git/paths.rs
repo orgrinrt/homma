@@ -51,8 +51,8 @@ pub fn staged(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
     )
 }
 
-/// The files the last commit changed, each from the top of the tree.
-pub fn in_last_commit(cwd: &Path) -> Result<Vec<String>, GitError> {
+/// The files `commit` changed, each from the top of the tree.
+pub fn files_of(cwd: &Path, commit: &str) -> Result<Vec<String>, GitError> {
     let args = [
         "diff-tree",
         "--root",
@@ -61,7 +61,7 @@ pub fn in_last_commit(cwd: &Path) -> Result<Vec<String>, GitError> {
         "--no-renames",
         "-r",
         "-z",
-        "HEAD",
+        commit,
     ];
     Ok(fields(&git(cwd, &args)?.stdout))
 }

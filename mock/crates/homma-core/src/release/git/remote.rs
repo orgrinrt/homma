@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use super::{GitError, named, sha, trimmed};
+use super::{GitError, named};
 use crate::release::sh;
 
 /// The tags on `remote` with the commit each points at, peeled through the
@@ -64,65 +64,4 @@ pub(crate) fn bounded(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError>
         });
     }
     Ok(out)
-}
-
-/// Where a branch is pushed: the remote by the name git knows it by, and the address a push to it
-/// goes to, which may be another than it is fetched from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PushedTo {
-    pub remote: String,
-    pub url:    String,
-}
-
-/// Where git pushes `branch`: the remote it names for that, and `origin` where it names none or
-/// names the clone itself.
-///
-/// # Errors
-/// The clone has no such remote.
-pub fn pushed_to(cwd: &Path, branch: &str) -> Result<PushedTo, GitError> {
-    let named_for = trimmed(cwd, &[
-        "for-each-ref",
-        "--format=%(push:remotename)",
-        &format!("refs/heads/{branch}"),
-    ])?;
-    let remote = match named_for.as_str() {
-        "" | "." => "origin".to_string(),
-        _ => named_for,
-    };
-    match trimmed(cwd, &["remote", "get-url", "--push", &remote]) {
-        Ok(url) => {
-            Ok(PushedTo {
-                remote,
-                url,
-            })
-        },
-        // a branch may name an address in the place of a remote
-        Err(_) if remote.contains([':', '/']) => {
-            Ok(PushedTo {
-                url: remote.clone(),
-                remote,
-            })
-        },
-        Err(e) => Err(e),
-    }
-}
-
-/// The commit `branch` is at in the repository at `url`, asked of that repository; none where it
-/// has no such branch.
-pub fn branch_tip(cwd: &Path, url: &str, branch: &str) -> Result<Option<String>, GitError> {
-    let wanted = format!("refs/heads/{branch}");
-    let out = bounded(cwd, &["ls-remote", url, &wanted])?;
-    // the name asked for is matched at its end, so another ref may answer to it too
-    Ok(out.stdout.lines().find_map(|line| {
-        let (sha, name) = line.split_once('\t')?;
-        (name == wanted).then(|| sha.to_string())
-    }))
-}
-
-/// The commit `branch` is at in the repository at `url`, with its history brought into the clone and
-/// no ref of the clone written.
-pub fn fetched(cwd: &Path, url: &str, branch: &str) -> Result<String, GitError> {
-    let wanted = format!("refs/heads/{branch}");
-    trimmed(cwd, &["fetch", "--quiet", "--no-tags", url, &wanted])?;
-    sha(cwd, "FETCH_HEAD")
 }
