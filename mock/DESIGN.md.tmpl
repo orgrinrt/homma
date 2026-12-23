@@ -1224,7 +1224,7 @@ for the end of a pipe. A process the child started that left the group for one o
 its own is not reached: its pipe is given up after the second, and what arrived is
 all there is. A caller that stops homma ends the call too, by whatever signal: a guard, a process
 of the system's own shell that joins the group, waits at the end of a pipe only homma holds, which the
-system closes however homma ends, and then ends the group from within. The guard is
+system closes however homma ends, and then ends the group from within. It ignores the signals a program can, since one sent to the whole group may be one the command handles. The guard is
 ended before the pipe is closed once the call has ended, and what the call left running then is left. A
 signal between the start of the command and that of its guard is not covered, and neither is a call
 whose guard did not start, which runs without one, as every call does off unix. The call is a contract, a one-shot
@@ -1489,11 +1489,15 @@ nearest that does.
 The answer is taken apart once, into what stands between double quotes and the prose around it, and
 each has one rule:
 
-- What stands between double quotes, straight, curled, low or pointed, is held by a line of some input,
+- What stands between double quotes, straight, curled, low, pointed or primed, is held by a line of some input,
   whole, and nothing else is looked for in it.
-- In the prose a square bracket with a digit in it is a list of places, each one a quote names, and
-  outside such a bracket nothing reads as a place: not the name of an input with a colon and a digit
-  after it, and not two numbers with a colon between them of which the first is an input's.
+- In the prose a place has two forms. One is what the model is asked for, a number of an input and a line
+  with a colon between them, neither with a zero before it. A square bracket that holds such a pair, a
+  round one that holds nothing else and a list line that begins with one are read as places, and the
+  first alone is right: a list of pairs, commas between them, each one a quote names. The other is what a
+  place is printed as, the name of an input and a line. The last part of an input's path, in whatever
+  case, with a line after it as `:9`, `#L9` or `, line 9`, closing marks between them or none, is
+  refused wherever it stands. A pair of numbers in no such place, a time or a ratio or a port, is none.
 
 What breaks a rule refuses the answer whole: a quote its input does not hold, a line above the answer
 that is no quote, an input that was not given, a quoted text no input holds, a place no quote names or
@@ -1510,7 +1514,7 @@ the quotes that bear on the question alone, or the one line `none`. They are che
 one refusing the ask, and the last call is given the quotes in place of the inputs. What it quotes is
 checked against the inputs. Quotes that do not fit one call are a refusal that says so.
 
-What is printed is each quote as `- <name>:<line>: <quote>`, the answer with each place written the same
+What is printed, quoted as what a model made, is each quote as `- <name>:<line>: <quote>`, the answer with each place written the same
 way, and a line with how many inputs there were and whether the answer was made or kept. A place two
 quotes name is written as every line they stand on. A kept rest is named `kept <n>`. Under `--output
 json` it is a document with `answer`, `inputs` and `kept`, and never cut. An answer is kept beside those
@@ -1521,8 +1525,13 @@ call, and no answer outlives the check it passed.
 The tests that hold it, each call a stand-in for the model's:
 
 - Each thing that refuses an answer, named in its one line, with exit 1 and nothing kept.
-- A place inside a quoted text is left as the input has it, a time of day in prose is no place, and a
-  quoted line that opens with a time in brackets refuses nothing.
+- A place inside a quoted text is left as the input has it, and a quoted line that opens with a time in
+  brackets refuses nothing.
+- The name of an input with a line after it is refused by the last part of its path, behind `./`, a whole
+  path or none, in other letters, in a code span or in bold, and by each way a line is written; a name
+  that only ends in the same letters is not.
+- A time, a time with a zone, a ratio, the port of an address, a type, an index, a link with a number in
+  its text and a version in brackets each stand in an answer that is printed.
 - A quote that stands on another line than the one named is printed with its own, and two that name one
   line with both.
 - An answer over two files and a kept rest names each. The same again makes no call, and a byte changed
