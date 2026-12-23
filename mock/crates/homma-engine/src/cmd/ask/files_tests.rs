@@ -134,6 +134,12 @@ fn a_part_s_false_quote_refuses_the_ask_and_parts_that_hold_nothing_answer_it() 
     };
     let (said, only_parts) = asked("- 1:1: one line 99");
     assert!(said.unwrap_err().contains("`one line 99`") && only_parts);
+    assert!(
+        asked("none.")
+            .0
+            .unwrap()
+            .starts_with("Answer: not in the files")
+    );
     let (said, only_parts) = asked("none");
     assert!(said.unwrap().starts_with("Answer: not in the files") && only_parts);
     assert!(asked("").0.is_err());

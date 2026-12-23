@@ -85,7 +85,7 @@ fn a_quote_its_input_does_not_hold_refuses_the_answer() {
     );
     refused(
         "- 1:1: alpha is first\nAnswer: it is so [1:1].\n- one.md:7: alpha is last",
-        "`one.md:`",
+        "`one.md:7`",
     );
     refused(
         "- 1:1: alpha is first\nAnswer: it says \"alpha \"is last and wrong\" first\" [1:1].",

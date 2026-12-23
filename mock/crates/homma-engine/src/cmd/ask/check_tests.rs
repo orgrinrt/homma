@@ -59,36 +59,108 @@ fn an_answer_is_prose_and_quoted_text_or_it_is_refused() {
     assert_eq!(whole, answer);
 }
 
-// Mutation that fails it: a form of a place let through for being none of those looked for.
+/// An answer of `prose` over two files in directories, resting on one quote of the first.
+fn over_paths(prose: &str) -> Result<String, String> {
+    let inputs = [("src/deep/one.md", "alpha\none.md:7 beta\n"), ("two.rs", "gamma\n")].map(
+        |(name, text)| {
+            Input {
+                name: name.to_string(),
+                text: text.to_string(),
+            }
+        },
+    );
+    printed(
+        &format!("- 1:1: alpha\n- 1:2: one.md:7\nAnswer: {prose}"),
+        &inputs,
+    )
+}
+
+// Mutation that fails it: a pair in brackets let through where no quote names it, or where it stands
+// beside something else.
 #[test]
-fn nothing_in_prose_reads_as_a_place_that_no_quote_names() {
+fn a_place_as_it_is_asked_for_is_one_a_quote_names_or_the_answer_is_refused() {
     let inputs = inputs();
     let quotes = held("- 1:1: alpha", &inputs).unwrap();
     let prose = |text| with_places(text, &quotes, &inputs);
-    assert_eq!(
-        prose("so [1:1], at 12:30 and 9:15 [see it]."),
-        Ok("so [one:1], at 12:30 and 9:15 [see it].".to_string())
-    );
+    assert_eq!(prose("so [1:1]."), Ok("so [one:1].".to_string()));
     for refused in [
         "[1:2]",
-        "[1]",
         "[ 1:9 ]",
         "[input 1:1]",
         "[1:1-2]",
         "[1:1; 1:1]",
-        "[one:1]",
-        "[one:99]",
-        "(1:1)",
-        "at 1:1",
-        "one:7",
-        "- one:7: alpha",
-        "- 1:1: alpha",
         "[1:1, 2:1]",
         "[1:1",
+        "[7:1]",
+        "[2:3, see 9]",
+        "(1:1)",
+        "( 1:1, 2:9 )",
+        "- 1:1: alpha",
+        "so\n  * 2:1: gamma",
     ] {
         assert!(prose(refused).is_err(), "{refused}");
     }
-    assert!(prose("someone:7 and one: 7").is_ok());
+}
+
+// Mutation that fails it: a name looked for as it was typed alone, in its own letters alone, or with
+// nothing between it and its line.
+#[test]
+fn a_line_of_an_input_by_its_name_refuses_the_answer() {
+    for refused in [
+        "src/deep/one.md:99",
+        "one.md:99",
+        "./one.md:99",
+        "/home/a/src/deep/one.md:99",
+        "One.MD:99",
+        "`one.md`:99",
+        "**one.md**:99",
+        "_one.md_:99",
+        "[one.md](one.md):99",
+        "[one.md:99]",
+        "\"one.md\":99",
+        "one.md\u{ff1a}99",
+        "one.md:L99",
+        "one.md#L99",
+        "one.md, line 99",
+        "one.md line 99",
+        "one.md at line 99",
+        "one.md's line 99",
+        "one.md (lines 9 and 10)",
+        "line 99 of one.md",
+        "lines 9-12 in `src/deep/one.md`",
+        "two.rs:1",
+    ] {
+        let said = over_paths(&format!("beta, {refused}, is so [1:1]."));
+        let why = said.expect_err(refused);
+        assert!(why.contains("stands in it as a place"), "{refused}: {why}");
+    }
+}
+
+// Mutation that fails it: every pair of numbers taken for a place, or every bracket with a digit in it.
+#[test]
+fn what_only_looks_like_a_place_stands_as_it_is() {
+    for held in [
+        "at 1:30 pm, 01:15 and 9:15",
+        "at 2026-12-23T06:30:00Z, [2026-12-23 06:30] and [01:15]",
+        "a ratio of 1:1 and 2:1",
+        "127.0.0.1:8080, [127.0.0.1:8080] and [::1]:8080",
+        "`[u8; 32]`, `x[0]` and `vec![1, 2]`",
+        "[RFC 9110](https://example.org/a:1) and [v1.2]",
+        "someone.md:7 and not-one.md:7",
+        "one.md: 7 of them",
+        "one.md has 3 lines, and two.rs 2 lines",
+        "\"one.md:7\"",
+        "\u{bb}alpha\u{ab} and \u{301d}beta\u{301e}",
+    ] {
+        let said = over_paths(&format!("{held} [1:1]."));
+        assert_eq!(
+            said,
+            Ok(format!(
+                "- src/deep/one.md:1: alpha\n- src/deep/one.md:2: one.md:7\n\nAnswer: {held} \
+                 [src/deep/one.md:1]."
+            ))
+        );
+    }
 }
 
 // Mutation that fails it: the first quote of a place taken for all of them.

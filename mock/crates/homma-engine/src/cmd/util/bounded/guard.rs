@@ -30,10 +30,11 @@ impl Guard {
         let held = (|| -> std::io::Result<_> {
             let group = i32::try_from(leader.id()).map_err(std::io::Error::other)?;
             let (reader, writer) = std::io::pipe()?;
-            // `read` and `kill` are the shell's own, so nothing is looked up on the path, and `0` is
+            // A signal sent to the whole group is the command's to heed and none of the guard's. `read` and
+            // `kill` are the shell's own, so nothing is looked up on the path, and `0` is
             // the group the shell is in.
             let guard = Command::new("/bin/sh")
-                .args(["-c", "read -r _ || kill -KILL 0"])
+                .args(["-c", "trap '' HUP INT TERM QUIT; read -r _ || kill -KILL 0"])
                 .stdin(reader)
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())

@@ -1491,13 +1491,14 @@ each has one rule:
 
 - What stands between double quotes, straight, curled, low, pointed or primed, is held by a line of some input,
   whole, and nothing else is looked for in it.
-- In the prose a place has two forms. One is what the model is asked for, a number of an input and a line
-  with a colon between them, neither with a zero before it. A square bracket that holds such a pair, a
-  round one that holds nothing else and a list line that begins with one are read as places, and the
-  first alone is right: a list of pairs, commas between them, each one a quote names. The other is what a
-  place is printed as, the name of an input and a line. The last part of an input's path, in whatever
-  case, with a line after it as `:9`, `#L9` or `, line 9`, closing marks between them or none, is
-  refused wherever it stands. A pair of numbers in no such place, a time or a ratio or a port, is none.
+- In the prose a place has two forms. One is what the model is asked for, the number of an input and of a
+  line with a colon between them, neither with a zero before it. A square bracket that holds nothing but
+  such pairs, or one of an input among other things, a round bracket that holds nothing but pairs of an
+  input, and a line in the form of a quote are read as places. The square bracket of pairs, commas between
+  them, each one a quote names, is the one that is right. The other form is what a place is printed as, the
+  name of an input and a line. The last part of an input's path, in whatever case, with a line after it as
+  `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks between them or none, is refused
+  wherever it stands. A pair of numbers anywhere else, a time or a ratio or a port, is none.
 
 What breaks a rule refuses the answer whole: a quote its input does not hold, a line above the answer
 that is no quote, an input that was not given, a quoted text no input holds, a place no quote names or

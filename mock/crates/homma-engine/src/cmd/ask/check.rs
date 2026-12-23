@@ -85,7 +85,9 @@ pub(super) fn printed(said: &str, inputs: &[Input]) -> Result<String, String> {
         return Err("the answer is refused: it rests on no quote".to_string());
     }
     let mut told = String::new();
-    for piece in pieces(answer)? {
+    let pieces = pieces(answer)?;
+    named_places(answer, &pieces, inputs)?;
+    for piece in pieces {
         match piece {
             Piece::Quoted {
                 marked,
@@ -151,7 +153,9 @@ const fn closers(open: char) -> Option<&'static [char]> {
         '\u{ff02}' => &['\u{ff02}'],
         '\u{201c}' | '\u{201d}' => &['\u{201d}'],
         '\u{201e}' => &['\u{201c}', '\u{201d}'],
-        '\u{ab}' | '\u{bb}' => &['\u{bb}'],
+        '\u{ab}' => &['\u{bb}'],
+        '\u{bb}' => &['\u{bb}', '\u{ab}'],
+        '\u{301d}' => &['\u{301e}', '\u{301f}'],
         _ => return None,
     })
 }
@@ -208,20 +212,41 @@ fn pieces(answer: &str) -> Result<Vec<Piece<'_>>, String> {
     Ok(out)
 }
 
+/// The two numbers of a place as it is asked for: an input's and a line's, neither with a zero before it.
+const PAIR: &str = r"[1-9]\d*:[1-9]\d*";
+
 /// `prose` with every place in it written by the name of its input, each one a quote names.
 ///
 /// # Errors
-/// A bracket with a digit in it that is no list of such places, or a place outside one.
+/// What reads as a place in the form it is asked for and is no list of places that quotes name.
 fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String, String> {
-    static BRACKET: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\[([^\[\]]*\d[^\[\]]*)\]").expect("the pattern reads"));
+    // A square bracket, one left open before a pair, a round one of pairs alone, a line in the
+    // form of a quote.
+    static FORMS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(&format!(
+            r"(?m)\[(?<square>[^\[\]]*)\]|\[\s*(?<open>{PAIR})|\(\s*(?<round>{PAIR}(?:\s*,\s*{PAIR})*)\s*\)|^\s*[-*+]\s+(?<line>{PAIR})\s*:"
+        ))
+        .expect("the pattern reads")
+    });
     let mut out = String::new();
     let mut from = 0;
-    for found in BRACKET.captures_iter(prose) {
+    for found in FORMS.captures_iter(prose) {
         let whole = found.get(0).expect("a match is there");
-        outside_places(&prose[from .. whole.start()], inputs)?;
-        out.push_str(&prose[from .. whole.start()]);
-        let places: Vec<String> = found[1]
+        let Some(square) = found.name("square") else {
+            if ["open", "round", "line"]
+                .iter()
+                .filter_map(|form| found.name(form))
+                .any(|form| names_an_input(form.as_str(), inputs))
+            {
+                return stands_as_a_place(whole.as_str());
+            }
+            continue;
+        };
+        if !pairs_alone(square.as_str()) && !names_an_input(square.as_str(), inputs) {
+            continue;
+        }
+        let places: Vec<String> = square
+            .as_str()
             .split(',')
             .map(|place| {
                 lines_of(place.trim(), quotes, inputs).ok_or_else(|| {
@@ -232,12 +257,40 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
                 })
             })
             .collect::<Result<_, _>>()?;
+        out.push_str(&prose[from .. whole.start()]);
         out.push_str(&format!("[{}]", places.join(", ")));
         from = whole.end();
     }
-    outside_places(&prose[from ..], inputs)?;
     out.push_str(&prose[from ..]);
     Ok(out)
+}
+
+fn stands_as_a_place<T>(place: &str) -> Result<T, String> {
+    Err(format!(
+        "the answer is refused: `{}` stands in it as a place and is not written as one",
+        on_one_line(place)
+    ))
+}
+
+/// Whether `text` is pairs with commas between them and nothing else.
+fn pairs_alone(text: &str) -> bool {
+    static ALONE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(&format!(r"^\s*{PAIR}(?:\s*,\s*{PAIR})*\s*$")).expect("the pattern reads")
+    });
+    ALONE.is_match(text)
+}
+
+/// Whether a pair in `text` begins with the number of an input. One that goes on from a letter, a dot or a
+/// colon is the end of something longer, an address or a time.
+fn names_an_input(text: &str, inputs: &[Input]) -> bool {
+    static NUMBERS: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"([\w.:]*?)\b([1-9]\d*):[1-9]").expect("the pattern reads"));
+    NUMBERS.captures_iter(text).any(|pair| {
+        pair[1].is_empty()
+            && pair[2]
+                .parse()
+                .is_ok_and(|n: usize| (1 ..= inputs.len()).contains(&n))
+    })
 }
 
 /// The lines the quotes that name `place` stand on, each by the name of its input, once.
@@ -255,34 +308,57 @@ fn lines_of(place: &str, quotes: &[Quote], inputs: &[Input]) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join(", "))
 }
 
-/// Refuses `prose`, which stands in no bracket of places, where something in it reads as a place.
-fn outside_places(prose: &str, inputs: &[Input]) -> Result<(), String> {
-    static PAIR: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\b(\d+):\d+").expect("the pattern reads"));
-    let refused = |place: &str| {
-        Err(format!(
-            "the answer is refused: `{}` stands in it as a place and is not written as one",
-            on_one_line(place)
-        ))
-    };
-    for found in PAIR.captures_iter(prose) {
-        if found[1]
-            .parse()
-            .is_ok_and(|n: usize| (1 ..= inputs.len()).contains(&n))
-        {
-            return refused(&found[0]);
+/// Refuses an answer, given as the `pieces` it was taken apart into, with a line of an input named by
+/// that input's name, which is the form a checked place is printed in.
+///
+/// A name is the last part of an input's path, in any case, whatever stands before it. What lies in a
+/// quoted text alone is an input's own.
+///
+/// # Errors
+/// The place that stands there.
+fn named_places(answer: &str, pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
+    let mut names: Vec<String> = inputs
+        .iter()
+        .filter_map(|input| input.name.rsplit('/').next())
+        .map(regex::escape)
+        .collect();
+    // The longest first, since the pattern takes the first that fits.
+    names.sort_by_key(|name| std::cmp::Reverse(name.len()));
+    names.dedup();
+    let names = names.join("|");
+    // Marks that may close around a name, then a line after it, or a line before it.
+    let after = r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*(?:[:\u{ff1a}]\s*L\d+|[:\u{ff1a}]\d+|#L\d+|(?:['\u{2019}]s)?(?:\s*[,:(]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##;
+    let before = r##"\blines?\s+\d+(?:\s*(?:-|\u{2013}|to|and|,)\s*\d+)*\s+(?:of|in)\s+[`*_'"\u{201c}\u{ab}(\[<]*(?:[^\s`*'"]*/)?"##;
+    let named = Regex::new(&format!(
+        r"(?i)(?<name>{names}){after}|{before}(?:{names})\b"
+    ))
+    .map_err(|e| format!("the names of the inputs do not read as a pattern: {e}"))?;
+    let mut quoted = Vec::new();
+    let mut at = 0;
+    for piece in pieces {
+        match piece {
+            Piece::Prose(text) => at += text.len(),
+            Piece::Quoted {
+                marked,
+                ..
+            } => {
+                quoted.push(at .. at + marked.len());
+                at += marked.len();
+            },
         }
     }
-    for input in inputs {
-        for (at, _) in prose.match_indices(&input.name) {
-            let before = prose[.. at].chars().next_back();
-            let mut after = prose[at + input.name.len() ..].chars();
-            if !before.is_some_and(char::is_alphanumeric)
-                && after.next() == Some(':')
-                && after.next().is_some_and(|c| c.is_ascii_digit())
-            {
-                return refused(&format!("{}:", input.name));
-            }
+    for found in named.captures_iter(answer) {
+        let whole = found.get(0).expect("a match is there");
+        let longer = found.name("name").is_some_and(|name| {
+            answer[.. name.start()]
+                .trim_end_matches(['_', '-', '.'])
+                .ends_with(char::is_alphanumeric)
+        });
+        let in_a_quote = quoted
+            .iter()
+            .any(|quote| quote.start <= whole.start() && whole.end() <= quote.end);
+        if !longer && !in_a_quote {
+            return stands_as_a_place(whole.as_str());
         }
     }
     Ok(())

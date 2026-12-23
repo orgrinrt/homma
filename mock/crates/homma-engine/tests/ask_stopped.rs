@@ -144,3 +144,49 @@ fn a_guard_a_signal_stopped_does_not_hold_homma() {
     assert!(ended.is_some_and(|status| status.success()), "{ended:?}");
     assert!(running(group).iter().all(|name| name.contains("sleep")));
 }
+
+/// Whether a process of the group `number` ignores the signal that asks one to end.
+fn one_ignores_term(number: i32) -> bool {
+    running(number).iter().any(|said| {
+        let pid = said.split(' ').next().unwrap();
+        let status = fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+        status
+            .lines()
+            .find_map(|line| line.strip_prefix("SigIgn:"))
+            .and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok())
+            .is_some_and(|mask| mask & (1 << (Signal::TERM.as_raw() - 1)) != 0)
+    })
+}
+
+// Mutation that fails it: a guard that heeds a signal sent to the whole group, which leaves a command that
+// handles it with none.
+#[test]
+fn a_signal_to_the_group_leaves_the_guard_of_a_command_that_ignores_it() {
+    reaper();
+    let space = Space::new();
+    let mut groups = Groups::default();
+    let (go, done) = (space.aside("go"), space.aside("done"));
+    let (mut engine, group) = asked(
+        &space,
+        &mut groups,
+        &format!(
+            "while [ ! -e {} ]; do sleep 0.02; done\ntrap '' TERM\nkill -TERM 0\necho > {}\nsleep 300",
+            go.display(),
+            done.display()
+        ),
+    );
+    let within = |held: &dyn Fn() -> bool| {
+        let until = Instant::now() + Duration::from_secs(10);
+        while !held() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        held()
+    };
+    let ignored = within(&|| one_ignores_term(group));
+    fs::write(&go, "").unwrap();
+    let told = within(&|| done.exists());
+    engine.kill().unwrap();
+    engine.wait().unwrap();
+    assert!(ignored && told, "ignored {ignored}, told {told}");
+    assert_eq!(gone_within(group, 10), Vec::<String>::new());
+}
