@@ -264,6 +264,10 @@ records!(
 );
 
 records!(ask::Ask, [Homma], "ask", words ask::Question);
+records!(more::More, [Homma], "more", switch more::All, word more::Kept);
+records!(
+    sample::Sample, [Homma], "sample", value sample::Lines, value sample::Choices
+);
 records!(
     summarise::Summarise, [Homma], "summarise", value summarise::Brief, word summarise::File
 );

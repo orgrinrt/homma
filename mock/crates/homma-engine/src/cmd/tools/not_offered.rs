@@ -38,7 +38,7 @@ pub(super) struct Item<'a> {
 }
 
 /// Whether the first word of `command` is `homma`.
-fn runs_homma(command: &str) -> bool {
+pub(super) fn runs_homma(command: &str) -> bool {
     command.split_whitespace().next() == Some("homma")
 }
 

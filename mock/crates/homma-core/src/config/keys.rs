@@ -9,6 +9,7 @@ use std::fmt;
 use homma_api::{
     AskConfig,
     Keys,
+    MoreConfig,
     ReleaseConfig,
     SearchConfig,
     SummaryConfig,
@@ -36,6 +37,7 @@ pub fn keys() -> Result<Keys, KeysUnread> {
     keys.graft("search", probe::<SearchConfig>()?);
     keys.graft("summary", probe::<SummaryConfig>()?);
     keys.graft("ask", probe::<AskConfig>()?);
+    keys.graft("more", probe::<MoreConfig>()?);
     keys.graft("what", probe::<WhatConfig>()?);
     keys.graft("release", probe::<ReleaseConfig>()?);
     Ok(keys)

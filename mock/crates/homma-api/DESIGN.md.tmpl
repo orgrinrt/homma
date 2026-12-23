@@ -331,6 +331,11 @@ and one status.
 336, the hours after its last read an entry expires, and `cache_max_bytes`, 64 MiB,
 the size the cache is cut back under, least recently read first. It refuses a key
 it does not know.
+`MoreConfig`, the `[more]` table, bounds a call taken up by the next: `cap_bytes`,
+12000, the bytes of an answer printed where it is cut, a whole number above zero;
+`expire_hours`, 24, the hours after it was kept a rest is taken away; and `max_bytes`,
+16 MiB, the size what is kept is cut back under, the longest unwritten first. It
+refuses a key it does not know.
 `WhatConfig`, the `[what]` table, holds a workspace's own words for `homma what`:
 `synonyms`, an array of groups of words, empty unless set, joined to the compiled
 table. It refuses a key it does not know.

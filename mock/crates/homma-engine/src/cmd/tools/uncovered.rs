@@ -23,8 +23,8 @@ use homma_org::modes::Modes;
 use homma_org::seats::{Call, ComposedSeat, Rows, line_matches};
 use pulldown_cmark::{Event, Parser};
 
-use super::named;
 use super::not_offered::{self, Item};
+use super::{flags, named};
 use crate::cli::{ModesArgs, PrinciplesArgs};
 use crate::cmd::{Outcome, rules, seat, skills};
 
@@ -91,8 +91,9 @@ fn matched_by_a_seat(seats: &[ComposedSeat], shell: &str, command: &str) -> bool
 
 /// `homma tools uncovered`: one line a command not covered, the rule's name and the command apart
 /// by a tab, then one line a `homma` command of a rule or a skill that a seat loading it is not
-/// offered ([`not_offered`]), and exit 1 on any; nothing and exit 0 where every one is covered
-/// and offered. The second question reads the principles and the modes where `rules load` reads
+/// offered ([`not_offered`]), then one line a flag such a command is given that it does not
+/// declare ([`flags`]), and exit 1 on any; nothing and exit 0 where every one is covered and
+/// offered and names its own flags. The second question reads the principles and the modes where `rules load` reads
 /// them, by the options it takes for them. Where the seats or
 /// the rows do not compose, the lines `seat check` says, and exit 1; where a command needs a match
 /// and `[start] shell_tool` is unset, the one line naming the key, and exit 1.
@@ -197,6 +198,7 @@ pub fn run(
         cfg.start.wrappers(),
         &items,
     ));
+    lines.extend(flags::named(&items, cfg.start.wrappers()));
     if unset {
         lines.push(
             "`[start] shell_tool` is unset, so no command a tool row does not cover is matched"

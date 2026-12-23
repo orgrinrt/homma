@@ -105,12 +105,12 @@ fn lines(out: &std::process::Output) -> Vec<String> {
         .collect()
 }
 
-const COVERED: &str = "Run `homma seat check --quiet` first and `tools/lint/run --fast` after; \
+const COVERED: &str = "Run `homma seat check -v` first and `tools/lint/run --fast` after; \
                        `homma drop now` is denied; `homma exact` is bare.\n\nSee \
                        `git status`, `tools/notes.txt`, `\"homma nothing\"` and a fence:\n\n```\n\
                        homma fenced\n```";
 
-// Mutation that fails it: the tool rows not looked at (`homma seat check --quiet` named), a seat's
+// Mutation that fails it: the tool rows not looked at (`homma seat check -v` named), a seat's
 // allow lines not looked at (`tools/lint/run --fast` named), a seat's deny lines not looked at
 // (`homma exact` named).
 #[test]

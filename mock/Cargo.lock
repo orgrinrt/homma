@@ -1822,6 +1822,7 @@ dependencies = [
  "homma-store",
  "jiff",
  "kolli",
+ "kolli-args",
  "muisti",
  "notko 0.0.1 (registry+https://github.com/rust-lang/crates.io-index)",
  "predicates",

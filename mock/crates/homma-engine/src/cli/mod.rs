@@ -38,11 +38,13 @@ pub mod identity;
 pub mod local;
 pub mod migrate;
 pub mod milestone;
+pub mod more;
 pub mod oneshot;
 pub mod org;
 pub mod release;
 pub mod repo;
 pub mod rules;
+pub mod sample;
 #[cfg(feature = "search")]
 pub mod search;
 pub mod seat;
@@ -163,8 +165,10 @@ homma!(
     what::What,
     search::Search,
     ask::Ask,
+    more::More,
     summarise::Summarise,
     oneshot::Oneshot,
+    sample::Sample,
     help::Help,
 );
 
@@ -196,8 +200,10 @@ homma!(
     tools::Tools,
     what::What,
     ask::Ask,
+    more::More,
     summarise::Summarise,
     oneshot::Oneshot,
+    sample::Sample,
     help::Help,
 );
 
@@ -210,22 +216,29 @@ pub fn commands() -> &'static List<Described> {
 /// with a dash, which no name does, or one after a command that holds none. Nothing where the words end
 /// on a command, or leave the built-in ones for the words of a tool.
 pub fn past_a_command<'a>(words: &[&'a str]) -> Option<&'a str> {
-    let dashed = |word: &&str| word.starts_with('-');
+    let (run, within, named) = down(words);
+    let mut rest = words[named ..].iter().copied();
+    if !run.is_empty() && within.iter().next().is_none() {
+        return rest.next();
+    }
+    rest.find(|word| word.starts_with('-'))
+}
+
+/// The unbroken run of `words` from the first that name commands, each one of the command before
+/// it: their names, the commands the last of them holds, the root's where there is none, and how
+/// many words they are.
+pub fn down(words: &[&str]) -> (Vec<&'static str>, &'static List<Described>, usize) {
     let mut within = commands();
-    let mut words = words.iter().copied();
-    while let Some(word) = words.next() {
-        if dashed(&word) {
-            return Some(word);
-        }
-        let Some(named) = within.iter().find(|c| c.name == word) else {
-            return words.find(dashed);
+    let mut run = Vec::new();
+    for word in words {
+        let Some(named) = within.iter().find(|c| c.name == *word) else {
+            break;
         };
-        if named.sub.iter().next().is_none() {
-            return words.next();
-        }
+        run.push(named.name);
         within = named.sub;
     }
-    None
+    let named = run.len();
+    (run, within, named)
 }
 
 /// The built-in groups: the commands that hold commands, less `tools`, which hands no word on since

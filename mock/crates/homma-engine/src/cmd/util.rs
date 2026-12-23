@@ -310,17 +310,77 @@ pub(crate) fn branches_for<'a>(cfg: &'a Config, root: &Path) -> (&'a str, &'a st
 /// # Errors
 /// Git's words where `root` is not in a repository.
 pub(crate) fn homma_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
-    let out = homma_core::release::git::named(
-        root,
-        &["rev-parse", "--absolute-git-dir"],
-        &[("LC_ALL", "C")],
-        None,
-    )
-    .map_err(|e| format!("git did not start: {e}"))?;
+    homma_under(root, name, &["rev-parse", "--absolute-git-dir"])
+}
+
+/// [`homma_dir`] under the common git directory, which every worktree of a clone shares, where a
+/// verb keeps what one worktree leaves for a call made in another.
+///
+/// # Errors
+/// Git's words where `root` is not in a repository.
+pub(crate) fn homma_common_dir(root: &Path, name: &str) -> Result<PathBuf, String> {
+    homma_under(root, name, &[
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    ])
+}
+
+/// `homma/<name>` under the directory git answers `asked` with at `root`.
+fn homma_under(root: &Path, name: &str, asked: &[&str]) -> Result<PathBuf, String> {
+    let out = homma_core::release::git::named(root, asked, &[("LC_ALL", "C")], None)
+        .map_err(|e| format!("git did not start: {e}"))?;
     if !out.ok() {
         return Err(out.stderr.trim().to_string());
     }
     Ok(Path::new(out.stdout.trim()).join("homma").join(name))
+}
+
+/// A file a verb keeps under its directory of the clone, as the sweep of what it keeps sees it.
+#[derive(Debug)]
+pub(crate) struct KeptFile<K> {
+    /// When it was last stamped: written, or read where the verb stamps a read.
+    pub stamped: std::time::SystemTime,
+    /// What orders the files of one stamp, the first going first.
+    pub key:     K,
+    pub bytes:   u64,
+    pub path:    PathBuf,
+    /// Whether it counts toward the size and may go for it. A write in flight does neither, and
+    /// goes only once past the expiry.
+    pub counted: bool,
+}
+
+/// Take away every one of `files` stamped more than `expire` before `now`, then of those that count
+/// the longest unstamped first until they are at most `max_bytes` together.
+///
+/// Silent: a file that cannot be removed is left where it is.
+pub(crate) fn sweep_kept<K: Ord>(
+    files: Vec<KeptFile<K>>,
+    now: std::time::SystemTime,
+    expire: std::time::Duration,
+    max_bytes: u64,
+) {
+    let mut kept = Vec::new();
+    for file in files {
+        if now
+            .duration_since(file.stamped)
+            .is_ok_and(|age| age > expire)
+        {
+            let _ = std::fs::remove_file(&file.path);
+        } else if file.counted {
+            kept.push(file);
+        }
+    }
+    let mut total: u64 = kept.iter().map(|file| file.bytes).sum();
+    kept.sort_by(|a, b| (a.stamped, &a.key).cmp(&(b.stamped, &b.key)));
+    for file in kept {
+        if total <= max_bytes {
+            break;
+        }
+        if std::fs::remove_file(&file.path).is_ok() {
+            total -= file.bytes;
+        }
+    }
 }
 
 /// Whether `why`, what [`homma_dir`] refused with, is git saying the root is in

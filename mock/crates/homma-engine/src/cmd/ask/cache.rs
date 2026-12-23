@@ -8,6 +8,7 @@ use std::time::{Duration, SystemTime};
 use homma_api::{FirstCommand, SummaryConfig};
 
 use crate::cmd::summary::version_of;
+use crate::cmd::util::{KeptFile, sweep_kept};
 
 /// The two caches, under one directory.
 #[derive(Clone, Debug)]
@@ -58,7 +59,7 @@ impl Cache {
     /// the ask goes on. A dot file is a write, in flight or left behind by an ask
     /// that stopped: never counted, and removed only once past the expiry.
     pub fn sweep(&self, now: SystemTime, expire: Duration, max_bytes: u64) {
-        let mut kept: Vec<(SystemTime, u64, PathBuf)> = Vec::new();
+        let mut files = Vec::new();
         for sub in ["partials", "answers"] {
             let Ok(entries) = std::fs::read_dir(self.dir.join(sub)) else {
                 continue;
@@ -69,24 +70,16 @@ impl Cache {
                     continue;
                 }
                 let Ok(read) = meta.modified() else { continue };
-                let written = e.file_name().as_encoded_bytes().starts_with(b".");
-                if now.duration_since(read).is_ok_and(|age| age > expire) {
-                    let _ = std::fs::remove_file(e.path());
-                } else if !written {
-                    kept.push((read, meta.len(), e.path()));
-                }
+                files.push(KeptFile {
+                    stamped: read,
+                    key:     (meta.len(), e.path()),
+                    bytes:   meta.len(),
+                    path:    e.path(),
+                    counted: !e.file_name().as_encoded_bytes().starts_with(b"."),
+                });
             }
         }
-        let mut total: u64 = kept.iter().map(|k| k.1).sum();
-        kept.sort();
-        for (_, len, path) in kept {
-            if total <= max_bytes {
-                break;
-            }
-            if std::fs::remove_file(&path).is_ok() {
-                total -= len;
-            }
-        }
+        sweep_kept(files, now, expire, max_bytes);
     }
 
     /// Keep a chunk's partial.
