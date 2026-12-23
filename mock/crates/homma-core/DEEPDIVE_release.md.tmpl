@@ -905,11 +905,23 @@ is read from the root's `release.toml`, whatever the root declares, and then
 from that of each package whose version the bump writes, one that never
 publishes among them, and run in the directory it is declared in, in that
 order, once every file of the bump is written.
-Its environment has the variables cargo-release gives it: `PREV_VERSION` and
+Its environment is homma's own with the variables cargo-release gives it set:
+`PREV_VERSION` and
 `NEW_VERSION`, `CRATE_NAME`, which at a root that declares no package is the
 repository's name in the workspace manifest, `CRATE_ROOT` and
 `WORKSPACE_ROOT`, the two paths absolute, and `DRY_RUN`, which is always
-`false`, since a dry run runs no command. cargo-release fills placeholders in the arguments and the run fills
+`false`, since a dry run runs no command. It loses what the run has for itself:
+the variables of git that every git call loses, so a git it starts answers for
+the repository it is started in; each `token_env` the workspace manifest names,
+a forge's or a registry's; the variables a publish is handed its token in,
+`CARGO_REGISTRY_TOKEN`, `JSR_AUTH_TOKEN` and `NPM_CONFIG_USERCONFIG`; and the
+four `gh` reads a token from, `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`
+and `GITHUB_ENTERPRISE_TOKEN`. Those are for the steps after the bump, and a
+command that makes files needs none. A secret in a variable the manifest does
+not name is still there, and so is whatever a person's agent, keychain or files
+answer to any program they start.
+
+cargo-release fills placeholders in the arguments and the run fills
 none, so an argument holding two opening braces refuses the plan rather than
 reaching the command as it stands. A command that cannot be run or does not exit 0 refuses
 the step with what it printed. Every path that differs from the trunk after the
@@ -919,22 +931,31 @@ staged. A file git ignored before the step is never committed, whatever the
 command does to the rules that ignored it, and neither is one its owner had
 told git to pass over. A command that commits, or leaves another branch checked
 out, refuses the bump, since the push would carry what it committed; the commit
-is left where it is, and the refusal names it and the one before. A run in which the version does not
+is left where it is, and the refusal names it and the one before. After each
+command the bump is read again: a manifest that no longer holds the version, a
+lock the bump moved that is gone or names a bumped package at the version moved
+from, or a changelog without the block refuses the bump, naming which. A lock
+the command made again itself is taken. A run in which the version does not
 move runs none.
 
 The step is whole or it did not happen. Before its first write it refuses,
 naming the file, where git ignores one the bump must commit or was told by its
 owner to pass over a change in it, since the bump could not both commit that
-file and leave it as it is. Where a write, a lock's update, a
+file and leave it as it is. A file that is a link is written where it leads, so
+the file at its end is asked about too, whether it is there yet or not, and one
+outside the repository, in git's own directory or in a repository of its own
+inside this one is refused with them. Where a write, a lock's update, a
 command or the commit itself refuses, a hook of the repository's among the
 reasons, the tree and the index are put back as the step found them: a file it
 changed holds what it held, a file it made is gone, and nothing it staged is
 staged, so the run can be made again once the cause is settled. The step reads
 what git says of the tree before its first write, and only a file git does not
 track that was neither changed nor ignored then is one it made. Nothing else is
-deleted: a change that was there stays as it was, so does a file git ignores,
-bar a root lock the step moved, which is put back, and so does an edit to a
-file its owner told git to pass over. A directory left empty may stay, since
+deleted: a change that was there stays as it was, and so does an edit to a file
+its owner told git to pass over. A file git ignores is neither taken away nor
+looked at, bar a root lock the step moved, which is put back: what a command
+writes into one stays, and is not named, since a build directory is such a file
+too and holding them would be reading them all. A directory left empty may stay, since
 git holds none. What git says is read again at the end, and every path that
 does not read as it did is named together with the refusal that stopped the
 step. A run that is killed inside the step puts nothing back, and a file
