@@ -104,6 +104,27 @@ pub fn held_to_form(answer: &str) -> Result<String, String> {
     Ok(answer)
 }
 
+/// The lines of `summary` that are about a place, which the headings of its parts and its closing words
+/// are not.
+///
+/// # Errors
+/// There are none, or they do not fit the call that makes an abstract of them.
+pub fn places_of(summary: &str) -> Result<String, String> {
+    let places: String = summary
+        .lines()
+        .map(str::trim_start)
+        .filter(|line| line.starts_with("- "))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    if places.is_empty() {
+        return Err("its summary has no line of a place".to_string());
+    }
+    if places.len() > Budget::DEFAULT.part_bytes(OF_A_SUMMARY.len() + FORM.len()) {
+        return Err("its summary does not fit one call either".to_string());
+    }
+    Ok(places)
+}
+
 /// What makes the two, and where they are kept.
 pub struct Maker<M = call::Asked> {
     /// None where the pass is off.
@@ -143,20 +164,7 @@ impl<M: OneShot> Maker<M> {
                 let numbered = parts.remove(0).body;
                 return maker.asked(&format!("{OF_THE_FILE}{FORM}"), &numbered);
             }
-            // The headings of its parts and its closing words name no place of the file.
-            let summary = maker.summary_of(text)?.text;
-            let places: String = summary
-                .lines()
-                .map(str::trim_start)
-                .filter(|line| line.starts_with("- "))
-                .flat_map(|line| [line, "\n"])
-                .collect();
-            if places.is_empty() {
-                return Err("its summary has no line of a place".to_string());
-            }
-            if places.len() > Budget::DEFAULT.part_bytes(OF_A_SUMMARY.len() + FORM.len()) {
-                return Err("its summary does not fit one call either".to_string());
-            }
+            let places = places_of(&maker.summary_of(text)?.text)?;
             maker.asked(&format!("{OF_A_SUMMARY}{FORM}"), &places)
         })
     }

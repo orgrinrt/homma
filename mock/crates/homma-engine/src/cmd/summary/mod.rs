@@ -224,7 +224,7 @@ pub fn made<M: OneShot>(
     let placeless = placeless(&summary);
     if placeless > 0 {
         summary.push_str(&format!(
-            "\n\n{placeless} summary line(s) above name no place; open the output for those"
+            "\n\n{placeless} summary line(s) above name no place; look for those in the whole text"
         ));
     }
     Ok(summary)

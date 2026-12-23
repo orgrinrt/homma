@@ -16,6 +16,10 @@ use homma_core::release::git::{self, work_tree};
 
 use crate::cmd::summary::version_of;
 use crate::cmd::util::{homma_dir, kept, resolve_local_path};
+use crate::files::Lock;
+
+/// How long a run waits for another that is writing an entry of the content.
+const WAIT: Duration = Duration::from_secs(5);
 
 /// What names an entry, less the digest of its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,7 +128,7 @@ impl Stores {
         // Read again for its stamp, by which the clone is swept; the content is not.
         let found = kept::read(&path).unwrap_or(found);
         let not_kept = if self.is_committed(text) {
-            self.content.keep(entry, &found).err()
+            self.keep_with_content(entry, &found).err()
         } else {
             None
         };
@@ -140,10 +144,23 @@ impl Stores {
     /// Why it could not be written, in a line.
     pub fn keep(&mut self, entry: &Kept, text: &str, made: &str) -> Result<(), String> {
         if self.is_committed(text) {
-            return self.content.keep(entry, made);
+            return self.keep_with_content(entry, made);
         }
         let dir = self.clone.as_ref().map_err(|why| first_line(why))?;
         kept::write(dir, &entry.name(made), made).map_err(|why| first_line(&why))
+    }
+
+    /// [`Content::keep`] one run at a time: the way homma writes a file gives the unfinished one a single
+    /// name, which two runs at once would take from each other. One that holds the lock past [`WAIT`] is
+    /// said, and the read goes on.
+    fn keep_with_content(&self, entry: &Kept, text: &str) -> Result<(), String> {
+        let dir = self.clone.as_ref().map_err(|why| first_line(why))?;
+        if let Some(parent) = dir.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        let _held = Lock::take(dir.with_extension("lock"), WAIT, "read")
+            .map_err(|why| first_line(&format!("{why:#}")))?;
+        self.content.keep(entry, text)
     }
 
     /// Whether `text`, the bytes that were read, is what `HEAD` holds where the file resolves to, in
@@ -192,8 +209,7 @@ impl Content {
         let said = |e: &dyn std::fmt::Display| first_line(&e.to_string());
         let dir = self.root.join(&self.dir);
         let name = entry.name(text);
-        let there = || std::fs::read_to_string(dir.join(&name)).is_ok_and(|held| held == text);
-        if there() {
+        if std::fs::read_to_string(dir.join(&name)).is_ok_and(|held| held == text) {
             return Ok(());
         }
         let denied = self.denied.clone().map_err(|why| first_line(&why))?;
@@ -202,11 +218,7 @@ impl Content {
         let contained = root.contain(&at(dir.clone())?).map_err(|e| said(&e))?;
         root.create_dir_all(&contained).map_err(|e| said(&e))?;
         let file = root.contain(&at(dir.join(&name))?).map_err(|e| said(&e))?;
-        match root.write(&file, text) {
-            // Another run writing the same entry takes this one's unfinished file away, and leaves it.
-            Err(_) if there() => Ok(()),
-            written => written.map_err(|e| said(&e)),
-        }
+        root.write(&file, text).map_err(|e| said(&e))
     }
 }
 

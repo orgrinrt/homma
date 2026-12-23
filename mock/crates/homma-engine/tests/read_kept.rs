@@ -428,3 +428,113 @@ fn reading_an_entry_of_the_content_leaves_it_as_it_was() {
     space.read(&["long.md"]);
     assert_eq!(fs::metadata(&entry).unwrap().modified().unwrap(), old);
 }
+
+// Mutation that fails it: an entry written with no lock, so a run takes another's unfinished file away.
+#[test]
+fn a_run_that_keeps_an_entry_waits_while_another_does() {
+    let space = Space::new();
+    space.holds("long.md", &text_of(6000));
+    fs::create_dir_all(space.root.join(".git/homma")).unwrap();
+    let lock = fs::File::create(space.root.join(".git/homma/read.lock")).unwrap();
+    lock.lock().unwrap();
+    std::thread::scope(|scope| {
+        let run = scope.spawn(|| space.read(&["long.md"]));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while space.calls().is_empty() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(!run.is_finished() && space.entries().is_empty());
+        drop(lock);
+        let said = run.join().unwrap();
+        assert!(!said.err.contains("is not kept"), "{said:?}");
+    });
+    assert_eq!(space.entries().len(), 1);
+}
+
+// Mutation that fails it: repositories compared by the top of their trees, which is the root's for one
+// that has the root for its work tree.
+#[test]
+fn a_repository_whose_work_tree_is_the_root_leaves_nothing_with_the_content() {
+    let space = Space::new();
+    let within = space.root.join("private/within");
+    repository(&within);
+    fs::write(within.join("long.md"), text_of(6000)).unwrap();
+    git_in(&within, &[
+        "config",
+        "core.worktree",
+        space.root.to_str().unwrap(),
+    ]);
+    // The root ignores the directory, and it is the root's own list this repository reads.
+    git_in(&within, &["add", "-f", "long.md"]);
+    git_in(&within, &["commit", "-qm", "first"]);
+    let held = support::git()
+        .arg("-C")
+        .arg(&within)
+        .args(["rev-parse", "--verify", "HEAD:./long.md"])
+        .output()
+        .unwrap();
+    assert!(
+        held.status.success(),
+        "the file is committed where it stands: {held:?}"
+    );
+    let said = space.read(&["private/within/long.md"]);
+    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(space.entries().is_empty());
+    space.read(&["private/within/long.md"]);
+    assert_eq!(space.calls().len(), 1);
+}
+
+// Mutation that fails it: a read that never sweeps, under which the clone's entries stay for good.
+#[test]
+fn a_read_takes_away_what_the_clone_kept_too_long() {
+    let space = Space::new();
+    space.write("one.md", &text_of(6000));
+    space.write("two.md", &text_of(6001));
+    space.read(&["one.md"]);
+    let store = space.root.join(".git/homma/read");
+    let kept = || {
+        let mut names: Vec<_> = fs::read_dir(&store)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        names.sort();
+        names
+    };
+    let old = kept().remove(0);
+    let long_ago = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+    fs::File::options()
+        .append(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(long_ago)
+        .unwrap();
+    space.read(&["two.md"]);
+    let left = kept();
+    assert!(left.len() == 1 && left[0] != old, "{left:?}");
+}
+
+// Mutation that fails it: a wait with no bound, under which a stopped run holds every other.
+#[test]
+fn a_lock_that_is_never_let_go_costs_the_entry_and_not_the_answer() {
+    let space = Space::new();
+    space.holds("long.md", &text_of(6000));
+    fs::create_dir_all(space.root.join(".git/homma")).unwrap();
+    let lock = fs::File::create(space.root.join(".git/homma/read.lock")).unwrap();
+    lock.lock().unwrap();
+    let said = std::thread::scope(|scope| {
+        let run = scope.spawn(|| space.read(&["long.md"]));
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !run.is_finished() && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(run.is_finished(), "the run waits on a lock nobody lets go");
+        run.join().unwrap()
+    });
+    assert!(said.out.starts_with("A list of lines."), "{said:?}");
+    assert!(
+        said.err.contains("homma: the abstract is not kept: "),
+        "{said:?}"
+    );
+    assert_eq!((said.code, space.entries().len()), (Some(0), 0));
+}
