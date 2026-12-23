@@ -1017,6 +1017,7 @@ homma more       the rest of an answer an earlier call cut, by the number it was
 homma save       the paths named committed and the branch pushed, with exit 0 only once the remote holds it
 homma replace    one text made another over many files, shown first and written on a second call
 homma wait       until a lock is free, a process has ended or a file is there, for at most a time
+homma diff       what changed: a small change whole, a large one as its files and hunks with lines that give the rest
 homma surface    the surface keys of a seat: written to every place homma reaches, checked at a start, listed
 homma start      a session's start: the binding, the surface, and the bound seat's steps and repositories, in order
 ```
@@ -2598,6 +2599,111 @@ anything to wait on, and `seconds`. It answers through the frame and runs withou
 - What was never there is said to be that, with exit 0.
 - The lines that do not go together exit 2.
 - The JSON form at both ends.
+
+## Reading a change
+
+`homma diff` gives a change in the form it is worth reading in: a small one whole, a large one as its
+files and a line for each hunk, with a line to type for each thing left out.
+
+### Which change
+
+- With nothing given, the working tree against the last commit, what is staged and what is not alike.
+- `--range <range>`, what git takes: `a..b`, `a...b`, or one revision, the working tree against it.
+- `--commit <rev>`, what that commit changed against its first parent, and all of it where it has none. A
+  commit that names a parent the clone does not hold, as a shallow one has at its edge, is refused, since
+  git would answer with every file of it as new.
+
+Paths narrow any of the three, are read from the directory the call is made in and mean themselves. A
+revision is never an operand: git reads one word as a revision or a path by what is there, and an
+operand here is always a path. One that names nothing, in the tree or in the change, is refused.
+
+Files git does not track are no part of a patch. Where the change is one of the working tree they are
+named before it, `not tracked: <path>`, a directory of them as one line.
+
+### What it prints
+
+An answer of up to two caps of the frame is the patch as git writes it, whole. There is no threshold of
+the verb's own: that is what the frame prints whole of any answer. Over that:
+
+- One line that says it is a short form, and of what: `short form of patch <digest>, <n> bytes: <n>
+  files, +<added> -<deleted>`. The digest is the first sixteen hex digits of the patch's BLAKE3.
+- A line a file: `<path> +<added> -<deleted>`, and what else it is: `new`, `taken away`, `from <path>`,
+  `mode <old> to <new>`, `of another type`, `not text`, `in conflict`.
+- Under it a line a hunk: `<path>:<line> +<added> -<deleted> <heading>`, the line where the hunk begins
+  in the file after the change. The heading is git's, or where git gives none the first line the hunk
+  changes, trimmed, cut to 80 characters.
+
+It is read from the patch with no model, and is one of the frame's answers: cut where it is itself of
+over two caps. Paths are named from the top of the repository.
+
+### What it offers
+
+Each choice is the call again, its change and paths as given, with one flag more. One of the three at
+most is given:
+
+- `--hunk <path>:<line>`, a hunk by the place the short form prints, given as many times as there are
+  hunks wanted. What is printed is a patch of those hunks. A place that begins no hunk is refused with the
+  places there are in that file, or the files there are. The line offered names the largest hunk.
+- `--whole`, the patch, through the frame.
+- `--abstract`, the summarising pass over the patch, whole. It is offered where the pass is on, and never
+  made unasked: a compression is for choosing what to read. One line on standard error says that it is
+  one, of which patch, and whether it was kept.
+
+An abstract is kept under `homma/diff/` in the repository's git directory, in the store `homma ask` keeps
+its answers in and swept by the numbers `[ask]` has. Its key is the patch's digest, the brief, the pass's
+rules and the names of what answers. It is never kept with the content repository: a working tree may
+hold what nobody meant to track. Where the pass is off or a call failed the short form is printed, the
+reason is one line on standard error, the exit is 0 and nothing is kept.
+
+### Reading a patch
+
+A patch has one reader, in `homma-core` with git's other reads, and `homma milestone stand-ins` reads its
+added lines by it too. It gives a change as files, each with its counts and what became of it, and each
+file's hunks, with their place, heading and lines.
+
+One call of git gives the listing of the files and the patch, so an edit between two calls cannot set
+them apart. The listing ends its fields with a zero byte and quotes nothing, and names, counts and what
+became of a file are read from it alone. The patch is walked beside it, its sections in the same order.
+A hunk's lines are counted by its header, so a line of the change that looks like a header is not read as
+one. A file that changed its type has two sections, and one in conflict may have none. Where the sections
+do not match the listing the reader refuses: a guess would put hunks under another file's name.
+
+The person's settings for a diff are not used where they change what is read: no external program, no
+conversion to text, no colour, git's own prefixes, three lines of context, submodules in the short form,
+names from the top. A byte of a patch that is not UTF-8 is replaced as it is read.
+
+### What it says
+
+- The change on standard output, exit 0. Where nothing changed, `no change`, exit 0.
+- A revision or a directory git refuses, a path that names nothing and a place that begins no hunk: one
+  line on standard error, exit 2, as for two flags that do not go together.
+
+Under `--output json` one document, never cut: `patch`, the digest, `bytes`, `added`, `deleted`, `files`,
+each with `path`, `from`, `added`, `deleted`, `is`, the words of the stat, and `hunks` of `place`,
+`added`, `deleted`, `heading` and `text`, and `not_tracked`. With `--hunk` it holds the hunks asked for
+alone, and with `--abstract` one document of `patch`, `abstract` and, where there is none, `note`.
+
+### The tests that hold a diff
+
+Each on a change made for it, in a repository of the test's own:
+
+- A small change is printed as git prints it, and one a line over two caps in the short form.
+- The line for the whole and the stat: a file changed, new, taken away, moved, not text, of another mode,
+  of another type, in conflict, and one with a space and a quote in its name.
+- The lines of two hunks of one file with their places, counts and headings, git's and the first changed
+  line; a hunk that only takes away; a hunk whose lines look like a patch's headers.
+- A hunk by its place, run by a shell as offered; two at once, which git applies; a place that begins
+  none.
+- The whole by its choice, and nothing lost over the calls that take it up.
+- The abstract offered only with the pass on, made once for one patch and again for another, and the
+  short form where the pass is off or fails.
+- A working tree with staged, unstaged and new files; a range, and one revision; a commit, a merge, a
+  first commit, and one whose parent is not in the clone; a path that narrows, one read from a directory
+  below the top, and one that names nothing.
+- The same answer under the person's `diff.noprefix`, `diff.mnemonicPrefix`, `diff.external` and
+  `color.diff`.
+- `milestone stand-ins` over a file whose name git writes in quotes.
+- No change, the flags that do not go together, and the JSON form.
 
 ## Finding a tool
 
