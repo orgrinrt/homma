@@ -213,9 +213,9 @@ impl Runs<versions::Versions, set![cli::release::Release, Homma]> for Engine {
     }
 }
 
-/// A verb of `release versions`, reading the group's `--manifest` from above.
+/// A verb of `release versions`, with the manifest its line names where it takes one.
 macro_rules! versions_verb {
-    ($command:ty, |$args:ident| $op:expr) => {
+    ($command:ty, |$args:ident| $op:expr, $manifest:expr) => {
         impl Runs<$command, set![versions::Versions, cli::release::Release, Homma]> for Engine {
             fn run<'a>(
                 &mut self,
@@ -223,29 +223,40 @@ macro_rules! versions_verb {
             ) -> Result<Outcome> {
                 let g = globals!(self, $args);
                 let op = $op;
-                let manifest = word($args.above::<versions::Manifest, _>());
-                timeline(&g, Some(op), None, false, manifest)
+                timeline(&g, Some(op), None, false, $manifest)
             }
         }
     };
 }
 
-versions_verb!(versions::Plan, |args| {
-    VersionsOp::Plan {
-        repo: text(args.operand::<cli::release::Repo, _>()),
-    }
-});
-versions_verb!(versions::Tag, |args| {
-    VersionsOp::Tag {
-        repo: text(args.operand::<cli::release::Repo, _>()),
-    }
-});
-versions_verb!(versions::Retag, |args| {
-    VersionsOp::Retag {
-        repo:  text(args.operand::<versions::RetagRepo, _>()),
-        apply: args.flag::<versions::Apply, _>().get(),
-    }
-});
+versions_verb!(
+    versions::Plan,
+    |args| {
+        VersionsOp::Plan {
+            repo: text(args.operand::<cli::release::Repo, _>()),
+        }
+    },
+    word(args.flag::<versions::VerbManifest, _>())
+);
+versions_verb!(
+    versions::Tag,
+    |args| {
+        VersionsOp::Tag {
+            repo: text(args.operand::<cli::release::Repo, _>()),
+        }
+    },
+    word(args.flag::<versions::VerbManifest, _>())
+);
+versions_verb!(
+    versions::Retag,
+    |args| {
+        VersionsOp::Retag {
+            repo:  text(args.operand::<versions::RetagRepo, _>()),
+            apply: args.flag::<versions::Apply, _>().get(),
+        }
+    },
+    None
+);
 
 /// A `release estate` line: the group run bare, or one of its views.
 fn measured(g: &Globals, op: Option<EstateOp>, json: Option<&str>) -> Result<Outcome> {

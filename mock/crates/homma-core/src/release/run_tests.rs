@@ -11,7 +11,7 @@ use homma_api::{Level, Step, StepOutcome, Version};
 
 use super::*;
 use crate::config::ForgeKind;
-use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, RepoMetadata};
+use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, ReleaseBody, RepoMetadata};
 use crate::release::git::GitError;
 use crate::release::sh;
 use crate::release::writes::{ByClient, ByRoute};
@@ -42,6 +42,8 @@ impl Runner for Fake {
 #[derive(Default)]
 struct Recorder {
     releases:     RefCell<Vec<(String, String)>>,
+    /// The tag of each release made a pre-release.
+    candidates:   RefCell<Vec<String>>,
     /// Each forge release and each attach, in the order they were asked.
     events:       RefCell<Vec<String>>,
     /// Each file attached: the tag, its name and its bytes.
@@ -90,8 +92,14 @@ impl Forge for Recorder {
         Ok(true)
     }
 
-    fn create_release(&self, _: &str, _: &str, tag: &str, body: &str) -> Result<(), ForgeError> {
-        self.releases.borrow_mut().push((tag.into(), body.into()));
+    fn create_release(&self, _: &str, _: &str, release: &ReleaseBody) -> Result<(), ForgeError> {
+        let tag = &release.tag_name;
+        self.releases
+            .borrow_mut()
+            .push((tag.clone(), release.body.clone()));
+        if release.prerelease {
+            self.candidates.borrow_mut().push(tag.clone());
+        }
         self.events.borrow_mut().push(format!("release {tag}"));
         Ok(())
     }
@@ -819,6 +827,9 @@ mod own_lines;
 
 #[path = "run_version_lines_tests.rs"]
 mod version_lines;
+
+#[path = "run_kind_tests.rs"]
+mod kind;
 
 #[path = "run_built_tests.rs"]
 mod built;

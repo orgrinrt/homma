@@ -62,7 +62,7 @@ macro_rules! auth_verb {
     };
 }
 
-/// A verb of `release versions`, which reads the group's `--manifest` from above.
+/// A verb of `release versions`.
 macro_rules! versions_verb {
     ($command:ty, $ran:literal $(, $kind:ident $item:ty)*) => {
         impl Runs<$command, set![versions::Versions, release::Release, Homma]> for Recorder {
@@ -73,13 +73,7 @@ macro_rules! versions_verb {
                 Seen {
                     ran:     $ran,
                     globals: above!(args),
-                    held:    vec![
-                        (
-                            <versions::Manifest as Flag>::LONG,
-                            one(args.above::<versions::Manifest, _>()),
-                        ),
-                        $(held!(args, $kind $item)),*
-                    ],
+                    held:    vec![$(held!(args, $kind $item)),*],
                     target:  None,
                     #[cfg(feature = "search")]
                     search:  None,
@@ -122,8 +116,12 @@ records!(
     versions::Versions, [release::Release, Homma], "release versions", switch versions::All,
     value versions::Manifest, word release::Repo
 );
-versions_verb!(versions::Plan, "release versions plan", word release::Repo);
-versions_verb!(versions::Tag, "release versions tag", word release::Repo);
+versions_verb!(
+    versions::Plan, "release versions plan", value versions::VerbManifest, word release::Repo
+);
+versions_verb!(
+    versions::Tag, "release versions tag", value versions::VerbManifest, word release::Repo
+);
 versions_verb!(versions::Retag, "release versions retag", switch versions::Apply, word versions::RetagRepo);
 
 records!(estate::Estate, [release::Release, Homma], "release estate", value estate::Json);

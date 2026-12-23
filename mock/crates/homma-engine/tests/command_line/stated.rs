@@ -23,7 +23,7 @@ fn a_flag_read_below_and_given_on_both_sides_of_a_verb_is_given_twice() {
             "--no-browser",
         ),
         (
-            &["release", "versions", "--manifest", "a", "plan", "--manifest", "b"],
+            &["release", "versions", "plan", "--manifest", "a", "--manifest", "b"],
             "--manifest",
         ),
     ] {
@@ -169,13 +169,28 @@ fn a_screen_shows_the_flag_that_must_be_given_and_the_flags_from_above() {
         capture.starts_with("usage: homma capture --title <text> [flags]\n"),
         "{capture}"
     );
+    let status = nowhere(&["release", "auth", "status", "--help"]).out;
+    let (_, above) = status
+        .split_once("\nflags from above:\n")
+        .unwrap_or_else(|| panic!("{status}"));
+    for flag in ["--no-browser", "--config", "--dir", "--output", "--verbose"] {
+        assert!(above.contains(flag), "no {flag}: {status}");
+    }
+    // A flag a verb spells as its group does is the verb's own, and is on no screen of a verb that
+    // reads none.
     let plan = nowhere(&["release", "versions", "plan", "--help"]).out;
-    let (_, above) = plan
+    let (own, above) = plan
         .split_once("\nflags from above:\n")
         .unwrap_or_else(|| panic!("{plan}"));
-    for flag in ["--manifest", "--config", "--dir", "--output", "--verbose"] {
-        assert!(above.contains(flag), "no {flag}: {plan}");
-    }
+    assert!(
+        own.contains("--manifest") && !above.contains("--manifest"),
+        "{plan}"
+    );
+    let retag = nowhere(&["release", "versions", "retag", "--help"]).out;
+    assert!(
+        retag.contains("--apply") && !retag.contains("--manifest"),
+        "{retag}"
+    );
     // A flag of a group alone is not read here, so it is not on this screen.
     assert!(
         !plan.contains("--all") && !plan.contains("--version"),
