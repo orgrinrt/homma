@@ -2404,11 +2404,13 @@ its words are the names and spellings the declarations hold, and it is a line th
 it is typed. Whatever is known where a line is written is held by the build. These do not build: a flag
 the command does not declare, and one of the root, which is the caller's to give; a switch given a
 value, and a flag that takes one given bare; a flag given twice; a line that leaves out a flag or an
-operand that must be given; an operand more than the command takes; a word given to a list; and a trail
+operand that must be given; an operand more than the command takes; a word given to a list as if it were
+one operand; and a trail
 that skips a group, is out of order, or does not begin at a root, a command some handler has as its own.
-No verb offers a line that gives a list, so a list that may be left out is left out, and a command that
-must have a word in one has no line here. Nor has one with a tail handed on unread or with a counted
-flag, and a flag that may be given more than once is one a line leaves out.
+The words of a list are given together, each read by the list's type, and more of them than the
+declaration has room for are refused there, as the reader refuses them. A flag that may be given many
+times is given once, by a method of its own, or left out. A list that must have a word has no line here,
+since no verb offers one, nor has a command with a tail handed on unread or with a counted flag.
 
 A value and an operand are each a word that was read by the value type the declaration names, and
 there is no other way to make one, so a word read for one type is not taken for another. What the type
