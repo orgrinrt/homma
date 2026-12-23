@@ -43,12 +43,15 @@ use murre_rust::kind::{
     ATTR,
     DOC_COMMENT,
     EXTERN_ITEMS,
+    GENERIC_ARGS,
+    GENERICS,
     ITEMS,
     MACRO_CALL,
     NAME,
     RECORD_FIELDS,
     STRUCT,
     TOKEN_TREE,
+    TYPE_ANCHOR,
 };
 use murre_rust::tok::{INNER_DOC_COMMENT, OUTER_DOC_COMMENT, SHEBANG, WHITESPACE};
 use murre_rust::{Lexed, Rust as Table, Short, lex, outline as kinds};
@@ -73,10 +76,11 @@ impl Outlined for Rust {
         let mut slots = Vec::new();
         match (open, stores.tree(&mut slots)) {
             (None, Ok(tree)) => declared(&tree, stores.text),
-            (None, Err(why)) => Err(why),
             // An error before the place where it opens is the first.
             (Some(open), Err(Unread::Error(line))) => Err(Unread::Error(line.min(open))),
-            (Some(open), _) => Err(Unread::Error(open)),
+            (Some(open), Ok(_)) => Err(Unread::Error(open)),
+            // What stopped the parser stands before whatever it did not read.
+            (_, Err(why)) => Err(why),
         }
     }
 }
@@ -302,7 +306,18 @@ fn declared(tree: &Tree<'_>, text: Text<'_>) -> Result<Vec<Declared>, Unread> {
             lent.resize(short.wanted, Item::EMPTY);
         }
     }
-    let called = called(tree);
+    // In the text itself, a module, an impl, a trait or an extern block, where an item may stand.
+    let called = children(
+        tree,
+        |at| at + 1 == slots.len() || is_one_of(&slots[at], &[ITEMS, ASSOC_ITEMS, EXTERN_ITEMS]),
+        |slot| is_node(slot, MACRO_CALL),
+    );
+    // The angle brackets, which a comparison has the same marks as.
+    let angles = children(
+        tree,
+        |at| is_one_of(&slots[at], &[GENERICS, GENERIC_ARGS, TYPE_ANCHOR]),
+        |slot| slot.is_leaf().get(),
+    );
     lent.retain(|item| item.kind != MACRO_CALL || called.contains(&item.span.start.at()));
     let leaves: Vec<Slot> = slots
         .iter()
@@ -326,29 +341,31 @@ fn declared(tree: &Tree<'_>, text: Text<'_>) -> Result<Vec<Declared>, Unread> {
                     last:  newlines.line(item.span.end.at()),
                 },
                 depth:       index(item.depth),
-                declaration: declaration(item, &leaves, text),
+                declaration: declaration(item, &leaves, &angles, text),
             }
         })
         .collect())
 }
 
-/// Where the macros called where an item may stand begin: in the text itself, a module, an impl, a trait or
-/// an extern block.
-fn called(tree: &Tree<'_>) -> HashSet<usize> {
+/// Where each child of the nodes of `tree` that `holds` takes begins, for the children that `takes` takes.
+fn children(
+    tree: &Tree<'_>,
+    holds: impl Fn(usize) -> bool,
+    takes: impl Fn(&Slot) -> bool,
+) -> HashSet<usize> {
     let slots = tree.slots();
-    let holds = |at: usize| {
-        at + 1 == slots.len()
-            || [ITEMS, ASSOC_ITEMS, EXTERN_ITEMS]
-                .iter()
-                .any(|kind| is_node(&slots[at], *kind))
-    };
     (0 .. slots.len())
         .filter(|at| holds(*at))
         .flat_map(|at| tree.children_back(count_of(at)))
         .map(|child| &slots[index(child)])
-        .filter(|slot| is_node(slot, MACRO_CALL))
+        .filter(|slot| takes(slot))
         .map(|slot| slot.span().start.at())
         .collect()
+}
+
+/// Whether `slot` is a node of one of `kinds`.
+fn is_one_of(slot: &Slot, kinds: &[Kind]) -> bool {
+    kinds.iter().any(|kind| is_node(slot, *kind))
 }
 
 /// The place in `leaves` of the first that starts at the byte `at` or after it.
@@ -359,40 +376,33 @@ fn from(leaves: &[Slot], at: usize) -> usize {
 /// What `item` is declared as: its tokens after its docs and attributes and before its body, with a space
 /// where the text has one or a comment or docs between two of them, and none inside a bracket at either end or
 /// before the mark of a macro called.
-fn declaration(item: &Item, leaves: &[Slot], text: Text<'_>) -> String {
+fn declaration(item: &Item, leaves: &[Slot], angles: &HashSet<usize>, text: Text<'_>) -> String {
     let (docs, body): (Option<Span>, Option<Span>) = (item.docs.into(), item.body.into());
     let start = docs.map_or(item.span.start, |docs| docs.end).at();
     let end = body.map_or(item.span.end, |body| body.start).at();
     let mut said = String::new();
     // Whether something stands between the last token and the next, and whether the last opened a bracket.
     let (mut gap, mut opened) = (false, false);
-    // The angle brackets open, which are told from comparisons by the name they are written onto.
-    let mut angles = 0;
     for leaf in &leaves[from(leaves, start) .. from(leaves, end)] {
         if leaf.is_trivia().get() || matches!(leaf.tok(), OUTER_DOC_COMMENT | INNER_DOC_COMMENT) {
             gap = true;
             continue;
         }
         let token = leaf.span().of(text);
-        let onto_a_name =
-            !gap && said.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | ':'));
-        let closes = matches!(token, ")" | "]") || (token == ">" && angles > 0);
+        let angle = angles.contains(&leaf.span().start.at());
+        let closes = matches!(token, ")" | "]") || (angle && token == ">");
         let marks = token == "!" && item.kind == MACRO_CALL;
         if gap && !said.is_empty() && !opened && !closes && !marks {
             said.push(' ');
         }
         gap = false;
-        opened = matches!(token, "(" | "[") || (token == "<" && onto_a_name);
-        match token {
-            "<" if onto_a_name => angles += 1,
-            ">" if angles > 0 => angles -= 1,
-            _ => {},
-        }
+        opened = matches!(token, "(" | "[") || (angle && token == "<");
         // A text over several lines is one token.
         said.push_str(&token.lines().map(str::trim).collect::<Vec<_>>().join(" "));
     }
     if said.ends_with(';') {
         said.pop();
+        said.truncate(said.trim_end().len());
     }
     said
 }

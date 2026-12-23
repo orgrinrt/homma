@@ -181,6 +181,14 @@ struct Bare(/* a */ u8);
 const MORE: bool = 1 <<
     2
     > 3;
+fn deep<
+    T: Into<
+        <U as X>::Y,
+    >,
+    F: for <'a> Fn(&'a T),
+>() {}
+const LESS: bool = N<4 && M > 2 ;
+struct Held < T >(T);
 ";
     assert_eq!(
         outline_of(items),
@@ -194,6 +202,9 @@ const MORE: bool = 1 <<
 30-32 impl<T> Pair<T>
 33 struct Bare(u8)
 34-36 const MORE: bool = 1 << 2 > 3
+37-42 fn deep<T: Into<<U as X>::Y,>, F: for <'a> Fn(&'a T),>()
+43 const LESS: bool = N<4 && M > 2
+44 struct Held <T>(T)
 "
     );
 }
@@ -363,6 +374,14 @@ fn a_file_with_no_outline_goes_through_the_frame_and_one_line_says_why() {
     assert_eq!(refused(&script), "it has a form the parser does not hold");
     let shebang = format!("#!/bin/{}\n", "x".repeat(6000));
     assert_eq!(refused(&shebang), "it has no item");
+    // The parser stops in the first line, so what is open further on is not said to be the first error.
+    let stopped = format!(
+        "const A: u8 = {}1{};\n{}/* open\n",
+        "(".repeat(400),
+        ")".repeat(400),
+        rust_of("", 6000)
+    );
+    assert_eq!(refused(&stopped), "it nests deeper than the parser holds");
     let nested = format!("const A: u8 = {}1{};\n", "(".repeat(400), ")".repeat(400));
     assert_eq!(
         refused(&rust_of(&nested, 6000)),
