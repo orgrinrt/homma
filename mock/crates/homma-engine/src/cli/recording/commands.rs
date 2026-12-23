@@ -7,7 +7,7 @@
 
 use super::*;
 
-records!(status::Status, [Homma], "status", switch status::Full);
+records!(status::Status, [Homma], "status", switch status::Full, choices status::Only);
 
 records!(org::Org, [Homma], "org", handed shared::ToolVerb);
 records!(org::List, [org::Org, Homma], "org list");
