@@ -121,8 +121,10 @@ pub struct Token {
 /// How a cli registry is asked and fixed.
 #[derive(Debug)]
 pub struct Cli {
-    pub check: &'static [&'static str],
-    pub fix:   &'static [&'static str],
+    pub check:      &'static [&'static str],
+    pub fix:        &'static [&'static str],
+    /// What `fix` is run with for it to open no browser and print the url.
+    pub no_browser: &'static [(&'static str, &'static str)],
 }
 
 /// The two kinds.
@@ -216,8 +218,9 @@ pub const ENTRIES: &[Entry] = &[
         key:  "github",
         what: "github, for pull requests and releases",
         kind: Kind::Cli(Cli {
-            check: &["gh", "auth", "status"],
-            fix:   &["gh", "auth", "login", "--web", "--git-protocol", "ssh"],
+            check:      &["gh", "auth", "status"],
+            fix:        &["gh", "auth", "login", "--web", "--git-protocol", "ssh"],
+            no_browser: &[("GH_BROWSER", "echo")],
         }),
     },
 ];
