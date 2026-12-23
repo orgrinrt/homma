@@ -31,6 +31,7 @@ pub mod bounds;
 pub mod capture;
 pub mod docs;
 pub mod engine;
+pub mod fetch;
 pub mod forge;
 pub mod help;
 pub mod hook;
@@ -166,6 +167,7 @@ homma!(
     what::What,
     search::Search,
     ask::Ask,
+    fetch::Fetch,
     read::Read,
     more::More,
     summarise::Summarise,
@@ -202,6 +204,7 @@ homma!(
     tools::Tools,
     what::What,
     ask::Ask,
+    fetch::Fetch,
     read::Read,
     more::More,
     summarise::Summarise,

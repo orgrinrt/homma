@@ -3,18 +3,18 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! A call taken up by the next: `more`, `read`, whose answer offers lines to type, and
+//! A call taken up by the next: `more`, `read` and `fetch`, whose answers offer lines to type, and
 //! `sample`, the verb the frame is shown on.
 
 use anyhow::Result;
 use homma_core::Config;
 use kolli::{Bound, Runs, set};
 
-use super::{given, tools_root, value};
+use super::{given, owned, tools_root, value};
 use crate::cli::{self, Homma, OutputFormat};
 use crate::cmd::more::{self, Cut};
 use crate::cmd::read::{self, Asked};
-use crate::cmd::{Engine, Globals, Outcome, config_path, load_config, org, unfit};
+use crate::cmd::{Engine, Globals, Outcome, config_path, fetch, load_config, org, unfit};
 
 /// The manifest the line names, where there is one: each verb here runs without one.
 fn manifest(globals: &Globals) -> Result<Option<Config>> {
@@ -66,6 +66,23 @@ impl Runs<cli::read::Read, set![Homma]> for Engine {
             cfg.as_ref().zip(ws.as_ref()),
             path,
             asked,
+            g.output,
+        )
+    }
+}
+
+impl Runs<cli::fetch::Fetch, set![Homma]> for Engine {
+    fn run<'a>(&mut self, args: Bound<'a, cli::fetch::Fetch, set![Homma]>) -> Result<Outcome> {
+        let g = globals!(self, args);
+        let url = given(args.operand::<cli::fetch::Url, _>(), "url")?;
+        let words = owned(args.operand::<cli::fetch::Words, _>().iter());
+        let again = args.flag::<cli::fetch::Again, _>().get();
+        fetch::run(
+            &tools_root(&g),
+            &load_config(&g)?,
+            url,
+            &words,
+            again,
             g.output,
         )
     }

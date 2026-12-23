@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::commit_texts::CommitTexts;
 use super::first::FirstCommand;
 use super::presets::Preset;
+use crate::argv::Argv;
 use crate::path::RelPath;
 
 /// Where `homma search` finds the indexes it asks, the `[search]` table.
@@ -199,6 +200,17 @@ impl From<Ending> for String {
     fn from(ending: Ending) -> Self {
         ending.0
     }
+}
+
+/// Where the pages of the web are kept and what fetches one, the `[fetch]` table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FetchConfig {
+    /// The directories that hold the pages, each beside a record of its address.
+    pub stores:  Vec<RelPath>,
+    /// The program, and its arguments, that fetches and files a page none of them holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub command: Option<Argv>,
 }
 
 /// What `homma read` gives first, the `[read]` table: up to what size a file is printed whole, which
