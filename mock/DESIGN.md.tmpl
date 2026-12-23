@@ -7440,6 +7440,18 @@ read, as `  not read by this engine: <entry> ...` and then what to do, printed
 only where there is one; the document carries `unread` always, empty where there
 is none. The next section has what an entry is and what the words say.
 
+An engine behind its pin is a state worth reporting, and the workspace's lines say
+it in one: the form of the pin and its value, the newest of it the launcher knows
+of, what `homma.lock` holds and the command that moves it. The document carries it
+as `behind`, with when the remote was asked, and has no such key where the engine
+is not behind. What is known is the launcher's last ask, so nothing here asks a
+remote. The words are read from `homma pin`, and it is run only where the call
+names no population and the lock beside the manifest is of the pin, of the url and
+of the commit the launcher told this engine, since with another lock it would ask
+one. An engine told no commit, one of `--engine` or one started by itself, says
+nothing, and so does one whose launcher does not answer. A version outside the
+range of a pin is no part of it, since the pin itself is changed for that.
+
 Covered: the workspace and its forges, what this clone of it is for, the agent
 surfaces including whether the repository's git hooks are wired at all, the
 shared tool configs, the working tree, and the build directories under the
@@ -7686,6 +7698,30 @@ The file run is the engine whole, with every command it has. So an engine that
 starts its own file again, from whatever directory, starts the engine of the
 pin, and the launcher is not asked.
 
+### How an engine moves
+
+With the lock of the pin there, a run takes the commit the lock holds and asks
+no remote for it. A branch or a range that moved on builds nothing and is no
+matter of a query, and a head that does not build is not met by one. Moving is
+`homma pin update`, and it has the new engine before it writes the lock: a
+build that is refused is said, the lock stays, and the next run is of the
+engine before it.
+
+So an answer of a remote is believed until the lock is moved. What is newer is
+asked once a day by a run, which says it in one line on standard error, and at
+once by `homma pin check`. Both leave the lock.
+
+The daily line is said by the first run of the day, which may be a hook that
+nobody reads. `homma status` says it again for as long as it is so, as the
+section on what a status answers has it. Its source is the launcher's own
+`homma pin`, whose lines are published. The engine keeps no reader of the
+record that the launcher library writes of the daily ask, a file whose form is
+the library's own.
+
+A run with no lock of its pin resolves it and has the engine first, so a
+checkout whose repository does not commit its lock builds in the foreground of
+its first call. What the library owes there is below.
+
 ### What homma needs of renki
 
 Reading a pin and materialising its engine are renki's, and homma's launcher
@@ -7728,6 +7764,17 @@ repository file is its engine's manifest:
 - one text, a tag's message, read by the store of renki's manifest crate into
   shelves its two sizing functions size, which every consumer of that crate
   writes the same way; renki offers no reader of one text, and none is asked.
+
+Two things are owed, and homma builds neither for itself:
+
+- the engine in hand run where the commit resolved to has none and another of
+  the same pin is kept: with no lock, with a lock moved by a pull, and with a
+  pin of a layer git does not track, which follows its head on every run. One
+  line says that the engine is not the pin's, the build is apart from the run,
+  and a head that does not build is no refusal;
+- one directory for what a build leaves on the way, whichever checkout of a
+  repository the launcher was started in. It is read from cargo's settings at
+  the root that was found, so a relative one lies inside each linked worktree.
 
 homma takes all of them by the release of renki and of its crate of contracts
 that a registry serves with them, the launcher's requirement and the engine's
@@ -7920,6 +7967,14 @@ remote holding annotated and lightweight tags, with a recorder for builds:
 - the lock's bytes unchanged, nothing committed, and nothing read from standard
   input.
 
+The status, through the built binary with a stand-in for the launcher on the
+path: a branch pin with a newer head and a range with a newer version inside it
+each give one line and the document's `behind`; the same with nothing newer, with
+a version outside the range alone, with a launcher that fails and with a call that
+names a population give none. The stand-in records its calls: none is made for an
+engine told no commit, for a lock of another commit, another pin or another url,
+for a missing lock, and for a pin of `homma.local.toml`.
+
 The launcher, in `launcher/tests/`: its descriptor's built pin key is
 `homma_built`, and it equals the `pin_key` this repository's root manifest
 declares for its engine. The built launcher, run over a manifest that holds
@@ -7933,6 +7988,12 @@ either. Over a repository that pins an engine by a built file, a stand-in that
 starts its own file again from an empty directory with the words `oneshot`
 takes reaches itself there, with the key's variable as it was given to the
 launcher, and nothing is built.
+
+The built launcher over a branch pin with its lock, git and cargo being stand-ins:
+where git answers a newer head, a query reaches the engine of the lock, the line
+names the head and `homma pin update`, and cargo is not run; where cargo refuses
+the build of that head, `homma pin update` fails with the lock as it was, and the
+next query reaches the same engine.
 
 ## What a clone is for
 
