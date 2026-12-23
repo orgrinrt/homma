@@ -20,7 +20,7 @@ No sketch: nothing here asks whether a bound solves.
 
 ## CHANGE: `mock/crates/homma-api/DESIGN.md.tmpl`, the paths and the config tables
 
-- NEW: `summaries` under `[paths]`, and `ReadConfig`, the `[read]` table: `whole_bytes`, `prose`.
+- NEW: `summaries` under `[paths]`, and `ReadConfig`, the `[read]` table: `whole_bytes`, `prose`, `members`.
 
 ## CHANGE: `mock/crates/homma-engine/README.md.tmpl`
 

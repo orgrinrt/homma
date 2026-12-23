@@ -1454,10 +1454,11 @@ nothing was piped to it and exits 1 without reading.
 `homma read <path>` prints a file, or first what a long one holds. A file of at most `whole_bytes`
 under `[read]`, 24000 where not set, is printed whole. The figure is two of the frame's caps, worked
 from the same prices and not measured, and it is a value of its own since the size an overview serves
-a reader from and the size an answer is cut at are two questions.
+a reader from and the size an answer is cut at are two questions. It counts as no less than a cap and
+the 4000 bytes an abstract may have, so the raw file always holds at least a cap more than the abstract
+that offers it.
 
-What a longer file gives is chosen in one place, by the ending of its name, the longest declared
-ending that fits:
+What a longer file gives is chosen in one place, by the ending of its name:
 
 - Prose, a name with one of the endings in `prose` under `[read]`, `.md`, `.md.tmpl`, `.markdown`,
   `.txt`, `.rst` and `.adoc` where not set, gives its abstract and the choices after it.
@@ -1466,27 +1467,33 @@ ending that fits:
   of it. An outline of code is a third answer of this same choice, for the endings a language's reader
   takes, and no reader is there yet.
 
-The abstract is one isolated call of the summarising pass's model: a sentence on what the file is, at
-most twelve lines each starting `- ` with the place it names, `line <n>`, and a last line `Holds:
-whole` or `Holds: part`, whether the lines say all a reader would need to know is in the file. An
-answer with no summary line or no such last line is a failed call. The last line is not printed.
-Where it says `part` the first choice is `the full summary`, `homma read --summary <path>`; the last
-choice is always `the full raw file`, `homma read --whole <path>`. The path is as the caller wrote it.
+The abstract is one isolated call of the summarising pass's model under rules of its own: a sentence on
+what the file is, at most twelve lines each starting `- ` with the place it names, `line <n>` of the
+file and nothing else, and a last line `Holds: whole` or `Holds: part`, whether the lines say all a
+reader would need to know is in the file. An answer with no summary line, with no such last line or of
+over 4000 bytes is a failed call. The last line is kept and not printed. Where it says `part` the first
+choice is `the full summary`, `homma read --summary <path>`, offered whatever the summary comes to,
+since its length is not known before it is made; the last choice is always `the full raw file`, `homma
+read --whole <path>`. The path is as the caller wrote it.
 
-The summary is the summarising pass over the whole text, made when it is asked for and not before. A
-text that does not fit one call has its summary made first, in parts, and its abstract made of that
-summary, each line naming the place the summary's line names; both are kept.
+The summary is the summarising pass over the whole text, with a brief that asks for `line <n>` as every
+place, made when it is asked for and not before. One that is no shorter than the file is kept and not
+printed: the file is printed in its place. A text that does not fit one call has its summary made
+first, in parts, and its abstract made of that summary, given without the headings of the parts and
+with the places to be copied as they stand; both are kept. Where that summary does not fit one call
+either there is no abstract, and the reason says so.
 
-With the pass off, or a call failed, the file is printed through the frame, the reason is one line on
-standard error, and the exit is 0. Nothing is kept of a failed call.
+Where nothing is kept and the pass is off, or a call failed, the file is printed through the frame, the
+reason is one line on standard error, and the exit is 0. Nothing is kept of a failed call. Outside a
+workspace every value is its default, so the pass is off.
 
-Three flags ask for one form of any file, and at most one is given:
+Three flags ask for one form of a file, and at most one is given:
 
 - `--lines <a>-<b>` prints those lines, `<a>-` from there to the end and `<a>` that line alone, counted
-  from one. A range past the end prints what there is; one that starts past it, or ends before it
-  starts, is refused.
-- `--summary` prints the summary, through the frame. Where there is none it is the file through the
-  frame with the reason, as above.
+  from one. A range past the end prints what there is; one that starts past it, and one that ends
+  before it starts, are each refused.
+- `--summary` prints the summary, through the frame, and a file at or under the threshold whole, with
+  no call. It is refused for a file that is not prose.
 - `--whole` prints the file.
 
 A file printed whole and a range are never cut, and are the file's own bytes with nothing before a
@@ -1498,37 +1505,63 @@ document with `path`, `bytes`, `lines`, `form` (`whole`, `range`, `abstract`, `s
 A path that is missing, is no file or cannot be read, and a file that is not UTF-8, are each said in a
 line with exit 1 and nothing printed.
 
-An abstract and a summary are kept by the digest of the file's bytes, the version of the rules and the
-names of what answers, the names `homma ask` keys by, so a file is read by a model once while its bytes
-stand, under whatever name. Where they are kept follows from the file. One that git tracks, in the
-workspace root's repository or in a member's, has them in the content repository, in `summaries` under
-`[paths]`, so every clone of it has them; homma writes there and commits nothing, as with a capture.
-Any other file may hold what nobody meant to track, and an overview of it is as private as it is: its
-own are under `homma/read/` in the workspace root's git directory, untracked, and swept by the numbers
-`[ask]` has for what `homma ask` keeps. Both places are asked for an entry, the content repository's
-first. A store that cannot be written is said on standard error and does not fail the read.
+An abstract and a summary are kept by a key of the digest of the file's bytes, the names of what
+answers, as `homma ask` keys by, and one version over the abstract's rules, the summary's brief and the
+pass's rules, so a file is read by a model once while its bytes stand, under whatever name, and a
+change of the rules reads it again. A kept one is used before anything else is asked, the pass being
+off or not.
+
+Where they are kept follows from the bytes that were read. Where they are the ones `HEAD` holds, at the
+path the file resolves to, in the repository of the workspace root, or in a member's own clone where
+`members` under `[read]` is true, false where not set, they are kept in the content repository, in
+`summaries` under `[paths]`, made whole where it is missing, so every clone of it has them. homma
+writes there and commits nothing, as with a capture, so the workspace commits the directory. Anything
+else may hold what nobody meant to track, and an overview of it is as private as it is: a file reached
+by a link that leads elsewhere, one edited or only staged, one git ignores, one outside, one a filter of
+git's rewrites, one of a member not named so. Theirs are under `homma/read/` in the workspace root's git
+directory, untracked, and swept by the numbers `[ask]` has for what `homma ask` keeps. Both places are
+asked for an entry, the content repository's first, and one found in the clone for bytes that are
+committed by then is written to the content repository with no call. A store that cannot be written, and
+a workspace root in no repository, are said on standard error and do not fail the read.
 
 An entry of the content repository never changes, so a merge of two clones only adds. A model does not
-answer twice alike, so two clones can make two texts for one key: the name of an entry is its kind, the
-file's digest and the key, and then the digest of the text it holds, so both stand, and a reader takes
-the first by name, the same one everywhere. homma takes none away. Each can be made again, so a
-workspace that finds the store too large deletes from it.
+answer twice alike, so two clones can make two texts for one key: the name of an entry is its kind, its
+key and then the digest of the text it holds, so both stand, and a reader takes the first by name, the
+same one everywhere. One that is there is not written again, and one whose text is not of the digest in
+its name is no entry. homma takes none away. Each can be made again, so a workspace that finds the store
+too large deletes from it.
 
 The tests that hold it, each call a stand-in for the model's:
 
-- A prose file of exactly `whole_bytes` is printed as it is with no call made, and one a byte longer
+- A prose file of exactly the threshold is printed as it is with no call made, and one a byte longer
   gives its abstract and choices. A file that is not prose, of the same two sizes: whole, and through
-  the frame with its line on standard error, with no call either time.
-- A range of a long file is whole and makes no call; each range refused.
-- The same bytes read again, under another name and from another clone of the content, make no call,
-  and a byte changed makes one.
-- `part` offers the summary and `whole` does not, and each choice, run as printed, prints what it names.
-- An ignored file, one never added and one outside the workspace leave nothing in the content
-  repository, and a second read of each makes no call.
-- Two texts under one key both stand, and the one read is the first by name.
-- An answer without its last line, an empty one, and the pass off: the file through the frame, the
-  reason, exit 0, nothing kept.
-- A file too long for one call has its summary made first and its abstract made of that.
+  the frame with its line on standard error, with no call either time. A `whole_bytes` under a cap and
+  4000 is read as those.
+- Each form of a range of a long file is whole and makes no call, one past the end prints what there is,
+  and one that starts past it and one that ends before it starts are refused.
+- The same bytes read again under another name make no call, and nor does a read in a second clone the
+  content was carried to by git, whose own store is empty. A byte changed, other rules and another model
+  each make one.
+- `part` offers the summary and `whole` does not, and each choice, run as printed, prints what it names,
+  of a path with a space in it and of one that opens with a dash.
+- The content directory is unchanged on disk after a read of an ignored file, one never added, one only
+  staged, a tracked one with an edit, one outside the workspace, a tracked link to each, and a member's
+  while `members` is false. A second read of each makes no call. A member's is kept there where it is
+  true.
+- An edited file read, committed and read again makes one call, and its entry is in the content
+  repository after the second.
+- Two texts under one key both stand and the first by name is read; one whose text is not of its digest
+  is passed over.
+- A kept entry is printed with the pass off.
+- An answer without its last line, an empty one, one of over 4000 bytes, and the pass off with nothing
+  kept: the file through the frame, the reason, exit 0, nothing kept.
+- A file too long for one call has its summary made first and its abstract made of that, and the
+  places of the abstract are lines of the file.
+- A summary no shorter than its file gives the file. `--summary` of a file that is not prose is refused,
+  and of a short one makes no call.
+- A store that cannot be written, a root in no repository and a file read outside a workspace: the
+  answer all the same.
+- The JSON document of each form.
 - Two of the three flags together are refused, as are a missing file, a directory and a file that is
   not UTF-8.
 

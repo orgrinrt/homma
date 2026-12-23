@@ -297,7 +297,7 @@ is the rendered index of every agent address. **`leases`**, default
 **`transcripts`**, default `.transcripts`, is where `homma capture` keeps its own
 copy of each session's transcript, one file per session, on the machine only.
 **`summaries`**, default `.data/summaries`, is where `homma read` keeps what a model made of a file
-git tracks, one file per entry, for every clone of the content repository.
+whose bytes are committed, one file per entry, for every clone of the content repository.
 `SearchConfig`, the `[search]` table, names where `homma search` finds the
 indexes: `members`, false unless set, `corpus_config`, `corpus_index` and
 `member_index`, with the defaults the command surface gives; and the commands
@@ -339,8 +339,9 @@ it does not know.
 16 MiB, the size what is kept is cut back under, the longest unwritten first. It
 refuses a key it does not know.
 `ReadConfig`, the `[read]` table, says what `homma read` gives first: `whole_bytes`, 24000, the size
-up to which a file is printed whole, and `prose`, the endings of the names a model is asked to
-overview, each opening with a dot. It refuses a key it does not know and an ending that is empty or
+up to which a file is printed whole; `prose`, the endings of the names a model is asked to overview,
+each opening with a dot; and `members`, false unless set, whether what is made of a member's file is
+kept with the content repository's own. It refuses a key it does not know and an ending that is empty or
 opens with no dot.
 `WhatConfig`, the `[what]` table, holds a workspace's own words for `homma what`:
 `synonyms`, an array of groups of words, empty unless set, joined to the compiled
