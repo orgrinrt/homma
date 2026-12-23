@@ -1140,6 +1140,29 @@ by default. The feature only leaves the verb and its code out of the build:
 cargo resolves the index crate whether the feature is on or not, so homma is
 publishable only once the index crate is reachable by a public build.
 
+### How it is printed
+
+What a search answers, the hits with their groups and the lines of the indexes, the places of a citation
+or the lines of files, is an answer of the frame's, "A call taken up by the next" below. To a person a
+long one is cut at the cap and its rest kept for `homma more`; under `--output json` it is the whole
+document. A search in which no index could be asked exits 1, cut or not.
+
+A summary is handed to the frame as made text, so it is quoted to the cap, and what homma says after it
+is not. It opens the answer, and why the question was not read as a citation follows it; where there is no
+summary that line comes first.
+
+Where there is no workspace, the directory the question is asked in stands for its root, as it does for
+every verb that needs none. In a repository a rest is kept in that repository's store, and `homma more`
+takes it up from anywhere in the clone. In none nothing is cut, and one line on standard error says that
+nothing can be kept. A question asked of files from outside a workspace that is found keeps its rest in
+the workspace's store, where `homma more` typed at the same place looks for it. `[more]` is all such a
+question reads of the workspace, and one that does not read refuses it.
+
+Held by a test: an answer over two caps is cut and `homma more` gives the rest, for the hits, a citation
+and the files; the JSON of the same is whole and nothing is kept; a rest of a summary's long line begins
+with its mark; a question asked in a repository that is no workspace, in no repository, and outside a
+workspace that is found, each with a long answer.
+
 ### What stands beside the hits
 
 A rule or a memory on the subject of a question is worth more to the one who asks than its rank
@@ -1604,7 +1627,7 @@ listing is large by design, so it goes through the summarising pass wherever
 `enabled = true` under `[summary]`, without `--summarise`, with the brief
 `everything <filters> keeps across the workspace's indexes: what changed where,
 the last to change first`; a question's brief names its filters after its words
-where it has any. Where the pass is off the listing prints whole and says nothing
+where it has any. Where the pass is off the listing prints its hits and says nothing
 of the pass, unless `--summarise` asked for it. It is the same pass through the
 same function as a question's. The JSON form carries `preset` where one was
 taken, `filters` where any were applied, `age` on each listed hit whose day is
@@ -2701,9 +2724,8 @@ carriage return, a vertical tab, a form feed, U+0085, U+2028 and U+2029, and a c
 none of these and no tab is spelled out, so nothing on a terminal writes over the mark. A line longer than
 the cap is broken into lines that are not, each with its mark, so no cut falls inside one and a rest
 begins with its mark as well. For that a cap under 16 bytes counts as 16. The verbs that print what a
-model made without the frame quote it the same way, by the same function: `homma summarise`, `homma ask`
-and `homma search --summarise`. A document of `--output json` has it as it was made, and so has what is
-kept of it.
+model made without the frame quote it the same way, by the same function: `homma summarise` and
+`homma ask`. A document of `--output json` has it as it was made, and so has what is kept of it.
 
 What a model or its command said is also in the reason of a call that failed and of an answer refused, on
 standard error. There it is one line, each character a line ends at spelled out as a control character is.
