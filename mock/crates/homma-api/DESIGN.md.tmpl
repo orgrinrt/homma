@@ -291,11 +291,13 @@ another check says otherwise.
 
 ## Where the files are
 
-`Paths` names three more places. **`identities`**, default `.shared/.index/identities.tsv`,
+`Paths` names four more places. **`identities`**, default `.shared/.index/identities.tsv`,
 is the rendered index of every agent address. **`leases`**, default
 `.shared/state/leases`, is the directory of lease records, one file per identity.
 **`transcripts`**, default `.transcripts`, is where `homma capture` keeps its own
 copy of each session's transcript, one file per session, on the machine only.
+**`summaries`**, default `.data/summaries`, is where `homma read` keeps what a model made of a file
+git tracks, one file per entry, for every clone of the content repository.
 `SearchConfig`, the `[search]` table, names where `homma search` finds the
 indexes: `members`, false unless set, `corpus_config`, `corpus_index` and
 `member_index`, with the defaults the command surface gives; and the commands
@@ -327,7 +329,7 @@ call of the pass may run, and `CANNOT_SERVE`, 69, the exit status by which a fir
 command says it cannot serve. The three are held here so that the crate that asks
 and the pass that runs it name one variable, one limit
 and one status.
-`AskConfig`, the `[ask]` table, bounds what `homma ask` keeps: `cache_expire_hours`,
+`AskConfig`, the `[ask]` table, bounds what `homma ask` keeps, and `homma read` in the clone: `cache_expire_hours`,
 336, the hours after its last read an entry expires, and `cache_max_bytes`, 64 MiB,
 the size the cache is cut back under, least recently read first. It refuses a key
 it does not know.
@@ -336,6 +338,10 @@ it does not know.
 `expire_hours`, 24, the hours after it was kept a rest is taken away; and `max_bytes`,
 16 MiB, the size what is kept is cut back under, the longest unwritten first. It
 refuses a key it does not know.
+`ReadConfig`, the `[read]` table, says what `homma read` gives first: `whole_bytes`, 24000, the size
+up to which a file is printed whole, and `prose`, the endings of the names a model is asked to
+overview, each opening with a dot. It refuses a key it does not know and an ending that is empty or
+opens with no dot.
 `WhatConfig`, the `[what]` table, holds a workspace's own words for `homma what`:
 `synonyms`, an array of groups of words, empty unless set, joined to the compiled
 table. It refuses a key it does not know.
