@@ -3,13 +3,14 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The person's settings: the four keys the launcher declares, and the typed
-//! reading of them a command does.
+//! The person's settings: the five keys the launcher declares, and the typed
+//! reading of the four `homma workspace` reads.
 //!
-//! All four are user scope. The manifest at a workspace root says everything
+//! All five are user scope. The manifest at a workspace root says everything
 //! about that workspace; these say things about the person running the
-//! launcher, which no workspace can know, and `homma workspace` is what reads
-//! them, before there is a workspace at all.
+//! launcher, which no workspace can know. `homma workspace` reads four of them
+//! before there is a workspace at all, and the fifth names the workspace whose
+//! engine runs where there is none.
 
 use std::path::{Path, PathBuf};
 
@@ -26,6 +27,9 @@ pub const WORKSPACES_ROOT: &str = "workspaces_root";
 pub const CONTENT_REPO: &str = "spawn.content_repo";
 /// What every fresh workspace clones beside the content repository.
 pub const SPAWN_REPOS: &str = "spawn.repos";
+
+/// The workspace whose engine runs outside every workspace.
+pub const OUTSIDE_WORKSPACE: &str = "outside_workspace";
 
 /// The table, in the order `homma config schema` prints it.
 pub const SETTINGS: &[Declared<Toml>] = &[
@@ -53,9 +57,15 @@ pub const SETTINGS: &[Declared<Toml>] = &[
         "Repositories every fresh workspace clones beside the content one, as owner/name or a url.",
     )
     .row(),
+    Setting::<Text, User>::new(
+        OUTSIDE_WORKSPACE,
+        "",
+        "The workspace whose engine answers a call outside one, `homma search` among them; empty refuses.",
+    )
+    .row(),
 ];
 
-/// The four, read off an invocation and typed.
+/// What `homma workspace` reads, off an invocation and typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prefs {
     /// The entries of `disallowed_roots`, as written, `~` and all.
