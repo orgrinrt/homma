@@ -257,7 +257,7 @@ impl FromArg for ProcessNumber {
             Some(pid) => Outcome::Ok(pid),
             None => {
                 Outcome::Err(NotOne(
-                    "a process is waited on by its number, never by a name",
+                    "no process has such a number, and one is waited on by its number, never by a name",
                 ))
             },
         }

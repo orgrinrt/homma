@@ -37,9 +37,13 @@ impl Process {
             match pidfd_open(pid, PidfdFlags::empty()) {
                 Ok(handle) => return Ok(Some(Self::Held(handle))),
                 Err(Errno::SRCH) => return Ok(None),
-                // what a kernel says of a number that is a thread's, the older ones the second
+                // what a kernel says of a number that is a thread's, the older ones the second, which
+                // they say too of a process that ended while others of its group run on
                 Err(Errno::NOENT | Errno::INVAL) => {
-                    bail!("{pid} is the number of a thread and of no process")
+                    if runs(pid)? {
+                        bail!("{pid} is the number of a thread and of no process")
+                    }
+                    return Ok(None);
                 },
                 // a kernel without the call, or a container that is not let make it
                 Err(_) => {},
@@ -79,12 +83,21 @@ impl Process {
     }
 }
 
-/// Whether a process has the number `pid`. One that may not be signalled refuses the asking and runs.
+/// Whether a process has the number `pid`.
 fn runs(pid: Pid) -> Result<bool> {
-    match test_kill_process(pid) {
+    match runs_by(test_kill_process(pid)) {
+        Ok(runs) => Ok(runs),
+        Err(e) => bail!("asking whether {pid} runs: {e}"),
+    }
+}
+
+/// Whether a process runs, by what the system said to a signal that is none. One that may not be
+/// signalled refuses it, and runs.
+const fn runs_by(said: Result<(), Errno>) -> Result<bool, Errno> {
+    match said {
         Ok(()) | Err(Errno::PERM) => Ok(true),
         Err(Errno::SRCH) => Ok(false),
-        Err(e) => bail!("asking whether {pid} runs: {e}"),
+        Err(e) => Err(e),
     }
 }
 
@@ -98,8 +111,7 @@ mod tests {
         Pid::from_child(of)
     }
 
-    // Mutation that fails it: any refusal of the asking read as an end, or the number asked once and
-    // never again.
+    // Mutation that fails it: the number asked once and never again.
     #[test]
     fn a_process_asked_by_its_number_runs_until_nothing_has_the_number() {
         let mut child = std::process::Command::new("sleep")
@@ -113,8 +125,35 @@ mod tests {
         child.wait().unwrap();
         assert!(process.ended_within(LOOK, LOOK).unwrap());
         assert!(Process::numbered(of).unwrap().is_none());
-        // the first process runs, whoever asks and whether or not they may signal it
-        assert!(runs(Pid::INIT).unwrap());
+    }
+
+    // Mutation that fails it: a refusal to signal read as an end, or any other failure as one.
+    #[test]
+    fn only_no_such_process_is_an_end() {
+        assert_eq!(runs_by(Ok(())), Ok(true));
+        assert_eq!(runs_by(Err(Errno::PERM)), Ok(true));
+        assert_eq!(runs_by(Err(Errno::SRCH)), Ok(false));
+        assert_eq!(runs_by(Err(Errno::INVAL)), Err(Errno::INVAL));
+    }
+
+    // Mutation that fails it, under a kernel that says of it what it says of a thread: that taken as
+    // a thread's number.
+    #[test]
+    fn a_process_that_ended_while_its_group_runs_on_is_none() {
+        use std::os::unix::process::CommandExt as _;
+        let leader = std::process::Command::new("sh")
+            .args(["-c", "sleep 60 > /dev/null 2>&1 & echo $!"])
+            .process_group(0)
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let ended = pid(&leader);
+        let out = leader.wait_with_output().unwrap();
+        let left = std::str::from_utf8(&out.stdout).unwrap().trim();
+        let left = Pid::from_raw(left.parse().unwrap()).unwrap();
+        let none = Process::of(ended).map(|process| process.is_none());
+        rustix::process::kill_process(left, rustix::process::Signal::KILL).unwrap();
+        assert!(none.unwrap());
     }
 
     // Mutation that fails it: a thread's number read as no process, which would end a wait at once.

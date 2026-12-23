@@ -9,7 +9,7 @@
 //! own words hold the awaited name has nothing to find itself by.
 
 use std::fs::Metadata;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write as _};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -26,21 +26,44 @@ use crate::files::Lock;
 #[cfg(unix)]
 mod process;
 
-/// How long after a lock was found held at the limit it is looked at once more, since what held it
-/// may have been another's look.
-const AGAIN: Duration = Duration::from_millis(10);
+/// How often a wait looks at what does not wake it.
+#[derive(Debug, Clone, Copy)]
+struct Pace {
+    /// Between two looks.
+    poll:  Duration,
+    /// Before the look at a lock found held at the limit, since what held it may have been another's
+    /// look.
+    again: Duration,
+}
+
+impl Pace {
+    /// A look every `poll`, and at a held lock once more ten milliseconds after the limit.
+    const fn of(poll: Duration) -> Self {
+        Self {
+            poll,
+            again: Duration::from_millis(10),
+        }
+    }
+}
+
+/// What a path is waited on for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sought {
+    /// No process holds the system's lock on what is there.
+    Free,
+    /// A file is there.
+    There,
+    /// Nothing has the name.
+    Gone,
+}
 
 /// What a wait is on.
 #[derive(Debug, Clone, Copy)]
 pub enum Awaited<'a> {
-    /// No process holds the system's lock on what is at this path.
-    Free(&'a Path),
-    /// The process of this number has ended.
-    Ended(ProcessId),
-    /// This file is there.
-    There(&'a Path),
-    /// Nothing has this name.
-    Gone(&'a Path),
+    /// The process of this number, until it has ended.
+    Process(ProcessId),
+    /// What is at this path.
+    At(Sought, &'a Path),
 }
 
 /// How a wait came to its end.
@@ -48,7 +71,7 @@ pub enum Awaited<'a> {
 struct End {
     /// Whether the thing came, and not the limit.
     came:  bool,
-    /// Whether there was anything to wait on when the wait began.
+    /// Whether there was anything to wait on when the wait began. A file that is to come always is.
     found: bool,
 }
 
@@ -61,55 +84,16 @@ fn look(path: &Path, ask: fn(&Path) -> std::io::Result<Metadata>) -> Result<Opti
     }
 }
 
-impl Awaited<'_> {
-    /// What it is on, by its flag, and the name it was given.
-    fn named(&self) -> (&'static str, String) {
-        match self {
-            Self::Free(path) => ("lock", path.display().to_string()),
-            Self::Ended(pid) => ("pid", pid.to_string()),
-            Self::There(path) => ("file", path.display().to_string()),
-            Self::Gone(path) => ("gone", path.display().to_string()),
-        }
-    }
-
-    /// The line that says how a wait on it came to its end after `seconds`.
-    fn line(&self, end: End, seconds: u64) -> String {
-        let (_, name) = self.named();
-        let so = match (self, end.came) {
-            (Self::Free(_), true) if !end.found => {
-                return format!("{name} is not there, so nobody holds it");
-            },
-            (Self::Ended(_), true) if !end.found => {
-                return format!("no process has the number {name}");
-            },
-            (Self::Gone(_), true) if !end.found => return format!("{name} was not there"),
-            (Self::Free(_), true) => "is free",
-            (Self::Free(_), false) => "is still held",
-            (Self::Ended(_), true) => "has ended",
-            (Self::Ended(_), false) => "still runs",
-            (Self::There(_), true) => "is there",
-            (Self::There(_), false) => "is not there",
-            (Self::Gone(_), true) => "is gone",
-            (Self::Gone(_), false) => "is still there",
-        };
-        format!("{name} {so} after {seconds}s")
-    }
-
-    /// Whether it is so now, and whether there is anything there to wait on.
-    fn now(&self) -> Result<End> {
-        let end = |came, found| {
-            End {
-                came,
-                found,
-            }
-        };
-        Ok(match self {
-            Self::Free(path) => {
+impl Sought {
+    /// Whether `path` is so now, and whether there is anything there to wait on.
+    fn now(self, path: &Path) -> Result<End> {
+        let (came, found) = match self {
+            Self::Free => {
                 match look(path, |path| std::fs::metadata(path))? {
-                    None => end(true, false),
+                    None => (true, false),
                     // opening anything else may never end
                     Some(there) if there.is_file() || there.is_dir() => {
-                        end(Lock::is_free(path)?, true)
+                        (Lock::is_free(path)?, true)
                     },
                     Some(_) => {
                         bail!(
@@ -119,58 +103,111 @@ impl Awaited<'_> {
                     },
                 }
             },
-            Self::There(path) => end(look(path, |path| std::fs::metadata(path))?.is_some(), true),
-            Self::Gone(path) => {
+            Self::There => (look(path, |path| std::fs::metadata(path))?.is_some(), true),
+            Self::Gone => {
                 let there = look(path, |path| std::fs::symlink_metadata(path))?.is_some();
-                end(!there, there)
+                (!there, there)
             },
-            #[cfg(unix)]
-            Self::Ended(pid) => {
-                let runs = process::Process::of(*pid)?.is_some();
-                end(!runs, runs)
-            },
-            #[cfg(not(unix))]
-            Self::Ended(never) => match *never {},
+        };
+        Ok(End {
+            came,
+            found,
         })
     }
 
-    /// Block until it is so, for at most `limit`, looking every `poll` where nothing wakes the
-    /// waiter, and once more at the limit.
-    fn wait(&self, limit: Duration, poll: Duration) -> Result<End> {
+    /// Block until `path` is so, for at most `limit`, and look once more at the limit.
+    fn wait(self, path: &Path, limit: Duration, pace: Pace) -> Result<End> {
         let start = Instant::now();
         let left = || limit.saturating_sub(start.elapsed());
-        #[cfg(unix)]
-        if let Self::Ended(pid) = self {
-            let Some(process) = process::Process::of(*pid)? else {
-                return Ok(End {
-                    came:  true,
-                    found: false,
-                });
-            };
-            loop {
-                let came = process.ended_within(left(), poll)?;
-                if came || left().is_zero() {
-                    return Ok(End {
-                        came,
-                        found: true,
-                    });
-                }
-            }
-        }
-        let first = self.now()?;
+        let first = self.now(path)?;
         let mut last = first;
         while !last.came && !left().is_zero() {
-            std::thread::sleep(poll.min(left()));
-            last = self.now()?;
+            std::thread::sleep(pace.poll.min(left()));
+            last = self.now(path)?;
         }
-        if !last.came && matches!(self, Self::Free(_)) {
-            std::thread::sleep(AGAIN);
-            last = self.now()?;
+        if !last.came && self == Self::Free {
+            std::thread::sleep(pace.again);
+            last = self.now(path)?;
         }
         Ok(End {
             came:  last.came,
             found: first.found,
         })
+    }
+}
+
+impl Awaited<'_> {
+    /// What it is on, by its flag, and the name it was given.
+    fn named(&self) -> (&'static str, String) {
+        match self {
+            Self::Process(pid) => ("pid", pid.to_string()),
+            Self::At(sought, path) => {
+                let flag = match sought {
+                    Sought::Free => "lock",
+                    Sought::There => "file",
+                    Sought::Gone => "gone",
+                };
+                (flag, path.display().to_string())
+            },
+        }
+    }
+
+    /// The line that says how a wait on it came to its end after `seconds`.
+    fn line(&self, end: End, seconds: u64) -> String {
+        let (_, name) = self.named();
+        let so = match (self, end.came) {
+            (Self::Process(_), true) if !end.found => {
+                return format!("no process has the number {name}");
+            },
+            (Self::At(Sought::Free, _), true) if !end.found => {
+                return format!("{name} is not there, so nobody holds it");
+            },
+            (Self::At(Sought::Gone, _), true) if !end.found => {
+                return format!("{name} was not there");
+            },
+            (Self::Process(_), true) => "has ended",
+            (Self::Process(_), false) => "still runs",
+            (Self::At(Sought::Free, _), true) => "is free",
+            (Self::At(Sought::Free, _), false) => "is still held",
+            (Self::At(Sought::There, _), true) => "is there",
+            (Self::At(Sought::There, _), false) => "is not there",
+            (Self::At(Sought::Gone, _), true) => "is gone",
+            (Self::At(Sought::Gone, _), false) => "is still there",
+        };
+        format!("{name} {so} after {seconds}s")
+    }
+
+    /// Block until it is so, for at most `limit`.
+    fn wait(&self, limit: Duration, pace: Pace) -> Result<End> {
+        match self {
+            Self::At(sought, path) => sought.wait(path, limit, pace),
+            #[cfg(unix)]
+            Self::Process(pid) => ended(*pid, limit, pace),
+            #[cfg(not(unix))]
+            Self::Process(never) => match *never {},
+        }
+    }
+}
+
+/// Block until the process of the number `pid` has ended, for at most `limit`.
+#[cfg(unix)]
+fn ended(pid: ProcessId, limit: Duration, pace: Pace) -> Result<End> {
+    let start = Instant::now();
+    let left = || limit.saturating_sub(start.elapsed());
+    let Some(process) = process::Process::of(pid)? else {
+        return Ok(End {
+            came:  true,
+            found: false,
+        });
+    };
+    loop {
+        let came = process.ended_within(left(), pace.poll)?;
+        if came || left().is_zero() {
+            return Ok(End {
+                came,
+                found: true,
+            });
+        }
     }
 }
 
@@ -196,7 +233,7 @@ fn settings(cfg: Option<&Config>) -> Result<WaitConfig> {
 /// answered through the frame of the workspace at `root`.
 ///
 /// # Errors
-/// The thing cannot be looked at, a table does not read, or the streams cannot be written.
+/// The thing cannot be looked at, a table does not read, or standard output cannot be written.
 pub fn run(
     root: &Path,
     cfg: Option<&Config>,
@@ -207,7 +244,10 @@ pub fn run(
     let (more, table) = (more::settings(cfg)?, settings(cfg)?);
     let limit = Duration::from_secs(limit.map_or(table.limit_seconds, u64::from));
     let start = Instant::now();
-    let end = on.wait(limit, Duration::from_millis(table.poll_millis.get()))?;
+    let end = on.wait(
+        limit,
+        Pace::of(Duration::from_millis(table.poll_millis.get())),
+    )?;
     let seconds = start.elapsed().as_secs();
     let line = on.line(end, seconds);
     if json {
@@ -224,7 +264,34 @@ pub fn run(
     } else if end.came {
         more::said(root, &more, Cut::Never, &Answer::of(line + "\n"))?;
     } else {
-        eprintln!("homma: {line}");
+        // the exit says it too, to a caller that has closed the stream
+        let _ = writeln!(std::io::stderr(), "homma: {line}");
     }
     Ok(if end.came { Outcome::Ok } else { Outcome::Exit(1) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Mutation that fails it: a lock found held at the limit told as held with no second look, which
+    // another wait's look is enough for.
+    #[test]
+    fn a_lock_held_at_the_limit_is_looked_at_once_more() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lock");
+        let held = std::fs::File::create(&path).unwrap();
+        held.lock().unwrap();
+        let let_go = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(held);
+        });
+        let pace = Pace {
+            again: Duration::from_secs(3),
+            ..Pace::of(Duration::from_millis(1))
+        };
+        let end = Sought::Free.wait(&path, Duration::ZERO, pace).unwrap();
+        assert!(end.came);
+        let_go.join().unwrap();
+    }
 }

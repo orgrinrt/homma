@@ -14,7 +14,7 @@ use super::more::manifest;
 use super::{tools_root, value, word};
 use crate::cli::{self, Homma, OutputFormat};
 use crate::cmd::unfit::{at_most_one, one_of, only_with};
-use crate::cmd::wait::{self, Awaited};
+use crate::cmd::wait::{self, Awaited, Sought};
 use crate::cmd::{Engine, Outcome};
 
 impl Runs<cli::wait::Wait, set![Homma]> for Engine {
@@ -32,10 +32,10 @@ impl Runs<cli::wait::Wait, set![Homma]> for Engine {
         only_with((gone, "--gone"), given[2])?;
         one_of(&given)?;
         let on = match (lock, pid, file) {
-            (Some(lock), ..) => Awaited::Free(Path::new(lock)),
-            (_, Some(pid), _) => Awaited::Ended(pid),
-            (.., file) if gone => Awaited::Gone(Path::new(file.unwrap_or_default())),
-            (.., file) => Awaited::There(Path::new(file.unwrap_or_default())),
+            (Some(lock), ..) => Awaited::At(Sought::Free, Path::new(lock)),
+            (_, Some(pid), _) => Awaited::Process(pid),
+            (.., file) if gone => Awaited::At(Sought::Gone, Path::new(file.unwrap_or_default())),
+            (.., file) => Awaited::At(Sought::There, Path::new(file.unwrap_or_default())),
         };
         let limit = value(args.flag::<cli::wait::Limit, _>());
         let json = matches!(g.output, OutputFormat::Json);
