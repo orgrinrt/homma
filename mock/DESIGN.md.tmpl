@@ -1506,7 +1506,7 @@ each has one rule:
 - A file that is no input, named with a line anywhere in a square bracket, reads as a place that was checked
   and is refused, whatever stands beside it there. A name of one has a dot and a letter after that, or a slash
   and a letter somewhere after the last, or is `kept <n>`, and the line after it is written in any of the ways
-  above. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form there
+  above, or after a colon and a space. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form there
   and are refused with it; the host of a link is not. Outside a square bracket such a name stands, since a text
   may speak of other files' lines and an answer of what it says.
 - A line said in words is the model's own and stands, but for a number known to be wrong: one a quote was named
@@ -1556,8 +1556,8 @@ The tests that hold it, each call a stand-in for the model's:
   and stands where another quote is on a line of that number and where a quote holds the words. Any other line
   in words stands, and so does a number that is counted after one.
 - A file that is no input is refused with a line in a square bracket, alone, in marks, in a list, beside a right
-  place or a quotation, and stands outside one. A slice by a field is refused and one by numbers of no input, an
-  address in numbers with a port, a time, a date, a link and a version in brackets stand.
+  place or a quotation, and stands outside one. A slice by a field is refused. An address in
+  numbers with a port, a time, a date, a link and a version in brackets stand.
 - Words in single quotes, in a code span and in corner marks stand, whatever they say. A quoted text with a stop
   or a comma inside its marks that its line has not, or with its first letter raised, is refused.
 - An answer over two files and a kept rest names each. The same again makes no call, and a byte changed
