@@ -2801,10 +2801,11 @@ line's last word. The frame takes both flags from what the reader noted of the l
 `-v` are not written: the first prints no line to type under `json`, and the second changes nothing a line
 gives.
 
-A `--dir` that holds no `homma.toml` leaves nothing to name, so its lines typed inside a workspace read that
-one. And where the launcher took its root from `HOMMA_ROOT`, a line names the manifest and needs no variable
-inside a workspace; outside every one the launcher runs a few verbs, and refuses a line of any other as it
-would have refused the call.
+A call that read no manifest has nothing to name, so its lines typed inside a workspace read that one. The
+engine given a `--dir` that holds no `homma.toml` is such a call, and so is one started by hand with neither
+flag below a workspace's root. And under `HOMMA_ROOT` the launcher runs every verb from outside every
+workspace, where without it a few are let through: a line of any other verb, typed there without the
+variable, is refused by the launcher.
 
 Under `--output json` a verb prints its whole document: nothing is cut and nothing is kept, since a
 program reading it composes its own next line.
@@ -2880,7 +2881,7 @@ without one.
   not above the directory, one that is above it with a nearer workspace between, and one outside every
   workspace, and with one whose manifest is a link to that of the workspace the directory finds. With a `--dir`
   the directory finds itself, through a link among them, with one that holds no manifest, and with neither
-  flag, the lines carry no path. Each line begins with `homma` and its verb.
+  flag, the lines carry no path, and a choice of the one with no manifest reads the workspace it is typed in. Each line begins with `homma` and its verb.
 - A sample's choices are lines that begin with `homma`, and each, run as printed by a shell, prints the
   lines of the count it names. A line built with an operand that opens with a dash is read back by the
   reader as the same words, and so is one whose operand is the name of a command beside it; one with a
