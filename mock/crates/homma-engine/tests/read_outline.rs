@@ -174,6 +174,13 @@ pub(crate) type Alias<T> = Result<T, ()>;
 pub struct Pair<T>(pub T, u8)
 where
     T: Copy;
+impl<
+    T
+> Pair<T> {}
+struct Bare(/* a */ u8);
+const MORE: bool = 1 <<
+    2
+    > 3;
 ";
     assert_eq!(
         outline_of(items),
@@ -184,6 +191,9 @@ where
 25 static ONE: u8 = 1
 26 pub(crate) type Alias<T> = Result<T, ()>
 27-29 pub struct Pair<T>(pub T, u8) where T: Copy
+30-32 impl<T> Pair<T>
+33 struct Bare(u8)
+34-36 const MORE: bool = 1 << 2 > 3
 "
     );
 }
@@ -220,7 +230,7 @@ thread_local! {
     static ONE: u8 = 1;
 }
 /// Its docs.
-a::made!(fn hidden() {});
+a::made !(fn hidden() {});
 impl Of {
     delegate! {
         fn also();
@@ -306,6 +316,9 @@ fn a_declaration_of_over_160_characters_is_cut_there() {
     let over = of(161);
     let cut: String = over.chars().take(160).collect();
     assert_eq!(outline_of(&format!("{over};\n")), format!("1 {cut} ...\n"));
+    let at_a_space = format!("const A: &str = \"{} a\"", "b".repeat(142));
+    let outline = outline_of(&format!("{at_a_space};\n"));
+    assert!(outline.ends_with("bbb ...\n"), "{outline}");
 }
 
 // Mutation that fails it: an outline of what was read past an error, which may leave an item out.
@@ -326,6 +339,30 @@ fn a_file_with_no_outline_goes_through_the_frame_and_one_line_says_why() {
     // The parser counts the first of these and gives it no place in its tree.
     let unplaced = rust_of("fn a() {}\nfn b {}\nfn c() {}\n)\n", 6000);
     assert_eq!(refused(&unplaced), "line 2 does not read as Rust 2024");
+    let early = "fn a( {}\nfn b() {}\n";
+    for open in ["/* never closed", "const A: &str = \"open;"] {
+        let text = format!("{}{open}\n", rust_of(early, 6000));
+        assert_eq!(
+            refused(&text),
+            "line 1 does not read as Rust 2024",
+            "{open}"
+        );
+    }
+    for above in ["", "// a line\n"] {
+        let text = format!("{above}/* the licence\n{}", rust_of("fn a() {}\n", 6000));
+        let line = above.lines().count() + 1;
+        assert_eq!(
+            refused(&text),
+            format!("line {line} does not read as Rust 2024")
+        );
+    }
+    // The first of these stops the parser as well, and the second alone does.
+    let reserved = rust_of("fn a() {\n    while let Some(g) = gen.next() {}\n}\n", 6000);
+    assert_eq!(refused(&reserved), "line 2 does not read as Rust 2024");
+    let script = rust_of("---\n[package]\n---\nfn a() {}\n", 6000);
+    assert_eq!(refused(&script), "it has a form the parser does not hold");
+    let shebang = format!("#!/bin/{}\n", "x".repeat(6000));
+    assert_eq!(refused(&shebang), "it has no item");
     let nested = format!("const A: u8 = {}1{};\n", "(".repeat(400), ")".repeat(400));
     assert_eq!(
         refused(&rust_of(&nested, 6000)),

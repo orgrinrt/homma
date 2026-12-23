@@ -69,10 +69,15 @@ impl Outlined for Rust {
             Cow::Owned(format!("{text}\n"))
         };
         let stores = Stores::of(&text)?;
-        stores.closed()?;
+        let open = stores.open();
         let mut slots = Vec::new();
-        let tree = stores.tree(&mut slots)?;
-        declared(&tree, stores.text)
+        match (open, stores.tree(&mut slots)) {
+            (None, Ok(tree)) => declared(&tree, stores.text),
+            (None, Err(why)) => Err(why),
+            // An error before the place where it opens is the first.
+            (Some(open), Err(Unread::Error(line))) => Err(Unread::Error(line.min(open))),
+            (Some(open), _) => Err(Unread::Error(open)),
+        }
     }
 }
 
@@ -182,26 +187,24 @@ impl<'t> Stores<'t> {
         Ok(stores)
     }
 
-    /// Refuses a text, which ends its last line, where something in it is never closed. murre takes a
-    /// comment and a string that go on to the end for whole ones, and then the end of the line is theirs and
-    /// not the last thing read.
-    fn closed(&self) -> Result<(), Unread> {
-        let [.., last, end] = &self.lexemes[..] else {
-            return Ok(());
-        };
-        let open = match self.trivia.last() {
-            Some(trivia) if index(end.trivia) < self.trivia.len() => {
-                if matches!(trivia.tok, WHITESPACE | SHEBANG) {
-                    return Ok(());
+    /// The line where what is never closed in the text opens, where something is not. The text ends its last
+    /// line, and murre takes a comment and a string that go on to the end for whole ones, so the end of that
+    /// line is theirs then and not the last thing read.
+    fn open(&self) -> Option<usize> {
+        let end = self.lexemes.last()?;
+        let last = match self.trivia[index(end.trivia) ..].last() {
+            Some(trivia) if trivia.tok == WHITESPACE => return None,
+            Some(trivia) => trivia.len,
+            None => {
+                let last = self.lexemes.iter().rev().nth(1)?;
+                if last.tok == SHEBANG {
+                    return None;
                 }
-                trivia.len
+                last.len
             },
-            _ => last.len,
         };
         let text = self.text.str();
-        Err(Unread::Error(
-            Newlines::of(text).line(text.len() - index(open)),
-        ))
+        Some(Newlines::of(text).line(text.len() - index(last)))
     }
 
     /// The tree of the text, written in `slots`.
@@ -215,14 +218,14 @@ impl<'t> Stores<'t> {
             stop => return Err(why(stop)),
         }
         let read = read::<Table>(input, &mut slots[..], fuel);
-        let stop: Option<Stop> = read.stop.into();
-        if stop.is_some() {
-            return Err(why(stop));
+        // An error met before a stop is what is wrong with the text, and may be what stopped the read.
+        if read.errors != NONE {
+            return Err(Unread::Error(self.first_error(input)));
         }
-        if read.errors == NONE {
-            return Ok(read.tree);
+        match read.stop.into() {
+            None => Ok(read.tree),
+            stop => Err(why(stop)),
         }
-        Err(Unread::Error(self.first_error(input)))
     }
 
     /// The line of the first error in `input`, which has one.
@@ -354,30 +357,37 @@ fn from(leaves: &[Slot], at: usize) -> usize {
 }
 
 /// What `item` is declared as: its tokens after its docs and attributes and before its body, with a space
-/// where the text has one or a comment or docs between two of them. A break of the line after an opening
-/// bracket and before a closing one is none, an angle bracket told from a comparison by what stands before it.
+/// where the text has one or a comment or docs between two of them, and none inside a bracket at either end or
+/// before the mark of a macro called.
 fn declaration(item: &Item, leaves: &[Slot], text: Text<'_>) -> String {
     let (docs, body): (Option<Span>, Option<Span>) = (item.docs.into(), item.body.into());
     let start = docs.map_or(item.span.start, |docs| docs.end).at();
     let end = body.map_or(item.span.end, |body| body.start).at();
-    let leaves = &leaves[from(leaves, start) .. from(leaves, end)];
     let mut said = String::new();
-    // What stands between the last token and the next.
-    let mut gap = String::new();
-    for leaf in leaves {
-        let token = leaf.span().of(text);
+    // Whether something stands between the last token and the next, and whether the last opened a bracket.
+    let (mut gap, mut opened) = (false, false);
+    // The angle brackets open, which are told from comparisons by the name they are written onto.
+    let mut angles = 0;
+    for leaf in &leaves[from(leaves, start) .. from(leaves, end)] {
         if leaf.is_trivia().get() || matches!(leaf.tok(), OUTER_DOC_COMMENT | INNER_DOC_COMMENT) {
-            gap.push_str(token);
+            gap = true;
             continue;
         }
-        let bracketed = said.ends_with(['(', '['])
-            || (said.ends_with('<') && !said.ends_with(" <"))
-            || matches!(token, ")" | "]")
-            || (token == ">" && said.ends_with(','));
-        if !gap.is_empty() && !said.is_empty() && !(gap.contains('\n') && bracketed) {
+        let token = leaf.span().of(text);
+        let onto_a_name =
+            !gap && said.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | ':'));
+        let closes = matches!(token, ")" | "]") || (token == ">" && angles > 0);
+        let marks = token == "!" && item.kind == MACRO_CALL;
+        if gap && !said.is_empty() && !opened && !closes && !marks {
             said.push(' ');
         }
-        gap.clear();
+        gap = false;
+        opened = matches!(token, "(" | "[") || (token == "<" && onto_a_name);
+        match token {
+            "<" if onto_a_name => angles += 1,
+            ">" if angles > 0 => angles -= 1,
+            _ => {},
+        }
         // A text over several lines is one token.
         said.push_str(&token.lines().map(str::trim).collect::<Vec<_>>().join(" "));
     }

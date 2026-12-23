@@ -139,7 +139,7 @@ impl Language {
 fn line_of(item: &Declared) -> String {
     let said = item.declaration.as_str();
     let (said, cut) = match said.char_indices().nth(DECLARATION_CHARS) {
-        Some((at, _)) => (&said[.. at], " ..."),
+        Some((at, _)) => (said[.. at].trim_end(), " ..."),
         None => (said, ""),
     };
     let indent = "  ".repeat(item.depth);
