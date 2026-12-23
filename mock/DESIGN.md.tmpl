@@ -1014,6 +1014,8 @@ homma search     one question across the indexes of the content repository and t
 homma summarise  a large text read by one isolated call of a small model, and its summary
 homma ask        a question answered over a command's output, with none of the output
 homma more       the rest of an answer an earlier call cut, by the number it was kept under
+homma save       the paths named committed and the branch pushed, with exit 0 only once the remote holds it
+homma replace    one text made another over many files, counted first, every file written or none
 homma surface    the surface keys of a seat: written to every place homma reaches, checked at a start, listed
 homma start      a session's start: the binding, the surface, and the bound seat's steps and repositories, in order
 ```
@@ -2115,8 +2117,9 @@ Under some hundreds of tokens it is the dearer at every price.
 So the frame has a floor, and it is the cap: `cap_bytes` under `[more]`, 12000 where not set. The line
 above is drawn on what an answer leaves out, so the cap is held to what is left out: an answer is cut
 only where its rest is at least a cap, and one of up to two caps is printed whole and as the verb
-wrote it. A verb offers a choice only for what is at least a cap's worth more than it printed; a
-choice for something small is the thing printed. The figure is worked from the prices and from an
+wrote it. A verb offers a choice that prints only for what is at least a cap's worth more than it
+printed; a choice for something small is the thing printed. A choice that does something is offered
+whatever it costs, since an act is never the thing printed. The figure is worked from the prices and from an
 assumed share of offers taken, and is a value for that reason: a workspace that counts what its
 sessions take sets it.
 
@@ -2233,6 +2236,150 @@ without one.
 - A call taken up from a shell that is not interactive and reads no start file, the engine on its path
   as `homma`, prints the rest.
 - `sample` is on no usage screen and in no answer of `homma what`.
+
+## Saving, and one edit over many files
+
+### `homma save`
+
+`homma save --message <text> <path>...` commits what is at the paths and pushes the branch, and exits 0
+only once the remote's branch is known to hold what the clone holds. The add, the commit and the push
+typed as a chain end in four ways and tell them apart badly: a commit a hook refused leaves the push
+with nothing to send, which is an exit of 0.
+
+The repository is the one the call is made in, and a path is read from that directory, as git reads
+it. It is not the workspace root `--dir` names, since a save is of the clone or the worktree the
+caller stands in. The verb is an order of git calls that `homma-core` holds, beside the swap, which
+writes a remote branch without a working tree.
+
+#### What is committed
+
+What is at the paths named, and nothing else: a directory names all that is under it, new files and
+ones taken away included. What else is staged is not in the commit and stays staged. A path that names
+nothing, neither on the disk nor in the last commit, is refused, and so is one git ignores, since
+either would else read as a path that had not changed. The message is held to no form here: the
+repository's commit hook holds it, and its refusal is said.
+
+#### Where it is pushed
+
+To the branch of the name that is checked out, on the remote git names for a push of it, and on
+`origin` where git names none or names the clone itself. The branch's upstream is never what is pushed
+to, nor is it set: a branch cut from another's remote branch tracks that one, and a push to the
+upstream would put it on a trunk it was cut to stay off. A detached head has no branch and is refused
+before anything is committed.
+
+#### A branch that moved
+
+Where the remote's branch holds commits the clone does not, they are merged in and the push is made of
+the merge. No commit is rewritten, since one that is ahead of this branch may be on another branch or
+in another clone, and git answers for neither. The merge is made in the clone, so after a save the
+clone and the remote are at one commit.
+
+The two are merged without the working tree first, and where they conflict the save ends there, naming
+the paths, with no merge begun and no file touched. Else git merges in the tree as any merge is made,
+through the repository's hooks. A file the merge changes that is edited and not saved makes git refuse,
+and the edit is left as it is; a merge a hook refuses is taken back. The merge's subject is
+`chore: merge <remote>/<branch> into <branch>`.
+
+A push may lose to the next writer, and is tried `tries` times under `[save]`, 5 where not set, each
+time over what came in. After a push fails the remote's branch is read again: where it is still where
+it was before the push, the failure is a refusal, said at once in git's words and not tried again, and
+only a branch that moved is a race lost. So no word of a push is read for what it means. When the last
+try is lost, the line says the branch moved under each and that nothing was refused.
+
+#### What it says
+
+- `saved <commit> on <remote>/<branch>` on standard output and exit 0, the commit in twelve
+  characters, with `, <n> commits` where more than the one went and `, <remote>'s own merged in` where
+  the branch had moved. It is said after the branch was read from the remote once more and found at the
+  clone's head, or, where another pushed in between, found to hold it.
+- `homma: nothing to save` and why on standard error, and exit 1, where no path differs from the last
+  commit and the branch holds nothing the remote lacks. Nothing is on the remote because of the call,
+  and the slip that ends so, a path of another clone or an edit never written, is what the exit tells.
+- Where the commit was refused, one line and git's words below it on standard error, and exit 1.
+- Where the commit stands and the push does not, the same, with the commit named and the line that
+  pushes it, and exit 1.
+
+Under `--output json` a save prints one document: `commit`, `remote`, `branch`, `commits` and
+`merged`. A refusal is on standard error in both forms.
+
+A call made again after a push that failed finds nothing changed at its paths and a commit the remote
+lacks, and pushes it, so the same line is right however far the first got. `homma save` with no path
+and no message pushes what is committed and not pushed, and is the line a refusal names. A path with
+no message and a message with no path are refused as a line whose flags do not go together.
+
+### `homma replace`
+
+`homma replace --from <text> --to <text> <path>...` is one edit over many files: it says how many
+places it would change, and writes every file or none. The writing is the edit of mockspace's store
+crate, which holds each file to the bytes its places were found in, writes the new files whole beside
+the old, holds them again and renames them in; the verb finds the places and has no write of its own.
+
+The text is looked for as it is, byte for byte and left to right, no place overlapping the one before,
+and is never a pattern: the texts changed in code are full of the characters a pattern reads as more
+than themselves. `--to` may be empty and `--from` may not, and the two may not be the same.
+
+#### The files
+
+Those git lists under the paths, tracked or new, less the ones it ignores, and at least one path is
+given. A path under which git lists nothing is refused. A link is passed over, since the edit writes
+through one and its file may be anywhere. A file that is not text is passed over, and how many were is
+said.
+
+#### The count
+
+Without `--expect` nothing is written. The answer is the count of places and files, then a line a file
+with its first place, then the choice that writes: the same line with `--expect` and the count. With
+`--expect` the files are written where the count is the same, and where it is not nothing is, both
+counts are said and the exit is 1. So a second call writes what the first one showed and not what is
+there by then, and a caller that knows the count makes one call. A text found nowhere is exit 1 either
+way.
+
+#### A file one verb writes
+
+`written_by` under `[replace]` says which files are a tool's own record and which verb writes them:
+each key a git pathspec, read from the top of the repository the file is in, each value the verb. A
+replace with a place in such a file is refused whole before anything is written, naming the file and
+its verb, and exits 1. It is never written around, since an answer that left the text in one file would
+read as done. The milestone record is held so without a row, and its verb is `homma milestone mark`.
+
+#### What it answers
+
+Through the frame. Without `--expect`, `<n> places in <m> files, nothing written`, then a line a file,
+`<path>:<line> (<places>): <text>`, the text the line of the first place, cut to 160 characters round
+the place. With it, `replaced <n> places in <m> files` and the files, a line each. A path is printed
+from the directory the call is made in, so it can be typed as it stands. Under `--output json` one
+document: `places`, `written`, `not_text`, and `files`, each with its `path`, `places` and first
+`line`.
+
+### The tests that hold it
+
+Every remote is a bare repository made in the test's own directory.
+
+- After a save the remote's branch is at the clone's head: a branch the remote has, one it lacks, and
+  an empty remote. The one-line answer names that commit.
+- A hook of the remote that refuses fails the save with exit 1 and its words, the remote unmoved and
+  the commit kept; with the hook gone the same line lands it, and so does `homma save` alone.
+- A commit hook that refuses fails it with exit 1, no commit made and nothing pushed.
+- A remote moved before the call, and one moved under the push by a hook that lands another clone's
+  commit first, each hold both sides' commits under the names they had, and the clone is at the
+  remote's branch. Moved under every try, the save exits 1, says it moved and that nothing was refused.
+- A conflict exits 1 naming the path, with no merge in progress and the tree as it was. An edit that is
+  not saved in a file the merge changes is left, with exit 1.
+- Another file staged and one untracked are in no commit and stay as they were. A file taken away, one
+  taken away and staged so, a directory, and a path given from below the top are each saved.
+- A branch that tracks another's remote branch is pushed to its own name, and the other is unmoved.
+- A path that names nothing, an ignored one, a detached head and paths with no change make no commit
+  and exit 1. The flags that do not go together exit 2.
+- A replace without `--expect` writes nothing, and its choice, run as printed by a shell, writes every
+  place, with every other byte as it was. A count that is not the same writes nothing.
+- A text with a `.`, a `$`, a quote and a newline is found as itself. An empty `--from`, two texts the
+  same, a text found nowhere and a path that names nothing write nothing.
+- One file of three that cannot be written leaves the three as they were.
+- An ignored file, a link that leads out of the repository and a file that is not text are as they
+  were, and an executable file stays one.
+- A place in a file `written_by` names, and in the milestone record, writes nothing and names the verb.
+- A place far into a long line is shown with what is round it.
+- The JSON form of each.
 
 ## Finding a tool
 
