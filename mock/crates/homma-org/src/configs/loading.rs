@@ -66,7 +66,7 @@ fn the_rows_are_no_config_and_a_refused_one_refuses_the_load_by_its_file() {
     let f = Fixture::new(&[]);
     assert!(f.shared().is_empty(), "the rows were read as a config");
     let f = Fixture::new(&[("", ECOSYSTEMS_FILE, "[x]\nwithin = \"y\"\n")]);
-    let Err(e @ TemplateError::Rows(..)) = Shared::read(&f.ws) else {
+    let Err(e @ TemplateError::BadRow(..)) = Shared::read(&f.ws) else {
         panic!("a row within nothing was read");
     };
     let line = e.to_string();

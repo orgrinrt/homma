@@ -139,7 +139,7 @@ pub enum TemplateError {
     /// It is there and could not be read.
     Io(PathBuf, std::io::Error),
     /// The rows of the ecosystems were refused.
-    Rows(PathBuf, ecosystems::RowsError),
+    BadRow(PathBuf, ecosystems::RowsError),
     /// A tag directory names something that has no row, or names one twice.
     BadTag(String, tags::TagsError),
     /// One file name appears under two tag directories, and neither copy is a
@@ -162,7 +162,7 @@ impl std::fmt::Display for TemplateError {
                 )
             },
             Self::Io(p, e) => write!(f, "reading {}: {e}", p.display()),
-            Self::Rows(p, e) => write!(f, "{}: {e}", p.display()),
+            Self::BadRow(p, e) => write!(f, "{}: {e}", p.display()),
             Self::BadTag(dir, e) => write!(f, "the tag directory `{dir}`: {e}"),
             Self::Conflict(name, a, b) => {
                 write!(
@@ -265,7 +265,9 @@ impl Shared {
 
 fn read_rows(at: &Path) -> Result<Ecosystems, TemplateError> {
     match std::fs::read_to_string(at) {
-        Ok(text) => Ecosystems::parse(&text).map_err(|e| TemplateError::Rows(at.to_path_buf(), e)),
+        Ok(text) => {
+            Ecosystems::parse(&text).map_err(|e| TemplateError::BadRow(at.to_path_buf(), e))
+        },
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Ecosystems::default()),
         Err(e) => Err(TemplateError::Io(at.to_path_buf(), e)),
     }
