@@ -86,7 +86,8 @@ refuses such a key as every other table does.
 newer engine reads being taken out before `AgentTable` sees it, as the design's
 section on a manifest entry an engine does not know says: `hooks`, read as `AgentHooks`, whose
 every row reads `place` as well, `project` unless set and `user` the only other,
-with `args` and `handler` read on a row of `user` alone and `repos` on a row of
+with `handler` read on a row of either, as `Handler`, the host's own fields each
+checked as they are read, `args` on a row of `user` alone and `repos` on a row of
 `project` alone, any other place or pairing refused as the row loads; and
 `nudges`, read as `Nudges`, a list of `Nudge` rows each checked whole when it
 loads. A `Nudge` is built through `Nudge::new` from a `NudgeRow` and nowhere
