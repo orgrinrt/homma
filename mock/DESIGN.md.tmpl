@@ -1151,17 +1151,23 @@ A summary is handed to the frame as made text, so it is quoted to the cap, and w
 is not. It opens the answer, and why the question was not read as a citation follows it; where there is no
 summary that line comes first.
 
-Where there is no workspace, the directory the question is asked in stands for its root, as it does for
-every verb that needs none. In a repository a rest is kept in that repository's store, and `homma more`
-takes it up from anywhere in the clone. In none nothing is cut, and one line on standard error says that
-nothing can be kept. A question asked of files from outside a workspace that is found keeps its rest in
-the workspace's store, where `homma more` typed at the same place looks for it. `[more]` is all such a
-question reads of the workspace, and one that does not read refuses it.
+Where there is no workspace, the directory `--dir` names, or else the one the question is asked in, stands
+for its root, as it does for every verb that needs none. In a repository a rest is kept in that
+repository's store, and `homma more` takes it up from anywhere in the clone. In none nothing is cut, and
+one line on standard error says that nothing can be kept. A question asked of files from outside a
+workspace that is found keeps its rest in the workspace's store. `homma more` finds that workspace as the
+question did, so a question that named it with `--dir` or `--config` is taken up with the same flag, which
+the line of the cut leaves to the caller as it does every flag of the root.
+
+Under `--output json` no table is read for the frame, since nothing is cut, and a question asked of files
+reads no manifest. To a person it reads one for `[more]` where one is found, and a manifest that does not
+read refuses it, as it does every verb that answers through the frame.
 
 Held by a test: an answer over two caps is cut and `homma more` gives the rest, for the hits, a citation
-and the files; the JSON of the same is whole and nothing is kept; a rest of a summary's long line begins
-with its mark; a question asked in a repository that is no workspace, in no repository, and outside a
-workspace that is found, each with a long answer.
+and the files; the JSON of the same is whole and nothing is kept, also where the manifest does not read
+and the question is of files; a summary stands in the place of the hits, and a rest of its long line begins
+with its mark; a search with no index to ask exits 1, cut and not; and a question asked in a repository
+that is no workspace, in no repository, and outside a workspace that is found, each with a long answer.
 
 ### What stands beside the hits
 
@@ -1223,8 +1229,8 @@ A question of one word may name a place. It is read as one in two spellings, whe
   column after the line, `docs/search.md:12:4` as a compiler prints one, is passed over.
 
 A file is read to the end of the line asked, or to its own end for a heading, and never more than
-`cite_max_bytes` of it, 8 MiB unless `[search]` sets it. Outside a workspace no table is read, so there
-it is 8 MiB. A line that ends past them, or a heading that stands there, is not named. A file whose size is
+`cite_max_bytes` of it, 8 MiB unless `[search]` sets it. Outside a workspace `[search]` is not read, so
+there it is 8 MiB. A line that ends past them, or a heading that stands there, is not named. A file whose size is
 nothing is not opened, since a system's own files say so of themselves and the reading of one may not
 end. It has no line, and a reference path that names it alone gives it with no text.
 
@@ -1401,7 +1407,7 @@ Some verbs print a lot by design, and a reader that wanted to know which places
 answer its question pays for every line. The engine's `summary` module holds one
 function any verb calls with a text and a short brief, and gives back either a
 summary of the text or the reason there is none, in which case the caller prints
-its own output whole with that reason as one line. A summary is never the only
+its own output with that reason as one line. A summary is never the only
 way to the output. `homma summarise --brief <text> [<file>]` is the function as
 a verb: it reads the file, or stdin where none is named, prints the summary,
 quoted as what a model made, or
