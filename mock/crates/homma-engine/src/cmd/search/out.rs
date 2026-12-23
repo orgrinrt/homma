@@ -227,7 +227,7 @@ impl HumanRender for SearchOut {
             )?;
         }
         for group in &self.beside {
-            group.render(out)?;
+            group.render("BESIDE", out)?;
         }
         writeln!(out)?;
         writeln!(out, "INDEXES")?;

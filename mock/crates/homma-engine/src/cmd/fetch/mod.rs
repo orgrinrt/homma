@@ -7,6 +7,7 @@
 //! beside its pages, in [`held`]; and only where it holds none, or the line says so, the program the
 //! manifest names started to fetch and file it. homma makes no request of its own.
 
+mod cited;
 mod held;
 
 use std::fmt::Write as _;
@@ -14,6 +15,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result};
+use cited::Group;
 use held::{Page, one_line};
 use homma_api::{Argv, FetchConfig};
 use homma_core::Config;
@@ -43,12 +45,24 @@ struct FetchOut<'u> {
     #[serde(skip_serializing_if = "Option::is_none")]
     unchanged: Option<bool>,
     pages:     Vec<Page>,
+    /// What of the workspace cites the address, a group a preset, where any is named.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    cited:     Vec<Group>,
 }
 
 /// One line on standard error, and the exit `code`.
 fn refused(line: &str, code: u8) -> Outcome {
     eprintln!("homma fetch: {line}");
     Outcome::Exit(code)
+}
+
+/// The end with no page: what cites the address, then why there is none, on standard error.
+///
+/// # Errors
+/// What the groups cannot be written for.
+fn with_none(cited: &[Group], why: &str, code: u8) -> Result<Outcome> {
+    eprint!("{}", cited::to_a_person(cited)?);
+    Ok(refused(why, code))
 }
 
 /// `homma fetch <url>` in the workspace at `root`, `words` handed on to the program where it runs.
@@ -84,6 +98,10 @@ pub fn run(
     }
     let held = held::of(root, &table.stores, url);
     told(&held.unread);
+    let cited = cited::of(root, cfg, &table, url).unwrap_or_else(|why| {
+        eprintln!("homma fetch: what cites the address was not asked: {why}");
+        Vec::new()
+    });
     if !again {
         if !held.pages.is_empty() || !held.near.is_empty() {
             if !words.is_empty() {
@@ -105,45 +123,49 @@ pub fn run(
                     from,
                     unchanged: None,
                     pages,
+                    cited,
                 },
                 output,
             );
         }
         if !held.unknown.is_empty() {
             told(&held.unknown);
-            return Ok(refused(
+            return with_none(
+                &cited,
                 &format!(
                     "whether the workspace holds {url} is not known, since that did not read; \
                      `--again` fetches it whatever is held"
                 ),
                 1,
-            ));
+            );
         }
     }
     let Some(command) = &table.command else {
-        return Ok(refused(
+        return with_none(
+            &cited,
             &format!(
                 "the workspace holds no page of {url}, and `command` under `[fetch]` names nothing \
                  to fetch one with"
             ),
             1,
-        ));
+        );
     };
-    if let Err(ended) = fetched(root, command, url, words) {
-        return Ok(ended);
+    if let Err((why, code)) = fetched(root, command, url, words) {
+        return with_none(&cited, &why, code);
     }
     let now = held::of(root, &table.stores, url);
     told(now.unread.iter().filter(|line| !held.unread.contains(line)));
     if now.pages.is_empty() {
         told(&now.unknown);
-        return Ok(refused(
+        return with_none(
+            &cited,
             &format!(
                 "`{}` ended well and no record of {url} is in the stores: it may hold the same bytes \
                  under another address, or file its pages elsewhere",
                 command.words().join(" ")
             ),
             1,
-        ));
+        );
     }
     let unchanged = Some(now.pages == held.pages);
     let out = FetchOut {
@@ -151,6 +173,7 @@ pub fn run(
         from: From::Web,
         unchanged,
         pages: now.pages,
+        cited,
     };
     answered(root, cfg, &out, output)
 }
@@ -171,10 +194,10 @@ fn is_address(url: &str) -> bool {
 /// Start `command` for `url` in `root` and wait for it, what it prints going to standard error.
 ///
 /// # Errors
-/// How the verb ends where the program names nothing, does not start, or fails.
-fn fetched(root: &Path, command: &Argv, url: &str, words: &[String]) -> Result<(), Outcome> {
+/// Why the verb has no page and its exit, where the program names nothing, does not start, or fails.
+fn fetched(root: &Path, command: &Argv, url: &str, words: &[String]) -> Result<(), (String, u8)> {
     let Some((program, args)) = command.words().split_first().filter(|(p, _)| !p.is_empty()) else {
-        return Err(refused("`command` under `[fetch]` names no program", 1));
+        return Err(("`command` under `[fetch]` names no program".to_string(), 1));
     };
     // A path is one of the workspace's, whichever directory the verb is run in.
     let named = if program.contains('/') { root.join(program) } else { program.into() };
@@ -186,7 +209,7 @@ fn fetched(root: &Path, command: &Argv, url: &str, words: &[String]) -> Result<(
         .stdin(Stdio::null())
         .stdout(std::io::stderr())
         .status()
-        .map_err(|e| refused(&format!("`{program}` did not start: {e}"), 1))?;
+        .map_err(|e| (format!("`{program}` did not start: {e}"), 1))?;
     if ended.success() {
         return Ok(());
     }
@@ -194,10 +217,7 @@ fn fetched(root: &Path, command: &Argv, url: &str, words: &[String]) -> Result<(
         .code()
         .and_then(|code| u8::try_from(code).ok())
         .unwrap_or(1);
-    Err(refused(
-        &format!("`{program}` did not fetch {url}: {ended}"),
-        code,
-    ))
+    Err((format!("`{program}` did not fetch {url}: {ended}"), code))
 }
 
 /// What could not be read, each a line on standard error.
@@ -256,6 +276,7 @@ fn to_a_person(out: &FetchOut<'_>) -> Result<Answer> {
             writeln!(text, "    {}", said.join(", "))?;
         }
     }
+    text.push_str(&cited::to_a_person(&out.cited)?);
     let mut answer = Answer::of(text);
     if out.from != From::Web {
         // An address the line cannot carry has no line, and the pages are answered all the same.

@@ -55,7 +55,8 @@ pub struct SearchConfig {
 /// The most hits a listing gives where `[search]` sets no `listing_limit`.
 pub const LISTING_LIMIT: NonZeroUsize = NonZeroUsize::new(1000).unwrap();
 
-/// How many hits stand beside a question's of each preset where `[search]` sets no `beside_limit`.
+/// How many hits stand beside a question's of each preset where `[search]` sets no `beside_limit`, and
+/// beside a page's where `[fetch]` sets none.
 pub const BESIDE_LIMIT: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 
 /// How many bytes of a file a citation is looked for in where `[search]` sets no `cite_max_bytes`.
@@ -209,14 +210,29 @@ impl From<Ending> for String {
 }
 
 /// Where the pages of the web are kept and what fetches one, the `[fetch]` table.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FetchConfig {
     /// The directories that hold the pages, each beside a record of its address.
-    pub stores:  Vec<RelPath>,
+    pub stores:       Vec<RelPath>,
     /// The program, and its arguments, that fetches and files a page none of them holds.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub command: Option<Argv>,
+    pub command:      Option<Argv>,
+    /// The presets of the search asked who in the workspace cites the address, by name and in order.
+    pub beside:       Vec<String>,
+    /// How many hits each of them gives.
+    pub beside_limit: NonZeroUsize,
+}
+
+impl Default for FetchConfig {
+    fn default() -> Self {
+        Self {
+            stores:       Vec::new(),
+            command:      None,
+            beside:       Vec::new(),
+            beside_limit: BESIDE_LIMIT,
+        }
+    }
 }
 
 /// What `homma read` gives first, the `[read]` table: up to what size a file is printed whole, which
@@ -348,6 +364,22 @@ mod tests {
         );
         assert!(toml::from_str::<ReleaseConfig>("attach = \"yes\"\n").is_err());
         assert!(toml::from_str::<ReleaseConfig>("attaches = true\n").is_err());
+    }
+
+    // Mutation that fails it: another default, a limit of nothing taken, or a key not known passed over.
+    #[test]
+    fn the_fetch_table_names_nothing_and_gives_three_of_each_preset_unless_set() {
+        let read = |s: &str| toml::from_str::<FetchConfig>(s);
+        let bare = read("").unwrap();
+        assert!(bare.stores.is_empty() && bare.command.is_none() && bare.beside.is_empty());
+        assert_eq!(bare.beside_limit.get(), 3);
+        let set = read("beside = [\"notes\"]\nbeside_limit = 5\n").unwrap();
+        assert_eq!(
+            (&set.beside[..], set.beside_limit.get()),
+            (&["notes".to_string()][..], 5)
+        );
+        assert!(read("beside_limit = 0\n").is_err());
+        assert!(read("besides = []\n").is_err());
     }
 
     /// Failing control: a `u64` field takes `0`, and a default over 125000 breaks the first line.

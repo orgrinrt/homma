@@ -286,7 +286,8 @@ fn what_may_be_of_the_address_and_does_not_read_makes_no_request_and_names_the_w
         std::fs::remove_dir_all(root.join("pages")).unwrap();
         put(root, "pages", "a file\n");
     };
-    let cases: [(&str, &dyn Fn(&Path)); 3] = [
+    type Lay<'l> = &'l dyn Fn(&Path);
+    let cases: [(&str, Lay<'_>); 3] = [
         ("pages/sggx.toml", &broken),
         ("no file beside it", &outside),
         ("pages: ", &no_directory),
@@ -455,4 +456,176 @@ fn the_verb_is_the_workspace_s_from_any_directory_and_every_store_is_asked() {
     );
     assert!(said.contains("went nowhere"), "{said}");
     assert_eq!(started(d.path()).len(), 1);
+}
+
+/// The note that cites pages, a line of it an address less what a near one differs in, and one that goes
+/// on from it.
+#[cfg(feature = "search")]
+const NOTE: &str = "# On lamps\n\nRead at <https://www.pier.invalid/lamp.md> in the dusk.\n";
+
+/// `workspace(body)` with the corpus `notes`, whose `NOTE` cites `https://pier.invalid/lamp`, asked by the
+/// preset `notes` as `[fetch] beside` names it, and `more` after its table.
+#[cfg(feature = "search")]
+fn citing(body: &str, beside: &str, more: &str) -> tempfile::TempDir {
+    let d = workspace(body);
+    let root = d.path();
+    put(root, "notes/muisti.toml", "");
+    put(root, "notes/.gitignore", ".muisti/\n");
+    put(root, "notes/lamps.md", NOTE);
+    put(
+        root,
+        "notes/oars.md",
+        "# On oars\n\nAn invalid pier has no lamp.\n",
+    );
+    std::fs::create_dir_all(root.join("notes/.muisti")).unwrap();
+    git_in(root, &["add", "notes"]);
+    let notes = root.join("notes");
+    support::corpus::index(&notes, &muisti::Corpus::new(&notes));
+    let manifest = std::fs::read_to_string(root.join("homma.toml")).unwrap();
+    put(
+        root,
+        "homma.toml",
+        &format!("{manifest}beside = {beside}\n{more}"),
+    );
+    d
+}
+
+/// The table of a preset that keeps what is under no other path than the notes'.
+#[cfg(feature = "search")]
+const NOTES: &str = "\n[search.presets.notes]\nunder = [\"lamps.md\", \"oars.md\", \"more/\"]\n";
+
+#[cfg(feature = "search")]
+const LAMP: &str = "https://pier.invalid/lamp";
+
+/// The path of each hit of the group `at` of `got`.
+#[cfg(feature = "search")]
+fn citing_paths(got: &serde_json::Value, at: usize) -> Vec<&str> {
+    let hits = got["cited"][at]["hits"].as_array().unwrap();
+    hits.iter().map(|h| h["path"].as_str().unwrap()).collect()
+}
+
+// Mutation that fails it: the address asked as loose words, which the oars hold too, or whole, which the
+// note's own spelling of it does not hold; or the groups left out where the page is held.
+#[cfg(feature = "search")]
+#[test]
+fn what_cites_the_address_stands_after_a_page_that_is_held() {
+    let d = citing(&files(9), "[\"notes\"]", NOTES);
+    hold(d.path(), "old", LAMP, 86_400);
+    let got = document(d.path(), &[LAMP]);
+    assert_eq!(got["from"], "workspace");
+    assert_eq!(got["cited"][0]["preset"], "notes");
+    assert_eq!(citing_paths(&got, 0), ["lamps.md"], "{got}");
+    let (exit, out, said) = fetch(d.path(), &[LAMP]);
+    assert_eq!((exit, said.as_str()), (Some(0), ""));
+    let (pages, rest) = out.split_once("CITED, by the preset `notes`\n").unwrap();
+    assert!(pages.starts_with("pages/old.html\n"), "{out}");
+    assert!(rest.contains("lamps.md:"), "{out}");
+    // Beside a page that is only near as well.
+    let (exit, out, _) = fetch(d.path(), &["http://pier.invalid/lamp/"]);
+    assert_eq!(exit, Some(1));
+    assert!(out.contains("CITED, by the preset `notes`\n"), "{out}");
+    // THE CONTROL: an address nothing cites has a group with no hit, and none is printed.
+    hold(d.path(), "oar", "https://pier.invalid/oar", 86_400);
+    let got = document(d.path(), &["https://pier.invalid/oar"]);
+    assert_eq!(got["cited"][0]["hits"], serde_json::json!([]), "{got}");
+    assert!(
+        !fetch(d.path(), &["https://pier.invalid/oar"])
+            .1
+            .contains("CITED")
+    );
+    assert_eq!(started(d.path()), Vec::<String>::new());
+}
+
+// Mutation that fails it: the limit of `[search]` taken for the one of `[fetch]`.
+#[cfg(feature = "search")]
+#[test]
+fn each_preset_gives_as_many_as_the_table_of_the_fetch_says() {
+    let d = citing(&files(9), "[\"notes\"]\nbeside_limit = 1", NOTES);
+    let notes = d.path().join("notes");
+    let other = "# Of wicks\n\nTrim one as https://pier.invalid/lamp/wick shows with scissors.\n";
+    put(d.path(), "notes/more/wicks.md", other);
+    git_in(d.path(), &["add", "notes"]);
+    std::fs::remove_file(notes.join(".muisti/index.sqlite")).unwrap();
+    support::corpus::index(&notes, &muisti::Corpus::new(&notes));
+    hold(d.path(), "old", LAMP, 86_400);
+    assert_eq!(citing_paths(&document(d.path(), &[LAMP]), 0).len(), 1);
+    // THE CONTROL: with room for them there are two, the one that goes on from the address among them.
+    let manifest = std::fs::read_to_string(d.path().join("homma.toml")).unwrap();
+    put(
+        d.path(),
+        "homma.toml",
+        &manifest.replace("beside_limit = 1", ""),
+    );
+    let got = document(d.path(), &[LAMP]);
+    let mut paths = citing_paths(&got, 0);
+    paths.sort_unstable();
+    assert_eq!(paths, ["lamps.md", "more/wicks.md"], "{got}");
+}
+
+// Mutation that fails it: the presets asked after the program, which here takes the index away.
+#[cfg(feature = "search")]
+#[test]
+fn what_cites_the_address_is_asked_before_the_web_and_stands_after_what_it_gave() {
+    let takes = format!("rm -r notes/.muisti\n{}", files(9));
+    for line in [&[LAMP][..], &["--again", LAMP]] {
+        let d = citing(&takes, "[\"notes\"]", NOTES);
+        let got = document(d.path(), line);
+        assert_eq!(got["from"], "web");
+        assert_eq!(citing_paths(&got, 0), ["lamps.md"], "{got}");
+        assert_eq!(started(d.path()).len(), 1);
+    }
+}
+
+// Mutation that fails it: what cites the address lost with the page, or said after the reason.
+#[cfg(feature = "search")]
+#[test]
+fn what_cites_the_address_is_said_before_the_reason_where_there_is_no_page() {
+    for (body, reason) in [("exit 7", "did not fetch"), ("exit 0", "no record of")] {
+        let d = citing(body, "[\"notes\"]", NOTES);
+        let (_, out, said) = fetch(d.path(), &[LAMP]);
+        assert_eq!(out, "", "{body}");
+        let (cited, why) = (said.find("CITED, by the preset `notes`"), said.find(reason));
+        assert!(cited.is_some() && cited < why, "{body}: {said}");
+    }
+}
+
+// Mutation that fails each case: the page held back by a preset, an index or a table that is not right.
+#[cfg(feature = "search")]
+#[test]
+fn a_preset_that_cannot_be_asked_is_said_and_refuses_nothing() {
+    for (beside, more, why) in [
+        (
+            "[\"noets\"]",
+            NOTES,
+            "not asked: no preset is named `noets`",
+        ),
+        (
+            "[\"gone\"]",
+            "\n[search.presets.gone]\nin = [\"nowhere\"]\n",
+            "not asked: no index is named `nowhere`",
+        ),
+        (
+            "[\"notes\"]",
+            "\n[search]\nmembers = 5\n",
+            "what cites the address was not asked: reading `[search]`",
+        ),
+    ] {
+        let d = citing(&files(9), beside, more);
+        let (exit, out, said) = fetch(d.path(), &[LAMP]);
+        assert_eq!(exit, Some(0), "{beside}: {said}");
+        assert!(out.starts_with("pages/new9.html\n"), "{beside}: {out}");
+        assert!(
+            out.contains(why) || said.contains(why),
+            "{beside}: {out}{said}"
+        );
+        assert_eq!(started(d.path()).len(), 1, "{beside}");
+    }
+    let d = citing(&files(9), "[\"notes\"]", NOTES);
+    std::fs::remove_dir_all(d.path().join("notes/.muisti")).unwrap();
+    let (exit, out, said) = fetch(d.path(), &[LAMP]);
+    assert_eq!(exit, Some(0), "{said}");
+    assert!(
+        out.contains("CITED, by the preset `notes`\n  not asked: "),
+        "{out}"
+    );
 }

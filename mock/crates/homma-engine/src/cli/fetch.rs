@@ -26,6 +26,7 @@ command! {
     /// asked of the web; nor is it where a record that may be of the address does not read. Where none is
     /// held, or with `--again`, the `command` of the table is started with the address, and the page it
     /// filed is the answer. An address is compared without its fragment.
+    /// What of the workspace cites it stands after the pages, by the presets `beside` of the table names.
     pub Fetch = "fetch", "Where a page of the web is in the workspace, fetched and filed where it is not" {
         flags: [Again],
         operands: [Url, Words],

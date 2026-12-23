@@ -61,7 +61,7 @@ pub fn page_of(url: &str) -> &str {
 }
 
 /// `url` less what two addresses of one page often differ in: the scheme, `www.`, and an ending.
-fn loosely(url: &str) -> &str {
+pub fn loosely(url: &str) -> &str {
     let page = page_of(url);
     let page = page.split_once("://").map_or(page, |(_, rest)| rest);
     let page = page.strip_prefix("www.").unwrap_or(page);
