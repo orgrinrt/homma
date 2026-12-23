@@ -204,13 +204,18 @@ fn a_startup_file_is_read_once_for_a_script_another_shell_runs() {
 }
 
 // Mutation that fails it: a name with no slash given to the shell as it is, which looks it up on the
-// `PATH`, or one that begins with a dash, which it takes for a flag.
+// `PATH` before the working directory.
 #[test]
 fn a_script_is_read_by_a_name_that_is_not_absolute() {
     let laid = Laid::new();
     for script in &laid.scripts {
         let hooks = script.parent().unwrap();
         let name = script.file_name().unwrap().to_str().unwrap();
+        std::fs::write(
+            Path::new(&laid.path).join(name),
+            "echo another of that name\n",
+        )
+        .unwrap();
         let bash = laid.under("bash", script);
         for (cwd, relative) in
             [(hooks, name.to_string()), (hooks.parent().unwrap(), format!("hooks/{name}"))]

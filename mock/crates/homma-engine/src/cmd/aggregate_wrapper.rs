@@ -64,8 +64,8 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// script itself: one started by its name, or by the path bash gives for itself, is found by a second
 /// search, which may find another. Where it is another shell under that name nothing can read the
 /// script, so it is not started, which would start it again without end, and `$otherwise` is what is
-/// done instead. A name that is not absolute is read from the working directory, since `.` looks one
-/// with no slash up on the `PATH` and takes one that begins with a dash for a flag.
+/// done instead. A name that is not absolute is read from the working directory, where the shell that
+/// began the script found it, since `.` looks one with no slash up on the `PATH` first.
 macro_rules! in_bash {
     ($otherwise:literal) => {
         concat!(
