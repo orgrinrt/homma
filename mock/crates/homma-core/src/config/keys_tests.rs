@@ -33,6 +33,8 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
         "more.cap_bytes",
         "more.expire_hours",
         "more.max_bytes",
+        "save.tries",
+        "replace.written_by.*",
         "what.synonyms",
         "release.attach",
         "release.body_max_bytes",
@@ -48,7 +50,10 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
         );
     }
     // Failing control: a table held raw is listed only by the keys under it.
-    for raw in ["paths", "org", "lease", "search", "summary", "ask", "more", "what", "release"] {
+    for raw in [
+        "paths", "org", "lease", "search", "summary", "ask", "more", "save", "replace", "what",
+        "release",
+    ] {
         assert!(!listed.iter().any(|k| k == raw), "{raw} is listed whole");
     }
 }

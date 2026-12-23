@@ -60,14 +60,18 @@ pub struct Subject {
 }
 
 mod ignored;
+mod merged;
 mod message;
+mod paths;
 mod remote;
 mod vars;
 pub mod work_tree;
 pub use ignored::not_ignored;
+pub use merged::{Merged, gained, is_shallow, merge_commit, merged, under_way};
 pub use message::tag_message;
+pub use paths::{commit_staged, in_last_commit, listed_under, literal, stage, staged, unstage};
 pub(crate) use remote::bounded;
-pub use remote::remote_tags;
+pub use remote::{PushedTo, branch_tip, fetched, pushed_to, remote_tags};
 use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
@@ -335,13 +339,22 @@ pub fn tag_annotated(cwd: &Path, name: &str, sha: &str, message: &str) -> Result
     git(cwd, &["tag", "-a", name, sha, "-m", message]).map(|_| ())
 }
 
-/// Push one refspec to `remote`; `force` for the badges branch only.
+/// Push one refspec to `remote`; `force` for the badges branch only. A failure carries both of
+/// git's streams, since a hook of the clone says why on either.
 pub fn push(cwd: &Path, remote: &str, refspec: &str, force: bool) -> Result<(), GitError> {
-    if force {
-        git(cwd, &["push", "--quiet", "--force", remote, refspec]).map(|_| ())
+    let args: &[&str] = if force {
+        &["push", "--quiet", "--force", remote, refspec]
     } else {
-        git(cwd, &["push", "--quiet", remote, refspec]).map(|_| ())
+        &["push", "--quiet", remote, refspec]
+    };
+    let out = named(cwd, args, &[], None)?;
+    if out.ok() {
+        return Ok(());
     }
+    Err(GitError::Failed {
+        command: out.command_line(),
+        stderr:  out.log(),
+    })
 }
 
 /// Delete `branch` on `remote` where it is at `head`, and refuse where it has
@@ -362,13 +375,8 @@ pub fn delete_branch(cwd: &Path, remote: &str, branch: &str, head: &str) -> Resu
 /// Stage exactly `paths` and commit them, and nothing else that may be staged,
 /// which is what naming the paths on the commit guarantees.
 pub fn commit_paths(cwd: &Path, paths: &[&str], message: &str) -> Result<String, GitError> {
-    let mut add = vec!["add", "--"];
-    add.extend_from_slice(paths);
-    git(cwd, &add)?;
-    let mut commit = vec!["commit", "--quiet", "-m", message, "--"];
-    commit.extend_from_slice(paths);
-    git(cwd, &commit)?;
-    head(cwd)
+    stage(cwd, paths)?;
+    commit_staged(cwd, paths, message)
 }
 
 /// Write `files` as the whole content of the branch `name`, as one commit with
@@ -610,9 +618,18 @@ pub fn set_branch(cwd: &Path, branch: &str, rev: &str) -> Result<(), GitError> {
     git(cwd, &["branch", "--force", branch, rev]).map(|_| ())
 }
 
-/// Fast-forward the checked-out branch to `rev`, and nothing else.
+/// Fast-forward the checked-out branch to `rev`, and nothing else. What is edited and not saved is
+/// never stashed and put back, whatever the person's settings say, so a file `rev` changes that is
+/// edited refuses the move and is left as it is.
 pub fn fast_forward(cwd: &Path, rev: &str) -> Result<(), GitError> {
-    git(cwd, &["merge", "--quiet", "--ff-only", rev]).map(|_| ())
+    git(cwd, &[
+        "merge",
+        "--quiet",
+        "--ff-only",
+        "--no-autostash",
+        rev,
+    ])
+    .map(|_| ())
 }
 
 /// Fetch tags and branches from `remote`, pruning what is gone.

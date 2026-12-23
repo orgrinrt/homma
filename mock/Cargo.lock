@@ -1823,6 +1823,7 @@ dependencies = [
  "jiff",
  "kolli",
  "kolli-args",
+ "mockspace-store",
  "muisti",
  "notko 0.0.1 (registry+https://github.com/rust-lang/crates.io-index)",
  "predicates",

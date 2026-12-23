@@ -11,6 +11,8 @@ use homma_api::{
     Keys,
     MoreConfig,
     ReleaseConfig,
+    ReplaceConfig,
+    SaveConfig,
     SearchConfig,
     SummaryConfig,
     WhatConfig,
@@ -38,6 +40,8 @@ pub fn keys() -> Result<Keys, KeysUnread> {
     keys.graft("summary", probe::<SummaryConfig>()?);
     keys.graft("ask", probe::<AskConfig>()?);
     keys.graft("more", probe::<MoreConfig>()?);
+    keys.graft("save", probe::<SaveConfig>()?);
+    keys.graft("replace", probe::<ReplaceConfig>()?);
     keys.graft("what", probe::<WhatConfig>()?);
     keys.graft("release", probe::<ReleaseConfig>()?);
     Ok(keys)

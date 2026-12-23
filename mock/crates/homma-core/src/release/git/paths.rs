@@ -1,0 +1,89 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+//! What git holds at paths that mean themselves: staged, committed, listed.
+
+use std::path::Path;
+
+use super::{GitError, git, head};
+
+/// `path` as git takes one that means itself, whatever characters it holds, read from the directory
+/// git runs in.
+#[must_use]
+pub fn literal(path: &str) -> String {
+    format!(":(literal){path}")
+}
+
+/// The paths of output whose every field ends in a zero byte.
+pub(super) fn fields(out: &str) -> Vec<String> {
+    out.split('\0')
+        .filter(|field| !field.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// git run with `args` and then `specs` after `--`, and the paths it printed.
+fn paths(cwd: &Path, args: &[&str], specs: &[&str]) -> Result<Vec<String>, GitError> {
+    let args: Vec<&str> = args.iter().chain(&["--"]).chain(specs).copied().collect();
+    Ok(fields(&git(cwd, &args)?.stdout))
+}
+
+/// Stage what is at `specs`, new, changed or taken away.
+pub fn stage(cwd: &Path, specs: &[&str]) -> Result<(), GitError> {
+    paths(cwd, &["add"], specs).map(|_| ())
+}
+
+/// Commit what is at `specs` and nothing else that may be staged, which is what naming the paths on
+/// the commit guarantees.
+pub fn commit_staged(cwd: &Path, specs: &[&str], message: &str) -> Result<String, GitError> {
+    paths(cwd, &["commit", "--quiet", "-m", message], specs)?;
+    head(cwd)
+}
+
+/// The files under `specs`, every file where it names none, that are staged other than as the last
+/// commit holds them, each from the top of the tree.
+pub fn staged(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
+    paths(
+        cwd,
+        &["diff", "--cached", "--name-only", "--no-renames", "-z"],
+        specs,
+    )
+}
+
+/// The files the last commit changed, each from the top of the tree.
+pub fn in_last_commit(cwd: &Path) -> Result<Vec<String>, GitError> {
+    let args = [
+        "diff-tree",
+        "--root",
+        "--no-commit-id",
+        "--name-only",
+        "--no-renames",
+        "-r",
+        "-z",
+        "HEAD",
+    ];
+    Ok(fields(&git(cwd, &args)?.stdout))
+}
+
+/// Bring the index at `files`, each from the top of the tree, back to the last commit.
+pub fn unstage(cwd: &Path, files: &[&str]) -> Result<(), GitError> {
+    let specs: Vec<String> = files.iter().map(|f| format!(":(top,literal){f}")).collect();
+    let specs: Vec<&str> = specs.iter().map(String::as_str).collect();
+    paths(cwd, &["reset", "--quiet"], &specs).map(|_| ())
+}
+
+/// What git lists under `specs`, tracked or new and not ignored, each from the top of the tree, in
+/// order and once. A repository of its own that is not tracked is listed as one name that ends in a
+/// slash.
+pub fn listed_under(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
+    let mut found = paths(
+        cwd,
+        &["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--full-name"],
+        specs,
+    )?;
+    // a file in conflict is in the index once a side
+    found.sort();
+    found.dedup();
+    Ok(found)
+}

@@ -14,8 +14,9 @@ use crate::cli::{self, Homma, OutputFormat};
 use crate::cmd::more::{self, Cut};
 use crate::cmd::{Engine, Globals, Outcome, config_path, load_config};
 
-/// The manifest the line names, where there is one: both verbs read `[more]` of it and run without.
-fn manifest(globals: &Globals) -> Result<Option<Config>> {
+/// The manifest the line names, where there is one: each verb that answers through the frame and
+/// needs no workspace reads its tables of it and runs without.
+pub(super) fn manifest(globals: &Globals) -> Result<Option<Config>> {
     if config_path(globals).exists() {
         load_config(globals).map(Some)
     } else {

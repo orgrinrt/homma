@@ -54,6 +54,8 @@ Where a credential lives somewhere other than an environment variable, a forge c
 | `homma summarise` | has a small model read a long text and hands back a summary that points at its places, when `[summary]` turns it on |
 | `homma ask` | answers a question over a command's output piped to it, through that same small model, so you never read the output itself |
 | `homma more` | prints the rest of a long answer an earlier call cut, by the number that call named |
+| `homma save` | commits the paths named and pushes the branch, and says it landed only once the remote holds it |
+| `homma replace` | makes one text another over many files, showing every file first and writing on a second call |
 | `homma capture` | copies what a person said to an agent session into the capture store |
 | `homma answers <op>` | takes answers and notes left on a page or channel into the capture store |
 | `homma org <op>` | the registry of who works here |

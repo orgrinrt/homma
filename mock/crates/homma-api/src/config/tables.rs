@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 
-//! The tables of the reading passes: `[search]`, `[summary]` and `[ask]`.
+//! The tables one verb reads each: `[search]`, `[summary]`, `[ask]` and the ones beside them.
 
 use std::collections::BTreeMap;
-use std::num::{NonZeroU64, NonZeroUsize};
+use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -159,6 +159,31 @@ impl Default for MoreConfig {
     }
 }
 
+/// How `homma save` meets a branch that moves, the `[save]` table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SaveConfig {
+    /// How often a push that lost to another writer is made, each time over what came in.
+    pub tries: NonZeroU32,
+}
+
+impl Default for SaveConfig {
+    fn default() -> Self {
+        Self {
+            tries: NonZeroU32::new(5).expect("five is above zero"),
+        }
+    }
+}
+
+/// What `homma replace` may not write, the `[replace]` table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReplaceConfig {
+    /// The verb that writes a tool's own record, by the git pathspec of the files it is in, read
+    /// from the top of the repository they are in; empty unless set.
+    pub written_by: BTreeMap<String, String>,
+}
+
 /// A workspace's own words for `homma what`, the `[what]` table: groups of
 /// words that mean the same in that workspace, joined to the compiled table.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,6 +253,20 @@ mod tests {
         assert_eq!(m.max_bytes, 16 * 1024 * 1024);
         assert!(toml::from_str::<MoreConfig>("cap_bytes = 0\n").is_err());
         assert!(toml::from_str::<MoreConfig>("keep = 1\n").is_err());
+    }
+
+    /// Failing control: a `u32` count takes `0`, and a table that reads an unknown key takes `try`.
+    #[test]
+    fn the_save_and_replace_tables_have_their_defaults_and_refuse_an_unknown_key() {
+        assert_eq!(toml::from_str::<SaveConfig>("").unwrap().tries.get(), 5);
+        assert!(toml::from_str::<SaveConfig>("tries = 0\n").is_err());
+        assert!(toml::from_str::<SaveConfig>("try = 1\n").is_err());
+        let none = toml::from_str::<ReplaceConfig>("").unwrap();
+        assert!(none.written_by.is_empty());
+        let r: ReplaceConfig =
+            toml::from_str("[written_by]\n\"*.synced\" = \"keep sync\"\n").unwrap();
+        assert_eq!(r.written_by["*.synced"], "keep sync");
+        assert!(toml::from_str::<ReplaceConfig>("write_by = {}\n").is_err());
     }
 
     /// Failing control: a default of `true`, or a table that reads an unknown key, fails here.

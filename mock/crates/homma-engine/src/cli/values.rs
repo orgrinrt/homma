@@ -213,6 +213,58 @@ impl FromArg for FilePath {
     }
 }
 
+/// A text, which is never empty.
+#[derive(Debug)]
+pub struct SomeText;
+
+impl FromArg for SomeText {
+    type Err = NotOne;
+    type Value<'a> = &'a str;
+
+    const NAME: &'static str = "text";
+
+    fn from_arg(text: &str) -> Outcome<&str, NotOne> {
+        if text.is_empty() {
+            return Outcome::Err(NotOne("the text is never empty"));
+        }
+        Outcome::Ok(text)
+    }
+}
+
+/// What a call was shown, in eight characters, which the call that acts on it gives back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mark(u32);
+
+impl Mark {
+    /// The mark of a digest.
+    pub const fn of(digest: &[u8; 32]) -> Self {
+        Self(u32::from_be_bytes([
+            digest[0], digest[1], digest[2], digest[3],
+        ]))
+    }
+}
+
+impl fmt::Display for Mark {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:08x}", self.0)
+    }
+}
+
+impl FromArg for Mark {
+    type Err = NotOne;
+    type Value<'a> = Self;
+
+    const NAME: &'static str = "mark";
+
+    fn from_arg(text: &str) -> Outcome<Self, NotOne> {
+        match u32::from_str_radix(text, 16) {
+            // one spelling a mark, so a sign, an upper case or a missing zero is none
+            Ok(mark) if Self(mark).to_string() == text => Outcome::Ok(Self(mark)),
+            _ => Outcome::Err(NotOne("a mark is the eight characters a call was given")),
+        }
+    }
+}
+
 /// The manifest and the directory the root's flags named.
 #[derive(Debug, Default, Clone)]
 struct Named {

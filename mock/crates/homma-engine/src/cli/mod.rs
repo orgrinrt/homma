@@ -42,9 +42,11 @@ pub mod more;
 pub mod oneshot;
 pub mod org;
 pub mod release;
+pub mod replace;
 pub mod repo;
 pub mod rules;
 pub mod sample;
+pub mod save;
 #[cfg(feature = "search")]
 pub mod search;
 pub mod seat;
@@ -166,6 +168,8 @@ homma!(
     search::Search,
     ask::Ask,
     more::More,
+    save::Save,
+    replace::Replace,
     summarise::Summarise,
     oneshot::Oneshot,
     sample::Sample,
@@ -201,6 +205,8 @@ homma!(
     what::What,
     ask::Ask,
     more::More,
+    save::Save,
+    replace::Replace,
     summarise::Summarise,
     oneshot::Oneshot,
     sample::Sample,

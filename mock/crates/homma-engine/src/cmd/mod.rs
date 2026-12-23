@@ -51,9 +51,11 @@ pub mod nudge;
 pub mod org;
 pub mod registry;
 pub mod release;
+pub mod replace;
 pub mod repo;
 pub mod rules;
 mod runs;
+pub mod save;
 #[cfg(feature = "search")]
 pub mod search;
 pub mod seat;

@@ -265,6 +265,11 @@ records!(
 
 records!(ask::Ask, [Homma], "ask", words ask::Question);
 records!(more::More, [Homma], "more", switch more::All, word more::Kept);
+records!(save::Save, [Homma], "save", value save::Message, words save::Paths);
+records!(
+    replace::Replace, [Homma], "replace", value replace::FromText, value replace::ToText,
+    value replace::Write, words replace::Paths
+);
 records!(
     sample::Sample, [Homma], "sample", value sample::Lines, value sample::Choices
 );

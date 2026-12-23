@@ -82,10 +82,6 @@ where
     }
 
     /// With `word` as the next operand.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the frame's first caller takes no operand")
-    )]
     #[must_use]
     pub fn operand(mut self, word: &str) -> Self {
         const {
