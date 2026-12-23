@@ -104,7 +104,10 @@ pub(super) fn printed(said: &str, inputs: &[Input]) -> Result<String, String> {
                 }
                 told.push_str(marked);
             },
-            Piece::Prose(text) => told.push_str(&with_places(text, &quotes, inputs)?),
+            Piece::Prose(text) => {
+                miscounted(text, &quotes)?;
+                told.push_str(&with_places(text, &quotes, inputs)?);
+            },
         }
     }
     let mut out: String = quotes
@@ -221,7 +224,8 @@ const PAIR: &str = r"[1-9]\d*:[1-9]\d*";
 /// `prose` with every place in it written by the name of its input, each one a quote names.
 ///
 /// # Errors
-/// What reads as a place in the form it is asked for and is no list of places that quotes name.
+/// What reads as a place in the form it is asked for and is no list of places that quotes name, and a
+/// square bracket with a file and a line in it, which is how a checked place is printed.
 fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String, String> {
     // A square bracket, one left open before a pair, a round one of pairs alone, a line in the
     // form of a quote.
@@ -245,6 +249,9 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
             }
             continue;
         };
+        if names_a_file(square.as_str()) {
+            return stands_as_a_place(whole.as_str());
+        }
         if !pairs_alone(square.as_str()) && !names_an_input(square.as_str(), inputs) {
             continue;
         }
@@ -268,6 +275,42 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
     Ok(out)
 }
 
+/// Refuses `prose` that says a line in words by a number a quote was named on and does not stand on, the
+/// place of which is printed corrected beside them.
+///
+/// # Errors
+/// The words.
+fn miscounted(prose: &str, quotes: &[Quote]) -> Result<(), String> {
+    static WORDS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"(?i)\b(?:lines?\s+|L)\d+(?:(?:\s*(?:-|\u{2013}|,|\bto\b|\band\b|\bor\b)\s*)+L?\d+)*\b",
+        )
+        .expect("the pattern reads")
+    });
+    let wrong = |line: usize| {
+        quotes
+            .iter()
+            .any(|quote| quote.named.1 == line && quote.line != line)
+            && quotes.iter().all(|quote| quote.line != line)
+    };
+    let said = WORDS.find_iter(prose).find(|words| {
+        words
+            .as_str()
+            .split(|c: char| !c.is_ascii_digit())
+            .filter_map(|number| number.parse().ok())
+            .any(wrong)
+    });
+    match said {
+        Some(words) => {
+            Err(format!(
+                "the answer is refused: it says `{}`, and what it quotes there stands on another line",
+                on_one_line(words.as_str())
+            ))
+        },
+        None => Ok(()),
+    }
+}
+
 fn stands_as_a_place<T>(place: &str) -> Result<T, String> {
     Err(format!(
         "the answer is refused: `{}` stands in it as a place and is not written as one",
@@ -281,6 +324,17 @@ fn pairs_alone(text: &str) -> bool {
         Regex::new(&format!(r"^\s*{PAIR}(?:\s*,\s*{PAIR})*\s*$")).expect("the pattern reads")
     });
     ALONE.is_match(text)
+}
+
+/// Whether one of the entries of `text`, which commas part, is a file or a kept rest and a line of it.
+fn names_a_file(text: &str) -> bool {
+    static FILE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"^\s*(?:kept\s+\d+|[^:]*(?:/|\.[A-Za-z])[^:]*):L?[1-9]\d*(?:\s*[-\u{2013}]\s*L?\d+)?\s*$",
+        )
+        .expect("the pattern reads")
+    });
+    text.split(',').any(|entry| FILE.is_match(entry))
 }
 
 /// Whether a pair in `text` begins with the number of an input. One that goes on from a letter, a dot or a

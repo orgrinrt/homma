@@ -69,7 +69,7 @@ fn long() -> [Input; 2] {
     ["one", "two"].map(|name| {
         Input {
             name: name.to_string(),
-            text: (1 ..= 60).map(|i| format!("{name} line {i}\n")).collect(),
+            text: (1 ..= 90).map(|i| format!("{name} line {i}\n")).collect(),
         }
     })
 }

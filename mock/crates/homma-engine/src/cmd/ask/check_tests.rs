@@ -198,3 +198,102 @@ fn an_answer_that_the_inputs_do_not_answer_may_open_with_a_capital() {
         assert!(printed(said, &inputs()).is_err(), "{said}");
     }
 }
+
+// Mutation that fails it: every line said in words refused, or a miscount let through beside the place it
+// was corrected in.
+#[test]
+fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
+    let miscounted = |answer: &str| {
+        printed(
+            &format!("- 1:3: beta\n- 2:1: gamma\nAnswer: {answer}"),
+            &inputs(),
+        )
+    };
+    for refused in [
+        "beta is on line 3 [1:3].",
+        "beta is on Line 3 [1:3].",
+        "beta is on lines 1 and 3 [1:3].",
+        "beta is on lines 3-4 [1:3].",
+        "beta is on lines 2 to 3 [1:3].",
+        "beta (L3) [1:3].",
+        "beta is on line\n3 [1:3].",
+    ] {
+        let why = miscounted(refused).expect_err(refused);
+        assert!(why.contains("stands on another line"), "{refused}: {why}");
+    }
+    for held in ["beta is on line 2", "line 30, line 13 and XL3", "a line of 3", "it has 3 lines"] {
+        assert_eq!(
+            miscounted(&format!("{held} [1:3].")),
+            Ok(format!(
+                "- one:2: beta\n- two:1: gamma\n\nAnswer: {held} [one:2]."
+            ))
+        );
+    }
+    // Another quote is on a third line, so the words may be of that one.
+    let said = "- 1:3: beta\n- 1:3: alpha again\nAnswer: it is again on line 3 [1:3].";
+    assert!(printed(said, &inputs()).is_ok());
+    // A line of a text that says so is the text's own.
+    let inputs = [Input {
+        name: "log".to_string(),
+        text: "failed\nerror on line 3\n".to_string(),
+    }];
+    let said = "- 1:3: error on line 3\nAnswer: it says \"error on line 3\" [1:3].";
+    assert!(printed(said, &inputs).is_ok());
+}
+
+// Mutation that fails it: a bracket read as a place only where the name of an input is in it.
+#[test]
+fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
+    for refused in [
+        "[other.md:5]",
+        "[ other.md:5 ]",
+        "[src/other:5]",
+        "[a b.rs:5]",
+        "[other.md:L5]",
+        "[other.md:5-7]",
+        "[1:1, other.md:5]",
+        "[other.md:5](other.md)",
+        "[kept 4:1]",
+        "[example.org:443]",
+    ] {
+        let why = over_paths(&format!("beta {refused} is so [1:1].")).expect_err(refused);
+        assert!(why.contains("stands in it as a place"), "{refused}: {why}");
+    }
+    for held in [
+        "other.md:5 and (other.md:5)",
+        "[127.0.0.1:8080] and [v1.2]",
+        "[localhost:8080] and [06:30]",
+        "[a note: 5] and [see other.md]",
+        "`x[a.len()]`",
+    ] {
+        let said = over_paths(&format!("{held} [1:1]."));
+        assert!(
+            said.as_ref().is_ok_and(|said| said.contains(held)),
+            "{held}: {said:?}"
+        );
+    }
+}
+
+// Mutation that fails it: a stop inside the marks left out of what is held, or the marks of a code span or
+// an apostrophe held as a quotation.
+#[test]
+fn only_double_quotes_hold_a_text_and_they_hold_all_of_it() {
+    for refused in ["\"alpha.\"", "\"alpha,\"", "\"Alpha\"", "\u{201c}alpha.\u{201d}"] {
+        let why = over_paths(&format!("it says {refused} [1:1].")).expect_err(refused);
+        assert!(why.contains("which no input holds"), "{refused}: {why}");
+    }
+    for held in [
+        "'omega'",
+        "\u{2018}omega\u{2019}",
+        "`omega`",
+        "\u{300c}omega\u{300d}",
+        "\u{300e}omega\u{300f}",
+        "\"alpha\".",
+    ] {
+        let said = over_paths(&format!("it says {held} [1:1]."));
+        assert!(
+            said.as_ref().is_ok_and(|said| said.contains(held)),
+            "{held}: {said:?}"
+        );
+    }
+}
