@@ -119,6 +119,50 @@ fn a_glob_gives_each_file_it_takes_and_none_that_is_ignored() {
     }
 }
 
+// Mutation that fails it: `follow_links(true)` put into the walk.
+#[cfg(unix)]
+#[test]
+fn no_link_is_followed_out_of_the_directory_nor_to_a_file() {
+    let (d, away) = (tree(), tempfile::tempdir().unwrap());
+    put(away.path(), "far.rs", b"where the lantern is lit\n");
+    std::os::unix::fs::symlink(away.path(), d.path().join("away")).unwrap();
+    std::os::unix::fs::symlink(away.path().join("far.rs"), d.path().join("one.rs")).unwrap();
+    // THE CONTROL: both lead to a file that reads.
+    for there in ["away/far.rs", "one.rs"] {
+        assert!(std::fs::read(d.path().join(there)).is_ok(), "{there}");
+    }
+    for (question, takes) in [
+        ("lantern", &["notes.md:2", "src/main.rs:2"][..]),
+        ("*.rs", &["src/main.rs"]),
+        ("lantern is lit", &["notes.md:2"]),
+    ] {
+        let (exit, answer, _) = asked(d.path(), &["search", question]);
+        assert_eq!(exit, Some(0), "{question}");
+        assert_eq!(places(&answer), takes, "{question}");
+    }
+}
+
+// Mutation that fails it: `same_file_system(true)` taken out of the walk. `/dev/shm` is a file system
+// of its own mounted under `/dev`, which any user may write to.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_system_mounted_below_is_not_gone_into() {
+    use std::os::unix::fs::MetadataExt;
+
+    let below = tempfile::Builder::new()
+        .prefix("lantern")
+        .tempdir_in("/dev/shm")
+        .unwrap();
+    put(below.path(), "lit.lantern", b"where the lantern is lit\n");
+    let device = |path: &Path| std::fs::metadata(path).unwrap().dev();
+    assert_ne!(device(Path::new("/dev")), device(below.path()));
+    let (exit, answer, _) = asked(Path::new("/dev"), &["search", "*.lantern"]);
+    assert_eq!((exit, places(&answer)), (Some(0), Vec::new()));
+    // THE CONTROL: asked in that file system, it is found.
+    let (_, answer, _) = asked(below.path(), &["search", "*.lantern"]);
+    assert_eq!(places(&answer), ["lit.lantern"]);
+}
+
 // Mutation that fails it: the hits in the order they are met and not by their score, or the words held
 // to their order.
 #[test]
@@ -362,7 +406,7 @@ fn missing(dir: &Path) -> Vec<String> {
 fn fetches_none(form: &str, question: &str) {
     let (d, old) = filtered();
     let clone = d.path().join("clone");
-    assert_eq!(missing(&clone), [old.clone()]);
+    assert_eq!(missing(&clone), std::slice::from_ref(&old));
     let (exit, answer, said) = asked(&clone, &["search", question]);
     assert_eq!(
         (exit, answer["form"].as_str()),
@@ -370,7 +414,7 @@ fn fetches_none(form: &str, question: &str) {
         "{said}"
     );
     assert_eq!(places(&answer).len(), 1, "{answer}");
-    assert_eq!(missing(&clone), [old.clone()]);
+    assert_eq!(missing(&clone), std::slice::from_ref(&old));
     // THE CONTROL: git reading the object it lacks does fetch it, so the count above can move.
     git_in(&clone, &["cat-file", "-p", &old]);
     assert!(missing(&clone).is_empty());

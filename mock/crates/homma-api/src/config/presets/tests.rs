@@ -70,3 +70,16 @@ fn a_listing_limit_is_a_thousand_unless_set() {
     let value: toml::Value = toml::from_str("listing_limit = 0").unwrap();
     assert!(value.try_into::<SearchConfig>().is_err());
 }
+
+// Mutation that fails it: another default, the key passed over, or a bound of nothing taken, which no
+// citation names a place under.
+#[test]
+fn a_citation_reads_eight_mebibytes_of_a_file_unless_set() {
+    assert_eq!(
+        SearchConfig::default().cite_max_bytes.get(),
+        8 * 1024 * 1024
+    );
+    assert_eq!(search("cite_max_bytes = 5").cite_max_bytes.get(), 5);
+    let value: toml::Value = toml::from_str("cite_max_bytes = 0").unwrap();
+    assert!(value.try_into::<SearchConfig>().is_err());
+}

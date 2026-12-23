@@ -1,6 +1,9 @@
 //! A question that is a citation: each spelling, what a step names, and what is no citation.
 
+use std::num::NonZeroU64;
 use std::path::Path;
+
+use homma_api::SearchConfig;
 
 use super::cite::{Bases, Cited, Read, folded, read};
 
@@ -25,9 +28,10 @@ fn workspace() -> (tempfile::TempDir, Bases) {
     put(d.path(), "docs/twice.txt", "two\n");
     put(d.path(), ".git/docs.md", "git's\n");
     let bases = Bases {
-        here:    d.path().join("docs"),
-        root:    Some(d.path().to_path_buf()),
-        corpora: vec![("rules".to_string(), d.path().join(".shared/rules"))],
+        here:      d.path().join("docs"),
+        root:      Some(d.path().to_path_buf()),
+        corpora:   vec![("rules".to_string(), d.path().join(".shared/rules"))],
+        max_bytes: SearchConfig::default().cite_max_bytes,
     };
     (d, bases)
 }
@@ -171,6 +175,96 @@ fn a_citation_of_no_place_is_told_from_a_word() {
     ] {
         assert_eq!(read(question, &bases), Read::Not, "{question}");
     }
+}
+
+// Mutation that fails it: a step's number handed on as it is written, where 0 is one before the first
+// line there is.
+#[test]
+fn a_line_is_counted_from_one_in_both_spellings() {
+    let (d, bases) = workspace();
+    put(d.path(), "docs/empty.md", "");
+    for question in ["docs::pier::0", "docs::empty::0", "docs::empty::1", "empty.md:1"] {
+        assert_eq!(read(question, &bases), Read::Nowhere, "{question}");
+    }
+    assert_eq!(read("docs/pier.md:0", &bases), Read::Not);
+    // THE CONTROL: the first line is named, and an empty file by its name.
+    assert_eq!(
+        read("docs::pier::1", &bases),
+        place("docs/pier.md", 1, "# The pier")
+    );
+    assert_eq!(read("docs::empty", &bases), place("docs/empty.md", 1, ""));
+}
+
+// Mutation that fails it: the column read as the line, or a second number that is no column taken for
+// one.
+#[test]
+fn a_column_after_the_line_is_passed_over() {
+    let (d, bases) = workspace();
+    let line = place("docs/pier.md", 3, "It is long.");
+    assert_eq!(read("docs/pier.md:3:1", &bases), line);
+    assert_eq!(read("pier.md:3:12", &bases), line);
+    for question in ["docs/pier.md:3:0", "docs/pier.md:3:x"] {
+        assert_eq!(read(question, &bases), Read::Not, "{question}");
+    }
+    assert_eq!(read("docs/pier.md:0:3", &bases), Read::Nowhere);
+    // THE CONTROL: a colon in a file's own name is the name's.
+    put(d.path(), "docs/a:b.md", "one\n");
+    assert_eq!(read("a:b.md:1", &bases), place("docs/a:b.md", 1, "one"));
+}
+
+// Mutation that fails it: a file read past the bound, a line or a heading cut by it given as if it were
+// whole, or one that ends at it left out.
+#[test]
+fn a_file_is_read_no_further_than_the_bound() {
+    let (d, mut bases) = workspace();
+    put(
+        d.path(),
+        "docs/long.md",
+        "one\ntwo\n# Three\n# Three more\nfive",
+    );
+    let mut bound = |n| {
+        bases.max_bytes = NonZeroU64::new(n).unwrap();
+        ["long.md:2", "long.md:3", "long.md:5", "long.md#three", "docs::long"]
+            .map(|question| matches!(read(question, &bases), Read::Places(_)))
+    };
+    assert_eq!(bound(7), [false, false, false, false, true]);
+    assert_eq!(bound(8), [true, false, false, false, true]);
+    // Within `# Three`, and within `# Three more`, whose start reads as the heading before it.
+    assert_eq!(bound(14), [true, false, false, false, true]);
+    assert_eq!(bound(16), [true, true, false, true, true]);
+    assert_eq!(bound(32), [true, true, false, true, true]);
+    assert_eq!(bound(33), [true, true, true, true, true]);
+    assert_eq!(bound(3), [false; 5]);
+    bases.max_bytes = NonZeroU64::new(24).unwrap();
+    assert_eq!(read("long.md#three-m", &bases), Read::Nowhere);
+}
+
+// Mutation that fails it: a file opened whose size is said to be nothing, as those of `/proc` say, of
+// which the reading of one may not end.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_that_says_it_has_no_size_is_not_read() {
+    let (_d, bases) = workspace();
+    assert!(!std::fs::read("/proc/version").unwrap().is_empty());
+    assert_eq!(read("/proc/version:1", &bases), Read::Nowhere);
+}
+
+// Mutation that fails it: git's own directory read by a path, or a path held to the workspace.
+#[test]
+fn a_path_is_read_where_it_points_but_in_no_directory_of_gits() {
+    let (d, bases) = workspace();
+    let outside = tempfile::tempdir().unwrap();
+    put(outside.path(), "far.md", "elsewhere\n");
+    put(d.path(), "README.md", "home\n");
+    for question in [".git/docs.md:1", "../.git/docs.md:1", "../docs/../.git/docs.md:1"] {
+        assert_eq!(read(question, &bases), Read::Nowhere, "{question}");
+    }
+    let far = outside.path().join("far.md").display().to_string();
+    assert_eq!(
+        read(&format!("{far}:1"), &bases),
+        place(&far, 1, "elsewhere")
+    );
+    assert!(matches!(read("../README.md:1", &bases), Read::Places(_)));
 }
 
 // Mutation that fails it: a link followed out of the directory a step is looked for in.

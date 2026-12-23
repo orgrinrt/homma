@@ -6,6 +6,7 @@
 //! What stands beside a question's hits: the top hits of each preset `beside` under `[search]`
 //! names, asked the same words under the preset's own fields, and apart from the hits.
 
+use std::borrow::Cow;
 use std::io::Write;
 use std::slice::from_ref;
 use std::time::SystemTime;
@@ -139,9 +140,14 @@ impl Beside {
     }
 }
 
-/// Whether `held` is the hit `own`: the same line of the same document, or a copy of the document.
+/// Whether `held` is the hit `own`: of the same line, and with a place of its own or of its copies that
+/// is one of the other's too, whichever of the two leads the other.
 fn same(held: &HitOut, own: &HitOut) -> bool {
-    let place = format!("{}:{}", own.index, own.path);
-    held.line == own.line
-        && ((held.index == own.index && held.path == own.path) || held.copies.contains(&place))
+    held.line == own.line && places(held).any(|place| places(own).any(|other| place == other))
+}
+
+/// Where `hit` is, as a copy of it is named, and where its copies are.
+fn places(hit: &HitOut) -> impl Iterator<Item = Cow<'_, str>> {
+    std::iter::once(Cow::Owned(format!("{}:{}", hit.index, hit.path)))
+        .chain(hit.copies.iter().map(|copy| Cow::Borrowed(copy.as_str())))
 }
