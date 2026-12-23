@@ -1010,7 +1010,7 @@ homma capture    what the person said to a session, copied into the capture stor
 homma answers    what was left on a page or a channel, into the capture store and onto the rows it answers
 homma tools      the content repository's tools, the promoted ones as commands, the tool rows, and the commands a rule names that nothing covers
 homma what       which tool, script, verb, skill or rule does a thing, found by words
-homma search     one question across the indexes of the content repository and the members
+homma search     one question across the indexes of the workspace, or the files outside one, or the place a citation names
 homma summarise  a large text read by one isolated call of a small model, and its summary
 homma ask        a question answered over a command's output, with none of the output
 homma read       a file, or first what a long one holds and the lines that give the rest
@@ -1153,29 +1153,35 @@ refused when the `[search]` settings are read, with the presets there are.
 
 Each is asked the question's words under the preset's own fields, and no filter of the run narrows
 it, since what narrows the hits is not what a rule is looked for by. `beside_limit` is how many it
-gives, three unless set. A hit the main list holds is not given again, and a preset the run itself
-took has no group. A group with no hit is left out of the text and is an empty list in the JSON,
-`beside`. One whose indexes could not be asked says why under its name. A listing asks no words, so
+gives, three unless set. A hit the main list holds, or a group before it gave, is not given again. A
+preset the run itself took has no group, and one named twice has one. A group with no hit is left out
+of the text and is an empty list in the JSON, `beside`. Each index of a group that was not asked, one
+that is not there among them, is said under the group's name with why, and the question is answered all
+the same. A listing asks no words, so
 nothing stands beside it. A summary stands in the place of the hits and not of the groups.
 
 Held by a test: a question with a rule on its subject shows the rule apart, a hit is never given
-twice, a filter of the run does not reach a group, and a name no preset carries is refused.
+twice, a filter of the run does not reach a group, an index not there leaves the question answered, and a name no
+preset carries is refused.
 
 ### A citation
 
-A question of one word may name a place. It is read as one in two spellings:
+A question of one word may name a place. It is read as one in two spellings, where no filter, preset or index is asked beside it:
 
 - **A reference path**, `docs::search::what_a_citation_names`, read by `letkajenkka`, whose steps
-  are all names, two of them at least. A step names an entry of a directory by its name folded as a
+  are names, two of them at least, but that the last may be a number, which is a line. A step names an entry of a directory by its name folded as a
   step is written: a leading dot and what follows the first dot after it are off, capitals are
   small, and each run of anything but letters and digits is one `_`. So `search_first` names
   `Search-First.md.tmpl`. The first step is looked for in the workspace root, and then as the last
   part of the name of a corpus, so `rules::search_first` is found wherever the rules lie. Where the
-  steps reach a file with one left over, that one names a heading of the file, folded the same way.
+  steps reach a file with one left over, that one names a line of the file or a heading, its words put
+  as a step writes them. Only a file of markdown has headings, `md` being among its extensions, since a
+  comment of another kind of file begins as a heading does.
 - **A path**, `docs/search.md:12` or `docs/search.md#what-a-citation-names`, from the directory the
-  question is asked in or from the workspace root: a file that is there, with a line or a heading.
+  question is asked in or, where the file there has no such place, from the workspace root.
 
-What it names is printed as `<path>:<line>` and the text of that line, and no index is asked. A step
+What it names is printed as `<path>:<line>` and the text of that line, and no index is asked. The JSON
+is the question and `places`, with no hits. A step
 that names two entries, which two files told apart by their extension do, gives both. One that names
 no place says so in one line, and the question then goes on as words. No step leaves the directory
 it is looked for in, since a step is a name and never `..`.
@@ -1190,24 +1196,34 @@ where `HOMMA_ROOT` names a workspace, so a manifest that is found does not say t
 asked in it. A question asked under the workspace root goes to the indexes. One asked anywhere else,
 or where there is no manifest, goes to the files under the directory it is asked in. A preset, a
 filter, `--in`, `--members` and `--summarise` are the indexes' alone: with a workspace they are
-asked of it from anywhere, and with none they are refused.
+asked of it from anywhere, and with none they are refused. A run that names the manifest with `--config`
+asks its workspace from anywhere too.
+
+Where no workspace is above and `HOMMA_ROOT` names none, the launcher refuses before the engine runs,
+since it finds its engine by a workspace's pin. So the files are reached from a directory outside a
+workspace that is named, and by the engine run itself. Which engine runs where there is none is open.
 
 The search is of one of three forms:
 
 - **`pattern`**: each line an expression matches. The expression is read by `grep-regex` and the
   files searched by `grep-searcher`, a binary file left out.
 - **`glob`**: each file whose path the glob takes, read as a line of a `.gitignore` is, so `*.rs` is
-  a name at any depth and `src/*.rs` one place.
+  a name at any depth and `src/*.rs` one place. A leading `./` is taken off, and one with `..` or a
+  leading `!`, which no path under the directory can answer, is refused.
 - **`prose`**: the lines nearest to the words, best first, scored by `nucleo-matcher` with every
-  word somewhere in the line in any order, small letters taking capitals too.
+  word somewhere in the line in any order, small letters taking capitals too. What stands at the ends
+  of a word and is no letter or digit is left off. Every line under the directory is read for it.
 
 The files are the ones `ignore` walks: what `.gitignore` leaves out and what begins with a dot are
-passed over, as ripgrep passes over them, and the order is by path. `ignore`, `grep-regex` and
+passed over, as ripgrep passes over them, and the order is by path. The walk stays on the file system it
+starts on, since a system's own holds files whose reading does not end. What could not be read is named
+with why, three to a person and all of it in the JSON's `unread`. `ignore`, `grep-regex` and
 `grep-searcher` are what ripgrep is built from. homma holds no walker, no matcher and no glob of its
 own, and starts no program for a search.
 
 The form is told by the question's shape. It has a sign of an expression where it holds one of
-`\ ^ $ | ( ) { } +` or a `.*`. Then it is a pattern. One word with a `*`, a `?` or a `[` and no such
+`\ ^ $ | ( ) +`, or a `.*` and the whole reads as an expression. Then it is a pattern. A brace is a
+glob's as much and is no sign. One word with a `*`, a `?` or a `[` and no such
 sign is a glob. Several words with none are prose, and one plain word is a pattern. An expression
 that does not read is refused in the crate's words, naming the form it was taken for. The first line
 of the answer says the form, so a wrong guess is seen, and `--form <form>` says it outright. In a
