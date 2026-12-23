@@ -33,7 +33,7 @@ command! {
 }
 
 command! {
-    pub Init = "init", "Place the shared configs a repo is missing" {
+    pub Init = "init", "Place the shared configs a repo is missing, and stage them" {
         flags: [OnlyRepo],
         operands: [],
         sub: [],

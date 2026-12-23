@@ -78,8 +78,8 @@ command! {
     /// 1. Run `cargo mock` in each member repo with a `mockspace.toml`, regenerating
     ///    `.claude/rules/*.md` and `.claude/hooks/*.sh` from the builtin rules and whatever `agent/`
     ///    templates the repo adds under its mock directory.
-    /// 2. Compare each repo's shared tool configs against the shared copies and place what is
-    ///    missing.
+    /// 2. Compare each repo's shared tool configs against the shared copies and say what is
+    ///    missing. `homma repo config init` places it.
     /// 3. Aggregate per-repo rules and hooks into the workspace `.claude/`, with each repo's rules
     ///    and hooks scoped to only activate when work touches that repo's tree.
     /// 4. Render the workspace's own rules, skills and personas through the command
