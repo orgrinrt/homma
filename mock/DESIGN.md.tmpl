@@ -1012,7 +1012,7 @@ homma tools      the content repository's tools, the promoted ones as commands, 
 homma what       which tool, script, verb, skill or rule does a thing, found by words
 homma search     one question across the indexes of the content repository and the members
 homma summarise  a large text read by one isolated call of a small model, and its summary
-homma ask        a question answered over a command's output, with none of the output
+homma ask        a question answered over a command's output, or over files by quotes they hold
 homma read       a file, or first what a long one holds and the lines that give the rest
 homma more       the rest of an answer an earlier call cut, by the number it was kept under
 homma surface    the surface keys of a seat: written to every place homma reaches, checked at a start, listed
@@ -1221,7 +1221,11 @@ it, the child is reaped only after its group is ended, so the signal never reach
 group that took its number. A read the system interrupted is read again, not taken
 for the end of a pipe. A process the child started that left the group for one of
 its own is not reached: its pipe is given up after the second, and what arrived is
-all there is. The call is a contract, a one-shot
+all there is. A caller that stops homma ends the call too, by whatever signal: a guard, a process
+of the system's own shell that joins the group, waits at the end of a pipe only homma holds, which the
+system closes however homma ends, and then ends the group from within. A call that ends as it should
+says so to the guard first, and what it left running then is left. A signal between the start of the
+command and that of its guard is not covered. The call is a contract, a one-shot
 model taking the system prompt and the content, which the command implements and
 the tests implement for themselves.
 
@@ -1390,7 +1394,8 @@ what it asked not to read, and the caller has the output already.
 
 The ask runs no command of its own. The command is the caller's, run where the
 session's own permission rules and hooks see it, and the ask sees only what it
-printed. What it reads is stdin, read as UTF-8 with any byte that is not
+printed. What it reads is stdin, where no file and no kept
+rest is named, read as UTF-8 with any byte that is not
 replaced, so output that is not text is still asked about and never dropped; a
 command's stderr is read only where the caller sends it into the pipe. That text is cut into chunks by content, never by position: a
 chunk ends after a line followed by a blank line, or after a line whose BLAKE3
@@ -1462,6 +1467,52 @@ to the caller's pipeline, which sees it as it sees any, and output of a command
 that failed is asked about like any other. With stdin a terminal, nothing was
 piped and reading it would wait on a person who is not typing, so the ask says
 nothing was piped to it and exits 1 without reading.
+
+### Asking a question over files
+
+`homma ask --of <path> <question>` answers from files, `--of` once for each, and `--kept <n>` from a
+rest the frame kept, which is where the log of a command is once a call cut it. Both may be given, each
+as often as wanted, and the inputs are in the order of the files and then of the rests. Each file is
+read as UTF-8; one that is missing, is no file or is no text, a number under which nothing is kept, and
+inputs that are all empty, are each refused in a line with exit 1 and no call.
+
+What is answered rests on quotes, and each is checked. The model is asked for lines `- <i>:<line>:
+<quote>`, the number of the input, the line in it and a piece of that line exactly as it stands, and
+then a line `Answer:` and the answer, naming the quotes it rests on by `[<i>:<line>]` and putting
+nothing between double quotes but what an input says. Then:
+
+- A quote is held where a line of its input holds it, white space at its ends left out. The place
+  printed is the line named where that holds it, else the nearest that does.
+- A quote its input does not hold, an input that was not given, a text between double quotes in the
+  answer that no input holds, and a place in the answer that no quote has, each refuse the answer
+  whole: one line names it, the exit is 1 and nothing is kept. The answer was made with it in view, so
+  nothing of it is printed.
+- An answer with no quote is refused, unless it is that the inputs do not answer, which the rules have
+  begin `Answer: not in the files`.
+
+The inputs go into one call where they fit it, each headed `=== input <i>: <name> ===` with its lines
+numbered. Where they do not, they are cut at lines into parts that each fit, and each part is asked for
+the quotes that bear on the question alone, or the one line `none`. They are checked as above, a false
+one refusing the ask, and the last call is given the quotes in place of the inputs. What it quotes is
+checked against the inputs. Quotes that do not fit one call are a refusal that says so.
+
+What is printed is each quote as `- <name>:<line>: <quote>`, the answer with each place written the same
+way, and a line with how many inputs there were and whether the answer was made or kept. A kept rest is
+named `kept <n>`. An answer is kept beside those over a command's output, by the question, the version
+of the rules, what answers, and the name and digest of each input in order, so an unchanged question
+over unchanged inputs makes no call.
+
+The tests that hold it, each call a stand-in for the model's:
+
+- A quote no input holds, one of an input that holds another's, one between double quotes in the answer
+  and a place no quote has each refuse the answer, name it, exit 1 and keep nothing.
+- A quote that stands on another line than the one named is printed with its own.
+- An answer over two files and a kept rest names each. The same again makes no call, and a byte changed
+  makes one.
+- Inputs over one call are asked for in parts, a false quote in a part refuses, and the last call holds
+  quotes and no line of the inputs beside them.
+- With a file named, a standard input that never ends is not waited on.
+- An answer with no quote is refused, and `Answer: not in the files` is not.
 
 ### Reading a file
 
@@ -2279,8 +2330,9 @@ its words are the names and spellings the declarations hold, and it is a line th
 it is typed. Whatever is known where a line is written is held by the build. These do not build: a flag
 the command does not declare, and one of the root, which is the caller's to give; a switch given a
 value, and a flag that takes one given bare; a flag given twice; a line that leaves out a flag or an
-operand that must be given; an operand more than the command takes; and a list longer than its bound,
-or an empty one where one word must be given. A command with a tail handed on unread has no line
+operand that must be given; an operand more than the command takes; a list longer than its bound, or an
+empty one where one word must be given; and a trail that skips a group, is out of order, or does not
+begin at the root the engine's reader has. A command with a tail handed on unread has no line
 here, nor has one with a counted flag, and a flag that may be given more than once is one a line
 leaves out.
 
