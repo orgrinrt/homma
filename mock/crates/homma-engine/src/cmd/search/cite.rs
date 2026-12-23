@@ -21,6 +21,7 @@ use serde::Serialize;
 use crate::cli::OutputFormat;
 use crate::cli::values::Form;
 use crate::cmd::Outcome;
+use crate::cmd::more::quoted::spelled;
 use crate::output::{HumanRender, emit};
 
 /// Git's own directory, which no step names an entry of and no path goes through.
@@ -60,8 +61,8 @@ pub struct CiteOut {
 impl HumanRender for CiteOut {
     fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
         for place in &self.places {
-            writeln!(out, "{}:{}", place.path, place.line)?;
-            writeln!(out, "    {}", place.text)?;
+            writeln!(out, "{}:{}", spelled(&place.path), place.line)?;
+            writeln!(out, "    {}", spelled(&place.text))?;
         }
         Ok(())
     }

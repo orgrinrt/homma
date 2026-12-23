@@ -57,7 +57,7 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
     // Failing control: a table held raw is listed only by the keys under it.
     for raw in [
         "paths", "org", "lease", "search", "summary", "ask", "more", "save", "replace", "wait",
-        "read", "what", "release",
+        "read", "fetch", "what", "release",
     ] {
         assert!(!listed.iter().any(|k| k == raw), "{raw} is listed whole");
     }
@@ -66,8 +66,8 @@ fn the_keys_of_both_parsers_are_listed_and_a_raw_table_is_not() {
 #[test]
 fn the_keys_left_opaque_are_the_named_values_of_two_spellings() {
     // Each is read as any value because it takes two spellings: `deny` an entry that is a path or
-    // a table of `path` and `why`, `status.inject.tool` and `summary.first` a program or an argument
-    // list. None refuses an unknown key under it in any engine. `search.presets.*.*` is a preset's field,
+    // a table of `path` and `why`, `status.inject.tool`, `summary.first` and `fetch.command` a program or an
+    // argument list. None refuses an unknown key under it in any engine. `search.presets.*.*` is a preset's field,
     // held as the TOML value it was written as and read by the index crate, which refuses a field
     // it does not know. A new table held as a raw value, or another
     // type that reads any value, joins this set and fails here until the type that reads it is
@@ -81,6 +81,7 @@ fn the_keys_left_opaque_are_the_named_values_of_two_spellings() {
     assert_eq!(opaque, [
         "agent.hooks.*.handler.*",
         "deny",
+        "fetch.command",
         "homma_built",
         "search.presets.*.*",
         "status.inject.tool",

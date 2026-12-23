@@ -1,0 +1,50 @@
+1ec5fb21 chore: lock src changelist 202612231219-vpe9
+d7f180b1 test: record the whole suite over fetch and save together
+089206f9 chore: merge dev into work/homma-fetch-asks-the-space
+8892f4f5 chore: open the source of fetch beside the tables of saving
+8c3e80e6 chore: lock doc changelist 202612231219-vpe9
+e26eaaf4 docs: name fetch, save, replace, wait and diff together
+9e4759f5 docs: name fetch beside the verbs of saving
+a3dafbce chore: close design round 202612231137-tmtw
+d311f83a chore: lock src changelist 202612231137-tmtw
+99004e87 test: record the suite with git's failure told from an empty store
+c9382c4b chore: regenerate generated files after merge
+88f04613 Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+c076e502 fix: ask no web while git cannot say what a store holds
+aa29f529 feat: add homma save, replace, wait and diff
+dc0c5c33 chore: lock doc changelist 202612231137-tmtw
+320adb07 docs: what holds a page is known before the web is asked
+c33ff0e8 docs: topic on what holds a page before the web is asked
+ecaa1e14 chore: regenerate the design's document
+dba1e356 feat: refuse a miscounted line in words and a bracket of no input
+3ff54d71 test: record the whole suite over the merged trunk
+37a57378 chore: close design round 202612231056-ksaa
+ce885832 chore: lock src changelist 202612231056-ksaa
+8ca362a7 test: record the whole suite over the save
+a1dbd971 chore: regenerate generated files after merge
+353feb64 chore: merge dev into work/homma-ask-holds-its-words
+b2ed0d84 chore: close design round 202612230934-dxmd
+570cc01d chore: lock src changelist 202612230934-dxmd
+befcf47e fix: read a bracket on from a word that is no file
+53262ba8 fix: hold a save against the branch by git's own difference
+b9ef4506 fix: read a flag without a value as the argument reader gives it now
+e0f987d1 chore: lock doc changelist 202612230934-dxmd
+9ac64f98 docs: bound the brackets and the numbers an answer is read for
+a2bad0b9 docs: return to 202612230934-dxmd for its last bounds
+0a717b74 chore: unlock design round, deprecate its locked design
+87caee56 test: record the whole suite with the wider check
+f9137bc6 chore: close design round 202612231045-xjvx
+5c6ada2a chore: lock src changelist 202612231045-xjvx
+a6809e31 docs: list the source of a save held by git's own difference
+a12d5bf2 test: record the suite with a hit's text spelled out
+07e0c999 chore: lock doc changelist 202612231056-ksaa
+f91f6142 docs: ask git what differs from the branch at a save's paths
+293d7a6c docs: hold a save against the branch by git itself
+56c431b4 chore: merge dev into work/homma-save-wait-diff
+fe9e81d9 fix: spell out what in a hit's text would move a terminal
+8fd536a6 chore: lock doc changelist 202612231045-xjvx
+d6cccdd1 docs: a hit's text moves no terminal
+13e9e8ee docs: topic on a hit's text that moves a terminal
+86b04e2e Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+f23a4345 chore: close design round 202612231019-eah1
+f013edd1 chore: lock src changelist 202612231019-eah1

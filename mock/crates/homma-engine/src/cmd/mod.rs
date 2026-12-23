@@ -36,6 +36,7 @@ pub mod docs;
 pub mod engine;
 #[cfg(test)]
 pub mod fake_git;
+pub mod fetch;
 pub mod forge;
 pub mod gates;
 pub(crate) mod hold;

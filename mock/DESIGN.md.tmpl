@@ -1012,6 +1012,7 @@ homma answers    what was left on a page or a channel, into the capture store an
 homma tools      the content repository's tools, the promoted ones as commands, the tool rows, and the commands a rule names that nothing covers
 homma what       which tool, script, verb, skill or rule does a thing, found by words
 homma search     one question across the indexes of the workspace, or the files outside one, or the place a citation names
+homma fetch      a page the workspace holds, or one its program fetches and files where it holds none
 homma summarise  a large text read by one isolated call of a small model, and its summary
 homma ask        a question answered over a command's output, or over files by quotes they hold
 homma read       a file, or first what a long one holds and the lines that give the rest
@@ -1167,6 +1168,13 @@ that is not there among them, is said under the group's name with why, and the q
 the same. A listing asks no words, so
 nothing stands beside it. A summary stands in the place of the hits and not of the groups.
 
+The path and the text of a hit are printed to a person with each control character but the tab spelled
+out, a hit of the main list and one beside it alike. An index may hold pages of the web, and what one says
+is not to move a terminal. So is every other part of the answer that is not homma's own words: the name of
+an index and its notes, the name of a preset, the filters, and the question. A note of several lines is
+printed on as many, each under its index. A character that turns the direction of a text or has no width
+moves no terminal and is printed.
+
 Held by a test: a question with a rule on its subject shows the rule apart, a hit is never given
 twice, a filter of the run does not reach a group, an index not there leaves the question answered, and a name no
 preset carries is refused.
@@ -1197,7 +1205,8 @@ it is 8 MiB. A line that ends past them, or a heading that stands there, is not 
 nothing is not opened, since a system's own files say so of themselves and the reading of one may not
 end. It has no line, and a reference path that names it alone gives it with no text.
 
-What it names is printed as `<path>:<line>` and the text of that line, and no index is asked. The JSON
+What it names is printed as `<path>:<line>` and the text of that line, both as a hit's are, and no index
+is asked. The JSON
 is the question and `places`, with no hits. A step
 that names two entries, which two files told apart by their extension do, gives both. One that names
 no place says so in one line, and the question then goes on as words. No step leaves the directory
@@ -1251,7 +1260,7 @@ of the answer says the form, so a wrong guess is seen, and `--form <form>` says 
 workspace `--form` is refused, since a question there has no form.
 
 `--limit` bounds what is printed, ten for prose and a hundred for the other two. Those two stop at
-the limit and say that they were cut there. A line is printed up to 200 characters. The JSON holds
+the limit and say that they were cut there. A line is printed up to 200 characters, and it and the path as a hit's are. The JSON holds
 the question, the form, the directory, the hits and `cut`. With no hit the exit is 0, as it is where
 an index was asked and held none.
 
@@ -1263,6 +1272,105 @@ Held by a test: each form over a tree with an ignored file, a hidden one and a b
 of question told as its form, and each told otherwise by the flag; a question from outside a
 workspace that has a manifest, and the same with a preset; and each of the three over a filtered
 clone whose missing objects are the same before and after, beside a read of one that fetches it.
+
+### A page of the web
+
+`homma fetch <url>` gives where a page is. It asks the workspace for the page first, and the web only
+where the workspace holds none or the line says `--again`.
+
+```toml
+[fetch]
+stores       = [".data/fetched"]
+command      = ["scripts/fetch", "--store"]
+beside       = ["notes", "assets"]
+beside_limit = 3
+```
+
+An address opens with `http://` or `https://` and has something after it. Anything else is refused before
+a record is read or a program started, one that opens with a dash among them, which the program would
+take for a flag.
+
+`stores` is the directories the workspace keeps its pages in, each a path under the root, none unless
+set. One is a directory and not the tree below it: a record in a directory under it is none of its own, on
+the disk or in git. A page lies there beside its record, a TOML file that gives its `url` and its `file`, the name of a
+file beside it. Any other TOML file of the directory is passed over. A record may give `fetched_at`, in
+seconds since 1970-01-01, a `title` and a `content_type`; one of these that is of another kind is left
+out, and other keys are not read. Each record is read as a file, with no index to be built or current,
+whichever program wrote it. One that git's index holds and that is not here, never checked out or deleted and
+not staged, is read from there, the ones that hold the address in their text alone, so one that writes its
+address with escapes is not found there. A record whose file is neither here nor in git holds nothing.
+
+Two addresses are one page where they are equal less their fragment, which is what follows a `#` and
+names a place in a page. A site that shows another page by the fragment is
+not told apart. Nothing else is folded, since a site may tell apart whatever it likes. Two that differ only
+in their scheme, in `www.`, or in one of `/`, `.md` and `.html` at the end of the path are near. The host
+and the query are compared as they are written, and so are a port, a percent escape, `index.html` and a
+query that is empty: a page missed for one of them costs a fetch, and a wrong page joined costs its reader.
+
+Where the workspace holds the page, no program is started and nothing is asked of the web. The answer
+names each file held for the address, the last fetched first, with its title and its day, and offers the
+line for a fetch from the web. A file that is in git and not checked out here is said to be. Where it
+holds no page of the address and one near it, the answer is that page and its address, with the same
+line, and nothing is asked of the web either.
+
+Where it is not known whether the page is held, nothing is asked of the web: a store that does not read, a
+link to nothing among them, a record that does not and holds the address or a near one in its text, or a
+repository git cannot list the store of, its index not read or git refusing to open it. A root in no
+repository is none of these, and there the disk is all there is. That is said with why, and the way on is
+`--again`. A record that does not read and is of no matter to the address is named on standard error, and
+the question goes on.
+
+Where the workspace holds none, or under `--again`, `command` is started in the workspace root with the
+address after its arguments, and then the words the line gives after the address, `homma fetch <url> --
+--title "The pier"` handing on a flag. A program named by a path with a `/` that is not absolute is one
+under the root. It fetches and files the page, by whatever the page takes to be had, and homma makes no
+request of its own. What it prints goes to standard error. Then the records are read again, and the
+answer is the page as above. Where the records of the address say what they said before, the answer
+says that and no more: the web may have given the same page, and the program may have filed another under
+another address, or written over the file. Words given for a page that was held go nowhere, and that is said.
+
+`beside` is a list of presets of the search, and what each finds of the workspace citing the address
+stands after the pages under its name: a note on the page, the source line of an asset. None is named by
+default, and `beside_limit` is how many hits each gives, three unless set. It is the group that stands
+beside a search's hits, asked other words. The words are the address less what a near one differs in, as
+a phrase, under the preset's own fields. The ending is left on where a query follows it, since the phrase
+would break there. An index matches a phrase by its words in order, so the address
+is found, a near one is, and a longer one that goes on from it is too. The line of a hit is where its
+passage first has any word of the address, which may be above the address.
+
+They are asked before a program is started, whatever is held and under `--again` as well. Where the verb
+ends with no page they are said on standard error, before the reason. They refuse nothing: a preset that
+is not there, an index that is not and a `[search]` table that does not read are each said in a line, and
+the page is answered or fetched all the same. An engine built without its search says so where `beside`
+names any.
+
+What a record gives is printed on one line with no character that moves a terminal, since a title is a
+web page's to write. The path of a page is the one its file has, blanks and all: the
+JSON gives it as it is, and to a person it is printed as a hit's path is. Each line the verb says on
+standard error is printed so too, with the address, the program's name or the path of a record that is in
+it. What the program prints is its own and goes through as it is.
+
+It exits 0 where the page is there at the end, and 1 where only one near it is. A program that fails is
+said in one line with its exit, which is the verb's too, 1 where a signal ended it. One that ends well
+and leaves no record of the address in the stores is refused, exit 1, since the page would be fetched
+again by the next who asks. A program that keeps its pages by their bytes does so where it holds the same
+bytes under another address, and the refusal names that. It names each page held near the address too,
+where the program may have filed what it got. With no `command` a page that is not held is
+refused, naming the key, exit 1. With no `stores` the verb is refused, naming that key.
+
+`--output json` gives `url`; `from`, which is `workspace`, `near` or `web`; `unchanged` after a fetch,
+whether the records of the address say what they said before;
+`pages`, each its `url`, `path`, `title`, `fetched`, `content_type` and `here`; and `cited`, a group a
+preset as a search gives them, where `beside` names any.
+
+Held by a test: a page held makes no request, by a program that writes down each time it is started;
+one not held starts it once and is filed; `--again` starts it whatever is held, and says where nothing
+changed; an address with a fragment is the page's; a record another program wrote is found, and so is one
+in git alone, by a store written in more than one way; a record below a store is not one of its; each way of
+not knowing makes no request, git's among them, and a root in no repository is no such way; a page near is
+named, also where the program filed it, and a host or a query that ends as a page does is not near; what is
+no address starts nothing; a path with two blanks is given with both; a line of the verb moves no terminal; a title stays on its line; each refusal; what cites an address or a near one stands beside a page
+held and one fetched, and is said where none is; and a preset that is not there refuses nothing.
 
 ### Summarising a large output
 
@@ -1718,10 +1826,12 @@ What a longer file gives is chosen in one place, by the ending of its name:
 
 - Prose, a name with one of the endings in `prose` under `[read]`, `.md`, `.md.tmpl`, `.markdown`,
   `.txt`, `.rst` and `.adoc` where not set, gives its abstract and the choices after it.
+- Code of a language homma has a reader of, a name with one of that language's endings that `prose` does
+  not name, gives its outline and the choices after it. `.rs` is Rust, and it is the only one.
 - Any other file is printed through the frame, cut at the cap with its rest under a number, and one
-  line on standard error says that nothing here reads such a file for an outline. No summary is made
-  of it. An outline of code is a third answer of this same choice, for the endings a language's reader
-  takes, and no reader is there yet.
+  line on standard error says that nothing here reads such a file for an outline.
+
+No summary is made of a file that is not prose.
 
 The abstract is one isolated call of the summarising pass's model under rules of its own: a sentence on
 what the file is, at most twelve lines each starting `- ` with the place it names, `line <n>` of the
@@ -1749,6 +1859,42 @@ Where nothing is kept and the pass is off, or a call failed, the file is printed
 reason is one line on standard error, and the exit is 0. Nothing is kept of a failed call. Outside a
 workspace every value is its default, so the pass is off.
 
+An outline is made by a parser each time, with no model asked and nothing kept, so it is printed as
+homma's own text and not quoted. It is a line for each item, in the order they stand: its lines, `<a>-<b>`
+or `<a>` where it is on one, as `--lines` takes them, two spaces for each item it is inside, and its
+declaration:
+
+```
+24-30 pub struct Kept
+32-41 impl Kept
+33-36   fn name(&self, text: &str) -> String
+```
+
+The lines are those of the whole item, from the first of its docs and attributes on, or from itself; a plain
+comment before those is none of it. The declaration is what stands after them, up to the item's body, or to
+its end where it has none and for a tuple struct, written on one line with the comments and docs inside it
+and the semicolon it ends with left out, and one of over 160 characters is cut there and ends ` ...`. The
+items are the functions, structs, unions, enums, traits, impls, type aliases, constants, statics, modules,
+extern blocks and macros, wherever they stand, and a macro called where an item may stand, as its name and
+`!`: what such a call holds is no Rust until it is expanded, so nothing in it has a line. Imports, fields,
+variants and parameters are none. An outline goes through the frame, which cuts one of over two caps.
+
+After it the first choice is `the lines of an item, here the first`, `homma read --lines=<a>-<b> <path>`,
+and the last `the full raw file`. Standard error is told that it is an outline, of how many items, bytes
+and lines.
+
+A file has no outline where its text does not read as its language, a comment or a string that is never
+closed included, where it nests deeper than the parser holds, has a form the parser does not hold or is more
+than it takes, where it has no item, and where its outline would leave out less than a cap of it, since the
+raw file is then offered for less than a call is made for. It is printed through the frame, and one line on
+standard error says which, with the line of the first error. A parser that goes on past an
+error may miss an item, and a reader takes an outline for all there is, so one error is enough. Rust is read by its 2024 edition, and the line says so, since a word that edition reserves
+is a name in an older one. A byte order mark at the start of a file is passed over.
+
+What reads a language is behind one trait of homma's, `Outlined`: the name of the language, the endings of
+its files, and the declarations of a text or why there are none. Nothing past it knows what parsed the
+text. Rust's is murre, a private git dependency held by the lock.
+
 Three flags ask for one form of a file, and at most one is given:
 
 - `--lines <a>-<b>` prints those lines, `<a>-` from there to the end and `<a>` that line alone, counted
@@ -1764,7 +1910,7 @@ too.
 A file printed whole and a range are never cut, and are the file's own bytes with nothing before a
 line, so a text found there is in the file. An abstract has one line on standard error: that it is one,
 of how many bytes and lines, and whether it was kept or made now. Under `--output json` the answer is a
-document with `path`, `bytes`, `lines`, `form` (`whole`, `range`, `abstract`, `summary`), `text`,
+document with `path`, `bytes`, `lines`, `form` (`whole`, `range`, `abstract`, `outline`, `summary`), `text`,
 `holds_whole` beside an abstract and `note` where a reason was said, and the text is never cut.
 
 A path that is missing, is no file or cannot be read, and a file that is not UTF-8, are each said in a
@@ -1805,6 +1951,19 @@ The tests that hold it, each call a stand-in for the model's:
   gives its abstract and choices. A file that is not prose, of the same two sizes: whole, and through
   the frame with its line on standard error, with no call either time. A `whole_bytes` under a cap and
   4000 is read as those.
+- A file of Rust over the threshold gives each item's lines and declaration, with no call and nothing
+  kept, and one of the threshold is whole. The first choice, run as printed, prints the first item, and
+  the lines of every other print it.
+- A declaration over several lines, with comments and docs in it, with docs, attributes and comments before
+  it, a negative impl, a constant, an alias, a tuple struct with a `where` and one over 160 characters are each
+  written as said, and an import, a field, a variant and a parameter are not there.
+- An item after a comment that ends the line above it, and one after a comment on a line of its own, whichever
+  way the lines end, begin on their own line.
+- A macro called where an item may stand has a line and one in a function's body has none.
+- A file of Rust with an error, with a comment and with a string that is never closed, one nested too deep,
+  one with no item and one hardly longer than its outline: the file through the frame, one line that says why,
+  exit 0. An error the parser gives no place is named by its line as any other. A byte order mark refuses nothing.
+- A name that `prose` names is prose, whatever language has the ending.
 - Each form of a range of a long file is whole and makes no call, one past the end prints what there is,
   and one that starts past it and one that ends before it starts are refused.
 - The same bytes read again under another name make no call, and nor does a read in a second clone the

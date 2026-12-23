@@ -27,6 +27,11 @@ homma-org = { path = "../homma-org" }
 # The stack's argument reader: the engine's flags, operands and commands are declared as types and
 # read through it, and its usage screen and refusal line are the ones every tool of the stack prints.
 kolli = { git = "ssh://git@github.com/orgrinrt/kolli", branch = "dev", features = ["std"] }
+# What reads Rust for the outline of a long file; `cmd/read/outline/rust.rs` alone names it. murre pins a
+# later nightly than this repository does, so a bump of it is built here before it lands. It also refuses
+# to build where `unicode-ident` and `unicode-properties` hold two Unicode versions, so the two move together.
+murre-core = { git = "ssh://git@github.com/orgrinrt/murre", branch = "dev" }
+murre-rust = { git = "ssh://git@github.com/orgrinrt/murre", branch = "dev" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"

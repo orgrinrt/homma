@@ -435,3 +435,29 @@ fn a_glob_over_a_filtered_clone_fetches_nothing() {
 fn prose_over_a_filtered_clone_fetches_nothing() {
     fetches_none("prose", "lantern lit");
 }
+
+// Mutation that fails each case: the path, or the text of a line or of a place, printed as it is.
+#[cfg(unix)]
+#[test]
+fn a_file_whose_name_or_line_moves_a_terminal_is_printed_with_that_spelled_out() {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), "a\u{1b}[2J.md", b"the \x1b[31mlantern\n");
+    let shown = "a\\u{1b}[2J.md";
+    for (question, said) in [
+        ("lantern", format!("{shown}:1: the \\u{{1b}}[31mlantern")),
+        ("*.md", shown.to_string()),
+        (
+            "a\u{1b}[2J.md:1",
+            format!("{shown}:1\n    the \\u{{1b}}[31mlantern"),
+        ),
+    ] {
+        let out = bin()
+            .args(["search", question])
+            .current_dir(d.path())
+            .output()
+            .unwrap();
+        let out = String::from_utf8(out.stdout).unwrap();
+        assert!(out.contains(&said), "{question:?}: {out:?}");
+        assert!(!out.contains('\u{1b}'), "{question:?}: {out:?}");
+    }
+}

@@ -1,0 +1,48 @@
+$ sketch whole.rs no-brace.rs a-word-of-2024.rs prose.rs
+whole.rs
+16-17 struct Declared<K>
+19-25 impl<K: OutlineKind<Lang = Rust>> OutlineKind for Declared<K>
+20-20   type Lang =
+21-21   const BODY: Field = K::BODY;
+22-22   const DOCS: Field = Field::Across(&[DOC_COMMENT, ATTR]);
+23-23   const KIND: Kind = K::KIND;
+24-24   const NAME: Field = K::NAME;
+27-27 struct Declarations;
+29-46 impl Outline for Declarations
+30-30   type Lang =
+31-45   const MARKS: &'static [Mark<Rust>] = &[ Mark::of::<Declared<kinds::Fn>>(), Mark::of::<Declared<kinds
+48-53 struct Declaration
+55-142 fn items(source: &str) -> Result<Vec<Declaration>, String>
+144-180 fn main()
+
+refused no-brace.rs: 1 errors, the first on line Some(179)
+refused a-word-of-2024.rs: 3 errors, the first on line Some(1)
+refused prose.rs: 3 errors, the first on line Some(1)
+read 1, refused 3; over 24000 bytes 0, of those with an outline over 12000 0
+$ sketch --tally <every .rs of this repository>
+24229 1082 17 launcher/tests/the_workspace_command_runs_where_there_is_no_workspace.rs
+32026 2608 44 mock/crates/homma-api/src/contained.rs
+44873 3572 57 mock/crates/homma-api/src/denied.rs
+34735 2349 50 mock/crates/homma-core/src/config.rs
+26799 4413 72 mock/crates/homma-core/src/local_tests.rs
+27660 3462 59 mock/crates/homma-core/src/release/run_tests.rs
+28508 2025 32 mock/crates/homma-core/src/repo/git_impl.rs
+42020 2319 41 mock/crates/homma-engine/src/cmd/agent.rs
+41596 3019 43 mock/crates/homma-engine/src/cmd/gates/tests.rs
+28671 3815 58 mock/crates/homma-engine/src/cmd/local_tests.rs
+28408 1597 23 mock/crates/homma-engine/src/cmd/stand.rs
+37215 4053 72 mock/crates/homma-engine/src/cmd/start/record.rs
+25502 1422 26 mock/crates/homma-engine/src/cmd/status.rs
+26841 3159 48 mock/crates/homma-engine/src/cmd/status_tests.rs
+27298 2888 42 mock/crates/homma-engine/src/cmd/verify.rs
+24930 1864 29 mock/crates/homma-engine/tests/agents_generation.rs
+30495 1760 24 mock/crates/homma-engine/tests/capture_smoke.rs
+31629 1911 25 mock/crates/homma-engine/tests/derived_paths_smoke.rs
+29028 2739 43 mock/crates/homma-org/src/configs/tests.rs
+32342 2664 41 mock/crates/homma-org/src/provision.rs
+26174 2363 36 mock/crates/homma-org/src/workspace.rs
+69067 5583 84 mock/lints/a_test_changes_its_process_only_in_its_own.rs
+read 1024, refused 0; over 24000 bytes 22, of those with an outline over 12000 0
+$ sketch <typenum 1.20.1>/src/gen/consts.rs
+refused typenum-1.20.1/src/gen/consts.rs: stopped: Calls
+read 0, refused 1; over 24000 bytes 0, of those with an outline over 12000 0
