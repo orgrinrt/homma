@@ -79,7 +79,7 @@ fn each_name_gives_the_document_its_own_key_and_no_other_and_none_gives_all() {
     assert_eq!(carried(&document(&dir, &[])), POPULATIONS);
 }
 
-// Mutation that fails it: the populations gathered before the selection is asked.
+// Mutation that fails it: the injected tools run before the selection is asked.
 #[test]
 fn a_status_of_the_repositories_gives_their_branches_and_runs_no_injected_tool() {
     let dir = workspace();
@@ -97,10 +97,10 @@ fn a_status_of_the_repositories_gives_their_branches_and_runs_no_injected_tool()
     assert!(ran.exists());
 }
 
-// Mutation that fails it: the repositories printed only under `--full`, which answers a call that
-// names them with nothing.
+// Mutation that fails it: the repositories or the forges printed only under `--full`, which answers a
+// call that names them with nothing.
 #[test]
-fn a_person_is_printed_the_repositories_they_name_and_nothing_of_the_rest() {
+fn a_person_is_printed_the_population_they_name_and_nothing_of_the_rest() {
     let dir = workspace();
     let print = |only: &[&str]| {
         let out = status(&dir, "human", only);
@@ -112,6 +112,9 @@ fn a_person_is_printed_the_repositories_they_name_and_nothing_of_the_rest() {
     assert!(named.contains("repos:\n  x -> "), "{named}");
     assert!(!named.contains("said"), "{named}");
     assert!(!named.contains("forges:"), "{named}");
+    let forges = print(&["forges"]);
+    assert!(forges.contains("forges:\n  github "), "{forges}");
+    assert!(!forges.contains("repos:"), "{forges}");
     // The control: the plain status leaves the repositories to `--full`, and prints what was said.
     let plain = print(&[]);
     assert!(!plain.contains("repos:"), "{plain}");

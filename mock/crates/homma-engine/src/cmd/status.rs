@@ -12,7 +12,7 @@
 //! By default it prints only what is not in the state it should be in. That is
 //! what the question is usually asking, and it is what keeps the answer
 //! readable across a workspace of thirty members. `--full` prints every
-//! population whole.
+//! population it reads whole.
 //!
 //! A call that names populations has those read and no other.
 //!

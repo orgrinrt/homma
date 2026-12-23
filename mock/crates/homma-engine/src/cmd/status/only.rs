@@ -50,3 +50,21 @@ impl Selection {
         (self.named.is_empty() || self.names(population)).then(read)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Mutation that fails it: a population read and then left out, which costs what it was left out
+    // to save.
+    #[test]
+    fn a_population_left_out_is_not_read_and_one_named_or_with_none_named_is() {
+        let only = Selection::of(vec![Population::Repos]);
+        let unread: Option<()> = only.read(Population::Agent, || panic!("read all the same"));
+        assert!(unread.is_none());
+        assert_eq!(only.read(Population::Repos, || 1), Some(1));
+        assert_eq!(Selection::default().read(Population::Agent, || 2), Some(2));
+        // With none named each is read, and none is one the call named.
+        assert!(!Selection::default().names(Population::Agent));
+    }
+}
