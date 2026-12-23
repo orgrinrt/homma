@@ -1165,7 +1165,10 @@ nothing stands beside it. A summary stands in the place of the hits and not of t
 
 The path and the text of a hit are printed to a person with each control character but the tab spelled
 out, a hit of the main list and one beside it alike. An index may hold pages of the web, and what one says
-is not to move a terminal.
+is not to move a terminal. So is every other part of the answer that is not homma's own words: the name of
+an index and its notes, the name of a preset, the filters, and the question. A note of several lines is
+printed on as many, each under its index. A character that turns the direction of a text or has no width
+moves no terminal and is printed.
 
 Held by a test: a question with a rule on its subject shows the rule apart, a hit is never given
 twice, a filter of the run does not reach a group, an index not there leaves the question answered, and a name no
@@ -1283,16 +1286,21 @@ a record is read or a program started, one that opens with a dash among them, wh
 take for a flag.
 
 `stores` is the directories the workspace keeps its pages in, each a path under the root, none unless
-set. A page lies there beside its record, a TOML file that gives its `url` and its `file`, the name of a
+set. One is a directory and not the tree below it: a record in a directory under it is none of its own, on
+the disk or in git. A page lies there beside its record, a TOML file that gives its `url` and its `file`, the name of a
 file beside it. Any other TOML file of the directory is passed over. A record may give `fetched_at`, in
 seconds since 1970-01-01, a `title` and a `content_type`; one of these that is of another kind is left
 out, and other keys are not read. Each record is read as a file, with no index to be built or current,
-whichever program wrote it. One that git's index holds and that is not checked out is read from there,
-the ones that hold the address alone. A record whose file is neither here nor in git holds nothing.
+whichever program wrote it. One that git's index holds and that is not here, never checked out or deleted and
+not staged, is read from there, the ones that hold the address in their text alone, so one that writes its
+address with escapes is not found there. A record whose file is neither here nor in git holds nothing.
 
 Two addresses are one page where they are equal less their fragment, which is what follows a `#` and
-names a place in a page. Nothing else is folded, since a site may tell apart whatever it likes. Two that
-differ only in their scheme, in `www.`, or in one of `/`, `.md` and `.html` at the end are near.
+names a place in a page. A site that shows another page by the fragment is
+not told apart. Nothing else is folded, since a site may tell apart whatever it likes. Two that differ only
+in their scheme, in `www.`, or in one of `/`, `.md` and `.html` at the end of the path are near. The host
+and the query are compared as they are written, and so are a port, a percent escape, `index.html` and a
+query that is empty: a page missed for one of them costs a fetch, and a wrong page joined costs its reader.
 
 Where the workspace holds the page, no program is started and nothing is asked of the web. The answer
 names each file held for the address, the last fetched first, with its title and its day, and offers the
@@ -1300,8 +1308,10 @@ line for a fetch from the web. A file that is in git and not checked out here is
 holds no page of the address and one near it, the answer is that page and its address, with the same
 line, and nothing is asked of the web either.
 
-Where it is not known whether the page is held, nothing is asked of the web: a store that does not read,
-or a record that does not and holds the address in its text. That is said with why, and the way on is
+Where it is not known whether the page is held, nothing is asked of the web: a store that does not read, a
+link to nothing among them, a record that does not and holds the address or a near one in its text, or a
+repository git cannot list the store of, its index not read or git refusing to open it. A root in no
+repository is none of these, and there the disk is all there is. That is said with why, and the way on is
 `--again`. A record that does not read and is of no matter to the address is named on standard error, and
 the question goes on.
 
@@ -1310,14 +1320,16 @@ address after its arguments, and then the words the line gives after the address
 --title "The pier"` handing on a flag. A program named by a path with a `/` that is not absolute is one
 under the root. It fetches and files the page, by whatever the page takes to be had, and homma makes no
 request of its own. What it prints goes to standard error. Then the records are read again, and the
-answer is the page as above. Where they are what they were, the web gave what was held, and the answer
-says so. Words given for a page that was held go nowhere, and that is said.
+answer is the page as above. Where the records of the address say what they said before, the answer
+says that and no more: the web may have given the same page, and the program may have filed another under
+another address, or written over the file. Words given for a page that was held go nowhere, and that is said.
 
 `beside` is a list of presets of the search, and what each finds of the workspace citing the address
 stands after the pages under its name: a note on the page, the source line of an asset. None is named by
 default, and `beside_limit` is how many hits each gives, three unless set. It is the group that stands
 beside a search's hits, asked other words. The words are the address less what a near one differs in, as
-a phrase, under the preset's own fields. An index matches a phrase by its words in order, so the address
+a phrase, under the preset's own fields. The ending is left on where a query follows it, since the phrase
+would break there. An index matches a phrase by its words in order, so the address
 is found, a near one is, and a longer one that goes on from it is too. The line of a hit is where its
 passage first has any word of the address, which may be above the address.
 
@@ -1328,24 +1340,31 @@ the page is answered or fetched all the same. An engine built without its search
 names any.
 
 What a record gives is printed on one line with no character that moves a terminal, since a title is a
-web page's to write.
+web page's to write. The path of a page is the one its file has, blanks and all: the
+JSON gives it as it is, and to a person it is printed as a hit's path is. Each line the verb says on
+standard error is printed so too, with the address, the program's name or the path of a record that is in
+it. What the program prints is its own and goes through as it is.
 
 It exits 0 where the page is there at the end, and 1 where only one near it is. A program that fails is
 said in one line with its exit, which is the verb's too, 1 where a signal ended it. One that ends well
 and leaves no record of the address in the stores is refused, exit 1, since the page would be fetched
 again by the next who asks. A program that keeps its pages by their bytes does so where it holds the same
-bytes under another address, and the refusal names that. With no `command` a page that is not held is
+bytes under another address, and the refusal names that. It names each page held near the address too,
+where the program may have filed what it got. With no `command` a page that is not held is
 refused, naming the key, exit 1. With no `stores` the verb is refused, naming that key.
 
-`--output json` gives `url`; `from`, which is `workspace`, `near` or `web`; `unchanged` after a fetch;
+`--output json` gives `url`; `from`, which is `workspace`, `near` or `web`; `unchanged` after a fetch,
+whether the records of the address say what they said before;
 `pages`, each its `url`, `path`, `title`, `fetched`, `content_type` and `here`; and `cited`, a group a
 preset as a search gives them, where `beside` names any.
 
 Held by a test: a page held makes no request, by a program that writes down each time it is started;
 one not held starts it once and is filed; `--again` starts it whatever is held, and says where nothing
 changed; an address with a fragment is the page's; a record another program wrote is found, and so is one
-in git alone; each way of not knowing makes no request; a page near is named; what is no address starts
-nothing; a title stays on its line; each refusal; what cites an address or a near one stands beside a page
+in git alone, by a store written in more than one way; a record below a store is not one of its; each way of
+not knowing makes no request, git's among them, and a root in no repository is no such way; a page near is
+named, also where the program filed it, and a host or a query that ends as a page does is not near; what is
+no address starts nothing; a path with two blanks is given with both; a line of the verb moves no terminal; a title stays on its line; each refusal; what cites an address or a near one stands beside a page
 held and one fetched, and is said where none is; and a preset that is not there refuses nothing.
 
 ### Summarising a large output
