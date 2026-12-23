@@ -109,8 +109,25 @@ const BLOCKS: &str = "block";
 /// The fields that have the host start a hook and not wait for it, under which it reads no failure.
 const UNWAITED: [&str; 2] = ["async", "asyncRewake"];
 
-/// The events on which the host reads no failure rule, by its own documentation.
-const UNRULED: [&str; 4] = ["Stop", "SubagentStop", "TaskCompleted", "TeammateIdle"];
+/// The events on which the host refuses what a hook was run for where the hook fails under
+/// [`BLOCKS`], by its own documentation. On every other the call has run, nothing waits for an
+/// answer, or the host does not read the rule, so an event added to [`AGENT_EVENTS`] and not here
+/// takes no such row.
+pub const REFUSABLE_EVENTS: &[&str] = &[
+    "UserPromptSubmit",
+    "UserPromptExpansion",
+    "PreToolUse",
+    "PermissionRequest",
+    "PostToolBatch",
+    "TaskCreated",
+    "ConfigChange",
+    "WorktreeCreate",
+    "WorktreeRemove",
+    "PreCompact",
+    "PreModelSwitch",
+    "Elicitation",
+    "ElicitationResult",
+];
 
 /// The value of one handler field, as the row wrote it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -170,10 +187,11 @@ impl AgentHook {
             }
         }
         if blocks(&handler) {
-            if let Some(field) = UNWAITED
-                .into_iter()
-                .find(|f| handler.get(*f) == Some(&HandlerValue::Flag(true)))
-            {
+            if let Some(field) = UNWAITED.into_iter().find(|f| {
+                handler
+                    .get(*f)
+                    .is_some_and(|v| *v != HandlerValue::Flag(false))
+            }) {
                 return Err(InvalidAgentHooks::BlocksUnwaited(field));
             }
         }
@@ -327,15 +345,17 @@ pub struct AgentHooks(BTreeMap<String, Vec<AgentHook>>);
 
 impl AgentHooks {
     /// The declared rows, or the reason they are refused: an event the host
-    /// has no hook for, or one on which it reads no failure rule and a row says that its failure
-    /// refuses. What a row says alone was checked when it was made.
+    /// has no hook for, or one on which a failure refuses nothing and a row says that its own
+    /// does. What a row says alone was checked when it was made.
     pub fn new(declared: BTreeMap<String, Vec<AgentHook>>) -> Result<Self, InvalidAgentHooks> {
         for (event, rows) in &declared {
             if !AGENT_EVENTS.contains(&event.as_str()) {
                 return Err(InvalidAgentHooks::Event(event.clone()));
             }
-            if UNRULED.contains(&event.as_str()) && rows.iter().any(|row| blocks(&row.handler)) {
-                return Err(InvalidAgentHooks::BlocksUnruled(event.clone()));
+            if !REFUSABLE_EVENTS.contains(&event.as_str())
+                && rows.iter().any(|row| blocks(&row.handler))
+            {
+                return Err(InvalidAgentHooks::BlocksNothing(event.clone()));
             }
         }
         Ok(Self(declared))
@@ -406,8 +426,8 @@ pub enum InvalidAgentHooks {
     /// A row that refuses where it fails and carries this field, under which the host waits for no
     /// answer.
     BlocksUnwaited(&'static str),
-    /// A row that refuses where it fails, on an event whose failures the host does not read.
-    BlocksUnruled(String),
+    /// A row that refuses where it fails, on an event on which a failure refuses nothing.
+    BlocksNothing(String),
 }
 
 impl fmt::Display for InvalidAgentHooks {
@@ -468,15 +488,17 @@ impl fmt::Display for InvalidAgentHooks {
             InvalidAgentHooks::BlocksUnwaited(field) => {
                 write!(
                     f,
-                    "an agent hook row says `{FAILURE_RULE} = \"{BLOCKS}\"` beside `{field}`, under \
+                    "an agent hook row says `{FAILURE_RULE} = \"{BLOCKS}\"` beside a `{field}` that is not false, under \
                      which the host waits for no answer and refuses nothing"
                 )
             },
-            InvalidAgentHooks::BlocksUnruled(event) => {
+            InvalidAgentHooks::BlocksNothing(event) => {
                 write!(
                     f,
                     "an agent hook row under `[agent.hooks.{event}]` says `{FAILURE_RULE} = \
-                     \"{BLOCKS}\"`, which the host does not read on that event, so it refuses nothing"
+                     \"{BLOCKS}\"`, and the host refuses nothing on that event; the events it does \
+                     are {}",
+                    REFUSABLE_EVENTS.join(", ")
                 )
             },
         }

@@ -5,8 +5,8 @@ The source of `202612230623-yfti_changelist.doc.lock.md`, one part.
 ## The tests
 
 - `mock/crates/homma-engine/src/cmd/nudge/tests/guard_rules.rs`: a hook that ends on a signal among the ways one fails, refused under a row that blocks and let go on under one that does not.
-- `mock/crates/homma-api/tests/agent_hook_place.rs`: a row that says `onFailure` by either of the host's words, one that gives it another value, and one that says it refuses beside `async` or `asyncRewake` or on an event whose failures the host does not read.
-- `mock/crates/homma-engine/tests/surface_record.rs`: the field and the limit written onto the registration.
+- `mock/crates/homma-api/tests/agent_hook_place.rs`: a row that says `onFailure` by either of the host's words, one that gives it another value, one that says it refuses beside an `async` or `asyncRewake` that is not false, and every event of the host with whether such a row stands on it.
+- `mock/crates/homma-engine/tests/surface_record.rs`: the field and the limit written onto a guard that is registered already.
 - `mock/crates/homma-engine/tests/command_line/on_a_terminal.rs`: a screen laid out to a width holds every word of the one with none, since kolli goes on on the next line where it cut a summary.
 
 ## The code

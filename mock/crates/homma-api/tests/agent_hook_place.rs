@@ -7,6 +7,7 @@
 //! settings unless set, or the user settings. `args` and `handler` belong to a
 //! row of the user place only, `repos` to a row of the project only.
 
+use homma_api::agent_hooks::AGENT_EVENTS;
 use homma_api::{AgentTable, HandlerValue, HookPlace};
 
 fn parse(text: &str) -> Result<AgentTable, String> {
@@ -146,15 +147,22 @@ fn a_failure_rule_the_host_has_no_word_for_is_refused_naming_the_two_it_has() {
     }
 }
 
-// Mutation that fails it: a row registered that says it refuses where the host reads no failure.
+// Mutation that fails it: a row registered that says it refuses, and whose answer the host does not
+// wait for.
 #[test]
-fn a_row_that_would_refuse_where_the_host_reads_no_failure_is_refused() {
+fn a_row_that_would_refuse_and_is_not_waited_for_is_refused_naming_the_field() {
     for field in ["async", "asyncRewake"] {
-        let err = guard(
-            "PreToolUse",
-            &format!("onFailure = \"block\", {field} = true"),
-        );
-        assert!(err.as_ref().is_err_and(|e| e.contains(field)), "{err:?}");
+        for value in ["true", "\"true\"", "1"] {
+            let err = guard(
+                "PreToolUse",
+                &format!("onFailure = \"block\", {field} = {value}"),
+            );
+            assert!(
+                err.as_ref()
+                    .is_err_and(|e| e.contains(&format!("a `{field}` that is not false"))),
+                "{value}: {err:?}"
+            );
+        }
         // The controls: the field off, and a rule that lets the call go on.
         for handler in [
             format!("onFailure = \"block\", {field} = false"),
@@ -163,9 +171,61 @@ fn a_row_that_would_refuse_where_the_host_reads_no_failure_is_refused() {
             assert!(guard("PreToolUse", &handler).is_ok(), "{handler}");
         }
     }
-    for event in ["Stop", "SubagentStop", "TaskCompleted", "TeammateIdle"] {
-        let err = guard(event, "onFailure = \"block\"");
-        assert!(err.as_ref().is_err_and(|e| e.contains(event)), "{err:?}");
+}
+
+/// Every event of the host, and whether its documentation has a hook that fails under `block` refuse
+/// what it was run for.
+const REFUSES: [(&str, bool); 33] = [
+    ("SessionStart", false),
+    ("Setup", false),
+    ("UserPromptSubmit", true),
+    ("UserPromptExpansion", true),
+    ("PreToolUse", true),
+    ("PermissionRequest", true),
+    ("PermissionDenied", false),
+    ("PostToolUse", false),
+    ("PostToolUseFailure", false),
+    ("PostToolBatch", true),
+    ("Notification", false),
+    ("MessageDisplay", false),
+    ("SubagentStart", false),
+    ("SubagentStop", false),
+    ("TaskCreated", true),
+    ("TaskCompleted", false),
+    ("Stop", false),
+    ("StopFailure", false),
+    ("TeammateIdle", false),
+    ("InstructionsLoaded", false),
+    ("ConfigChange", true),
+    ("CwdChanged", false),
+    ("DirectoryAdded", false),
+    ("FileChanged", false),
+    ("WorktreeCreate", true),
+    ("WorktreeRemove", true),
+    ("PreCompact", true),
+    ("PostCompact", false),
+    ("PreModelSwitch", true),
+    ("PostModelSwitch", false),
+    ("Elicitation", true),
+    ("ElicitationResult", true),
+    ("SessionEnd", false),
+];
+
+// Mutation that fails it: an event left out of those a failure refuses on, or one added to them.
+#[test]
+fn a_row_says_that_its_failure_refuses_only_on_an_event_where_the_host_refuses() {
+    assert_eq!(REFUSES.map(|(event, _)| event), AGENT_EVENTS);
+    for (event, refuses) in REFUSES {
+        let made = guard(event, "onFailure = \"block\"");
+        if refuses {
+            assert!(made.is_ok(), "{event}: {made:?}");
+        } else {
+            assert!(
+                made.as_ref()
+                    .is_err_and(|e| e.contains("the host refuses nothing on that event")),
+                "{event}: {made:?}"
+            );
+        }
         assert!(guard(event, "onFailure = \"continue\"").is_ok(), "{event}");
     }
 }
