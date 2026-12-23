@@ -3514,9 +3514,13 @@ for a hook a session must run whichever repository it opens in, since a session
 opened in a member never loads the workspace's local file. It is written by the
 same place writer, with no wrapper: its command is `run` made absolute under the
 workspace root, followed by the row's `args`, a list of text, each quoted for
-the shell, and the host's own fields of a handler the row gives under `handler`
-(`async`, `timeout`, `asyncRewake`, `rewakeSummary`, `onFailure`) are carried
-onto it as they are.
+the shell.
+
+A row of either place gives the host's own fields of a handler under `handler`
+(`async`, `timeout`, `asyncRewake`, `rewakeSummary`, `onFailure`), and they are
+carried onto its registration as they are. A row of the project is registered
+from the line its wrapper carries, so the line holds them, and one with no
+`handler` is written with no word of it.
 
 `onFailure` says what the host makes of a call whose hook fails, and a host
 older than 2.1.295 does not read it. A hook fails where it cannot start, runs
@@ -3532,11 +3536,19 @@ but those two, and `block` beside an `async` or `asyncRewake` that is not false,
 since the host does not wait for such a hook, or on an event where the host
 refuses nothing for a hook that fails, the tool having run or the exit being
 passed over. The events where it does refuse are listed beside the host's
-events, so one added to those takes no `block` until it is listed as well. A row
-of the project carries no rule, and a failure of its hook is read as under none.
+events, so one added to those takes no `block` until it is listed as well.
+
+A wrapper stands between the host and the hook of a row of the project, so it
+answers for the hook where it cannot run it: where it does not find the
+workspace it sits in, and where the script is not there or is not executable.
+Under `block` it fails there, with one line on standard error saying what it did
+not find and an exit of 1, and the host's rule refuses the call. It does not exit
+2, which would say that the hook refused, and which refuses nothing on
+`PermissionRequest`. Under `continue` and under no rule it exits 0, since there
+is nothing to run and no rule to hold it to.
 
 All of this is the host's hooks page's to say, at `code.claude.com/docs/en/hooks`
-as read on 29 October 2026: the field, its two words and the version that reads
+as of 2 December 2026: the field, its two words and the version that reads
 it, the ways a hook fails, the events it lists, and what each does with an exit
 of 2. A failure under `block` does the same, but on `PermissionRequest`, where
 it denies and an exit of 2 does not, and on `Stop`, `SubagentStop`,
@@ -3546,7 +3558,7 @@ documented and unobserved here.
 The registration of a row of the user place carries the row's matcher where the
 row gives one and none where it gives none, since the host reads no matcher as
 every call. `repos` narrows nothing there and is refused on such a row, as
-`args` and `handler` are on a row of the project. A hook that is a line of
+`args` is on a row of the project. A hook that is a line of
 shell is a script of the content repository before it is a row, since a row runs
 a path.
 The rows with no `place` stay where they are and run as they did.
@@ -3592,6 +3604,11 @@ anything it is handed denies a call that touched nothing of its repository.
 What the wrapper cannot see is a relative path with a space in it, a path
 spelled through a variable, and whatever a script the command runs goes on to
 do. A guard that needs those reads the command itself.
+
+A call the wrapper cannot read lands everywhere, as a path that climbs does: one
+that is empty, is no JSON, or holds something else where the fields it reads
+stand. The hook is handed the call as it came, and what it makes of it is the
+hook's own, a failure held to its rule among them.
 
 A hook the wrapper runs is run in the directory the session is in, and handed
 the payload exactly as the host sent it. Running it from its repository's root
@@ -4630,6 +4647,17 @@ a row with no miss rule, a key with no by-hand place, print the line. A stopping
 miss and a drift that stops are one thing wherever this design says what a
 stopping miss does to a start or a prompt.
 
+A registration of a hook row is held to its row whole. In the user settings one
+no handler stands for is `missing`, and one whose handler holds any field
+otherwise than the row gives it, a field taken out, changed or put in alike, is
+`differs`: a rule or a limit taken out opens a guard, and so does an `async` or
+an `if` put in. The project's local file is held the same way to the line each
+wrapper there carries, which is the row as the last regen wrote it, so a row
+changed since is the regen's to write and no drift. Those registrations are the
+clone's and no seat's, so they are compared whether or not a seat is bound, and
+`homma agent regen` is what writes them again. Both are named by the entry
+`hooks` and the place, and neither stops a start.
+
 A produced key's value is laid by `put` alone, into both places; `write` lays
 none and leaves the key as the last `put` left it. So `check` compares a
 produced key at the project's local file against its value in the user
@@ -4776,10 +4804,17 @@ Each runs over every member of its family, never a chosen few:
   unset and the command's field missing, each one line and exit 1, and the key
   unset under a seat with no such line, nothing and exit 0. A reading that
   panics is a refusal.
-- The failure rule of a hook row: each of the host's two words taken, any other
+- A registration of a hook row changed by hand at each of the two places: each
+  field of its handler taken out, changed and put in alone, named `differs` at
+  that place and nothing else; the registration taken out, `missing`; as written,
+  no line; and the project's named with no seat bound.
+- The failure rule of a hook row, at each place: each of the host's two words taken, any other
   value refused naming them, and `block` refused beside each field that is not
   waited for and, over every event of the host, on each where a failure refuses
-  nothing, `continue` standing there; the rule and the limit written onto the
+  nothing, `continue` standing there; the wrapper of a row of the project with
+  its script gone, not executable, or its workspace not found, failing under
+  `block` with one line and declining at exit 0 under `continue` and under none;
+  a call it cannot read handed to the hook; the rule and the limit written onto the
   registration of a guard that stands already; and a
   hook failing in each way, its time and a signal among them, refusing the call
   under `block` and letting it go on under `continue` and under no rule, by the
