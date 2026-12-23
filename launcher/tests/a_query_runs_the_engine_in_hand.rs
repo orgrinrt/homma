@@ -104,8 +104,8 @@ fn assert_reached(out: &Output) {
     );
 }
 
-// Mutation that fails it: the lock taken away, or of another branch, with which the run resolves
-// the branch and builds its head.
+// Mutation that fails it: a launcher that resolves the branch where its lock is there, which builds
+// the head.
 #[test]
 fn a_query_runs_the_engine_of_the_lock_and_builds_nothing_while_the_branch_moves_on() {
     let moved = Moved::new();

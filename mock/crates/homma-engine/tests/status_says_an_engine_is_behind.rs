@@ -13,6 +13,7 @@ mod support;
 
 use std::path::PathBuf;
 
+use assert_cmd::Command;
 use support::{bin, minimal_config_toml};
 
 /// The commit the lock holds and the engine was told.
@@ -62,30 +63,50 @@ impl Pinned {
         homma_fixture::script(
             &self.dir.path().join("path/homma"),
             &format!(
-                "#!/bin/sh\necho \"$HOMMA_ROOT $*\" >> '{here}/calls'\ncat '{here}/answer'\nexit \
+                "#!/bin/sh\necho \"$HOMMA_ROOT $*\" >> '{here}/calls'\necho \"$RUSTUP_AUTO_INSTALL\" > '{here}/fetches'\ncat '{here}/answer'\nexit \
                  {code}\n"
             ),
             0o755,
         );
     }
 
-    /// The status in the format `output`, the engine told `commit` where one is given.
-    fn status(&self, output: &str, commit: Option<&str>, more: &[&str]) -> String {
-        let mut call = bin();
-        call.arg("--dir").arg(self.dir.path());
-        call.args(["--output", output, "status"]).args(more);
+    /// Tell `call` what the launcher tells an engine at `commit`, or nothing, with this launcher
+    /// first on the path.
+    fn tell(&self, call: &mut Command, commit: Option<&str>) {
         let mut path = vec![self.dir.path().join("path")];
         path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-        call.env("PATH", std::env::join_paths(path).unwrap());
-        call.env_remove("HOMMA_ENGINE_COMMIT")
+        call.env("PATH", std::env::join_paths(path).unwrap())
+            .env_remove("HOMMA_ENGINE_COMMIT")
             .env_remove("HOMMA_ENGINE_URL");
         if let Some(commit) = commit {
             call.env("HOMMA_ENGINE_COMMIT", commit)
                 .env("HOMMA_ENGINE_URL", URL);
         }
-        let out = call.output().unwrap();
+    }
+
+    /// The call of the status in the format `output`, the engine told `commit` where one is given.
+    fn call(&self, output: &str, commit: Option<&str>, more: &[&str]) -> Command {
+        let mut call = bin();
+        call.arg("--dir").arg(self.dir.path());
+        call.args(["--output", output, "status"]).args(more);
+        self.tell(&mut call, commit);
+        call
+    }
+
+    fn status(&self, output: &str, commit: Option<&str>, more: &[&str]) -> String {
+        let out = self.call(output, commit, more).output().unwrap();
         assert!(out.status.success(), "{out:?}");
         String::from_utf8(out.stdout).unwrap()
+    }
+
+    /// Have the manifest name `url`, or none, in the place of [`URL`].
+    fn names_url(&self, url: Option<&str>) {
+        let path = self.dir.path().join("homma.toml");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let kept = text.lines().filter(|line| !line.starts_with("homma_git"));
+        let mut lines: Vec<String> = kept.map(str::to_owned).collect();
+        lines.splice(0 .. 0, url.map(|url| format!("homma_git = \"{url}\"")));
+        std::fs::write(&path, lines.join("\n")).unwrap();
     }
 
     fn document(&self) -> serde_json::Value {
@@ -241,6 +262,59 @@ fn the_launcher_is_not_asked_where_the_lock_is_not_the_one_this_engine_runs_from
     // The control: the same workspace without the layer asks.
     std::fs::remove_file(w.dir.path().join("homma.local.toml")).unwrap();
     assert!(w.status("human", Some(HELD), &[]).contains("behind"));
+}
+
+// Mutation that fails it: the lock held against what the engine was told alone, with which the
+// launcher asks the remote the manifest names.
+#[test]
+fn the_launcher_is_not_asked_over_a_manifest_that_names_another_url_than_the_lock() {
+    let w = Pinned::behind();
+    w.names_url(Some("https://changed.invalid/homma.git"));
+    w.says_nothing(Some(HELD), &[], 0);
+    w.names_url(None);
+    w.says_nothing(Some(HELD), &[], 0);
+}
+
+// Mutation that fails it: a manifest that names no url taken for one no lock is of, or the default
+// the engine holds another than the launcher's, whose own it is.
+#[test]
+fn a_manifest_that_names_no_url_is_of_the_launchers_default() {
+    let default = homma::TOOL.default_url;
+    assert_eq!(homma_core::engine_behind::DEFAULT_URL, default);
+    let w = Pinned::behind();
+    w.names_url(None);
+    w.write("homma.lock", &lock("branch", "dev", default, HELD, ""));
+    let mut call = w.call("human", Some(HELD), &[]);
+    let out = call.env("HOMMA_ENGINE_URL", default).output().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("behind"), "{text}");
+}
+
+// Mutation that fails it: the check made of the file that was named, where the launcher reads
+// `homma.toml` beside it.
+#[test]
+fn the_launcher_is_not_asked_for_a_manifest_of_another_name() {
+    let w = Pinned::behind();
+    let named = w.dir.path().join("alt.toml");
+    std::fs::copy(w.dir.path().join("homma.toml"), &named).unwrap();
+    let mut call = bin();
+    call.arg("--config").arg(&named).arg("status");
+    w.tell(&mut call, Some(HELD));
+    let out = call.output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(!text.contains("behind"), "{text}");
+    assert_eq!(w.calls(), "");
+}
+
+// Mutation that fails it: the launcher started with the variable as it was, with which a toolchain
+// that the workspace names and the machine lacks is fetched.
+#[test]
+fn the_launcher_is_told_to_fetch_no_toolchain() {
+    let w = Pinned::behind();
+    w.status("human", Some(HELD), &[]);
+    let told = std::fs::read_to_string(w.dir.path().join("fetches")).unwrap();
+    assert_eq!(told, "0\n");
 }
 
 // Mutation that fails it: a launcher that is not there taken for a failure of the status.

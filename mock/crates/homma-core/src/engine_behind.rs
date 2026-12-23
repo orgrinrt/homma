@@ -1,6 +1,7 @@
 //--------------------------------------------------------------------------------------------------
 // Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
 
 //! An engine whose pin has moved on: the lock holds one commit, and the launcher's last ask found
 //! something newer of the pin.
@@ -13,9 +14,11 @@
 //!
 //! The launcher library builds on unix only, so this module is built there alone.
 
+use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use homma_api::layers::MANIFEST;
 use renki::{Header, Locked, Reference};
 use serde::Serialize;
 
@@ -23,10 +26,17 @@ use crate::config::pin::KEYS;
 
 /// The lock's file, beside the manifest.
 const LOCK: &str = "homma.lock";
+/// The url an engine is of where the manifest names none. It is the launcher's to say, and a test holds
+/// this equal to its own.
+pub const DEFAULT_URL: &str = "https://github.com/orgrinrt/homma.git";
 /// The launcher, as a shell finds it, and its query on the pin.
 const PIN_QUERY: [&str; 2] = ["homma", "pin"];
 /// The variable the launcher reads the workspace root in.
 const ROOT: &str = "HOMMA_ROOT";
+
+/// The variable rustup reads whether to fetch a toolchain that is asked for and not there. The query
+/// asks the workspace's `rustc` for its version, and the workspace may name one.
+const FETCHES: &str = "RUSTUP_AUTO_INSTALL";
 
 /// What the launcher tells an engine of itself: the commit it runs and the url the commit is of.
 /// An engine it did not start for a pin is told neither.
@@ -99,25 +109,32 @@ fn short(text: &str) -> &str {
     if commit { &text[.. 12] } else { text }
 }
 
-/// The pin the launcher runs, where a layer that git tracks holds it: one of any other layer
-/// follows its remote on every run and has no lock.
-fn tracked_pin(manifest: &Path) -> Option<Reference> {
-    renki::with_manifest(manifest, |stack| Ok(Header::of_keys(&KEYS, &stack)))
+/// The pin the launcher runs and its url, where a layer that git tracks holds them: one of any other
+/// layer follows its remote on every run and has no lock.
+fn tracked_pin(manifest: &Path) -> Option<(Reference, String)> {
+    let header = renki::with_manifest(manifest, |stack| Ok(Header::of_keys(&KEYS, &stack)))
         .ok()
-        .filter(|header| !header.untracked)?
-        .pin
+        .filter(|header| !header.untracked)?;
+    Some((
+        header.pin?,
+        header.url.unwrap_or_else(|| DEFAULT_URL.to_owned()),
+    ))
 }
 
 /// Whether the lock beside `manifest` is of its pin and of the engine that was `told` its commit,
-/// so that the launcher answers from it.
+/// so that the launcher answers from it. The launcher reads one file of the directory, so a
+/// manifest of another name says nothing of what it finds.
 fn runs_from_its_lock(manifest: &Path, told: Told<'_>) -> bool {
+    if manifest.file_name() != Some(OsStr::new(MANIFEST)) {
+        return false;
+    }
     let read = std::fs::read_to_string(manifest.with_file_name(LOCK));
     let Some(lock) = read.ok().and_then(|text| Locked::parse(&text).ok()) else {
         return false;
     };
     lock.commit == told.commit
         && lock.url == told.url
-        && tracked_pin(manifest).is_some_and(|pin| pin == lock.reference)
+        && tracked_pin(manifest).is_some_and(|pin| pin == (lock.reference, lock.url))
 }
 
 /// What is newer of the pin of `manifest` than the engine that was `told` its commit, by the
@@ -135,6 +152,7 @@ pub fn behind(manifest: &Path, told: Told<'_>) -> Option<Behind> {
         .arg(query)
         .current_dir(root)
         .env(ROOT, root)
+        .env(FETCHES, "0")
         .stdin(Stdio::null())
         .output()
         .ok()
