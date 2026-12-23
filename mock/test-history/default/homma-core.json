@@ -2,15 +2,7 @@
   "version": 2,
   "flavour": "",
   "member": "homma-core",
-  "green": {
-    "full": "c7821697f25efe6b5c198ad2319b6f3edc5bdd0ad6917044ac38cb453a65b304",
-    "own": {
-      "homma-api": "da36adb52ba7fd298e0b3b79fa03fa9ca9318ca8adf70bef6de3976ea65205ee",
-      "homma-core": "16ea3297f2b6f9c204907e74d7f920ec4f3228561ac90813556c7e413bf25748",
-      "homma-fixture": "0684618ec0bf00c8bbba6500ac11350577c529bd12a82cbfe40c17c2d973d850",
-      "homma-tls": "40bf74c7aa6d140e68d825ad797d95b01ca2f5207ac5f17fb7e9e9f1aeb66581"
-    }
-  },
+  "green": null,
   "tests": {
     "homma-core": {
       "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
@@ -20,18 +12,5 @@
       }
     }
   },
-  "bins": {
-    "homma-core": "b554d8bfe4d98904043d8880a56be0c40f4fcc5b98e27bf72f56feaa6fc7a24d",
-    "homma-core::config_smoke": "c9658b607ccadf8008c2b60b6ce979b1ce7ce48e2af5bdfb0a5e962e2842a4d4",
-    "homma-core::forge_smoke": "3ae8387b709a1aed3d4f5d40dc8950c6d2ac3979736414bc0584bcbdd28300cc",
-    "homma-core::hostile_identity_env": "4c7cf197f6327f5573a896f6134cbfc52b595d9865a507a1af4649f35edd3339",
-    "homma-core::hostile_template_dir": "e3b6c44647f368af552c465ce5a96e5df816205aef7850a8512e300e78a35c7d",
-    "homma-core::membership_is_detected": "a84bfe7586172dbe617f4d345bff40e9de7d34135eb10ade3a60c824c3623ebf",
-    "homma-core::reads_the_local_config": "da19063413ff957ad0830a97e6f5c35cadb22357b070f0268a22dac383cbfaae",
-    "homma-core::repo_smoke": "3769af44acd5e66b78ad178d389b62b388fcccc062cf08fe2746ff388b289643",
-    "homma-core::scope_skips_the_work": "adfe9e0df29f3719157a111150b1539f2dd2b3af94b0bcd07702a11cac081b97",
-    "homma-core::start_table": "b7e6efe0f8bec1e8a6ad7856ff746708c3780aab5733e017c5681d7ebf8ed40b",
-    "homma-core::start_unread": "c2e6cd19f5922923fa788fb59d245e04527d73bf3b9f538d6f9185c9c1ab9341",
-    "homma-core::template_smoke": "2d99730b614f0add11d25570cfe3d5ef748bd82a90735b38df029113022d6aa9"
-  }
+  "bins": {}
 }

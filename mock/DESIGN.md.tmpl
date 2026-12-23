@@ -1777,9 +1777,15 @@ split is decided and **not yet built**: nothing in the tree senses a terminal, a
 Two commands read and write the shared tool configs described in the org
 design. `homma repo config check` compares a repository against them and reports;
 it exits non-zero when something is missing that the repository is meant to have.
-`homma repo config init` places what is missing. They are two commands rather
-than one because the check runs on a path that must not write, and placing a
-config is a deliberate act.
+`homma repo config init` places what is missing and stages it, so that it is in the
+commit the check refused. They are two commands rather than one because the check
+runs on a path that must not write, and placing a config is a deliberate act.
+`init` exits as one that reported where a config could not be placed or staged.
+
+Under `--output json` each finding of either is an object: `kind`, the `file` it is
+about, the `ecosystem` whose copy the repository takes, the `severity` of a missing
+one, and `says`, the line a person reads. A repository that could not be compared has
+one finding of a kind of its own, with no file.
 
 Which non-zero it is carries the rest of the answer, and the split belongs to
 the binary rather than to these two commands. Zero is a command that ran with
@@ -6823,8 +6829,8 @@ mockspace, which is whether it carries a `mockspace.toml`, at its root or under
 than one with neither has. Neither is short of anything: each is named as having
 no mockspace under `--full` and nowhere else, and `homma agent regen` skips the
 `cargo mock` stage for each, since `cargo mock` has nothing to run there. The
-shared configs are still compared and placed for every repository, adopted or
-not. One that has adopted is asked for its mock directory, as its
+shared configs are still compared for every repository, adopted or not, and what is
+missing is listed with the command that places it. One that has adopted is asked for its mock directory, as its
 `mockspace.toml` declares it with `mock` as the default, for the rendered
 `.claude/` and `.github/instructions/`, and for the wiring that makes its git
 hooks fire. It is not asked for an `agent/` directory under its mock directory,
