@@ -133,12 +133,7 @@ fn summarised<M: OneShot>(
 /// question's hits by rank, a listing's by the day each last changed, with its age.
 pub fn ask(places: &[Place], asked: &Asked, limit: usize, now: SystemTime) -> SearchOut {
     let today = today(now);
-    let q = Question {
-        text: &asked.words,
-        limit,
-        today,
-        narrowing: &asked.narrowing,
-    };
+    let q = Question::new(&asked.words, limit, today, &asked.narrowing);
     let lists = q.lists();
     // How each place was brought current, in the order given; filled as the question reaches it,
     // so each index is refreshed, asked and dropped before the next is opened.
