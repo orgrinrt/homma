@@ -6497,6 +6497,28 @@ under the mock directory or for the `cargo mock` alias. The document is never
 summarised, whatever the human output is doing: a document that quietly omitted the healthy members would be
 misdescribing the population to the one reader with no way to notice.
 
+`--only <population>`, given again for another, has the status read the
+populations it names and no other, so a caller after one does not wait on the
+rest. A population is named by its key in the document: `forges`, `repos`,
+`injected`, `agent`, `configs`, `worktrees` or `stray_targets`, and any other
+word is refused naming these. The workspace line and what this clone is for are
+in every answer, being read from the manifest and the local file, which every
+run reads. So `homma --output json status --only repos` answers the declared
+repositories, each with its working and its public branch, and the workspace's
+name and path, and runs no tool, probes no surface and reads no working tree.
+
+A population left unread is absent from the document as a key. It is never
+there as an empty list, which would say that it was read and that nothing is in
+it, and each one that is there is whole. For a person a selection prints its
+populations as the plain status does, what is not as it should be, or whole
+under `--full`; the forges and the repositories, which the plain status leaves
+to `--full`, are printed where they are named.
+
+The tests that hold it: each name gives the document its own key and none of
+the other six, and with no `--only` all seven are there; under `--only repos` an
+injected tool is not run, and under `--only injected` it is; a word that names
+none is refused with the seven.
+
 ## A manifest entry an engine does not know
 
 A manifest may carry a table or a key that a newer engine reads and the running
