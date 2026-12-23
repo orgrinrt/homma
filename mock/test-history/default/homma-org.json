@@ -2,49 +2,113 @@
   "version": 2,
   "flavour": "",
   "member": "homma-org",
-  "green": null,
+  "green": {
+    "full": "3fab4ecdd7eb5b529bb62d989acff39e193ba311039eb762be6a2599a0674d62",
+    "own": {
+      "homma-api": "e7651ccad3a44135ff4fa8ed996c73f26def0981a4c84fa900cec673f4b7492a",
+      "homma-core": "6005d31ad239773535bd22cbf6896238c0938825d6b81010614f43a16f2a110b",
+      "homma-org": "79d2b08c3f649850bb3b324d504b54997ef687df9919cf5172108add5f553135",
+      "homma-tls": "40bf74c7aa6d140e68d825ad797d95b01ca2f5207ac5f17fb7e9e9f1aeb66581"
+    }
+  },
   "tests": {
     "homma-org::compile_fail": {
       "a_composed_seat_a_role_target_and_a_class_list_are_made_only_by_their_checks": {
-        "secs": 23.5,
+        "secs": 103.8,
         "passed": true,
-        "passed_at": "7c432c4ea883e38f72255b12de706569d9303969c4066c8e9bebff86f2c95a43"
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
       },
       "a_denial_s_text_leaves_a_loaded_set_only_through_the_binding_record": {
-        "secs": 99.6,
+        "secs": 29.4,
         "passed": true,
-        "passed_at": "7c432c4ea883e38f72255b12de706569d9303969c4066c8e9bebff86f2c95a43"
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
       },
       "a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else": {
-        "secs": 5.5,
+        "secs": 122.9,
         "passed": true,
-        "passed_at": "dc646ea5d2503ff002a2e6b0f6c2a919e5d308abe1cc4190187697d25cdcb749"
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
       },
       "a_place_built_outside_the_layout_does_not_compile": {
-        "secs": 102.6,
+        "secs": 5.2,
         "passed": true,
-        "passed_at": "7c432c4ea883e38f72255b12de706569d9303969c4066c8e9bebff86f2c95a43"
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
+      },
+      "a_shared_file_built_outside_the_regen_does_not_compile": {
+        "secs": 127.5,
+        "passed": true,
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
+      },
+      "a_writable_key_of_one_route_is_not_taken_where_another_route_s_is": {
+        "secs": 108.4,
+        "passed": true,
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
       },
       "the_recorded_lists_and_calls_are_built_only_from_a_composed_seat": {
-        "secs": 105.6,
+        "secs": 5.1,
         "passed": true,
-        "passed_at": "7c432c4ea883e38f72255b12de706569d9303969c4066c8e9bebff86f2c95a43"
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
+      },
+      "the_set_a_place_is_given_is_built_only_by_the_reads_of_this_crate": {
+        "secs": 6.0,
+        "passed": true,
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
+      },
+      "what_changes_alone_takes_is_built_only_by_the_read_of_its_committed_source": {
+        "secs": 6.8,
+        "passed": true,
+        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
+      }
+    },
+    "homma-org::seats": {
+      "layer_kinds::a_field_of_any_kind_of_the_layer_retyped_by_a_higher_layer_is_refused": {
+        "secs": 7.0,
+        "passed": true,
+        "passed_at": "7f249063d1a1ee25f12fb8d43811e2b9d04e17e3e05dfe3af1e31eb88ffa8518"
       }
     },
     "homma-org::seats_start": {
       "start_order::the_plan_is_one_order_for_every_order_of_classes_and_rows": {
-        "secs": 5.6,
+        "secs": 9.2,
         "passed": true,
-        "passed_at": "71754af7cda58544e6a1486f592267628b7cb75cb7ec1fe2a1580a3b5d7284ff"
+        "passed_at": "3d8ea7321578be334669b7669697757b93e8fd587f6a16515bfd0916652cd055"
       }
     },
     "homma-org::surface_guard": {
       "every_setting_entry_refuses_a_row_at_it_and_under_it_and_passes_one_beside_it": {
         "secs": 7.5,
         "passed": true,
-        "passed_at": "7ba03329e561a69304de114b9ce5b4f0e63852af2155332c8dc63c3cbb11e6a9"
+        "passed_at": "734b740784119cc47dd150ba55d16574d1d782ffb1d342fb0edca1e3ba0eda6a"
+      },
+      "every_variable_entry_refuses_a_variable_of_its_exact_name_only": {
+        "secs": 5.1,
+        "passed": true,
+        "passed_at": "734b740784119cc47dd150ba55d16574d1d782ffb1d342fb0edca1e3ba0eda6a"
       }
     }
   },
-  "bins": {}
+  "bins": {
+    "homma-org": "a0119b149a4b40072d07503346d6480b0e387c2ff9d97a9c50a6ed83963b7bb2",
+    "homma-org::agents_corpus": "b55420ca57b68ba7f38f0a9fb1f015e7c88d775c5f5795d7b5f719f5ad206400",
+    "homma-org::agents_facets": "5e09e5a3c42f08bb678b36ce6b5ff052ccd9b4414c169857f9f35fa044f41174",
+    "homma-org::audience": "913009a56f1309b861b7e8af03a7e3400d86e908fe0ed51861dd06f83149668d",
+    "homma-org::character_places": "5564e741ce599f39da61aa7890eba987dc832c3b6019d8f49c615692100208f6",
+    "homma-org::characters": "b44e223070bf19dcb0af7ecf5e5e50168bed8325390d994257bd89f107ab398f",
+    "homma-org::compile_fail": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73",
+    "homma-org::composition_law": "c7ec8862f8012c8bec174e113dee2fc4bbf5d69e2ec6169bff40c89f8aa3fa4e",
+    "homma-org::modes_corpus": "88591d46f50de4b621b78c6db56768f4754286969f4646d5a7d0188ac1c5f813",
+    "homma-org::principles_corpus": "6fb583b01f32677a2e7b9a07e368118950baf2610cfdc0ec78ba268c9463f2a7",
+    "homma-org::provisioned_commit": "7c5e5db691e62e85bee8bbec24ceec661998b1aef56478d881482943b0c9f7f4",
+    "homma-org::rules_cards": "0522d1da967c43ddeb7c6adf549c319b6fbc16fe0da85c13fac2902aac79e511",
+    "homma-org::rules_corpus": "91bc26457e1b083efeb5600be3946fa2ba662533a280e740789f726af85a49b7",
+    "homma-org::seats": "7f249063d1a1ee25f12fb8d43811e2b9d04e17e3e05dfe3af1e31eb88ffa8518",
+    "homma-org::seats_start": "3d8ea7321578be334669b7669697757b93e8fd587f6a16515bfd0916652cd055",
+    "homma-org::skills_corpus": "64012d9131f211e5e81a8cef5d55e26c4e7791f7ff8ff640da4a5882c01dbbc4",
+    "homma-org::surface_compare": "e1bd6d293beddf52a2d1a78bb060282d66e59d9a83b1155317edab1a8815cd46",
+    "homma-org::surface_guard": "734b740784119cc47dd150ba55d16574d1d782ffb1d342fb0edca1e3ba0eda6a",
+    "homma-org::surface_keys": "10b8b122c57d7bce35312791ab04b5c37e5d6010ef2931b3cc8cd43bd639865d",
+    "homma-org::surface_layout": "11400d86b63053e978f167e581b5275ee18b9342f6fb397e39e98d8a2b687eea",
+    "homma-org::surface_lists": "3cab635ba828688a20fbbceeef4899957b1a3c4f55e09e143886a8f93a57f259",
+    "homma-org::surface_members": "3941ca60e21168d7b0a2d749ebda9e5a64354deace4f0bcda00a495609929008",
+    "homma-org::surface_permissions": "0c571610094c554ba235c050d31689065ef78e20e2e4c9392c6b27cdcdcff447"
+  }
 }
