@@ -43,10 +43,17 @@ pub struct SearchConfig {
     pub presets:       BTreeMap<String, Preset>,
     /// The most hits a listing gives where no limit is asked.
     pub listing_limit: NonZeroUsize,
+    /// The presets whose top hits stand beside a question's, by name and in order.
+    pub beside:        Vec<String>,
+    /// How many hits each of them gives.
+    pub beside_limit:  NonZeroUsize,
 }
 
 /// The most hits a listing gives where `[search]` sets no `listing_limit`.
 pub const LISTING_LIMIT: NonZeroUsize = NonZeroUsize::new(1000).unwrap();
+
+/// How many hits stand beside a question's of each preset where `[search]` sets no `beside_limit`.
+pub const BESIDE_LIMIT: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 
 impl Default for SearchConfig {
     fn default() -> Self {
@@ -60,6 +67,8 @@ impl Default for SearchConfig {
             member_build:  "cargo mock search --refresh".to_string(),
             presets:       BTreeMap::new(),
             listing_limit: LISTING_LIMIT,
+            beside:        Vec::new(),
+            beside_limit:  BESIDE_LIMIT,
         }
     }
 }

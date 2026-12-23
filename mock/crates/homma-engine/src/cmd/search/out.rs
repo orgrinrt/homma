@@ -10,6 +10,7 @@ use std::io::Write;
 
 use serde::Serialize;
 
+use super::beside::BesideOut;
 use super::current::Currency;
 use super::preset;
 use crate::cmd::summary::Pass;
@@ -81,6 +82,9 @@ pub struct SearchOut {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cut:          Option<usize>,
     pub hits:         Vec<HitOut>,
+    /// What stands beside the hits, a group a preset, where any is named.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beside:       Vec<BesideOut>,
     pub indexes:      Vec<IndexOut>,
     /// The hits summarised, printed in their place, where `--summarise` asked and there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -166,28 +170,32 @@ impl SearchOut {
                 },
             }
         }
-        let width = self.hits.iter().map(|h| h.index.len()).max().unwrap_or(0);
-        for h in &self.hits {
-            let mut said = Vec::new();
-            if let Some(c) = &h.class {
-                said.push(c.clone());
-            }
-            if let Some(d) = &h.date {
-                said.push(d.clone());
-            }
-            if let Some(a) = &h.age {
-                said.push(a.clone());
-            }
-            let said =
-                if said.is_empty() { String::new() } else { format!("  ({})", said.join(", ")) };
-            writeln!(out, "{:width$}  {}:{}{said}", h.index, h.path, h.line)?;
-            writeln!(out, "{:width$}      {}", "", h.excerpt)?;
-            for c in &h.copies {
-                writeln!(out, "{:width$}      also {c}", "")?;
-            }
-        }
-        Ok(())
+        render_each(&self.hits, out)
     }
+}
+
+/// Each of `hits`: its index, its place and what is said of it, then its excerpt and its copies.
+pub(super) fn render_each(hits: &[HitOut], out: &mut dyn Write) -> std::io::Result<()> {
+    let width = hits.iter().map(|h| h.index.len()).max().unwrap_or(0);
+    for h in hits {
+        let mut said = Vec::new();
+        if let Some(c) = &h.class {
+            said.push(c.clone());
+        }
+        if let Some(d) = &h.date {
+            said.push(d.clone());
+        }
+        if let Some(a) = &h.age {
+            said.push(a.clone());
+        }
+        let said = if said.is_empty() { String::new() } else { format!("  ({})", said.join(", ")) };
+        writeln!(out, "{:width$}  {}:{}{said}", h.index, h.path, h.line)?;
+        writeln!(out, "{:width$}      {}", "", h.excerpt)?;
+        for c in &h.copies {
+            writeln!(out, "{:width$}      also {c}", "")?;
+        }
+    }
+    Ok(())
 }
 
 /// ` kept by <said>`, or nothing where nothing is said.
@@ -210,6 +218,9 @@ impl HumanRender for SearchOut {
                 "cut at the limit, {n}: more may be kept, so raise it with `--limit`, or \
                  `listing_limit` under `[search]`"
             )?;
+        }
+        for group in &self.beside {
+            group.render(out)?;
         }
         writeln!(out)?;
         writeln!(out, "INDEXES")?;

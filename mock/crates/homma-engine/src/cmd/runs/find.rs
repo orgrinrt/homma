@@ -147,17 +147,22 @@ impl Runs<cli::search::Search, set![Homma]> for Engine {
         )?;
         let summary = search::pass_for(&composed, asked.summarise, || summary::settings(&cfg))?;
         let content = search::discover::content_name(cfg.content_repo.as_deref(), &root);
-        let members = cfg.repos.iter().map(|(name, entry)| {
-            (
-                name.clone(),
-                util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
-            )
-        });
-        let places = search::discover::places(&root, &content, &settings, members, &composed.only)?;
+        let members = || {
+            cfg.repos.iter().map(|(name, entry)| {
+                (
+                    name.clone(),
+                    util::resolve_local_path(&cfg.workspace.path, &entry.local_path),
+                )
+            })
+        };
+        let places =
+            |only: &[String]| search::discover::places(&root, &content, &settings, members(), only);
+        let beside = search::Beside::named(&settings, &composed, places)?;
         search::run(
-            places,
+            places(&composed.only)?,
             &composed,
             composed.limit(asked.limit.map(|n| n as usize), settings.listing_limit),
+            &beside,
             summary.as_ref(),
             g.output,
         )
