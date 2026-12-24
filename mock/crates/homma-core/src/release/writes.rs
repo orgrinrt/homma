@@ -88,7 +88,7 @@ pub struct ByClient<'a> {
 impl ReleaseForge for ByClient<'_> {
     fn tag(&self, root: &Path, tag: &str, sha: &str, message: &str) -> Result<(), ReleaseError> {
         git::tag_annotated(root, tag, sha, message)?;
-        git::push(root, self.remote, &format!("refs/tags/{tag}"), false)?;
+        git::push(root, self.remote, &git::Pushed::tag(tag), false)?;
         Ok(())
     }
 

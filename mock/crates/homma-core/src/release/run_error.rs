@@ -79,7 +79,7 @@ pub enum ReleaseError {
     /// owner has it.
     NotCommittable {
         file: String,
-        why:  &'static str,
+        why:  String,
     },
     /// A lock file that names a bumped package could not be moved with it.
     Lock {

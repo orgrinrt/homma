@@ -253,14 +253,14 @@ fn a_remote_answers_its_tags_peeled_and_a_branch_is_pushed_only_once_it_is_there
     ])
     .unwrap();
     assert!(!is_pushed(p, "origin", "main").unwrap());
-    push(p, "origin", "main", false).unwrap();
+    push(p, "origin", &Pushed::branch("main"), false).unwrap();
     assert!(is_pushed(p, "origin", "main").unwrap());
     let h = head(p).unwrap();
     tag_annotated(p, "v0.1.0", &h, "v0.1.0").unwrap();
     git(p, &["tag", "light", &h]).unwrap();
     assert!(remote_tags(p, "origin").unwrap().is_empty());
-    push(p, "origin", "refs/tags/v0.1.0", false).unwrap();
-    push(p, "origin", "refs/tags/light", false).unwrap();
+    push(p, "origin", &Pushed::tag("v0.1.0"), false).unwrap();
+    push(p, "origin", &Pushed::tag("light"), false).unwrap();
     let tags = remote_tags(p, "origin").unwrap();
     assert_eq!(tags, vec![
         ("light".to_string(), h.clone()),

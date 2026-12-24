@@ -15,7 +15,7 @@ use std::path::Path;
 
 use homma_api::Version;
 
-use super::git::{self, GitError};
+use super::git::{self, GitError, Pushed};
 use super::run::{ReleaseError, Setup};
 
 /// Whether a failed push is the forge refusing it outright, a ruleset, as git says of the ref and
@@ -71,19 +71,14 @@ pub fn push_bump(
     {
         return Ok(sha.to_string());
     }
-    match git::push(root, setup.remote, setup.trunk, false) {
+    match git::push(root, setup.remote, &Pushed::branch(setup.trunk), false) {
         Ok(()) => return Ok(sha.to_string()),
         Err(e) if refused(&e) => {},
         Err(e) => return Err(e.into()),
     }
     let head = bump_branch(setup.repo, name);
     let before = git::sha(root, &format!("{sha}^"))?;
-    git::push(
-        root,
-        setup.remote,
-        &format!("{sha}:refs/heads/{head}"),
-        false,
-    )?;
+    git::push(root, setup.remote, &Pushed::at(sha, &head), false)?;
     if let Err(e) = setup
         .forge
         .land(root, &head, setup.trunk, &bump_subject(name), sha)

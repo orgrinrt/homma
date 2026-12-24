@@ -14,6 +14,7 @@ use super::built_build::{self, Builder, BuiltFile, BuiltRun};
 use super::built_rows::{self, Row};
 use super::check::{self, Published};
 use super::gate::Runner;
+use super::git::Pushed;
 use super::landing::{self, Landed, Pending};
 use super::plan::{self, Aim, Plan};
 use super::publish::{self, Served, TokenSource};
@@ -196,7 +197,7 @@ pub fn step_merge_and_tag(
             .map_err(ReleaseError::from)
             .and_then(|sha| built_build::refuse_other_tree(root, &sha, tree).map(|_| sha))
             .and_then(|sha| {
-                git::push(root, setup.remote, setup.release, false)
+                git::push(root, setup.remote, &Pushed::branch(setup.release), false)
                     .map(|_| sha)
                     .map_err(ReleaseError::from)
             });
@@ -327,12 +328,7 @@ pub fn step_badges(
 ) -> Result<String, ReleaseError> {
     let files = badges::files(run, &plan.next);
     let sha = badges::write(root, &files)?;
-    git::push(
-        root,
-        setup.remote,
-        &format!("refs/heads/{}", badges::BRANCH),
-        true,
-    )?;
+    git::push(root, setup.remote, &Pushed::branch(badges::BRANCH), true)?;
     Ok(sha)
 }
 
@@ -370,6 +366,7 @@ pub fn release(
     dry_run: bool,
 ) -> Result<Result<Released, Plan>, ReleaseError> {
     let aim = aim.into();
+    git::takes_one_ref(root, setup.remote)?;
     // a bump a stopped run left is set aside, so the first three steps see
     // the commit the gate measured, and put back wherever the run stops short
     // of taking it

@@ -336,6 +336,7 @@ pub fn finish(
     runs: impl GateRuns,
     dry_run: bool,
 ) -> Result<Finish, ReleaseError> {
+    git::takes_one_ref(root, setup.remote)?;
     let tag = tag_of(root, setup.remote, version)?
         .ok_or_else(|| ReleaseError::NoTag(version.to_string()))?;
     let line = git::fetch_branch(root, setup.remote, setup.release)?;
