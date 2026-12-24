@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use super::program;
 use super::record::{self, Judged, Outcome, Record, Step};
-use crate::cmd::surface::{Drift, Reported};
+use crate::cmd::surface::{Drift, Read, Reported};
 use crate::cmd::util::bounded;
 use crate::files::{self, Lock};
 
@@ -421,7 +421,7 @@ fn quoted(ids: &[String]) -> String {
 }
 
 /// What a start's own part saw of the surface check: each `reported` miss and each of the `drifts` a
-/// failure of its kind, and where the check read its rows, each miss kind the files hold that is no
+/// failure of its kind, and where the check looked for them, each miss kind the files hold that is no
 /// longer reported and each drift kind they hold that is no longer found a pass.
 ///
 /// # Errors
@@ -430,7 +430,7 @@ pub(crate) fn of_check(
     files: &Files,
     reported: &[Reported],
     drifts: &[Drift],
-    read: bool,
+    read: &Read,
 ) -> Result<Seen> {
     let found: Vec<(String, String)> = drifts
         .iter()
@@ -447,17 +447,22 @@ pub(crate) fn of_check(
             }
         })
         .collect();
-    let passed = if read {
+    let passed = if matches!(read, Read::Nothing) {
+        Vec::new()
+    } else {
+        let unlooked = match read {
+            Read::AllBut(row, place) => Some(drift_kind(row, place)),
+            Read::All | Read::Nothing => None,
+        };
         files
             .kinds()?
             .into_iter()
+            .filter(|id| unlooked.as_ref() != Some(id))
             .filter(|id| {
                 (is_miss(id) && !reported.iter().any(|r| r.id == *id))
                     || (is_drift(id) && !found.iter().any(|(kind, _)| kind == id))
             })
             .collect()
-    } else {
-        Vec::new()
     };
     Ok(Seen {
         failed,

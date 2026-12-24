@@ -23,13 +23,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::Result;
-use homma_api::surface_keys::{ByHand, Form, KeyPlace, Miss, Reachable};
+use homma_api::surface_keys::{ByHand, Form, KeyPlace, Reachable};
 use homma_core::Config;
 use homma_org::seats::Rows;
 use homma_org::surface_keys::{
     GuardEntry,
     Guarded,
-    KeyRow,
     PlaceGiven,
     Put,
     Said,
@@ -40,9 +39,10 @@ use homma_org::surface_keys::{
 };
 use serde_json::{Map, Value};
 
-use super::drift::{Drift, Drifts, SHARED_PLACE, id_of, stops};
+use super::drift::{Drift, Drifts, id_of, stops};
 use super::env::Env;
-use super::place::{json, read, value_at};
+use super::misses::{misses, not_checked, shared};
+use super::place::{json, value_at};
 use super::write::{Given, home_moved, path, wrappers_otherwise, writer};
 use super::{Printer, guard, rows};
 use crate::cmd::{Outcome, seat};
@@ -67,6 +67,8 @@ pub(crate) struct Checked {
     /// registrations of the clone's wrappers, or 2 where a stopping miss or a drift that stops was
     /// found.
     pub(crate) outcome:  Outcome,
+    /// What of it was read, which its end alone does not say.
+    pub(crate) read:     Read,
     /// The misses of `miss = report`, each key once.
     pub(crate) reported: Vec<Reported>,
     /// The lines of the misses of `miss = stop` and of the drifts that stop, the drifts first, each
@@ -79,15 +81,35 @@ pub(crate) struct Checked {
     pub(crate) drifts:   Vec<Drift>,
 }
 
+/// What of a check was read, so a kind of failure it did not find has passed only where it was looked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Read {
+    /// All it compares.
+    All,
+    /// All but the drift of this row at this place, which nothing was compared for.
+    AllBut(String, &'static str),
+    /// The rows did not read, so nothing was looked for.
+    Nothing,
+}
+
 impl Checked {
-    /// A check that found nothing to hand on, ended with `outcome`.
-    const fn ended(outcome: Outcome) -> Self {
+    /// A check whose rows or lists did not read, which found nothing and ends with 1.
+    fn unread() -> Self {
+        let mut check = Self::of_rows();
+        check.outcome = Outcome::Exit(1);
+        check.read = Read::Nothing;
+        check
+    }
+
+    /// A check of rows that read, which has found nothing yet.
+    pub(super) const fn of_rows() -> Self {
         Self {
-            outcome,
+            outcome:  Outcome::Ok,
+            read:     Read::All,
             reported: Vec::new(),
             stopping: Vec::new(),
-            missed: Vec::new(),
-            drifts: Vec::new(),
+            missed:   Vec::new(),
+            drifts:   Vec::new(),
         }
     }
 
@@ -126,7 +148,7 @@ pub(crate) fn checked_in(
         return bound(cfg, manifest, record, env, out);
     }
     let Some(rows) = rows(cfg, manifest, out)? else {
-        return Ok(Checked::ended(Outcome::Exit(1)));
+        return Ok(Checked::unread());
     };
     let mut drifts = Drifts::default();
     // With no seat no line of one was written, so a local file that cannot be read leaves no other
@@ -138,8 +160,12 @@ pub(crate) fn checked_in(
     shared(cfg, &rows, &mut drifts, out)?;
     not_checked(&rows, out);
     let mut found = misses(&rows, None, env, out).with(drifts);
-    if unread.is_some() && matches!(found.outcome, Outcome::Ok) {
-        found.outcome = Outcome::Exit(1);
+    if unread.is_some() {
+        let hooks = id_of(&[HOOKS.to_string()]);
+        found.read = Read::AllBut(hooks, Reachable::ProjectSettings.as_str());
+        if matches!(found.outcome, Outcome::Ok) {
+            found.outcome = Outcome::Exit(1);
+        }
     }
     Ok(found)
 }
@@ -161,7 +187,7 @@ fn bound(
         out.line(Shown::line().said(Said::HOME_IS_ANOTHER_SEAT_S));
     }
     let Some(given) = Given::read(cfg, manifest, record, out)? else {
-        return Ok(Checked::ended(Outcome::Exit(1)));
+        return Ok(Checked::unread());
     };
     let writer = writer(cfg)?;
     let guarded = guard(cfg);
@@ -382,117 +408,4 @@ fn same_set(a: &Value, b: &Value) -> bool {
         },
         _ => a == b,
     }
-}
-
-/// Each miss once, a line each: a variable of `env_dialog` the session's
-/// environment lacks, a secret by its name alone, and, for a bound seat, a
-/// produced row whose value no `put` wrote to the user settings `user`.
-/// Handed back with the misses of `miss = report` and those of `miss = stop` by their kind, and
-/// the exit 2 where a stopping miss was among them.
-fn misses(rows: &Rows, user: Option<&Map<String, Value>>, env: &Env, out: &mut Printer) -> Checked {
-    let mut found = Checked::ended(Outcome::Ok);
-    for row in rows.keys().values() {
-        let produced = row.value() == Some(&SurfaceValue::Produced);
-        let missing = match user {
-            Some(user) if produced => value_at(user, &path(row).unwrap_or_default()).is_none(),
-            _ => {
-                row.form() == Form::Variable
-                    && row.by_hand().contains(&ByHand::EnvDialog)
-                    && row
-                        .key()
-                        .as_slice()
-                        .first()
-                        .is_some_and(|name| env.var_os(name).is_none())
-            },
-        };
-        if !missing {
-            continue;
-        }
-        let named = id_of(row.key().as_slice());
-        if !found.missed.contains(&named) {
-            found.missed.push(named);
-        }
-        if produced && !stops(row) {
-            out.line(
-                Shown::line()
-                    .levels(row.key())
-                    .word(Word::Produced)
-                    .word(Word::Missing),
-            );
-            continue;
-        }
-        match row.miss() {
-            Some(Miss::Stop(place)) => {
-                let line = Shown::line()
-                    .said(Said::SET)
-                    .levels(row.key())
-                    .said(Said::IN)
-                    .key_place(KeyPlace::ByHand(place));
-                found.outcome = Outcome::Exit(2);
-                found.stopping.push(line.clone());
-                out.line(line);
-            },
-            other => {
-                let line = Shown::line()
-                    .levels(row.key())
-                    .key_place(KeyPlace::ByHand(ByHand::EnvDialog))
-                    .word(Word::Missing);
-                let id = id_of(row.key().as_slice());
-                if other == Some(Miss::Report) && !found.reported.iter().any(|r| r.id == id) {
-                    found.reported.push(Reported {
-                        id,
-                        line: line.clone(),
-                    });
-                }
-                out.line(line);
-            },
-        }
-    }
-    found
-}
-
-/// Once each place of the rows that no session can read, as not checked.
-fn not_checked(rows: &Rows, out: &mut Printer) {
-    let unread: BTreeSet<ByHand> = rows
-        .keys()
-        .values()
-        .flat_map(KeyRow::places)
-        .filter_map(|p| {
-            match p {
-                KeyPlace::ByHand(b @ (ByHand::Account | ByHand::SetupEnv)) => Some(b),
-                _ => None,
-            }
-        })
-        .collect();
-    for place in unread {
-        out.line(
-            Shown::line()
-                .key_place(KeyPlace::ByHand(place))
-                .said(Said::NOT_CHECKED),
-        );
-    }
-}
-
-/// Every key a row names that the clone's shared `.claude/settings.json`
-/// holds, a line each.
-fn shared(cfg: &Config, rows: &Rows, drifts: &mut Drifts, out: &mut Printer) -> Result<()> {
-    let file = cfg.workspace.path.join(".claude/settings.json");
-    if !file.is_file() {
-        return Ok(());
-    }
-    let held = read(&file)?;
-    for row in rows.keys().values() {
-        let Some(path) = path(row) else {
-            continue;
-        };
-        if value_at(&held, &path).is_some() {
-            let line = Shown::line()
-                .levels(row.key())
-                .said(Said::IN_THE_SHARED_SETTINGS)
-                .word(Word::Differs);
-            out.line(line.clone());
-            drifts.add(id_of(row.key().as_slice()), SHARED_PLACE, line, stops(row));
-        }
-    }
-    Ok(())
 }

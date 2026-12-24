@@ -190,12 +190,40 @@ impl Wrappers {
 
     /// How the local file's hooks `map` hold the registrations every wrapper
     /// carries otherwise than its lines give them, each word once: `missing`
-    /// where one is not there, and `differs` where its handler is not the
-    /// line's in every field.
+    /// where one is not there, `differs` where its handler is not the line's
+    /// in every field, and `stale` where one of homma's stands that no wrapper
+    /// carries, its wrapper gone or registered another way.
     pub fn held_otherwise(&self, map: &Map<String, Value>) -> BTreeSet<Word> {
         let given = self.carried(|_| true);
         let given: Vec<&Registered> = given.iter().map(Writable::key).collect();
-        held_otherwise(map, &given)
+        let mut otherwise = held_otherwise(map, &given);
+        let carried = |r: &Registration| given.iter().any(|g| g.registration() == r);
+        if !self.ours_in(map).iter().all(carried) {
+            otherwise.insert(Word::Stale);
+        }
+        otherwise
+    }
+
+    /// Every registration of homma's in `map`, which is left as it is.
+    fn ours_in(&self, map: &Map<String, Value>) -> Vec<Registration> {
+        let found = std::cell::RefCell::new(Vec::new());
+        let mut held = map.clone();
+        take_then_add(
+            &mut held,
+            |event, matcher, command| {
+                if self.claims(&Ours::Every, command) {
+                    found.borrow_mut().push(Registration::new(
+                        event.to_string(),
+                        matcher.map(str::to_string),
+                        command.to_string(),
+                    ));
+                }
+                // Nothing is taken: the copy is dropped, and only what was found is kept.
+                false
+            },
+            &[],
+        );
+        found.into_inner()
     }
 
     /// What the sweep of the shared file takes away: every registration of
@@ -273,23 +301,11 @@ impl SharedSweep {
     /// The event and the command of each registration of homma's in `map`, which the sweep takes
     /// out: what a run that does not sweep names. `map` is left as it is.
     pub fn found(&self, map: &Map<String, Value>) -> Vec<(String, String)> {
-        let found = std::cell::RefCell::new(Vec::new());
-        let mut held = map.clone();
-        take_then_add(
-            &mut held,
-            |event, _, command| {
-                let ours = self.wrappers.claims(&Ours::Every, command);
-                if ours {
-                    found
-                        .borrow_mut()
-                        .push((event.to_string(), command.to_string()));
-                }
-                // Nothing is taken: the copy is dropped, and only what was found is kept.
-                false
-            },
-            &[],
-        );
-        found.into_inner()
+        self.wrappers
+            .ours_in(map)
+            .into_iter()
+            .map(|r| (r.event().to_string(), r.command().to_string()))
+            .collect()
     }
 
     /// Take each registration of homma's out of `map`, and set nothing.

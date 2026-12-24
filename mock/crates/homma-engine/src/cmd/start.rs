@@ -357,11 +357,10 @@ fn checked_surface(
         return Ok(Err(Outcome::Exit(2)));
     }
     // 4. The failures kept owed, then each reported miss, handed on once by their kinds under one
-    // budget; a miss no longer reported is a kind that passed, where the check read its rows.
+    // budget; a miss no longer reported is a kind that passed, where the check looked for it.
     if cfg.start.file.is_some() {
         let files = filing::Files::of(judged);
-        let read = matches!(checked.outcome, Outcome::Ok);
-        let seen = filing::of_check(&files, &checked.reported, &checked.drifts, read)?;
+        let seen = filing::of_check(&files, &checked.reported, &checked.drifts, &checked.read)?;
         let hand = filing::Hand {
             start: &cfg.start,
             root:  &cfg.workspace.path,
