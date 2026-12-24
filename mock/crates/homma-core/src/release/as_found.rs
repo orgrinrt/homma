@@ -5,6 +5,7 @@
 //! A clone's tree and index as a step found them, so a step that writes, stages and is then
 //! refused can put both back, and can tell what it changed from what was there.
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -13,7 +14,7 @@ use super::run::ReleaseError;
 
 mod before;
 mod held;
-use before::{Before, id_at};
+use before::{Before, Id, id_at, id_of};
 use held::{Held, Modes};
 
 /// The status of every file apart, a rename read as the file gone and the file made, and what git
@@ -55,6 +56,8 @@ pub struct AsFound<'a> {
     subs:    Vec<(String, Held)>,
     /// Every path that is tracked as a submodule and is there.
     linked:  Vec<String>,
+    /// Which directory each of those is, wherever it is moved to.
+    modules: HashSet<Id>,
     /// Every tracked file git was told to pass over a change in.
     passed:  Vec<String>,
     held:    Vec<(String, Held)>,
@@ -74,9 +77,11 @@ impl<'a> AsFound<'a> {
         }
         let start = SystemTime::now();
         let index = git::staged_tree(root)?;
-        let (ignored, status): (Vec<_>, Vec<_>) = git::status_entries(root, &EACH_FILE)?
-            .into_iter()
-            .partition(|e| e.xy == IGNORED);
+        let (all, unopened) = git::status_whole(root, &EACH_FILE)?;
+        if let Some(what) = unopened {
+            return Err(ReleaseError::Unopened(what));
+        }
+        let (ignored, status): (Vec<_>, Vec<_>) = all.into_iter().partition(|e| e.xy == IGNORED);
         let ignored: Vec<String> = ignored.into_iter().map(|e| e.path).collect();
         // an edit git is told to pass over is listed nowhere, so those files are held as well
         let passed = git::passed_over(root, &[])?;
@@ -90,18 +95,24 @@ impl<'a> AsFound<'a> {
         if let Some(path) = beside {
             // a link is written through, so what it names is what is held
             let at = root.join(path).canonicalize()?;
-            held.push((at.to_string_lossy().into_owned(), Held::at(&at)?));
+            // by its path in the clone, which is how anything else asks for it
+            let within = at.strip_prefix(root.canonicalize()?).unwrap_or(&at);
+            held.push((within.to_string_lossy().into_owned(), Held::at(&at)?));
         }
         let by_git = tracked.iter().filter_map(|path| id_at(&root.join(path)));
         let files = held.iter().filter_map(|(_, was)| was.id());
-        let before = Before::since(start, root, by_git.chain(files));
+        let paths = held.iter().map(|(path, _)| path).chain(&tracked);
+        let named = paths.map(|path| root.join(path)).chain(modes.paths(root));
+        let before = Before::since(start, root, by_git.chain(files), named);
         let mut subs = Vec::new();
         let mut linked = Vec::new();
+        let mut modules = HashSet::new();
         for path in tracked {
             let at = root.join(&path);
             if !at.is_dir() {
                 continue;
             }
+            modules.extend(at.symlink_metadata().ok().as_ref().and_then(id_of));
             linked.push(path.clone());
             if at.join(".git").exists() && !held.iter().any(|(held, _)| *held == path) {
                 subs.push((path, Held::at(&at)?));
@@ -119,6 +130,7 @@ impl<'a> AsFound<'a> {
             ignored,
             subs,
             linked,
+            modules,
             held,
             modes,
         })
@@ -160,7 +172,8 @@ impl<'a> AsFound<'a> {
             {
                 left.retain(|(what, _)| what != said);
             }
-            if left.is_empty() {
+            let taken = self.before.taken_away();
+            if left.is_empty() && taken.is_empty() {
                 return refusal;
             }
             let said = |(what, why): Left| {
@@ -170,7 +183,9 @@ impl<'a> AsFound<'a> {
                 }
             };
             ReleaseError::NotAsFound {
-                left:    left.into_iter().map(said).collect(),
+                left: left.into_iter().map(said).collect(),
+                taken,
+                untold: self.before.untold.get(),
                 stopped: Box::new(refusal),
             }
         })
@@ -212,13 +227,13 @@ impl<'a> AsFound<'a> {
         }
         let gained = self.gained()?;
         let is_new = |e: &&StatusEntry| e.xy == UNTRACKED || e.xy.contains('A');
-        let moved = gained
-            .iter()
-            .filter(is_new)
-            .find(|e| self.before.was_there(&self.root.join(&e.path)));
+        let moved = gained.iter().filter(is_new).find(|e| {
+            let at = self.root.join(&e.path);
+            self.before.was_there(&at) || self.before.was_directory(&at, &self.modules)
+        });
         Ok(moved.map(|e| {
             format!(
-                "{} was there before under another name, and git did not list it; a copy of it can be committed",
+                "{} was there before under another name; a copy of it can be committed",
                 e.path
             )
         }))
@@ -282,9 +297,14 @@ impl<'a> AsFound<'a> {
         for (dir, why) in shut {
             tried(&dir, Err(why));
         }
-        // a directory goes with what was moved into it, so what is put back nowhere is known first
-        let (dirs, rest): (Vec<_>, Vec<_>) = self.held.iter().partition(|(path, _)| is_dir(path));
-        for (path, was) in rest.into_iter().chain(dirs) {
+        // every text is on the disk beside its place before anything is taken away
+        for (path, was) in &self.held {
+            was.save(&at(path), &self.before);
+        }
+        for (dir, why) in self.modes.make_dirs(self.root, &self.before) {
+            tried(&dir, Err(why));
+        }
+        for (path, was) in &self.held {
             tried(path, was.put_at(&at(path), &self.before));
         }
         // after the files, since an entry that is meant to be added is made of one that is there
@@ -305,7 +325,9 @@ impl<'a> AsFound<'a> {
                     let covers = is_dir(&e.path) && !self.linked.contains(&e.path);
                     let there = at(&e.path);
                     // one of two names goes here, so that the other is seen to be the last
-                    let older = self.before.was_there(&there) || self.before.holds(&there);
+                    let older = self.before.was_there(&there)
+                        || self.before.holds(&there)
+                        || self.before.is_unsure(&there);
                     if covers || older {
                         if let Err(why) = self.before.cleared(&at(&e.path)) {
                             tried(&e.path, Err(why));
@@ -326,7 +348,7 @@ impl<'a> AsFound<'a> {
         match self.gained() {
             Ok(made) => {
                 for made in made.iter().filter(|e| e.xy == UNTRACKED) {
-                    tried(&made.path, self.before.gone(&at(&made.path)));
+                    tried(&made.path, self.before.gone_new(&at(&made.path)));
                 }
             },
             Err(why) => tried("the files the step made", Err(why)),

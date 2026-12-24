@@ -58,50 +58,76 @@ impl Held {
         }
     }
 
+    /// What is at `at` now, nothing where the way there is none any more.
+    fn now(at: &Path, before: &Before) -> Result<Self, ReleaseError> {
+        match before.way_to(at) {
+            Ok(()) => Held::at(at),
+            Err(_) => Ok(Held::Nothing),
+        }
+    }
+
+    /// The text that was at `at` written beside it where it is not there as it was, before anything is
+    /// taken away; and what nothing puts back known as that, a link that leads elsewhere among it.
+    pub(super) fn save(&self, at: &Path, before: &Before) {
+        // what cannot be read is not as it was either
+        let there = Held::now(at, before).ok();
+        match self {
+            Held::File(bytes, mode, id) => {
+                let same =
+                    matches!(&there, Some(Held::File(now, _, is)) if now == bytes && is == id);
+                if !same || before.is_kept(at) {
+                    let _ = before.beside(at, bytes, mode, *id);
+                }
+            },
+            Held::Link(to, id) if !matches!(&there, Some(Held::Link(now, _)) if now == to) => {
+                before.lost(*id);
+            },
+            _ => {},
+        }
+    }
+
     /// What was there, at `at` again, over what the step made there. Where something of `before` lies
-    /// there, or where its directory was, that stays and a file's text is written beside it, which the
+    /// there, or where its directory was, that stays and so does a file's text beside it, which the
     /// refusal says.
     pub(super) fn put_at(&self, at: &Path, before: &Before) -> Result<(), ReleaseError> {
-        let there = match before.way_to(at) {
-            Ok(()) => Held::at(at)?,
-            Err(_) => Held::Nothing,
-        };
+        let there = Held::now(at, before)?;
         if there == *self {
-            return Ok(());
+            // another name of it was written, or nothing of it had changed
+            return Ok(before.is_back(at, self.id())?);
         }
         match self {
             Held::Nothing => before.cleared(at),
             Held::File(bytes, mode, id) => {
-                match &there {
-                    // the very file, so nothing else is written with it; one written beside can have
-                    // the number of a file that was deleted
-                    Held::File(now, is_mode, is)
-                        if id.is_some() && is == id && !before.is_kept(at) =>
-                    {
-                        if now != bytes {
-                            if is_mode != mode || is_mode.readonly() {
-                                std::fs::set_permissions(at, owners_alone(at, 0o600)?)?;
-                            }
-                            std::fs::write(at, bytes)?;
-                        }
+                // the very file is written where it lies, so nothing else is written with it; one
+                // written beside can have the number of a file that was deleted
+                let (now, open, same) = match &there {
+                    Held::File(now, is, which) => {
+                        let same = id.is_some() && which == id && !before.is_kept(at);
+                        (Some(now), is == mode && !is.readonly(), same)
                     },
-                    _ => {
-                        if let Err(why) = made_again(at, bytes, before) {
-                            let kept = match before.beside(at, bytes, mode) {
-                                Ok(name) => format!("{why}; what was there is in {name}"),
-                                Err(e) => {
-                                    before.lost(*id);
-                                    format!("{why}; what was there could not be kept: {e}")
-                                },
-                            };
-                            return Err(std::io::Error::other(kept).into());
-                        }
-                    },
-                }
-                if !has(at, mode) {
+                    _ => (None, false, false),
+                };
+                if same && now == Some(bytes) {
                     std::fs::set_permissions(at, mode.clone())?;
+                    return Ok(before.is_back(at, *id)?);
                 }
-                Ok(())
+                let beside = before.beside(at, bytes, mode, *id);
+                let done = if same {
+                    written_over(at, bytes, open)
+                } else {
+                    moved_in(at, bytes, beside.as_deref().ok(), before)
+                };
+                let done = done.and_then(|()| Ok(std::fs::set_permissions(at, mode.clone())?));
+                let kept = match (done, beside) {
+                    (Ok(()), _) => return Ok(before.is_back(at, *id)?),
+                    // it is in its place, and its mode alone was refused
+                    (Err(why), Ok(to)) if to.symlink_metadata().is_err() => why.to_string(),
+                    (Err(why), Ok(to)) => format!("{why}; what was there is in {}", to.display()),
+                    (Err(why), Err(e)) => {
+                        format!("{why}; what was there could not be kept: {e}")
+                    },
+                };
+                Err(std::io::Error::other(kept).into())
             },
             Held::Link(to, id) => {
                 // one made again to lead to the same is as good
@@ -132,13 +158,36 @@ fn commit_of(at: &Path) -> Option<String> {
         .flatten()
 }
 
-/// A file of `bytes` made at `at`, over what the step made there.
-fn made_again(at: &Path, bytes: &[u8], before: &Before) -> Result<(), ReleaseError> {
+/// `bytes` written into the file at `at`, its owner's alone meanwhile but where it is `open`, which is
+/// that it has its own mode and can be written.
+fn written_over(at: &Path, bytes: &[u8], open: bool) -> Result<(), ReleaseError> {
+    if !open {
+        std::fs::set_permissions(at, owners_alone(at, 0o600)?)?;
+    }
+    Ok(std::fs::write(at, bytes)?)
+}
+
+/// A file of `bytes` at `at`, over what the step made there: the one they were written in `beside`, or
+/// a new one where there is none or it cannot be moved there.
+fn moved_in(
+    at: &Path,
+    bytes: &[u8],
+    beside: Option<&Path>,
+    before: &Before,
+) -> Result<(), ReleaseError> {
     before.cleared(at)?;
     if let Some(dir) = at.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    Ok(private(at)?.write_all(bytes)?)
+    if beside.is_some_and(|beside| std::fs::rename(beside, at).is_ok()) {
+        return Ok(());
+    }
+    let done = private(at)?.write_all(bytes);
+    if done.is_err() {
+        // half a text is none, and the file is this one's own
+        std::fs::remove_file(at)?;
+    }
+    Ok(done?)
 }
 
 /// The modes of the files and the directories of a tree, each by its path from the root of it.
@@ -185,10 +234,18 @@ impl Modes {
         }
     }
 
-    /// Every directory there again at `root`, over what the step made in its place, and one whose
-    /// mode is not its own its owner's alone, so that what was in it can be put back unseen. Then each
-    /// that could not be, with why, and each in whose place another lies that was there before: that
-    /// one has the mode of both, so that nothing in it is open to more than could read it.
+    /// Every path of a file or a directory it has a mode of, at `root`.
+    pub(super) fn paths<'m>(&'m self, root: &'m Path) -> impl Iterator<Item = PathBuf> + 'm {
+        self.dirs
+            .keys()
+            .chain(self.files.keys())
+            .map(|path| root.join(path))
+    }
+
+    /// Every directory that is there still at `root` and whose mode is not its own its owner's alone,
+    /// so that what was in it can be put back unseen. Then each that could not be, with why, and each
+    /// in whose place another lies that was there before: that one has the mode of both, so that
+    /// nothing in it is open to more than could read it. Nothing is taken away for it.
     pub(super) fn open_dirs(
         &self,
         root: &Path,
@@ -197,36 +254,44 @@ impl Modes {
         let mut others = HashSet::new();
         let mut open = |dir, was: &Permissions, id: &Option<Id>| -> Result<(), ReleaseError> {
             let at = root.join::<&Path>(dir);
-            before.way_to(&at)?;
-            match std::fs::symlink_metadata(&at) {
-                Ok(there) if there.is_dir() => {
-                    if id_of(&there) != *id && before.is_older(&there) != Some(false) {
-                        others.insert(dir);
-                        let is = there.permissions();
-                        let both = of_both(&is, was);
-                        if both != is {
-                            std::fs::set_permissions(&at, both.clone())?;
-                        }
-                        if both != *was {
-                            let named = "a directory that was there before is there, with less let to others";
-                            return Err(std::io::Error::other(named).into());
-                        }
-                        return Ok(());
-                    }
-                },
-                _ => {
-                    before.gone(&at)?;
-                    std::fs::create_dir(&at)?;
-                },
+            let there = std::fs::symlink_metadata(&at)?;
+            if id_of(&there) != *id && before.is_older(&there) != Some(false) {
+                others.insert(dir);
+                let is = there.permissions();
+                let both = of_both(&is, was);
+                if both != is {
+                    std::fs::set_permissions(&at, both.clone())?;
+                }
+                if both != *was {
+                    let named =
+                        "a directory that was there before is there, with less let to others";
+                    return Err(std::io::Error::other(named).into());
+                }
+                return Ok(());
             }
             Ok(std::fs::set_permissions(&at, owners_alone(&at, 0o700)?)?)
         };
-        let moved = self
-            .dirs
-            .iter()
-            .filter(|(dir, (mode, _))| !has(&root.join(dir), mode));
+        let moved = self.dirs.iter().filter(|(dir, (mode, _))| {
+            let at = root.join(dir);
+            before.is_dir_of_its_own(&at) && !has(&at, mode)
+        });
         let left = failed(moved.map(|(dir, (mode, id))| (dir, open(dir.as_path(), mode, id))));
         (left, others)
+    }
+
+    /// Every other directory made again at `root`, its owner's alone, over what the step made in its
+    /// place; and each that could not be, with why.
+    pub(super) fn make_dirs(&self, root: &Path, before: &Before) -> Vec<(String, ReleaseError)> {
+        let make = |at: &Path| -> Result<(), ReleaseError> {
+            before.gone_new(at)?;
+            std::fs::create_dir(at)?;
+            Ok(std::fs::set_permissions(at, owners_alone(at, 0o700)?)?)
+        };
+        let absent = self
+            .dirs
+            .keys()
+            .filter(|dir| !before.is_dir_of_its_own(&root.join(dir)));
+        failed(absent.map(|dir| (dir, make(&root.join(dir)))))
     }
 
     /// The mode each had, given to what is there at `root`, a directory after what lies in it and none

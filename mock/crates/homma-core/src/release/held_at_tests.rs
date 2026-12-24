@@ -38,7 +38,12 @@ fn a_directory_put_back_is_its_owner_s_alone_until_it_has_its_mode() {
     let held = ["keep/token".to_string()];
     let modes = Modes::read(dir.path(), [].iter(), held.iter());
     give(0o755);
-    let before = Before::since(SystemTime::now(), dir.path(), [].into_iter());
+    let before = Before::since(
+        SystemTime::now(),
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
     let opened = || {
         let (left, others) = modes.open_dirs(dir.path(), &before);
         assert!(left.is_empty() && others.is_empty());
@@ -46,7 +51,8 @@ fn a_directory_put_back_is_its_owner_s_alone_until_it_has_its_mode() {
     };
     opened();
     std::fs::remove_dir(&keep).unwrap();
-    opened();
+    assert!(modes.make_dirs(dir.path(), &before).is_empty());
+    assert_eq!(mode(&keep), 0o700);
     let none = HashSet::new();
     assert!(modes.put_back(dir.path(), &before, &none).is_empty());
     assert_eq!(mode(&keep), 0o500);
@@ -58,7 +64,12 @@ fn where_the_disk_says_no_time_a_directory_in_the_place_of_a_file_is_left_and_na
     // ignores is listed by nothing and goes unsaid.
     let dir = tempfile::tempdir().unwrap();
     let (notes, token) = (dir.path().join("notes"), dir.path().join("notes/token"));
-    let mut before = Before::since(SystemTime::now(), dir.path(), [].into_iter());
+    let mut before = Before::since(
+        SystemTime::now(),
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
     before.made = |_| Err(ErrorKind::Unsupported.into());
     let held = Held::File(b"mine\n".to_vec(), Permissions::from_mode(0o100_600), None);
     std::fs::create_dir(&notes).unwrap();
@@ -84,7 +95,12 @@ fn where_the_disk_says_no_time_a_directory_in_the_place_of_another_is_opened_to_
         std::fs::set_permissions(at, Permissions::from_mode(mode)).unwrap();
     }
     let modes = Modes::read(dir.path(), ["keep/a".to_string()].iter(), [].iter());
-    let mut before = Before::since(SystemTime::now(), dir.path(), [].into_iter());
+    let mut before = Before::since(
+        SystemTime::now(),
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
     before.made = |_| Err(ErrorKind::Unsupported.into());
     std::fs::remove_dir(&keep).unwrap();
     std::fs::rename(&theirs, &keep).unwrap();
@@ -100,12 +116,19 @@ fn a_text_written_beside_stays_with_the_directory_it_is_in() {
     // place a text of the person's is in.
     let dir = tempfile::tempdir().unwrap();
     // the clock of a disk can lag, so a start that all is younger than
-    let before = Before::since(SystemTime::UNIX_EPOCH, dir.path(), [].into_iter());
+    let before = Before::since(
+        SystemTime::UNIX_EPOCH,
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
     let new = dir.path().join("new");
     std::fs::create_dir(&new).unwrap();
     std::fs::write(new.join("made"), "made\n").unwrap();
     let mode = Permissions::from_mode(0o600);
-    before.beside(&new.join("notes"), b"mine\n", &mode).unwrap();
+    before
+        .beside(&new.join("notes"), b"mine\n", &mode, None)
+        .unwrap();
     assert!(before.cleared(&new).is_err());
     let was = new.join("notes.was");
     assert_eq!(std::fs::read_to_string(&was).unwrap(), "mine\n");
@@ -116,10 +139,15 @@ fn a_text_written_beside_is_not_taken_for_the_held_file_whose_number_it_has() {
     // Mutation: the file at a path taken for the one that was held there by its number alone, which
     // the disk gives to the next file made once the held one is deleted.
     let dir = tempfile::tempdir().unwrap();
-    let before = Before::since(SystemTime::UNIX_EPOCH, dir.path(), [].into_iter());
+    let before = Before::since(
+        SystemTime::UNIX_EPOCH,
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
     let mode = Permissions::from_mode(0o100_600);
     before
-        .beside(&dir.path().join("notes"), b"mine\n", &mode)
+        .beside(&dir.path().join("notes"), b"mine\n", &mode, None)
         .unwrap();
     let was = dir.path().join("notes.was");
     let number = id_of(&std::fs::metadata(&was).unwrap());
@@ -137,7 +165,12 @@ fn a_directory_where_a_link_leads_is_not_cleared() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("other/empty")).unwrap();
     std::os::unix::fs::symlink("other", dir.path().join("d")).unwrap();
-    let before = Before::since(SystemTime::UNIX_EPOCH, dir.path(), [].into_iter());
+    let before = Before::since(
+        SystemTime::UNIX_EPOCH,
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
     assert!(before.cleared(&dir.path().join("d/empty")).is_err());
     assert!(dir.path().join("other/empty").is_dir());
     // the control: the same by its own path is cleared
@@ -150,14 +183,65 @@ fn a_text_written_beside_is_its_owner_s_alone_until_it_has_the_mode_of_its_file(
     // Mutation: the file made as any, by which others read the text before its mode is set; or its
     // mode never set, which a file that is its owner's alone cannot tell.
     let dir = tempfile::tempdir().unwrap();
-    let before = Before::since(SystemTime::UNIX_EPOCH, dir.path(), [].into_iter());
+    let before = Before::since(
+        SystemTime::UNIX_EPOCH,
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
     let (_, at) = before.made_beside(&dir.path().join("empty")).unwrap();
     assert_eq!(mode(&at), 0o600);
     for (name, is) in [("open", 0o644), ("shared", 0o640), ("private", 0o400)] {
         let given = Permissions::from_mode(0o100_000 | is);
         before
-            .beside(&dir.path().join(name), b"mine\n", &given)
+            .beside(&dir.path().join(name), b"mine\n", &given, None)
             .unwrap();
         assert_eq!(mode(&dir.path().join(format!("{name}.was"))), is, "{name}");
     }
+}
+
+#[test]
+fn a_text_that_can_be_written_nowhere_leaves_the_file_it_was_in_where_it_was_moved_to() {
+    // Mutation: the file a text was in taken for one that is put back, whatever became of the text.
+    let dir = tempfile::tempdir().unwrap();
+    let (moved, root) = (dir.path().join("moved"), dir.path().join("no-clone"));
+    std::fs::write(&moved, "mine\n").unwrap();
+    let there = std::fs::metadata(&moved).unwrap();
+    let id = id_of(&there);
+    // the clock of a disk can lag, so a start that all is older than
+    let start = SystemTime::now() + std::time::Duration::from_secs(60);
+    let before = Before::since(start, &root, id.into_iter(), [].into_iter());
+    before.gone(&dir.path().join("none")).unwrap();
+    let held = Held::File(b"mine\n".to_vec(), there.permissions(), id);
+    held.save(&root.join("notes"), &before);
+    assert!(before.gone(&moved).is_err());
+    assert!(moved.exists());
+    // the control: with a place to write it in, the file is one that is put back
+    std::fs::create_dir(&root).unwrap();
+    let before = Before::since(start, &root, id.into_iter(), [].into_iter());
+    held.save(&root.join("notes"), &before);
+    assert_eq!(std::fs::read(root.join("notes.was")).unwrap(), b"mine\n");
+    before.gone(&moved).unwrap();
+    // and once that is in its place, nothing is beside it
+    held.put_at(&root.join("notes"), &before).unwrap();
+    assert_eq!(std::fs::read(root.join("notes")).unwrap(), b"mine\n");
+    assert!(!root.join("notes.was").exists());
+}
+
+#[test]
+fn what_the_disk_gives_no_time_of_is_said_to_have_been_taken_away() {
+    // Mutation: a file whose age is not known taken for the step's with nothing said.
+    let dir = tempfile::tempdir().unwrap();
+    let mut before = Before::since(
+        SystemTime::now(),
+        dir.path(),
+        [].into_iter(),
+        [].into_iter(),
+    );
+    before.made = |_| Err(ErrorKind::Unsupported.into());
+    std::fs::write(dir.path().join("one"), "one\n").unwrap();
+    assert!(before.is_unsure(&dir.path().join("one")));
+    before.gone(&dir.path().join("one")).unwrap();
+    assert!(before.untold.get());
+    assert_eq!(before.taken_away(), ["one"]);
 }

@@ -17,8 +17,9 @@ pub(super) const NOTES: &str = "mine\n";
 
 /// What the refusal `said` names as not put back.
 pub(super) fn left(said: &str) -> &str {
-    said.split("put back as it was: ")
-        .nth(1)
+    let after = said.split("put back as it was: ").nth(1);
+    after
+        .and_then(|left| left.lines().next())
         .unwrap_or_default()
 }
 
@@ -361,50 +362,17 @@ fn a_directory_that_was_there_before_is_opened_to_nobody_by_where_it_lies() {
 }
 
 #[test]
-fn what_is_put_back_nowhere_is_not_taken_away_where_it_was_moved_to() {
+fn a_link_that_was_moved_to_a_new_name_is_not_taken_away() {
     // Mutation: every file the step holds taken for one whose loss is no loss. A link is not made
-    // again, and a name can be too long for another beside it.
-    let long = "n".repeat(253);
-    let (f, plan) = tracking(
-        &format!("mv mylink newlink\nmv {long} moved.txt\nmv ignored.txt {long}"),
-        &[],
-    );
+    // again.
+    let (f, plan) = tracking("mv mylink newlink", &[]);
     symlink("over/there", f.root().join("mylink")).unwrap();
-    put(&f, &long, NOTES);
-    put(&f, "ignored.txt", "a token\n");
     let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
     let to = std::fs::read_link(f.root().join("newlink")).unwrap();
     assert_eq!(to, Path::new("over/there"), "{said}");
-    assert_eq!(read(&f, "moved.txt"), NOTES, "{said}");
-    assert_eq!(read(&f, &long), "a token\n");
-    for path in ["mylink (it was a link to over/there)", "newlink (", "moved.txt ("] {
+    for path in ["mylink (it was a link to over/there)", "newlink ("] {
         assert!(left(&said).contains(path), "{path}: {said}");
     }
-}
-
-#[test]
-fn what_is_put_back_nowhere_stays_in_a_directory_in_the_place_of_a_file() {
-    // Mutation: the held files put back by their names, by which the directory goes, with what is in
-    // it, before it is known that this is put back nowhere.
-    let long = "n".repeat(253);
-    let (f, plan) = tracking(
-        &format!("rm a.txt\nmkdir a.txt\nmv mylink {long} a.txt\nmv ignored.txt {long}"),
-        &[],
-    );
-    symlink("over/there", f.root().join("mylink")).unwrap();
-    for path in ["a.txt", &long] {
-        put(&f, path, NOTES);
-    }
-    put(&f, "ignored.txt", "a token\n");
-    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
-    let to = std::fs::read_link(f.root().join("a.txt/mylink")).unwrap();
-    assert_eq!(to, Path::new("over/there"), "{said}");
-    assert_eq!(read(&f, &format!("a.txt/{long}")), NOTES, "{said}");
-    assert_eq!(read(&f, "a.txt.was"), NOTES, "{said}");
-    assert!(
-        left(&said).contains("a.txt (a directory is there"),
-        "{said}"
-    );
 }
 
 #[test]
@@ -457,14 +425,18 @@ fn a_text_written_beside_is_as_private_as_the_file_it_was_in() {
 
 #[test]
 fn a_text_written_beside_is_not_written_over_by_a_tracked_file_of_that_name() {
-    // Mutation: git asked for a tracked file the command deleted, over the text that went to its name.
+    // Mutation: a text written beside at the name of a tracked file the command deleted: that file is
+    // then not put back, or git writes it over the text, or the text gets its mode.
     let (f, plan) = tracking("rm notes.was\nmv ignored.txt notes", &["notes.was"]);
     put(&f, "ignored.txt", "a token\n");
     put(&f, "notes", NOTES);
+    set_mode(&f, "notes", 0o600);
     let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
-    assert_eq!(read(&f, "notes.was"), NOTES, "{said}");
+    assert_eq!(read(&f, "notes.was"), "tracked\n", "{said}");
+    assert_eq!(read(&f, "notes.was.was"), NOTES, "{said}");
+    assert_eq!(mode(&f, "notes.was.was"), 0o600, "{said}");
     assert!(
-        left(&said).contains("notes.was (it holds the text"),
+        left(&said).contains("notes.was.was (it holds the text"),
         "{said}"
     );
 }

@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use super::{GitError, git, head, trimmed};
+use super::{COMPARES, GitError, git, head, trimmed};
 
 /// `path` as git takes one that means itself, whatever characters it holds, read from the directory
 /// git runs in.
@@ -25,7 +25,8 @@ pub(super) fn fields(out: &str) -> Vec<String> {
 
 /// git run with `args` and then `specs` after `--`, and the paths it printed.
 fn paths(cwd: &Path, args: &[&str], specs: &[&str]) -> Result<Vec<String>, GitError> {
-    let args: Vec<&str> = args.iter().chain(&["--"]).chain(specs).copied().collect();
+    let args = COMPARES.iter().chain(args).chain(&["--"]).chain(specs);
+    let args: Vec<&str> = args.copied().collect();
     Ok(fields(&git(cwd, &args)?.stdout))
 }
 

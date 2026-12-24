@@ -5,9 +5,8 @@
 //! What tells a file that was there before a step from one the step made, so that none of the first
 //! is taken away, written over or reached through a link.
 
-use std::cell::RefCell;
-use std::collections::HashSet;
-use std::ffi::OsString;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{File, Metadata, Permissions};
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
@@ -67,25 +66,39 @@ const HOLDS: &str = "a directory is there, with files that were there before und
 /// older than the step, which a rename does not change.
 pub(super) struct Before {
     /// The root of the clone.
-    root:            PathBuf,
-    start:           SystemTime,
+    root:              PathBuf,
+    start:             SystemTime,
     /// When a file was made, where the disk says so.
-    pub(super) made: fn(&Metadata) -> std::io::Result<SystemTime>,
+    pub(super) made:   fn(&Metadata) -> std::io::Result<SystemTime>,
     /// Every file whose text is put back in its own place, so that one that was moved is no loss.
-    known:           RefCell<HashSet<Id>>,
-    /// Each file that was written beside another, in the place of whose name something lies.
-    kept:            RefCell<Vec<PathBuf>>,
+    known:             RefCell<HashSet<Id>>,
+    /// Every path of a file or a directory that is put back in its own place, whose name is taken.
+    named:             HashSet<PathBuf>,
+    /// Where the text of the file at each path was written beside it, or why it could not be.
+    beside:            RefCell<BTreeMap<PathBuf, Result<PathBuf, String>>>,
+    /// What was taken away that was new, and whether the disk said no time for one of it.
+    away:              RefCell<Vec<PathBuf>>,
+    pub(super) untold: Cell<bool>,
 }
 
 impl Before {
-    /// What was there before `start` in the clone at `root`, where the files `known` are put back.
-    pub(super) fn since(start: SystemTime, root: &Path, known: impl Iterator<Item = Id>) -> Self {
+    /// What was there before `start` in the clone at `root`, where the files `known` are put back,
+    /// and what is at each of `named`.
+    pub(super) fn since(
+        start: SystemTime,
+        root: &Path,
+        known: impl Iterator<Item = Id>,
+        named: impl Iterator<Item = PathBuf>,
+    ) -> Self {
         Self {
             root: root.to_path_buf(),
             start,
             made: Metadata::created,
             known: RefCell::new(known.collect()),
-            kept: RefCell::default(),
+            named: named.collect(),
+            beside: RefCell::default(),
+            away: RefCell::default(),
+            untold: Cell::default(),
         }
     }
 
@@ -122,7 +135,42 @@ impl Before {
 
     /// Whether the refusal wrote the text of another file at `at`.
     pub(super) fn is_kept(&self, at: &Path) -> bool {
-        self.kept.borrow().iter().any(|kept| kept == at)
+        let is = |beside: &Result<PathBuf, String>| beside.as_deref().is_ok_and(|to| to == at);
+        self.beside.borrow().values().any(is)
+    }
+
+    /// Whether a file or a link is at `at` of which the machine does not say when it was made.
+    pub(super) fn is_unsure(&self, at: &Path) -> bool {
+        std::fs::symlink_metadata(at)
+            .is_ok_and(|there| !there.is_dir() && self.is_older(&there).is_none())
+    }
+
+    /// Whether a directory is at `at` that was there before and is none of `but`.
+    pub(super) fn was_directory(&self, at: &Path, but: &HashSet<Id>) -> bool {
+        std::fs::symlink_metadata(at).is_ok_and(|there| {
+            let one_of_those = id_of(&there).is_some_and(|id| but.contains(&id));
+            there.is_dir() && !one_of_those && self.is_older(&there) == Some(true)
+        })
+    }
+
+    /// What was taken away that was new, each by its path in the clone.
+    pub(super) fn taken_away(&self) -> Vec<String> {
+        let away = self.away.borrow();
+        let path = |at: &PathBuf| {
+            at.strip_prefix(&self.root)
+                .unwrap_or(at)
+                .display()
+                .to_string()
+        };
+        away.iter().map(path).collect()
+    }
+
+    /// `at`, which was new, is taken away.
+    fn note_away(&self, at: &Path) {
+        let mut away = self.away.borrow_mut();
+        if !away.iter().any(|noted| noted == at) {
+            away.push(at.to_path_buf());
+        }
     }
 
     /// Why the directory `at` cannot be taken away with what is in it, or none where the step made it
@@ -156,6 +204,11 @@ impl Before {
         at == self.root || std::fs::symlink_metadata(at).is_ok_and(|there| there.is_dir())
     }
 
+    /// Whether `at` is such a directory and the way there is one of directories.
+    pub(super) fn is_dir_of_its_own(&self, at: &Path) -> bool {
+        self.is_dir(at) && self.way_to(at).is_ok()
+    }
+
     /// Nothing, where every directory `at` lies in is one or is not there; else what is in the way. git
     /// takes that away to write a path below it, and a link leads whatever is written elsewhere.
     pub(super) fn way_to(&self, at: &Path) -> Result<(), ReleaseError> {
@@ -174,38 +227,81 @@ impl Before {
         }
     }
 
-    /// A new file nobody but its owner may read, as near to `at` as can be, and where it is.
+    /// A new file nobody but its owner may read, as near to `at` as can be, and where it is. Its name
+    /// is none that something is put back at, and is cut where the disk takes no name so long.
     pub(super) fn made_beside(&self, at: &Path) -> std::io::Result<(File, PathBuf)> {
         let none = || std::io::Error::other("there is no directory to write it in");
         let mut above = at.ancestors().skip(1);
         let dir = above
-            .find(|dir| self.is_dir(dir) && self.way_to(dir).is_ok())
+            .find(|dir| self.is_dir_of_its_own(dir))
             .ok_or_else(none)?;
-        let mut name = at.file_name().map_or_else(OsString::new, OsString::from);
+        let mut name = at
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        let mut after = ".was".to_string();
         loop {
-            name.push(".was");
-            let to = dir.join(&name);
+            let to = dir.join(format!("{name}{after}"));
+            if self.named.contains(&to) {
+                after.push_str(".was");
+                continue;
+            }
             match private(&to) {
-                Err(e) if e.kind() == ErrorKind::AlreadyExists => {},
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => after.push_str(".was"),
+                Err(e) if e.kind() == ErrorKind::InvalidFilename && name.pop().is_some() => {},
                 made => return Ok((made?, to)),
             }
         }
     }
 
-    /// `bytes`, which were at `at`, in a file with the mode `mode` as near to there as can be, and what
-    /// it is called.
+    /// `bytes`, which were at `at`, in a file beside it with the mode `mode`, written at the first call
+    /// for `at`, and where that is; or why it could not be, by which the file `id`, which had them, is
+    /// put back nowhere.
     pub(super) fn beside(
         &self,
         at: &Path,
         bytes: &[u8],
         mode: &Permissions,
-    ) -> std::io::Result<String> {
-        let (mut file, to) = self.made_beside(at)?;
-        file.write_all(bytes)?;
-        std::fs::set_permissions(&to, mode.clone())?;
-        let said = to.display().to_string();
-        self.kept.borrow_mut().push(to);
-        Ok(said)
+        id: Option<Id>,
+    ) -> Result<PathBuf, String> {
+        if let Some(beside) = self.beside.borrow().get(at) {
+            return beside.clone();
+        }
+        let written = || {
+            let (mut file, to) = self.made_beside(at)?;
+            let done = file.write_all(bytes);
+            if let Err(e) = done.and_then(|()| std::fs::set_permissions(&to, mode.clone())) {
+                // half a text is none, and the file is this one's own
+                std::fs::remove_file(&to)?;
+                return Err(e);
+            }
+            Ok(to)
+        };
+        let beside = written().map_err(|e: std::io::Error| e.to_string());
+        if beside.is_err() {
+            self.lost(id);
+        }
+        let mut all = self.beside.borrow_mut();
+        all.insert(at.to_path_buf(), beside.clone());
+        beside
+    }
+
+    /// The file `id` is in its place at `at` again, so its text is needed nowhere else.
+    pub(super) fn is_back(&self, at: &Path, id: Option<Id>) -> std::io::Result<()> {
+        self.known.borrow_mut().extend(id);
+        match self.beside.borrow_mut().remove(at) {
+            Some(Ok(beside)) if beside.symlink_metadata().is_ok() => std::fs::remove_file(beside),
+            _ => Ok(()),
+        }
+    }
+
+    /// The same as [`Before::gone`] of what git lists as new, which is said.
+    pub(super) fn gone_new(&self, at: &Path) -> Result<(), ReleaseError> {
+        let there = std::fs::symlink_metadata(at).is_ok();
+        self.gone(at)?;
+        if there {
+            self.note_away(at);
+        }
+        Ok(())
     }
 
     /// The file or the link at `at` taken away, where there is one and it was not there before.
@@ -216,13 +312,19 @@ impl Before {
             return Err(std::io::Error::other(kept).into());
         }
         if self.holds(at) {
-            let moved = "it was there before under another name, and git did not list it";
+            let moved = "it was there before under another name";
             return Err(std::io::Error::other(moved).into());
         }
+        let unsure = self.is_unsure(at);
         match std::fs::remove_file(at) {
-            Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
-            _ => Ok(()),
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e.into()),
+            _ => {},
         }
+        if unsure {
+            self.untold.set(true);
+            self.note_away(at);
+        }
+        Ok(())
     }
 
     /// The same of whatever is at `at`, a directory with all that is in it.
@@ -234,6 +336,11 @@ impl Before {
         if let Some(why) = self.stays(at)? {
             return Err(std::io::Error::other(why).into());
         }
-        Ok(std::fs::remove_dir_all(at)?)
+        let empty = std::fs::read_dir(at)?.next().is_none();
+        std::fs::remove_dir_all(at)?;
+        if !empty {
+            self.note_away(at);
+        }
+        Ok(())
     }
 }

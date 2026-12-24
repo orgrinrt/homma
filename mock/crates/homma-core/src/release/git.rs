@@ -123,7 +123,7 @@ pub use paths::{
 pub use pushed::{Pushed, delete_branch, is_pushed, push, takes_one_ref};
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
-pub use status::{StatusEntry, modified, status_entries, untracked};
+pub use status::{StatusEntry, modified, status_entries, status_whole, untracked};
 pub(crate) use vars::local_vars;
 
 /// git in `cwd`, the repository `cwd` names and no other: every variable git
@@ -153,8 +153,16 @@ pub fn named(
     sh::run_clearing(cwd, "git", &args, local_vars()?, env, stdin)
 }
 
+/// What of a file git compares to tell a change, by its defaults, whatever the settings say: one that
+/// compares its length and the second of its time alone sees no change that keeps both.
+const COMPARES: [&str; 4] = ["-c", "core.checkStat=default", "-c", "core.trustCtime=true"];
+
 fn git(cwd: &Path, args: &[&str]) -> Result<sh::Output, GitError> {
-    let out = named(cwd, args, &[], None)?;
+    checked(named(cwd, args, &[], None)?)
+}
+
+/// `out` where git went through.
+fn checked(out: sh::Output) -> Result<sh::Output, GitError> {
     if out.ok() {
         Ok(out)
     } else {

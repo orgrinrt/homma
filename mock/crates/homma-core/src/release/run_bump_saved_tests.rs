@@ -1,0 +1,196 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+//! What a refusal has on the disk before it takes anything away, what it says it took, and what a
+//! change is by.
+
+use std::os::unix::fs::symlink;
+
+use super::again::stepped;
+use super::moved::{NOTES, left, tracking};
+use super::*;
+
+#[test]
+fn a_link_nothing_puts_back_stays_wherever_the_command_moved_it() {
+    // Mutation: what is put back nowhere known only when its own turn comes, by which it has gone
+    // with what was taken away before; `mylink` comes after each of these by its name.
+    for (script, at, beside) in [
+        ("mv mylink a.txt", "a.txt", Some("a.txt.was")),
+        ("rm -r keep\nmv mylink keep", "keep", None),
+        (
+            "rm a.txt\nmkdir a.txt\nmv mylink a.txt/\nmkdir mylink",
+            "a.txt/mylink",
+            Some("a.txt.was"),
+        ),
+    ] {
+        let (f, plan) = tracking(script, &["keep/in"]);
+        put(&f, "a.txt", NOTES);
+        symlink("over/there", f.root().join("mylink")).unwrap();
+        let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+        let to = std::fs::read_link(f.root().join(at)).unwrap();
+        assert_eq!(to, Path::new("over/there"), "{script}: {said}");
+        let named = format!("{} (", at.split('/').next().unwrap());
+        assert!(left(&said).contains(&named), "{script}: {said}");
+        if let Some(beside) = beside {
+            assert_eq!(read(&f, beside), NOTES, "{script}: {said}");
+        }
+    }
+}
+
+#[test]
+fn a_text_whose_name_leaves_no_room_for_another_is_kept_under_a_shorter_one() {
+    // Mutation: a name too long for the disk ending it, by which the text is nowhere once the file
+    // it was moved over, or the directory it was moved into, is put back.
+    let long = "n".repeat(253);
+    let cut = format!("{}.was", "n".repeat(251));
+    for script in [
+        format!("mv {long} a.txt\nmv ignored.txt {long}"),
+        format!("rm -r keep\nmv {long} keep\nmv ignored.txt {long}"),
+        format!("rm a.txt\nmkdir a.txt\nmv {long} a.txt/\nmkdir {long}\nmv ignored.txt {long}/"),
+    ] {
+        let (f, plan) = tracking(&script, &["keep/in"]);
+        for path in ["a.txt", &long] {
+            put(&f, path, NOTES);
+        }
+        put(&f, "ignored.txt", "a token\n");
+        let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+        assert_eq!(read(&f, &cut), NOTES, "{script}: {said}");
+        assert!(left(&said).contains(&format!("{cut})")), "{said}");
+        assert_eq!(read(&f, "a.txt"), NOTES, "{script}: {said}");
+        assert_eq!(read(&f, "keep/in"), "tracked\n", "{script}: {said}");
+    }
+}
+
+#[test]
+fn a_file_of_the_length_and_the_second_of_a_tracked_one_is_a_change() {
+    // Mutation: git asked by the person's settings, which can have it compare no more than those two:
+    // a token stays in the place of a tracked file unsaid, and what a command wrote is left out of
+    // the bump that needs it.
+    let told = |f: &Fixture| {
+        for (key, is) in [("core.checkStat", "minimal"), ("core.trustCtime", "false")] {
+            f.git(&["config", key, is]);
+        }
+        // an index written in a later second than its files is taken at its word
+        for path in ["a.rs", "ignored.txt"] {
+            let at = std::fs::File::options()
+                .write(true)
+                .open(f.root().join(path));
+            let then = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+            at.unwrap().set_modified(then).unwrap();
+        }
+        f.git(&["update-index", "--refresh"]);
+    };
+    let (f, plan) = tracking("mv ignored.txt a.rs", &["a.rs"]);
+    put(&f, "ignored.txt", "a token\n");
+    told(&f);
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    assert_eq!(read(&f, "a.rs"), "a token\n");
+    assert!(left(&said).contains("a.rs (it was there before"), "{said}");
+
+    // git compares the second of a change of the file itself too, so the command waits for the next
+    let (f, plan) = tracking(
+        "sh make.sh\nsleep 1.1\ncp -p a.rs then\nprintf 'TRACKED\\n' > a.rs\ntouch -r then a.rs\nrm then\nexit 0",
+        &["a.rs"],
+    );
+    put(&f, "ignored.txt", "a token\n");
+    told(&f);
+    let bump = stepped(&f, &plan, &[]).unwrap();
+    assert_eq!(f.git(&["show", &format!("{bump}:a.rs")]), "TRACKED");
+}
+
+#[test]
+fn a_refusal_says_what_it_took_away() {
+    // Mutation: what cannot be told from the command's own taken away with nothing said, a file
+    // another program made meanwhile among it.
+    let (f, plan) = tracking("echo x > one.md\nrm a.rs\nmkdir a.rs\necho x > a.rs/x", &[
+        "a.rs",
+    ]);
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    let taken = said.split("what was new was taken away: ").nth(1).unwrap();
+    for path in ["one.md", "a.rs"] {
+        assert!(taken.split(", ").any(|named| named == path), "{said}");
+    }
+    assert!(!said.contains("not all of the tree"), "{said}");
+    assert!(!said.contains("the disk does not say"), "{said}");
+    // the control: a file that is as it was, or was only changed, is not among them
+    assert!(
+        !taken.contains("make.sh") && !taken.contains("lib.rs"),
+        "{said}"
+    );
+
+    let many = "for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do echo x > made/$n; done";
+    let (f, plan) = tracking(many, &[]);
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    let taken = said.split("what was new was taken away: ").nth(1).unwrap();
+    assert_eq!(taken.split(", ").count(), 10, "{said}");
+    assert!(taken.ends_with(" and 5 more"), "{said}");
+}
+
+/// A repository with one commit at `at`.
+fn repository(at: &Path) {
+    std::fs::create_dir(at).unwrap();
+    for args in [
+        &["init", "--quiet"][..],
+        &["config", "user.email", "t@t"],
+        &["config", "user.name", "t"],
+        &["config", "commit.gpgsign", "false"],
+        &["commit", "--quiet", "--allow-empty", "-m", "chore: first"],
+    ] {
+        crate::testing::git(at, args);
+    }
+}
+
+#[test]
+fn a_repository_git_ignored_refuses_a_bump_that_would_hold_it_as_a_submodule() {
+    // Mutation: what a right bump would publish asked of files alone.
+    for moves in ["mv private-repo seen", "mv private-repo seen\ngit add seen 2>&1"] {
+        let (f, plan) = tracking(&format!("sh make.sh\n{moves}\nexit 0"), &[]);
+        repository(&f.root().join("private-repo"));
+        let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+        assert!(
+            said.contains("ended well") && said.contains("seen/ was there before")
+                || said.contains("seen was there before"),
+            "{said}"
+        );
+        assert!(f.root().join("seen/.git/HEAD").exists(), "{said}");
+    }
+    // the control: a submodule is moved as any other path of git's
+    let (f, _) = tracking("", &[]);
+    repository(&f.root().join("sub"));
+    put(
+        &f,
+        ".gitmodules",
+        "[submodule \"sub\"]\n\tpath = sub\n\turl = ../sub\n",
+    );
+    put(&f, "broken.sh", "sh make.sh\ngit mv sub moved\n");
+    land(&f);
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    let bump = stepped(&f, &plan, &[]).unwrap();
+    let held = f.git(&["ls-tree", &bump, "moved"]);
+    assert!(held.starts_with("160000 commit"), "{held}");
+}
+
+#[test]
+fn a_clone_with_a_directory_git_cannot_open_is_refused_before_a_write() {
+    // Mutation: git's warning passed over, by which what is in there is new to git once a command
+    // opens it, and committed with the bump or taken away. A path too long for a call is one that
+    // nobody can open.
+    let (f, plan) = tracking("echo ran > ran.txt", &[]);
+    let name = "d".repeat(200);
+    let deep = format!(
+        "i=0; while [ $i -lt 21 ]; do mkdir {name} && cd -P {name} 2>&1; i=$((i+1)); done; : > file"
+    );
+    let made = std::process::Command::new("sh")
+        .args(["-c", &deep])
+        .current_dir(f.root())
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    let manifest = read(&f, "Cargo.toml");
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    assert!(said.contains("could not open ddd"), "{said}");
+    assert!(said.contains("nothing was written"), "{said}");
+    assert_eq!(read(&f, "Cargo.toml"), manifest);
+    assert!(!f.root().join("ran.txt").exists());
+}

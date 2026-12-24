@@ -16,6 +16,9 @@ use super::publish::PublishError;
 use super::{version, version_lines};
 use crate::forge::ForgeError;
 
+/// How many of the paths that were taken away are named with a refusal.
+const NAMED: usize = 10;
+
 /// Why the release stopped, and at which step.
 #[derive(Debug)]
 pub enum ReleaseError {
@@ -84,6 +87,8 @@ pub enum ReleaseError {
     /// Something is under way in the clone that a commit of the bump would end or come in the middle
     /// of, in git's word for it.
     UnderWay(&'static str),
+    /// git could not open a directory of the clone, which it names, so what is in it is not known.
+    Unopened(String),
     /// A lock file that names a bumped package could not be moved with it.
     Lock {
         /// Relative to the repository's root.
@@ -105,6 +110,10 @@ pub enum ReleaseError {
     NotAsFound {
         /// Each path, or what else, that is not as it was.
         left:    Vec<String>,
+        /// Each path that was new and was taken away.
+        taken:   Vec<String>,
+        /// Whether the disk did not say of one of these when it was made.
+        untold:  bool,
         /// The refusal that had stopped the step.
         stopped: Box<ReleaseError>,
     },
@@ -270,15 +279,40 @@ impl fmt::Display for ReleaseError {
                     "{hook}, run before the bump is committed, ended well and the bump is refused: {left}"
                 )
             },
-            ReleaseError::NotAsFound {
-                left,
-                stopped,
-            } => {
+            ReleaseError::Unopened(what) => {
                 write!(
                     f,
-                    "{stopped}\nand not all of the tree could be put back as it was: {}",
-                    left.join(", ")
+                    "git could not open {what} in the clone, so what is there is not known and would be taken for new; nothing was written"
                 )
+            },
+            ReleaseError::NotAsFound {
+                left,
+                taken,
+                untold,
+                stopped,
+            } => {
+                write!(f, "{stopped}")?;
+                if !left.is_empty() {
+                    let left = left.join(", ");
+                    write!(
+                        f,
+                        "\nand not all of the tree could be put back as it was: {left}"
+                    )?;
+                }
+                if !taken.is_empty() {
+                    let named = taken[.. taken.len().min(NAMED)].join(", ");
+                    write!(f, "\nand what was new was taken away: {named}")?;
+                    if taken.len() > NAMED {
+                        write!(f, " and {} more", taken.len() - NAMED)?;
+                    }
+                }
+                if *untold {
+                    write!(
+                        f,
+                        "; the disk does not say when one of these was made, so it may have been there before"
+                    )?;
+                }
+                Ok(())
             },
             ReleaseError::Built(e) => write!(f, "{e}"),
             ReleaseError::NotBuilt {

@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use super::{GitError, git};
+use super::{COMPARES, GitError, checked, git, named};
 
 /// The paths `git status` reports as untracked.
 pub fn untracked(cwd: &Path) -> Result<Vec<String>, GitError> {
@@ -41,9 +41,38 @@ pub struct StatusEntry {
 /// Each entry of `git status --porcelain -z` with `extra` after it, in the
 /// order git gives them.
 pub fn status_entries(cwd: &Path, extra: &[&str]) -> Result<Vec<StatusEntry>, GitError> {
-    let mut args = vec!["status", "--porcelain", "-z"];
-    args.extend_from_slice(extra);
-    let out = git(cwd, &args)?.stdout;
+    Ok(entries(&git(cwd, &arguments(extra))?.stdout))
+}
+
+/// The same, and the first directory git says it could not open, in which it lists nothing.
+pub fn status_whole(
+    cwd: &Path,
+    extra: &[&str],
+) -> Result<(Vec<StatusEntry>, Option<String>), GitError> {
+    // the words of git's warning are read, so they are asked for as they are written
+    let out = checked(named(cwd, &arguments(extra), &[("LC_ALL", "C")], None)?)?;
+    Ok((entries(&out.stdout), unopened(&out.stderr)))
+}
+
+/// The directory the first warning of `said` names as one that could not be opened.
+fn unopened(said: &str) -> Option<String> {
+    let opens = "could not open directory '";
+    let (_, rest) = said.lines().find_map(|line| line.split_once(opens))?;
+    let end = rest.rfind("': ").unwrap_or(rest.len());
+    Some(rest[.. end].to_string())
+}
+
+fn arguments<'a>(extra: &[&'a str]) -> Vec<&'a str> {
+    let status = ["status", "--porcelain", "-z"];
+    COMPARES
+        .iter()
+        .chain(&status)
+        .chain(extra)
+        .copied()
+        .collect()
+}
+
+fn entries(out: &str) -> Vec<StatusEntry> {
     let mut fields = out.split('\0');
     let mut entries = Vec::new();
     while let Some(field) = fields.next() {
@@ -58,7 +87,7 @@ pub fn status_entries(cwd: &Path, extra: &[&str]) -> Result<Vec<StatusEntry>, Gi
             from,
         });
     }
-    Ok(entries)
+    entries
 }
 
 /// Each entry of `git status --porcelain -z` as its two status columns and
@@ -68,4 +97,22 @@ fn status(cwd: &Path, extra: &[&str]) -> Result<Vec<(String, String)>, GitError>
         .into_iter()
         .map(|e| (e.xy, e.path))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_directory_a_warning_names_is_read_whole() {
+        // Mutation: the name ended at the first mark of a quote, or a warning of another thing read.
+        let named =
+            "warning: x\nwarning: could not open directory 'it's: here/': Permission denied\n";
+        assert_eq!(unopened(named).as_deref(), Some("it's: here/"));
+        assert_eq!(
+            unopened("warning: could not open 'x': No such file\n"),
+            None
+        );
+        assert_eq!(unopened(""), None);
+    }
 }

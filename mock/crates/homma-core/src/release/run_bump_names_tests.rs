@@ -46,7 +46,7 @@ fn the_last_name_of_a_file_stays_where_two_were_moved_over_tracked_files() {
 
 #[test]
 fn a_text_written_beside_is_not_written_over_by_a_held_file_of_that_name() {
-    // Mutation: the held file put back in its place, which the text of another has by then. Where the
+    // Mutation: a text written beside at the name of a held file, whose place it then has. Where the
     // disk gives that text the number of the held one it was taken for it, which is the disk's to do
     // or not: the test of a held file by its number holds it.
     let (f, plan) = tracking("rm notes.was\nmv ignored.txt notes", &[]);
@@ -55,9 +55,10 @@ fn a_text_written_beside_is_not_written_over_by_a_held_file_of_that_name() {
     put(&f, "notes.was", "an older text\n");
     let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
     assert_eq!(read(&f, "notes"), "a token\n", "{said}");
-    assert_eq!(read(&f, "notes.was"), NOTES, "{said}");
-    assert_eq!(read(&f, "notes.was.was"), "an older text\n", "{said}");
-    for named in ["notes (", "notes.was ("] {
+    assert_eq!(read(&f, "notes.was"), "an older text\n", "{said}");
+    assert_eq!(read(&f, "notes.was.was"), NOTES, "{said}");
+    for named in ["notes (", "notes.was.was ("] {
         assert!(left(&said).contains(named), "{named}: {said}");
     }
+    assert!(!left(&said).contains("notes.was ("), "{said}");
 }
