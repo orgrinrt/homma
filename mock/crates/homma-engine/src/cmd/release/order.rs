@@ -89,7 +89,7 @@ mod tests {
     use super::*;
 
     fn git(path: &Path, args: &[&str]) {
-        let out = std::process::Command::new("git")
+        let out = homma_core::testing::git_command()
             .arg("-C")
             .arg(path)
             .args(args)

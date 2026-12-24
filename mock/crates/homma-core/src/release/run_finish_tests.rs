@@ -173,7 +173,7 @@ fn rewritten(f: &Fixture, tag: &str, edit: impl FnOnce(String) -> String) {
     let file = dir.path().join("object");
     std::fs::write(&file, object).unwrap();
     for at in [f.root(), f.origin()] {
-        let made = sh::run(at, "git", &[
+        let made = crate::testing::git_at(at, &[
             "hash-object",
             "-t",
             "tag",
@@ -182,7 +182,7 @@ fn rewritten(f: &Fixture, tag: &str, edit: impl FnOnce(String) -> String) {
         ])
         .unwrap();
         assert!(made.ok(), "{}", made.log());
-        let moved = sh::run(at, "git", &[
+        let moved = crate::testing::git_at(at, &[
             "update-ref",
             &format!("refs/tags/{tag}"),
             made.stdout.trim(),
@@ -421,13 +421,13 @@ fn the_tag_and_the_release_line_and_the_clone_are_never_moved() {
     let (r, gate) = stopped_at_the_attach();
     let refs = |f: &Fixture| {
         (
-            sh::run(f.origin(), "git", &["rev-parse", "main"])
+            crate::testing::git_at(f.origin(), &["rev-parse", "main"])
                 .unwrap()
                 .stdout,
-            sh::run(f.origin(), "git", &["rev-parse", "refs/tags/v0.1.1"])
+            crate::testing::git_at(f.origin(), &["rev-parse", "refs/tags/v0.1.1"])
                 .unwrap()
                 .stdout,
-            sh::run(f.origin(), "git", &["rev-parse", "dev"])
+            crate::testing::git_at(f.origin(), &["rev-parse", "dev"])
                 .unwrap()
                 .stdout,
             f.git(&["rev-parse", "main"]),

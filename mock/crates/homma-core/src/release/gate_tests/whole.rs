@@ -108,7 +108,7 @@ fn a_declared_content_marker_runs_a_gate_of_skipped_steps_and_passes() {
         &["-c", "user.name=t", "-c", "user.email=t@t", "add", "."][..],
         &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "two"][..],
     ] {
-        let out = sh::run(d.path(), "git", args).unwrap();
+        let out = crate::testing::git_at(d.path(), args).unwrap();
         assert!(out.ok(), "{}", out.log());
     }
     let fake = Fake::new(vec![("ante check", 1, "missing header\n")]);

@@ -81,6 +81,9 @@ pub enum ReleaseError {
         file: String,
         why:  String,
     },
+    /// Something is under way in the clone that a commit of the bump would end or come in the middle
+    /// of, in git's word for it.
+    UnderWay(&'static str),
     /// A lock file that names a bumped package could not be moved with it.
     Lock {
         /// Relative to the repository's root.
@@ -230,6 +233,12 @@ impl fmt::Display for ReleaseError {
                 write!(
                     f,
                     "the bump must commit {file}, and {why}; nothing was written"
+                )
+            },
+            ReleaseError::UnderWay(what) => {
+                write!(
+                    f,
+                    "a {what} is under way in the clone, which the commit of the bump would end or come in the middle of; end it first, nothing was written"
                 )
             },
             ReleaseError::Lock {

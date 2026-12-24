@@ -337,7 +337,10 @@ fn a_save_lands_and_is_read_where_git_pushes_the_branch() {
     write(&a, "mine", "mine\n");
     let before = head(&a);
     let err = failed(save(&a, &["-m", "feat: mine", "mine"]));
-    assert!(err.starts_with("homma: there is no one address"), "{err}");
+    assert!(
+        err.starts_with("homma: the branch has nowhere it can be pushed by itself"),
+        "{err}"
+    );
     assert_eq!(head(&a), before);
 }
 

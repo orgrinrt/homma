@@ -25,7 +25,7 @@ fn a_trunk_of_two_cargo_workspaces_builds_locked_after_the_bump() {
 
     let trunk = tempfile::tempdir().unwrap();
     let origin = f.origin().to_str().unwrap();
-    let cloned = sh::run(trunk.path(), "git", &[
+    let cloned = crate::testing::git_at(trunk.path(), &[
         "clone", "--quiet", "-b", "dev", origin, ".",
     ]);
     assert!(cloned.unwrap().ok());

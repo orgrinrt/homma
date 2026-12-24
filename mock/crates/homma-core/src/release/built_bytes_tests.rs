@@ -41,7 +41,7 @@ fn put(root: &Path, path: &str, text: &str) {
 }
 
 fn git(root: &Path, args: &[&str]) -> String {
-    let out = sh::run(root, "git", args).unwrap();
+    let out = crate::testing::git_at(root, args).unwrap();
     assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     out.stdout.trim().to_string()
 }

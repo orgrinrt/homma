@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use super::as_found::{AsFound, under_way};
+use super::as_found::AsFound;
 use super::locks::{Locks, Updated};
 use super::plan::Plan;
 use super::run::{ReleaseError, Setup};
@@ -49,7 +49,7 @@ fn written(
         }
     }
     let version_moves = plan.current != plan.next;
-    let locks = Locks::new(root, &plan.layout, &plan.current, &plan.next);
+    let locks = Locks::new(root, &plan.layout, &plan.current);
     let mut updated = Vec::new();
     if !version_moves && has_block && paths.is_empty() {
         return Ok(git::head(root)?);
@@ -89,10 +89,13 @@ fn written(
     }
     for hook in &plan.hooks {
         pre_release::run(setup, root, hook, &plan.current, &plan.next)?;
-        let left = match found.moved()?.or_else(|| found.begun().map(under_way)) {
-            None => undone(root, plan, &locks, &updated)?,
-            left => left,
-        };
+        let mut left = found.moved()?;
+        if left.is_none() {
+            left = found.left_open()?;
+        }
+        if left.is_none() {
+            left = undone(setup, root, plan, &locks, &updated)?;
+        }
         if let Some(left) = left {
             return Err(ReleaseError::PreReleaseLeft {
                 hook: hook.to_string(),
@@ -120,6 +123,7 @@ fn written(
 /// What of the bump written at `root` is no longer as `plan` has it, or none where all of it is:
 /// the version, the lines that name it, the locks it `updated` and the blocks.
 fn undone(
+    setup: &Setup<'_>,
     root: &Path,
     plan: &Plan,
     locks: &Locks<'_>,
@@ -144,14 +148,14 @@ fn undone(
         Ok(None) => {},
         Ok(Some(line)) => {
             return Ok(Some(format!(
-                "{}:{} names {} at {} again",
+                "{}:{} names {} at {}, the version moved from",
                 line.file, line.line, line.package, line.from
             )));
         },
         Err(unread) => return Ok(Some(unread.to_string())),
     }
     for lock in updated {
-        if let Some(why) = locks.undone(lock)? {
+        if let Some(why) = locks.undone(setup.runner, lock)? {
             return Ok(Some(why));
         }
     }

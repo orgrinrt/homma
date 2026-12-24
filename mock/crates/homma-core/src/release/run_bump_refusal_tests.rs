@@ -266,7 +266,7 @@ fn each_path_left_is_named_though_another_opens_with_its_name() {
         vec!["config", "commit.gpgsign", "false"],
         vec!["commit", "--quiet", "--allow-empty", "-m", "chore: first"],
     ] {
-        assert!(sh::run(&inner, "git", &args).unwrap().ok());
+        assert!(crate::testing::git_at(&inner, &args).unwrap().ok());
     }
     land(&f);
     let said = refused(&f);
@@ -275,7 +275,10 @@ fn each_path_left_is_named_though_another_opens_with_its_name() {
         .nth(1)
         .unwrap_or_default();
     assert!(left.contains("aa-too/"), "{said}");
-    assert!(left.split(", ").any(|one| one == "aa"), "{said}");
+    assert!(
+        left.split(", ").any(|one| one.starts_with("aa (")),
+        "{said}"
+    );
 }
 
 #[test]

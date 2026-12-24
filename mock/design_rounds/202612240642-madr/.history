@@ -1,0 +1,50 @@
+4acf7f2c chore: lock src changelist 202612240642-madr
+2851fec4 fix: take a directory in a file's place away after the rest is back
+debf6603 chore: lock doc changelist 202612240642-madr
+13f1c469 docs: say when a directory in the place of a file is taken away
+5cd18d96 docs: changelist for when a directory in the place of a file goes
+8208f3f9 docs: topic on when a directory in the place of a file is taken away
+81cb11d9 chore: regenerate generated files after merge
+86d774b0 chore: merge dev into work/homma-release-run-faults
+80a774c3 chore: close design round 202612240618-z265
+a5ddbb28 chore: lock src changelist 202612240618-z265
+b0a5d78c test: hold what a refusal passes over below a link and beside a name
+0b6ad113 fix: write and delete nothing below what a command moved into place
+89086ed3 docs: source changelist for what lies where a file or its directory was
+58bb321a chore: lock doc changelist 202612240618-z265
+7483055b docs: say what is left alone below what lies where a directory was
+f4dd92f8 docs: changelist for what lies where a file or its directory was
+09e3c949 docs: correct why the names in a directory are not counted
+f4f83cce feat: read the script a hook's shell is asked and choose its rows
+a52fed2a docs: topic on what a refusal writes and deletes below a moved file
+7e402505 chore: record the suite's run
+5ebb6097 chore: close design round 202612240304-kynv
+3720ce94 chore: lock src changelist 202612240304-kynv
+bb9963ed docs: list the source of the round's fourth topic
+5a28ed21 fix: tell what the step made by its time and keep the text it lies on
+5be6d425 chore: lock doc changelist 202612240304-kynv
+3791e2f3 docs: tell what the step made from what was there by its time
+7a24bb68 docs: list what the round changes in the design by its four topics
+77f125ff docs: tell a file the step made by when it was made
+a1766cb3 chore: unlock design round, deprecate its locked design
+b2213ab7 chore: record the suite's run
+beb72e4d test: move an ignored file deeper into the place of another
+0c40d917 fix: take nothing away of what git ignored and ask of a run's start
+87fbec06 docs: name what the changelist before named
+fdee06bc docs: list what the round changes in the source, whole
+160fb69a chore: lock doc changelist 202612240304-kynv
+1c4ef545 docs: a refused bump takes away only what the step made
+deb393e8 docs: answer the comparison of the changelists before
+8dffce93 docs: list what the round changes in the design, whole
+2ac7724e docs: say what a refused bump may take away and write to
+57fbfc81 chore: deprecate doc changelist 202612240304-kynv
+2bf2e0dc docs: list what the round changes in the design, a file at a time
+1d6450fa chore: unlock design round, deprecate its locked design
+35b35994 chore: lock src changelist 202612240304-kynv
+49d941d7 chore: lock doc changelist 202612240304-kynv
+587dd845 docs: a save checks submodules and a lock is held to what it names
+26ec71b3 docs: correct what the round took a save and an update to do
+d2a9e76e chore: unlock design round, deprecate its locked design
+2664d0b4 test: start git for the release and the swap through one helper
+188919c6 fix: put back modes, directories and all a refused bump's command began
+11dd7d80 fix: check submodules by the setting git reads last, for a save too

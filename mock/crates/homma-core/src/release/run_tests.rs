@@ -695,7 +695,7 @@ impl Runner for Routed<'_> {
             };
         }
         if let (true, ["tag", _root, tag, sha, _message]) = (self.makes_tag, args) {
-            let made = sh::run(self.origin, "git", &[
+            let made = crate::testing::git_at(self.origin, &[
                 "-c",
                 "user.name=route",
                 "-c",

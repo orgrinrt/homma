@@ -16,6 +16,7 @@
 use std::path::{Path, PathBuf};
 
 use assert_cmd::Command;
+use homma_core::testing::git_command;
 pub use homma_core::testing::global_configs_now;
 
 #[cfg(unix)]
@@ -45,11 +46,11 @@ pub mod surface;
 #[cfg(unix)]
 pub mod terminal;
 
-/// A `git` that answers for nothing the machine exports: the author and committer
-/// variables outrank every config key, so a container carrying them would put its
-/// own identity on a commit the test configured another for.
+/// A `git` that answers for nothing the machine exports: a hook's variables name another
+/// repository, and the author and committer variables outrank every config key, so a container
+/// carrying them would put its own identity on a commit the test configured another for.
 pub fn git() -> std::process::Command {
-    let mut c = std::process::Command::new("git");
+    let mut c = git_command();
     homma_core::testing::without_git_identity_env(&mut c);
     c
 }

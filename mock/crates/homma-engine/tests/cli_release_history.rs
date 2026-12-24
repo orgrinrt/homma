@@ -48,7 +48,7 @@ fn a_release_of_a_flagged_history_is_refused_before_anything_moves() {
         "-qm",
         "fix: b\n\nCo-Authored-By: Claude <noreply@anthropic.com>",
     ]);
-    let head = std::process::Command::new("git")
+    let head = homma_core::testing::git_command()
         .args(["-C", x.to_str().unwrap(), "rev-parse", "HEAD"])
         .output()
         .unwrap()
@@ -72,7 +72,7 @@ fn a_release_of_a_flagged_history_is_refused_before_anything_moves() {
         // the scan comes before the plan: a run that planned first names the
         // version it would make, and a dry run moves nothing either way
         .stdout(predicate::str::contains("0.1.").not());
-    let after = std::process::Command::new("git")
+    let after = homma_core::testing::git_command()
         .args(["-C", x.to_str().unwrap(), "rev-parse", "HEAD"])
         .output()
         .unwrap()

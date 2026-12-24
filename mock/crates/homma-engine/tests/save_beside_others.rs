@@ -379,7 +379,20 @@ fn a_remote_pushed_to_at_two_addresses_is_refused_before_the_commit() {
     }
     write(&a, "mine", "mine\n");
     let err = failed(save(&a, &["-m", "feat: mine", "mine"]));
-    assert!(err.contains("`origin`, which has 2"), "{err}");
+    assert!(err.contains("`origin` has 2 push addresses"), "{err}");
+    assert_eq!((head(&a), remote.tip("main")), (before.clone(), before));
+}
+
+// Mutation that fails it: a mirror left to git, which refuses the push once the commit is made.
+#[test]
+fn a_mirror_is_refused_before_the_commit() {
+    let remote = Remote::seeded();
+    let a = remote.clone_named("a");
+    let before = head(&a);
+    git_in(&a, &["config", "remote.origin.mirror", "true"]);
+    write(&a, "mine", "mine\n");
+    let err = failed(save(&a, &["-m", "feat: mine", "mine"]));
+    assert!(err.contains("`origin` is set as a mirror"), "{err}");
     assert_eq!((head(&a), remote.tip("main")), (before.clone(), before));
 }
 
