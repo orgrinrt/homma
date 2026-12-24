@@ -90,17 +90,11 @@ pub struct Locks<'a> {
     to:     &'a Version,
 }
 
-/// A lock cargo has brought to the versions a bump wrote, and what it named then.
+/// A lock cargo has brought to the versions a bump wrote, and what it held then, none where cargo
+/// left no such file.
 pub struct Updated {
-    lock:  String,
-    named: Option<Named>,
-}
-
-/// The bumped packages a lock names at each version of the bump. One at the version moved from is
-/// another package of that name, whose manifest the bump does not write.
-struct Named {
-    from: Vec<String>,
-    to:   Vec<String>,
+    lock: String,
+    held: Option<String>,
 }
 
 impl<'a> Locks<'a> {
@@ -120,12 +114,8 @@ impl<'a> Locks<'a> {
         let said = match runner.run(&dir, "cargo", &UPDATE, &[]) {
             Ok(out) if out.ok() => {
                 return Ok(Updated {
-                    lock:  lock.to_string(),
-                    named: self
-                        .text(lock)?
-                        .map(|t| self.named(&t))
-                        .transpose()?
-                        .flatten(),
+                    lock: lock.to_string(),
+                    held: self.text(lock)?,
                 });
             },
             Ok(out) => out.log(),
@@ -138,27 +128,55 @@ impl<'a> Locks<'a> {
     }
 
     /// What is wrong with `updated` once something else ran, or none: it is gone, it holds no
-    /// package any more, or it names a bumped package at the version moved from that it did not name
-    /// there then, or named at the new one beside it and names there no more.
-    pub fn undone(&self, updated: &Updated) -> Result<Option<String>, ReleaseError> {
+    /// package any more, or it was written since and names a bumped package at the version moved
+    /// from that its workspace does not take there. What the workspace takes is what cargo has the
+    /// lock name, asked for the update again through `runner`; the lock itself is left as it was
+    /// written.
+    pub fn undone(
+        &self,
+        runner: &dyn Runner,
+        updated: &Updated,
+    ) -> Result<Option<String>, ReleaseError> {
         let lock = &updated.lock;
         let Some(text) = self.text(lock)? else {
             return Ok(Some(format!("{lock} is gone")));
         };
-        let was = updated.named.as_ref();
-        let Some(is) = self.named(&text)? else {
-            return Ok(was.map(|_| format!("{lock} holds no package any more")));
+        if updated.held.as_ref() == Some(&text) {
+            return Ok(None);
+        }
+        if !holds_packages(&text) {
+            let had = updated.held.as_deref().is_some_and(holds_packages);
+            return Ok(had.then(|| format!("{lock} holds no package any more")));
+        }
+        let bumped = version_lines::bumped(self.root, self.layout)?;
+        let named = |text: &str, at: &Version| names(text, &bumped, &at.to_string());
+        let before = named(&text, self.from);
+        let Some(first) = before.first() else {
+            return Ok(None);
         };
-        let went_back = |name: &&String| {
-            was.is_none_or(|was| {
-                !was.from.contains(name) || (was.to.contains(name) && !is.to.contains(name))
-            })
+        let again = match self.update(runner, lock) {
+            Ok(again) => again.held.unwrap_or_default(),
+            Err(why) => {
+                return Ok(Some(format!(
+                    "{lock} names {first} at {}, {why}",
+                    self.from
+                )));
+            },
         };
-        Ok(is
-            .from
+        std::fs::write(self.root.join(lock), &text)?;
+        // one that was put back is at the version moved to once its workspace is asked, beside a
+        // copy that stays where it was too
+        let (stays, moves) = (named(&again, self.from), named(&again, self.to));
+        let holds = named(&text, self.to);
+        let undone = before
             .iter()
-            .find(went_back)
-            .map(|name| format!("{lock} names {name} at {} again", self.from)))
+            .find(|name| !stays.contains(name) || (moves.contains(name) && !holds.contains(name)));
+        Ok(undone.map(|name| {
+            format!(
+                "{lock} names {name} at {}, which its update moves",
+                self.from
+            )
+        }))
     }
 
     /// The text of the lock at `lock`, none where there is no such file.
@@ -169,24 +187,16 @@ impl<'a> Locks<'a> {
             Ok(text) => Ok(Some(text)),
         }
     }
+}
 
-    /// The bumped packages the lock `text` names, none where it holds no package, one that does not
-    /// read as toml among them.
-    fn named(&self, text: &str) -> Result<Option<Named>, ReleaseError> {
-        let packages = |doc: tomlfuse_parse::Document<'_, '_>| {
-            doc.root()
-                .child("package")
-                .is_some_and(|all| all.children().next().is_some())
-        };
-        if !toml_doc::read(text, packages).unwrap_or(false) {
-            return Ok(None);
-        }
-        let bumped = version_lines::bumped(self.root, self.layout)?;
-        Ok(Some(Named {
-            from: names(text, &bumped, &self.from.to_string()),
-            to:   names(text, &bumped, &self.to.to_string()),
-        }))
-    }
+/// Whether the lock `lock` holds any package, which one that does not read as toml does not.
+fn holds_packages(lock: &str) -> bool {
+    toml_doc::read(lock, |doc| {
+        doc.root()
+            .child("package")
+            .is_some_and(|all| all.children().next().is_some())
+    })
+    .unwrap_or(false)
 }
 
 #[cfg(test)]

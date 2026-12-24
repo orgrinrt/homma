@@ -12,18 +12,18 @@ use super::*;
 
 /// The fixture crate whose command is `script`, with the plan of its bump, made while nothing in
 /// the tree was changed.
-fn planned(script: &str) -> (Fixture, Plan) {
+pub(super) fn planned(script: &str) -> (Fixture, Plan) {
     let f = commanded(script);
     let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
     (f, plan)
 }
 
-fn mode(f: &Fixture, path: &str) -> u32 {
+pub(super) fn mode(f: &Fixture, path: &str) -> u32 {
     let at = std::fs::metadata(f.root().join(path)).unwrap();
     at.permissions().mode() & 0o777
 }
 
-fn set_mode(f: &Fixture, path: &str, mode: u32) {
+pub(super) fn set_mode(f: &Fixture, path: &str, mode: u32) {
     let at = f.root().join(path);
     std::fs::set_permissions(at, std::fs::Permissions::from_mode(mode)).unwrap();
 }
@@ -75,7 +75,7 @@ fn an_entry_that_is_only_meant_to_be_added_is_one_after_the_step() {
 
 /// `f` with a branch `side` whose one commit writes `one.md`, and `lib.rs` where `at_odds`, which the
 /// tip of `dev` writes another way.
-fn with_a_side(f: &Fixture, at_odds: bool) {
+pub(super) fn with_a_side(f: &Fixture, at_odds: bool) {
     f.git(&["switch", "--quiet", "-c", "side", "HEAD^"]);
     put(f, "one.md", "one\n");
     if at_odds {
@@ -96,7 +96,6 @@ fn what_a_command_begins_and_does_not_end_refuses_the_bump_and_is_forgotten() {
     for (begins, what) in [
         ("git merge -q --no-commit --no-ff side", "merge"),
         ("git cherry-pick side", "cherry-pick"),
-        ("git revert --no-commit HEAD", "revert"),
     ] {
         for at_odds in [false, true] {
             if what == "cherry-pick" && !at_odds {
@@ -127,7 +126,8 @@ fn a_line_that_names_the_version_put_back_refuses_the_bump() {
     let before = stood(&f);
     let said = refused(&f);
     assert!(
-        said.contains("ended well") && said.contains("README.md:3 names x at 0.1.0 again"),
+        said.contains("ended well")
+            && said.contains("README.md:3 names x at 0.1.0, the version moved from"),
         "{said}"
     );
     assert_eq!(stood(&f), before);
@@ -143,6 +143,16 @@ fn a_line_that_names_the_version_put_back_refuses_the_bump() {
     let said = refused(&f);
     assert!(
         said.contains("ended well") && said.contains("page.md"),
+        "{said}"
+    );
+    // one written on purpose reads the same, and is told by what it is and not as a line put back
+    let f = commanded("sh make.sh\nprintf 'to move from x = \"0.1.0\", read on\\n' >> README.md\n");
+    put(&f, "README.md", "x = \"0.1.0\"\n");
+    land(&f);
+    let said = refused(&f);
+    assert!(
+        said.contains("README.md:2 names x at 0.1.0, the version moved from")
+            && !said.contains("again"),
         "{said}"
     );
     // the control: a command that writes the file again at the new version is as good as the step
@@ -199,7 +209,7 @@ fn a_lock_that_was_behind_and_is_put_back_refuses_though_it_names_a_copy() {
     let before = stood(&f);
     let said = refused(&f);
     assert!(
-        said.contains("fork/Cargo.lock names x at 0.1.0 again"),
+        said.contains("fork/Cargo.lock names x at 0.1.0, which its update moves"),
         "{said}"
     );
     assert_eq!(stood(&f), before);

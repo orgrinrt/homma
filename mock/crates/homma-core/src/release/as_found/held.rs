@@ -1,0 +1,232 @@
+//--------------------------------------------------------------------------------------------------
+// Copyright (c) 2026                   orgrinrt                 ort@hiisi.digital
+// SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
+//--------------------------------------------------------------------------------------------------
+//! What lies at a path and the mode it has, read so that both can be there again.
+
+use std::collections::BTreeMap;
+use std::fs::{File, Permissions};
+use std::io::{ErrorKind, Write as _};
+use std::path::{Path, PathBuf};
+
+use crate::release::git;
+use crate::release::run::ReleaseError;
+
+/// What was at a path before the step.
+#[derive(PartialEq, Eq)]
+pub(super) enum Held {
+    /// A file, with its mode.
+    File(Vec<u8>, Permissions),
+    Nothing,
+    /// A link to there, which no step of the release makes: it is not made again and is named where
+    /// it is another.
+    Link(PathBuf),
+    /// A directory, with the commit it is at where it is a repository of its own. That is none a
+    /// step of the release moves, so it is named where it is at another.
+    Directory(Option<String>),
+}
+
+impl Held {
+    /// What is at `at`, a link read as itself.
+    pub(super) fn at(at: &Path) -> Result<Self, ReleaseError> {
+        match std::fs::symlink_metadata(at) {
+            Ok(there) if there.is_file() => Ok(Held::File(std::fs::read(at)?, there.permissions())),
+            Ok(there) if there.is_symlink() => Ok(Held::Link(std::fs::read_link(at)?)),
+            Ok(_) => Ok(Held::Directory(commit_of(at))),
+            // one below what is a file now is not there either
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+                Ok(Held::Nothing)
+            },
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// What was there, at `at` again. Whatever lies in the place of a file, or where there was
+    /// nothing, came there since, a directory with all that is in it too.
+    pub(super) fn put_at(&self, at: &Path) -> Result<(), ReleaseError> {
+        let there = Held::at(at)?;
+        if there == *self {
+            return Ok(());
+        }
+        match self {
+            Held::Nothing => cleared(at),
+            Held::File(bytes, mode) => {
+                match &there {
+                    Held::File(now, _) if now == bytes => {},
+                    Held::File(_, now) if now == mode && !now.readonly() => {
+                        std::fs::write(at, bytes)?;
+                    },
+                    // a link is not written through, one that cannot be written is made again, and
+                    // so is one that others may read now
+                    _ => {
+                        cleared(at)?;
+                        private(at)?.write_all(bytes)?;
+                    },
+                }
+                Ok(std::fs::set_permissions(at, mode.clone())?)
+            },
+            Held::Link(to) => {
+                let was = format!("it was a link to {}", to.display());
+                Err(std::io::Error::other(was).into())
+            },
+            Held::Directory(Some(was)) => {
+                let is = match there {
+                    Held::Directory(Some(is)) => is,
+                    _ => "none".to_string(),
+                };
+                let moved = format!("it was at {was} and is at {is}");
+                Err(std::io::Error::other(moved).into())
+            },
+            Held::Directory(None) => Ok(()),
+        }
+    }
+}
+
+/// The commit the repository at `at` has checked out, none where the directory is none of its own.
+fn commit_of(at: &Path) -> Option<String> {
+    at.join(".git")
+        .exists()
+        .then(|| git::head(at).ok())
+        .flatten()
+}
+
+/// A new file at `at` that nobody but its owner may read, whatever is written into it.
+fn private(at: &Path) -> std::io::Result<File> {
+    let mut how = File::options();
+    how.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut how, 0o600);
+    how.open(at)
+}
+
+/// The file or link at `at` taken away, where there is one.
+pub(super) fn gone(at: &Path) -> Result<(), ReleaseError> {
+    match std::fs::remove_file(at) {
+        Err(e) if !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            Err(e.into())
+        },
+        _ => Ok(()),
+    }
+}
+
+/// Whatever is at `at` taken away, a directory with all that is in it.
+fn cleared(at: &Path) -> Result<(), ReleaseError> {
+    if std::fs::symlink_metadata(at).is_ok_and(|there| there.is_dir()) {
+        return Ok(std::fs::remove_dir_all(at)?);
+    }
+    gone(at)
+}
+
+/// The modes of the files and the directories of a tree, each by its path from the root of it.
+#[derive(Default)]
+pub(super) struct Modes {
+    /// In the order of their paths, by which each comes after the one it lies in.
+    dirs:  BTreeMap<PathBuf, Permissions>,
+    files: BTreeMap<PathBuf, Permissions>,
+}
+
+impl Modes {
+    /// The mode of each of `files` that is a file at `root`, and of every directory one of `files` or
+    /// of `beside` lies in, the root among them.
+    pub(super) fn read<'p>(
+        root: &Path,
+        files: impl Iterator<Item = &'p String>,
+        beside: impl Iterator<Item = &'p String>,
+    ) -> Self {
+        let mut read = Self::default();
+        for path in files.map(Path::new) {
+            let there = std::fs::symlink_metadata(root.join(path));
+            if let Some(there) = there.ok().filter(|there| there.is_file()) {
+                read.files.insert(path.to_path_buf(), there.permissions());
+            }
+            read.dirs_of(root, path);
+        }
+        for path in beside.map(Path::new) {
+            read.dirs_of(root, path);
+        }
+        read
+    }
+
+    /// The directories `path` lies in at `root`, but for those that were read before.
+    fn dirs_of(&mut self, root: &Path, path: &Path) {
+        for dir in path.ancestors().skip(1) {
+            if self.dirs.contains_key(dir) {
+                break;
+            }
+            let there = std::fs::symlink_metadata(root.join(dir));
+            if let Some(there) = there.ok().filter(|there| there.is_dir()) {
+                self.dirs.insert(dir.to_path_buf(), there.permissions());
+            }
+        }
+    }
+
+    /// Every directory there again at `root`, over whatever lies in its place, and one whose mode is
+    /// not its own its owner's alone, so that what was in it can be put back unseen; and each that
+    /// could not be, with why.
+    pub(super) fn open_dirs(&self, root: &Path) -> Vec<(String, ReleaseError)> {
+        let open = |dir: &Path| -> Result<(), ReleaseError> {
+            let at = root.join(dir);
+            if !std::fs::symlink_metadata(&at).is_ok_and(|there| there.is_dir()) {
+                gone(&at)?;
+                std::fs::create_dir(&at)?;
+            }
+            Ok(std::fs::set_permissions(&at, owners_alone(&at)?)?)
+        };
+        let moved = self
+            .dirs
+            .iter()
+            .filter(|(dir, mode)| !has(&root.join(dir), mode));
+        failed(moved.map(|(dir, _)| (dir, open(dir))))
+    }
+
+    /// The mode each had, given to what is there at `root`, a directory after what lies in it; and
+    /// each that could not be given its own, with why.
+    pub(super) fn put_back(&self, root: &Path) -> Vec<(String, ReleaseError)> {
+        let moved = self
+            .files
+            .iter()
+            .chain(self.dirs.iter().rev())
+            .filter(|(path, mode)| {
+                let at = root.join(path);
+                // a link or nothing in its place has no mode to be given
+                std::fs::symlink_metadata(&at).is_ok_and(|there| !there.is_symlink())
+                    && !has(&at, mode)
+            });
+        failed(moved.map(|(path, mode)| {
+            let done = std::fs::set_permissions(root.join(path), mode.clone());
+            (path, done.map_err(ReleaseError::from))
+        }))
+    }
+}
+
+/// Whether what is at `at` has the mode `mode`, and is no link.
+fn has(at: &Path, mode: &Permissions) -> bool {
+    std::fs::symlink_metadata(at)
+        .is_ok_and(|there| !there.is_symlink() && there.permissions() == *mode)
+}
+
+/// The mode of what is at `at` with nothing let to anybody but its owner, who may do all.
+fn owners_alone(at: &Path) -> std::io::Result<Permissions> {
+    let mut mode = std::fs::symlink_metadata(at)?.permissions();
+    #[cfg(unix)]
+    std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o700);
+    #[cfg(not(unix))]
+    mode.set_readonly(false);
+    Ok(mode)
+}
+
+/// Each of `done` that failed, by its path, the root by a name of its own.
+fn failed<'p>(
+    done: impl Iterator<Item = (&'p PathBuf, Result<(), ReleaseError>)>,
+) -> Vec<(String, ReleaseError)> {
+    done.filter_map(|(path, done)| {
+        let named = path.to_string_lossy().into_owned();
+        let named = if named.is_empty() { ".".to_string() } else { named };
+        done.err().map(|why| (named, why))
+    })
+    .collect()
+}
+
+#[cfg(test)]
+#[path = "../held_at_tests.rs"]
+mod tests;
