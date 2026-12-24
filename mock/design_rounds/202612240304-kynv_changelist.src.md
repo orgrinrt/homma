@@ -89,11 +89,11 @@ As it was.
 
 ### CHANGE: `mock/crates/homma-core/src/release/as_found.rs`
 
-New: the submodules, the files git ignored, and what is tried again.
+New: the submodules, the files git ignored, and what is tried again. `AsFound::read` refuses as it did there, and `AsFound::begun` is gone, `left_open` in its place.
 
 ### NEW: `mock/crates/homma-core/src/release/held.rs`
 
-Under `as_found/`, with `Theirs` and `Modes`.
+Under `as_found/`, `Held` with `Theirs` and `Modes`.
 
 ### CHANGE: `mock/crates/homma-core/src/release/bump.rs`
 
@@ -101,11 +101,11 @@ As it was.
 
 ### CHANGE: `mock/crates/homma-core/src/release/locks.rs`
 
-New: every version, and not the one moved from alone.
+New: `Locks::undone` compares every version, and not the one moved from alone.
 
 ### CHANGE: `mock/crates/homma-core/src/release/run_error.rs`
 
-With `run.rs`, which asks at the start of a run.
+`ReleaseError::UnderWay` as it was, with `run.rs`, which asks at the start of a run.
 
 ### CHANGE: `mock/crates/homma-core/src/release/git/merged.rs`
 
@@ -113,7 +113,7 @@ New: a mailbox and a bisect forgotten.
 
 ### CHANGE: `mock/crates/homma-core/src/release/git/destination.rs`
 
-New: `Submodules`, by which the save checks and the swap passes over.
+`PushedTo::named` as it was. New: `Submodules`, which `PushedTo::push` takes, and by which the save checks and the swap passes over.
 
 ### CHANGE: `mock/crates/homma-core/src/release/git/pushed.rs`
 
