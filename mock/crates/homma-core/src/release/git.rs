@@ -85,10 +85,12 @@ mod remote;
 mod status;
 mod vars;
 pub mod work_tree;
-pub use destination::PushedTo;
+pub use destination::{PushedTo, Submodules};
 pub use ignored::not_ignored;
 pub use merged::{
     Merged,
+    REVERT,
+    all_under_way,
     changed_unpushed,
     forget_begun,
     gained,
@@ -96,7 +98,9 @@ pub use merged::{
     merge_commit,
     merged,
     share_history,
+    stashes,
     under_way,
+    unended,
 };
 pub use message::tag_message;
 pub use paths::{

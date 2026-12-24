@@ -13,6 +13,9 @@
 //! another both need it, and `cfg(test)` does not cross a crate boundary.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::release::sh;
 
 /// Every place git would read a configuration that is not a repository's own.
 pub fn global_config_paths() -> Vec<PathBuf> {
@@ -142,6 +145,59 @@ pub fn hostile_git_identity_env(cmd: &mut std::process::Command) -> &mut std::pr
     cmd
 }
 
+/// The git a test starts, which answers for the repository it is started in alone. One git started
+/// from a hook has the variables of that hook's repository, and so does every program under it, a
+/// test's fixture among them: its settings and its commits would be written there.
+pub fn git_command() -> Command {
+    let mut git = Command::new("git");
+    for var in crate::release::git::local_vars().expect("git lists its variables") {
+        git.env_remove(var);
+    }
+    git
+}
+
+/// What [`git_command`] in `dir` gives for `args`, an exit other than zero among it.
+///
+/// # Errors
+/// git could not be started.
+pub fn git_at(dir: &Path, args: &[&str]) -> Result<sh::Output, sh::Spawn> {
+    crate::release::git::named(dir, args, &[], None)
+}
+
+/// What [`git_at`] prints for `args` that go through, without the space round it.
+pub fn git(dir: &Path, args: &[&str]) -> String {
+    let out = git_at(dir, args).expect("git starts");
+    assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
+    out.stdout.trim().to_string()
+}
+
+/// The lines under `dirs` that start git by its name, as `<file>:<line>`, the files `but` left out.
+/// A test's git is one of the above.
+pub fn starts_git_itself(dirs: &[&str], but: &[&str]) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut owed: Vec<PathBuf> = dirs.iter().map(PathBuf::from).collect();
+    while let Some(at) = owed.pop() {
+        if at.is_dir() {
+            let within = std::fs::read_dir(&at).expect("a directory of the sources reads");
+            owed.extend(within.map(|one| one.expect("an entry of it reads").path()));
+            continue;
+        }
+        let is_source = at.extension().is_some_and(|ending| ending == "rs");
+        if !is_source || but.iter().any(|name| at.ends_with(name)) {
+            continue;
+        }
+        let text = std::fs::read_to_string(&at).expect("a source reads");
+        for (n, line) in text.lines().enumerate() {
+            let named = line.contains("new(\"git\")") || line.contains(", \"git\",");
+            if named || line.trim() == "\"git\"," {
+                found.push(format!("{}:{}", at.display(), n + 1));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
 /// The variables git hands a hook of the repository at `other`, with their
 /// values: its git directory, work tree, index, common directory and object
 /// store, and a key given on git's command line. A read that names its
@@ -173,12 +229,12 @@ pub fn a_hook_s_variables(other: &Path) -> [(&'static str, PathBuf); 8] {
 /// The program is git, which is there wherever a test of git runs, and which knows none of what it is
 /// asked here and says so.
 pub fn signed_commit(dir: &Path, message: &str) -> String {
-    let git = |args: &[&str], stdin: Option<&str>| {
+    let made = |args: &[&str], stdin: Option<&str>| {
         let out = crate::release::git::named(dir, args, &[], stdin).expect("git starts");
         assert!(out.ok(), "git {args:?}: {}", out.stderr);
         out.stdout.trim().to_string()
     };
-    let tree = git(&["write-tree"], None);
+    let tree = made(&["write-tree"], None);
     let parent = crate::release::git::sha(dir, "HEAD")
         .map_or_else(|_| String::new(), |p| format!("parent {p}\n"));
     let who = "t <t@t> 1788000000 +0000";
@@ -186,12 +242,16 @@ pub fn signed_commit(dir: &Path, message: &str) -> String {
         "tree {tree}\n{parent}author {who}\ncommitter {who}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n \
          -----END PGP SIGNATURE-----\n\n{message}\n"
     );
-    let id = git(
+    let id = made(
         &["hash-object", "-t", "commit", "-w", "--stdin"],
         Some(&object),
     );
-    git(&["update-ref", "HEAD", &id], None);
-    git(&["config", "gpg.program", "git"], None);
-    git(&["config", "log.showSignature", "true"], None);
+    made(&["update-ref", "HEAD", &id], None);
+    made(&["config", "gpg.program", "git"], None);
+    made(&["config", "log.showSignature", "true"], None);
     id
 }
+
+#[cfg(test)]
+#[path = "testing_tests.rs"]
+mod tests;

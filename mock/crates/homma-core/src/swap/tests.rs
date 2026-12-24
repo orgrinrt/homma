@@ -16,7 +16,7 @@ struct Two {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = sh::run(cwd, "git", args).unwrap();
+    let out = crate::testing::git_at(cwd, args).unwrap();
     assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     out.stdout.trim().to_string()
 }
@@ -286,9 +286,62 @@ fn a_remote_pushed_to_at_two_addresses_is_refused_with_nothing_pushed() {
     let said = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a")
         .unwrap_err()
         .to_string();
-    assert!(said.contains("push address"), "{said}");
+    assert!(said.contains("`origin` has 2 push addresses"), "{said}");
     for to in ["remote.git", "other.git"] {
         assert_eq!(git(&root.join(to), &["rev-parse", "main"]), tip, "{to}");
+    }
+}
+
+#[test]
+fn a_mirror_is_refused_in_words_of_its_own_with_nothing_pushed() {
+    // Mutation: a mirror left to git, whose words name flags nobody gave.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    git(&t.a, &["config", "remote.origin.mirror", "true"]);
+    let said = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a")
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("`origin` is set as a mirror"), "{said}");
+    let there = t._tmp.path().join("remote.git");
+    assert_eq!(git(&there, &["rev-parse", "main"]), tip);
+}
+
+#[test]
+fn a_write_lands_and_is_there_whatever_the_settings_do_with_submodules() {
+    // Mutation: the push left to the settings; under `only` git pushes the submodules and not the
+    // branch, and ends well, and the write is said to have landed where nothing did.
+    for (key, value) in [
+        ("push.recurseSubmodules", "only"),
+        ("push.recurseSubmodules", "on-demand"),
+        ("push.recurseSubmodules", "check"),
+        ("submodule.recurse", "true"),
+    ] {
+        let t = two();
+        let there = t._tmp.path().join("remote.git");
+        // a submodule of the trunk whose commit no remote of its own is known to have
+        let sub = t.a.join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        for args in [
+            &["init", "--quiet", "-b", "main"][..],
+            &["config", "user.email", "t@t"],
+            &["config", "user.name", "t"],
+            &["config", "commit.gpgsign", "false"],
+            &["remote", "add", "origin", there.to_str().unwrap()],
+            &["commit", "--quiet", "--allow-empty", "-m", "unsaid"],
+        ] {
+            git(&sub, args);
+        }
+        let modules = "[submodule \"sub\"]\n\tpath = sub\n\turl = ../sub\n";
+        std::fs::write(t.a.join(".gitmodules"), modules).unwrap();
+        git(&t.a, &["add", "sub", ".gitmodules"]);
+        git(&t.a, &["commit", "--quiet", "-m", "name it"]);
+        git(&t.a, &["push", "--quiet", "origin", "main"]);
+        git(&t.a, &["config", key, value]);
+        let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+        let swapped = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a").unwrap();
+        let at = git(&there, &["rev-parse", "main"]);
+        assert_eq!(swapped, Swapped::Landed(at.clone()), "{key} {value}");
+        assert_ne!(at, tip, "{key} {value}");
     }
 }
 

@@ -16,7 +16,7 @@
 
 use std::path::Path;
 
-use crate::release::git::{self, GitError, PushedTo};
+use crate::release::git::{self, GitError, PushedTo, Submodules};
 use crate::release::sh;
 
 /// What became of a swap.
@@ -45,10 +45,11 @@ pub fn swap_file(
     content: Option<&str>,
     message: &str,
 ) -> Result<Swapped, GitError> {
+    let to = PushedTo::named(cwd, remote)?;
     let tree = tree_with(cwd, base, path, content)?;
     let commit = git::trimmed(cwd, &["commit-tree", &tree, "-p", base, "-m", message])?;
-    let to = PushedTo::named(cwd, remote)?;
-    if let Err(refused) = to.push(cwd, &commit, branch) {
+    // one file is written, so no submodule moves and there is none to push or to check
+    if let Err(refused) = to.push(cwd, &commit, branch, Submodules::PassedOver) {
         // where the branch is says what became of the write; the words of the push do not, since an
         // address or a server may say any of them
         match to.tip(cwd, branch) {

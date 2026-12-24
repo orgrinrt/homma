@@ -14,7 +14,7 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::path::Path;
 
-use crate::release::git::{self, GitError, Merged, PushedTo};
+use crate::release::git::{self, GitError, Merged, PushedTo, Submodules};
 
 /// What is committed before the branch is pushed.
 #[derive(Debug, Clone, Copy)]
@@ -389,7 +389,7 @@ fn pushed(
         }
         owed = true;
         let commits = git::gained(cwd, &head, there.as_deref(), to.name())?;
-        let push = to.push(cwd, &head, branch);
+        let push = to.push(cwd, &head, branch, Submodules::Checked);
         let now = to.tip(cwd, branch);
         let landed = match &now {
             Ok(Some(now)) => holds(cwd, to, branch, now, &head),
