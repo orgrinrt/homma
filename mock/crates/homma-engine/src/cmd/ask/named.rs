@@ -20,18 +20,46 @@ macro_rules! closing {
     };
 }
 
+/// Marks that may open around the second of the two, or around a number alone.
+macro_rules! opening {
+    () => {
+        r##"[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##
+    };
+}
+
+/// The number of a line, in marks of its own or none, after the sign or the word for one or not.
+macro_rules! number {
+    () => {
+        concat!(
+            opening!(),
+            r##"(?:#\s*|no\.\s*|number\s+)?"##,
+            opening!(),
+            r"\d+"
+        )
+    };
+}
+
 /// Marks that may close around the name of a file, then a line of it, by each way one is written.
 const AFTER_A_NAME: &str = concat!(
     closing!(),
-    r##"(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##
+    r##"(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+"##,
+    number!(),
+    ")"
 );
 
 /// A line of a file before its name, marks that may close around the line, and marks that may open
 /// around the name.
 const BEFORE_A_NAME: &str = concat!(
-    r##"\blines?\s+\d+(?:\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*\d+)*"##,
+    r"\blines?\s+",
+    number!(),
+    "(?:",
     closing!(),
-    r##"\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##
+    r"\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*",
+    number!(),
+    ")*",
+    closing!(),
+    r"\s+(?:of|in)\s+(?:the\s+file\s+)?",
+    opening!()
 );
 
 /// How many brackets inside one another are looked at.

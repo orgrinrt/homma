@@ -270,11 +270,11 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
             }
             continue;
         };
-        if !pairs_alone(square.as_str()) && !names_an_input(square.as_str(), inputs) {
+        let square = &prose[square.range()];
+        if !pairs_alone(square) && !names_an_input(square, inputs) {
             continue;
         }
         let places: Vec<String> = square
-            .as_str()
             .split(',')
             .map(|place| {
                 lines_of(place.trim(), quotes, inputs).ok_or_else(|| {
@@ -342,7 +342,7 @@ fn split_places(pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
         let held = &square[1];
         held.contains('"') && names_an_input(held, inputs)
     }) {
-        Some(square) => stands_as_a_place(&square[0]),
+        Some(square) => stands_as_a_place(&bare[square.get(0).expect("a match is there").range()]),
         None => Ok(()),
     }
 }

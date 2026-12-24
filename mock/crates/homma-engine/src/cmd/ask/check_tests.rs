@@ -148,6 +148,15 @@ fn a_line_of_an_input_by_its_name_refuses_the_answer() {
         "\r- 1:99: gamma",
         "lines 9-12 in `src/deep/one.md`",
         "two.rs:1",
+        "line `99` of one.md",
+        "line **99** of one.md",
+        "line #99 of one.md",
+        "line number 99 of one.md",
+        "line [99] of one.md",
+        "lines `9` and `12` of one.md",
+        "one.md, line `99`",
+        "one.md, line no. 99",
+        "one.md at line # **99**",
     ] {
         let said = over_paths(&format!("beta, {refused}, is so [1:1]."));
         let why = said.expect_err(refused);
@@ -390,6 +399,14 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[b.rs. line 5]",
         "[0, 5) and [other.md:5]",
         "[other.md:5, 7)]",
+        "[line `5` of other.md]",
+        "[line **5** of other.md]",
+        "[line #5 of other.md]",
+        "[line [5] of other.md]",
+        "[other.md, line `5`]",
+        "[line 5 of App.Rst.]",
+        "[App.Rst. line 5]",
+        "[see (5, 9] of other.md:5]",
     ] {
         let why = over_paths(&format!("beta {refused} is so [1:1].")).expect_err(refused);
         assert!(why.contains("stands in it as a place"), "{refused}: {why}");
@@ -427,6 +444,7 @@ fn a_half_open_range_is_no_bracket_of_a_place() {
         "the range [0, 5) of other.md:5 is one [1:1] and (5, 9]",
         "[0, 5) holds a ratio of 1:1 and (5, 9] none [1:1]",
         "[0, 5) holds \"alpha\", 1:1 to (5, 9] [1:1]",
+        "[-1, 2.5) of other.md:5 is one [1:1] and (+5, 9.5]",
     ] {
         let said = over_paths(held);
         let printed = held.replace("[1:1]", "[src/deep/one.md:1]");
@@ -434,6 +452,15 @@ fn a_half_open_range_is_no_bracket_of_a_place() {
             said.as_ref().is_ok_and(|said| said.ends_with(&printed)),
             "{held}: {said:?}"
         );
+    }
+    // What a refusal names is the answer's own words, the range in them.
+    for (refused, named) in [
+        ("[1:9 [0, 5)]", "`1:9 [0`"),
+        ("[\"alpha\", 1:99 (5, 9]]", "1:99 (5, 9]]`"),
+        ("[other.md:5 [0, 5)]", "`[other.md:5 [0, 5)]`"),
+    ] {
+        let why = over_paths(&format!("{refused} [1:1].")).expect_err(refused);
+        assert!(why.contains(named), "{refused}: {why}");
     }
     for refused in ["[1:2, 5)]", "[0, 5) and [1:3]", "[1:2 (5, 9]]"] {
         assert!(
