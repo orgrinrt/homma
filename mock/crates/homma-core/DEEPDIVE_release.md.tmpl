@@ -1001,8 +1001,9 @@ commits it. A file the command leaves in conflict refuses whatever began it, sin
 it holds the marks of both sides. A file that was there before the command, and that
 git did not list, refuses the bump where git lists it as new, since the commit would
 publish what git ignored: the command moved it, or gave it a second name, and may
-copy it instead. So does a repository of its own that was there before and git lists
-as new, which the commit would hold as a submodule with no address. One moved
+copy it instead. So does a repository of its own that git ignored and lists as new,
+which the commit would hold as a submodule with no address. What git ignores where it
+lies is not committed, staged by the command or not, and refuses nothing. One moved
 over a file git tracks is the change of that file. A command that commits in a
 submodule pushes that commit itself, since the push of the bump is refused where
 nobody else has it and the submodule is then at a commit the next run refuses over.
@@ -1045,7 +1046,7 @@ kept from the commit. What the command loses is lost by the command alone.
 
 The step is whole or it did not happen. Nothing is under way in the clone when it
 begins, so whatever is afterwards is the command's. A clone with a directory git says
-it cannot open is refused before anything is written, since what is in it would be new
+it cannot open, one in a submodule aside, is refused before anything is written, since what is in it would be new
 to git once a command opened it. Before its first write it refuses,
 naming the file, where git ignores one the bump must commit or was told by its
 owner to pass over a change in it, since the bump could not both commit that
@@ -1071,9 +1072,13 @@ its defaults what of a file it compares, whatever its settings say, so a change 
 same length in the same second is one.
 
 The text of each such file that is not as it was is written beside its place before
-anything is taken away or written over, its owner's alone until it has the mode of its
-file, and goes into its place from there. So a write that fails, on a full disk say,
-leaves a text where it was or beside, and a run that is killed leaves it beside. It is
+anything is taken away or written over, and goes into its place from there. So a write
+that fails, on a full disk say, leaves a text where it was or beside, and a run that is
+killed leaves it beside. Where it cannot be written beside at all, a file that is the
+same one still is written in place all the same, and a write that fails there too
+leaves the text in no file. A text beside is its owner's alone as long as it is there,
+whatever the mode of its file, since the directory it is in can let in more than the
+one it came from. It is
 under the name of the file with `.was` after it, more than once where that name is
 taken, in the nearest directory of the clone. It never takes the name of a file git
 tracks, of one that was changed or new, or of a directory of either, since each of
