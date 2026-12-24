@@ -1,0 +1,50 @@
+49331c74 chore: lock src changelist 202612240645-yr8i
+0697b1c7 test: record the suite over the narrowing, the check and the branches
+b9d58065 docs: name the files the plan of the source comes to
+46c30acf chore: lock doc changelist 202612240645-yr8i
+342c73bd docs: say every way a guard's call lands and which numbers are lines
+fee01640 docs: plan what the first form of the narrowing and the check missed
+a6a818fa chore: unlock design round, deprecate its locked design
+d6dddbc0 fix: read a range of lines after the word and a file by its whole name
+5cb8a51f fix: leave a hook of another directory to the person it belongs to
+0c5a3e15 fix: narrow a call as before in every directory and see deeper paths
+a3006db3 chore: lock doc changelist 202612240645-yr8i
+de7ec40f docs: say what a guard does not see and which numbers are lines
+39427e5e docs: correct what running the design showed
+746740a0 chore: unlock design round, deprecate its locked design
+74478dec fix: give the whole line of a render of none in its document
+aad3fe64 fix: end the branches report on a git that does not know the call
+3aa5628d fix: read a bracket that shares a range and more forms of a line
+2b535bcb fix: name a registration no wrapper gives and say what a check read
+81aff9f5 fix: land in a repository what may be its own for a hook that blocks
+e04ec002 test: hold what three reviews left of hooks, answers and branches
+3baa1ee7 docs: plan the source of what three reviews left
+583921dc chore: lock doc changelist 202612240645-yr8i
+31d4d361 docs: design what three reviews left of hooks, answers and branches
+aef2d582 docs: plan the design of what three reviews left
+f81e0ca7 docs: open a round on what three reviews left
+f4f83cce feat: read the script a hook's shell is asked and choose its rows
+ed8af795 test: record the suite over the merge with where a release pushes
+3b7212eb chore: merge dev into work/homma-hook-rows-and-choices
+74b7aa68 fix: name where each push of a release goes and put back a bump's loss
+1eb2d852 chore: close design round 202612232214-dnno
+7c4448e9 chore: lock src changelist 202612232214-dnno
+5de1ccf7 test: record the suite over the last review
+f043844b fix: look for no line in a quoted text, and check kept answers anew
+a87c3c5c fix: report a template no class names where none is given too
+d977fcdc test: record the suite over the merge and what the reviews found
+ebdf24f9 fix: read a git that a shell saw killed as one cut off
+669592bd fix: take no place for the line of a file named before it
+a05a3454 test: record the suite over where a release pushes and puts back
+483570ca chore: close design round 202612240048-icdq
+3398d299 chore: lock src changelist 202612240048-icdq
+89f6894a fix: put back what a refused bump lost and read more of what it left
+9d958dbc fix: name where each push of a release goes and refuse a split remote
+8e4c8a84 chore: regenerate generated files after merge
+aa4961c2 chore: merge dev into work/homma-hook-rows-and-choices
+e161f2e6 fix: say no template by name where a render gives none
+bb71a61b docs: list the source changes of the round
+3e16619e chore: lock doc changelist 202612240048-icdq
+c0db1262 docs: say where a release pushes and what a refused bump puts back
+ed166deb docs: list the design changes of the round
+2cb0d7cd docs: open a round on where a release pushes and what a bump leaves
