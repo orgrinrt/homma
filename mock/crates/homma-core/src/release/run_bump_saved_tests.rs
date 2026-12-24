@@ -247,3 +247,37 @@ fn a_lock_is_beside_its_place_after_a_refusal_in_a_clone_that_is_reached_by_a_li
     assert_eq!(read(&f, "Cargo.lock"), "a token\n", "{said}");
     assert_eq!(read(&f, "Cargo.lock.was"), lock, "{said}");
 }
+
+#[test]
+fn a_directory_in_the_place_of_a_tracked_file_refuses_the_bump_and_publishes_nothing_in_it() {
+    // Mutation: such a name staged by force and committed, with all that is in the directory, a key
+    // that a rule ignores by its ending among it. git refuses the commit of it.
+    for made in ["", "echo seen > lib.rs/x\n"] {
+        let f = commanded(&format!(
+            "sh make.sh\nrm lib.rs\nmkdir lib.rs\n{made}mv my.key lib.rs/\n"
+        ));
+        put(&f, ".git/info/exclude", "*.key\n");
+        put(&f, "my.key", "a key\n");
+        let tip = f.git(&["rev-parse", "origin/dev"]);
+        let said = refused(&f);
+        assert_eq!(f.git(&["rev-parse", "origin/dev"]), tip, "{said}");
+        assert_eq!(read(&f, "lib.rs/my.key"), "a key\n", "{said}");
+        assert!(
+            left(&said).contains("lib.rs (a directory is there"),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn a_file_in_a_repository_that_lost_its_git_directory_is_not_published() {
+    // Mutation: what was there before asked while the command's own index hides it, and not of the
+    // list the commit is made from.
+    let script = "sh make.sh\ngit init -q new\ngit -C new -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m 'chore: one'\ngit add new 2>&1\nrm -rf new/.git\nmv ignored.txt new/token\n";
+    let f = commanded(script);
+    put(&f, "ignored.txt", "a token\n");
+    let tip = f.git(&["rev-parse", "origin/dev"]);
+    let said = refused(&f);
+    assert!(said.contains("new/token was there before"), "{said}");
+    assert_eq!(f.git(&["rev-parse", "origin/dev"]), tip);
+}

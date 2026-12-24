@@ -106,6 +106,13 @@ fn written(
     // what a command staged is read as what it changed, and a file written through a link is
     // committed where it lies
     found.set_index()?;
+    // of the list the commit is made from, which what the command staged can have hidden a part of
+    if let (Some(hook), Some(left)) = (plan.hooks.last(), found.left_open()?) {
+        return Err(ReleaseError::PreReleaseLeft {
+            hook: hook.to_string(),
+            left,
+        });
+    }
     for made in found.changed_since()? {
         if !paths.contains(&made) {
             paths.push(made);
