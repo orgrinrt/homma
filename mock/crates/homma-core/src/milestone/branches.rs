@@ -79,15 +79,33 @@ fn in_one_go<T, A>(
     }
 }
 
-/// What `git` prints for `args`, `stdin` written to it, and why it failed where it did.
-fn printed(root: &Path, args: &[&str], stdin: Option<&str>) -> (String, Option<String>) {
+/// How a start of git failed, with why.
+enum Failed {
+    /// It ended by itself, so all it had to say is said.
+    Ended(String),
+    /// A signal ended it, or it was not run to its end, so it may have more to say than it did.
+    Cut(String),
+}
+
+/// What `git` prints for `args`, `stdin` written to it, and how it failed where it did.
+fn printed(root: &Path, args: &[&str], stdin: Option<&str>) -> (String, Option<Failed>) {
     match crate::release::git::named(root, args, &[], stdin) {
         Ok(out) if out.ok() => (out.stdout, None),
+        Ok(out) if out.status.is_some() => {
+            let why = why_of(&out.stderr);
+            (out.stdout, Some(Failed::Ended(why)))
+        },
+        Ok(out) if out.stderr.trim().is_empty() => {
+            (
+                out.stdout,
+                Some(Failed::Cut("a signal ended git".to_string())),
+            )
+        },
         Ok(out) => {
             let why = why_of(&out.stderr);
-            (out.stdout, Some(why))
+            (out.stdout, Some(Failed::Cut(why)))
         },
-        Err(e) => (String::new(), Some(e.to_string())),
+        Err(e) => (String::new(), Some(Failed::Cut(e.to_string()))),
     }
 }
 
@@ -95,7 +113,7 @@ fn printed(root: &Path, args: &[&str], stdin: Option<&str>) -> (String, Option<S
 fn said(root: &Path, args: &[&str], stdin: Option<&str>) -> Result<String, String> {
     match printed(root, args, stdin) {
         (said, None) => Ok(said),
-        (_, Some(why)) => Err(why),
+        (_, Some(Failed::Ended(why) | Failed::Cut(why))) => Err(why),
     }
 }
 
@@ -125,19 +143,29 @@ fn in_form<A>(read: Option<A>) -> Result<A, String> {
     read.ok_or_else(|| OUT_OF_FORM.to_string())
 }
 
-/// What merging each of `tips` into `trunk` came to, in order. Git prints a merge as it is made and ends
-/// at the first it refuses, which is then the one after the last it printed, and the merges go on after
-/// that one, so each is made once.
+/// What merging each of `tips` into `trunk` came to, in order. Git ends at the first merge it refuses,
+/// having printed all before it, so that is the one after the last printed, and the merges go on after
+/// it, each made once. Where it was cut off it may have printed none of what it made, so which merge that
+/// was in is not known, and each branch left is asked of alone.
 fn merged(root: &Path, trunk: &str, tips: &[&str]) -> Vec<Result<Merged, String>> {
     let mut merged = Vec::with_capacity(tips.len());
     while merged.len() < tips.len() {
         let left = &tips[merged.len() ..];
         let pairs: String = left.iter().map(|tip| format!("{trunk} {tip}\n")).collect();
         let args = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "--stdin"];
-        let (said, why) = printed(root, &args, Some(&pairs));
+        let (said, failed) = printed(root, &args, Some(&pairs));
         merged.extend(merges_of(&said).into_iter().take(left.len()).map(Ok));
-        if merged.len() < tips.len() {
-            merged.push(Err(why.unwrap_or_else(|| OUT_OF_FORM.to_string())));
+        let left = &tips[merged.len() ..];
+        match failed {
+            _ if left.is_empty() => {},
+            Some(Failed::Cut(_)) if tips.len() > 1 => {
+                merged.extend(
+                    left.chunks(1)
+                        .flat_map(|one| self::merged(root, trunk, one)),
+                );
+            },
+            Some(Failed::Ended(why) | Failed::Cut(why)) => merged.push(Err(why)),
+            None => merged.push(Err(OUT_OF_FORM.to_string())),
         }
     }
     merged

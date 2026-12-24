@@ -406,31 +406,63 @@ fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
         "a  land  1 lines  1 commits",
         "c  merge-trunk  2 lines  1 commits  conflicts: 1 file",
     );
-    for (sub, read, starts) in [
+    let stops = "echo 'fatal: not that one' >&2; exit 128";
+    // It has written each merge before that one, as git has where it ends by itself.
+    let refuses = format!("sed '/B_TIP/,$d' \"$0.in\" | \"$real\" \"$@\"; {stops}");
+    for (sub, ends, why, read, starts) in [
         // All three, and then each alone.
-        ("rev-list", "0 lines  0 commits", 1 + 3),
-        ("rev-parse", "0 lines  1 commits", 1 + 3),
-        ("diff-tree", "0 lines  1 commits", 1 + 3),
+        (
+            "rev-list",
+            stops,
+            "fatal: not that one",
+            "0 lines  0 commits",
+            1 + 3,
+        ),
+        (
+            "rev-parse",
+            stops,
+            "fatal: not that one",
+            "0 lines  1 commits",
+            1 + 3,
+        ),
+        (
+            "diff-tree",
+            stops,
+            "fatal: not that one",
+            "0 lines  1 commits",
+            1 + 3,
+        ),
         // All three, and then the one after the merge that was refused.
-        ("merge-tree", "1 lines  1 commits", 1 + 1),
+        (
+            "merge-tree",
+            &refuses,
+            "fatal: not that one",
+            "1 lines  1 commits",
+            1 + 1,
+        ),
+        // Killed, it has written nothing of what it merged, so it is each alone again.
+        (
+            "merge-tree",
+            "kill -KILL $$",
+            "a signal ended git",
+            "1 lines  1 commits",
+            1 + 3,
+        ),
     ] {
         let shims = tempfile::tempdir().unwrap();
-        // It counts the calls that read a branch, and fails where the tip of `b` is among its words or in
-        // its input, having made each merge before that one.
+        // It counts the calls that read a branch, and ends so where the tip of `b` is among its words or in
+        // its input.
         let path = git_through(
             shims.path(),
             &r#"if [ "$1" = SUB ]; then
   : > "$0.in"
   case "$*" in *--stdin*) cat > "$0.in" ;; esac
   case "$* $(cat "$0.in")" in *A_TIP*|*B_TIP*|*C_TIP*) echo started >> "$0.starts" ;; esac
-  case "$* $(cat "$0.in")" in *B_TIP*)
-    [ "$1" = merge-tree ] && sed '/B_TIP/,$d' "$0.in" | "$real" "$@"
-    echo 'fatal: not that one' >&2
-    exit 128 ;;
-  esac
+  case "$* $(cat "$0.in")" in *B_TIP*) ENDS ;; esac
   exec < "$0.in"
 fi"#
             .replace("SUB", sub)
+            .replace("ENDS", ends)
             .replace("A_TIP", &tips[0])
             .replace("B_TIP", &tips[1])
             .replace("C_TIP", &tips[2]),
@@ -441,10 +473,14 @@ fi"#
             .output()
             .unwrap();
         let said = String::from_utf8(out.stdout).unwrap();
-        let b = format!("b  unreadable  {read}  reason: fatal: not that one");
-        assert_eq!(said.lines().collect::<Vec<_>>(), [a, &b, c], "{sub}");
+        let b = format!("b  unreadable  {read}  reason: {why}");
+        assert_eq!(
+            said.lines().collect::<Vec<_>>(),
+            [a, &b, c],
+            "{sub}: {ends}"
+        );
         let started = std::fs::read_to_string(shims.path().join("git.starts")).unwrap();
-        assert_eq!(started.lines().count(), starts, "{sub}");
+        assert_eq!(started.lines().count(), starts, "{sub}: {ends}");
     }
 }
 
