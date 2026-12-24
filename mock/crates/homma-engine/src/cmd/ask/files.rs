@@ -66,7 +66,7 @@ does, write the one line `none`.
 
 /// The version of the check below. A kept answer was checked when it was made and is printed as it is, so
 /// one is of the key of each: a check that refuses more is another.
-const CHECK: &str = "4";
+const CHECK: &str = "5";
 
 /// What an answer with no quote opens with.
 const NOT_HELD: &str = "not in the files";

@@ -6,6 +6,7 @@
 //! The check of an answer over files: every quote above it, and the whole of the answer below them, is
 //! held by the inputs before anything of it is printed.
 
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -99,7 +100,7 @@ pub(super) fn printed(said: &str, inputs: &[Input]) -> Result<String, String> {
     let mut told = String::new();
     let pieces = pieces(answer)?;
     named_places(answer, &pieces, inputs)?;
-    files_in_brackets(answer, &pieces)?;
+    files_in_brackets(answer, &pieces, inputs)?;
     split_places(answer, &pieces, inputs)?;
     for piece in pieces {
         match piece {
@@ -237,14 +238,60 @@ static SQUARE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[([^\[\]]*)\]").expect("the pattern reads"));
 
 /// `text` with a mark in place of each bracket of a half-open range, `[0, 5)` or `(5, 9]`, a byte for a
-/// byte. Such a range is the text's own, and its square bracket would be paired with another's.
+/// byte. Such a range is the text's own, and its square bracket would be paired with another's. A bracket
+/// that has no other half of its own takes the one of a range next to it, which is then left as it is: a
+/// person reads `[see 1:9 (5, 9]` as a bracket.
 fn less_ranges(text: &str) -> String {
     static RANGE: LazyLock<Regex> = LazyLock::new(|| {
-        let ends = r"(\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*)";
+        let ends = r"\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*";
         Regex::new(&format!(r"\[{ends}\)|\({ends}\]")).expect("the pattern reads")
     });
-    RANGE.replace_all(text, "'${1}${2}'").into_owned()
+    let bytes = text.as_bytes();
+    // Each range, by its ends, and by which of them is square.
+    let ranges: Vec<(usize, usize, usize)> = RANGE
+        .find_iter(text)
+        .map(|range| {
+            let (first, last) = (range.start(), range.end() - 1);
+            (first, last, if bytes[first] == b'[' { first } else { last })
+        })
+        .collect();
+    let of_a_range = |at: usize| ranges.iter().any(|(.., square)| *square == at);
+    // The square brackets with no other half, once those of no range are paired with one another.
+    let mut alone = BTreeSet::new();
+    let mut open = Vec::new();
+    for (at, byte) in bytes.iter().enumerate() {
+        match byte {
+            b'[' | b']' if of_a_range(at) => {
+                alone.insert(at);
+            },
+            b'[' => open.push(at),
+            b']' if open.pop().is_none() => {
+                alone.insert(at);
+            },
+            _ => {},
+        }
+    }
+    alone.extend(open);
+    let alone: Vec<usize> = alone.into_iter().collect();
+    let shared = |square: usize| {
+        alone.windows(2).any(|next| {
+            next.contains(&square)
+                && (bytes[next[0]], bytes[next[1]]) == (b'[', b']')
+                && of_a_range(next[0]) != of_a_range(next[1])
+        })
+    };
+    let mut less = text.to_string();
+    for (first, last, square) in &ranges {
+        if !shared(*square) {
+            less.replace_range(*first ..= *first, IN_ITS_PLACE);
+            less.replace_range(*last ..= *last, IN_ITS_PLACE);
+        }
+    }
+    less
 }
+
+/// What stands for a bracket of a range, a byte that is no mark around a name or a number.
+const IN_ITS_PLACE: &str = "~";
 
 /// `prose` with every place in it written by the name of its input, each one a quote names.
 ///

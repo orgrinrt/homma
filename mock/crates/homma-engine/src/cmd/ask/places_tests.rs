@@ -11,7 +11,9 @@ use super::tests::over_paths;
 /// Holds an answer of `said` to being refused for a place that stands in it.
 fn refused(said: &str) {
     let why = over_paths(&format!("beta {said} is so [1:1].")).expect_err(said);
-    assert!(why.contains("stands in it as a place"), "{said}: {why}");
+    // The second is what is said of a bracket that begins as a place does, and holds none a quote names.
+    let named = ["stands in it as a place", "a place it quotes nothing of"];
+    assert!(named.iter().any(|w| why.contains(w)), "{said}: {why}");
 }
 
 /// Holds an answer of `said` to being printed with it as it is.
@@ -54,12 +56,11 @@ fn a_bracket_whose_other_half_is_a_range_s_is_a_bracket() {
 #[test]
 fn a_number_beside_a_name_is_a_line_in_each_way_it_is_written() {
     for said in [
-        "[other.md: 5]",
         "[other.md: #5]",
         "[other.md: no. 5]",
         "[other.md: **5**]",
         "[other.md: `5`, the end]",
-        "[other.md: 5; b.rs]",
+        "[other.md: #5; b.rs]",
         "[one.md: 5]",
         "[other.md:{5}]",
         "[other.md:L[5]]",
@@ -91,6 +92,7 @@ fn a_count_or_a_range_beside_a_name_is_no_line_of_it() {
         "one.md: 5 of them",
         "one.md: #5 is open",
         "[other.md: 5 of them]",
+        "[Node.js: 20] and [other.md: 5]",
         "[other.md: **5** lines]",
         "one.md:[0, 5)",
         "one.md:(0, 5]",

@@ -31,14 +31,14 @@ macro_rules! close {
 /// input holds, and nothing is looked for in it.
 macro_rules! open_number {
     () => {
-        r"[`*_'\u{2018}(\[<]"
+        r"[`*_'\u{2018}(\[<{]"
     };
 }
 
 /// A mark that may close around a number.
 macro_rules! close_number {
     () => {
-        r"[`*_'\u{2019})\]>]"
+        r"[`*_'\u{2019})\]>}]"
     };
 }
 
@@ -57,7 +57,7 @@ macro_rules! between {
 }
 
 /// A number, or more of them, in marks that close around nothing else, so the first number of a place or of
-/// words in marks is none.
+/// words in marks is none. One after the first may be a column.
 macro_rules! in_marks {
     ($number:expr) => {
         concat!(
@@ -66,27 +66,72 @@ macro_rules! in_marks {
             $number,
             "(?:",
             between!(),
-            $number,
-            ")*",
+            r"(?:L|col(?:umn)?\.?\s*|",
+            sign!(),
+            r")?\d+)*",
             close_number!()
         )
+    };
+}
+
+/// A number after a sign or the word for one or neither, in marks or not.
+macro_rules! numbered {
+    () => {
+        concat!(
+            sign!(),
+            r"?(?:\d+|",
+            in_marks!(concat!(sign!(), r"?\d+")),
+            ")"
+        )
+    };
+}
+
+/// A number after an `L`, in marks with it or of its own.
+macro_rules! after_an_l {
+    () => {
+        concat!(
+            r"(?:L\d+|L",
+            in_marks!(r"\d+"),
+            "|",
+            in_marks!(r"L\d+"),
+            ")"
+        )
+    };
+}
+
+/// What stands between the name of a file and the word `line`.
+macro_rules! to_the_word {
+    () => {
+        r"(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)"
     };
 }
 
 /// Marks that may close around the name of a file, then a line of it, by each way one is written.
 const AFTER_A_NAME: &str = concat!(
     close!(),
-    r"*(?:(?:\s*[:\u{ff1a}]\s*|#|\s+)(?:L\d+|",
-    in_marks!(r"L\d+"),
-    r")|\s?[:\u{ff1a}](?:[`*_]*\d+|",
-    sign!(),
-    r"\d+|",
-    in_marks!(concat!(sign!(), r"?\d+")),
-    r")|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+",
-    sign!(),
-    r"?(?:\d+|",
-    in_marks!(concat!(sign!(), r"?\d+")),
-    "))"
+    r"*(?:(?:\s*[:\u{ff1a}]\s*|#|\s+)",
+    after_an_l!(),
+    r"|\s?[:\u{ff1a}](?:[`*_]*\d+|",
+    numbered!(),
+    ")|",
+    to_the_word!(),
+    r"(?:(?:at|on)\s+)?lines?\s+",
+    numbered!(),
+    "|",
+    to_the_word!(),
+    in_marks!(concat!(r"lines?\s+", sign!(), r"?\d+")),
+    ")"
+);
+
+/// The same after a colon and a blank, which outside a square bracket and before other words is a count. One
+/// with no sign and no mark, `[Node.js: 20]`, is a line only of a file the question gave.
+const AFTER_A_BLANK: &str = concat!(
+    close!(),
+    r"*\s?[:\u{ff1a}]\s+(?:(?<bare>\d+)|",
+    numbered!(),
+    ")",
+    close!(),
+    r"*\s*(?:[,;]|$)"
 );
 
 /// A line of a file before its name, with marks that may stand around the line, its number and the name.
@@ -156,11 +201,7 @@ pub(super) fn named_places(
     pieces: &[Piece<'_>],
     inputs: &[Input],
 ) -> Result<(), String> {
-    let mut names: Vec<String> = inputs
-        .iter()
-        .filter_map(|input| input.name.rsplit('/').next())
-        .map(regex::escape)
-        .collect();
+    let mut names: Vec<String> = inputs.iter().map(last_part).map(regex::escape).collect();
     // The longest first, since the pattern takes the first that fits.
     names.sort_by_key(|name| std::cmp::Reverse(name.len()));
     names.dedup();
@@ -170,8 +211,10 @@ pub(super) fn named_places(
     ))
     .map_err(|e| format!("the names of the inputs do not read as a pattern: {e}"))?;
     let quoted = quoted(pieces);
+    // A range beside a name is a range, and no line of it.
+    let text = less_ranges(answer);
     let mut from = 0;
-    while let Some(found) = named.captures_at(answer, from) {
+    while let Some(found) = named.captures_at(&text, from) {
         let whole = found.get(0).expect("a match is there");
         let longer = found
             .name("name")
@@ -182,11 +225,16 @@ pub(super) fn named_places(
             continue;
         }
         if !in_one(&quoted, &whole.range()) {
-            return stands_as_a_place(whole.as_str());
+            return stands_as_a_place(&answer[whole.range()]);
         }
         from = whole.end();
     }
     Ok(())
+}
+
+/// The last part of the path of `input`, which is the name a place in it is printed by.
+fn last_part(input: &Input) -> &str {
+    input.name.rsplit('/').next().unwrap_or(&input.name)
 }
 
 /// Whether a name after `before` is the end of a longer one. A letter of a script with no cases, which is
@@ -203,11 +251,15 @@ fn goes_on_from_a_word(before: &str) -> bool {
 ///
 /// # Errors
 /// The bracket.
-pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<(), String> {
+pub(super) fn files_in_brackets(
+    answer: &str,
+    pieces: &[Piece<'_>],
+    inputs: &[Input],
+) -> Result<(), String> {
     static NAMED: LazyLock<Regex> = LazyLock::new(|| {
         let name = r##"[^\s:,;`*'"()\[\]{}<>#\u{201c}\u{201d}\u{ab}\u{bb}]+"##;
         Regex::new(&format!(
-            r"(?i){BEFORE_A_NAME}(?:\bkept\s+\d+|(?<late>{name}))|(?:\bkept\s+\d+|(?<name>{name})){AFTER_A_NAME}"
+            r"(?i){BEFORE_A_NAME}(?:\bkept\s+\d+|(?<late>{name}))|(?:\bkept\s+\d+|(?<name>{name}))(?:{AFTER_A_NAME}|{AFTER_A_BLANK})"
         ))
         .expect("the pattern reads")
     });
@@ -234,7 +286,14 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
             while let Some(found) = NAMED.captures_at(held.as_str(), from) {
                 let place = found.get(0).expect("a match is there").range();
                 let name = found.name("late").or_else(|| found.name("name"));
-                if let Some(name) = name.filter(|name| !is_a_file(name.as_str())) {
+                // A number and no more after a blank is a count or a version, but of a file the question gave.
+                let counts = |name: &str| {
+                    let given = |input| last_part(input).eq_ignore_ascii_case(name);
+                    found.name("bare").is_some() && !inputs.iter().any(given)
+                };
+                if let Some(name) =
+                    name.filter(|name| !is_a_file(name.as_str()) || counts(name.as_str()))
+                {
                     // A word. What follows it may still be a line before the name of a file.
                     from = name.end();
                     continue;
@@ -258,9 +317,13 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
     Ok(())
 }
 
+/// The last parts of two letters a word cut short has, those of degrees: `M.Sc.`.
+const ENDS_OF_TWO: [&str; 3] = ["Sc", "Ed", "Th"];
+
 /// Whether `name` is one a file has: with a letter after a dot, or in the part after its last slash. The
 /// host of a link is none, and nor is a word cut short, `e.g.` or `Ph.D.`: one that ends with a dot, each
-/// part of which is a letter, or one or two that begin with a capital.
+/// part of which is a letter, or one or two that begin with a capital, and the last of them a letter or one
+/// of [`ENDS_OF_TWO`], since a sentence may end with a file, `X.Rs.`.
 fn is_a_file(name: &str) -> bool {
     if name
         .strip_prefix("//")
@@ -268,11 +331,15 @@ fn is_a_file(name: &str) -> bool {
     {
         return false;
     }
-    let short = name.ends_with('.')
-        && name.split('.').all(|part| {
+    let short = name.strip_suffix('.').is_some_and(|word| {
+        let mut parts = word.split('.');
+        let last = parts.next_back().unwrap_or_default();
+        let fits = |part: &str| {
             let most = if part.starts_with(char::is_uppercase) { 2 } else { 1 };
             part.chars().count() <= most
-        });
+        };
+        (last.chars().count() == 1 || ENDS_OF_TWO.contains(&last)) && parts.all(fits)
+    });
     let after_a_dot = name
         .split('.')
         .skip(1)
