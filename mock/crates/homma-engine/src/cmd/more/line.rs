@@ -298,7 +298,7 @@ impl<C, H, T: Holds<C, I>, I> Holds<C, There<I>> for Cons<H, T> {}
 /// A trail that reaches `C`: its nearest command holds `C`, each command on it is held by the next,
 /// and the last is the root.
 #[diagnostic::on_unimplemented(
-    message = "the trail does not reach `{C}` from the root, or it is the root, whose flags are the caller's to give"
+    message = "the trail does not reach `{C}` from the root, or it is the root, whose flags no verb gives"
 )]
 pub trait Reaches<C, I>: Trail {}
 impl<C, R: Root, I> Reaches<C, I> for Cons<R, Empty>
@@ -314,6 +314,30 @@ where
     N::Sub: Holds<C, I>,
     Cons<U, P>: Reaches<N, J>,
 {
+}
+
+/// The flag `F` with its value written onto it: the reader takes no separated value that opens with a
+/// dash.
+fn valued<F: Flag, V>(value: &Word<V>) -> String {
+    format!("--{}={}", F::LONG, value.text)
+}
+
+/// A flag of the root with its value, which a line is written out under and not built with: the root
+/// is on every trail, and what its flags say is the call's and no verb's, so the frame alone reaches it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Above(String);
+
+impl Above {
+    /// The flag `F` of the root `R` with `value`.
+    #[must_use]
+    pub(super) fn of<R: Root, F: Flag, I>(value: &Word<<F::Kind as Valued>::Of>) -> Self
+    where
+        F::Kind: Valued,
+        R::Flags: Places,
+        <R::Flags as Places>::Fresh: Give<F, I, Was: Free>,
+    {
+        Self(valued::<F, _>(value))
+    }
 }
 
 /// What a line holds in its type alone: the command, its trail, the places of its flags and the
@@ -378,8 +402,7 @@ where
         self.now()
     }
 
-    /// With the flag `F` and its value, written onto it: the reader takes no separated value that
-    /// opens with a dash.
+    /// With the flag `F` and its value.
     #[must_use]
     pub fn with_value<F: Flag, I>(
         mut self,
@@ -389,7 +412,7 @@ where
         F::Kind: Valued,
         G: Give<F, I, Was: Free>,
     {
-        self.flags.push(format!("--{}={}", F::LONG, value.text));
+        self.flags.push(valued::<F, _>(&value));
         self.now()
     }
 
@@ -404,7 +427,7 @@ where
         G: Give<F, I, Was: Free>,
     {
         const { assert!(<F::Kind as Repeated>::MOST > 0, "the list has no room") };
-        self.flags.push(format!("--{}={}", F::LONG, value.text));
+        self.flags.push(valued::<F, _>(&value));
         self.now()
     }
 }
@@ -449,11 +472,30 @@ where
 
 /// A line written out, as it is typed into a shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Typed(String);
+pub struct Typed {
+    /// The names of the commands, from the root down.
+    names: String,
+    /// Each word after them.
+    after: Vec<String>,
+}
+
+impl Typed {
+    /// The line with `flag` on it where there is one. It stands after the names, so the line still
+    /// begins with the root and the verb, and before the words the line was built with, so before
+    /// any `--` among them.
+    #[must_use]
+    pub(super) fn under(mut self, flag: Option<&Above>) -> Self {
+        if let Some(Above(word)) = flag {
+            self.after.insert(0, quoted(word));
+        }
+        self
+    }
+}
 
 impl fmt::Display for Typed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.names)?;
+        self.after.iter().try_for_each(|word| write!(f, " {word}"))
     }
 }
 
@@ -461,20 +503,24 @@ impl<C: Command, P: Trail, G, O> Line<C, P, G, O>
 where
     C::Flags: Places,
 {
-    /// The words of the line, the program's name first: the commands from the root down, the flags,
-    /// and the operands, after `--` where one of them opens with a dash, or could be read as the
-    /// name of a command under this one.
-    fn words(&self) -> Vec<String>
+    /// The names of the commands, from the root down, which is the program's own.
+    fn names() -> Vec<String> {
+        let mut names: Vec<String> = <Cons<C, P> as Trail>::TRAIL
+            .iter()
+            .map(|name| (*name).to_string())
+            .collect();
+        names.reverse();
+        names
+    }
+
+    /// The words after the names: the flags, and the operands, after `--` where one of them opens
+    /// with a dash, or could be read as the name of a command under this one.
+    fn after(&self) -> Vec<String>
     where
         G: Settled,
         O: Filled,
     {
-        let mut words: Vec<String> = <Cons<C, P> as Trail>::TRAIL
-            .iter()
-            .map(|name| (*name).to_string())
-            .collect();
-        words.reverse();
-        words.extend(self.flags.iter().cloned());
+        let mut words = self.flags.clone();
         let holds_commands = <C::Sub as CommandSet>::LEN.host() != 0;
         let dashed = self.operands.iter().any(|word| word.starts_with('-'));
         if dashed || (holds_commands && !self.operands.is_empty()) {
@@ -491,8 +537,12 @@ where
         G: Settled,
         O: Filled,
     {
-        let words: Vec<String> = self.words().iter().map(|word| quoted(word)).collect();
-        Typed(words.join(" "))
+        let quoted = |words: Vec<String>| words.iter().map(|word| quoted(word)).collect();
+        let names: Vec<String> = quoted(Self::names());
+        Typed {
+            names: names.join(" "),
+            after: quoted(self.after()),
+        }
     }
 }
 

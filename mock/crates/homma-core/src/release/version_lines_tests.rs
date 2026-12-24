@@ -192,7 +192,7 @@ fn a_manifest_already_at_the_next_version_moves_no_line() {
         ),
         ("README.md", "x = \"0.1.0\"\n"),
     ]);
-    let g = |args: &[&str]| assert!(crate::release::sh::run(d.path(), "git", args).unwrap().ok());
+    let g = |args: &[&str]| assert!(crate::testing::git_at(d.path(), args).unwrap().ok());
     g(&["init", "--quiet", "-b", "main"]);
     g(&["config", "user.email", "t@t"]);
     g(&["config", "user.name", "t"]);

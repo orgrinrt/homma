@@ -99,15 +99,14 @@ pub trait Forge {
     /// an error.
     fn commit_known(&self, owner: &str, name: &str, sha: &str) -> Result<bool, ForgeError>;
 
-    /// Create a release on `tag` with `body` as its notes, which is the
-    /// changelog block verbatim. Both forges take
-    /// `POST /repos/{owner}/{name}/releases`.
+    /// Create `release` on its tag, its text being the changelog block
+    /// verbatim. Both forges take `POST /repos/{owner}/{name}/releases` with
+    /// the same body.
     fn create_release(
         &self,
         owner: &str,
         name: &str,
-        tag: &str,
-        body: &str,
+        release: &ReleaseBody,
     ) -> Result<(), ForgeError>;
 
     /// Put `bytes` on the release of `tag` as the file `file`. A release that
@@ -182,9 +181,25 @@ impl ReleaseHeld {
 /// The body both forges take for a release.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ReleaseBody {
-    pub tag_name: String,
-    pub name:     String,
-    pub body:     String,
+    pub tag_name:   String,
+    pub name:       String,
+    pub body:       String,
+    /// A release of a version with a pre-release part, which neither forge
+    /// gives as its latest. Left out, both read a full release.
+    pub prerelease: bool,
+}
+
+impl ReleaseBody {
+    /// The release of `version` on `tag`, named after the tag, with `body` as
+    /// its notes.
+    pub fn new(tag: &str, version: &homma_api::Version, body: &str) -> Self {
+        Self {
+            tag_name:   tag.into(),
+            name:       tag.into(),
+            body:       body.into(),
+            prerelease: version.prerelease.is_some(),
+        }
+    }
 }
 
 /// One commit status: the context a ruleset names, its state, and a line

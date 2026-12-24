@@ -11,7 +11,6 @@ use homma_api::{Level, Target, Version};
 
 use super::*;
 use crate::release::plan::{self, Aim, PlanError};
-use crate::release::sh;
 
 pub(crate) struct Repo {
     pub(crate) work: tempfile::TempDir,
@@ -24,7 +23,7 @@ impl Repo {
     }
 
     pub(crate) fn git(&self, args: &[&str]) -> String {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        let out = crate::testing::git_at(self.root(), args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
         out.stdout.trim().to_string()
     }
@@ -59,7 +58,7 @@ impl Repo {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
         assert!(
-            sh::run(bare.path(), "git", &["init", "--quiet", "--bare"])
+            crate::testing::git_at(bare.path(), &["init", "--quiet", "--bare"])
                 .unwrap()
                 .ok()
         );
@@ -218,7 +217,7 @@ fn a_level_with_nothing_on_the_repos_line_refuses_as_nothing_to_release() {
 }
 
 /// The repo after a release of `t-p` at `0.0.1-rc.1`: its tag on `main`.
-fn released(r: &Repo) {
+pub(crate) fn released(r: &Repo) {
     r.git(&["switch", "--quiet", "main"]);
     r.git(&["merge", "--quiet", "--no-ff", "-m", "release: t-p 0.0.1-rc.1", "dev"]);
     r.git(&["tag", "-a", "t-p-v0.0.1-rc.1", "-m", "t-p-v0.0.1-rc.1"]);

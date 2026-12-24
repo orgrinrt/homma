@@ -25,7 +25,7 @@ impl Ws {
     }
 
     fn git(&self, args: &[&str]) -> String {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        let out = crate::testing::git_at(self.root(), args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
         out.stdout.trim().to_string()
     }
@@ -65,7 +65,7 @@ impl Ws {
         std::fs::create_dir_all(&root).unwrap();
         let bare = tempfile::tempdir().unwrap();
         assert!(
-            sh::run(bare.path(), "git", &["init", "--quiet", "--bare"])
+            crate::testing::git_at(bare.path(), &["init", "--quiet", "--bare"])
                 .unwrap()
                 .ok()
         );
@@ -442,7 +442,7 @@ fn a_rider_moves_one_step_and_one_changed_without_a_bump_is_warned_of() {
 #[test]
 fn a_first_release_named_outright_is_the_manifests_version_or_one_step_above() {
     let d = tempfile::tempdir().unwrap();
-    let g = |args: &[&str]| assert!(sh::run(d.path(), "git", args).unwrap().ok());
+    let g = |args: &[&str]| assert!(crate::testing::git_at(d.path(), args).unwrap().ok());
     g(&["init", "--quiet", "-b", "main"]);
     g(&["config", "user.email", "t@t"]);
     g(&["config", "user.name", "t"]);

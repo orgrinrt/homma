@@ -15,7 +15,6 @@ use homma_api::{CheckSeverity, Finding, Markers};
 use crate::release::check::{Inputs, blocked, check};
 use crate::release::packages::Published;
 use crate::release::registry::Registry;
-use crate::release::sh;
 
 struct Repo {
     work:  tempfile::TempDir,
@@ -89,7 +88,7 @@ impl Repo {
 }
 
 fn run(dir: &Path, args: &[&str]) {
-    let out = sh::run(dir, "git", args).unwrap();
+    let out = crate::testing::git_at(dir, args).unwrap();
     assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
 }
 
@@ -223,7 +222,7 @@ fn a_shallow_clone_keeps_the_block_on_a_newest_tag_no_registry_holds() {
     let clone = into.path().join("m");
     run(&clone, &["branch", "--quiet", "main", "origin/main"]);
     assert_eq!(
-        sh::run(&clone, "git", &["rev-parse", "--is-shallow-repository"])
+        crate::testing::git_at(&clone, &["rev-parse", "--is-shallow-repository"])
             .unwrap()
             .stdout
             .trim(),

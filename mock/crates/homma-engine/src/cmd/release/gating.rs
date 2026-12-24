@@ -271,7 +271,7 @@ mod tests {
     fn a_tag_and_the_branch_it_sits_on_are_one_commit_and_a_stranger_is_refused() {
         let d = tempfile::tempdir().unwrap();
         let g = |args: &[&str]| {
-            let out = std::process::Command::new("git")
+            let out = homma_core::testing::git_command()
                 .args(["-c", "user.name=t", "-c", "user.email=t@t"])
                 .args(args)
                 .current_dir(d.path())

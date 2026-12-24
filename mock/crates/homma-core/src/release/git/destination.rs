@@ -9,8 +9,38 @@
 
 use std::path::Path;
 
+use super::paths::fields;
 use super::remote::bounded;
 use super::{GitError, named, trimmed};
+
+/// What a push does about the submodules of what it pushes, none of which it ever pushes itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Submodules {
+    /// Where the person's settings have git look at them, in whatever way, it checks that the clone
+    /// of each knows a branch of a remote that holds the commit named.
+    Checked,
+    /// Nothing, whatever those settings say.
+    PassedOver,
+}
+
+impl Submodules {
+    /// The argument that has a push from `cwd` do so.
+    pub(super) fn argument(self, cwd: &Path) -> Result<&'static str, GitError> {
+        const NONE: &str = "--recurse-submodules=no";
+        if self == Submodules::PassedOver {
+            return Ok(NONE);
+        }
+        let looks = last_of(cwd, LOOKS)?.is_some_and(|how| {
+            // the words git reads as off for either
+            let how = how.map(|how| how.to_ascii_lowercase());
+            !matches!(how.as_deref(), Some("no" | "false" | "off" | "0" | ""))
+        });
+        Ok(if looks { "--recurse-submodules=check" } else { NONE })
+    }
+}
+
+/// The two settings by which a push looks at submodules, of which git goes by the one it reads last.
+const LOOKS: &str = r"^(push\.recursesubmodules|submodule\.recurse)$";
 
 /// The repository a branch is pushed to.
 #[derive(Clone, PartialEq, Eq)]
@@ -27,8 +57,28 @@ pub struct PushedTo {
 }
 
 /// The value git's settings at `cwd` give `key`, none where they give none.
-pub(super) fn setting(cwd: &Path, key: &str) -> Result<Option<String>, GitError> {
-    let out = named(cwd, &["config", "--get", key], &[], None)?;
+fn setting(cwd: &Path, key: &str) -> Result<Option<String>, GitError> {
+    asked(cwd, &["config", "--get", key])
+}
+
+/// The setting `key` read as one that is on or off, none where git's settings at `cwd` give none.
+fn flag(cwd: &Path, key: &str) -> Result<Option<bool>, GitError> {
+    Ok(asked(cwd, &["config", "--type=bool", "--get", key])?.map(|is| is == "true"))
+}
+
+/// The value of the last of git's settings at `cwd` whose name `names`, a pattern, matches, whichever
+/// it is, and none where there is none. One written with no value, which git reads as on, has none
+/// inside.
+fn last_of(cwd: &Path, names: &str) -> Result<Option<Option<String>>, GitError> {
+    let all = asked(cwd, &["config", "-z", "--get-regexp", names])?.unwrap_or_default();
+    // a name, a line break and the value, which may hold more of them
+    Ok(fields(&all)
+        .last()
+        .map(|one| one.split_once('\n').map(|(_, value)| value.to_string())))
+}
+
+fn asked(cwd: &Path, args: &[&str]) -> Result<Option<String>, GitError> {
+    let out = named(cwd, args, &[], None)?;
     match out.status {
         Some(0) => Ok(Some(out.stdout.trim().to_string())),
         Some(1) => Ok(None),
@@ -75,8 +125,8 @@ impl PushedTo {
     /// none or the clone itself, `origin`, and where there is no `origin` the only remote there is.
     ///
     /// # Errors
-    /// The clone has no such remote, or a push to it goes to more than one address, of which one
-    /// says nothing of the others.
+    /// The clone has no such remote; a push to it goes to more than one address, of which one says
+    /// nothing of the others; or it is set as a mirror, which git pushes whole or not at all.
     pub fn of(cwd: &Path, branch: &str) -> Result<Self, GitError> {
         let mut named_by_settings = None;
         for key in [
@@ -100,10 +150,20 @@ impl PushedTo {
                 }
             },
         };
+        Self::named(cwd, &remote)
+    }
+
+    /// The remote `remote`, or the address it is, whatever branch is pushed there.
+    ///
+    /// # Errors
+    /// As for [`PushedTo::of`].
+    pub fn named(cwd: &Path, remote: &str) -> Result<Self, GitError> {
+        let remote = remote.to_string();
+        let remotes = trimmed(cwd, &["remote"])?;
         // a branch may name an address in the place of a remote, and a remote may be named by one
         let by_address = remote.contains([':', '/']);
         let name = if by_address { without_credential(&remote) } else { remote.clone() };
-        if !remotes.contains(&remote.as_str()) {
+        if !remotes.lines().any(|name| name == remote) {
             return if by_address {
                 Ok(Self {
                     name,
@@ -127,11 +187,16 @@ impl PushedTo {
         let fetched_from = of(&["--all"])?;
         let pushed_to = of(&["--push", "--all"])?;
         let [address] = pushed_to.as_slice() else {
-            return Err(GitError::Missing(format!(
-                "a single push address of `{name}`, which has {},",
+            return Err(GitError::Unpushable(format!(
+                "`{name}` has {} push addresses, and what one of them takes says nothing of the others; leave it one, and give each of the others a remote of its own",
                 pushed_to.len()
             )));
         };
+        if flag(cwd, &format!("remote.{remote}.mirror"))? == Some(true) {
+            return Err(GitError::Unpushable(format!(
+                "`{name}` is set as a mirror, which git pushes whole or not at all, so no single ref goes there; push to a remote that is none"
+            )));
+        }
         let asked = if fetched_from.first() == Some(address) {
             remote.clone()
         } else {
@@ -204,16 +269,25 @@ impl PushedTo {
         trimmed(cwd, &args).map(|_| ()).map_err(|e| self.told(e))
     }
 
-    /// Push `commit` to `branch` there, without force, and no tag with it. A failure carries both of git's streams,
-    /// since a hook of the clone says why on either.
-    pub fn push(&self, cwd: &Path, commit: &str, branch: &str) -> Result<(), GitError> {
+    /// Push `commit` to `branch` there, without force and no tag with it, `submodules` looked at as
+    /// said. A failure carries both of git's streams, since a hook of the clone says why on either.
+    pub fn push(
+        &self,
+        cwd: &Path,
+        commit: &str,
+        branch: &str,
+        submodules: Submodules,
+    ) -> Result<(), GitError> {
         let refspec = format!("{commit}:refs/heads/{branch}");
-        let out = named(
-            cwd,
-            &["push", "--quiet", "--no-follow-tags", &self.remote, &refspec],
-            &[],
-            None,
-        )?;
+        let args = [
+            "push",
+            "--quiet",
+            "--no-follow-tags",
+            submodules.argument(cwd)?,
+            &self.remote,
+            &refspec,
+        ];
+        let out = named(cwd, &args, &[], None)?;
         if out.ok() {
             return Ok(());
         }

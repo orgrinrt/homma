@@ -12,6 +12,7 @@ use std::path::Path;
 use homma_api::{RepoKind, Version};
 
 use super::registry::{self, Registry};
+use super::toml_doc;
 use super::tree::{self, Tree, WorkingTree};
 
 /// What the registries answered, so the check reads them once and a test can
@@ -272,6 +273,17 @@ fn expand_member<T: Tree>(tree: &T, member: &str) -> Result<Vec<String>, T::Erro
         Some(parent) => tree.dirs(&tree::normal(parent)),
         None => Ok(vec![tree::normal(member)]),
     }
+}
+
+/// The name `[package]` gives the package whose manifest is at `manifest`, or
+/// none where it declares none.
+pub fn declared_name(root: &Path, manifest: &str) -> Option<String> {
+    let text = std::fs::read_to_string(root.join(manifest)).ok()?;
+    toml_doc::read(&text, |doc| {
+        doc.get(["package", "name"])
+            .and_then(|e| toml_doc::string(&e))
+    })
+    .ok()?
 }
 
 /// The name of the tag for `version`, following the repo's own convention:

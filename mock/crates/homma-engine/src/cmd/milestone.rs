@@ -17,6 +17,7 @@ use kolli::set;
 use serde::Serialize;
 
 use crate::cli::{Homma, OutputFormat, milestone as cli};
+use crate::cmd::more::quoted::spelled;
 use crate::cmd::more::{self, Answer, Cut, Line, Word};
 use crate::cmd::util::{branches_for, resolve_repo};
 use crate::cmd::{Globals, Outcome, config_path, load_config, tools};
@@ -214,7 +215,7 @@ impl BranchReport {
             text.push('\n');
             if named {
                 for file in &b.conflicts {
-                    text.push_str(&format!("    {file}\n"));
+                    text.push_str(&format!("    {}\n", spelled(file)));
                 }
             }
         }

@@ -41,8 +41,8 @@ const CLEARED: [&str; 14] = [
 const CHECKOUT_AS: &str = "/build";
 const CARGO_HOME_AS: &str = "/cargo";
 
-/// How the build reaches a program: with variables taken out of the
-/// environment it inherits, which the release's `Runner` cannot do.
+/// How the build, and a repository's own command, reach a program: with variables taken out of
+/// the environment it inherits, which the release's `Runner` cannot do.
 pub trait Builder {
     /// `program` in `cwd` with every variable of `cleared` removed and `env`
     /// set, capturing what it printed.

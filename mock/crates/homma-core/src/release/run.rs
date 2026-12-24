@@ -14,13 +14,13 @@ use super::built_build::{self, Builder, BuiltFile, BuiltRun};
 use super::built_rows::{self, Row};
 use super::check::{self, Published};
 use super::gate::Runner;
+use super::git::Pushed;
 use super::landing::{self, Landed, Pending};
 use super::plan::{self, Aim, Plan};
 use super::publish::{self, Served, TokenSource};
 use super::registry::Registry;
-use super::workspace::{self, Layout};
 use super::writes::ReleaseForge;
-use super::{badges, built_attach, changelog, git, version, version_lines};
+use super::{badges, built_attach, bump, changelog, git};
 use crate::config::ForgeConfig;
 
 /// Everything a release needs to know that is not in the tree.
@@ -39,6 +39,9 @@ pub struct Setup<'a> {
     pub release:   &'a str,
     pub date:      &'a str,
     pub token:     TokenSource<'a>,
+    /// The variables the workspace manifest names a token in, which no command of the repository's
+    /// is handed.
+    pub secrets:   &'a [String],
     pub served:    Served<'a>,
     pub published: &'a Published,
     /// The workspace's root markers, which decide what the repo is.
@@ -46,7 +49,8 @@ pub struct Setup<'a> {
     /// What the check holds the messages of the commits a release carries to, the workspace's
     /// `[release.commit_texts]`.
     pub texts:     &'a CommitTexts,
-    /// How the build of a declared file reaches a program.
+    /// How the build of a declared file, and the command run before a bump is committed, reach a
+    /// program.
     pub builder:   &'a dyn Builder,
     /// homma's cache directory, under which a built file is kept in
     /// `release/<repo>/<tag>/`.
@@ -129,12 +133,12 @@ pub fn step_gate_run(
     }
 }
 
-/// Step 4: bump the manifest and prepend the changelog on the trunk, as one
-/// commit of what the trunk lacks, and push it; a push the forge refuses is
-/// landed through a pull request, merged with a merge commit, and one the forge
-/// cannot land stops the run, the commit left on the trunk. A `pending` bump a
-/// stopped run left, or a pull request landed, is taken back instead of a
-/// second being written. Returns the bump as the trunk holds it.
+/// Step 4: the bump commit on the trunk, of what the trunk lacks, and its push;
+/// a push the forge refuses is landed through a pull request, merged with a
+/// merge commit, and one the forge cannot land stops the run, the commit left on
+/// the trunk. A `pending` bump a stopped run left, or a pull request landed, is
+/// taken back instead of a second being written. Returns the bump as the trunk
+/// holds it.
 pub fn step_bump(
     setup: &Setup<'_>,
     root: &Path,
@@ -148,88 +152,10 @@ pub fn step_bump(
     match pending {
         Some(p) => landing::resume_bump(setup, root, p, &plan.name()),
         None => {
-            let sha = write_bump(setup, root, plan)?;
+            let sha = bump::write(setup, root, plan)?;
             landing::push_bump(setup, root, &sha, &plan.name())
         },
     }
-}
-
-/// The bump commit itself: the manifest and the changelog, as one commit of
-/// what the trunk lacks. A trunk already at the planned version, with the
-/// changelog already holding its heading, gets no commit, and its tip is what
-/// is returned; a trunk with one half gets the other half alone. The block's
-/// own text is never compared, since the commits since the last tag include the
-/// bump itself once a run is resumed.
-fn write_bump(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result<String, ReleaseError> {
-    // a repo whose line stays writes nothing of its own, its version or block
-    let has_block = !plan.repo_moves || changelog::holds(root, &plan.next)?;
-    let mut own_paths: Vec<String> = Vec::new();
-    for l in &plan.lines {
-        let dir = root.join(l.dir());
-        if !changelog::holds(&dir, &l.to)? {
-            changelog::prepend(&dir, &l.changelog)?;
-            own_paths.push(format!("{}/CHANGELOG.md", l.dir()));
-        }
-    }
-    if plan.current == plan.next && has_block && own_paths.is_empty() {
-        return Ok(git::head(root)?);
-    }
-    // the lines naming the version move with the manifest, and every file of
-    // them the trunk does not hold as it is now is committed with it, so a
-    // file a stopped run moved and never committed goes in too, beside every
-    // file this run wrote
-    let moved: Vec<String> = if plan.current != plan.next {
-        let mut moved = version_lines::apply(root, &plan.version_lines)?;
-        let modified = git::modified(root)?;
-        for f in &plan.version_files {
-            if modified.contains(f) && !moved.contains(f) {
-                moved.push(f.clone());
-            }
-        }
-        moved
-    } else {
-        Vec::new()
-    };
-    let mut paths: Vec<&str> = own_paths.iter().chain(&moved).map(String::as_str).collect();
-    if plan.current != plan.next {
-        match &plan.layout {
-            Layout::Single => version::write(root, plan.repo_kind, &plan.next)?,
-            Layout::Set {
-                primary,
-                ..
-            } => workspace::write_version(root, primary, &plan.next)?,
-        }
-        if plan.repo_kind.has_crate() {
-            paths.push(match &plan.layout {
-                Layout::Single => "Cargo.toml",
-                Layout::Set {
-                    primary,
-                    ..
-                } => primary.manifest.as_str(),
-            });
-            if root.join("Cargo.lock").is_file() {
-                // the lock names the workspace's own versions
-                let _ =
-                    setup
-                        .runner
-                        .run(root, "cargo", &["update", "--workspace", "--offline"], &[]);
-                paths.push("Cargo.lock");
-            }
-        }
-        // the cargo manifest is named above, by the layout
-        for file in version::manifests(plan.repo_kind).filter(|f| *f != "Cargo.toml") {
-            paths.push(file);
-        }
-    }
-    if !has_block {
-        changelog::prepend(root, &plan.changelog)?;
-        paths.push("CHANGELOG.md");
-    }
-    Ok(git::commit_paths(
-        root,
-        &paths,
-        &landing::bump_subject(&plan.name()),
-    )?)
 }
 
 /// Steps 5 and 6: merge the trunk into the release line with a merge commit
@@ -271,7 +197,7 @@ pub fn step_merge_and_tag(
             .map_err(ReleaseError::from)
             .and_then(|sha| built_build::refuse_other_tree(root, &sha, tree).map(|_| sha))
             .and_then(|sha| {
-                git::push(root, setup.remote, setup.release, false)
+                git::push(root, setup.remote, &Pushed::branch(setup.release), false)
                     .map(|_| sha)
                     .map_err(ReleaseError::from)
             });
@@ -357,7 +283,7 @@ pub fn step_forge_release(setup: &Setup<'_>, root: &Path, plan: &Plan) -> Result
         let block = held.as_deref().unwrap_or(planned);
         let file = changelog::file_in(dir);
         let body = changelog::body(block, &file, tag, setup.body_max)?;
-        setup.forge.release(root, tag, &body.text)
+        setup.forge.release(root, tag, version, &body.text)
     };
     if plan.repo_moves {
         release(".", &plan.next, &plan.changelog, &plan.tag)?;
@@ -402,12 +328,7 @@ pub fn step_badges(
 ) -> Result<String, ReleaseError> {
     let files = badges::files(run, &plan.next);
     let sha = badges::write(root, &files)?;
-    git::push(
-        root,
-        setup.remote,
-        &format!("refs/heads/{}", badges::BRANCH),
-        true,
-    )?;
+    git::push(root, setup.remote, &Pushed::branch(badges::BRANCH), true)?;
     Ok(sha)
 }
 
@@ -445,6 +366,11 @@ pub fn release(
     dry_run: bool,
 ) -> Result<Result<Released, Plan>, ReleaseError> {
     let aim = aim.into();
+    git::takes_one_ref(root, setup.remote)?;
+    // asked before anything moves, since a reset below would end a merge
+    if let Some(what) = git::under_way(root) {
+        return Err(ReleaseError::UnderWay(what));
+    }
     // a bump a stopped run left is set aside, so the first three steps see
     // the commit the gate measured, and put back wherever the run stops short
     // of taking it

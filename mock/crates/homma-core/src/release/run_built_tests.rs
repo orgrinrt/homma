@@ -217,7 +217,7 @@ impl Run {
 
     /// Where the run left the remote's release line.
     fn remote_main(&self) -> String {
-        let out = sh::run(self.f.origin(), "git", &["rev-parse", "main"]).unwrap();
+        let out = crate::testing::git_at(self.f.origin(), &["rev-parse", "main"]).unwrap();
         out.stdout.trim().to_string()
     }
 }

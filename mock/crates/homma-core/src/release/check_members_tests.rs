@@ -7,7 +7,6 @@
 //! tags whose tree holds a publishable manifest of its name.
 
 use super::*;
-use crate::release::sh;
 
 /// A repository at `<tmp>/<name>` with a bare remote, released on `main`.
 pub(super) struct Repo {
@@ -24,7 +23,7 @@ impl Repo {
         std::fs::create_dir_all(&root).unwrap();
         let bare = tempfile::tempdir().unwrap();
         assert!(
-            sh::run(bare.path(), "git", &["init", "--quiet", "--bare"])
+            crate::testing::git_at(bare.path(), &["init", "--quiet", "--bare"])
                 .unwrap()
                 .ok()
         );
@@ -56,7 +55,7 @@ impl Repo {
     }
 
     fn git(&self, args: &[&str]) {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        let out = crate::testing::git_at(self.root(), args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     }
 

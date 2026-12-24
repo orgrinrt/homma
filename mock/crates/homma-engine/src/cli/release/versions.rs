@@ -12,7 +12,13 @@ use super::Repo;
 flag! { alone pub All: Switch = "all", "Every repository under the workspace root" }
 
 flag! {
-    pub Manifest: Value<Text> = "manifest",
+    alone pub Manifest: Value<Text> = "manifest",
+    "The manifest the version lives in, where the repo's own cannot say"
+}
+
+flag! {
+    /// The same of a verb that reads the timeline.
+    pub VerbManifest: Value<Text> = "manifest",
     "The manifest the version lives in, where the repo's own cannot say"
 }
 
@@ -24,7 +30,7 @@ command! {
     pub Plan = "plan",
     "What is untagged, which steps are not one clean increment, and what the registry holds per \
      crate" {
-        flags: [],
+        flags: [VerbManifest],
         operands: [Repo],
         sub: [],
     }
@@ -34,7 +40,7 @@ command! {
     pub Tag = "tag",
     "Tag each released version no tag stands for, at the commit that set it, locally; the push goes \
      through the forge route" {
-        flags: [],
+        flags: [VerbManifest],
         operands: [Repo],
         sub: [],
     }

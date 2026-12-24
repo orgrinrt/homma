@@ -51,6 +51,8 @@ pub enum PlanError {
     Declaration(lines::Unread),
     /// The lines that move with the version could not be read.
     VersionLines(version_lines::LinesError),
+    /// A lock file the bump must move that is not checked out.
+    LockNotThere(String),
     /// A declaration of a built file that does not read, or that the tree
     /// does not bear out.
     Built(super::built::BuiltError),
@@ -140,6 +142,13 @@ impl fmt::Display for PlanError {
             },
             PlanError::Declaration(e) => write!(f, "{e}"),
             PlanError::VersionLines(e) => write!(f, "{e}"),
+            PlanError::LockNotThere(lock) => {
+                write!(
+                    f,
+                    "{lock} names a package the bump moves and is not checked out with the \
+                     manifest beside it, so it could not be moved with it"
+                )
+            },
             PlanError::Built(e) => write!(f, "{e}"),
             PlanError::Nothing => {
                 write!(

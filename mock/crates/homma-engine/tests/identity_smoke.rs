@@ -230,11 +230,14 @@ fn an_identitys_definition_is_not_reported_as_stray_by_the_agents_pass() {
     )
     .unwrap();
     reviewer_class(dir.path());
+    bind_the_reviewer(dir.path(), &cfg);
+    // The control: a file somebody put there is named, so an identity's would be.
+    fs::write(dir.path().join(".claude/agents/own.md"), "by hand\n").unwrap();
     support::bin()
         .args(["--config", cfg.to_str().unwrap(), "agents", "render"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("authored nowhere").not());
+        .stdout(predicate::str::ends_with("left alone: own\n"));
 }
 
 #[test]

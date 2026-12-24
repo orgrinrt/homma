@@ -320,7 +320,12 @@ says, so a seat bound at its first prompt has its files only after that prompt.
 
 A start writes them into the tree it runs in, as the section on a start says,
 by the same generation `homma agents render` runs for the bound seat, so the two
-write the same bytes from the same rows and templates. `homma agents render
+write the same bytes from the same rows and templates. Where there are templates
+and the render gives none of them, the verb says why in one line, that no seat is
+bound or that the bound one is given none, and exits 1, since a caller that takes
+its exit for agents that are there goes on with none; what it takes away it still
+takes away. With no template there is nothing to give, and it exits 0. A start
+goes on in both. `homma agents render
 --against <dir> [<seat or role>]` renders the files the bound seat, or the seat
 named, composed as `homma seat check` composes it, is given and compares them
 with the directory named,
@@ -1324,12 +1329,21 @@ the person has named the workspace, and the setting's own line says that it is.
 The four are rows of the launcher's process entry, which are tried before a root is asked for. With a
 root the run goes on to the engine as any other does. With none the launcher starts its own file again
 under the name it was started by, with `HOMMA_ROOT` set. The variable stays set for the engine and for
-what the engine starts, and none of the four starts a `homma`. A row is told by the first word that is no
-flag of the launcher's, so a flag of the engine's goes after the verb.
+what the engine starts, a program that `[summary]` names among it, and none of the four starts a launcher
+of its own accord. A row is told by the first word that is no flag of the launcher's, so a flag of the
+engine's goes after the verb.
 
 The setting is empty until the person sets it, and then the call is refused with a line that names it,
-since a default would be a guess at a path on their machine. One that is not absolute and one with no
-`homma.toml` in it are refused naming it too.
+since a default would be a guess at a path on their machine. A relative path means
+another workspace from each directory, so `homma config set` refuses it and leaves the file as it was. One
+that a hand wrote into the file stops every command, as any value does that the kind of its setting
+refuses. What the setting takes is an absolute path, `~` or a path under it, and empty text.
+
+A path with no `homma.toml` in it is refused naming the setting, and so is a manifest that the launcher
+would refuse in its own line, which gives the file's name alone where the person's file has the same one.
+It is read with its layers before the second run is started, and refused where it does not read, where it
+sets a setting of the person's, and where it has no pin and the call names no engine with `--engine`. The
+refusal says the directory, the setting and what the read said.
 
 A `HOMMA_ROOT` that is set and names no directory is refused outside a workspace, naming it and what it
 holds, since the call would otherwise run with another workspace than the one it asks for. One that is set
@@ -1384,9 +1398,11 @@ clone whose missing objects are the same before and after, beside a read of one 
 built launcher: the verbs let through are those four and no other, each a verb of the engine; each run in
 the directory outside with the engine of the workspace the setting names, its exit the engine's, a flag of
 the launcher's before and after it, and under a name that `renki` reads; verbs of a workspace refused
-there; the setting empty, relative and naming no workspace; a workspace above and `HOMMA_ROOT` before it; a
-`HOMMA_ROOT` naming no directory, and an empty one; and a refusal inside a workspace the same for a verb
-let through as for any other.
+there; the setting empty, relative in the file and as it is set, and naming no workspace; its own line,
+which names the four and what of the workspace serves them; each refusal of the named manifest; a
+workspace above and `HOMMA_ROOT` before the setting; a `HOMMA_ROOT` naming no directory, and an empty one;
+a run the launcher started that finds no root, which starts no other; and a refusal inside a workspace the
+same for a verb let through as for any other.
 
 ### A page of the web
 
@@ -1855,20 +1871,23 @@ each has one rule:
   input, and a line in the form of a quote are read as places. The square bracket of pairs, commas between
   them, each one a quote names, is the one that is right. The other form is what a place is printed as, the
   name of an input and a line. The last part of an input's path, in whatever case, with a line after it as
-  `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks between them or none, is refused
+  `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks after the first of the two or none, and the
+  number after `#`, `no.` or `number` and in marks or a bracket of its own or not, is refused
   wherever it stands. A pair of numbers anywhere else, a time or a ratio or a port, is none.
 - A file that is no input, named with a line in a square bracket, reads as a place that was checked and is
   refused, whatever stands beside it there and in whichever of up to eight brackets inside one another. A name
   of one has a dot and a letter after that, or a slash and a letter somewhere after the last, or is `kept <n>`;
-  `e.g.` and `i.e.` are none. The line stands after it or before it in any of the ways above. What lies in a quoted text alone is an
-  input's own. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form
+  a word cut short is none, one that ends with a dot and each part of which is a letter, `e.g.`, or one or two that
+  begin with a capital, `Ph.D.`. The line stands after it or before it in any of the ways above. What lies in a quoted text alone is an
+  input's own. A half-open range, a square bracket and a round one around two numbers as in `[0, 5)`, is the text's
+  own and no bracket of a place, wherever the check pairs brackets. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form
   there and are refused with it; the host of a link is not. Outside a square bracket such a name stands, since
   a text may speak of other files' lines and an answer of what it says.
 - A line said in words is the model's own and stands, but for a number known to be wrong: one a quote was named
   on that stands on another line, while no quote stands on a line of that number. The place beside it is printed
   corrected, so the words are refused. They are read in these forms, on one line of the answer, and in no
-  other. `line` or `lines`, white space and a number, which may stand in marks of its own, `**3**`, or after
-  `#`, `no.` or `number`. More numbers written so after the first, joined after `line` by a dash, a slash, `to`
+  other. `line` or `lines`, white space and a number, which may stand in marks of its own, `**3**`, and after
+  `#`, `no.` or `number`, white space between them or none. More numbers written so after the first, joined after `line` by a dash, a slash, `to`
   or `through`, and after `lines` by those and by a comma, `&`, `and` or `or`, with a place in brackets between
   two of them or none. And `L3` or a range of it, with nothing but a mark or an
   opening bracket written onto it from before. A number that goes on, `3,000` or `3.2`, is another. Words that a quote
@@ -1917,7 +1936,8 @@ The tests that hold it, each call a stand-in for the model's:
   start of an item below.
 - A file that is no input is refused with a line in a square bracket, alone, in marks, in a list, beside a right
   place or a quotation, in a bracket inside another or around one, before its line and after it, and with its
-  name alone in a quoted text. It stands outside one. An address in numbers with a port, a time, a date, the
+  name alone in a quoted text, and with its line alone in a bracket inside. It stands outside one, a half-open range on
+  either side of a right place or not, and `Ph.D.` before a line stands in one. An address in numbers with a port, a time, a date, the
   host of a link, a rate with a number after a colon and a version in brackets stand.
 - Words in single quotes, in a code span and in corner marks stand, whatever they say. A quoted text with a stop
   or a comma inside its marks that its line has not, or with its first letter raised, is refused.
@@ -2405,7 +2425,8 @@ descriptor declares five keys through renki's configuration surface, all user
 scope. `outside_workspace` is the workspace whose engine runs where there is
 none, and the other four are that command's: `disallowed_roots`, the directories a workspace may never be made in,
 defaulting to the home directory itself with a `/*` suffix denying a whole
-subtree; `workspaces_root`, where `spawn <slug>` puts one; `spawn.content_repo`,
+subtree; `workspaces_root`, where `spawn <slug>` puts one, which that command refuses
+where it is relative and no other does; `spawn.content_repo`,
 the git url a fresh workspace is a clone of, empty by default and refusing to
 spawn until set, since a default of the author's own repository is the
 author's arrangement compiled in; and `spawn.repos`, what every fresh
@@ -2668,14 +2689,16 @@ count, a value of some type, a value that must be given, a value written onto th
 bound. The root command is `homma`, and its flags are the four read anywhere on the line: `--config`
 and `-c`, `--dir`, `--output`, and `-v` counted.
 
-A flag says whether it is read below the command that declares it. The root's four are, and so are
-three flags of groups, each declared once on its group and read by the verbs under it: the `--format`
-of `surface`, the `--no-browser` of `release auth`, the `--manifest` of `release versions`. Every other
+A flag says whether it is read below the command that declares it. The root's four are, and so is
+the `--format` of `surface`, declared once on its group and read by every verb under it. Every other
 flag of a group is the group's alone, read where the group runs bare: the `--role` of `start`, the
-`--all` of `release versions`, the `--json` of `release estate`, and the root's `--version`. A verb
-under the group may spell a flag of its own the same way, as `start prompt --role` and `release run
---version` do, and a line that gives a flag of the group alone and then names a verb is refused naming
-the flag, so no flag of a group alone is accepted and left unread.
+`--no-browser` of `release auth`, the `--all` and the `--manifest` of `release versions`, the `--json`
+of `release estate`, and the root's `--version`. A verb under the group may spell a flag of its own
+the same way, as `start prompt --role`, `release run --version`, `release auth fix --no-browser` and
+the `--manifest` of `release versions plan` and `release versions tag` do. A verb that would not read
+the flag declares none and refuses it, as `release versions retag` does `--manifest`. A line that gives
+a flag of the group alone and then names a verb is refused naming the flag, so no flag of a group
+alone is accepted and left unread.
 
 No command spells a flag as one read from above is spelled, and the build refuses the declaration: one
 spelling on one line would be two flags. So the directory `answers take` reads is `--documents`, since
@@ -2828,7 +2851,8 @@ What a model or its command said is also in the reason of a call that failed and
 standard error. There it is one line, each character a line ends at spelled out as a control character is.
 
 The cut is said on standard error, in one line written once the text is: `homma: <printed> of <whole>
-bytes; the rest: homma more <n>`. An agent's shell is a pipe, and a filter the answer is piped through passes on what was
+bytes; the rest: homma more <n>`, with the flag that names the workspace before `<n>` where there is one.
+An agent's shell is a pipe, and a filter the answer is piped through passes on what was
 printed and would drop a line printed with it, so the line of the cut is on the stream no filter
 reads.
 
@@ -2841,7 +2865,7 @@ A choice's line is built from the declarations and not written as text. It names
 type under the trail of commands that reaches it and each flag of the command's own by its type, so
 its words are the names and spellings the declarations hold, and it is a line the reader takes once
 it is typed. Whatever is known where a line is written is held by the build. These do not build: a flag
-the command does not declare, and one of the root, which is the caller's to give; a switch given a
+the command does not declare, and one of the root, which no verb gives; a switch given a
 value, and a flag that takes one given bare; a flag given twice; a line that leaves out a flag or an
 operand that must be given; an operand more than the command takes; a word given to a list as if it were
 one operand; and a trail
@@ -2862,6 +2886,29 @@ the operands where one of them opens with a dash, and where the command holds co
 is read as a flag or as a command. A word a shell would read as more than itself is in single quotes,
 and one with a control character in it, a newline or an escape among them, is written `$'...'` with the
 character spelled out, as bash and zsh read it, so a choice is always one line.
+
+A line run where it was printed reads the workspace the call that printed it read. The frame sees to it,
+and no verb does or can: it writes the manifest of the call onto each line it prints, a choice's and the line
+of a cut, as `--config=<path>`. Where the caller gave `--config` it is written always, as it was given. Where
+the engine was given a `--dir`, it is written where the directory that holds its `homma.toml` is not the one
+that holds the nearest at or above the working directory, each link followed; a workspace is a directory, and
+two may share a manifest by a link. In any other call the lines carry no path. A verb that ran outside every
+workspace is a call whose directory finds none, so its lines are good from inside one as well.
+
+The flag is `--config` and not `--dir`, since the launcher passes the first on as it was typed and puts its
+own in place of the second. It stands after the names of the commands and before the command's own words, so
+a line begins with `homma` and the verb, which is what a seat is allowed, and the number of a `more` is the
+line's last word. The frame takes both flags from what the reader noted of the line it read. `--output` and
+`-v` are not written: the first prints no line to type under `json`, and the second changes nothing a line
+gives.
+
+A call that read no manifest has nothing to name, so its lines typed inside a workspace read that one. The
+engine given a `--dir` that holds no `homma.toml` is such a call, and so is one started by hand with neither
+flag below a workspace's root. And under `HOMMA_ROOT` the launcher runs every verb from outside every
+workspace, where without it a few are let through once `outside_workspace` names one: a line of any other verb,
+typed there without the variable, is refused by the launcher, and with neither every line is. An engine started by
+hand with a `--dir` that its directory finds writes no path either, and under a `HOMMA_ROOT` of another workspace
+the launcher reads that one for the line.
 
 Under `--output json` a verb prints its whole document: nothing is cut and nothing is kept, since a
 program reading it composes its own next line.
@@ -2932,6 +2979,13 @@ without one.
   sample's, each once. A sample of two caps prints whole, and one of a line more is cut.
 - `homma more <n> --all`, and `homma more <n>` under `--output json`, print the rest whole and keep
   nothing.
+- A choice and the line of a cut, each run as printed by a shell from the directory of the call, read the
+  workspace the call read: with `--config` absolute, relative, and with a blank in it; with a `--dir` that is
+  not above the directory, one that is above it with a nearer workspace between, and one outside every
+  workspace, and with one whose manifest is a link to that of the workspace the directory finds; and with a
+  `--config` given inside its own workspace, of its manifest and of another beside it. With a `--dir`
+  the directory finds itself, through a link among them, with one that holds no manifest, and with neither
+  flag, the lines carry no path, and a choice of the one with no manifest reads the workspace it is typed in. Each line begins with `homma` and its verb.
 - A sample's choices are lines that begin with `homma`, and each, run as printed by a shell, prints the
   lines of the count it names. A line built with an operand that opens with a dash is read back by the
   reader as the same words, and so is one whose operand is the name of a command beside it; one with a
@@ -3013,15 +3067,18 @@ ref of its whole name. So a tag of the same name is never taken for it, and a he
 branch while the call runs pushes nothing of the other's. The branch's upstream is never what is pushed
 to, nor is it set: a branch cut from another's remote branch tracks that one, and a push to the
 upstream would put it on a trunk it was cut to stay off. A branch the remote lacks is made there. No tag
-goes with it, whatever the person's settings say. Whether a push takes submodules along or refuses over
-one is theirs, since a refusal there is a guard somebody set.
+goes with it, whatever the person's settings say, and no submodule: a save pushes a commit, and git
+takes a submodule along only beside a ref. Where those settings have git look at submodules, in
+whatever way, the push has it check, since that is a guard somebody set, and is refused where the commit
+names one of a submodule that is on no branch its clone knows of a remote.
 
 The remote is the one git's settings name for a push of the branch, in git's order:
 `branch.<name>.pushRemote`, `remote.pushDefault`, `branch.<name>.remote`. Where they name none, or name
 the clone itself, it is `origin`, and where there is no `origin` the clone's only remote. It is settled
 before the commit. It is asked by its name, and at the address it is pushed to where that is another
 than it is fetched from. A remote pushed to at more than one address is refused before the commit,
-since what one of them holds says nothing of the others.
+since what one of them holds says nothing of the others, and so is one set as a mirror, which git
+pushes whole or not at all.
 
 An address may hold a credential, so none is ever printed: the remote's name stands for each of its
 addresses in every word that is, a hook's among them, and in any other address what is before the `@`
@@ -3192,7 +3249,9 @@ Every remote is a bare repository made in the test's own directory.
 - The first commit of a clone lands on the remote its settings name, whatever its name.
 - An address with a credential in it, one to push to and one a branch names in the place of a remote, is
   in no word that is printed, a hook's that prints the address it was handed among them, and in no
-  subject. A remote of two addresses to push to commits nothing.
+  subject. A remote of two addresses to push to commits nothing, and neither does a mirror.
+- Under each of git's settings that look at submodules a commit of one that nobody else has refuses the
+  save, no submodule is pushed, and once somebody has it the same commit is saved.
 - An ignored file the merge would write is as it was, exit 1. An edit is not stashed under
   `merge.autostash`.
 - A path taken away whose push was refused is landed by the same line.
@@ -3792,9 +3851,13 @@ for a hook a session must run whichever repository it opens in, since a session
 opened in a member never loads the workspace's local file. It is written by the
 same place writer, with no wrapper: its command is `run` made absolute under the
 workspace root, followed by the row's `args`, a list of text, each quoted for
-the shell, and the host's own fields of a handler the row gives under `handler`
-(`async`, `timeout`, `asyncRewake`, `rewakeSummary`, `onFailure`) are carried
-onto it as they are.
+the shell.
+
+A row of either place gives the host's own fields of a handler under `handler`
+(`async`, `timeout`, `asyncRewake`, `rewakeSummary`, `onFailure`), and they are
+carried onto its registration as they are. A row of the project is registered
+from the line its wrapper carries, so the line holds them, and one with no
+`handler` is written with no word of it.
 
 `onFailure` says what the host makes of a call whose hook fails, and a host
 older than 2.1.295 does not read it. A hook fails where it cannot start, runs
@@ -3810,21 +3873,57 @@ but those two, and `block` beside an `async` or `asyncRewake` that is not false,
 since the host does not wait for such a hook, or on an event where the host
 refuses nothing for a hook that fails, the tool having run or the exit being
 passed over. The events where it does refuse are listed beside the host's
-events, so one added to those takes no `block` until it is listed as well. A row
-of the project carries no rule, and a failure of its hook is read as under none.
+events, so one added to those takes no `block` until it is listed as well. A
+`timeout` is a whole number above zero and any other is refused the same way,
+since the page does not say what the host makes of one, and a registration it
+drops for it is a guard gone.
+
+A wrapper stands between the host and the hook of a row of the project, so it
+answers for the hook where it cannot run it: where it does not find the
+workspace it sits in, where the script is not there, is empty or is not
+executable, and where the call cannot be read from its input or handed on. Under
+`block` it fails there, with one
+line on standard error saying why and an exit of 1, and the host's rule refuses
+the call. It does not exit 2, which would say that the hook refused, and which
+refuses nothing on `PermissionRequest`. A row narrowed to repositories is
+narrowed before its script is looked for, so a call of another repository goes
+on whatever became of the script. Under `continue` and under no rule the wrapper
+exits 0, since there is nothing to run and no rule to hold it to.
+
+A script with nothing in it cannot run, though a shell takes it for a program
+that ended well, so one is reported by the regen as one that is not executable is.
+A row that blocks is written and registered by the regen though its script
+cannot run, as a row of the user place is registered whether
+or not it is, and is reported as any other row that cannot run: its hook then
+fails until the script is back, and the regen that says so does not take the
+guard away. One that names a repository the workspace does not have is reported
+too and held to the others it names, and is not written where it names no other,
+and what is reported of its script then says that it is not registered.
 
 All of this is the host's hooks page's to say, at `code.claude.com/docs/en/hooks`
-as read on 29 October 2026: the field, its two words and the version that reads
+as of 2 December 2026: the field, its two words and the version that reads
 it, the ways a hook fails, the events it lists, and what each does with an exit
 of 2. A failure under `block` does the same, but on `PermissionRequest`, where
 it denies and an exit of 2 does not, and on `Stop`, `SubagentStop`,
-`TaskCompleted` and `TeammateIdle`, where the rule has no effect. It is
-documented and unobserved here.
+`TaskCompleted` and `TeammateIdle`, where the rule has no effect.
+`PreSkillShellCommand` needs a host of 2.1.332, and an older one warns of an event
+it does not know each time a session opens. It is documented and unobserved here.
+
+Every script homma writes for the host to run is bash. One run by another shell
+hands itself to bash with its arguments and its input before anything else, since
+a shell that cannot read a line of it ends with 2, which would say that the hook
+refused. The `bash` it finds is asked first whether it is one, and the shell that
+was asked reads the script itself, so no second search for that name can give
+another. Where it is another
+shell under that name nothing can read the script, so it is not started: a row's
+script, a member's wrapper and the gate end with 2 at once and one line that says
+so, whatever the row's rule, and the notices' script ends with 0, as it does where
+there is no `homma` to run.
 
 The registration of a row of the user place carries the row's matcher where the
 row gives one and none where it gives none, since the host reads no matcher as
 every call. `repos` narrows nothing there and is refused on such a row, as
-`args` and `handler` are on a row of the project. A hook that is a line of
+`args` is on a row of the project. A hook that is a line of
 shell is a script of the content repository before it is a row, since a row runs
 a path.
 The rows with no `place` stay where they are and run as they did.
@@ -3868,8 +3967,28 @@ only observes. Where it denies, it costs a false refusal: a bare word equal to a
 repository's path, as in `echo engine`, lands there, and a guard that denies on
 anything it is handed denies a call that touched nothing of its repository.
 What the wrapper cannot see is a relative path with a space in it, a path
-spelled through a variable, and whatever a script the command runs goes on to
-do. A guard that needs those reads the command itself.
+spelled through a variable, a glob or a brace that spells a repository's path, a
+quote or a backslash inside one, a directory above the repository named whole, as
+in `rm -rf .`, and whatever a script the command runs goes on to do. Nor does it
+follow a link: a path through one that leads into the repository is not seen, and
+a session whose directory reaches the workspace through one that its wrapper is
+not reached by is read as being elsewhere. A guard that needs those reads the
+command itself.
+
+A path is read with each `.` component and each doubled `/` in it taken out, in a
+file's path and in a command's words, so a place spelled another way is the same
+place.
+
+A call the wrapper cannot read lands everywhere, as a path that climbs does: one
+that is empty, is no JSON or is no one table; one where a field the wrapper
+reads is there and is no text; one that names its place in one of three fields
+beside the tool's input, a batch of calls under `tool_calls`, a changed
+configuration under a `file_path` of its own and a worktree taken away under
+`worktree_path`; and any call where a program the wrapper reads with fails. A
+place in any other field is not seen, as one in a tool's `directory` is not, and
+such a call is narrowed by the rest of what it says. The hook is handed the call as it
+came, and what it makes of it is the hook's own, a failure held to its rule among
+them.
 
 A hook the wrapper runs is run in the directory the session is in, and handed
 the payload exactly as the host sent it. Running it from its repository's root
@@ -3899,11 +4018,13 @@ editor's or a filesystem's, and is neither carried nor reported. A registration
 in the workspace naming a file homma writes, where that file is no longer
 there, is removed on the next regen, since nothing it could run exists.
 
-Every wrapper, aggregated or declared, runs its hook through
+Every wrapper, aggregated or declared, but that of a row that blocks, runs its hook through
 `tools/hookdedup/hookdedup run` when the workspace has that file executable, so
 a notice already said in the session within the time to live is not said again.
-The tool leaves the hook's status, its stderr and any block or deny alone, and a
-workspace without it runs the hook as before. There is no key for it: the
+The tool leaves the hook's stderr and any block or deny alone, and a
+workspace without it runs the hook as before. What it answers for a hook that
+failed is its own to say, and 0 is what the host makes of one under no rule, so a
+row whose failure refuses the call runs its hook with nothing between. There is no key for it: the
 file's presence is the switch.
 
 ## The surface of a seat
@@ -4908,6 +5029,21 @@ a row with no miss rule, a key with no by-hand place, print the line. A stopping
 miss and a drift that stops are one thing wherever this design says what a
 stopping miss does to a start or a prompt.
 
+A registration of a hook row is held to its row whole. In the user settings one
+no handler stands for is `missing`, and one whose handler holds any field
+otherwise than the row gives it, a field taken out, changed or put in alike, is
+`differs`: a rule or a limit taken out opens a guard, and so does an `async` or
+an `if` put in. The project's local file is held the same way to the line each
+wrapper there carries, which is the row as the last regen wrote it, so a row
+changed since is the regen's to write and no drift. Those registrations are the
+clone's and no seat's, so they are compared whether or not a seat is bound, and
+`homma agent regen` is what writes them again. Both are named by the entry
+`hooks` and the place, and neither stops a start. Where no seat is bound and the
+local file or the wrappers cannot be read, a file that does not parse among them,
+the check says so in one line naming the path, makes the rest of the check, and
+exits 1 where nothing in it stops. A start goes on then, as over a registration
+that is missing there: no line of a seat was written for it to run on.
+
 A produced key's value is laid by `put` alone, into both places; `write` lays
 none and leaves the key as the last `put` left it. So `check` compares a
 produced key at the project's local file against its value in the user
@@ -5054,10 +5190,34 @@ Each runs over every member of its family, never a chosen few:
   unset and the command's field missing, each one line and exit 1, and the key
   unset under a seat with no such line, nothing and exit 0. A reading that
   panics is a refusal.
-- The failure rule of a hook row: each of the host's two words taken, any other
+- A registration of a hook row changed by hand at each of the two places: each
+  field of its handler taken out, changed and put in alone, named `differs` at
+  that place and nothing else; the registration taken out, `missing`; as written,
+  no line; the project's named with no seat bound; a local file that does not
+  parse refused by its place where a seat is bound, and with none named by it at
+  exit 1, a start over it going on at each source with its calls not held, and one
+  whose environment lacks what a row stops for still stopped.
+- The failure rule of a hook row, at each place: each of the host's two words taken, any other
   value refused naming them, and `block` refused beside each field that is not
   waited for and, over every event of the host, on each where a failure refuses
-  nothing, `continue` standing there; the rule and the limit written onto the
+  nothing, `continue` standing there; a `timeout` that is no whole number above
+  zero refused; the wrapper of a row of the project with
+  its script gone, empty, not executable, its workspace not found, or its input not read, failing under
+  `block` with one line and declining at exit 0 under `continue` and under none,
+  and under `block` still declining a call of another repository; its hook ending
+  with an exit of 1, on a signal and with no interpreter, beside a program for
+  notices that answers 0 for each, and a call too long for the shell to hand on,
+  each a failure under `block`; a row that blocks written, registered and
+  reported while its script cannot run;
+  a call it cannot read handed to the hook, each field of another type, each of the
+  three fields beside the input and each program it reads with failing alone among
+  them; each script homma writes for the host run by another shell and answering as
+  it does under bash, with a `PATH` on which that shell and bash find two programs
+  named `bash`, with a startup file that says it was read, and by a name with no
+  slash; and ending at once where the `bash` it finds is another shell,
+  the notices' with 0 and every other with 2 and its line; a
+  row that blocks and is not written said to be not registered; a place
+  spelled with a `.` and with a doubled `/`; the rule and the limit written onto the
   registration of a guard that stands already; and a
   hook failing in each way, its time and a signal among them, refusing the call
   under `block` and letting it go on under `continue` and under no rule, by the
@@ -5191,7 +5351,8 @@ record sees it.
    tree, `homma surface write` for the bound seat, the agent files, then
    `homma surface check` and `unlisted`; a refusal of the first two refuses
    the start at the surface, a stopping miss or a drift that stops stops the
-   start with the check's exit 2 and its one line, and either way no step runs. `unlisted` is handed
+   start with the check's exit 2 and its one line, and either way no step runs. A check that
+   exits 1 has printed its lines, and the start goes on. `unlisted` is handed
    the host's version, the first line of
    what the program `[start] host_version` names prints; where the key is
    unset, it is not handed one and says so once.
@@ -5224,7 +5385,8 @@ seat's surface, in this order, each only once the one before it passed:
    corpus, at every start; for a session with no binding none, the files the
    record holds as homma's taken away by that section's law.
 4. `homma surface check`. A stopping miss, or a drift that stops, stops the
-   start with exit 2 and its line; what 2 and 3 wrote stays written.
+   start with exit 2 and its line; what 2 and 3 wrote stays written. An exit of
+   1 stops nothing.
 5. `homma surface unlisted`.
 
 A start refused at 1 leaves every file of the tree and of the home as they
@@ -5416,7 +5578,9 @@ or the template by name, that `homma start --dir <root>`, its one repair as
 the section on holding the calls says, run after the row, path or template is
 mended, runs part 3 again, and that `homma start show` lists any other cause. Part 3 is refused where git does not ignore
 a path to be written; where the surface's write exits 1, a guarded row among
-its causes; where a place does not parse; where a template does not render; and
+its causes; where a place of a bound seat does not parse, while a start with no
+seat goes on over a local file that does not, as the section on the surface of a
+seat says; where a template does not render; and
 where a class names a template that is not authored, or two classes one, which
 `homma seat check` refuses before any start, the start's refusal standing
 behind it, and where the clone was bound again from another tree while the
@@ -6800,6 +6964,10 @@ variables, that script is floor and carries nothing of a seat.
   `0755` when it first appears; the shared file left as it is and each
   registration of homma's in it named without `--sweep-shared`, and swept with
   it.
+- `homma agents render` over templates with no seat bound, and with one that is
+  given none, saying which in its line and in its document, exit 1, an earlier
+  seat's files taken away; with no template, exit 0; and a start with no seat over
+  the same tree going on.
 - `homma agents render --against`: a directory equal to the compared seat's
   files prints nothing and exits 0; a file changed, taken out or added alone is named
   with its word and no text, exit 1; an identity's definition is not extra; a
@@ -8054,7 +8222,7 @@ repository file is its engine's manifest:
   shelves its two sizing functions size, which every consumer of that crate
   writes the same way; renki offers no reader of one text, and none is asked.
 
-Four things are owed, and homma builds none for itself but the last, until it comes:
+Five things are owed, and homma builds none for itself but the last, until it comes:
 
 - the engine in hand run where the commit resolved to has none and another of
   the same pin is kept: with no lock, with a lock moved by a pull, and with a
@@ -8067,6 +8235,10 @@ Four things are owed, and homma builds none for itself but the last, until it co
 - the last answer of a remote kept where a later ask got none. The record of an
   ask is written over by the next, so a newer head that was known is forgotten
   by a day with no network;
+- whether a value may be set, asked of a setting's kind apart from whether it can be
+  read. `config set` asks the second alone, which a run asks of the person's file and
+  of the variables a launcher hands on, so a kind that refuses a relative
+  `workspaces_root` where it is set stops every command of a person who has one;
 - a root to fall back on for the verbs a tool names, where none is found and the
   variable names none. Until then the rows of "A question asked outside its
   workspace" do it, at the cost of a second start outside and a second reading of

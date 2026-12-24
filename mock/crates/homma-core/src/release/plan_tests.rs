@@ -7,12 +7,11 @@
 use homma_api::Level;
 
 use super::*;
-use crate::release::sh;
 
 fn repo(version: &str) -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     let g = |args: &[&str]| {
-        let out = sh::run(d.path(), "git", args).unwrap();
+        let out = crate::testing::git_at(d.path(), args).unwrap();
         assert!(out.ok(), "{}", out.log());
     };
     g(&["init", "--quiet", "-b", "main"]);
@@ -37,7 +36,7 @@ fn commit(d: &Path, subject: &str) {
         .as_nanos();
     std::fs::write(d.join(format!("f{n}")), "x").unwrap();
     for args in [vec!["add", "."], vec!["commit", "--quiet", "-m", subject]] {
-        assert!(sh::run(d, "git", &args).unwrap().ok());
+        assert!(crate::testing::git_at(d, &args).unwrap().ok());
     }
 }
 
@@ -76,7 +75,7 @@ fn a_first_release_carries_the_whole_history_and_bumps_from_the_manifest() {
 fn commits_are_counted_from_the_newest_tag_and_the_tag_follows_the_convention() {
     let d = repo("0.1.0");
     assert!(
-        sh::run(d.path(), "git", &["tag", "-a", "0.1.0", "-m", "0.1.0"])
+        crate::testing::git_at(d.path(), &["tag", "-a", "0.1.0", "-m", "0.1.0"])
             .unwrap()
             .ok()
     );
@@ -101,7 +100,7 @@ fn commits_are_counted_from_the_newest_tag_and_the_tag_follows_the_convention() 
 fn a_manifest_off_the_level_refuses_and_one_at_the_level_is_the_release() {
     let d = repo("0.1.0");
     assert!(
-        sh::run(d.path(), "git", &["tag", "-a", "v0.1.0", "-m", "v0.1.0"])
+        crate::testing::git_at(d.path(), &["tag", "-a", "v0.1.0", "-m", "v0.1.0"])
             .unwrap()
             .ok()
     );
@@ -111,14 +110,9 @@ fn a_manifest_off_the_level_refuses_and_one_at_the_level_is_the_release() {
     )
     .unwrap();
     assert!(
-        sh::run(d.path(), "git", &[
-            "commit",
-            "--quiet",
-            "-am",
-            "chore: bump"
-        ])
-        .unwrap()
-        .ok()
+        crate::testing::git_at(d.path(), &["commit", "--quiet", "-am", "chore: bump"])
+            .unwrap()
+            .ok()
     );
     // 0.1.1 is what a patch makes of v0.1.0, and not what a major makes
     let err = plan(
@@ -190,14 +184,9 @@ fn a_manifest_off_the_level_refuses_and_one_at_the_level_is_the_release() {
     )
     .unwrap();
     assert!(
-        sh::run(d.path(), "git", &[
-            "commit",
-            "--quiet",
-            "-am",
-            "chore: back"
-        ])
-        .unwrap()
-        .ok()
+        crate::testing::git_at(d.path(), &["commit", "--quiet", "-am", "chore: back"])
+            .unwrap()
+            .ok()
     );
     let p = plan(
         d.path(),
@@ -214,7 +203,11 @@ fn a_manifest_off_the_level_refuses_and_one_at_the_level_is_the_release() {
 #[test]
 fn a_tree_without_a_manifest_is_not_plannable() {
     let d = tempfile::tempdir().unwrap();
-    assert!(sh::run(d.path(), "git", &["init", "--quiet"]).unwrap().ok());
+    assert!(
+        crate::testing::git_at(d.path(), &["init", "--quiet"])
+            .unwrap()
+            .ok()
+    );
     assert!(matches!(
         plan(
             d.path(),

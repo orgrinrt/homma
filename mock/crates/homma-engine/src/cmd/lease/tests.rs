@@ -5,7 +5,6 @@
 
 use std::path::PathBuf;
 
-use homma_core::release::sh;
 use homma_core::swap::{Swapped, swap_file};
 
 use super::*;
@@ -32,7 +31,7 @@ struct Two {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = sh::run(cwd, "git", args).unwrap();
+    let out = homma_core::testing::git_at(cwd, args).unwrap();
     assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     out.stdout.trim().to_string()
 }
@@ -293,4 +292,99 @@ fn a_lease_is_read_from_the_clone_named_whatever_a_hook_was_handed() {
     }
     let (seen, _) = read(&t.b, &t.ws, "inge").unwrap();
     assert_eq!(seen.unwrap().session, "s1");
+}
+
+/// Every push from `a` met by a script in the place of git's own receiver, handed the remote's
+/// directory. `moved` in it puts a commit of somebody else's on `main`.
+fn received_by(t: &Two, script: &str) {
+    let at = t._tmp.path().join("receive");
+    let moved = "moved() {\n  made=$(git -C \"$1\" -c user.name=o -c user.email=o@o commit-tree -p main -m other main^{tree})\n  git -C \"$1\" update-ref refs/heads/main \"$made\"\n}\n";
+    std::fs::write(&at, format!("{moved}{script}")).unwrap();
+    let receive = format!("sh {}", at.display());
+    git(&t.a, &["config", "remote.origin.receivepack", &receive]);
+}
+
+#[test]
+fn a_branch_that_moves_under_every_try_is_said_to_and_nothing_is_said_of_the_write() {
+    // Mutation: the last words say that nothing was written, which the lease cannot know: a write
+    // of it that was built on has moved the branch too.
+    let t = two();
+    let now = at("2026-11-23T12:00:00Z");
+    let seen = git(&t.a, &["rev-parse", "origin/main"]);
+    received_by(&t, "moved \"$1\"\nexec git-receive-pack \"$1\"\n");
+    let said = run(&t.a, &t.ws, "inge", take("s1", None), None, now)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        said,
+        "`main` on `origin` moved under each of 5 tries; ask again"
+    );
+    git(&t.b, &["fetch", "--quiet", "origin"]);
+    let others = git(&t.b, &[
+        "log",
+        "--format=%s",
+        &format!("{seen}..origin/main"),
+    ]);
+    assert_eq!(others, ["other"; TRIES].join("\n"), "each try was one");
+}
+
+/// The first push lands, is built on and is answered as one that did not go through; every later one
+/// is met as any is.
+const LANDS_AND_IS_BUILT_ON: &str = "[ -e \"$0.asked\" ] && exec git-receive-pack \"$1\"\n: > \"$0.asked\"\ngit-receive-pack \"$1\"\nmoved \"$1\"\nexit 1\n";
+
+/// The subjects of the remote's `main`, the newest first.
+fn subjects(t: &Two) -> String {
+    git(&t.b, &["fetch", "--quiet", "origin"]);
+    git(&t.b, &["log", "--format=%s", "origin/main"])
+}
+
+#[test]
+fn a_write_that_was_built_on_is_written_anew_by_a_take_and_not_by_a_release() {
+    // Mutation: a branch past the write read as one still at the tip, which is an error over a
+    // lease that is held, or over one that is freed.
+    let t = two();
+    let now = at("2026-11-23T12:00:00Z");
+    received_by(&t, LANDS_AND_IS_BUILT_ON);
+    let Done::Held(l) = run(&t.a, &t.ws, "inge", take("s1", None), None, now).unwrap() else {
+        panic!("a write that landed is a lease that is held");
+    };
+    assert_eq!(read(&t.b, &t.ws, "inge").unwrap().0, Some(l));
+    let taken =
+        "lease: inge held for identity-lane\nother\nlease: inge held for identity-lane\nseed";
+    assert_eq!(subjects(&t), taken);
+    std::fs::remove_file(t._tmp.path().join("receive.asked")).unwrap();
+    let release = Ask::Release {
+        session: "s1",
+    };
+    assert_eq!(
+        run(&t.a, &t.ws, "inge", release, None, now).unwrap(),
+        Done::Free
+    );
+    assert_eq!(read(&t.b, &t.ws, "inge").unwrap().0, None);
+    assert_eq!(subjects(&t), format!("other\nlease: release inge\n{taken}"));
+}
+
+#[test]
+fn a_renewal_that_was_built_on_is_written_anew_and_keeps_when_the_lease_was_taken() {
+    // Mutation: a branch past the write read as one still at the tip, which is an error over a
+    // lease that was renewed; or the renewal asked again of the record as it was before.
+    let t = two();
+    let now = at("2026-11-23T12:00:00Z");
+    run(&t.a, &t.ws, "inge", take("s1", None), None, now).unwrap();
+    received_by(&t, LANDS_AND_IS_BUILT_ON);
+    let later = at("2026-11-23T13:00:00Z");
+    let renew = Ask::Renew {
+        session: "s1",
+    };
+    let Done::Held(l) = run(&t.a, &t.ws, "inge", renew, None, later).unwrap() else {
+        panic!("a renewal that landed is a lease that is held");
+    };
+    assert_eq!((l.taken, l.expires), (now, at("2026-11-23T15:00:00Z")));
+    assert_eq!(read(&t.b, &t.ws, "inge").unwrap().0, Some(l));
+    let held = "lease: inge held for identity-lane";
+    assert_eq!(
+        subjects(&t),
+        [held, "other", held, held, "seed"].join("\n"),
+        "the renewal twice, once each side of what was built on it"
+    );
 }

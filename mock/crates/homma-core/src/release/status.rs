@@ -90,7 +90,7 @@ mod tests {
     use homma_api::StepOutcome;
 
     use super::*;
-    use crate::forge::{CreateRepoSpec, RepoMetadata};
+    use crate::forge::{CreateRepoSpec, ReleaseBody, RepoMetadata};
 
     fn outcome(step: Step, passed: bool, numbers: &[(&str, &str)]) -> StepOutcome {
         let mut o = StepOutcome::skipped(step);
@@ -210,7 +210,7 @@ mod tests {
             Ok(true)
         }
 
-        fn create_release(&self, _: &str, _: &str, _: &str, _: &str) -> Result<(), ForgeError> {
+        fn create_release(&self, _: &str, _: &str, _: &ReleaseBody) -> Result<(), ForgeError> {
             unreachable!()
         }
 

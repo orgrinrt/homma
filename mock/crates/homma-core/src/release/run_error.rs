@@ -75,6 +75,39 @@ pub enum ReleaseError {
         found:   String,
         planned: String,
     },
+    /// A file the bump must commit cannot be both committed and left as its
+    /// owner has it.
+    NotCommittable {
+        file: String,
+        why:  String,
+    },
+    /// Something is under way in the clone that a commit of the bump would end or come in the middle
+    /// of, in git's word for it.
+    UnderWay(&'static str),
+    /// A lock file that names a bumped package could not be moved with it.
+    Lock {
+        /// Relative to the repository's root.
+        lock: String,
+        said: String,
+    },
+    /// The command that makes a repository's generated files could not be run or
+    /// failed.
+    PreRelease {
+        hook: String,
+        said: String,
+    },
+    /// That command ended well and left something the bump cannot be made over.
+    PreReleaseLeft {
+        hook: String,
+        left: String,
+    },
+    /// A step that was refused could not put the tree back as it found it.
+    NotAsFound {
+        /// Each path, or what else, that is not as it was.
+        left:    Vec<String>,
+        /// The refusal that had stopped the step.
+        stopped: Box<ReleaseError>,
+    },
     /// A file the release builds could not be built, or was refused.
     Built(BuildError),
     /// The merge step 5 holds has another tree than the one the built files
@@ -191,6 +224,60 @@ impl fmt::Display for ReleaseError {
                 write!(
                     f,
                     "the trunk carries `{found}` from a run that stopped, and this run plans {planned}; it is left on the trunk"
+                )
+            },
+            ReleaseError::NotCommittable {
+                file,
+                why,
+            } => {
+                write!(
+                    f,
+                    "the bump must commit {file}, and {why}; nothing was written"
+                )
+            },
+            ReleaseError::UnderWay(what) => {
+                write!(
+                    f,
+                    "a {what} is under way in the clone, which the commit of the bump would end or come in the middle of; end it first, nothing was written"
+                )
+            },
+            ReleaseError::Lock {
+                lock,
+                said,
+            } => {
+                write!(
+                    f,
+                    "{lock} names a package the bump moves and could not be moved with it: {}",
+                    said.trim()
+                )
+            },
+            ReleaseError::PreRelease {
+                hook,
+                said,
+            } => {
+                write!(
+                    f,
+                    "{hook}, run before the bump is committed, failed: {}",
+                    said.trim()
+                )
+            },
+            ReleaseError::PreReleaseLeft {
+                hook,
+                left,
+            } => {
+                write!(
+                    f,
+                    "{hook}, run before the bump is committed, ended well and the bump is refused: {left}"
+                )
+            },
+            ReleaseError::NotAsFound {
+                left,
+                stopped,
+            } => {
+                write!(
+                    f,
+                    "{stopped}\nand not all of the tree could be put back as it was: {}",
+                    left.join(", ")
                 )
             },
             ReleaseError::Built(e) => write!(f, "{e}"),

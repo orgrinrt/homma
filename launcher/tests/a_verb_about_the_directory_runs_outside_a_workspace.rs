@@ -136,7 +136,7 @@ fn a_verb_let_through_is_refused_naming_the_setting_where_it_names_no_workspace(
     };
     refused(&["no homma.toml found", OUTSIDE_WORKSPACE, "homma config set"]);
     outside.names("../repo");
-    refused(&[OUTSIDE_WORKSPACE, "relative"]);
+    refused(&[OUTSIDE_WORKSPACE, "../repo", "absolute"]);
     outside.names(outside.elsewhere().to_str().unwrap());
     refused(&[OUTSIDE_WORKSPACE, "no homma.toml in it"]);
 }
@@ -211,6 +211,12 @@ fn a_workspace_named_from_the_home_directory_is_found_there() {
         .output()
         .unwrap();
     outside.assert_reached(&out, "elsewhere", &["search", "x"]);
+    let out = outside
+        .call(&["search", "x"])
+        .env("HOME", "home")
+        .output()
+        .unwrap();
+    assert_refused(&out, &[OUTSIDE_WORKSPACE, "home/repo", "HOME"]);
 }
 
 // Mutation that fails it: a row more, for `replace` say, or a second command of the launcher's own
@@ -242,6 +248,8 @@ fn a_flag_of_the_launchers_holds_before_the_verb_and_after_it() {
         outside.assert_reached(&outside.run(&args), "elsewhere", &["search", "x"]);
     }
     outside.names_the_workspace();
+    // An engine that is given needs no pin of the workspace.
+    std::fs::write(outside.0.path("repo/homma.toml"), "").unwrap();
     let missing = outside.0.path("no-engine");
     let out = outside.run(&["--engine", missing.to_str().unwrap(), "search", "x"]);
     assert_refused(&out, &[missing.to_str().unwrap()]);
@@ -259,4 +267,134 @@ fn a_launcher_started_as_a_command_of_cargo_reaches_the_engine_with_the_same_wor
         .output()
         .unwrap();
     outside.assert_reached(&out, "elsewhere", &["search", "x"]);
+}
+
+// Mutation that fails it: a manifest that is refused by the second run alone, whose line gives the
+// name `homma.toml`, which the person's own file has too, and says nothing of the setting.
+#[test]
+fn a_named_workspace_whose_manifest_is_refused_is_refused_naming_the_file_and_the_setting() {
+    let outside = Outside::new();
+    outside.names_the_workspace();
+    let root = outside.0.path("repo");
+    let pinned = std::fs::read_to_string(root.join("homma.toml")).unwrap();
+    let built = std::fs::read_to_string(root.join("homma.local.toml")).unwrap();
+    for (manifest, layer, words) in [
+        ("homma_rev =\n".to_owned(), "", &["homma.toml:1"][..]),
+        (pinned.clone(), "homma_rev =\n", &["homma.local.toml:1"]),
+        (pinned.clone() + "[meta]\nnothing = 1\n", "", &[
+            "homma.toml",
+            "nothing",
+        ]),
+        (format!("{OUTSIDE_WORKSPACE} = \"/x\"\n{pinned}"), "", &[
+            "homma.toml",
+            "user setting",
+        ]),
+        ("content_repo = \"c\"\n".to_owned(), "", &[
+            "homma.toml",
+            "homma_version",
+        ]),
+    ] {
+        std::fs::write(root.join("homma.toml"), &manifest).unwrap();
+        std::fs::write(root.join("homma.local.toml"), layer).unwrap();
+        let out = outside.run(&["search", "x"]);
+        assert_refused(&out, &[OUTSIDE_WORKSPACE, root.to_str().unwrap()]);
+        assert_refused(&out, words);
+    }
+    std::fs::write(root.join("homma.toml"), pinned).unwrap();
+    std::fs::write(root.join("homma.local.toml"), built).unwrap();
+    outside.assert_reached(&outside.run(&["search", "x"]), "elsewhere", &[
+        "search", "x",
+    ]);
+}
+
+// Mutation that fails it: a path that is relative kept, and refused at the next search alone; or one
+// of the three that are taken refused.
+#[test]
+fn a_relative_path_is_refused_as_it_is_set_and_leaves_the_file_as_it_was() {
+    let outside = Outside::new();
+    let kept = || std::fs::read_to_string(outside.0.path("cfg/homma.toml")).unwrap();
+    for path in ["/a/workspace", "~", "~/workspace", ""] {
+        let out = outside.run(&["config", "set", OUTSIDE_WORKSPACE, path]);
+        assert!(out.status.success(), "{path:?}: {}", said(&out));
+        assert_eq!(kept(), format!("{OUTSIDE_WORKSPACE} = \"{path}\"\n"));
+    }
+    outside.names("/a/workspace");
+    let before = kept();
+    for path in ["../repo", "repo", ".", "~repo", " /a/workspace"] {
+        let out = outside.run(&["config", "set", OUTSIDE_WORKSPACE, path]);
+        assert_refused(&out, &[OUTSIDE_WORKSPACE, path, "absolute"]);
+        assert_eq!(kept(), before, "{path:?}");
+    }
+}
+
+// Mutation that fails it: a verb let through that the setting's own line leaves out, or the line
+// saying no more of that workspace than that its engine runs.
+#[test]
+fn the_settings_own_line_names_each_verb_and_all_of_the_workspace_that_serves_it() {
+    let outside = Outside::new();
+    let out = outside.run(&["config", "schema"]);
+    let schema = String::from_utf8_lossy(&out.stdout);
+    let line = schema
+        .lines()
+        .find(|line| line.starts_with(&format!("{OUTSIDE_WORKSPACE}\t")))
+        .unwrap_or_else(|| panic!("{}", said(&out)));
+    for verb in LET_THROUGH {
+        assert!(line.contains(&format!("{verb}`")), "{verb}: {line}");
+    }
+    for word in ["engine", "settings", "store", "model", "empty refuses"] {
+        assert!(line.contains(word), "{word}: {line}");
+    }
+}
+
+// Mutation that fails it: the variable that names no directory passed over, or the second run started
+// without it, with each of which the launcher starts itself again for as long as the setting holds.
+//
+// A program run from a file that was removed since is told by linux that its file is `<path> (deleted)`.
+// The script that is put there is so what the launcher starts in its own place: it counts the
+// start, spoils the variable where there is one, goes on as the launcher and gives up at the third.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_run_the_launcher_started_that_finds_no_root_starts_no_other() {
+    use std::os::fd::AsRawFd;
+
+    let outside = Outside::new();
+    outside.names_the_workspace();
+    let (copy, starts) = (outside.0.path("launcher"), outside.0.path("starts"));
+    // Copied by a child, so that this process never holds open for writing a file that runs.
+    let copied = Command::new("cp")
+        .args([env!("CARGO_BIN_EXE_homma").as_ref(), copy.as_os_str()])
+        .status()
+        .unwrap();
+    assert!(copied.success());
+    let open = std::fs::File::open(&copy).unwrap();
+    std::fs::remove_file(&copy).unwrap();
+    let removed = format!("/proc/{}/fd/{}", std::process::id(), open.as_raw_fd());
+    let own = outside.0.path("launcher (deleted)");
+    homma_fixture::script(
+        &own,
+        &format!(
+            "#!/bin/sh\necho start >> '{starts}'\n[ \"$(wc -l < '{starts}')\" -lt 3 ] || exit 9\n\
+             [ -z \"$HOMMA_ROOT\" ] || export HOMMA_ROOT=\"$HOMMA_ROOT/gone\"\nexec {removed} \"$@\"\n",
+            starts = starts.display()
+        ),
+        0o755,
+    );
+    let of = outside.call(&["search", "x"]);
+    let mut first = Command::new(&removed);
+    first
+        .args(of.get_args())
+        .current_dir(outside.elsewhere())
+        .env_clear();
+    first.envs(
+        of.get_envs()
+            .filter_map(|(name, value)| Some((name, value?))),
+    );
+    let out = first.output().unwrap();
+    assert_refused(&out, &["HOMMA_ROOT", "repo/gone", "not a directory"]);
+    assert_eq!(
+        std::fs::read_to_string(&starts).unwrap(),
+        "start\n",
+        "{}",
+        said(&out)
+    );
 }

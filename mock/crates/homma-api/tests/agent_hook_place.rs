@@ -4,8 +4,9 @@
 //--------------------------------------------------------------------------------------------------
 
 //! A row of `[agent.hooks]` says where it is registered: the project's local
-//! settings unless set, or the user settings. `args` and `handler` belong to a
-//! row of the user place only, `repos` to a row of the project only.
+//! settings unless set, or the user settings. `args` belongs to a row of the
+//! user place only, `repos` to a row of the project only, and `handler` to a row
+//! of either, held to the same fields and the same failure rule.
 
 use homma_api::agent_hooks::AGENT_EVENTS;
 use homma_api::{AgentTable, HandlerValue, HookPlace};
@@ -49,8 +50,7 @@ fn a_row_of_the_user_place_reads_its_args_and_handler() {
         "--quiet".to_string(),
         "two words".to_string()
     ]);
-    let fields: Vec<&str> = row.handler().keys().map(String::as_str).collect();
-    assert_eq!(fields, vec![
+    assert_eq!(fields(&row), [
         "async",
         "asyncRewake",
         "rewakeSummary",
@@ -59,16 +59,34 @@ fn a_row_of_the_user_place_reads_its_args_and_handler() {
     assert!(row.repos().is_empty());
 }
 
+/// The names of the handler fields `row` carries.
+fn fields(row: &homma_api::AgentHook) -> Vec<String> {
+    let row = serde_json::to_value(row).unwrap();
+    row["handler"]
+        .as_object()
+        .into_iter()
+        .flat_map(|h| h.keys().cloned())
+        .collect()
+}
+
+// Mutation that fails it: a row of the project whose handler is read and dropped, or one that loses
+// its repositories for it.
 #[test]
-fn args_and_handler_on_a_row_of_the_project_are_refused_naming_the_field() {
-    for (extra, field) in [
-        ("args = [\"--quiet\"]\n", "args"),
-        ("[hooks.Stop.handler]\nasync = true\n", "handler"),
-    ] {
-        let err = parse(&format!("[[hooks.Stop]]\nrun = \"x\"\n{extra}")).unwrap_err();
-        assert!(err.contains(field), "`{field}`: {err}");
-        assert!(err.contains("project"), "`{field}`: {err}");
-    }
+fn a_row_of_the_project_reads_its_handler_beside_its_repos() {
+    let row = one(
+        "[[hooks.PreToolUse]]\nrun = \"scripts/guard\"\nrepos = [\"engine\"]\nhandler = \
+                   { async = false, timeout = 5, onFailure = \"block\" }\n",
+    );
+    assert_eq!(row.place(), HookPlace::Project);
+    assert_eq!(row.repos(), &["engine".to_string()]);
+    assert_eq!(fields(&row), ["async", "onFailure", "timeout"]);
+}
+
+#[test]
+fn args_on_a_row_of_the_project_is_refused_naming_the_field() {
+    let err = parse("[[hooks.Stop]]\nrun = \"x\"\nargs = [\"--quiet\"]\n").unwrap_err();
+    assert!(err.contains("args"), "{err}");
+    assert!(err.contains("project"), "{err}");
 }
 
 #[test]
@@ -85,13 +103,32 @@ fn a_place_the_table_does_not_know_is_refused() {
     assert!(err.contains("home"), "{err}");
 }
 
+// Mutation that fails it: a limit carried whatever it holds, which the host may drop the hook for.
+#[test]
+fn a_limit_that_is_no_whole_number_above_zero_is_refused_naming_the_field() {
+    for place in PLACES {
+        for value in ["\"5\"", "true", "0", "-1"] {
+            for rule in ["", ", onFailure = \"block\""] {
+                let err = guard(place, "PreToolUse", &format!("timeout = {value}{rule}"));
+                assert!(
+                    err.as_ref()
+                        .is_err_and(|e| e.contains("`timeout`") && e.contains("above zero")),
+                    "{place}, {value}: {err:?}"
+                );
+            }
+        }
+        // The control: the least there is.
+        assert!(guard(place, "PreToolUse", "timeout = 1").is_ok(), "{place}");
+    }
+}
+
 #[test]
 fn a_handler_field_the_host_does_not_have_is_refused() {
-    let err = parse(
-        "[[hooks.Stop]]\nplace = \"user\"\nrun = \"x\"\n[hooks.Stop.handler]\ncommand = \"y\"\n",
-    )
-    .unwrap_err();
-    assert!(err.contains("command"), "{err}");
+    for place in PLACES {
+        let err = guard(place, "Stop", "command = \"y\"").unwrap_err();
+        assert!(err.contains("`command`"), "{place}: {err}");
+        assert!(err.contains("the fields are async"), "{place}: {err}");
+    }
 }
 
 #[test]
@@ -113,27 +150,34 @@ fn a_row_of_the_user_place_with_no_matcher_has_none_and_one_with_a_matcher_has_i
     );
 }
 
-/// A row of the user place on `event` whose handler is `handler`.
-fn guard(event: &str, handler: &str) -> Result<AgentTable, String> {
+/// The two places a row may name.
+const PLACES: [&str; 2] = ["user", "project"];
+
+/// A row of the place `place` on `event` whose handler is `handler`.
+fn guard(place: &str, event: &str, handler: &str) -> Result<AgentTable, String> {
     parse(&format!(
-        "[[hooks.{event}]]\nplace = \"user\"\nrun = \"scripts/guard\"\nhandler = {{ {handler} }}\n"
+        "[[hooks.{event}]]\nplace = \"{place}\"\nrun = \"scripts/guard\"\nhandler = {{ {handler} }}\n"
     ))
 }
 
 // Mutation that fails it: the field left out of the host's own, or a word of it taken for none.
 #[test]
 fn a_row_says_by_either_of_the_host_s_words_what_its_failure_makes_of_the_call() {
-    for word in ["block", "continue"] {
-        let table = guard(
-            "PreToolUse",
-            &format!("timeout = 5, onFailure = \"{word}\""),
-        )
-        .unwrap();
-        let (_, row) = table.hooks.iter().next().unwrap();
-        assert_eq!(
-            row.handler().get("onFailure"),
-            Some(&HandlerValue::Text(word.to_string()))
-        );
+    for place in PLACES {
+        for word in ["block", "continue"] {
+            let table = guard(
+                place,
+                "PreToolUse",
+                &format!("timeout = 5, onFailure = \"{word}\""),
+            )
+            .unwrap();
+            let (_, row) = table.hooks.iter().next().unwrap();
+            assert_eq!(
+                row.handler().get("onFailure"),
+                Some(&HandlerValue::Text(word.to_string())),
+                "{place}"
+            );
+        }
     }
 }
 
@@ -141,9 +185,11 @@ fn a_row_says_by_either_of_the_host_s_words_what_its_failure_makes_of_the_call()
 // registered and the guard refuses nothing.
 #[test]
 fn a_failure_rule_the_host_has_no_word_for_is_refused_naming_the_two_it_has() {
-    for value in ["\"blok\"", "\"Block\"", "\"\"", "true", "1"] {
-        let err = guard("PreToolUse", &format!("onFailure = {value}")).unwrap_err();
-        assert!(err.contains("continue, block"), "{value}: {err}");
+    for place in PLACES {
+        for value in ["\"blok\"", "\"Block\"", "\"\"", "true", "1"] {
+            let err = guard(place, "PreToolUse", &format!("onFailure = {value}")).unwrap_err();
+            assert!(err.contains("continue, block"), "{place}, {value}: {err}");
+        }
     }
 }
 
@@ -151,16 +197,20 @@ fn a_failure_rule_the_host_has_no_word_for_is_refused_naming_the_two_it_has() {
 // wait for.
 #[test]
 fn a_row_that_would_refuse_and_is_not_waited_for_is_refused_naming_the_field() {
-    for field in ["async", "asyncRewake"] {
+    for (place, field) in PLACES
+        .into_iter()
+        .flat_map(|p| [(p, "async"), (p, "asyncRewake")])
+    {
         for value in ["true", "\"true\"", "1"] {
             let err = guard(
+                place,
                 "PreToolUse",
                 &format!("onFailure = \"block\", {field} = {value}"),
             );
             assert!(
                 err.as_ref()
                     .is_err_and(|e| e.contains(&format!("a `{field}` that is not false"))),
-                "{value}: {err:?}"
+                "{place}, {value}: {err:?}"
             );
         }
         // The controls: the field off, and a rule that lets the call go on.
@@ -168,18 +218,22 @@ fn a_row_that_would_refuse_and_is_not_waited_for_is_refused_naming_the_field() {
             format!("onFailure = \"block\", {field} = false"),
             format!("onFailure = \"continue\", {field} = true"),
         ] {
-            assert!(guard("PreToolUse", &handler).is_ok(), "{handler}");
+            assert!(
+                guard(place, "PreToolUse", &handler).is_ok(),
+                "{place}: {handler}"
+            );
         }
     }
 }
 
 /// Every event of the host, and whether its documentation has a hook that fails under `block` refuse
 /// what it was run for.
-const REFUSES: [(&str, bool); 33] = [
+const REFUSES: [(&str, bool); 34] = [
     ("SessionStart", false),
     ("Setup", false),
     ("UserPromptSubmit", true),
     ("UserPromptExpansion", true),
+    ("PreSkillShellCommand", true),
     ("PreToolUse", true),
     ("PermissionRequest", true),
     ("PermissionDenied", false),
@@ -215,17 +269,20 @@ const REFUSES: [(&str, bool); 33] = [
 #[test]
 fn a_row_says_that_its_failure_refuses_only_on_an_event_where_the_host_refuses() {
     assert_eq!(REFUSES.map(|(event, _)| event), AGENT_EVENTS);
-    for (event, refuses) in REFUSES {
-        let made = guard(event, "onFailure = \"block\"");
+    for (place, (event, refuses)) in PLACES.into_iter().flat_map(|p| REFUSES.map(|row| (p, row))) {
+        let made = guard(place, event, "onFailure = \"block\"");
         if refuses {
-            assert!(made.is_ok(), "{event}: {made:?}");
+            assert!(made.is_ok(), "{place}, {event}: {made:?}");
         } else {
             assert!(
                 made.as_ref()
                     .is_err_and(|e| e.contains("the host refuses nothing on that event")),
-                "{event}: {made:?}"
+                "{place}, {event}: {made:?}"
             );
         }
-        assert!(guard(event, "onFailure = \"continue\"").is_ok(), "{event}");
+        assert!(
+            guard(place, event, "onFailure = \"continue\"").is_ok(),
+            "{place}, {event}"
+        );
     }
 }

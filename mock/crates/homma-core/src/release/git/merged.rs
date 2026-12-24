@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use super::paths::fields;
-use super::{GitError, git_dir, named, trimmed};
+use super::{GitError, git, git_dir, named, trimmed};
 
 /// What two commits make merged.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,21 +56,82 @@ pub fn merge_commit(
     trimmed(cwd, &args)
 }
 
-/// What is begun in the working tree at `cwd` and not ended, in git's word for it. A sequence of
+/// What a list of picks or reverts is called between two of them.
+const SEQUENCE: &str = "sequence of picks or reverts";
+
+/// What a revert is called.
+pub const REVERT: &str = "revert";
+
+/// What each thing git goes on with is told by, in its directory, and its word for it. A sequence of
 /// picks or reverts leaves no head of its own between two of them, only its list.
+const UNDER_WAY: [(&str, &str); 6] = [
+    ("MERGE_HEAD", "merge"),
+    ("CHERRY_PICK_HEAD", "cherry-pick"),
+    ("REVERT_HEAD", REVERT),
+    ("sequencer", SEQUENCE),
+    ("rebase-merge", "rebase"),
+    ("rebase-apply", MAILBOX),
+];
+
+/// What a mailbox is called, and a rebase that keeps its record where one does.
+const MAILBOX: &str = "rebase or a mailbox";
+
+/// What a bisect is called.
+const BISECT: &str = "bisect";
+
+/// The same of what no commit is held up by.
+const UNENDED: [(&str, &str); 2] = [("BISECT_START", BISECT), ("SQUASH_MSG", "squash")];
+
+/// Which of `told` are begun in the working tree at `cwd` and not ended.
+fn begun(cwd: &Path, told: &[(&str, &'static str)]) -> Vec<&'static str> {
+    let Ok(git_dir) = git_dir(cwd) else {
+        return Vec::new();
+    };
+    told.iter()
+        .filter(|(left, _)| git_dir.join(left).exists())
+        .map(|(_, what)| *what)
+        .collect()
+}
+
+/// Everything that is begun in the working tree at `cwd` and not ended, in git's word for each.
+#[must_use]
+pub fn all_under_way(cwd: &Path) -> Vec<&'static str> {
+    begun(cwd, &UNDER_WAY)
+}
+
+/// The first of what is begun in the working tree at `cwd` and not ended, in git's word for it.
 #[must_use]
 pub fn under_way(cwd: &Path) -> Option<&'static str> {
-    let git_dir = git_dir(cwd).ok()?;
-    [
-        ("MERGE_HEAD", "merge"),
-        ("CHERRY_PICK_HEAD", "cherry-pick"),
-        ("REVERT_HEAD", "revert"),
-        ("sequencer", "sequence of picks or reverts"),
-        ("rebase-merge", "rebase"),
-        ("rebase-apply", "rebase or a mailbox"),
-    ]
-    .into_iter()
-    .find_map(|(left, what)| git_dir.join(left).exists().then_some(what))
+    all_under_way(cwd).into_iter().next()
+}
+
+/// A bisect, and a squash whose message waits for the next commit, where one is begun at `cwd`. A
+/// commit can be made over either.
+#[must_use]
+pub fn unended(cwd: &Path) -> Vec<&'static str> {
+    begun(cwd, &UNENDED)
+}
+
+/// Every entry of the stash of the clone at `cwd`, the newest first.
+pub fn stashes(cwd: &Path) -> Result<Vec<String>, GitError> {
+    let listed = trimmed(cwd, &["stash", "list", "--format=%H"])?;
+    Ok(listed.lines().map(str::to_string).collect())
+}
+
+/// Have git forget what [`all_under_way`] or [`unended`] calls `what`, with the branch, the index and
+/// every file left as they are. A rebase is left under way, since what it made is on no branch and
+/// its record is the way back; and so is the message of a squash, which no call takes away.
+pub fn forget_begun(cwd: &Path, what: &str) -> Result<(), GitError> {
+    let forgets = match what {
+        "merge" | "cherry-pick" | REVERT => [what, "--quit"].to_vec(),
+        // either verb takes the list away that the two share
+        SEQUENCE => vec!["cherry-pick", "--quit"],
+        // a rebase keeps its own there too, with another file in it
+        MAILBOX if git_dir(cwd)?.join("rebase-apply/applying").exists() => vec!["am", "--quit"],
+        BISECT => vec!["bisect", "reset", "HEAD"],
+        _ => return Ok(()),
+    };
+    git(cwd, &forgets).map(|_| ())
 }
 
 /// Whether the two commits have a commit in common, as far as the clone's history goes.

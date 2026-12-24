@@ -5,7 +5,7 @@
 //! A TOML text read through `tomlfuse-parse`: parsed once into a node buffer
 //! lent for the read, and handed as a document to what reads it.
 
-use tomlfuse_parse::{Document, Node, Options, Scalar, Version, nodes_for, parse};
+use tomlfuse_parse::{Document, Holds, Node, Options, Scalar, Version, nodes_for, parse};
 
 /// `text` parsed as TOML 1.0 and handed to `read`, or why it does not parse.
 pub fn read<R>(text: &str, read: impl FnOnce(Document<'_, '_>) -> R) -> Result<R, String> {
@@ -26,4 +26,12 @@ pub fn string(value: &tomlfuse_parse::Entry<'_, '_>) -> Option<String> {
         Some(Scalar::String(s)) => Some(s.chars().collect()),
         _ => None,
     }
+}
+
+/// The strings `value` holds in order, decoded, where it holds an array of nothing else.
+pub fn strings(value: &tomlfuse_parse::Entry<'_, '_>) -> Option<Vec<String>> {
+    if value.holds() != Holds::Array {
+        return None;
+    }
+    value.children().map(|c| string(&c)).collect()
 }

@@ -17,8 +17,9 @@ use super::{PAIR, Quote, on_one_line};
 /// `line` and a number or a range of them, `lines` and a list, and `L3`, each on one line.
 static WORDS: LazyLock<Regex> = LazyLock::new(|| {
     let gap = r"[^\S\n]";
-    let number =
-        format!(r"(?:(?:#|no\.{gap}*|number{gap}+)?\d+(?:\b|_)|`\d+`|\*\*\d+\*\*|\*\d+\*|_\d+_)");
+    let number = format!(
+        r"(?:#{gap}*|no\.{gap}*|number{gap}+)?(?:\d+(?:\b|_)|`\d+`|\*\*\d+\*\*|\*\d+\*|_\d+_)"
+    );
     let dash = r"[-\u{2013}\u{2014}]";
     let places = format!(r"(?:{gap}*{})?{gap}*", places());
     let range = format!(r"{places}(?:{dash}|/|\b(?:to|through)\b){gap}*");

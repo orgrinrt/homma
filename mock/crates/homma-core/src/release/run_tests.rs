@@ -11,7 +11,7 @@ use homma_api::{Level, Step, StepOutcome, Version};
 
 use super::*;
 use crate::config::ForgeKind;
-use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, RepoMetadata};
+use crate::forge::{CommitStatus, CreateRepoSpec, Forge, ForgeError, ReleaseBody, RepoMetadata};
 use crate::release::git::GitError;
 use crate::release::sh;
 use crate::release::writes::{ByClient, ByRoute};
@@ -42,6 +42,8 @@ impl Runner for Fake {
 #[derive(Default)]
 struct Recorder {
     releases:     RefCell<Vec<(String, String)>>,
+    /// The tag of each release made a pre-release.
+    candidates:   RefCell<Vec<String>>,
     /// Each forge release and each attach, in the order they were asked.
     events:       RefCell<Vec<String>>,
     /// Each file attached: the tag, its name and its bytes.
@@ -90,8 +92,14 @@ impl Forge for Recorder {
         Ok(true)
     }
 
-    fn create_release(&self, _: &str, _: &str, tag: &str, body: &str) -> Result<(), ForgeError> {
-        self.releases.borrow_mut().push((tag.into(), body.into()));
+    fn create_release(&self, _: &str, _: &str, release: &ReleaseBody) -> Result<(), ForgeError> {
+        let tag = &release.tag_name;
+        self.releases
+            .borrow_mut()
+            .push((tag.clone(), release.body.clone()));
+        if release.prerelease {
+            self.candidates.borrow_mut().push(tag.clone());
+        }
         self.events.borrow_mut().push(format!("release {tag}"));
         Ok(())
     }
@@ -135,7 +143,8 @@ impl Fixture {
     }
 
     fn git(&self, args: &[&str]) -> String {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        // the fixture's own repository, whatever git handed the program the tests were started from
+        let out = git::named(self.root(), args, &[], None).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
         out.stdout.trim().to_string()
     }
@@ -153,7 +162,7 @@ impl Fixture {
     fn with_manifest(file: &str, text: &str) -> Self {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
-        let init = sh::run(bare.path(), "git", &["init", "--quiet", "--bare"]);
+        let init = git::named(bare.path(), &["init", "--quiet", "--bare"], &[], None);
         assert!(init.unwrap().ok());
         let f = Fixture {
             work,
@@ -244,6 +253,7 @@ fn setup<'a>(
         release: "main",
         date: "2026-09-02",
         token: &token,
+        secrets: &[],
         served: &served,
         published,
         markers: homma_api::Markers::defaults(),
@@ -579,7 +589,7 @@ fn a_push_that_fails_mid_release_hands_the_tree_back_to_the_trunk_clean() {
 const ROUTE: &str = "/ws/route";
 
 /// A runner standing for the workspace's forge route. It records each call
-/// with the `FR_NOTES` it was given. Asked for a tag, it makes it in the
+/// with the body of the file it was given, the file itself left out. Asked for a tag, it makes it in the
 /// fixture's origin and nowhere else, with a message of its own, as the
 /// console's Worker does, where `makes_tag` is set, and refuses a tag the
 /// origin already holds as the route does; with `makes_tag` unset it answers
@@ -629,10 +639,17 @@ impl Runner for Routed<'_> {
         args: &[&str],
         env: &[(&str, &str)],
     ) -> Result<sh::Output, sh::Spawn> {
-        let notes = env
-            .iter()
-            .find(|(k, _)| *k == "FR_NOTES")
-            .map(|(_, v)| v.to_string());
+        // the body is a file, which is gone once the call is over
+        let (args, notes) = match args {
+            ["release", root, tag, file] => {
+                (
+                    &["release", root, tag][..],
+                    Some(std::fs::read_to_string(file).unwrap()),
+                )
+            },
+            _ => (args, None),
+        };
+        assert!(env.is_empty() || program != ROUTE, "{env:?}");
         self.calls
             .borrow_mut()
             .push((format!("{program} {}", args.join(" ")), notes));
@@ -678,7 +695,7 @@ impl Runner for Routed<'_> {
             };
         }
         if let (true, ["tag", _root, tag, sha, _message]) = (self.makes_tag, args) {
-            let made = sh::run(self.origin, "git", &[
+            let made = crate::testing::git_at(self.origin, &[
                 "-c",
                 "user.name=route",
                 "-c",
@@ -819,5 +836,17 @@ mod own_lines;
 #[path = "run_version_lines_tests.rs"]
 mod version_lines;
 
+#[path = "run_kind_tests.rs"]
+mod kind;
+
 #[path = "run_built_tests.rs"]
 mod built;
+
+#[path = "run_bump_tests.rs"]
+mod bump;
+
+#[path = "run_route_body_tests.rs"]
+mod route_body;
+
+#[path = "run_push_tests.rs"]
+mod pushes;

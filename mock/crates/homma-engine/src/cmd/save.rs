@@ -90,7 +90,7 @@ fn unlanded(why: &Unsaved) -> (String, Option<&GitError>) {
         },
         Unsaved::NoRemote(e) => {
             (
-                format!("there is no one address to push the branch to; {none}"),
+                format!("the branch has nowhere it can be pushed by itself; {none}"),
                 Some(e),
             )
         },

@@ -16,9 +16,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use anyhow::{Context, Result, anyhow};
-use homma_api::{AgentTable, Root};
+use homma_api::{AgentHook, AgentTable, Root};
 
-use crate::cmd::aggregate::{self, HookEntry, LANDS_IN_SH, MANAGED_MARK, sh_single_quote_escape};
+use crate::cmd::aggregate::{
+    self,
+    HERE_SH,
+    HookEntry,
+    IN_BASH_SH,
+    LANDS_IN_SH,
+    MANAGED_MARK,
+    sh_single_quote_escape,
+};
 
 /// The prefix every declared wrapper's file name starts with, which no
 /// repository name can produce, since the aggregated ones start with a name
@@ -69,18 +77,21 @@ pub(crate) fn install_declared(
             continue;
         }
         let shown = format!("`[[agent.hooks.{event}]]` running `{}`", row.run());
+        // A row whose failure refuses the call is a guard, and is kept through whatever stops it
+        // from running: its wrapper fails, and the host refuses until the row runs again.
+        let blocks = row.handler().blocks();
         let script = root.as_abs().join(row.run());
-        if !script.is_file() {
-            out.problems.push(format!(
-                "{shown} names no file under the workspace; not registered"
-            ));
-            continue;
-        }
-        if !aggregate::is_executable(&script) {
-            out.problems.push(format!(
-                "{shown} names a file that is not executable, so the host could not run it; \
-                 not registered"
-            ));
+        let stopped = if !script.is_file() {
+            Some("names no file under the workspace")
+        } else if fs::metadata(&script).is_ok_and(|m| m.len() == 0) {
+            Some("names an empty file, which a shell takes for a program that ended well")
+        } else if !aggregate::is_executable(&script) {
+            Some("names a file that is not executable, so the host could not run it")
+        } else {
+            None
+        };
+        if let (Some(why), false) = (stopped, blocks) {
+            out.problems.push(format!("{shown} {why}; not registered"));
             continue;
         }
         let mut roots = Vec::new();
@@ -96,17 +107,35 @@ pub(crate) fn install_declared(
                         outside += 1;
                         continue;
                     }
+                    let then = if blocks {
+                        "held to the others it names, and not registered where it names none"
+                    } else {
+                        "not registered"
+                    };
                     out.problems.push(format!(
-                        "{shown} is narrowed to `{r}`, which the workspace has no repository \
-                         by; not registered"
+                        "{shown} is narrowed to `{r}`, which the workspace has no repository by; \
+                         {then}"
                     ));
+                    if blocks {
+                        outside += 1;
+                        continue;
+                    }
                     continue 'rows;
                 },
             }
         }
         // a row with no names reads as applying to every call, so one whose every name is
-        // outside the scope is dropped rather than widened
-        if outside > 0 && roots.is_empty() {
+        // outside the scope or not there is dropped rather than widened
+        let nowhere = outside > 0 && roots.is_empty();
+        if let Some(why) = stopped {
+            let then = if nowhere {
+                "not registered"
+            } else {
+                "registered all the same, so each call it guards is refused until it runs"
+            };
+            out.problems.push(format!("{shown} {why}; {then}"));
+        }
+        if nowhere {
             continue;
         }
 
@@ -124,10 +153,11 @@ pub(crate) fn install_declared(
             ));
             continue;
         }
-        let script = aggregate::carrying(declared_wrapper(event, row.run(), &roots), [(
+        let script = aggregate::carrying(declared_wrapper(event, row, &roots), [(
             event,
             row.matcher(),
             "",
+            row.handler(),
         )]);
         crate::cmd::hold::write_executable(root, &target, script)?;
         out.entries.push(HookEntry {
@@ -189,31 +219,27 @@ fn slug(run: &str) -> String {
 /// The wrapper for one row. Like an aggregated wrapper it finds the workspace
 /// from its own location and names no machine; unlike one, it runs a script of
 /// the workspace's own, and with no repositories to narrow to it hands every
-/// call straight on.
-fn declared_wrapper(event: &str, run: &str, roots: &[String]) -> String {
-    let run_q = sh_single_quote_escape(run);
+/// call straight on. How it runs its script, and what it does where it cannot,
+/// is [`Handoff`]'s.
+fn declared_wrapper(event: &str, row: &AgentHook, roots: &[String]) -> String {
+    let run = row.run();
+    let Handoff {
+        found,
+        unread,
+        hook,
+        unhanded,
+    } = Handoff::of(row);
     let mut out = format!(
         r##"#!/usr/bin/env bash
 # Declared under `[agent.hooks.{event}]` in the manifest, written {MANAGED_MARK}.
 # Runs {run}, relative to the workspace this file sits in.
 
-set -u
+{IN_BASH_SH}set -u
 
-WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
-HOOK="$WS"/'{run_q}'
-
-# Not in this tree: there is nothing here to run, and declining is the honest
-# answer rather than an approval nobody made.
-[ -x "$HOOK" ] || exit 0
-
-# The one layer a hook's notice passes through, where this workspace has it: a line already
-# said in this session within the TTL is left out. It never touches a block, a deny or an error.
-DEDUP=()
-[ -x "$WS/tools/hookdedup/hookdedup" ] && DEDUP=("$WS/tools/hookdedup/hookdedup" run)
-"##
+{found}"##
     );
     if roots.is_empty() {
-        out.push_str("\nexec ${DEDUP[@]+\"${DEDUP[@]}\"} \"$HOOK\" \"$@\"\n");
+        out.push_str(&format!("\n{hook}\n"));
         return out;
     }
     let list: Vec<String> = roots
@@ -221,18 +247,18 @@ DEDUP=()
         .map(|r| format!("'{}'", sh_single_quote_escape(r)))
         .collect();
     let list = list.join(" ");
-    out.push_str(
+    out.push_str(&format!(
         r##"
-INPUT=$(cat)
+INPUT=$(cat){unread}
 
 # Without `jq` this cannot read where the call lands, so it forwards rather
 # than guessing, which runs the hook more often than it needs and never skips it.
 if ! command -v jq >/dev/null 2>&1; then
-    exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@" <<<"$INPUT"
+    {hook} <<<"$INPUT"{unhanded}
 fi
 
-"##,
-    );
+"##
+    ));
     out.push_str(LANDS_IN_SH);
     out.push_str(&format!(
         r##"
@@ -242,7 +268,7 @@ for rel in {list}; do
         *)  root="$WS/$rel" ;;
     esac
     if lands_in "$root"; then
-        exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} "$HOOK" "$@" <<<"$INPUT"
+        {hook} <<<"$INPUT"{unhanded}
     fi
 done
 exit 0
@@ -251,6 +277,83 @@ exit 0
     out
 }
 
+/// How a wrapper gets from the call to its row's script, as shell.
+struct Handoff {
+    /// The lines that find the workspace and the script.
+    found:    String,
+    /// What follows the read of the call from the wrapper's input where that fails.
+    unread:   &'static str,
+    /// The command that becomes the hook, its input what the wrapper gives it.
+    hook:     &'static str,
+    /// What follows the command where the shell could not give it its input.
+    unhanded: &'static str,
+}
+
+impl Handoff {
+    /// The handoff of `row`. A row whose failure refuses the call fails wherever its script cannot
+    /// be run, and nothing stands between the script and the host, which reads how it ended. Any
+    /// other declines there, and its script is run through the program for notices.
+    fn of(row: &AgentHook) -> Self {
+        let run_q = sh_single_quote_escape(row.run());
+        if row.handler().blocks() {
+            return Self {
+                found:    format!(
+                    r##"# The row says `onFailure = "block"`, so a hook that cannot be run is a failure and no approval,
+# and the host refuses what it was run for. An exit of 2 would say that the hook refused.
+unrun() {{
+    printf 'homma: the hook `%s` was not run, since %s\n' '{run_q}' "$1" >&2
+    exit 1
+}}
+
+{HERE_SH}WS=$(cd -- "$HERE/../.." 2>/dev/null && pwd) && [ "$HERE" -ef "$WS/.claude/hooks" ] ||
+    unrun 'the workspace of its wrapper was not found'
+HOOK="$WS"/'{run_q}'
+
+# Looked for only once a call is the row's own, and run with nothing between it and the host, so
+# the host reads how the hook ended and not how something else says it did.
+hook() {{
+    [ -e "$HOOK" ] || unrun 'it is not there'
+    [ -s "$HOOK" ] || unrun 'it is empty'
+    [ -x "$HOOK" ] || unrun 'it is not executable'
+    exec "$HOOK" "$@"
+}}
+"##
+                ),
+                unread:   " || unrun 'the call could not be read'",
+                hook:     r#"hook "$@""#,
+                unhanded: " || unrun 'the call could not be handed to it'",
+            };
+        }
+        Self {
+            found:    format!(
+                r##"{HERE_SH}WS=$(cd -- "$HERE/../.." && pwd) || exit 0
+HOOK="$WS"/'{run_q}'
+
+# Not in this tree: there is nothing here to run, and declining is the honest
+# answer rather than an approval nobody made.
+[ -x "$HOOK" ] || exit 0
+
+# The one layer a hook's notice passes through, where this workspace has it: a line already
+# said in this session within the TTL is left out. It never touches a block or a deny.
+DEDUP=()
+[ -x "$WS/tools/hookdedup/hookdedup" ] && DEDUP=("$WS/tools/hookdedup/hookdedup" run)
+"##
+            ),
+            unread:   "",
+            hook:     r#"exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@""#,
+            unhanded: "",
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "declared_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "declared_rule_tests.rs"]
+mod rule_tests;
+
+#[cfg(test)]
+#[path = "declared_regen_tests.rs"]
+mod regen_tests;

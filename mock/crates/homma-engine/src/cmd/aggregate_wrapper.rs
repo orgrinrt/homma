@@ -56,6 +56,45 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
     s.replace('\'', "'\\''")
 }
 
+/// The first line of every script homma writes for the host, which any shell reads: one run by
+/// another shell than bash hands itself to bash, since that shell ends with 2 at the first line it
+/// cannot read, and 2 says that the hook refused.
+///
+/// The `bash` of the `PATH` is asked first whether it is one, and the shell that was asked reads the
+/// script itself: one started by its name, or by the path bash gives for itself, is found by a second
+/// search, which may find another. Where it is another shell under that name nothing can read the
+/// script, so it is not started, which would start it again without end, and `$otherwise` is what is
+/// done instead. A name that is not absolute is read from the working directory, where the shell that
+/// began the script found it, since `.` looks one with no slash up on the `PATH` first.
+macro_rules! in_bash {
+    ($otherwise:literal) => {
+        concat!(
+            r#"[ -n "${BASH_VERSION:-}" ] || exec bash -c '[ -n "${BASH_VERSION:-}" ] || { "#,
+            $otherwise,
+            r#"; }; case $0 in /*) . "$0" ;; *) . "./$0" ;; esac' "$0" "$@"
+"#
+        )
+    };
+}
+
+/// The first line of a guard, a row's script, a member's wrapper and the gate: with no bash to run
+/// it, it says so and refuses, since a call it did not judge is not one it let by.
+pub(crate) const IN_BASH_SH: &str = in_bash!(
+    r#"echo "homma: the \`bash\` on the PATH is another shell, so this hook cannot run and refuses" >&2; exit 2"#
+);
+
+/// The first line of the notices' script, which decides nothing where it cannot run.
+pub(crate) const NOTICES_IN_BASH_SH: &str = in_bash!("exit 0");
+
+/// Where a wrapper sits, put into `$HERE` by the shell alone: a program that names a directory and
+/// fails names none, and two directories up from none is the root of the disk.
+pub(crate) const HERE_SH: &str = r#"HERE=${BASH_SOURCE[0]}
+case "$HERE" in
+    */*) HERE=${HERE%/*} ;;
+    *)   HERE=. ;;
+esac
+"#;
+
 /// The scope check every wrapper carries, as bash reading the host's JSON from
 /// `$INPUT`. It defines `lands_in <dir>`, true when the call lands anywhere
 /// under that directory: a file tool on its file, a shell call in its directory
@@ -66,12 +105,29 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// A command is split on everything that cannot be part of a path, which takes
 /// quotes, separators, redirections and the `=` of `--flag=path` apart. A file
 /// or a piece climbing with `..` lands everywhere, and a directory's absolute path anywhere
-/// in the command counts, which is what catches one with a space in it. Not
-/// seen: a relative path with a space in it, a path spelled through a variable,
-/// and what a script the command runs does next.
-pub(crate) const LANDS_IN_SH: &str = r#"FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // .tool_input.path // empty' 2>/dev/null)
-CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null)
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
+/// in the command counts, which is what catches one with a space in it. A call
+/// that does not read lands everywhere too: one that is not one table, one that
+/// holds something other than a text in a field read here, or one that has
+/// `tool_calls`, `file_path` or `worktree_path` beside its input.
+///
+/// Not seen: a relative path with a space in it, a path spelled through a
+/// variable, a glob, a brace, or a quote or a backslash inside it, a directory
+/// above the repository named whole, a path or a session's directory that
+/// reaches it through a link, a place in any other field, and what a script the
+/// command runs does next.
+pub(crate) const LANDS_IN_SH: &str = r#"# A call that does not read says nothing of where it lands, so it lands everywhere: one that is no
+# one table, one with a field that is no text, one that names its place under `tool_calls`,
+# `file_path` or `worktree_path` beside its input, and one a program below fails on, the first of a
+# pipe as well as the last. A place in any other field is not seen.
+set -o pipefail
+UNREAD=
+FILE=$(printf '%s' "$INPUT" | jq -rs 'def text: if . == null or type == "string" then . else error("no text") end;
+    if length == 1 and (.[0] | type) == "object" then .[0] else error("no one table") end
+    | if has("tool_calls") or has("file_path") or has("worktree_path") then error("a place not read") else . end
+    | [.cwd, (.tool_input | .file_path, .path, .notebook_path, .cwd, .command)] | map(text)
+    | .[1] // .[2] // .[3] // empty' 2>/dev/null) || UNREAD=1
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // .tool_input.cwd // empty' 2>/dev/null) || UNREAD=1
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || UNREAD=1
 [ -n "$CWD" ] || CWD=$PWD
 
 under() {
@@ -81,19 +137,36 @@ under() {
     return 1
 }
 
+# Puts the path `$1` into `P` with each `.` component and each doubled `/` taken out, so a place
+# spelled another way is the same place.
+fold() {
+    P=$1
+    while [ "${P//\/.\//\/}" != "$P" ]; do
+        P=${P//\/.\//\/}
+    done
+    while [ "${P//\/\//\/}" != "$P" ]; do
+        P=${P//\/\//\/}
+    done
+    P=${P%/.}
+}
+fold "$CWD"
+CWD=$P
+
 # A path or piece climbing with `..` lands everywhere, since a guard skipped
 # costs what the guard is for. Running one too often is not free either: a
 # guard that denies can deny a call that never touched its repository.
 lands_in() {
-    local root=$1 w
+    local root=$1 w words
+    [ -z "$UNREAD" ] || return 0
     if [ -n "$FILE" ]; then
         case "$FILE" in
             ..|../*|*/..|*/../*) return 0 ;;
         esac
         case "$FILE" in
-            /*) under "$root" "$FILE" ;;
-            *)  under "$root" "$CWD/$FILE" ;;
+            /*) fold "$FILE" ;;
+            *)  fold "$CWD/$FILE" ;;
         esac
+        under "$root" "$P"
         return
     fi
     under "$root" "$CWD" && return 0
@@ -103,20 +176,17 @@ lands_in() {
     case "$CMD" in
         *"$root"|*"$root"[!A-Za-z0-9_.@%+,:~-]*) return 0 ;;
     esac
+    words=$(printf '%s' "$CMD" | tr -c 'A-Za-z0-9_./~@%+,:-' ' ') || return 0
     local IFS=$' \t\n'
     set -f
-    for w in $(printf '%s' "$CMD" | tr -c 'A-Za-z0-9_./~@%+,:-' ' '); do
+    for w in $words; do
         case "$w" in
             '~/'*) w=${HOME:-}/${w#'~/'} ;;
             /*) ;;
             *) w=$CWD/$w ;;
         esac
-        # A `.` component names the directory it sits in, so `./engine` is
-        # `engine`.
-        while [ "${w//\/.\//\/}" != "$w" ]; do
-            w=${w//\/.\//\/}
-        done
-        w=${w%/.}
+        fold "$w"
+        w=$P
         case "$w" in
             */..|*/../*) set +f; return 0 ;;
         esac
@@ -176,9 +246,9 @@ pub(crate) fn wrapper_script(
 # Scoped to {repo_rel_path}, relative to the workspace this file sits in.
 # Source hook: {repo_rel_path}/{hook_rel_path}
 
-set -u
+{IN_BASH_SH}set -u
 
-WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
+{HERE_SH}WS=$(cd -- "$HERE/../.." && pwd) || exit 0
 REPO_REL='{repo_rel}'
 case "$REPO_REL" in
     /*) REPO_ROOT="$REPO_REL" ;;
@@ -191,7 +261,7 @@ ORIG_HOOK="$REPO_ROOT"'/{hook_rel}'
 [ {present} "$ORIG_HOOK" ] || exit 0
 
 # The one layer a hook's notice passes through, where this workspace has it: a line already
-# said in this session within the TTL is left out. It never touches a block, a deny or an error.
+# said in this session within the TTL is left out. It never touches a block or a deny.
 DEDUP=()
 [ -x "$WS/tools/hookdedup/hookdedup" ] && DEDUP=("$WS/tools/hookdedup/hookdedup" run)
 

@@ -88,6 +88,46 @@ pub fn unstage(cwd: &Path, files: &[&str]) -> Result<(), GitError> {
     paths(cwd, &["reset", "--quiet"], &specs).map(|_| ())
 }
 
+/// Have the index hold the tree `tree`, no file of the working tree touched. An entry that holds
+/// what the tree does stays as it is, with what is set on it, and any other is replaced, one that
+/// differs from the file or is in conflict too.
+pub fn set_index(cwd: &Path, tree: &str) -> Result<(), GitError> {
+    git(cwd, &[
+        "read-tree",
+        "--reset",
+        "--no-recurse-submodules",
+        tree,
+    ])
+    .map(|_| ())
+}
+
+/// Have the index name the files at `specs` as ones that are to be added, with nothing of what they
+/// hold.
+pub fn intend_to_add(cwd: &Path, specs: &[&str]) -> Result<(), GitError> {
+    paths(cwd, &["add", "--force", "--intent-to-add"], specs).map(|_| ())
+}
+
+/// Write the files at `specs` as the index holds them, over what the working tree has there.
+pub fn from_index(cwd: &Path, specs: &[&str]) -> Result<(), GitError> {
+    paths(
+        cwd,
+        &["restore", "--quiet", "--worktree", "--no-recurse-submodules"],
+        specs,
+    )
+    .map(|_| ())
+}
+
+/// The tracked files under `specs`, every one where it names none, in which git is told to pass over
+/// a change: marked as unchanged, or as left out of the working tree.
+pub fn passed_over(cwd: &Path, specs: &[&str]) -> Result<Vec<String>, GitError> {
+    Ok(paths(cwd, &["ls-files", "-v", "-z"], specs)?
+        .into_iter()
+        // a letter and a space before each path: `S` left out, a small one marked unchanged
+        .filter(|line| line.starts_with(|c: char| c == 'S' || c.is_ascii_lowercase()))
+        .filter_map(|line| line.get(2 ..).map(str::to_string))
+        .collect())
+}
+
 /// What git lists under `specs`, tracked or new and not ignored, each from the top of the tree, in
 /// order and once. A repository of its own that is not tracked is listed as one name that ends in a
 /// slash.

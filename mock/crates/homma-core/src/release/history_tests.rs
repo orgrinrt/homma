@@ -3,14 +3,13 @@
 // SPDX-License-Identifier: MPL-2.0     https://mozilla.org/MPL/2.0        contact@hiisi.digital
 //--------------------------------------------------------------------------------------------------
 //! The step rules, which steps a tag may stand for, which tag released which
-//! change, the tree matching that survives a real rewrite, and which
-//! manifest carries a repo's version.
+//! change, and which manifest carries a repo's version.
 
 use std::path::Path;
 
 use super::*;
 
-const TRUNKS: &[&str] = &["dev", "main"];
+pub(super) const TRUNKS: &[&str] = &["dev", "main"];
 
 fn ok(a: Option<&str>, b: &str) {
     let (good, why) = sensible(a, b);
@@ -145,8 +144,8 @@ fn nothing_survives_a_line_that_is_only_scaffold() {
     assert!(releasable(&[]).is_empty());
 }
 
-fn sh(d: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+pub(super) fn sh(d: &Path, args: &[&str]) -> String {
+    let out = crate::testing::git_command()
         .current_dir(d)
         .args(args)
         .output()
@@ -159,7 +158,7 @@ fn sh(d: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-fn init() -> tempfile::TempDir {
+pub(super) fn init() -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
     for args in [
         vec!["init", "-q", "-b", "main"],
@@ -184,7 +183,7 @@ fn set_version(d: &Path, v: &str, msg: &str) {
 }
 
 /// Three versions on `main`, `v0.0.2` tagged at its bump.
-fn rewritten() -> tempfile::TempDir {
+pub(super) fn rewritten() -> tempfile::TempDir {
     let d = init();
     for v in ["0.0.1", "0.0.2", "0.0.3"] {
         set_version(d.path(), v, &format!("release {v}"));
@@ -201,72 +200,6 @@ fn timeline_reads_every_change() {
     assert_eq!(tos(&timeline(d.path(), "Cargo.toml", TRUNKS).unwrap()), [
         "0.0.1", "0.0.2", "0.0.3"
     ]);
-}
-
-#[test]
-fn the_tag_is_on_branch_before_the_rewrite() {
-    let d = rewritten();
-    assert!(orphans(d.path(), TRUNKS).unwrap().is_empty());
-}
-
-#[test]
-fn after_a_rewrite_the_tag_is_orphaned_and_relocatable() {
-    let d = rewritten();
-    let before = sh(d.path(), &["rev-list", "-n1", "v0.0.2"]);
-    sh(d.path(), &[
-        "-c",
-        "gc.auto=0",
-        "filter-branch",
-        "-f",
-        "--msg-filter",
-        "sed 's/release/shipped/'",
-        "--",
-        "--all",
-    ]);
-    let found = orphans(d.path(), TRUNKS).unwrap();
-    assert_eq!(found.len(), 1, "the rewrite orphans exactly the one tag");
-    let o = &found[0];
-    assert!(
-        o.recoverable(),
-        "no tree match for a tag whose content still exists"
-    );
-    assert_eq!(o.matched, Matched::Tree);
-    let target = retarget(d.path(), o, "2026-11-23T00:00:00Z").unwrap();
-    assert!(
-        orphans(d.path(), TRUNKS).unwrap().is_empty(),
-        "still orphaned"
-    );
-    let after = sh(d.path(), &["show", "v0.0.2:Cargo.toml"]);
-    assert!(after.contains("version = \"0.0.2\""), "{after}");
-    assert!(!before.starts_with(&target), "the rewrite is the premise");
-    let journal = sh(d.path(), &["rev-parse", "--git-path", JOURNAL]);
-    let undo = std::fs::read_to_string(d.path().join(journal)).unwrap();
-    assert!(
-        undo.starts_with(&format!("git tag -f v0.0.2 {}", &before[.. 9])),
-        "{undo}"
-    );
-}
-
-#[test]
-fn a_tag_with_two_matching_commits_is_refused_rather_than_guessed() {
-    let o = Orphan {
-        tag:        "v1".into(),
-        old_sha:    "aaaaaaaaa".into(),
-        tree:       "bbbbbbbbb".into(),
-        candidates: vec!["ccccccccc".into(), "ddddddddd".into()],
-        held_by:    vec![],
-        matched:    Matched::Tree,
-    };
-    let d = init();
-    assert!(matches!(
-        retarget(d.path(), &o, "now"),
-        Err(Refused::Ambiguous(2))
-    ));
-    let journal = sh(d.path(), &["rev-parse", "--git-path", JOURNAL]);
-    assert!(
-        !d.path().join(journal).exists(),
-        "nothing journalled for a refusal"
-    );
 }
 
 /// `0.0.1` bumped on `dev`, two commits after it, then the release merge to

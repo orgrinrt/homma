@@ -241,7 +241,7 @@ fn agents_dir(cfg: &Config, manifest: &Path, tree: &Judged, found: &mut Found) -
     let dst = tree_cfg.workspace.path.join(agents::GENERATED);
     // The files the bound seat is given; a session with no binding lacks nothing.
     let given = match agent_files::bound(&tree_cfg.workspace.path) {
-        Ok(given) => given,
+        Ok(bound) => bound.unwrap_or_default(),
         Err(e) => {
             found.fault(
                 Some(filing::rehearsal_kind("agents", "rows")),

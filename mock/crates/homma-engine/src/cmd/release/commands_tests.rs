@@ -6,12 +6,11 @@
 //! clean one and a scan that could not run, each read as the run reads them.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use super::commands::{history_refusal, history_scan_of};
 
 fn git(root: &Path, args: &[&str]) {
-    let out = Command::new("git")
+    let out = homma_core::testing::git_command()
         .arg("-C")
         .arg(root)
         .args(args)

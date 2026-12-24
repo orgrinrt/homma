@@ -1,0 +1,50 @@
+7c4448e9 chore: lock src changelist 202612232214-dnno
+5de1ccf7 test: record the suite over the last review
+f043844b fix: look for no line in a quoted text, and check kept answers anew
+a87c3c5c fix: report a template no class names where none is given too
+d977fcdc test: record the suite over the merge and what the reviews found
+ebdf24f9 fix: read a git that a shell saw killed as one cut off
+669592bd fix: take no place for the line of a file named before it
+8e4c8a84 chore: regenerate generated files after merge
+aa4961c2 chore: merge dev into work/homma-hook-rows-and-choices
+e161f2e6 fix: say no template by name where a render gives none
+6a014ac7 test: hold the tests of the branches in a file of their own
+456659b1 chore: lock doc changelist 202612232214-dnno
+d18df91c docs: answer every section of the withdrawn design
+bf9e2dcf chore: unlock design round, deprecate its locked design
+02d416bb fix: read a line beside a name with its number in marks
+714b48ae fix: ask each branch alone where git is killed in a merge
+77371f28 chore: lock doc changelist 202612232214-dnno
+53db2931 docs: design a git that is killed and a number in marks
+82b6f1a9 chore: unlock design round, deprecate its locked design
+1469d3ab fix: take no tag along with a release push, keep a moved tag's text
+75e2e379 chore: regenerate generated files after merge
+203fac8f chore: merge dev into work/homma-hook-rows-and-choices
+e7dba1ba test: record the suite over what is asked in one go
+13d9eeee test: record the suite over the mended release
+835692e6 test: hold a script to the directory its name was found in
+f3d059f7 chore: close design round 202612232315-unal
+1e6ec56e chore: lock src changelist 202612232315-unal
+e7917be4 fix: take no other tag with a release's push, keep a moved tag's text
+5a9b0670 docs: list the source changes of the round
+cbe6e611 chore: lock doc changelist 202612232315-unal
+410ae7cf docs: say plainly whose push takes no tag along
+1050e5f2 docs: say what a push of a release takes and what a moved tag keeps
+1644223a docs: list the design changes of the round
+51f3f5c4 docs: open a round on what the release's last round left loose
+1b402c60 fix: go on with the merges after one git refuses
+08daf045 fix: write to a program while it is read, and answer by its end
+19d18546 fix: read a release back by the remote and hand its body on as a file
+21f95c4b chore: lock doc changelist 202612232214-dnno
+e1793457 docs: design what a branch git refuses costs a report
+12c20892 chore: unlock design round, deprecate its locked design
+a2bd9167 feat: read the branches of a milestone report in one go
+94eda5d3 fix: end a render of no agent with why and an exit of 1
+64fd3601 fix: read a line in a bracket of its own, and no range as a place
+e8fc4746 fix: have the shell that is asked read the script itself
+c1e02b2c test: record the suite over the merge with the hook rows
+a6e6b531 docs: say what the source of the round changes
+b1a70713 chore: lock doc changelist 202612232214-dnno
+ccd172f0 docs: design one reading shell, one start of git and a render of none
+7c6cc945 docs: open a round on what is asked in one go and read right
+d9a2a21a chore: regenerate generated files after merge

@@ -265,10 +265,12 @@ fn retag(name: &str, root: &Path, apply: bool, trunks: &[&str]) -> Result<Vec<St
 /// A verb of `release versions` with what its line gave.
 pub(crate) enum VersionsOp {
     Plan {
-        repo: Option<String>,
+        repo:     Option<String>,
+        manifest: Option<String>,
     },
     Tag {
-        repo: Option<String>,
+        repo:     Option<String>,
+        manifest: Option<String>,
     },
     Retag {
         repo:  Option<String>,
@@ -276,6 +278,8 @@ pub(crate) enum VersionsOp {
     },
 }
 
+/// Run `op`, or the timeline where the line names no verb, of `repo` or `all`, read off the
+/// manifest `named`.
 pub(crate) fn run(
     globals: &Globals,
     cfg: &Config,
@@ -318,20 +322,26 @@ pub(crate) fn run(
         },
         Some(VersionsOp::Plan {
             repo,
+            manifest: named,
         }) => {
             let (n, root) = one(repo.as_deref())?;
             lines.extend(plan(
                 &n,
                 &root,
-                &manifest(&root, named)?,
+                &manifest(&root, named.as_deref())?,
                 &trunks(cfg, &root),
             )?);
         },
         Some(VersionsOp::Tag {
             repo,
+            manifest: named,
         }) => {
             let (_, root) = one(repo.as_deref())?;
-            lines.extend(tag(&root, &manifest(&root, named)?, &trunks(cfg, &root))?);
+            lines.extend(tag(
+                &root,
+                &manifest(&root, named.as_deref())?,
+                &trunks(cfg, &root),
+            )?);
         },
         Some(VersionsOp::Retag {
             repo,

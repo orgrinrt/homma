@@ -24,7 +24,7 @@ fn config_of(dir: &Path, args: &[&str]) -> Config {
     let seen = ran(&line);
     assert!(seen.ran.starts_with("release "), "{}", seen.ran);
     // the run is the one verb whose repository decides its scope
-    let clones = match &*seen.ran {
+    let clones = match seen.ran {
         "release run" => Clones::for_run(seen.one("repo")),
         _ => Clones::Every,
     };

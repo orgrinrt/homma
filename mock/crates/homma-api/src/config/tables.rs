@@ -339,7 +339,7 @@ pub struct ReleaseConfig {
 }
 
 /// The default bound of a release body, in bytes: under the 125000 characters a GitHub release
-/// body takes and under the 131072 bytes Linux takes for one environment string.
+/// body takes.
 const BODY_MAX_BYTES: NonZeroU64 = NonZeroU64::new(120_000).unwrap();
 impl Default for ReleaseConfig {
     fn default() -> Self {

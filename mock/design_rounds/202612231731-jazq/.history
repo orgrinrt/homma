@@ -1,0 +1,50 @@
+a7224ecd chore: lock src changelist 202612231731-jazq
+8685aeb5 fix: put a refused bump back whole and hold its command to it
+04ddd95a docs: changelist of the source of what a refused bump still left
+f45a6013 chore: lock doc changelist 202612231731-jazq
+3ece4bdc docs: say what a refused bump leaves and what its command inherits
+42c5ae76 docs: changelist of what a refused bump still left
+32291b64 docs: topic of what a refused bump still left
+c8183c87 test: record the whole suite over the bump commit
+6ff4248e chore: merge dev into work/homma-release-run-faults
+e9c39110 chore: close design round 202612231308-yux2
+4b1a706e chore: lock src changelist 202612231308-yux2
+5d91aa48 fix: commit what the bump writes through a link where it lies
+21265750 fix: refuse a bump over a file git ignores or is told to pass over
+943e6141 chore: lock doc changelist 202612231308-yux2
+9036ad68 doc: say what refuses a bump before its first write
+5d953b31 doc: list the design of a bump past git's status
+40f18d46 topic: say what git's status does not list of a bump
+26d62b64 chore: unlock design round, deprecate its locked design
+ba1af0db test: hold a refused bump to every file on disk
+32b53961 fix: put back only what a refused bump changed
+1cbfbf61 chore: lock doc changelist 202612231308-yux2
+de2606e9 doc: say what a refused bump puts back and where its command is read
+c8ae244a doc: list the corrected design of the bump commit
+c44e988e topic: say what a refused step may put back
+f6e48b71 chore: unlock design round, deprecate its locked design
+1f7c47d1 feat: move every lock with the bump and put a refused bump back
+cd58fbb1 doc: list the source of what the bump commit holds
+5ec52869 feat: add homma fetch, which asks the records before the web
+46ccf0cc chore: lock doc changelist 202612231308-yux2
+3fd6b592 doc: say which files the bump moves and what a refused bump leaves
+0a24f52c doc: list the design of what the bump commit holds
+a3076615 topic: say what the bump commit holds
+337bf0e8 feat: read a long file of rust as its outline
+e8ab627d chore: close design round 202612231219-vpe9
+1ec5fb21 chore: lock src changelist 202612231219-vpe9
+d7f180b1 test: record the whole suite over fetch and save together
+089206f9 chore: merge dev into work/homma-fetch-asks-the-space
+8892f4f5 chore: open the source of fetch beside the tables of saving
+8c3e80e6 chore: lock doc changelist 202612231219-vpe9
+e26eaaf4 docs: name fetch, save, replace, wait and diff together
+9e4759f5 docs: name fetch beside the verbs of saving
+a3dafbce chore: close design round 202612231137-tmtw
+d311f83a chore: lock src changelist 202612231137-tmtw
+99004e87 test: record the suite with git's failure told from an empty store
+c9382c4b chore: regenerate generated files after merge
+88f04613 Merge remote-tracking branch 'origin/dev' into work/homma-fetch-asks-the-space
+c076e502 fix: ask no web while git cannot say what a store holds
+aa29f529 feat: add homma save, replace, wait and diff
+dc0c5c33 chore: lock doc changelist 202612231137-tmtw
+320adb07 docs: what holds a page is known before the web is asked

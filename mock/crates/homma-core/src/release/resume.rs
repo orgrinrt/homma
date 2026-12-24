@@ -336,6 +336,7 @@ pub fn finish(
     runs: impl GateRuns,
     dry_run: bool,
 ) -> Result<Finish, ReleaseError> {
+    git::takes_one_ref(root, setup.remote)?;
     let tag = tag_of(root, setup.remote, version)?
         .ok_or_else(|| ReleaseError::NoTag(version.to_string()))?;
     let line = git::fetch_branch(root, setup.remote, setup.release)?;
@@ -371,7 +372,7 @@ pub fn finish(
     let on = setup.forge.on_forge(root, &tag)?;
     let made_release = !matches!(on, OnForge::Files(_));
     if made_release {
-        setup.forge.release(root, &tag, &body.text)?;
+        setup.forge.release(root, &tag, version, &body.text)?;
     }
     let gathered = if setup.attach && !rows.is_empty() {
         gather(setup, root, &tag, &tag_sha, &plan.built, &rows, &on)?

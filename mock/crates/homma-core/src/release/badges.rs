@@ -165,7 +165,7 @@ mod tests {
     fn the_branch_holds_only_the_json_and_has_no_parent() {
         let d = tempfile::tempdir().unwrap();
         let g = |args: &[&str]| {
-            let out = super::super::sh::run(d.path(), "git", args).unwrap();
+            let out = crate::testing::git_at(d.path(), args).unwrap();
             assert!(out.ok(), "{}", out.log());
         };
         g(&["init", "-q", "-b", "main"]);
