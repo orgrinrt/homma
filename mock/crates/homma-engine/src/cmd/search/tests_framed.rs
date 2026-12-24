@@ -9,7 +9,7 @@ use homma_api::MoreConfig;
 use super::SearchOut;
 use super::framed::read;
 use crate::cmd::more::store::Store;
-use crate::cmd::more::{Answer, Cut, say};
+use crate::cmd::more::{Answer, Caller, Cut, say};
 
 /// What the frame prints of `answer` at `root`, with a cap of `cap` bytes, on each stream.
 fn through(root: &Path, cap: u64, answer: &Answer) -> (String, String) {
@@ -18,7 +18,8 @@ fn through(root: &Path, cap: u64, answer: &Answer) -> (String, String) {
         ..MoreConfig::default()
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
-    say(root, &more, Cut::AtTheCap, answer, &mut out, &mut err).unwrap();
+    let caller = Caller::here(root);
+    say(&caller, &more, Cut::AtTheCap, answer, &mut out, &mut err).unwrap();
     (
         String::from_utf8(out).unwrap(),
         String::from_utf8(err).unwrap(),

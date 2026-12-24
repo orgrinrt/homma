@@ -63,13 +63,20 @@ fn run(here: &Path, args: &[&str]) -> (Option<i32>, String, String) {
     )
 }
 
-/// The number the one line `err` says a rest is kept under.
-fn number(err: &str) -> &str {
+/// The words after `homma` in the call the one line `err` prints for the rest.
+fn typed(err: &str) -> Vec<&str> {
     assert_eq!(err.lines().count(), 1, "one line says the cut: {err}");
     err.trim_end()
-        .split_once(" bytes; the rest: homma more ")
+        .split_once(" bytes; the rest: homma ")
         .unwrap_or_else(|| panic!("not the line of a cut: {err}"))
         .1
+        .split(' ')
+        .collect()
+}
+
+/// The number that call names the rest by, which is its last word.
+fn number(err: &str) -> &str {
+    typed(err).pop().unwrap()
 }
 
 /// How many rests the repository at `root` keeps.
@@ -257,13 +264,14 @@ fn a_question_of_files_outside_a_workspace_that_is_found_keeps_its_rest_in_the_w
         "{head}"
     );
     assert_eq!((kept(ws.path()), kept(away.path())), (1, 0));
-    // The line of the cut leaves the flags of the root to the caller, so as it stands it finds nothing here.
+    // The line of the cut names the workspace, so it is typed here as it is printed.
+    let (exit, rest, said) = run(away.path(), &[&typed(&err)[..], &["--all"]].concat());
+    assert_eq!(exit, Some(0), "{said}");
+    assert_eq!(format!("{head}{rest}").matches("many.md:").count(), 150);
+    // THE CONTROL: without the flag it names, nothing is found from here.
     let (exit, _, said) = run(away.path(), &["more", number(&err)]);
     assert_eq!(exit, Some(1));
     assert!(said.contains("nothing is kept under"), "{said}");
-    let (exit, rest, _) = run(away.path(), &["--dir", dir, "more", number(&err), "--all"]);
-    assert_eq!(exit, Some(0));
-    assert_eq!(format!("{head}{rest}").matches("many.md:").count(), 150);
 
     followed(ws.path(), "[more]\ncap_bytes = \"far\"");
     let (exit, out, err) = run(away.path(), &[&["--dir", dir], &FILES[..]].concat());
