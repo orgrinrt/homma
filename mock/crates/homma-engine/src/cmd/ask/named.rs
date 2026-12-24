@@ -13,17 +13,32 @@ use regex::Regex;
 
 use super::{Input, Piece, SQUARE, less_ranges, stands_as_a_place};
 
-/// A mark that may open around a name or a number.
+/// A mark that may open around a name.
 macro_rules! open {
     () => {
         r##"[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]"##
     };
 }
 
-/// A mark that may close around a name or a number.
+/// A mark that may close around a name.
 macro_rules! close {
     () => {
         r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]"##
+    };
+}
+
+/// A mark that may open around a number. A double quote is none: what stands between two is a text an
+/// input holds, and nothing is looked for in it.
+macro_rules! open_number {
+    () => {
+        r"[`*_'\u{2018}(\[<]"
+    };
+}
+
+/// A mark that may close around a number.
+macro_rules! close_number {
+    () => {
+        r"[`*_'\u{2019})\]>]"
     };
 }
 
@@ -46,14 +61,14 @@ macro_rules! between {
 macro_rules! in_marks {
     ($number:expr) => {
         concat!(
-            open!(),
+            open_number!(),
             "+",
             $number,
             "(?:",
             between!(),
             $number,
             ")*",
-            close!()
+            close_number!()
         )
     };
 }
@@ -78,22 +93,22 @@ const AFTER_A_NAME: &str = concat!(
 /// The name after it tells it from other words, so what the marks close around is not looked at.
 const BEFORE_A_NAME: &str = concat!(
     r"\blines?\s+",
-    open!(),
+    open_number!(),
     "*",
     sign!(),
     "?",
-    open!(),
+    open_number!(),
     r"*\d+(?:",
-    close!(),
+    close_number!(),
     "*",
     between!(),
-    open!(),
+    open_number!(),
     "*",
     sign!(),
     "?",
-    open!(),
+    open_number!(),
     r"*\d+)*",
-    close!(),
+    close_number!(),
     r"*\s+(?:of|in)\s+(?:the\s+file\s+)?",
     open!(),
     "*"
