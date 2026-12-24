@@ -100,7 +100,7 @@ fn a_commit_that_is_not_the_head_is_gated_in_a_worktree_that_is_gone_after() {
     let first = git::head(d.path()).unwrap();
     std::fs::write(d.path().join("f"), "x").unwrap();
     let g = |args: &[&str]| {
-        let out = sh::run(d.path(), "git", args).unwrap();
+        let out = crate::testing::git_at(d.path(), args).unwrap();
         assert!(out.ok(), "{}", out.log());
     };
     g(&["-c", "user.name=t", "-c", "user.email=t@t", "add", "."]);
@@ -115,7 +115,7 @@ fn a_commit_that_is_not_the_head_is_gated_in_a_worktree_that_is_gone_after() {
         head,
         "the checkout did not move"
     );
-    let out = sh::run(d.path(), "git", &["worktree", "list"]).unwrap();
+    let out = crate::testing::git_at(d.path(), &["worktree", "list"]).unwrap();
     assert_eq!(
         out.stdout.lines().count(),
         1,

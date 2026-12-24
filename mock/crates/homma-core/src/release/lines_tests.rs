@@ -11,7 +11,6 @@ use homma_api::{Level, Target, Version};
 
 use super::*;
 use crate::release::plan::{self, Aim, PlanError};
-use crate::release::sh;
 
 pub(crate) struct Repo {
     pub(crate) work: tempfile::TempDir,
@@ -24,7 +23,7 @@ impl Repo {
     }
 
     pub(crate) fn git(&self, args: &[&str]) -> String {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        let out = crate::testing::git_at(self.root(), args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
         out.stdout.trim().to_string()
     }
@@ -59,7 +58,7 @@ impl Repo {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
         assert!(
-            sh::run(bare.path(), "git", &["init", "--quiet", "--bare"])
+            crate::testing::git_at(bare.path(), &["init", "--quiet", "--bare"])
                 .unwrap()
                 .ok()
         );

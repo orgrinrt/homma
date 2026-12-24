@@ -7,7 +7,7 @@
 use homma_api::Version;
 
 use super::*;
-use crate::release::{sh, workspace};
+use crate::release::workspace;
 
 fn repo(files: &[(&str, &str)]) -> tempfile::TempDir {
     let d = tempfile::tempdir().unwrap();
@@ -17,7 +17,7 @@ fn repo(files: &[(&str, &str)]) -> tempfile::TempDir {
         std::fs::write(at, text).unwrap();
     }
     for args in [vec!["init", "--quiet"], vec!["add", "."]] {
-        assert!(sh::run(d.path(), "git", &args).unwrap().ok());
+        assert!(crate::testing::git_at(d.path(), &args).unwrap().ok());
     }
     d
 }

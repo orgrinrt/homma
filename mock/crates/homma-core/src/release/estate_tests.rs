@@ -17,7 +17,7 @@ fn tree(files: &[(&str, &str)]) -> tempfile::TempDir {
 }
 
 fn sh(d: &Path, args: &[&str]) {
-    let out = std::process::Command::new("git")
+    let out = crate::testing::git_command()
         .current_dir(d)
         .args(args)
         .output()

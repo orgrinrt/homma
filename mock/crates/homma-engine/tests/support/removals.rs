@@ -199,7 +199,7 @@ impl Sandbox {
 
     /// The git directory of the content repository.
     pub fn git_dir(&self) -> PathBuf {
-        let out = Command::new("git")
+        let out = homma_core::testing::git_command()
             .args(["rev-parse", "--absolute-git-dir"])
             .current_dir(&self.repo)
             .output()

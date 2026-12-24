@@ -30,7 +30,7 @@ pub(super) fn refuse_pushes_to(f: &Fixture, branches: &[&str]) {
 pub(super) fn bare(origin: &Path, args: &[&str]) -> Result<String, String> {
     let mut all = vec!["-c", "user.name=forge", "-c", "user.email=forge@forge"];
     all.extend_from_slice(args);
-    let out = sh::run(origin, "git", &all).map_err(|e| e.to_string())?;
+    let out = crate::testing::git_at(origin, &all).map_err(|e| e.to_string())?;
     if out.ok() { Ok(out.stdout.trim().to_string()) } else { Err(out.log()) }
 }
 
@@ -307,7 +307,7 @@ pub(super) fn interlope(origin: &Path, base: &str) -> Result<(), String> {
     let git = |args: &[&str]| -> Result<String, String> {
         let mut all = vec!["-c", "user.name=other", "-c", "user.email=other@other"];
         all.extend_from_slice(args);
-        let out = sh::run(at.path(), "git", &all).map_err(|e| e.to_string())?;
+        let out = crate::testing::git_at(at.path(), &all).map_err(|e| e.to_string())?;
         if out.ok() { Ok(out.stdout.trim().to_string()) } else { Err(out.log()) }
     };
     git(&["clone", "--quiet", "--branch", base, &o, "."])?;

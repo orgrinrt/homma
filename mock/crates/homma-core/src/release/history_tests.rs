@@ -145,7 +145,7 @@ fn nothing_survives_a_line_that_is_only_scaffold() {
 }
 
 pub(super) fn sh(d: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = crate::testing::git_command()
         .current_dir(d)
         .args(args)
         .output()

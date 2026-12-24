@@ -8,7 +8,6 @@
 use homma_api::Level;
 
 use super::*;
-use crate::release::sh;
 
 struct Fixture {
     work:  tempfile::TempDir,
@@ -21,7 +20,7 @@ impl Fixture {
     }
 
     fn git(&self, args: &[&str]) {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        let out = crate::testing::git_at(self.root(), args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     }
 
@@ -29,7 +28,7 @@ impl Fixture {
     fn crate_at(version: &str) -> Self {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
-        let out = sh::run(bare.path(), "git", &["init", "--quiet", "--bare"]).unwrap();
+        let out = crate::testing::git_at(bare.path(), &["init", "--quiet", "--bare"]).unwrap();
         assert!(out.ok());
         let f = Fixture {
             work,
@@ -245,10 +244,10 @@ fn a_version_bump_on_main_carries_a_tag_whether_committed_there_or_merged_in() {
         .filter(|x| x.id == "tag.bump.tagged")
         .collect();
     assert_eq!(bumps.len(), 1, "{findings:?}");
-    let merge = sh::run(f.root(), "git", &["rev-parse", "main"]).unwrap();
+    let merge = crate::testing::git_at(f.root(), &["rev-parse", "main"]).unwrap();
     assert!(bumps[0].message.starts_with(&merge.stdout.trim()[.. 7]));
     // tagging the bump commit on dev rather than the merge does not clear it
-    let bump_on_dev = sh::run(f.root(), "git", &["rev-parse", "dev"]).unwrap();
+    let bump_on_dev = crate::testing::git_at(f.root(), &["rev-parse", "dev"]).unwrap();
     f.git(&["tag", "-a", "v0.3.0", "-m", "v0.3.0", bump_on_dev.stdout.trim()]);
     f.git(&["push", "--quiet", "origin", "refs/tags/v0.3.0"]);
     assert!(

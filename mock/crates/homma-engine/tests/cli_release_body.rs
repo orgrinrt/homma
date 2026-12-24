@@ -89,7 +89,7 @@ fn the_run_verb_hands_the_bound_of_the_release_table_to_the_release() {
     git_in(&repo, &["switch", "-q", "dev"]);
     more_commits(&repo, 3);
     git_in(&repo, &["push", "-q", "origin", "main", "dev"]);
-    let tip = std::process::Command::new("git")
+    let tip = homma_core::testing::git_command()
         .args(["-C", repo.to_str().unwrap(), "rev-parse", "dev"])
         .output()
         .unwrap();

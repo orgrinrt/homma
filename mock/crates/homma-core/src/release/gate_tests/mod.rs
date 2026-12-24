@@ -72,7 +72,7 @@ fn git_repo_with(files: &[(&str, &str)]) -> tempfile::TempDir {
         std::fs::write(d.path().join(name), body).unwrap();
     }
     let run = |args: &[&str]| {
-        let out = sh::run(d.path(), "git", args).unwrap();
+        let out = crate::testing::git_at(d.path(), args).unwrap();
         assert!(out.ok(), "{}", out.log());
     };
     run(&["init", "-q", "-b", "main"]);
