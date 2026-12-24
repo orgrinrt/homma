@@ -120,7 +120,8 @@ impl Before {
                 && std::fs::symlink_metadata(at).is_ok_and(|there| names_of(&there) == 1))
     }
 
-    fn is_kept(&self, at: &Path) -> bool {
+    /// Whether the refusal wrote the text of another file at `at`.
+    pub(super) fn is_kept(&self, at: &Path) -> bool {
         self.kept.borrow().iter().any(|kept| kept == at)
     }
 
@@ -173,14 +174,8 @@ impl Before {
         }
     }
 
-    /// `bytes`, which were at `at`, in a file with the mode `mode` as near to there as can be, and what
-    /// it is called.
-    pub(super) fn beside(
-        &self,
-        at: &Path,
-        bytes: &[u8],
-        mode: &Permissions,
-    ) -> std::io::Result<String> {
+    /// A new file nobody but its owner may read, as near to `at` as can be, and where it is.
+    pub(super) fn made_beside(&self, at: &Path) -> std::io::Result<(File, PathBuf)> {
         let none = || std::io::Error::other("there is no directory to write it in");
         let mut above = at.ancestors().skip(1);
         let dir = above
@@ -191,17 +186,26 @@ impl Before {
             name.push(".was");
             let to = dir.join(&name);
             match private(&to) {
-                Ok(mut file) => {
-                    file.write_all(bytes)?;
-                    std::fs::set_permissions(&to, mode.clone())?;
-                    let said = to.display().to_string();
-                    self.kept.borrow_mut().push(to);
-                    return Ok(said);
-                },
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => {},
-                Err(e) => return Err(e),
+                made => return Ok((made?, to)),
             }
         }
+    }
+
+    /// `bytes`, which were at `at`, in a file with the mode `mode` as near to there as can be, and what
+    /// it is called.
+    pub(super) fn beside(
+        &self,
+        at: &Path,
+        bytes: &[u8],
+        mode: &Permissions,
+    ) -> std::io::Result<String> {
+        let (mut file, to) = self.made_beside(at)?;
+        file.write_all(bytes)?;
+        std::fs::set_permissions(&to, mode.clone())?;
+        let said = to.display().to_string();
+        self.kept.borrow_mut().push(to);
+        Ok(said)
     }
 
     /// The file or the link at `at` taken away, where there is one and it was not there before.

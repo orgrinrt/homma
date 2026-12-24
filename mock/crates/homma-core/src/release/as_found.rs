@@ -303,7 +303,10 @@ impl<'a> AsFound<'a> {
                     }
                     // git writes over whatever lies there, a whole directory too
                     let covers = is_dir(&e.path) && !self.linked.contains(&e.path);
-                    if covers || self.before.holds(&at(&e.path)) {
+                    let there = at(&e.path);
+                    // one of two names goes here, so that the other is seen to be the last
+                    let older = self.before.was_there(&there) || self.before.holds(&there);
+                    if covers || older {
                         if let Err(why) = self.before.cleared(&at(&e.path)) {
                             tried(&e.path, Err(why));
                             continue;

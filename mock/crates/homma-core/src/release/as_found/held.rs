@@ -73,8 +73,11 @@ impl Held {
             Held::Nothing => before.cleared(at),
             Held::File(bytes, mode, id) => {
                 match &there {
-                    // the very file, so nothing else is written with it
-                    Held::File(now, is_mode, is) if id.is_some() && is == id => {
+                    // the very file, so nothing else is written with it; one written beside can have
+                    // the number of a file that was deleted
+                    Held::File(now, is_mode, is)
+                        if id.is_some() && is == id && !before.is_kept(at) =>
+                    {
                         if now != bytes {
                             if is_mode != mode || is_mode.readonly() {
                                 std::fs::set_permissions(at, owners_alone(at, 0o600)?)?;

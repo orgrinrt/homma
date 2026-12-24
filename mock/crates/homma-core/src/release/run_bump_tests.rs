@@ -464,5 +464,8 @@ mod locks;
 #[path = "run_bump_moved_tests.rs"]
 mod moved;
 
+#[path = "run_bump_names_tests.rs"]
+mod names;
+
 #[path = "run_bump_refusal_tests.rs"]
 mod refusal;

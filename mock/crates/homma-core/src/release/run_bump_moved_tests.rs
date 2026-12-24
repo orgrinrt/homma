@@ -13,10 +13,10 @@ use super::left::{mode, planned, set_mode};
 use super::*;
 
 /// The text held for `notes`, which the tests below have the command put something in the place of.
-const NOTES: &str = "mine\n";
+pub(super) const NOTES: &str = "mine\n";
 
 /// What the refusal `said` names as not put back.
-fn left(said: &str) -> &str {
+pub(super) fn left(said: &str) -> &str {
     said.split("put back as it was: ")
         .nth(1)
         .unwrap_or_default()
@@ -191,7 +191,7 @@ fn a_file_that_was_there_before_and_is_new_to_git_refuses_a_bump_that_ends_well(
 
 /// The fixture crate with each of `tracked` committed in it, whose command is `script`, refused at
 /// its end, and the plan of its bump. It ignores `private` and any name that starts so.
-fn tracking(script: &str, tracked: &[&str]) -> (Fixture, Plan) {
+pub(super) fn tracking(script: &str, tracked: &[&str]) -> (Fixture, Plan) {
     let (f, _) = planned("");
     put(&f, "broken.sh", &format!("{script}\nexit 3\n"));
     for path in tracked {
