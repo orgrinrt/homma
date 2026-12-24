@@ -383,6 +383,31 @@ fn what_is_put_back_nowhere_is_not_taken_away_where_it_was_moved_to() {
 }
 
 #[test]
+fn what_is_put_back_nowhere_stays_in_a_directory_in_the_place_of_a_file() {
+    // Mutation: the held files put back by their names, by which the directory goes, with what is in
+    // it, before it is known that this is put back nowhere.
+    let long = "n".repeat(253);
+    let (f, plan) = tracking(
+        &format!("rm a.txt\nmkdir a.txt\nmv mylink {long} a.txt\nmv ignored.txt {long}"),
+        &[],
+    );
+    symlink("over/there", f.root().join("mylink")).unwrap();
+    for path in ["a.txt", &long] {
+        put(&f, path, NOTES);
+    }
+    put(&f, "ignored.txt", "a token\n");
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    let to = std::fs::read_link(f.root().join("a.txt/mylink")).unwrap();
+    assert_eq!(to, Path::new("over/there"), "{said}");
+    assert_eq!(read(&f, &format!("a.txt/{long}")), NOTES, "{said}");
+    assert_eq!(read(&f, "a.txt.was"), NOTES, "{said}");
+    assert!(
+        left(&said).contains("a.txt (a directory is there"),
+        "{said}"
+    );
+}
+
+#[test]
 fn a_link_that_leads_elsewhere_after_the_command_is_named() {
     // Mutation: a link taken for the one that was there, which git says of it too: it is new to git
     // before and after, wherever it leads.

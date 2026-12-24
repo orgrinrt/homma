@@ -282,7 +282,9 @@ impl<'a> AsFound<'a> {
         for (dir, why) in shut {
             tried(&dir, Err(why));
         }
-        for (path, was) in &self.held {
+        // a directory goes with what was moved into it, so what is put back nowhere is known first
+        let (dirs, rest): (Vec<_>, Vec<_>) = self.held.iter().partition(|(path, _)| is_dir(path));
+        for (path, was) in rest.into_iter().chain(dirs) {
             tried(path, was.put_at(&at(path), &self.before));
         }
         // after the files, since an entry that is meant to be added is made of one that is there
