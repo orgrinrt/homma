@@ -537,12 +537,14 @@ pre-release makes that pre-release's release: a patch from `0.0.5-rc.1` is
    remote already holds on that commit as made, so a cloud session whose proxy
    refuses a tag push still tags. homma never mirrors that order; the command
    keeps it. Either way the remote is then asked for the tag by its whole name
-   and the clone fetches the object it answers, with nothing read or written of
+   and the clone fetches it by that name, with nothing read or written of
    `FETCH_HEAD`, which every other fetch of the clone writes over. What is
-   compared is the object the remote answered and never another one a fetch
-   brought, and a tag that names another commit than the one tagged is refused,
-   so the tag a route made on the remote is in the clone too, and the next plan starts from
-   it rather than planning the same version again. Where the repository
+   compared is the object the remote answered and never another one the fetch
+   brought: where the tag moved in between and the clone does not hold that
+   object, the step is refused as missing it. A tag that names another commit than
+   the one tagged is refused too,
+   so the tag a route made on the remote is in the clone as well, and the next plan starts
+   from it rather than planning the same version again. Where the repository
    declares built files, the tag's message is the tag followed by their rows,
    as the section on a built file says, and it is the last argument the route
    is given.
@@ -602,11 +604,16 @@ lets a program be started with.
 the pull request open from the head into the base or opens one with no body,
 and merges it at that sha with the title as its subject and no message. That
 verb is the same mechanism the workspace's landing scripts use, and homma
-keeps no copy of it. A refusal of the release line's push is read off the line
-`git push --porcelain` gives of the ref, flagged `!` and `[remote rejected]`, and
-never off the rest of what a push prints, where a hook of the clone and the far
-side write too; any other failed push is the error it was. `drop_branch` is `forge_route delete-branch <repo root> <branch>
-<sha>`, which queues a branch the forge refuses to delete now for the
+keeps no copy of it. A refusal of the push of `dev` or of the release line is
+read off the line `git push --porcelain` gives of the ref, the flag `!`, the refs and
+`[remote rejected]` with a tab between each, and never off the rest of what a push
+prints, where a hook of the clone and the far side write too. Any other failed
+push is the error it was, with all that was printed on either stream. No push a
+release makes through git takes a tag along that it does not name, the one that
+deletes a branch among them, whatever the person's `push.followTags` says: such a
+tag is public with no release of it, and a forge that refuses it reads as one that
+refused the branch. `drop_branch` is `forge_route delete-branch <repo root>
+<branch> <sha>`, which queues a branch the forge refuses to delete now for the
 workspace's sweep, and a deletion that fails even so does not stop the run.
 `attach` is the attach of step 7: `ByClient` uploads the file through the
 forge client, and `ByRoute` asks it as `forge_route attach <repo root> <tag>
@@ -1146,12 +1153,14 @@ repos tag, saying so in the message. `versions retag [<repo>]` lists the
 tags no trunk reaches and where each belongs: a trunk commit with the same tree,
 which is proof, else one with the same author date and subject, which is
 evidence and said to be; `--apply` moves them, refusing where more than one
-commit matches, makes each again with the old tag's message, a line that opens
-with `#` among it, without its signature, which was made over another object, and
-appends the git command that undoes the move to
+commit matches, makes each again with the old tag's message, and appends the git
+command that undoes the move to
 `retag-journal.txt` in the repository's git directory before the tag moves,
-since a tag move leaves no reflog. Neither verb pushes: the tags are made here
-and go out through the forge route.
+since a tag move leaves no reflog. The message is kept as it reads inside its
+text, a line that opens with `#`, the spaces that end a line and several blank
+lines together among it. White space at its ends is cleaned, and the signature is
+left out, which was made over another object. Neither verb pushes: the tags are
+made here and go out through the forge route.
 
 ## The estate
 

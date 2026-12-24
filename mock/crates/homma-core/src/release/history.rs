@@ -448,16 +448,16 @@ pub fn retarget(root: &Path, orphan: &Orphan, now: &str) -> Result<String, Refus
     let msg = git::tag_message(root, &format!("refs/tags/{}", orphan.tag)).map_err(Refused::Git)?;
     let msg = if msg.is_empty() {
         format!(
-            "{}\n\nRe-pointed after a history rewrite, by matching tree.",
+            "{}\n\nRe-pointed after a history rewrite, by matching tree.\n",
             orphan.tag
         )
     } else {
-        msg
+        format!("{msg}\n")
     };
     let out = git::named(
         root,
-        // git takes a line that opens with `#` for a comment unless it is told to clean white space alone
-        &["tag", "-f", "-a", "--cleanup=whitespace", &orphan.tag, &target, "-m", &msg],
+        // as it is: git cleans a message of its `#` lines and of the white space inside it otherwise
+        &["tag", "-f", "-a", "--cleanup=verbatim", &orphan.tag, &target, "-m", &msg],
         &[],
         None,
     )
@@ -513,3 +513,7 @@ pub fn versioned_members(root: &Path) -> Vec<String> {
 #[cfg(test)]
 #[path = "history_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "history_retag_tests.rs"]
+mod retag_tests;

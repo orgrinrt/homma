@@ -8,12 +8,12 @@
 use kolli::{One, Switch, Text, command, flag, operand};
 
 flag! {
-    alone pub NoBrowser: Switch = "no-browser", "Print a mint page's url rather than opening it"
+    alone pub NoBrowser: Switch = "no-browser", "Print a page's url rather than opening it"
 }
 
 flag! {
-    /// The same of the one verb that opens a mint page.
-    pub FixNoBrowser: Switch = "no-browser", "Print a mint page's url rather than opening it"
+    /// The same of the one verb that opens a page, a mint page or the login page of a tool.
+    pub FixNoBrowser: Switch = "no-browser", "Print a page's url rather than opening it"
 }
 
 operand! { pub Registry: One<Text> = "name", "the registry" }
