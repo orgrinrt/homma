@@ -127,9 +127,14 @@ const AFTER_A_NAME: &str = concat!(
 /// with no sign and no mark, `[Node.js: 20]`, is a line only of a file the question gave.
 const AFTER_A_BLANK: &str = concat!(
     close!(),
-    r"*\s?[:\u{ff1a}]\s+(?:(?<bare>\d+)|",
+    r"*(?<blank>\s?[:\u{ff1a}]\s+)(?:(?<bare>\d+(?:",
+    between!(),
+    r"\d+)*)|",
     numbered!(),
-    ")",
+    "(?:",
+    between!(),
+    sign!(),
+    r"?\d+)*)",
     close!(),
     r"*\s*(?:[,;]|$)"
 );
@@ -286,10 +291,13 @@ pub(super) fn files_in_brackets(
             while let Some(found) = NAMED.captures_at(held.as_str(), from) {
                 let place = found.get(0).expect("a match is there").range();
                 let name = found.name("late").or_else(|| found.name("name"));
-                // A number and no more after a blank is a count or a version, but of a file the question gave.
+                // After a blank a number and no more is a count or a version, and one beside a name with
+                // no dot in it is of whatever else has a slash, but for a file the question gave.
                 let counts = |name: &str| {
-                    let given = |input| last_part(input).eq_ignore_ascii_case(name);
-                    found.name("bare").is_some() && !inputs.iter().any(given)
+                    let last = name.rsplit('/').next().unwrap_or(name);
+                    let given = |input| last_part(input).eq_ignore_ascii_case(last);
+                    let told = found.name("bare").is_some() || !last.contains('.');
+                    found.name("blank").is_some() && told && !inputs.iter().any(given)
                 };
                 if let Some(name) =
                     name.filter(|name| !is_a_file(name.as_str()) || counts(name.as_str()))

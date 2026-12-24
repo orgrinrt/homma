@@ -70,8 +70,8 @@ fn render_as(root: &Path, format: &str) -> std::process::Output {
 }
 
 /// Holds a render at `root` to giving none of the templates that are there: exit 1, `why` in the first
-/// line it prints and in its document., and beside it what gives one. What
-/// the first printed is handed back.
+/// line it prints and in its document, and what gives one beside it. What the first printed is handed
+/// back.
 fn none_rendered(root: &Path, why: &str) -> String {
     let out = render(root);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));

@@ -240,7 +240,9 @@ static SQUARE: LazyLock<Regex> =
 /// `text` with a mark in place of each bracket of a half-open range, `[0, 5)` or `(5, 9]`, a byte for a
 /// byte. Such a range is the text's own, and its square bracket would be paired with another's. A bracket
 /// that has no other half of its own takes the one of a range next to it, which is then left as it is: a
-/// person reads `[see 1:9 (5, 9]` as a bracket.
+/// person reads `[see 1:9 (5, 9]` as a bracket. One alone in a code span is a character of the code.
+///
+/// A range after the word `line` is of lines, so it is put in round ones, which a number may stand in.
 fn less_ranges(text: &str) -> String {
     static RANGE: LazyLock<Regex> = LazyLock::new(|| {
         let ends = r"\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*";
@@ -259,19 +261,25 @@ fn less_ranges(text: &str) -> String {
     // The square brackets with no other half, once those of no range are paired with one another.
     let mut alone = BTreeSet::new();
     let mut open = Vec::new();
+    let mut in_code = false;
     for (at, byte) in bytes.iter().enumerate() {
         match byte {
+            b'`' => in_code = !in_code,
             b'[' | b']' if of_a_range(at) => {
                 alone.insert(at);
             },
-            b'[' => open.push(at),
-            b']' if open.pop().is_none() => {
+            b'[' => open.push((at, in_code)),
+            b']' if open.pop().is_none() && !in_code => {
                 alone.insert(at);
             },
             _ => {},
         }
     }
-    alone.extend(open);
+    alone.extend(
+        open.into_iter()
+            .filter(|(_, in_code)| !in_code)
+            .map(|(at, _)| at),
+    );
     let alone: Vec<usize> = alone.into_iter().collect();
     let shared = |square: usize| {
         alone.windows(2).any(|next| {
@@ -282,12 +290,24 @@ fn less_ranges(text: &str) -> String {
     };
     let mut less = text.to_string();
     for (first, last, square) in &ranges {
-        if !shared(*square) {
-            less.replace_range(*first ..= *first, IN_ITS_PLACE);
-            less.replace_range(*last ..= *last, IN_ITS_PLACE);
-        }
+        let (open, close) = if of_lines(&text[.. *first]) {
+            ("(", ")")
+        } else if shared(*square) {
+            continue;
+        } else {
+            (IN_ITS_PLACE, IN_ITS_PLACE)
+        };
+        less.replace_range(*first ..= *first, open);
+        less.replace_range(*last ..= *last, close);
     }
     less
+}
+
+/// Whether what stands after `before` stands after the word `line`.
+fn of_lines(before: &str) -> bool {
+    static WORD: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)\blines?\s+\z").expect("the pattern reads"));
+    WORD.is_match(before)
 }
 
 /// What stands for a bracket of a range, a byte that is no mark around a name or a number.
