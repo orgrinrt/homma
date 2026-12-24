@@ -86,8 +86,9 @@ pub(crate) struct Checked {
 pub(crate) enum Read {
     /// All it compares.
     All,
-    /// All but the drift of this row at this place, which nothing was compared for.
-    AllBut(String, &'static str),
+    /// What the rows alone say and the shared project file, and nothing at a place homma writes: no seat is
+    /// bound, so no key of one is compared, and the local file did not read.
+    RowsAlone,
     /// The rows did not read, so nothing was looked for.
     Nothing,
 }
@@ -161,8 +162,7 @@ pub(crate) fn checked_in(
     not_checked(&rows, out);
     let mut found = misses(&rows, None, env, out).with(drifts);
     if unread.is_some() {
-        let hooks = id_of(&[HOOKS.to_string()]);
-        found.read = Read::AllBut(hooks, Reachable::ProjectSettings.as_str());
+        found.read = Read::RowsAlone;
         if matches!(found.outcome, Outcome::Ok) {
             found.outcome = Outcome::Exit(1);
         }

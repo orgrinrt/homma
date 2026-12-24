@@ -316,3 +316,57 @@ fn a_registration_that_is_not_homma_s_is_not_named() {
     });
     assert_eq!(check(d.path()), Vec::<String>::new());
 }
+
+// Mutation that fails it: any path with the hooks' directory in it taken for one of this clone's, so a hook of
+// the person's own home whose name has the form of homma's is named, and the regen takes it away.
+#[test]
+fn a_hook_of_another_directory_is_a_person_s_whatever_its_name_is() {
+    let d = guarded();
+    let [_, (_, local)] = places(d.path());
+    let home = tempfile::tempdir().unwrap();
+    let own = home.path().join(".claude/hooks/notify--done.sh");
+    homma_fixture::script(&own, "#!/bin/sh\nexit 0\n", 0o755);
+    let theirs = [
+        own.display().to_string(),
+        "~/.claude/hooks/notify--done.sh".to_string(),
+        "\"$HOME\"/.claude/hooks/notify--done.sh --quiet".to_string(),
+    ];
+    let ours = d.path().join(".claude/hooks/acre--gone.sh");
+    let gone = [
+        ours.display().to_string(),
+        "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/acre--gone.sh".to_string(),
+        "bash .claude/hooks/acre--gone.sh".to_string(),
+        "./.claude/hooks/acre--gone.sh".to_string(),
+    ];
+    let bytes = std::fs::read(&local).unwrap();
+    let with = |commands: &[String]| {
+        std::fs::write(&local, &bytes).unwrap();
+        hooks(&local, |hooks| {
+            for command in commands {
+                hooks["PreToolUse"].as_array_mut().unwrap().push(json!({
+                    "matcher": "Edit",
+                    "hooks": [{ "type": "command", "command": command }],
+                }));
+            }
+        });
+    };
+    with(&theirs);
+    assert_eq!(check(d.path()), Vec::<String>::new());
+    for one in gone.clone() {
+        with(&[one.clone()]);
+        assert_eq!(check(d.path()), ["hooks project_settings stale"], "{one}");
+    }
+    // The regen takes away what the check names and leaves the person's.
+    with(&[theirs.as_slice(), gone.as_slice()].concat());
+    let regen = bin()
+        .arg("--config")
+        .arg(d.path().join("homma.toml"))
+        .args(["agent", "regen", "--skip-configs", "--skip-surfaces", "--skip-cargo-mock"])
+        .env("CLAUDE_CONFIG_DIR", config(d.path()))
+        .output()
+        .unwrap();
+    assert!(regen.status.success(), "{}", text(&regen));
+    let held = std::fs::read_to_string(&local).unwrap();
+    assert_eq!(held.matches("notify--done.sh").count(), 3, "{held}");
+    assert!(!held.contains("acre--gone.sh"), "{held}");
+}

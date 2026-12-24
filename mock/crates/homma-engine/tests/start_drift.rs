@@ -280,3 +280,30 @@ fn a_miss_mended_under_a_local_file_that_does_not_parse_has_passed_and_the_regis
     start(true);
     assert!(filed(d.path()).is_empty(), "{:?}", filed(d.path()));
 }
+
+// Mutation that fails it: every drift but that of the registrations passed by a check with no seat and a local
+// file that does not read, which compared none of a seat's keys.
+#[test]
+fn a_drift_of_a_seat_s_key_stands_where_no_seat_is_bound_and_the_local_file_does_not_parse() {
+    let d = bare("", TAKES);
+    rows(d.path(), "produced.toml", THRESHOLD);
+    assert_eq!(go(d.path(), "startup", &[]).status.code(), Some(0));
+    let out = put_value(d.path(), "threshold", "4321");
+    assert!(out.status.success(), "{}", text(&out));
+    let local = d.path().join(".claude/settings.local.json");
+    let mut held: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&local).unwrap()).unwrap();
+    held["env"]
+        .as_object_mut()
+        .unwrap()
+        .remove("FIXTURE_THRESHOLD");
+    std::fs::write(&local, serde_json::to_vec_pretty(&held).unwrap()).unwrap();
+    assert_eq!(go(d.path(), "resume", &[]).status.code(), Some(0));
+    let drift = "drift:FIXTURE_THRESHOLD:project_settings";
+    assert_eq!(filed(d.path()), [drift]);
+    without_a_role(d.path());
+    std::fs::write(&local, "{ \"hooks\": SENTINEL").unwrap();
+    let out = go(d.path(), "startup", &[]);
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(filed(d.path()), [drift]);
+}

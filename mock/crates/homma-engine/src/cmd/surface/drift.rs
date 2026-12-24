@@ -13,7 +13,7 @@ use homma_org::surface_keys::{KeyRow, Shown};
 use super::Printer;
 
 /// The word of the shared project file as the place of a drift, which no key place names.
-pub(super) const SHARED_PLACE: &str = "shared_settings";
+pub(crate) const SHARED_PLACE: &str = "shared_settings";
 
 /// A drift the check found: the id of its row, the place it lies at by its word, and the line as
 /// printed.

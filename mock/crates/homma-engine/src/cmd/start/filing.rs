@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use super::program;
 use super::record::{self, Judged, Outcome, Record, Step};
-use crate::cmd::surface::{Drift, Read, Reported};
+use crate::cmd::surface::{Drift, Read, Reported, SHARED_PLACE};
 use crate::cmd::util::bounded;
 use crate::files::{self, Lock};
 
@@ -450,14 +450,14 @@ pub(crate) fn of_check(
     let passed = if matches!(read, Read::Nothing) {
         Vec::new()
     } else {
-        let unlooked = match read {
-            Read::AllBut(row, place) => Some(drift_kind(row, place)),
-            Read::All | Read::Nothing => None,
+        // What the rows alone say was looked for by either, a drift at a place homma writes by one.
+        let looked = |id: &String| {
+            *read == Read::All || is_miss(id) || id.ends_with(&format!(":{SHARED_PLACE}"))
         };
         files
             .kinds()?
             .into_iter()
-            .filter(|id| unlooked.as_ref() != Some(id))
+            .filter(looked)
             .filter(|id| {
                 (is_miss(id) && !reported.iter().any(|r| r.id == *id))
                     || (is_drift(id) && !found.iter().any(|(kind, _)| kind == id))

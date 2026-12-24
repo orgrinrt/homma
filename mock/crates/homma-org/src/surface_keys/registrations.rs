@@ -83,10 +83,12 @@ pub fn wrapper_command(variable: &str, name: &str) -> String {
     format!("\"${{{variable}}}\"/.claude/hooks/{name}")
 }
 
+/// The directory of a project's hooks, under its root.
+const HOOKS_DIR: &str = ".claude/hooks/";
+
 /// The file name `command` runs under `.claude/hooks/`, where it runs one.
 fn wrapper_named(command: &str) -> Option<&str> {
-    const DIR: &str = ".claude/hooks/";
-    let at = command.find(DIR)? + DIR.len();
+    let at = command.find(HOOKS_DIR)? + HOOKS_DIR.len();
     let rest = &command[at ..];
     let end = rest
         .find(|c: char| c.is_whitespace() || c == '"' || c == '\'')
@@ -240,9 +242,33 @@ impl Wrappers {
         SharedFile(())
     }
 
+    /// Whether `command` names its file in this clone's hooks and in no other
+    /// directory of that name, a person's own home among them: by the host's
+    /// variable of the project, by the clone's own path, or from the directory
+    /// the host runs a hook in.
+    fn of_this_clone(&self, command: &str) -> bool {
+        let command = command.replace(['"', '\''], "");
+        let Some((before, _)) = command.split_once(HOOKS_DIR) else {
+            return false;
+        };
+        let from_here = before.strip_suffix("./").unwrap_or(before);
+        let clone = self.dir.parent().and_then(Path::parent);
+        let named = [
+            Some(format!("${{{}}}/", self.variable)),
+            Some(format!("${}/", self.variable)),
+            clone.map(|clone| format!("{}/", clone.display())),
+        ];
+        from_here.is_empty()
+            || from_here.ends_with(char::is_whitespace)
+            || named.into_iter().flatten().any(|to| before.ends_with(&to))
+    }
+
     /// Whether the handler running `command` is homma's for `ours` to take
     /// away.
     fn claims(&self, ours: &Ours, command: &str) -> bool {
+        if !self.of_this_clone(command) {
+            return false;
+        }
         let Some(name) = wrapper_named(command) else {
             return false;
         };

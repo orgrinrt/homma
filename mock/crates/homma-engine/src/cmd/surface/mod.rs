@@ -34,7 +34,7 @@ mod write;
 pub use changes::changes;
 pub use check::check;
 pub(crate) use check::{Read, Reported, checked, checked_in, entry_of};
-pub(crate) use drift::Drift;
+pub(crate) use drift::{Drift, SHARED_PLACE};
 pub(crate) use place::{lay, read};
 pub(crate) use plant::{Planted, Rule, planted};
 pub use put::put;
