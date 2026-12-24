@@ -1,0 +1,50 @@
+954177d7 chore: lock src changelist 202612241100-cxnd
+b1bc9030 test: record the suite over the word asked after on its own line
+974c114a fix: take a function `enable` away too and ask on a line of its own
+a2d05d2a docs: plan the source of the word asked after
+9fabee9c chore: lock doc changelist 202612241100-cxnd
+e1606782 docs: take `enable` away too and ask on a line of its own
+91f3e17c docs: plan the word asked after on a line of its own
+a00d9075 docs: say what a function `enable` and a locked name do to a script
+331c960f chore: close design round 202612241003-ol9l
+9f6f5055 chore: lock src changelist 202612241003-ol9l
+0da219d2 test: record the suite over a word a startup file takes
+8736319b test: read a shell's options from the shell and not from its list
+fc267196 fix: take a function named `builtin` away before a script uses the word
+e7cdc78b docs: plan the source of a word taken back
+46a220af chore: lock doc changelist 202612241003-ol9l
+187f4d9f docs: take a function named `builtin` away before the word is used
+b759f331 docs: plan how a script takes such a function away
+18d53dd9 docs: say what a function named `builtin` takes from a script
+50fd23ba chore: regenerate generated files after merge
+f438f717 chore: merge dev into work/homma-hook-rows-and-choices
+6a54ac95 docs: say what refuses a relative path where it is set
+22755769 chore: record the suite's run
+17a31eb7 test: record the suite over the merge with what a refused bump leaves
+bb12d055 chore: close design round 202612240908-ci8q
+4705f4ec chore: lock src changelist 202612240908-ci8q
+4803cf4f docs: source changelist for a round with no source
+c940ca66 chore: lock doc changelist 202612240908-ci8q
+19b68946 docs: say what is owed of a setting that is set
+02ce811e docs: changelist for what is owed of a setting that is set
+e6252752 docs: topic on where a relative path of a setting is refused
+7089aa0a chore: regenerate generated files after merge
+e23c8e3c chore: merge dev into work/homma-hook-rows-and-choices
+632bff3c chore: close design round 202612240645-yr8i
+49331c74 chore: lock src changelist 202612240645-yr8i
+0697b1c7 test: record the suite over the narrowing, the check and the branches
+b9d58065 docs: name the files the plan of the source comes to
+46c30acf chore: lock doc changelist 202612240645-yr8i
+342c73bd docs: say every way a guard's call lands and which numbers are lines
+fee01640 docs: plan what the first form of the narrowing and the check missed
+a6a818fa chore: unlock design round, deprecate its locked design
+d6dddbc0 fix: read a range of lines after the word and a file by its whole name
+5cb8a51f fix: leave a hook of another directory to the person it belongs to
+0c5a3e15 fix: narrow a call as before in every directory and see deeper paths
+a0a7e56d fix: keep what a refused bump did not make and say what it leaves
+61c32142 chore: record the suite's run
+c1c22d0c chore: close design round 202612240757-oiyn
+42f06366 chore: lock src changelist 202612240757-oiyn
+16750268 fix: keep the last name of a moved file and the text written beside one
+f7ee9815 docs: source changelist for what is asked of a name before it goes
+b26f93d4 chore: lock doc changelist 202612240757-oiyn
