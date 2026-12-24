@@ -154,6 +154,24 @@ fn a_line_names_the_manifest_its_caller_gave() {
     }
 }
 
+// Mutation that fails it: a manifest given by name compared as a directory is, and left off the lines
+// where the directory finds the same one, under which they read another manifest that lies beside it.
+#[test]
+fn a_line_names_the_manifest_its_caller_gave_inside_its_own_workspace() {
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().canonicalize().unwrap();
+    let here = workspace(&dir, "here", OTHER);
+    let text = std::fs::read_to_string(here.join("homma.toml")).unwrap();
+    let cuts = text.replace(&OTHER.to_string(), &READ.to_string());
+    std::fs::write(here.join("named.toml"), cuts).unwrap();
+    let own = workspace(&dir, "own", READ);
+    let bin = programs(&dir, &dir.join("none"));
+    for (cwd, given) in [(&here, "named.toml"), (&own, "homma.toml")] {
+        let call = format!("homma --config={given} {ASKS}");
+        read_back(&bin, cwd, &call, &format!(" --config={given}"));
+    }
+}
+
 // Mutation that fails it: the directory the engine was given passed over, or looked for among all that
 // lie above the working one and not compared with the nearest that holds a manifest.
 #[test]

@@ -53,7 +53,8 @@ fn tree() -> tempfile::TempDir {
     d
 }
 
-/// `homma --output json agents render` over `root`, its report.
+/// `homma --output json agents render` over `root`, its report. The run fails where the report says that
+/// none of the templates gave a file, and passes otherwise.
 fn render(root: &Path) -> Value {
     let out = support::bin()
         .arg("--config")
@@ -61,8 +62,11 @@ fn render(root: &Path) -> Value {
         .args(["--output", "json", "agents", "render"])
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", text(&out));
-    serde_json::from_slice(&out.stdout).unwrap_or_else(|e| panic!("{e}: {}", text(&out)))
+    let report: Value =
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|e| panic!("{e}: {}", text(&out)));
+    let ends = i32::from(report.get("none").is_some());
+    assert_eq!(out.status.code(), Some(ends), "{}", text(&out));
+    report
 }
 
 /// The names a field of a report lists, sorted.

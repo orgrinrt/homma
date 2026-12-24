@@ -86,21 +86,19 @@ fn dirs_listed(
 }
 
 /// The files the seat bound in the clone at `root` is given: the classes it may dispatch and its
-/// main thread's facet, from the binding record, and none where no seat is bound. A directory that
+/// main thread's facet, from the binding record, or nothing where no seat is bound. A directory that
 /// is no git work tree holds no binding record, so it is bound to no seat.
 ///
 /// # Errors
 /// The binding record does not read ([`crate::cmd::seat::RecordUnread`]), or git cannot say which
 /// tree `root` is.
-pub(crate) fn bound(root: &Path) -> Result<Facets> {
+pub(crate) fn bound(root: &Path) -> Result<Option<Facets>> {
     let tree = homma_core::release::git::work_tree::locate(root)
         .with_context(|| format!("git cannot say which tree {} is", root.display()))?;
     if tree.is_none() {
-        return Ok(Facets::default());
+        return Ok(None);
     }
-    Ok(crate::cmd::seat::bound_record(root)?
-        .map(|record| record.facets())
-        .unwrap_or_default())
+    Ok(crate::cmd::seat::bound_record(root)?.map(|record| record.facets()))
 }
 
 /// The files `seat` is given, composed as a bind composes it: the classes it may dispatch and its

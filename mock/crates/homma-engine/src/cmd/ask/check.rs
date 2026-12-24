@@ -97,7 +97,7 @@ pub(super) fn printed(said: &str, inputs: &[Input]) -> Result<String, String> {
     let pieces = pieces(answer)?;
     named_places(answer, &pieces, inputs)?;
     files_in_brackets(answer, &pieces)?;
-    split_places(&pieces, inputs)?;
+    split_places(answer, &pieces, inputs)?;
     for piece in pieces {
         match piece {
             Piece::Quoted {
@@ -233,6 +233,16 @@ const PAIR: &str = r"[1-9]\d*:[1-9]\d*";
 static SQUARE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[([^\[\]]*)\]").expect("the pattern reads"));
 
+/// `text` with a mark in place of each bracket of a half-open range, `[0, 5)` or `(5, 9]`, a byte for a
+/// byte. Such a range is the text's own, and its square bracket would be paired with another's.
+fn less_ranges(text: &str) -> String {
+    static RANGE: LazyLock<Regex> = LazyLock::new(|| {
+        let ends = r"(\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*)";
+        Regex::new(&format!(r"\[{ends}\)|\({ends}\]")).expect("the pattern reads")
+    });
+    RANGE.replace_all(text, "'${1}${2}'").into_owned()
+}
+
 /// `prose` with every place in it written by the name of its input, each one a quote names.
 ///
 /// # Errors
@@ -248,7 +258,7 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
     });
     let mut out = String::new();
     let mut from = 0;
-    for found in FORMS.captures_iter(prose) {
+    for found in FORMS.captures_iter(&less_ranges(prose)) {
         let whole = found.get(0).expect("a match is there");
         let Some(square) = found.name("square") else {
             if ["open", "round", "line"]
@@ -256,15 +266,15 @@ fn with_places(prose: &str, quotes: &[Quote], inputs: &[Input]) -> Result<String
                 .filter_map(|form| found.name(form))
                 .any(|form| names_an_input(form.as_str(), inputs))
             {
-                return stands_as_a_place(whole.as_str());
+                return stands_as_a_place(&prose[whole.range()]);
             }
             continue;
         };
-        if !pairs_alone(square.as_str()) && !names_an_input(square.as_str(), inputs) {
+        let square = &prose[square.range()];
+        if !pairs_alone(square) && !names_an_input(square, inputs) {
             continue;
         }
         let places: Vec<String> = square
-            .as_str()
             .split(',')
             .map(|place| {
                 lines_of(place.trim(), quotes, inputs).ok_or_else(|| {
@@ -316,23 +326,27 @@ fn names_an_input(text: &str, inputs: &[Input]) -> bool {
 ///
 /// # Errors
 /// The bracket.
-fn split_places(pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
+fn split_places(answer: &str, pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
+    // The answer with a mark for each byte of a quoted text, so a place in it is one in the answer.
     let bare: String = pieces
         .iter()
         .map(|piece| {
             match piece {
-                Piece::Prose(text) => *text,
+                Piece::Prose(text) => (*text).to_string(),
                 Piece::Quoted {
+                    marked,
                     ..
-                } => "\"\"",
+                } => "\"".repeat(marked.len()),
             }
         })
         .collect();
-    match SQUARE.captures_iter(&bare).find(|square| {
+    match SQUARE.captures_iter(&less_ranges(&bare)).find(|square| {
         let held = &square[1];
         held.contains('"') && names_an_input(held, inputs)
     }) {
-        Some(square) => stands_as_a_place(&square[0]),
+        Some(square) => {
+            stands_as_a_place(&answer[square.get(0).expect("a match is there").range()])
+        },
         None => Ok(()),
     }
 }

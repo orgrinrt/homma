@@ -11,13 +11,108 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::{Input, Piece, SQUARE, stands_as_a_place};
+use super::{Input, Piece, SQUARE, less_ranges, stands_as_a_place};
+
+/// A mark that may open around a name.
+macro_rules! open {
+    () => {
+        r##"[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]"##
+    };
+}
+
+/// A mark that may close around a name.
+macro_rules! close {
+    () => {
+        r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]"##
+    };
+}
+
+/// A mark that may open around a number. A double quote is none: what stands between two is a text an
+/// input holds, and nothing is looked for in it.
+macro_rules! open_number {
+    () => {
+        r"[`*_'\u{2018}(\[<]"
+    };
+}
+
+/// A mark that may close around a number.
+macro_rules! close_number {
+    () => {
+        r"[`*_'\u{2019})\]>]"
+    };
+}
+
+/// The sign or the word for a number.
+macro_rules! sign {
+    () => {
+        r"(?:#\s*|no\.\s*|number\s+)"
+    };
+}
+
+/// What stands between two numbers of lines.
+macro_rules! between {
+    () => {
+        r"\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*"
+    };
+}
+
+/// A number, or more of them, in marks that close around nothing else, so the first number of a place or of
+/// words in marks is none.
+macro_rules! in_marks {
+    ($number:expr) => {
+        concat!(
+            open_number!(),
+            "+",
+            $number,
+            "(?:",
+            between!(),
+            $number,
+            ")*",
+            close_number!()
+        )
+    };
+}
 
 /// Marks that may close around the name of a file, then a line of it, by each way one is written.
-const AFTER_A_NAME: &str = r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+\d+)"##;
+const AFTER_A_NAME: &str = concat!(
+    close!(),
+    r"*(?:(?:\s*[:\u{ff1a}]\s*|#|\s+)(?:L\d+|",
+    in_marks!(r"L\d+"),
+    r")|\s?[:\u{ff1a}](?:[`*_]*\d+|",
+    sign!(),
+    r"\d+|",
+    in_marks!(concat!(sign!(), r"?\d+")),
+    r")|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+",
+    sign!(),
+    r"?(?:\d+|",
+    in_marks!(concat!(sign!(), r"?\d+")),
+    "))"
+);
 
-/// A line of a file before its name, and marks that may open around that.
-const BEFORE_A_NAME: &str = r##"\blines?\s+\d+(?:\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*\d+)*\s+(?:of|in)\s+(?:the\s+file\s+)?[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##;
+/// A line of a file before its name, with marks that may stand around the line, its number and the name.
+/// The name after it tells it from other words, so what the marks close around is not looked at.
+const BEFORE_A_NAME: &str = concat!(
+    r"\blines?\s+",
+    open_number!(),
+    "*",
+    sign!(),
+    "?",
+    open_number!(),
+    r"*\d+(?:",
+    close_number!(),
+    "*",
+    between!(),
+    open_number!(),
+    "*",
+    sign!(),
+    "?",
+    open_number!(),
+    r"*\d+)*",
+    close_number!(),
+    r"*\s+(?:of|in)\s+(?:the\s+file\s+)?",
+    open!(),
+    "*"
+);
 
 /// How many brackets inside one another are looked at.
 const NESTED: usize = 8;
@@ -130,6 +225,7 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
             }
         })
         .collect();
+    text = less_ranges(&text);
     for _ in 0 .. NESTED {
         for square in SQUARE.captures_iter(&text) {
             let (whole, held) = (square.get(0), square.get(1));
@@ -163,7 +259,8 @@ pub(super) fn files_in_brackets(answer: &str, pieces: &[Piece<'_>]) -> Result<()
 }
 
 /// Whether `name` is one a file has: with a letter after a dot, or in the part after its last slash. The
-/// host of a link is none, and nor is `e.g.`.
+/// host of a link is none, and nor is a word cut short, `e.g.` or `Ph.D.`: one that ends with a dot, each
+/// part of which is a letter, or one or two that begin with a capital.
 fn is_a_file(name: &str) -> bool {
     if name
         .strip_prefix("//")
@@ -171,7 +268,11 @@ fn is_a_file(name: &str) -> bool {
     {
         return false;
     }
-    let short = name.ends_with('.') && name.split('.').all(|part| part.chars().count() < 2);
+    let short = name.ends_with('.')
+        && name.split('.').all(|part| {
+            let most = if part.starts_with(char::is_uppercase) { 2 } else { 1 };
+            part.chars().count() <= most
+        });
     let after_a_dot = name
         .split('.')
         .skip(1)
