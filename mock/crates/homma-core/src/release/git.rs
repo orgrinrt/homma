@@ -34,6 +34,8 @@ pub enum GitError {
     Scratch(std::io::Error),
     /// What `git` printed is not of the form it is read by.
     Unread(String),
+    /// A remote a single ref cannot be pushed to, in the words it is said in.
+    Unpushable(String),
 }
 
 impl fmt::Display for GitError {
@@ -50,7 +52,7 @@ impl fmt::Display for GitError {
             GitError::Spawn(s) => write!(f, "{s}"),
             GitError::Missing(what) => write!(f, "{what} is not there"),
             GitError::Scratch(e) => write!(f, "a scratch file could not be written: {e}"),
-            GitError::Unread(why) => f.write_str(why),
+            GitError::Unread(why) | GitError::Unpushable(why) => f.write_str(why),
         }
     }
 }
@@ -88,6 +90,7 @@ pub use ignored::not_ignored;
 pub use merged::{
     Merged,
     changed_unpushed,
+    forget_begun,
     gained,
     is_shallow,
     merge_commit,
@@ -101,6 +104,7 @@ pub use paths::{
     commit_staged,
     from_index,
     in_conflict,
+    intend_to_add,
     listed_under,
     literal,
     not_tracked,
@@ -112,7 +116,7 @@ pub use paths::{
     under_at,
     unstage,
 };
-pub use pushed::{delete_branch, is_pushed, push};
+pub use pushed::{Pushed, delete_branch, is_pushed, push, takes_one_ref};
 pub(crate) use remote::bounded;
 pub use remote::remote_tags;
 pub use status::{StatusEntry, modified, status_entries, untracked};

@@ -143,7 +143,8 @@ impl Fixture {
     }
 
     fn git(&self, args: &[&str]) -> String {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        // the fixture's own repository, whatever git handed the program the tests were started from
+        let out = git::named(self.root(), args, &[], None).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
         out.stdout.trim().to_string()
     }
@@ -161,7 +162,7 @@ impl Fixture {
     fn with_manifest(file: &str, text: &str) -> Self {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
-        let init = sh::run(bare.path(), "git", &["init", "--quiet", "--bare"]);
+        let init = git::named(bare.path(), &["init", "--quiet", "--bare"], &[], None);
         assert!(init.unwrap().ok());
         let f = Fixture {
             work,
@@ -846,3 +847,6 @@ mod bump;
 
 #[path = "run_route_body_tests.rs"]
 mod route_body;
+
+#[path = "run_push_tests.rs"]
+mod pushes;

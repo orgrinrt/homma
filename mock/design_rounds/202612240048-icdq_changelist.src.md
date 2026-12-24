@@ -14,6 +14,10 @@ The source of the round `where-a-release-pushes-and-what-its-bump-puts-back`. Ea
 
 - `GitError::Unpushable`, NEW. What `pushed`, `paths` and `merged` gain is given again.
 
+## CHANGE: `mock/crates/homma-core/src/release/git/destination.rs`
+
+- `flag`, NEW: a setting read as on or off, on the read `setting` has.
+
 ## CHANGE: `mock/crates/homma-core/src/release/git/paths.rs`
 
 - `intend_to_add`, NEW.
@@ -85,13 +89,22 @@ The source of the round `where-a-release-pushes-and-what-its-bump-puts-back`. Ea
 
 - The pushes by a `Pushed`; NEW: a line of another ref is no refusal.
 
+## CHANGE: `mock/crates/homma-core/src/release/git_tests.rs`
+
+- The pushes by a `Pushed`.
+
+## CHANGE: `mock/crates/homma-core/src/release/lines_tests.rs`
+
+- The repository after a release is lent to the new test file.
+
 ## CHANGE: `mock/crates/homma-core/src/release/run_bump_tests.rs`
 
-- The new test file is named.
+- The new test file is named, and what stood before a step is read with the mode of each file.
 
 ## CHANGE: `mock/crates/homma-core/src/release/run_bump_again_tests.rs`
 
 - The test of an entry meant to be added moves to the new file, FROM one that is named as lost TO one that is there.
+- What the new file builds on is lent to it.
 
 ## CHANGE: `mock/crates/homma-core/src/release/run_bump_refusal_tests.rs`
 
@@ -103,7 +116,7 @@ The source of the round `where-a-release-pushes-and-what-its-bump-puts-back`. Ea
 
 ## CHANGE: `mock/crates/homma-engine/src/cmd/lease/tests.rs`
 
-- NEW: a renewal over a write that was built on.
+- NEW: a renewal over a write that was built on. The script and the read of the log it shares with the take and the release are given names.
 
 ## CREATE: `mock/crates/homma-engine/tests/release_command.rs`
 

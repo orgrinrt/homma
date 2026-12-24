@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use super::paths::fields;
-use super::{GitError, git_dir, named, trimmed};
+use super::{GitError, git, git_dir, named, trimmed};
 
 /// What two commits make merged.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +56,9 @@ pub fn merge_commit(
     trimmed(cwd, &args)
 }
 
+/// What a list of picks or reverts is called between two of them.
+const SEQUENCE: &str = "sequence of picks or reverts";
+
 /// What is begun in the working tree at `cwd` and not ended, in git's word for it. A sequence of
 /// picks or reverts leaves no head of its own between two of them, only its list.
 #[must_use]
@@ -65,12 +68,25 @@ pub fn under_way(cwd: &Path) -> Option<&'static str> {
         ("MERGE_HEAD", "merge"),
         ("CHERRY_PICK_HEAD", "cherry-pick"),
         ("REVERT_HEAD", "revert"),
-        ("sequencer", "sequence of picks or reverts"),
+        ("sequencer", SEQUENCE),
         ("rebase-merge", "rebase"),
         ("rebase-apply", "rebase or a mailbox"),
     ]
     .into_iter()
     .find_map(|(left, what)| git_dir.join(left).exists().then_some(what))
+}
+
+/// Have git forget what [`under_way`] calls `what`, a merge, a pick or a revert, with the index and
+/// every file left as they are. A rebase is none it can be told to forget with nothing else moved,
+/// so that is left under way.
+pub fn forget_begun(cwd: &Path, what: &str) -> Result<(), GitError> {
+    let verb = match what {
+        "merge" | "cherry-pick" | "revert" => what,
+        // either verb takes the list away that the two share
+        SEQUENCE => "cherry-pick",
+        _ => return Ok(()),
+    };
+    git(cwd, &[verb, "--quit"]).map(|_| ())
 }
 
 /// Whether the two commits have a commit in common, as far as the clone's history goes.

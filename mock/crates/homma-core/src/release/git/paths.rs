@@ -101,6 +101,12 @@ pub fn set_index(cwd: &Path, tree: &str) -> Result<(), GitError> {
     .map(|_| ())
 }
 
+/// Have the index name the files at `specs` as ones that are to be added, with nothing of what they
+/// hold.
+pub fn intend_to_add(cwd: &Path, specs: &[&str]) -> Result<(), GitError> {
+    paths(cwd, &["add", "--force", "--intent-to-add"], specs).map(|_| ())
+}
+
 /// Write the files at `specs` as the index holds them, over what the working tree has there.
 pub fn from_index(cwd: &Path, specs: &[&str]) -> Result<(), GitError> {
     paths(
