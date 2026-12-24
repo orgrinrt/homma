@@ -2346,7 +2346,8 @@ descriptor declares five keys through renki's configuration surface, all user
 scope. `outside_workspace` is the workspace whose engine runs where there is
 none, and the other four are that command's: `disallowed_roots`, the directories a workspace may never be made in,
 defaulting to the home directory itself with a `/*` suffix denying a whole
-subtree; `workspaces_root`, where `spawn <slug>` puts one; `spawn.content_repo`,
+subtree; `workspaces_root`, where `spawn <slug>` puts one, which that command refuses
+where it is relative and no other does; `spawn.content_repo`,
 the git url a fresh workspace is a clone of, empty by default and refusing to
 spawn until set, since a default of the author's own repository is the
 author's arrangement compiled in; and `spawn.repos`, what every fresh
@@ -8143,7 +8144,7 @@ repository file is its engine's manifest:
   shelves its two sizing functions size, which every consumer of that crate
   writes the same way; renki offers no reader of one text, and none is asked.
 
-Four things are owed, and homma builds none for itself but the last, until it comes:
+Five things are owed, and homma builds none for itself but the last, until it comes:
 
 - the engine in hand run where the commit resolved to has none and another of
   the same pin is kept: with no lock, with a lock moved by a pull, and with a
@@ -8156,6 +8157,10 @@ Four things are owed, and homma builds none for itself but the last, until it co
 - the last answer of a remote kept where a later ask got none. The record of an
   ask is written over by the next, so a newer head that was known is forgotten
   by a day with no network;
+- whether a value may be set, asked of a setting's kind apart from whether it can be
+  read. `config set` asks the second alone, which a run asks of the person's file and
+  of the variables a launcher hands on, so a kind that refuses a relative
+  `workspaces_root` where it is set stops every command of a person who has one;
 - a root to fall back on for the verbs a tool names, where none is found and the
   variable names none. Until then the rows of "A question asked outside its
   workspace" do it, at the cost of a second start outside and a second reading of
