@@ -28,6 +28,7 @@ pub mod handing;
 pub mod http;
 #[cfg(target_os = "linux")]
 pub mod left;
+pub mod milestone;
 #[cfg(unix)]
 pub mod pty;
 pub mod reading;
