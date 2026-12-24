@@ -91,7 +91,9 @@ enum Failed {
 fn printed(root: &Path, args: &[&str], stdin: Option<&str>) -> (String, Option<Failed>) {
     match crate::release::git::named(root, args, &[], stdin) {
         Ok(out) if out.ok() => (out.stdout, None),
-        Ok(out) if out.status.is_some() => {
+        // 128 is git's own failure and 129 a call it does not read. A shell that ran it and saw a
+        // signal end it ends by itself, with the signal's number on top of 128.
+        Ok(out) if out.status.is_some_and(|exit| exit <= 129) => {
             let why = why_of(&out.stderr);
             (out.stdout, Some(Failed::Ended(why)))
         },

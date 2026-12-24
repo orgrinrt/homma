@@ -295,7 +295,9 @@ fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
     );
     let stops = "echo 'fatal: not that one' >&2; exit 128";
     // It has written each merge before that one, as git has where it ends by itself.
-    let refuses = format!("sed '/B_TIP/,$d' \"$0.in\" | \"$real\" \"$@\"; {stops}");
+    let merges = "sed '/B_TIP/,$d' \"$0.in\" | \"$real\" \"$@\"";
+    let refuses = format!("{merges}; {stops}");
+    let cut = format!("{merges}; kill -KILL $$");
     for (sub, ends, why, read, starts) in [
         // All three, and then each alone.
         (
@@ -326,6 +328,22 @@ fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
             "fatal: not that one",
             "1 lines  1 commits",
             1 + 1,
+        ),
+        // Killed with that much written, what it wrote is good, and each after it is alone.
+        (
+            "merge-tree",
+            &cut,
+            "a signal ended git",
+            "1 lines  1 commits",
+            1 + 2,
+        ),
+        // A script that ran it, killed, ends by itself with 128 and the signal.
+        (
+            "merge-tree",
+            "exit 137",
+            "a signal ended git",
+            "1 lines  1 commits",
+            1 + 3,
         ),
         // Killed, it has written nothing of what it merged, so it is each alone again.
         (
