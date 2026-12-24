@@ -1054,8 +1054,8 @@ changed holds what it held, a file it made is gone, and nothing it staged is
 staged, so the run can be made again once the cause is settled. The step reads
 what git says of the tree before its first write, and only a file git does not
 track that was neither changed nor ignored then is one it made. Nothing else is
-deleted: a change that was there stays as it was, and so does an edit to a file
-its owner told git to pass over. Each of those has the mode it had, and so does
+deleted but a name that what follows lets go: a change that was there stays as it
+was, and so does an edit to a file its owner told git to pass over. Each of those has the mode it had, and so does
 every file git tracks and each directory one of them lies in, one the command
 took away among them. A file that was changed or new is written where it lies only
 if it is the same file still, so that nothing else the disk has a link to is, and
@@ -1084,9 +1084,15 @@ A file git tracks or the step holds is put back in its own place, so where the c
 moved one, the name it moved it to goes. Two are not put back, and
 stay where they were moved to: a link git does not track, and a file whose text could
 be written neither in its place nor beside. A directory in the place of a file is taken
-away after all else is put back, so that neither goes with one. A further name of a
-file that has another
-goes, by itself and never with a directory it lies in. Where a disk does not say when
+away after all else is put back, so that neither goes with one. Either does go where it
+was moved over another file the step holds, into the place of a directory, or into one
+of two directories that each lie in the place of a file, since what lies there is taken
+away before it is known that nothing puts the other back. The refusal then names where
+the link led, or says that the text could not be kept.
+
+A further name of a file that was there before goes, by itself and never with a
+directory it lies in, and the last one stays, named where it was moved to, over a
+tracked file as anywhere. Where a disk does not say when
 a file was made, one that is new to git is taken for the step's, and a directory in
 the place of a file is left as it is and named. The files of a
 repository of its own that git does not track are that repository's, also where the
