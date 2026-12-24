@@ -298,6 +298,7 @@ fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
     let merges = "sed '/B_TIP/,$d' \"$0.in\" | \"$real\" \"$@\"";
     let refuses = format!("{merges}; {stops}");
     let cut = format!("{merges}; kill -KILL $$");
+    let silent = format!("{merges}; exit 200");
     for (sub, ends, why, read, starts) in [
         // All three, and then each alone.
         (
@@ -344,6 +345,14 @@ fn a_branch_one_start_of_git_fails_on_leaves_the_others_as_they_are() {
             "a signal ended git",
             "1 lines  1 commits",
             1 + 3,
+        ),
+        // No signal has that number, so it is an end of git's own that says nothing.
+        (
+            "merge-tree",
+            &silent,
+            "git gave no reason",
+            "1 lines  1 commits",
+            1 + 1,
         ),
         // Killed, it has written nothing of what it merged, so it is each alone again.
         (
@@ -436,4 +445,40 @@ fn git_is_started_as_often_over_twenty_branches_as_over_two() {
     };
     let over_two = started_over(2);
     assert_eq!(started_over(20), over_two);
+}
+
+// Mutation that fails it: a git that does not know the call taken for one that failed on each branch, which
+// calls every one of them unreadable and ends well.
+#[cfg(unix)]
+#[test]
+fn a_git_that_does_not_know_the_call_ends_the_report_with_the_version_it_needs() {
+    let (dir, cfg) = workspace();
+    let root = dir.path().join("x");
+    for name in ["one", "two"] {
+        git_in(&root, &["switch", "-qc", name]);
+        commit_file(&root, "own.txt", &format!("{name}\n"));
+        git_in(&root, &["switch", "-q", "main"]);
+    }
+    for unknown in ["stdin", "write-tree"] {
+        let shims = tempfile::tempdir().unwrap();
+        let path = git_through(
+            shims.path(),
+            &format!(
+                "case \"$1\" in merge-tree)\n  echo \"error: unknown option \\`{unknown}'\" >&2\n  \
+                 echo 'usage: git merge-tree <base-tree> <branch1> <branch2>' >&2\n  exit 129\nesac"
+            ),
+        );
+        for output in ["human", "json"] {
+            let out = bin()
+                .env("PATH", &path)
+                .args(["-c", &cfg, "--output", output, "milestone", "branches", "x"])
+                .output()
+                .unwrap();
+            let said = String::from_utf8(out.stderr).unwrap();
+            assert_eq!(out.status.code(), Some(2), "{said}");
+            assert!(out.stdout.is_empty(), "{:?}", out.stdout);
+            assert_eq!(said.lines().count(), 1, "{said}");
+            assert!(said.contains("2.39"), "{said}");
+        }
+    }
 }

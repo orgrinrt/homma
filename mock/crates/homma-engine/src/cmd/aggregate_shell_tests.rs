@@ -258,3 +258,66 @@ fn no_script_is_started_where_the_bash_it_finds_is_another_shell_and_a_guard_ref
         }
     }
 }
+
+// Mutation that fails it: a builtin a script is read or a hook started by given without saying that it is
+// the builtin, so a function of a startup file stands in for it, the script goes on past it and a guard ends
+// with 0 and nothing judged.
+#[test]
+fn a_startup_file_that_names_a_function_as_a_builtin_ends_no_script_early() {
+    let laid = Laid::new();
+    let home = tempfile::tempdir().unwrap();
+    let startup = home.path().join("startup");
+    for name in [".", "exec"] {
+        std::fs::write(&startup, format!("{name}() {{ :; }}\n")).unwrap();
+        for script in &laid.scripts {
+            for shell in ["bash", another_shell()] {
+                let answer = laid.over(Command::new(shell).arg(script).env("BASH_ENV", &startup));
+                assert_eq!(
+                    answer,
+                    laid.under("bash", script),
+                    "`{name}` under {shell}: {}",
+                    script.display()
+                );
+            }
+        }
+    }
+}
+
+// Mutation that fails it: the line that hands a script to bash left out of one of them, on a machine that has
+// no other shell too: a bash that has put its own name for itself away is another one to that line.
+#[test]
+fn every_script_asks_for_a_bash_by_the_name_bash_gives_itself() {
+    let laid = Laid::new();
+    let home = tempfile::tempdir().unwrap();
+    let startup = home.path().join("startup");
+    // The bash it then asks for has no such file to read, and says that it is one.
+    std::fs::write(&startup, "unset BASH_VERSION BASH_ENV\n").unwrap();
+    let asked = home.path().join("asked");
+    let bash = Path::new(&laid.path).join("bash");
+    let real = std::fs::canonicalize(&bash).unwrap();
+    std::fs::remove_file(&bash).unwrap();
+    homma_fixture::script(
+        &bash,
+        &format!(
+            "#!/bin/sh\necho >> '{}'\nexec '{}' \"$@\"\n",
+            asked.display(),
+            real.display()
+        ),
+        0o755,
+    );
+    // What a script starts may ask for one too, the same by either way.
+    let asked_by = |command: &mut Command| {
+        std::fs::write(&asked, "").unwrap();
+        let answer = laid.over(command);
+        (
+            answer,
+            std::fs::read_to_string(&asked).unwrap().lines().count(),
+        )
+    };
+    for script in &laid.scripts {
+        let (plain, own) = asked_by(Command::new(&real).arg(script));
+        let (answer, asks) = asked_by(Command::new(&real).arg(script).env("BASH_ENV", &startup));
+        assert_eq!(answer, plain, "{}", script.display());
+        assert_eq!(asks, own + 1, "{}", script.display());
+    }
+}

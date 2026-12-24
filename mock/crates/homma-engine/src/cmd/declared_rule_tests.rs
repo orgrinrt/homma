@@ -49,7 +49,7 @@ pub(super) fn plant(ws: &Path) -> PathBuf {
 }
 
 /// The wrapper written for `table`'s one row in `ws`.
-fn written(ws: &Path, table: &AgentTable) -> PathBuf {
+pub(super) fn written(ws: &Path, table: &AgentTable) -> PathBuf {
     let d = install_declared(
         &test_root(ws),
         "CLAUDE_PROJECT_DIR",
@@ -462,4 +462,26 @@ fn a_wrapper_s_line_holds_the_handler_of_its_row_and_no_word_of_one_it_lacks() {
         line["handler"],
         serde_json::json!({ "timeout": 5, "onFailure": "block", "rewakeSummary": "two\nlines" })
     );
+}
+
+// Mutation that fails it: what the shell says of a program that is not there left beside the wrapper's line.
+#[test]
+fn a_call_with_no_program_to_read_it_is_one_line_under_a_rule_that_blocks() {
+    let bin = tempfile::tempdir().unwrap();
+    let path = crate::cmd::gates::tests::a_path_without_jq(bin.path());
+    std::fs::remove_file(Path::new(&path).join("cat")).unwrap();
+    let ws = tempfile::tempdir().unwrap();
+    plant(ws.path());
+    let wrapper = written(ws.path(), &row(&format!("{}{}", NARROWED[1], RULES[3].0)));
+    let run = ws.path().join("run");
+    homma_fixture::script(
+        &run,
+        &format!(
+            "#!/bin/sh\nPATH='{path}' exec bash '{}'\n",
+            wrapper.display()
+        ),
+        0o755,
+    );
+    let out = run_with_payload(&run, &call(ws.path()), &[]);
+    held_to_the_rule(&out, true, "could not be read", "no cat");
 }

@@ -241,3 +241,42 @@ fn a_start_with_no_seat_goes_on_over_a_local_file_that_does_not_parse_and_holds_
     );
     assert_eq!(held(d.path()).status.code(), Some(2));
 }
+
+// Mutation that fails it: a check that could not read the registrations taken for one that read no row, so a
+// miss that is mended is not taken out and is not handed again when it comes back; or for one that read all,
+// so a drift of the registrations passes with nothing compared.
+#[test]
+fn a_miss_mended_under_a_local_file_that_does_not_parse_has_passed_and_the_registrations_have_not()
+{
+    let d = bare("", TAKES);
+    without_a_role(d.path());
+    let start = |region: bool| {
+        let vars: &[(&str, &str)] = if region { &[("FIXTURE_REGION", "north")] } else { &[] };
+        let out = run(d.path(), &[], "{\"source\":\"resume\"}", vars);
+        assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    };
+    let local = d.path().join(".claude/settings.local.json");
+    std::fs::create_dir_all(local.parent().unwrap()).unwrap();
+    let stands = r#"{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/x--gone.sh"}]}]}}"#;
+    let (miss, drift) = ("FIXTURE_REGION", "drift:hooks:project_settings");
+    std::fs::write(&local, stands).unwrap();
+    start(false);
+    let mut held = filed(d.path());
+    held.sort();
+    assert_eq!(held, [miss, drift]);
+
+    std::fs::write(&local, "{ \"hooks\": SENTINEL").unwrap();
+    start(true);
+    assert_eq!(filed(d.path()), [drift], "the miss has passed");
+    start(false);
+    let handed = took_ids(d.path());
+    assert_eq!(
+        handed.iter().filter(|id| *id == miss).count(),
+        2,
+        "{handed:?}"
+    );
+
+    std::fs::write(&local, "{}").unwrap();
+    start(true);
+    assert!(filed(d.path()).is_empty(), "{:?}", filed(d.path()));
+}

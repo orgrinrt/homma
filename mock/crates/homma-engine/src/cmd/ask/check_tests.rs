@@ -60,7 +60,7 @@ fn an_answer_is_prose_and_quoted_text_or_it_is_refused() {
 }
 
 /// An answer of `prose` over two files in directories, resting on one quote of the first.
-fn over_paths(prose: &str) -> Result<String, String> {
+pub(super) fn over_paths(prose: &str) -> Result<String, String> {
     let inputs = [
         (
             "src/deep/one.md",

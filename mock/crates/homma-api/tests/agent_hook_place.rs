@@ -286,3 +286,46 @@ fn a_row_says_that_its_failure_refuses_only_on_an_event_where_the_host_refuses()
         );
     }
 }
+
+// Mutation that fails it: the path written as it is, so a blank in it ends the program's name and a `;` the
+// command; or quoted always, which writes every registration that stands again.
+#[test]
+fn the_command_of_a_row_of_the_user_place_runs_its_script_wherever_it_lies() {
+    let command = |run: &str, root: &str| {
+        one(&format!(
+            "[[hooks.PreToolUse]]\nplace = \"user\"\nrun = {run:?}\nargs = [\"a b\", \"c\"]\n"
+        ))
+        .command(std::path::Path::new(root))
+    };
+    assert_eq!(
+        command("scripts/watch", "/ws/one_2.3+x,y:z@%~-"),
+        "/ws/one_2.3+x,y:z@%~-/scripts/watch 'a b' 'c'"
+    );
+    let ws = tempfile::tempdir().unwrap();
+    for (dir, run) in [
+        ("a blank", "scripts/watch"),
+        ("it's", "scripts/watch"),
+        ("plain", "scripts/x;touch${IFS}planted"),
+        ("$(touch planted)", "scripts/`id`"),
+        ("a\nline", "scripts/*"),
+        ("m\u{e4}ki", "scripts/watch&"),
+    ] {
+        let root = ws.path().join(dir);
+        homma_fixture::script(
+            &root.join(run),
+            "#!/bin/sh\nprintf '%s|' ran \"$@\"\n",
+            0o755,
+        );
+        let out = std::process::Command::new("sh")
+            .args(["-c", &command(run, root.to_str().unwrap())])
+            .current_dir(ws.path())
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            "ran|a b|c|",
+            "{dir:?} {run:?}: {out:?}"
+        );
+        assert!(!ws.path().join("planted").exists(), "{dir:?} {run:?}");
+    }
+}

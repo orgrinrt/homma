@@ -21,6 +21,9 @@ use miscount::miscounted;
 use named::{files_in_brackets, named_places};
 
 #[cfg(test)]
+#[path = "places_tests.rs"]
+mod places_tests;
+#[cfg(test)]
 #[path = "check_tests.rs"]
 mod tests;
 

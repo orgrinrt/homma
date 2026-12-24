@@ -357,3 +357,7 @@ mod rule_tests;
 #[cfg(test)]
 #[path = "declared_regen_tests.rs"]
 mod regen_tests;
+
+#[cfg(test)]
+#[path = "declared_wide_tests.rs"]
+mod wide_tests;

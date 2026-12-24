@@ -237,3 +237,82 @@ fn a_local_file_that_does_not_parse_is_named_by_its_place_with_and_without_a_sea
     names_the_place(&out, "a seat");
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
 }
+
+/// `local` with its hooks changed by `by`.
+fn hooks(local: &Path, by: impl FnOnce(&mut Value)) {
+    let mut held: Value = serde_json::from_slice(&std::fs::read(local).unwrap()).unwrap();
+    by(&mut held["hooks"]);
+    std::fs::write(local, serde_json::to_string_pretty(&held).unwrap()).unwrap();
+}
+
+// Mutation that fails it: the registrations compared from the wrappers alone, so one no wrapper gives is
+// compared with nothing.
+#[test]
+fn a_registration_of_homma_s_that_no_wrapper_gives_is_stale_with_and_without_a_seat() {
+    let d = guarded();
+    let [_, (_, local)] = places(d.path());
+    let wrapper = d
+        .path()
+        .join(".claude/hooks/_declared--PreToolUse--scripts_guard.sh");
+    let bytes = std::fs::read(&local).unwrap();
+    let written = std::fs::read(&wrapper).unwrap();
+    let stale = "hooks project_settings stale";
+    let of_the_hooks = |root: &Path| -> Vec<String> {
+        check(root)
+            .into_iter()
+            .filter(|l| l.starts_with("hooks "))
+            .collect()
+    };
+    for bound in [true, false] {
+        if !bound {
+            std::fs::remove_file(record_path(d.path())).unwrap();
+        }
+        std::fs::remove_file(&wrapper).unwrap();
+        assert_eq!(of_the_hooks(d.path()), [stale], "gone, {bound}");
+        homma_fixture::script(&wrapper, std::str::from_utf8(&written).unwrap(), 0o755);
+        assert_eq!(
+            of_the_hooks(d.path()),
+            Vec::<String>::new(),
+            "back, {bound}"
+        );
+
+        hooks(&local, |hooks| {
+            hooks["PostToolUse"] = hooks["PreToolUse"].clone();
+        });
+        assert_eq!(of_the_hooks(d.path()), [stale], "a second event, {bound}");
+        std::fs::write(&local, &bytes).unwrap();
+
+        // The one it carries is not there, and the one that stands it does not carry.
+        hooks(&local, |hooks| {
+            hooks["PreToolUse"][0]["matcher"] = json!("Bash");
+        });
+        let named = of_the_hooks(d.path());
+        assert!(
+            named.len() == 2 && named.iter().any(|l| l == stale),
+            "{named:?}"
+        );
+        std::fs::write(&local, &bytes).unwrap();
+    }
+}
+
+// Mutation that fails it: every registration no wrapper gives named, a person's own among them.
+#[test]
+fn a_registration_that_is_not_homma_s_is_not_named() {
+    let d = guarded();
+    let [_, (_, local)] = places(d.path());
+    let own = d.path().join(".claude/hooks/mine--own.sh");
+    homma_fixture::script(&own, "#!/bin/sh\nexit 0\n", 0o755);
+    hooks(&local, |hooks| {
+        for command in [
+            "/bin/true",
+            "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/mine--own.sh",
+            "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/gone.sh",
+        ] {
+            hooks["PreToolUse"].as_array_mut().unwrap().push(json!({
+                "matcher": "Edit",
+                "hooks": [{ "type": "command", "command": command }],
+            }));
+        }
+    });
+    assert_eq!(check(d.path()), Vec::<String>::new());
+}

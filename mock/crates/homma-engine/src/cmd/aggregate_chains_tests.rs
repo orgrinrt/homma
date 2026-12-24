@@ -52,6 +52,21 @@ fn a_wrapper_that_ends_before_it_reads_its_call_is_run_all_the_same() {
     assert_eq!(out.status.code(), Some(3), "{out:?}");
 }
 
+// Mutation that fails it: every fault of the write let pass as a wrapper that did not read.
+#[test]
+#[should_panic(expected = "Bad file descriptor")]
+fn a_call_that_cannot_be_written_for_any_other_reason_is_a_fault() {
+    let d = tempfile::tempdir().unwrap();
+    let file = d.path().join("read");
+    fs::write(&file, "").unwrap();
+    let mut child = std::process::Command::new("true").spawn().unwrap();
+    child.wait().unwrap();
+    // Open to be read alone, so nothing is written to it.
+    let read = std::os::fd::OwnedFd::from(fs::File::open(&file).unwrap());
+    child.stdin = Some(read.into());
+    hand(&mut child, b"x");
+}
+
 /// A hook that swallows its input and does nothing else.
 pub(crate) const QUIET: &str = "#!/usr/bin/env bash\ncat > /dev/null\n";
 

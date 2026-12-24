@@ -70,7 +70,8 @@ fn render_as(root: &Path, format: &str) -> std::process::Output {
 }
 
 /// Holds a render at `root` to giving none of the templates that are there: exit 1, `why` in the first
-/// line it prints and in its document. What the first printed is handed back.
+/// line it prints and in its document., and beside it what gives one. What
+/// the first printed is handed back.
 fn none_rendered(root: &Path, why: &str) -> String {
     let out = render(root);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
@@ -84,10 +85,15 @@ fn none_rendered(root: &Path, why: &str) -> String {
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     let document: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(document["agents"], serde_json::json!([]));
-    assert!(
-        first.ends_with(document["none"].as_str().unwrap()),
-        "{document}"
-    );
+    // A program prints the field alone, so it says what the line does.
+    assert_eq!(document["none"].as_str(), Some(first), "{document}");
+    assert!(document.get("error").is_none(), "{document}");
+    let gives = if why.contains("no seat") {
+        "`homma seat bind`"
+    } else {
+        "an agent facet of a class"
+    };
+    assert!(first.contains(gives), "{said}");
     said
 }
 
@@ -246,4 +252,32 @@ fn a_persona_of_an_identity_s_name_is_refused_before_anything_is_written() {
         text(&out)
     );
     assert!(!d.path().join(".claude/agents/coordinating.md").exists());
+}
+
+// Mutation that fails it: a refusal answered by a document, which a caller could take for a render of none.
+#[test]
+fn a_render_that_is_refused_prints_no_document() {
+    let refusals: [(&str, i32, fn(&Path)); 3] = [
+        ("a binding record that does not read", 1, |root| {
+            fs::write(record_path(root), "{").unwrap();
+        }),
+        ("class rows that do not load", 1, |root| {
+            put(root, "registry/classes.toml", "[[class]]\nid = 5\n");
+        }),
+        ("a template that is not authored", 2, |root| {
+            fs::remove_file(root.join(".shared/agents/reviewing.md.tmpl")).unwrap();
+        }),
+    ];
+    for (what, exit, spoil) in refusals {
+        let d = content(&["coordinating", "reviewing"]);
+        spoil(d.path());
+        let out = render_as(d.path(), "json");
+        assert_eq!(out.status.code(), Some(exit), "{what}: {}", text(&out));
+        assert!(!text(&out).trim().is_empty(), "{what}");
+        assert!(
+            serde_json::from_slice::<serde_json::Value>(&out.stdout).is_err(),
+            "{what}: {}",
+            text(&out)
+        );
+    }
 }
