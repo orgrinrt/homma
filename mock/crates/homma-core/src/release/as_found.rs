@@ -11,8 +11,10 @@ use std::time::SystemTime;
 use super::git::{self, StatusEntry};
 use super::run::ReleaseError;
 
+mod before;
 mod held;
-use held::{Before, Held, Modes};
+use before::{Before, id_at};
+use held::{Held, Modes};
 
 /// The status of every file apart, a rename read as the file gone and the file made, and what git
 /// ignores, a directory by its own name only where a rule names it.
@@ -90,8 +92,9 @@ impl<'a> AsFound<'a> {
             let at = root.join(path).canonicalize()?;
             held.push((at.to_string_lossy().into_owned(), Held::at(&at)?));
         }
-        let paths = held.iter().map(|(path, _)| path);
-        let before = Before::since(start, root, paths.chain(&tracked));
+        let by_git = tracked.iter().filter_map(|path| id_at(&root.join(path)));
+        let files = held.iter().filter_map(|(_, was)| was.id());
+        let before = Before::since(start, root, by_git.chain(files));
         let mut subs = Vec::new();
         let mut linked = Vec::new();
         for path in tracked {
@@ -212,7 +215,7 @@ impl<'a> AsFound<'a> {
         let moved = gained
             .iter()
             .filter(is_new)
-            .find(|e| self.before.holds(&self.root.join(&e.path)));
+            .find(|e| self.before.was_there(&self.root.join(&e.path)));
         Ok(moved.map(|e| {
             format!(
                 "{} was there before under another name, and git did not list it; a copy of it can be committed",
@@ -259,7 +262,10 @@ impl<'a> AsFound<'a> {
         let mut left: Vec<Left> = Vec::new();
         let mut tried = |what: &str, done: Result<(), ReleaseError>| {
             if let Err(why) = done {
-                left.push((what.to_string(), Some(why.to_string())));
+                let one = (what.to_string(), Some(why.to_string()));
+                if !left.contains(&one) {
+                    left.push(one);
+                }
             }
         };
         let at = |path: &str| self.root.join(path);
@@ -272,7 +278,8 @@ impl<'a> AsFound<'a> {
             let forgotten = git::forget_begun(self.root, what);
             tried(&under_way(what), forgotten.map_err(ReleaseError::from));
         }
-        for (dir, why) in self.modes.open_dirs(self.root, &self.before) {
+        let (shut, others) = self.modes.open_dirs(self.root, &self.before);
+        for (dir, why) in shut {
             tried(&dir, Err(why));
         }
         for (path, was) in &self.held {
@@ -286,6 +293,10 @@ impl<'a> AsFound<'a> {
                 let mut tracked = Vec::new();
                 for e in &changed {
                     if e.xy == UNTRACKED || e.xy.ends_with(' ') {
+                        continue;
+                    }
+                    if let Err(why) = self.before.way_to(&at(&e.path)) {
+                        tried(&e.path, Err(why));
                         continue;
                     }
                     // git writes over whatever lies there, a whole directory too
@@ -324,7 +335,7 @@ impl<'a> AsFound<'a> {
                 tried(&under_way(what), forgotten.map_err(ReleaseError::from));
             }
         }
-        for (path, why) in self.modes.put_back(self.root, &self.before) {
+        for (path, why) in self.modes.put_back(self.root, &self.before, &others) {
             tried(&path, Err(why));
         }
         match self.differs() {
@@ -367,8 +378,8 @@ impl<'a> AsFound<'a> {
         if stashes.iter().any(|one| !self.stashes.contains(one)) {
             out.push("a stash that was not there".to_string());
         }
-        if self.stashes.iter().any(|one| !stashes.contains(one)) {
-            out.push("a stash that was there and is not".to_string());
+        for gone in self.stashes.iter().filter(|one| !stashes.contains(one)) {
+            out.push(format!("a stash that was there and is not, {gone}"));
         }
         out.extend(self.moved()?);
         Ok(out)

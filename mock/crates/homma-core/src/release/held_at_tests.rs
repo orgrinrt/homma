@@ -5,6 +5,7 @@
 //! Who can read a file and a directory while they are put back.
 
 use std::os::unix::fs::PermissionsExt as _;
+use std::time::SystemTime;
 
 use super::*;
 
@@ -37,12 +38,38 @@ fn a_directory_put_back_is_its_owner_s_alone_until_it_has_its_mode() {
     let held = ["keep/token".to_string()];
     let modes = Modes::read(dir.path(), [].iter(), held.iter());
     give(0o755);
-    let before = Before::since(SystemTime::now(), dir.path(), [].iter());
-    assert!(modes.open_dirs(dir.path(), &before).is_empty());
-    assert_eq!(mode(&keep), 0o700);
+    let before = Before::since(SystemTime::now(), dir.path(), [].into_iter());
+    let opened = || {
+        let (left, others) = modes.open_dirs(dir.path(), &before);
+        assert!(left.is_empty() && others.is_empty());
+        assert_eq!(mode(&keep), 0o700);
+    };
+    opened();
     std::fs::remove_dir(&keep).unwrap();
-    assert!(modes.open_dirs(dir.path(), &before).is_empty());
-    assert_eq!(mode(&keep), 0o700);
-    assert!(modes.put_back(dir.path(), &before).is_empty());
+    opened();
+    let none = HashSet::new();
+    assert!(modes.put_back(dir.path(), &before, &none).is_empty());
     assert_eq!(mode(&keep), 0o500);
+}
+
+#[test]
+fn where_the_disk_says_no_time_a_directory_in_the_place_of_a_file_is_left_and_named() {
+    // Mutation: every file with no time taken for the step's, in a directory too, where one that git
+    // ignores is listed by nothing and goes unsaid.
+    let dir = tempfile::tempdir().unwrap();
+    let (notes, token) = (dir.path().join("notes"), dir.path().join("notes/token"));
+    let mut before = Before::since(SystemTime::now(), dir.path(), [].into_iter());
+    before.made = |_| Err(ErrorKind::Unsupported.into());
+    let held = Held::File(b"mine\n".to_vec(), Permissions::from_mode(0o100_600), None);
+    std::fs::create_dir(&notes).unwrap();
+    std::fs::write(&token, "a token\n").unwrap();
+    let said = held.put_at(&notes, &before).unwrap_err().to_string();
+    assert!(said.contains("does not say when"), "{said}");
+    assert_eq!(std::fs::read_to_string(&token).unwrap(), "a token\n");
+    let was = dir.path().join("notes.was");
+    assert_eq!(std::fs::read_to_string(was).unwrap(), "mine\n");
+    // one by itself is the step's, as git lists it, and so is a directory with nothing in it
+    before.gone(&token).unwrap();
+    held.put_at(&notes, &before).unwrap();
+    assert_eq!(std::fs::read_to_string(&notes).unwrap(), "mine\n");
 }

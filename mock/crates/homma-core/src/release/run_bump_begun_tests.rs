@@ -30,19 +30,17 @@ fn what_is_under_way_in_the_clone_refuses_a_run_and_the_step_before_a_write_and_
     // a person's revert for ended; a merge of the person's forgotten as one the command began; or a
     // dry run that plans what the run then refuses.
     for (begins, what) in [
-        ("git merge -q --no-commit --no-ff side", "a merge"),
-        ("git cherry-pick --no-commit side", ""),
-        ("git revert --no-commit HEAD", "a revert"),
+        (
+            &["merge", "-q", "--no-commit", "--no-ff", "side"][..],
+            "a merge",
+        ),
+        (&["cherry-pick", "--no-commit", "side"], ""),
+        (&["revert", "--no-commit", "HEAD"], "a revert"),
     ] {
         let f = commanded("echo ran > ran.txt\nexit 3\n");
         with_a_side(&f, false);
         let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
-        let begun = std::process::Command::new("sh")
-            .args(["-c", begins])
-            .current_dir(f.root())
-            .status()
-            .unwrap();
-        assert!(begun.success(), "{begins}");
+        f.git(begins);
         // a tree with nothing changed in it, as a run asks for, and git still saying that it is begun
         f.git(&["read-tree", "--reset", "-u", "HEAD"]);
         let (before, held) = (stood(&f), kept(&f));
@@ -60,7 +58,7 @@ fn what_is_under_way_in_the_clone_refuses_a_run_and_the_step_before_a_write_and_
             assert!(!said.contains("broken.sh"), "{said}");
         }
         assert!(!f.root().join("ran.txt").exists());
-        assert_eq!((stood(&f), kept(&f)), (before, held), "{begins}");
+        assert_eq!((stood(&f), kept(&f)), (before, held), "{begins:?}");
     }
 }
 
@@ -204,12 +202,15 @@ fn a_bisect_the_command_starts_is_forgotten_and_a_squash_is_named() {
 
 #[test]
 fn a_stash_of_the_person_s_the_command_took_is_named_with_the_refusal() {
-    // Mutation: a stash that was there and is not passed over, which nothing else would say.
+    // Mutation: a stash that was there and is not passed over, which nothing else would say; or said
+    // without the commit, by which alone its changes are had again.
     let f = commanded("git stash pop -q\nexit 3\n");
     put(&f, "lib.rs", "// mine");
     f.git(&["stash", "--quiet"]);
+    let was = f.git(&["rev-parse", "stash"]);
     let said = refused(&f);
-    assert!(said.contains("a stash that was there and is not"), "{said}");
+    let gone = format!("a stash that was there and is not, {was}");
+    assert!(said.contains(&gone), "{said}");
     assert!(!said.contains("a stash that was not there"), "{said}");
 }
 
