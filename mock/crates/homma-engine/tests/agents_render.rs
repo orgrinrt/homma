@@ -118,6 +118,8 @@ fn a_session_with_no_binding_is_written_no_agent_file_and_the_render_says_so_and
     fs::remove_file(record_path(d.path())).unwrap();
     let said = none_rendered(d.path(), "no seat is bound here");
     assert!(said.contains("none of the 3 templates"), "{said}");
+    // The one line says it, and which templates they are is no part of why.
+    assert_eq!(said.lines().count(), 1, "{said}");
     assert!(!d.path().join(".claude/agents").exists());
 }
 
