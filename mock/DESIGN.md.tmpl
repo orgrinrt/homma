@@ -323,8 +323,8 @@ by the same generation `homma agents render` runs for the bound seat, so the two
 write the same bytes from the same rows and templates. Where there are templates
 and the render gives none of them, the verb says in one line that no agent file is
 given, why, that no seat is bound or that the bound one is given none, and what
-gives one, a seat bound with `homma seat bind` or an agent facet of a class of the
-bound seat. The document holds that line whole as `none`, since a program prints
+gives one, a seat bound with `homma seat bind` or an agent facet of a class the bound
+seat holds or may dispatch. The document holds that line whole as `none`, since a program prints
 the field alone. It exits 1, since a caller that takes
 its exit for agents that are there goes on with none; a render that is refused
 exits 1 or 2 and prints no document, which is what tells the two apart. What it
@@ -1800,8 +1800,11 @@ each has one rule:
   number after `#`, `no.` or `number` and in marks or a bracket or a brace of its own or not, with an `L` or a
   column in there or the word `line`, is refused
   wherever it stands. After a colon and a blank a number is a count, `one.md: 5 of them`, but in a square
-  bracket that it ends or where a comma or a semicolon follows it, and there a bare one is a version or a rate,
-  `[Node.js: 20]`, but beside the name of an input. A half-open range there is a range, `one.md:[0, 5)`.
+  bracket that it ends or where a comma or a semicolon follows it, a range of them the same. There a bare one is a
+  version or a rate, `[Node.js: 20]`, and any one beside a name whose last part has no dot is of something else,
+  `[rust-lang/rust: #1234]`, but beside the name of an input. A version in marks and a count over the inputs,
+  `[one.md: 3, two.rs: 4]`, are refused with the lines they are written as. A half-open range beside a name is a range,
+  `one.md:[0, 5)`, but after the word `line`, where it is of lines.
   A label in marks and a number that begins a list, ``one.md: `L1` `` and `one.md:(3) alpha`, are written as a line is
   and are refused with it. A pair of numbers anywhere else, a time or a ratio or a port, is none.
 - A file that is no input, named with a line in a square bracket, reads as a place that was checked and is
@@ -1812,8 +1815,8 @@ each has one rule:
   of a sentence is a file. The line stands after it or before it in any of the ways above. What lies in a quoted text alone is an
   input's own. A half-open range, a square bracket and a round one around two numbers as in `[0, 5)`, is the text's
   own and no bracket of a place, wherever the check pairs brackets. A bracket left with no other half takes that of a
-  range next to it, so `[see 1:9 (5, 9]` is a bracket around `1:9` and is refused; what stands between two whole ranges
-  is in none. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form
+  range next to it, so `[see 1:9 (5, 9]` is a bracket around `1:9` and is refused, but for one alone in a code span,
+  which is a character of the code; what stands between two whole ranges is in none. A slice by a field, `x[a.b:5]`, the tag of an image and a host with its port are of the same form
   there and are refused with it; the host of a link is not. Outside a square bracket such a name stands, since
   a text may speak of other files' lines and an answer of what it says.
 - A line said in words is the model's own and stands, but for a number known to be wrong: one a quote was named
@@ -3854,10 +3857,10 @@ there is no `homma` to run. A script handed on so is read under a name with a
 slash, `./name` for `name`, and the two ends of a script that is gone and of one
 that reads an unset name under `set -u`, 127 and 1, are 1 and 127.
 
-The script is read, and a hook or `homma` started from it, by the builtin named
-outright, `builtin .` and `builtin exec`, since a function of a startup file
-`BASH_ENV` names goes before a builtin of its name, and one named `.` or `exec`
-would end a guard with 0 and nothing judged. That closes an accident and no more:
+The script is read, a hook or `homma` started from it and a directory changed by the
+builtin named outright, `builtin .`, `builtin exec` and `builtin cd`, since a function of
+a startup file `BASH_ENV` names goes before a builtin of its name, and one named `.` or
+`exec`, or a `cd` that prints where it went, would end a guard with 0 and nothing judged. That closes an accident and no more:
 whoever writes that file can end the script in it.
 
 The registration of a row of the user place carries the row's matcher where the
@@ -3921,15 +3924,27 @@ A row whose failure refuses the call says that it is not to be passed over in
 silence, so for one a place that may be its own lands in its repository. A
 directory above the repository does. A word with a `*`, a `?` or a `[...]` does
 where its parts match the parts of the repository's path, as far as the shorter of
-the two goes, and no directory is read for it. A brace with a comma in it, and no
-blank or quote, is read as a `*`. The command is read once more with its quotes
-and backslashes taken out, as the shell joins what they part. And the session's
-directory and a file's path are read with their links resolved, beside as they are
-written, a file that is not there yet by the part of its path that is. What such a
-row does not see is a relative path with a blank in it, a path through a variable,
-a word of a command that goes through a link, a command that works on the
-directory it is run in and names no place, as `git clean -fdx` from above, and what
-a script goes on to do.
+the two goes, a `**` in it going on through any number of parts, and no directory is
+read for it. A brace with a comma or a range in it, and no blank or quote, is read as a
+`*`, and as a `**` where one of its items has a `/`. The command is read with its quotes
+and backslashes taken out, as the shell joins what they part, and once more with each
+part of a word that a `:`, a `,`, an `@` or a brace sets off for a word of its own; an
+option of one letter is taken off what is written onto it. A name on the way to the
+repository that holds a blank, or any character a word is parted at, is written with an
+`_` for each in the command and in the path. `~+` is the session's directory. The
+session's directory, the repository's and a file's path are read with their links
+resolved, beside as they are written, a file that is not there yet by the part of its
+path that is. A search that names a directory above the repository lands in it.
+
+What such a row does not see is a path through a variable, a word of a command that goes
+through a link, a relative path after a change of directory the command makes by a word
+that says nothing of the workspace, as in `cd && rm -rf ws/acre`, a command that works on
+the directory it is run in and names no place, as `git clean -fdx` from above, and what
+a script goes on to do. It runs for calls that reach nothing of its repository, since a
+lone `/` is the root of the disk in a division as in a path and a `.` is the session's
+directory after a `cd` too. Its hook is handed the call as it came and judges it, and
+lets by what does not concern it, as the hook of a row with no narrowing does.
+
 Every other row and a member's hook is narrowed as before: a command that begins
 by changing into the workspace names a directory above every repository of it, so
 a hook that observes would run on every one of those, and one that refuses would
@@ -3940,7 +3955,9 @@ file's path and in a command's words, so a place spelled another way is the same
 place. Of a command's words a relative one that does not climb is looked at only
 where it begins with the first part of the way from the session's directory to the
 repository, or may, by a glob, for a row that blocks: a command may have a hundred
-thousand of them and a hook has a limit.
+thousand of them and a hook has a limit. Which calls land is as it is when every word
+is looked at, whatever the session's directory is, the root of the disk and one that
+climbs among them.
 
 A call the wrapper cannot read lands everywhere, as a path that climbs does: one
 that is empty, is no JSON or is no one table; one where a field the wrapper
@@ -5004,18 +5021,21 @@ clone's and no seat's, so they are compared whether or not a seat is bound, and
 whose command runs a wrapper of homma's and that no wrapper there carries is
 `stale`: one of a wrapper that is gone, which leaves the host a file it cannot
 start, and one on an event or a matcher the wrapper has no line for. It is
-homma's by the rule the regen takes one away by, the form of the file's name and
-the file gone or with homma's line in it, so what is named is what the next regen
-mends. Each is named by the entry
+homma's by the rule the regen takes one away by: its command names this clone's hooks,
+by the host's variable, by the clone's own path or from the directory a hook is run in,
+the file has a name of homma's form, and the file is gone or has homma's line in it. So
+what is named is what the regen that writes its repository's wrappers again mends, and a
+hook of the person's own home is the person's whatever its name. Each is named by the entry
 `hooks` and the place, and none stops a start. A registration of a program that is
 not homma's is a person's and is not named. Where no seat is bound and the
 local file or the wrappers cannot be read, a file that does not parse among them,
 the check says so in one line naming the path, makes the rest of the check, and
 exits 1 where nothing in it stops. A start goes on then, as over a registration
 that is missing there: no line of a seat was written for it to run on. The rows
-were read, so a kind of failure that is no longer found has passed, but for that
-of the registrations, which nothing was compared for; where the rows did not read
-none has.
+were read, so a miss that is no longer found has passed, and a drift in the shared
+project file; one at a place homma writes has not, since no key of a seat is compared
+where none is bound and the local file was not read. Where the rows did not read none
+has.
 
 A produced key's value is laid by `put` alone, into both places; `write` lays
 none and leaves the key as the last `put` left it. So `check` compares a
@@ -5167,8 +5187,10 @@ Each runs over every member of its family, never a chosen few:
   field of its handler taken out, changed and put in alone, named `differs` at
   that place and nothing else; the registration taken out, `missing`; the project's
   wrapper taken away under its registration, and registered on a second event,
-  `stale`; as written, no line; the project's named with no seat bound; a miss mended
-  while the local file does not parse handed on again when it comes back; a local file that does not
+  `stale`; a hook of another directory with a name of homma's form, no line, and kept by a
+  regen; as written, no line; the project's named with no seat bound; a miss mended
+  while the local file does not parse handed on again when it comes back, and a drift of a
+  seat's key then standing; a local file that does not
   parse refused by its place where a seat is bound, and with none named by it at
   exit 1, a start over it going on at each source with its calls not held, and one
   whose environment lacks what a row stops for still stopped.
@@ -5190,11 +5212,13 @@ Each runs over every member of its family, never a chosen few:
   it does under bash, with a `PATH` on which that shell and bash find two programs
   named `bash`, with a startup file that says it was read, and by a name with no
   slash, and by a bash that has put its own name for itself away, which every
-  machine has; with a startup file that names a function `.` and one `exec`; and
+  machine has; with a startup file that names a function `.`, one `exec` and one `cd`; and
   ending at once where the `bash` it finds is another shell,
-  the notices' with 0 and every other with 2 and its line; under `block`, each word
-  that may be the repository's own landing in it, its neighbour's not, and none of
-  them landing under no rule; a
+  the notices' with 0 and every other with 2 and its line; a call from the root of the disk
+  and from a directory that climbs landing under every rule as one from the workspace;
+  under `block`, each word that may be the repository's own landing in it, one in the
+  workspace, one below a directory of it, one that is a link and one in a workspace with a
+  blank in its name, its neighbour's not, and none of them landing under no rule; a
   row that blocks and is not written said to be not registered; a place
   spelled with a `.` and with a doubled `/`; the rule and the limit written onto the
   registration of a guard that stands already; and a
