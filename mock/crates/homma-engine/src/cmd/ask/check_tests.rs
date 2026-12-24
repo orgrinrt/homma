@@ -154,6 +154,14 @@ fn a_line_of_an_input_by_its_name_refuses_the_answer() {
         "line number 99 of one.md",
         "line [99] of one.md",
         "lines `9` and `12` of one.md",
+        "line **no. 99** of one.md",
+        "lines [9-12] of one.md",
+        "one.md, lines (9 and 12)",
+        "one.md, line [99]",
+        "one.md:[99]",
+        "one.md:#99",
+        "one.md (L99)",
+        "one.md: `L99`",
         "one.md, line `99`",
         "one.md, line no. 99",
         "one.md at line # **99**",
@@ -176,6 +184,10 @@ fn what_only_looks_like_a_place_stands_as_it_is() {
         "[RFC 9110](https://example.org/a:1) and [v1.2]",
         "someone.md:7 and not-one.md:7",
         "one.md: 7 of them",
+        "one.md's line `3 passed; 0 failed`",
+        "one.md, line \"beta\"",
+        "one.md: lines (3 of them)",
+        "one.md: line '7 beta'",
         "one.md has 3 lines, and two.rs 2 lines",
         "\"one.md:7\"",
         "\u{bb}alpha\u{ab} and \u{301d}beta\u{301e}",
@@ -187,6 +199,28 @@ fn what_only_looks_like_a_place_stands_as_it_is() {
                 "- src/deep/one.md:1: alpha\n- src/deep/one.md:2: one.md:7\n\nAnswer: {held} \
                  [src/deep/one.md:1]."
             ))
+        );
+    }
+}
+
+// Mutation that fails it: the first number of a place taken for that of a line of the file named before it.
+#[test]
+fn a_right_place_after_the_name_of_a_file_and_the_word_line_stands() {
+    for held in [
+        "one.md, line [1:1]",
+        "one.md on line [1:1]",
+        "one.md's line [1:1] holds alpha",
+        "one.md, lines [1:1, 1:1]",
+        "one.md: [1:1]",
+        "one.md:[1:1]",
+        "line [1:1] of one.md",
+    ] {
+        let said = over_paths(&format!("alpha is in {held}."));
+        let printed = held.replace("1:1", "src/deep/one.md:1");
+        assert!(
+            said.as_ref()
+                .is_ok_and(|said| said.ends_with(&format!("alpha is in {printed}."))),
+            "{held}: {said:?}"
         );
     }
 }
@@ -404,6 +438,8 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[line #5 of other.md]",
         "[line [5] of other.md]",
         "[other.md, line `5`]",
+        "[other.md:(5)]",
+        "[other.md (L5)]",
         "[line 5 of App.Rst.]",
         "[App.Rst. line 5]",
         "[see (5, 9] of other.md:5]",
@@ -456,7 +492,11 @@ fn a_half_open_range_is_no_bracket_of_a_place() {
     // What a refusal names is the answer's own words, the range in them.
     for (refused, named) in [
         ("[1:9 [0, 5)]", "`1:9 [0`"),
-        ("[\"alpha\", 1:99 (5, 9]]", "1:99 (5, 9]]`"),
+        ("[\"alpha\", 1:99 (5, 9]]", "`[\"alpha\", 1:99 (5, 9]]`"),
+        (
+            "[\u{201c}alpha\u{201d} 1:99]",
+            "`[\u{201c}alpha\u{201d} 1:99]`",
+        ),
         ("[other.md:5 [0, 5)]", "`[other.md:5 [0, 5)]`"),
     ] {
         let why = over_paths(&format!("{refused} [1:1].")).expect_err(refused);

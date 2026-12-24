@@ -97,7 +97,7 @@ pub(super) fn printed(said: &str, inputs: &[Input]) -> Result<String, String> {
     let pieces = pieces(answer)?;
     named_places(answer, &pieces, inputs)?;
     files_in_brackets(answer, &pieces)?;
-    split_places(&pieces, inputs)?;
+    split_places(answer, &pieces, inputs)?;
     for piece in pieces {
         match piece {
             Piece::Quoted {
@@ -326,15 +326,17 @@ fn names_an_input(text: &str, inputs: &[Input]) -> bool {
 ///
 /// # Errors
 /// The bracket.
-fn split_places(pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
+fn split_places(answer: &str, pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
+    // The answer with a mark for each byte of a quoted text, so a place in it is one in the answer.
     let bare: String = pieces
         .iter()
         .map(|piece| {
             match piece {
-                Piece::Prose(text) => *text,
+                Piece::Prose(text) => (*text).to_string(),
                 Piece::Quoted {
+                    marked,
                     ..
-                } => "\"\"",
+                } => "\"".repeat(marked.len()),
             }
         })
         .collect();
@@ -342,7 +344,9 @@ fn split_places(pieces: &[Piece<'_>], inputs: &[Input]) -> Result<(), String> {
         let held = &square[1];
         held.contains('"') && names_an_input(held, inputs)
     }) {
-        Some(square) => stands_as_a_place(&bare[square.get(0).expect("a match is there").range()]),
+        Some(square) => {
+            stands_as_a_place(&answer[square.get(0).expect("a match is there").range()])
+        },
         None => Ok(()),
     }
 }

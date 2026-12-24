@@ -13,53 +13,90 @@ use regex::Regex;
 
 use super::{Input, Piece, SQUARE, less_ranges, stands_as_a_place};
 
-/// Marks that may close around the first of a name and a line, before the second.
-macro_rules! closing {
+/// A mark that may open around a name or a number.
+macro_rules! open {
     () => {
-        r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]*"##
+        r##"[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]"##
     };
 }
 
-/// Marks that may open around the second of the two, or around a number alone.
-macro_rules! opening {
+/// A mark that may close around a name or a number.
+macro_rules! close {
     () => {
-        r##"[`*_'"\u{2018}\u{201c}\u{201d}\u{201e}\u{ab}\u{bb}(\[<]*"##
+        r##"[`*_'"\u{2019}\u{201c}\u{201d}\u{ab}\u{bb})\]>]"##
     };
 }
 
-/// The number of a line, in marks of its own or none, after the sign or the word for one or not.
-macro_rules! number {
+/// The sign or the word for a number.
+macro_rules! sign {
     () => {
+        r"(?:#\s*|no\.\s*|number\s+)"
+    };
+}
+
+/// What stands between two numbers of lines.
+macro_rules! between {
+    () => {
+        r"\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*"
+    };
+}
+
+/// A number, or more of them, in marks that close around nothing else, so the first number of a place or of
+/// words in marks is none.
+macro_rules! in_marks {
+    ($number:expr) => {
         concat!(
-            opening!(),
-            r##"(?:#\s*|no\.\s*|number\s+)?"##,
-            opening!(),
-            r"\d+"
+            open!(),
+            "+",
+            $number,
+            "(?:",
+            between!(),
+            $number,
+            ")*",
+            close!()
         )
     };
 }
 
 /// Marks that may close around the name of a file, then a line of it, by each way one is written.
 const AFTER_A_NAME: &str = concat!(
-    closing!(),
-    r##"(?:\s*[:\u{ff1a}]\s*L\d+|\s?[:\u{ff1a}][`*_]*\d+|(?:#|\s+)L\d+|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+"##,
-    number!(),
-    ")"
+    close!(),
+    r"*(?:(?:\s*[:\u{ff1a}]\s*|#|\s+)(?:L\d+|",
+    in_marks!(r"L\d+"),
+    r")|\s?[:\u{ff1a}](?:[`*_]*\d+|",
+    sign!(),
+    r"\d+|",
+    in_marks!(concat!(sign!(), r"?\d+")),
+    r")|(?:['\u{2019}]s)?(?:\s*[,:(\u{2013}\u{2014}-]\s*|\s+)(?:(?:at|on)\s+)?lines?\s+",
+    sign!(),
+    r"?(?:\d+|",
+    in_marks!(concat!(sign!(), r"?\d+")),
+    "))"
 );
 
-/// A line of a file before its name, marks that may close around the line, and marks that may open
-/// around the name.
+/// A line of a file before its name, with marks that may stand around the line, its number and the name.
+/// The name after it tells it from other words, so what the marks close around is not looked at.
 const BEFORE_A_NAME: &str = concat!(
     r"\blines?\s+",
-    number!(),
-    "(?:",
-    closing!(),
-    r"\s*(?:[-/\u{2013}\u{2014}]|to|through|,|,?\s*(?:and|or))\s*",
-    number!(),
-    ")*",
-    closing!(),
-    r"\s+(?:of|in)\s+(?:the\s+file\s+)?",
-    opening!()
+    open!(),
+    "*",
+    sign!(),
+    "?",
+    open!(),
+    r"*\d+(?:",
+    close!(),
+    "*",
+    between!(),
+    open!(),
+    "*",
+    sign!(),
+    "?",
+    open!(),
+    r"*\d+)*",
+    close!(),
+    r"*\s+(?:of|in)\s+(?:the\s+file\s+)?",
+    open!(),
+    "*"
 );
 
 /// How many brackets inside one another are looked at.
