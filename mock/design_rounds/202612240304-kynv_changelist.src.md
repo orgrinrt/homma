@@ -1,6 +1,6 @@
 # src changelist
 
-The source of the round of the topics `what-a-refused-bump-and-a-push-still-leave-unsaid`, `a-save-never-pushed-a-submodule-and-cargo-rewrites-an-agreed-lock` and `what-lies-in-the-place-of-a-file-may-be-somebody-s`. Each new test is seen failing over the source before it, or over the fault it names where it pins what holds already.
+The source of the round of the topics `what-a-refused-bump-and-a-push-still-leave-unsaid`, `a-save-never-pushed-a-submodule-and-cargo-rewrites-an-agreed-lock`, `what-lies-in-the-place-of-a-file-may-be-somebody-s` and `a-file-is-the-step-s-by-when-it-was-made`. Each new test is seen failing over the source before it, or over the fault it names where it pins what holds already.
 
 ## CHANGE: `mock/crates/homma-core/src/release/lines.rs`
 
@@ -8,14 +8,14 @@ The source of the round of the topics `what-a-refused-bump-and-a-push-still-leav
 
 ## CHANGE: `mock/crates/homma-core/src/release/as_found.rs`
 
-- `AsFound::read`: refuses where something is under way. The modes of the tracked files and the directories, the submodules nobody had changed, and what each file git ignored is on the disk are read with the rest.
-- `left_open`, for `begun`: what the step left open that no commit of it can be made over.
-- `put_back`: every thing begun is forgotten; nothing is taken away or written over that was there before; what lies in the place of a file is tried again once what the step made is gone; the modes last. What is left of a squash or a stash is named.
+- `AsFound::read`: refuses where something is under way. The modes of the tracked files and the directories, the submodules nobody had changed, and when the step began are read with the rest.
+- `left_open`, for `begun`: what the step left that no commit of it can be made over, a file that was there before and is new to git among it.
+- `put_back`: every thing begun is forgotten; nothing is taken away or written over that was there before; git writes over a directory only where a submodule is tracked; the modes last. What is left of a squash or a stash is named.
 
 ## NEW: `mock/crates/homma-core/src/release/as_found/held.rs`
 
 - `Held` and what puts it at its place again, out of `as_found.rs`: the same file written where it lies, any other made anew for its owner alone; a repository of its own with the commit it was at.
-- `Theirs`: the files git ignored, by what they are, none of which it takes away.
+- `Before`: which files were there before the step, by when each was made, none of which it takes away; and the text of a file one lies on, written beside.
 - `Modes`: the directories opened so that what was in them can be put back, and each mode given again.
 
 ## CHANGE: `mock/crates/homma-core/src/release/bump.rs`
@@ -25,7 +25,7 @@ The source of the round of the topics `what-a-refused-bump-and-a-push-still-leav
 
 ## CHANGE: `mock/crates/homma-core/src/release/locks.rs`
 
-- `Locks::undone`: FROM the names a lock held at the version before TO how it names the bumped packages at any, compared with the update asked again, where the lock is not as its update left it.
+- `Locks::undone`: FROM the names a lock held at the version before TO how it names every package taken by path, compared with the update asked again, where the lock is not as its update left it.
 
 ## CHANGE: `mock/crates/homma-core/src/release/run.rs`, `mock/crates/homma-core/src/release/run_error.rs`
 
@@ -67,7 +67,7 @@ The source of the round of the topics `what-a-refused-bump-and-a-push-still-leav
 ## CHANGE: the tests of the release, the swap, the lease and the save
 
 - `run_bump_begun_tests.rs`, NEW: something under way before the run and the step; a revert that goes through; a file in conflict; several things begun; a mailbox and a bisect forgotten, a squash and a stash named.
-- `run_bump_back_tests.rs`, NEW: the modes of a clean file and a directory; what lies in the place of a file or its directory; a file git ignored moved there or to another name; a link of the disk to another file; a repository whose git directory went; a submodule moved again or gone; an entry whose file went.
+- `run_bump_back_tests.rs`, NEW: the modes of a clean file and a directory; what lies in the place of a file or its directory; a file that was there before moved there or to another name, and refusing a bump that ends well; a file made under the number of a deleted one; a link of the disk to another file; a repository whose git directory went, or that lies on a tracked file; a root lock behind a link; a submodule moved again or gone; an entry whose file went.
 - `run_bump_left_tests.rs`, `run_bump_again_tests.rs`: a line written on purpose; a copy taken by the command, with its lock; a lock without the package or at another version, and one whose update cannot be made.
 - `run_bump_tests.rs`: a directory's mode among what stood.
 - `held_at_tests.rs`, NEW: a file and a directory are their owner's alone while they are put back.
@@ -89,11 +89,11 @@ As it was.
 
 ### CHANGE: `mock/crates/homma-core/src/release/as_found.rs`
 
-New: the submodules, the files git ignored, and what is tried again. `AsFound::read` refuses as it did there, and `AsFound::begun` is gone, `left_open` in its place.
+New: the submodules, and what was there before. `AsFound::read` refuses as it did there, and `AsFound::begun` is gone, `left_open` in its place.
 
 ### NEW: `mock/crates/homma-core/src/release/held.rs`
 
-Under `as_found/`, `Held` with `Theirs` and `Modes`.
+Under `as_found/`, `Held` with `Before` and `Modes`.
 
 ### CHANGE: `mock/crates/homma-core/src/release/bump.rs`
 
