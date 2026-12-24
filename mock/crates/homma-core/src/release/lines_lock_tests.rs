@@ -23,6 +23,8 @@ const FETCHED: &str = "\n[[package]]\nname = \"far\"\nversion = \"1.0.0\"\nsourc
 /// lock, and a commit past it that sets that lock to `to`.
 fn with_a_lock(to: &str) -> Repo {
     let r = Repo::new();
+    r.write("t-p/fuzz/Cargo.toml", "[workspace]\n");
+    r.write("t-p/fuzz/Cargo.toml", "[workspace]\n");
     r.write("t-p/fuzz/Cargo.lock", &lock("0.1.0", "0.0.1-rc.1", FETCHED));
     r.commit("test: fuzz it");
     released(&r);
@@ -54,5 +56,38 @@ fn a_nested_lock_that_changed_the_member_or_what_is_fetched_is_a_change_of_it() 
             matches!(&said, PlanError::OwnUnmoved { name, .. } if name == "t-p"),
             "{to}: {said}"
         );
+    }
+}
+
+#[test]
+fn a_lock_with_no_manifest_beside_it_is_a_file_of_the_member_as_any() {
+    // Mutation: a lock told by its name alone, and a published crate changes with no release of it;
+    // or a manifest looked for in the tree now and not where the change was made.
+    let moved = lock("0.1.1", "0.0.1-rc.1", FETCHED);
+    for (dir, manifest, counts) in [
+        ("t-p/data", false, true),
+        ("t-p/data", true, false),
+        ("t-p/fuzz/data", false, true),
+        ("t-p", false, false),
+    ] {
+        let r = Repo::new();
+        let at = format!("{dir}/Cargo.lock");
+        r.write(&at, &lock("0.1.0", "0.0.1-rc.1", FETCHED));
+        r.write("t-p/fuzz/Cargo.toml", "[workspace]\n");
+        if manifest {
+            r.write(&format!("{dir}/Cargo.toml"), "[workspace]\n");
+        }
+        r.commit("test: keep a lock");
+        released(&r);
+        r.write(&at, &moved);
+        r.write("lib.rs", "// t, changed\n");
+        r.commit("chore: release 0.1.1");
+        if !manifest {
+            // one that is only there now says nothing of the change
+            r.write("t-p/data/Cargo.toml", "[workspace]\n");
+        }
+        let plan = r.plan(Level::Patch);
+        let refused = matches!(&plan, Err(PlanError::OwnUnmoved { name, .. }) if name == "t-p");
+        assert_eq!(refused, counts, "{at}, {manifest}: {plan:?}");
     }
 }

@@ -277,9 +277,9 @@ pub fn repo_commits(
     })
 }
 
-/// An own line's commits: each that changed a path under its directory, a lock there counting only
-/// where it changed the member itself or a package that is not taken by path. Such a lock moves with
-/// the repo's bump, and what a path gives has a manifest of its own that says what changed.
+/// An own line's commits: each that changed a path under its directory. A lock with a manifest beside
+/// it, which the repo's bump moves and the member's crate leaves out, counts only where it changed the
+/// member or a package not taken by path: what a path gives has a manifest that says what changed.
 fn own_commits(
     root: &Path,
     member: &Member,
@@ -287,19 +287,18 @@ fn own_commits(
     head: &str,
 ) -> Result<Vec<Subject>, GitError> {
     let dir = dir_of(&member.manifest);
-    let is_lock = |path: &str| path.rsplit('/').next() == Some(LOCK);
     commits_where(root, from, head, |sha, paths| {
         let (locks, rest): (Vec<&String>, Vec<&String>) = paths
             .iter()
             .filter(|p| under(p, dir))
-            .partition(|p| is_lock(p));
+            .partition(|p| p.rsplit('/').next() == Some(LOCK));
         if !rest.is_empty() {
             return Ok(true);
         }
+        let apart = |p: &toml::Value| p.get("source").is_none() && name_of(p) != Some(&member.name);
         for lock in locks {
-            if lock_changed(root, sha, lock, |p| {
-                p.get("source").is_none() && name_of(p) != Some(&member.name)
-            })? {
+            let manifest = tree::join(dir_of(lock), "Cargo.toml");
+            if git::show(root, sha, &manifest)?.is_none() || lock_changed(root, sha, lock, apart)? {
                 return Ok(true);
             }
         }
