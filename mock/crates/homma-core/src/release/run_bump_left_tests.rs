@@ -229,8 +229,13 @@ fn a_lock_that_names_the_package_otherwise_than_its_workspace_takes_it_refuses()
     for (script, why) in [
         (to("0.1.5"), Some("names x at 0.1.5, which its update moves")),
         (
-            "git show HEAD:notes/apart/Cargo.lock > mock/Cargo.lock\nsed '/^name = \"x\"/d' mock/Cargo.lock > made\nmv made mock/Cargo.lock\n".to_string(),
+            "printf 'version = 3\\n\\n[[package]]\\nname = \"eng\"\\nversion = \"0.1.0\"\\n' > mock/Cargo.lock\n".to_string(),
             Some("does not name x at 0.1.1, which its workspace takes"),
+        ),
+        // a package the bump does not move, as the workspace takes it by path no less
+        (
+            "sed '/^name = \"eng\"/{n;s/0.1.0/0.0.7/;}' mock/Cargo.lock > made\nmv made mock/Cargo.lock\n".to_string(),
+            Some("names eng at 0.0.7, which its update moves"),
         ),
         // an update that cannot be made says nothing of the lock, but for one that was put back
         (format!("{back}{apart}"), Some("names x at 0.1.0, ")),

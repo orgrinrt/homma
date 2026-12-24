@@ -52,7 +52,7 @@ pub fn moving(
         };
         let beside =
             there(&manifest) || !git::tracked(root, &[&git::literal(&manifest)])?.is_empty();
-        let names_one = |text: String| named(&text, &bumped).iter().any(|(_, at)| *at == from);
+        let names_one = |text: String| named(&text).iter().any(|one| is_at(one, &bumped, &from));
         if !beside || !text.is_some_and(names_one) {
             continue;
         }
@@ -64,9 +64,9 @@ pub fn moving(
     Ok(out)
 }
 
-/// The packages among `packages` that the lock `lock` names as cargo names one taken by path, with no
-/// `source`, each by its name and its version. One that does not read as toml names none.
-fn named(lock: &str, packages: &[Moving]) -> BTreeSet<(String, String)> {
+/// The packages the lock `lock` names as cargo names one taken by path, with no `source`, each by its
+/// name and its version. One that does not read as toml names none.
+fn named(lock: &str) -> BTreeSet<(String, String)> {
     toml_doc::read(lock, |doc| {
         let Some(all) = doc.root().child("package") else {
             return BTreeSet::new();
@@ -77,10 +77,14 @@ fn named(lock: &str, packages: &[Moving]) -> BTreeSet<(String, String)> {
                 let held = |key: &str| p.child(key).and_then(|e| toml_doc::string(&e));
                 Some((held("name")?, held("version")?))
             })
-            .filter(|(name, _)| packages.iter().any(|m| m.name == *name))
             .collect()
     })
     .unwrap_or_default()
+}
+
+/// Whether `one`, a package and its version, is one of `packages` at `version`.
+fn is_at(one: &(String, String), packages: &[Moving], version: &str) -> bool {
+    one.1 == version && packages.iter().any(|m| m.name == one.0)
 }
 
 /// The locks of a bump of `layout` at `root` that moves from the version `from`, as they are moved
@@ -128,8 +132,8 @@ impl<'a> Locks<'a> {
     }
 
     /// What is wrong with `updated` once something else ran, or none: it is gone, it holds no
-    /// package any more, or it was written since and names the bumped packages otherwise than its
-    /// workspace takes them. That is how cargo has the lock name them, asked for the update again
+    /// package any more, or it was written since and names a package taken by path otherwise than its
+    /// workspace takes it. That is how cargo has the lock name it, asked for the update again
     /// through `runner`; the lock itself is left as it was written.
     pub fn undone(
         &self,
@@ -147,15 +151,15 @@ impl<'a> Locks<'a> {
             let had = updated.held.as_deref().is_some_and(holds_packages);
             return Ok(had.then(|| format!("{lock} holds no package any more")));
         }
-        let bumped = version_lines::bumped(self.root, self.layout)?;
-        let holds = named(&text, &bumped);
+        let holds = named(&text);
         let takes = match self.update(runner, lock) {
-            Ok(again) => named(&again.held.unwrap_or_default(), &bumped),
+            Ok(again) => named(&again.held.unwrap_or_default()),
             // the command may have given the workspace what has to be fetched, so this says nothing
             // of the lock but where it was put back
             Err(why) => {
                 let from = self.from.to_string();
-                let back = holds.iter().find(|(_, version)| *version == from);
+                let bumped = version_lines::bumped(self.root, self.layout)?;
+                let back = holds.iter().find(|one| is_at(one, &bumped, &from));
                 return Ok(back.map(|(name, _)| format!("{lock} names {name} at {from}, {why}")));
             },
         };
