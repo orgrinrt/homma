@@ -1076,17 +1076,22 @@ its defaults what of a file it compares, whatever its settings say, so a change 
 same length in the same second is one.
 
 The text of each such file that is not as it was is written beside its place before
-anything is taken away or written over, and goes into its place from there. So a write
-that fails, on a full disk say, leaves a text where it was or beside, and a run that is
-killed leaves it beside. Where it cannot be written beside at all, a file that is the
-same one still is written in place all the same, and a write that fails there too
-leaves the text in no file. A text beside is its owner's alone as long as it is there,
-whatever the mode of its file, since the directory it is in can let in more than the
-one it came from. It is
-under the name of the file with `.was` after it, more than once where that name is
-taken, in the nearest directory of the clone. It never takes the name of a file git
+anything is taken away or written over, and goes into its place from there. A run that
+is killed so leaves it beside, and a write in place that fails leaves the one beside to
+take the place, or beside where the file has another name. A text beside is its owner's
+alone as long as it is there, whatever the mode of its file, since the directory it is
+in can let in more than the one it came from. It is under the name of the file with
+`.was` after it, more than once where that name is taken, in the nearest directory of
+the clone. It never takes the name of a file git
 tracks, of one that was changed or new, or of a directory of either, since each of
 those is put back in its own place. A name too long for the disk is cut.
+
+A text that does not fit beside, on a disk that is nearly full, waits until those that
+did are back, which gives their room free again. Then it is tried beside once more, and
+goes straight into its place where it still does not fit, the one that grows its place
+the least first. So what fits on the disk once all of it is back is put back, and none
+is lost to the room of another's copy. A text that does not fit then is in no file, but
+where the command moved the one it was in, and the refusal says so.
 
 What lies where a file or its directory was goes as well, a directory with all that
 is in it, where the step made it. A file is the step's where the disk says it was
@@ -1108,8 +1113,8 @@ before. It is named where that is not the mode the place had.
 A file git tracks or the step holds is put back in its own place, so where the command
 moved one, the name it moved it to goes. Two are not put back, and
 stay wherever they were moved to: a link git does not track, and a file whose text
-could be written neither beside nor in its place. Which those are is known before
-anything is taken away.
+could be written neither beside nor in its place. A link is known for one before
+anything is taken away, and so is each text that did not fit beside, until it is back.
 
 A further name of a file that was there before goes, by itself and never with a
 directory it lies in, and the last one stays, named where it was moved to, over a
