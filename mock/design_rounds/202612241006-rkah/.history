@@ -1,0 +1,50 @@
+30976e78 chore: lock src changelist 202612241006-rkah
+29fdcf8c fix: keep a text beside to its owner and refuse no right bump over it
+ac5bc271 docs: source changelist for who can read a text beside
+a9323677 chore: lock doc changelist 202612241006-rkah
+6c767596 docs: say that a text beside is its owner's alone
+40e4f244 docs: changelist for who can read a text that is written beside
+c5e95055 docs: topic on who can read a text that is written beside
+174fc305 chore: close design round 202612240941-bjcc
+998c6ebb chore: lock src changelist 202612240941-bjcc
+6bd00e68 test: hold a lock under a linked root and a disk that gives no time
+63f1cc54 fix: write every text beside before a refusal takes anything away
+85c2a154 docs: source changelist for a text beside before anything goes
+76ad2edd chore: lock doc changelist 202612240941-bjcc
+a704c84f docs: say that every text is beside before anything is taken away
+a9d2e61b docs: changelist for a text that is on the disk before anything goes
+842454fa docs: topic on a text that is on the disk before anything goes
+6a54ac95 docs: say what refuses a relative path where it is set
+22755769 chore: record the suite's run
+bb12d055 chore: close design round 202612240908-ci8q
+4705f4ec chore: lock src changelist 202612240908-ci8q
+4803cf4f docs: source changelist for a round with no source
+c940ca66 chore: lock doc changelist 202612240908-ci8q
+19b68946 docs: say what is owed of a setting that is set
+02ce811e docs: changelist for what is owed of a setting that is set
+e6252752 docs: topic on where a relative path of a setting is refused
+a0a7e56d fix: keep what a refused bump did not make and say what it leaves
+61c32142 chore: record the suite's run
+c1c22d0c chore: close design round 202612240757-oiyn
+42f06366 chore: lock src changelist 202612240757-oiyn
+16750268 fix: keep the last name of a moved file and the text written beside one
+f7ee9815 docs: source changelist for what is asked of a name before it goes
+b26f93d4 chore: lock doc changelist 202612240757-oiyn
+e91a63a5 docs: say which name goes and where nothing puts one back
+c534dee4 docs: changelist for what is asked of a name before it goes
+3403c22f docs: topic on what is asked of a name before a refusal takes it away
+557445b7 chore: record the suite's run
+3c0a035e chore: close design round 202612240642-madr
+4acf7f2c chore: lock src changelist 202612240642-madr
+2851fec4 fix: take a directory in a file's place away after the rest is back
+debf6603 chore: lock doc changelist 202612240642-madr
+13f1c469 docs: say when a directory in the place of a file is taken away
+5cd18d96 docs: changelist for when a directory in the place of a file goes
+8208f3f9 docs: topic on when a directory in the place of a file is taken away
+81cb11d9 chore: regenerate generated files after merge
+86d774b0 chore: merge dev into work/homma-release-run-faults
+80a774c3 chore: close design round 202612240618-z265
+a5ddbb28 chore: lock src changelist 202612240618-z265
+b0a5d78c test: hold what a refusal passes over below a link and beside a name
+0b6ad113 fix: write and delete nothing below what a command moved into place
+89086ed3 docs: source changelist for what lies where a file or its directory was
