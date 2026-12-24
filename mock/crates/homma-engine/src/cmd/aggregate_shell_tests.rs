@@ -335,13 +335,22 @@ fn by_each_way(laid: &Laid, script: &Path, startup: &Path) -> [(Option<i32>, Str
 }
 
 // Mutation that fails it: a function of the name taken for the builtin in any one script, the word left off
-// where the file turned it off, or an alias of a word of that line read for it.
+// where the file turned it off, an alias of a word of those lines read for it, a function `enable` run for the
+// word that turns it on, or a name assigned that the file locked where the mode is on.
 #[test]
 fn a_startup_file_that_takes_the_word_builtin_ends_no_script_early() {
     let laid = Laid::new();
     let home = tempfile::tempdir().unwrap();
     let startup = home.path().join("startup");
+    let hit = home.path().join("hit");
+    let marks = format!("enable() {{ echo hit >> '{}'; }}", hit.display());
     for file in [
+        marks.as_str(),
+        "enable() { exit 0; }",
+        "builtin() { :; }; enable() { exit 0; }",
+        "readonly POSIXLY_CORRECT",
+        "readonly POSIXLY_CORRECT=1",
+        "readonly POSIXLY_CORRECT; enable() { exit 0; }",
         "builtin() { :; }",
         "builtin() { return 3; }",
         "builtin() { echo \"$@\"; command builtin \"$@\"; }",
@@ -358,6 +367,7 @@ fn a_startup_file_that_takes_the_word_builtin_ends_no_script_early() {
             }
         }
     }
+    assert!(!hit.exists(), "a function of the file was run");
 }
 
 // Mutation that fails it: a script that goes on past a word that does nothing, or ends as a guard does where
@@ -367,17 +377,24 @@ fn a_script_that_cannot_have_the_word_builtin_back_says_so_and_a_guard_refuses()
     let laid = Laid::new();
     let home = tempfile::tempdir().unwrap();
     let startup = home.path().join("startup");
-    std::fs::write(&startup, "builtin() { :; }; readonly -f builtin\n").unwrap();
-    for script in &laid.scripts {
-        let name = script.file_name().unwrap().to_string_lossy();
-        for (exit, out, err) in by_each_way(&laid, script, &startup) {
-            let shown = format!("{}: {exit:?} {out} {err}", script.display());
-            assert_eq!(out, "", "{shown}");
-            if name.starts_with(NUDGES_PREFIX) {
-                assert_eq!((exit, err.as_str()), (Some(0), ""), "{shown}");
-            } else {
-                assert_eq!((exit, err.lines().count()), (Some(2), 1), "{shown}");
-                assert!(err.contains("`builtin`"), "{shown}");
+    // The last two lock the name whose assignment drops the rest of its line, the question of the word with it.
+    for file in [
+        "builtin() { :; }; readonly -f builtin",
+        "readonly POSIXLY_CORRECT; builtin() { :; }",
+        "readonly POSIXLY_CORRECT; builtin() { :; }; enable() { exit 0; }",
+    ] {
+        std::fs::write(&startup, format!("{file}\n")).unwrap();
+        for script in &laid.scripts {
+            let name = script.file_name().unwrap().to_string_lossy();
+            for (exit, out, err) in by_each_way(&laid, script, &startup) {
+                let shown = format!("`{file}` {}: {exit:?} {out} {err}", script.display());
+                assert_eq!(out, "", "{shown}");
+                if name.starts_with(NUDGES_PREFIX) {
+                    assert_eq!((exit, err.as_str()), (Some(0), ""), "{shown}");
+                } else {
+                    assert_eq!((exit, err.lines().count()), (Some(2), 1), "{shown}");
+                    assert!(err.contains("`builtin`"), "{shown}");
+                }
             }
         }
     }

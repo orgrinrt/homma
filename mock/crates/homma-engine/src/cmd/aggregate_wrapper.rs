@@ -56,23 +56,28 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
     s.replace('\'', "'\\''")
 }
 
-/// The line by which bash has its own `builtin` back, and `$unowned` where it cannot have it.
+/// The lines by which bash has its own `builtin` back, and `$unowned` where it cannot have it.
 ///
 /// A startup file may name a function `builtin`, which goes before the builtin, and so may it one
 /// `unset`. In the POSIX mode `unset` is found before a function, and an assignment, which nothing goes
-/// before, turns that mode on. It is all one line, so none of it is read under the aliases the mode reads,
-/// and a `\` keeps a word from one the file turned on. The mode is left where it was off, with the one
-/// option it leaves on, by which a substitution takes over `set -e`. Whether the word then works is asked
-/// of it: a function marked read-only stays.
+/// before, turns that mode on. All that is done in it is one line, so none of it is read under the aliases
+/// the mode reads, and a `\` keeps a word from one the file turned on. The mode is left where it was off,
+/// with the one option it leaves on, by which a substitution takes over `set -e`.
+///
+/// Whether the word then works is asked of it on a line of its own: a function marked read-only stays, and
+/// an assignment to a name the file locked drops the rest of the line it is on. A function `enable` is taken
+/// away too, and only where that is known is the word turned on by that name, for a file that turned it off.
 macro_rules! own_builtin {
     ($unowned:literal) => {
         concat!(
-            r#"homma_opts=:${BASHOPTS-}: homma_own=; case ${POSIXLY_CORRECT+is} in is) POSIXLY_CORRECT=$POSIXLY_CORRECT; \unset -f builtin ;; *) POSIXLY_CORRECT=1; \unset -f builtin; \unset POSIXLY_CORRECT ;; esac >/dev/null 2>&1; "#,
-            r#"\enable builtin >/dev/null 2>&1; \builtin eval homma_own=1 >/dev/null 2>&1; "#,
-            r#"case $homma_opts in *:inherit_errexit:*) ;; *) \builtin shopt -u inherit_errexit 2>/dev/null ;; esac; "#,
+            r#"homma_own= homma_opts=:${BASHOPTS-}:; case :$SHELLOPTS: in *:posix:*) \unset -f builtin enable && homma_own=0 ;; *) POSIXLY_CORRECT=1; \unset -f builtin enable && homma_own=0; \unset POSIXLY_CORRECT ;; esac >/dev/null 2>&1
+"#,
+            r#"\builtin eval homma_own=1 >/dev/null 2>&1; case $homma_own in 0) \enable builtin >/dev/null 2>&1; \builtin eval homma_own=1 >/dev/null 2>&1 ;; esac
+"#,
             r#"case $homma_own in 1) ;; *) "#,
             $unowned,
-            r#" ;; esac"#
+            r#" ;; esac; case $homma_opts in *:inherit_errexit:*) ;; *) \builtin shopt -u inherit_errexit 2>/dev/null ;; esac
+"#
         )
     };
 }
@@ -88,8 +93,8 @@ macro_rules! own_builtin {
 /// done instead. A name that is not absolute is read from the working directory, where the shell that
 /// began the script found it, since `.` looks one with no slash up on the `PATH` first. It is read by
 /// the builtin named outright, since a startup file may name a function `.`, which goes before it, and
-/// the script would then end with 0 and nothing judged. The second line is [`own_builtin`]'s, which goes
-/// before that read too.
+/// the script would then end with 0 and nothing judged. The lines after the first are [`own_builtin`]'s, which
+/// go before that read too.
 macro_rules! in_bash {
     ($otherwise:literal, $unowned:literal) => {
         concat!(
@@ -97,10 +102,9 @@ macro_rules! in_bash {
             $otherwise,
             r#"; }; "#,
             own_builtin!($unowned),
-            r#"; case $0 in /*) \builtin . "$0" ;; *) \builtin . "./$0" ;; esac' "$0" "$@"
+            r#"case $0 in /*) \builtin . "$0" ;; *) \builtin . "./$0" ;; esac' "$0" "$@"
 "#,
-            own_builtin!($unowned),
-            "\n"
+            own_builtin!($unowned)
         )
     };
 }
