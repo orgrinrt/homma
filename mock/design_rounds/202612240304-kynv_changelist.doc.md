@@ -32,3 +32,7 @@ The first had the save leave submodules to the person's settings, which it never
 ### CHANGE: `mock/crates/homma-org/DESIGN.md.tmpl`
 
 As it was in all three.
+
+### Comparison to deprecated changelist
+
+The second and the third have a section of this name, which this one takes the place of.
