@@ -165,8 +165,7 @@ pub mod render {
             if let Some(why) = &self.unread {
                 write!(out, "\n\n{}", unread_line(why))?;
             }
-            // Where none is given every template is one of these, and the count is said.
-            if !self.unnamed.is_empty() && self.none.is_none() {
+            if !self.unnamed.is_empty() {
                 write!(
                     out,
                     "\n\nauthored and named by no class, not generated: {}",
