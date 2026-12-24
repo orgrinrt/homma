@@ -103,12 +103,12 @@ fn a_file_git_ignored_before_the_step_is_never_deleted() {
 #[test]
 fn what_could_not_be_put_back_is_named_with_the_refusal_and_the_rest_is_put_back() {
     // Mutation: the first failure ends the putting back, or is dropped, and the refusal reads as
-    // if the tree were as it was.
+    // if the tree were as it was; or the name is said without the reason.
     let f = commanded("git init -q aaa\necho x > zzz\necho 'no such page' >&2\nexit 3\n");
     let said = refused(&f);
     assert!(said.contains("no such page"), "{said}");
     assert!(
-        said.contains("not all of the tree could be put back") && said.contains("aaa/"),
+        said.contains("not all of the tree could be put back") && said.contains("aaa/ ("),
         "{said}"
     );
     assert!(!f.root().join("zzz").exists(), "what could be was");
@@ -142,8 +142,9 @@ fn a_file_that_was_gone_before_the_step_is_gone_after_its_refusal() {
 #[test]
 fn a_link_that_was_there_before_the_step_is_still_one_after_its_refusal() {
     // Mutation: a link read as the file it names is written back as a file, or taken for one that
-    // was not there where it names nothing.
-    let f = commanded("exit 3\n");
+    // was not there where it names nothing. The command writes to what the link names, so the bytes
+    // of a file held for the link would be written where the link is.
+    let f = commanded("echo theirs > lib.rs\nexit 3\n");
     let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
     for (link, to) in [("to-a-file", "lib.rs"), ("to-nothing", "nowhere")] {
         std::os::unix::fs::symlink(to, f.root().join(link)).unwrap();

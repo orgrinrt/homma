@@ -218,7 +218,7 @@ fn a_level_with_nothing_on_the_repos_line_refuses_as_nothing_to_release() {
 }
 
 /// The repo after a release of `t-p` at `0.0.1-rc.1`: its tag on `main`.
-fn released(r: &Repo) {
+pub(crate) fn released(r: &Repo) {
     r.git(&["switch", "--quiet", "main"]);
     r.git(&["merge", "--quiet", "--no-ff", "-m", "release: t-p 0.0.1-rc.1", "dev"]);
     r.git(&["tag", "-a", "t-p-v0.0.1-rc.1", "-m", "t-p-v0.0.1-rc.1"]);

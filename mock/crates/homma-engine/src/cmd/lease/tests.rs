@@ -329,25 +329,30 @@ fn a_branch_that_moves_under_every_try_is_said_to_and_nothing_is_said_of_the_wri
     assert_eq!(others, ["other"; TRIES].join("\n"), "each try was one");
 }
 
+/// The first push lands, is built on and is answered as one that did not go through; every later one
+/// is met as any is.
+const LANDS_AND_IS_BUILT_ON: &str = "[ -e \"$0.asked\" ] && exec git-receive-pack \"$1\"\n: > \"$0.asked\"\ngit-receive-pack \"$1\"\nmoved \"$1\"\nexit 1\n";
+
+/// The subjects of the remote's `main`, the newest first.
+fn subjects(t: &Two) -> String {
+    git(&t.b, &["fetch", "--quiet", "origin"]);
+    git(&t.b, &["log", "--format=%s", "origin/main"])
+}
+
 #[test]
 fn a_write_that_was_built_on_is_written_anew_by_a_take_and_not_by_a_release() {
     // Mutation: a branch past the write read as one still at the tip, which is an error over a
     // lease that is held, or over one that is freed.
     let t = two();
     let now = at("2026-11-23T12:00:00Z");
-    let lands_and_is_built_on = "[ -e \"$0.asked\" ] && exec git-receive-pack \"$1\"\n: > \"$0.asked\"\ngit-receive-pack \"$1\"\nmoved \"$1\"\nexit 1\n";
-    let subjects = || {
-        git(&t.b, &["fetch", "--quiet", "origin"]);
-        git(&t.b, &["log", "--format=%s", "origin/main"])
-    };
-    received_by(&t, lands_and_is_built_on);
+    received_by(&t, LANDS_AND_IS_BUILT_ON);
     let Done::Held(l) = run(&t.a, &t.ws, "inge", take("s1", None), None, now).unwrap() else {
         panic!("a write that landed is a lease that is held");
     };
     assert_eq!(read(&t.b, &t.ws, "inge").unwrap().0, Some(l));
     let taken =
         "lease: inge held for identity-lane\nother\nlease: inge held for identity-lane\nseed";
-    assert_eq!(subjects(), taken);
+    assert_eq!(subjects(&t), taken);
     std::fs::remove_file(t._tmp.path().join("receive.asked")).unwrap();
     let release = Ask::Release {
         session: "s1",
@@ -357,5 +362,30 @@ fn a_write_that_was_built_on_is_written_anew_by_a_take_and_not_by_a_release() {
         Done::Free
     );
     assert_eq!(read(&t.b, &t.ws, "inge").unwrap().0, None);
-    assert_eq!(subjects(), format!("other\nlease: release inge\n{taken}"));
+    assert_eq!(subjects(&t), format!("other\nlease: release inge\n{taken}"));
+}
+
+#[test]
+fn a_renewal_that_was_built_on_is_written_anew_and_keeps_when_the_lease_was_taken() {
+    // Mutation: a branch past the write read as one still at the tip, which is an error over a
+    // lease that was renewed; or the renewal asked again of the record as it was before.
+    let t = two();
+    let now = at("2026-11-23T12:00:00Z");
+    run(&t.a, &t.ws, "inge", take("s1", None), None, now).unwrap();
+    received_by(&t, LANDS_AND_IS_BUILT_ON);
+    let later = at("2026-11-23T13:00:00Z");
+    let renew = Ask::Renew {
+        session: "s1",
+    };
+    let Done::Held(l) = run(&t.a, &t.ws, "inge", renew, None, later).unwrap() else {
+        panic!("a renewal that landed is a lease that is held");
+    };
+    assert_eq!((l.taken, l.expires), (now, at("2026-11-23T15:00:00Z")));
+    assert_eq!(read(&t.b, &t.ws, "inge").unwrap().0, Some(l));
+    let held = "lease: inge held for identity-lane";
+    assert_eq!(
+        subjects(&t),
+        [held, "other", held, held, "seed"].join("\n"),
+        "the renewal twice, once each side of what was built on it"
+    );
 }

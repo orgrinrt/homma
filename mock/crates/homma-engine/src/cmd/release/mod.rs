@@ -18,7 +18,7 @@ use homma_core::release::plan::Aim;
 use homma_core::release::registry::Registry;
 use homma_core::release::run::Setup;
 use homma_core::release::writes::{ByClient, ByRoute, ReleaseForge};
-use homma_core::release::{badges, built, check, plan, publish, resume, run};
+use homma_core::release::{badges, built, check, git, plan, publish, resume, run};
 use homma_core::{Config, Forge, ForgeConfig, ForgeKind, RepoConfig};
 use homma_store::Store;
 use serde::Serialize;
@@ -482,12 +482,7 @@ pub(crate) fn badges_cmd(globals: &Globals, cfg: &Config, repo: &str) -> Result<
     let v = plan::working_version(root, kind, &layout)?;
     let files = badges::files(&run, &v);
     let sha = badges::write(root, &files)?;
-    homma_core::release::git::push(
-        root,
-        "origin",
-        &format!("refs/heads/{}", badges::BRANCH),
-        true,
-    )?;
+    git::push(root, "origin", &git::Pushed::branch(badges::BRANCH), true)?;
     finish(globals, Report {
         ok:    true,
         lines: vec![format!(

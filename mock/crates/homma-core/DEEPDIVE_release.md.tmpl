@@ -605,14 +605,27 @@ the pull request open from the head into the base or opens one with no body,
 and merges it at that sha with the title as its subject and no message. That
 verb is the same mechanism the workspace's landing scripts use, and homma
 keeps no copy of it. A refusal of the push of `dev` or of the release line is
-read off the line `git push --porcelain` gives of the ref, the flag `!`, the refs and
-`[remote rejected]` with a tab between each, and never off the rest of what a push
-prints, where a hook of the clone and the far side write too. Any other failed
-push is the error it was, with all that was printed on either stream. No push a
-release makes through git takes a tag along that it does not name, the one that
-deletes a branch among them, whatever the person's `push.followTags` says: such a
-tag is public with no release of it, and a forge that refuses it reads as one that
-refused the branch. `drop_branch` is `forge_route delete-branch <repo root>
+read off the line `git push --porcelain` gives of the ref: the flag `!`, the refs
+as they were pushed and `[remote rejected]`, with a tab between each. The rest of
+what a push prints is never read for it, a line of that form about another ref
+among it, since a hook of the clone and the far side write there too. A hook that
+prints that whole line for the ref being pushed is read as the remote. Any other
+failed push is the error it was, with all that was printed on either stream.
+
+Every push a release makes through git names what it pushes and where it goes by
+whole names, `refs/heads/dev:refs/heads/dev`, so no setting of the clone, a
+`remote.<name>.push` or a `push.default`, sends it to another ref. It takes no tag
+along that it does not name, the one that deletes a branch among them, whatever
+the person's `push.followTags` says: such a tag is public with no release of it,
+and a forge that refuses it reads as one that refused the branch. Nor does it push
+a submodule. Where `push.recurseSubmodules` or `submodule.recurse` has git look at
+them, in whatever way, a push checks and refuses a commit that names one no remote
+of the submodule has; where neither does, it looks at none. A remote with more
+than one push address is refused, since what one answers says nothing of the
+others, and so is one set as a mirror, which git pushes whole or not at all. A run
+asks both before it moves anything, a dry run too, and so does each push.
+
+`drop_branch` is `forge_route delete-branch <repo root>
 <branch> <sha>`, which queues a branch the forge refuses to delete now for the
 workspace's sweep, and a deletion that fails even so does not stop the run.
 `attach` is the attach of step 7: `ByClient` uploads the file through the
@@ -773,7 +786,12 @@ commit touching both an own line's directory and the rest is on both lines.
 The root `Cargo.lock` is the one file outside the own lines that moving an own
 line's version changes by itself: a change to it is the repo's only where it
 changes a package that is on no own line, read by comparing the lock before
-and after with the own lines' packages and every reference to them taken out. A member on its own line whose directory
+and after with the own lines' packages and every reference to them taken out.
+A lock under a member's directory is read the same way for the member's own line,
+since the repo's bump moves such a lock wherever it lies: a change to it is the
+member's only where it changes the member itself or a package that is not taken
+by path, whose own manifest says what changed in it. A member on its own line
+whose directory
 changed since its last own tag while its version did not refuses the plan,
 naming it, since that change would reach `main` with no release carrying it.
 
@@ -907,8 +925,12 @@ refuses. A lock the bump must move that is tracked and not checked out, as a
 sparse checkout leaves it, refuses the plan, naming it.
 
 Each is moved by `cargo update --workspace --offline` in its own directory, so
-nothing is fetched and no other package's version moves, and is committed with
-the bump. An update that fails refuses the step, naming the lock and what cargo
+nothing is fetched, and is committed with the bump. What moves in it is every
+package its workspace takes by path, each to the version its manifest carries, so
+one that was behind before the bump moves with it, and cargo writes the lock in
+the form of its own version. It is the cargo anyone gets who runs it there, under
+that directory's toolchain file and cargo configuration. An update that fails
+refuses the step, naming the lock and what cargo
 said. A root lock git does not track is moved, since the publish reads it, and
 is not committed. A run in which the version does not move, a manifest already
 at it or a release of the own lines alone, moves no lock: an own line's version
@@ -956,16 +978,35 @@ staged. A file git ignored before the step is never committed, whatever the
 command does to the rules that ignored it, and neither is one its owner had
 told git to pass over. A command that commits, or leaves another branch checked
 out, refuses the bump, since the push would carry what it committed; the commit
-is left where it is, and the refusal names it and the one before. After each
-command the bump is read again: a manifest that no longer holds the version, a
-lock the bump moved that is gone or names a bumped package at the version moved
-from again, or a changelog without the block refuses the bump, naming which. A
-lock is read for that once its own update is done. What it still names at that
-version then is what the update did not move, such as a package of the same name
-taken from a directory whose manifest the bump does not write, so no command is
-held to it, and only a package named there afterwards and not then refuses. A lock
-the command made again itself is taken. A run in which the version does not
-move runs none.
+is left where it is, and the refusal names it and the one before. A command that
+leaves a merge, a pick, a revert or a rebase under way refuses it as well, since
+no bump can be committed over one. A branch or a tag it makes stays and goes
+nowhere, since every push names what it takes. It has no bound on its time: what
+making a repository's files takes is the repository's, and whoever started the run
+can end it.
+
+After each command the bump is read again, and what is no longer as the step wrote
+it refuses the bump, naming which:
+
+- a manifest that no longer holds the version, or none to read it from;
+- a line of those that move with the version, as the section on them says, that
+  names a package at the version moved from again;
+- a lock the bump moved that is gone, that holds no package any more, or that
+  names a bumped package at the version moved from again;
+- a changelog without the block.
+
+A lock is read for the last of its three once its own update is done. What it still
+names at the version moved from then is what the update did not move, such as a
+package of the same name taken from a directory whose manifest the bump does not
+write, so no command is held to it. A package named there afterwards and not then
+refuses, and so does one that was named at both versions then and is at the old one
+alone afterwards. A lock the command made again itself is taken. A run in which the
+version does not move runs none.
+
+The commit is made as any commit in the clone is, and each lock's update as any
+`cargo` there: the repository's own hooks, and cargo, are started with the
+environment of the run, credentials among it, and only the variables of git are
+kept from the commit. What the command loses is lost by the command alone.
 
 The step is whole or it did not happen. Before its first write it refuses,
 naming the file, where git ignores one the bump must commit or was told by its
@@ -973,7 +1014,8 @@ owner to pass over a change in it, since the bump could not both commit that
 file and leave it as it is. A file that is a link is written where it leads, so
 the file at its end is asked about too, whether it is there yet or not, and one
 outside the repository, in git's own directory or in a repository of its own
-inside this one is refused with them. Where a write, a lock's update, a
+inside this one is refused with them, as is one that leads to a directory, into
+one that is not there, or in a circle. Where a write, a lock's update, a
 command or the commit itself refuses, a hook of the repository's among the
 reasons, the tree and the index are put back as the step found them: a file it
 changed holds what it held, a file it made is gone, and nothing it staged is
@@ -981,7 +1023,12 @@ staged, so the run can be made again once the cause is settled. The step reads
 what git says of the tree before its first write, and only a file git does not
 track that was neither changed nor ignored then is one it made. Nothing else is
 deleted: a change that was there stays as it was, and so does an edit to a file
-its owner told git to pass over. A file git ignores is neither taken away nor
+its owner told git to pass over. Each of those has the mode it had, and an entry
+that was only meant to be added is one again; a tracked file nobody had changed is
+written by git, which keeps of a mode whether the file can be run. A merge, a pick
+or a revert the command began is forgotten, as git's `--quit` has it, and a rebase
+is named and left, since ending one moves a branch. A file git ignores is neither
+taken away nor
 looked at, bar a root lock the step moved, which is put back: what a command
 writes into one stays, and is not named, since a build directory is such a file
 too and holding them would be reading them all. A directory left empty may stay, since

@@ -1,0 +1,50 @@
+3398d299 chore: lock src changelist 202612240048-icdq
+89f6894a fix: put back what a refused bump lost and read more of what it left
+9d958dbc fix: name where each push of a release goes and refuse a split remote
+bb71a61b docs: list the source changes of the round
+3e16619e chore: lock doc changelist 202612240048-icdq
+c0db1262 docs: say where a release pushes and what a refused bump puts back
+ed166deb docs: list the design changes of the round
+2cb0d7cd docs: open a round on where a release pushes and what a bump leaves
+1469d3ab fix: take no tag along with a release push, keep a moved tag's text
+13d9eeee test: record the suite over the mended release
+f3d059f7 chore: close design round 202612232315-unal
+1e6ec56e chore: lock src changelist 202612232315-unal
+e7917be4 fix: take no other tag with a release's push, keep a moved tag's text
+5a9b0670 docs: list the source changes of the round
+cbe6e611 chore: lock doc changelist 202612232315-unal
+410ae7cf docs: say plainly whose push takes no tag along
+1050e5f2 docs: say what a push of a release takes and what a moved tag keeps
+1644223a docs: list the design changes of the round
+51f3f5c4 docs: open a round on what the release's last round left loose
+19d18546 fix: read a release back by the remote and hand its body on as a file
+c1e02b2c test: record the suite over the merge with the hook rows
+d9a2a21a chore: regenerate generated files after merge
+9da91166 chore: merge dev into work/homma-release-run-faults
+282bba05 test: record the suite over what a release reads back and hands on
+27c2a2e4 feat: hold a hook row to its handler and name a line's workspace
+f587ae9c test: record the suite over the merge with the release flags
+80949d9a chore: merge dev into work/homma-release-run-faults
+2f727613 chore: regenerate generated files after merge
+2164b308 chore: merge dev into work/homma-hook-rows-and-choices
+4e5aa665 chore: close design round 202612232106-crua
+9012c28f chore: lock src changelist 202612232106-crua
+63c0a525 fix: run the login of gh with no browser where the flag asks for none
+1df3ebb2 docs: list the source the round on a dropped flag changes
+c2f934ce chore: lock doc changelist 202612232106-crua
+e5c45403 docs: have a tool's own login heed the flag for no browser
+25f289a6 docs: list what the round on a dropped flag changes in the design
+bfdff687 docs: open the round on a flag a tool's own login drops
+0a0e6d8b chore: close design round 202612231957-lbov
+44efdb95 chore: lock src changelist 202612231957-lbov
+54cee38f fix: open a pull request only where the forge refused the ref
+ae16dacc chore: close design round 202612231802-nxno
+c28a04dd chore: lock src changelist 202612231802-nxno
+3a49274f docs: list the review's fixes in the source changelist
+3e25b020 test: record the suite over the line of bash and the lines of `more`
+adbebd4d chore: lock doc changelist 202612231957-lbov
+3d3d2e64 docs: read a refused push off the line of its ref
+5b095e13 docs: add the doc changelist with the refusal of a ref
+dba8aa46 docs: say which refusal of a push is the forge's
+aa408660 chore: unlock design round, deprecate its locked design
+c5ddfa07 feat: give a release its kind and two groups their flags

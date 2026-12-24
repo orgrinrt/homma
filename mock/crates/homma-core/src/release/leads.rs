@@ -26,6 +26,12 @@ pub fn end(root: &Path, path: &str) -> Result<Result<String, &'static str>, Erro
     if above.any(|dir| dir.join(GIT).exists()) {
         return Ok(Err("it leads into a repository of its own"));
     }
+    if at.is_dir() {
+        return Ok(Err("it leads to a directory"));
+    }
+    if !at.parent().is_some_and(Path::is_dir) {
+        return Ok(Err("it leads into a directory that is not there"));
+    }
     Ok(within
         .to_str()
         .map(str::to_string)

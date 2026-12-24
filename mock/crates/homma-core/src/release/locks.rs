@@ -18,7 +18,7 @@ use super::workspace::Layout;
 use super::{git, lines, toml_doc, tree, version_lines};
 
 /// The arguments cargo moves a lock with: the versions of its workspace's own packages and of what
-/// it takes by path, nothing fetched and no other package moved.
+/// it takes by path, each to what its manifest says now, and nothing fetched.
 const UPDATE: [&str; 3] = ["update", "--workspace", "--offline"];
 
 /// Every lock a bump moves, relative to the root, the root's own first where there is one: each
@@ -81,73 +81,111 @@ fn names(lock: &str, packages: &[Moving], version: &str) -> Vec<String> {
     .unwrap_or_default()
 }
 
-/// A lock cargo has brought to the versions a bump wrote.
+/// The locks of a bump of `layout` at `root` that moves from one version to another, as they are
+/// moved and read again.
+pub struct Locks<'a> {
+    root:   &'a Path,
+    layout: &'a Layout,
+    from:   &'a Version,
+    to:     &'a Version,
+}
+
+/// A lock cargo has brought to the versions a bump wrote, and what it named then.
 pub struct Updated {
-    lock:   String,
-    /// The bumped packages it names at the version moved from all the same: each is another package
-    /// of that name, whose manifest the bump does not write.
-    copies: Vec<String>,
+    lock:  String,
+    named: Option<Named>,
 }
 
-/// The lock at `lock` brought to the versions its workspace's manifests carry now, the bump of
-/// `layout` moving from `from`, refused with what cargo said where it could not be.
-pub fn update(
-    runner: &dyn Runner,
-    root: &Path,
-    layout: &Layout,
-    from: &Version,
-    lock: &str,
-) -> Result<Updated, ReleaseError> {
-    let said = match runner.run(&root.join(lines::dir_of(lock)), "cargo", &UPDATE, &[]) {
-        Ok(out) if out.ok() => {
-            return Ok(Updated {
-                lock:   lock.to_string(),
-                copies: behind(root, layout, from, lock)?.unwrap_or_default(),
-            });
-        },
-        Ok(out) => out.log(),
-        Err(e) => e.to_string(),
-    };
-    Err(ReleaseError::Lock {
-        lock: lock.to_string(),
-        said,
-    })
+/// The bumped packages a lock names at each version of the bump. One at the version moved from is
+/// another package of that name, whose manifest the bump does not write.
+struct Named {
+    from: Vec<String>,
+    to:   Vec<String>,
 }
 
-impl Updated {
-    /// What is wrong with this lock once something else ran, or none: it is gone, or it names a
-    /// bumped package at the version moved from that it did not name there when it was updated.
-    pub fn undone(
-        &self,
-        root: &Path,
-        layout: &Layout,
-        from: &Version,
-    ) -> Result<Option<String>, ReleaseError> {
-        let lock = &self.lock;
-        let Some(behind) = behind(root, layout, from, lock)? else {
+impl<'a> Locks<'a> {
+    pub fn new(root: &'a Path, layout: &'a Layout, from: &'a Version, to: &'a Version) -> Self {
+        Self {
+            root,
+            layout,
+            from,
+            to,
+        }
+    }
+
+    /// The lock at `lock` brought to the versions its workspace's manifests carry now, refused with
+    /// what cargo said where it could not be.
+    pub fn update(&self, runner: &dyn Runner, lock: &str) -> Result<Updated, ReleaseError> {
+        let dir = self.root.join(lines::dir_of(lock));
+        let said = match runner.run(&dir, "cargo", &UPDATE, &[]) {
+            Ok(out) if out.ok() => {
+                return Ok(Updated {
+                    lock:  lock.to_string(),
+                    named: self
+                        .text(lock)?
+                        .map(|t| self.named(&t))
+                        .transpose()?
+                        .flatten(),
+                });
+            },
+            Ok(out) => out.log(),
+            Err(e) => e.to_string(),
+        };
+        Err(ReleaseError::Lock {
+            lock: lock.to_string(),
+            said,
+        })
+    }
+
+    /// What is wrong with `updated` once something else ran, or none: it is gone, it holds no
+    /// package any more, or it names a bumped package at the version moved from that it did not name
+    /// there then, or named at the new one beside it and names there no more.
+    pub fn undone(&self, updated: &Updated) -> Result<Option<String>, ReleaseError> {
+        let lock = &updated.lock;
+        let Some(text) = self.text(lock)? else {
             return Ok(Some(format!("{lock} is gone")));
         };
-        Ok(behind
+        let was = updated.named.as_ref();
+        let Some(is) = self.named(&text)? else {
+            return Ok(was.map(|_| format!("{lock} holds no package any more")));
+        };
+        let went_back = |name: &&String| {
+            was.is_none_or(|was| {
+                !was.from.contains(name) || (was.to.contains(name) && !is.to.contains(name))
+            })
+        };
+        Ok(is
+            .from
             .iter()
-            .find(|name| !self.copies.contains(name))
-            .map(|name| format!("{lock} names {name} at {from} again")))
+            .find(went_back)
+            .map(|name| format!("{lock} names {name} at {} again", self.from)))
     }
-}
 
-/// The bumped packages the lock at `lock` names at `from`, or none where there is no such file.
-fn behind(
-    root: &Path,
-    layout: &Layout,
-    from: &Version,
-    lock: &str,
-) -> Result<Option<Vec<String>>, ReleaseError> {
-    match std::fs::read_to_string(root.join(lock)) {
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.into()),
-        Ok(text) => {
-            let bumped = version_lines::bumped(root, layout)?;
-            Ok(Some(names(&text, &bumped, &from.to_string())))
-        },
+    /// The text of the lock at `lock`, none where there is no such file.
+    fn text(&self, lock: &str) -> Result<Option<String>, ReleaseError> {
+        match std::fs::read_to_string(self.root.join(lock)) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+            Ok(text) => Ok(Some(text)),
+        }
+    }
+
+    /// The bumped packages the lock `text` names, none where it holds no package, one that does not
+    /// read as toml among them.
+    fn named(&self, text: &str) -> Result<Option<Named>, ReleaseError> {
+        let packages = |doc: tomlfuse_parse::Document<'_, '_>| {
+            doc.root()
+                .child("package")
+                .is_some_and(|all| all.children().next().is_some())
+        };
+        if !toml_doc::read(text, packages).unwrap_or(false) {
+            return Ok(None);
+        }
+        let bumped = version_lines::bumped(self.root, self.layout)?;
+        Ok(Some(Named {
+            from: names(text, &bumped, &self.from.to_string()),
+            to:   names(text, &bumped, &self.to.to_string()),
+        }))
     }
 }
 

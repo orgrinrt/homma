@@ -28,7 +28,16 @@ pub struct PushedTo {
 
 /// The value git's settings at `cwd` give `key`, none where they give none.
 pub(super) fn setting(cwd: &Path, key: &str) -> Result<Option<String>, GitError> {
-    let out = named(cwd, &["config", "--get", key], &[], None)?;
+    asked(cwd, &["config", "--get", key])
+}
+
+/// The setting `key` read as one that is on or off, none where git's settings at `cwd` give none.
+pub(super) fn flag(cwd: &Path, key: &str) -> Result<Option<bool>, GitError> {
+    Ok(asked(cwd, &["config", "--type=bool", "--get", key])?.map(|is| is == "true"))
+}
+
+fn asked(cwd: &Path, args: &[&str]) -> Result<Option<String>, GitError> {
+    let out = named(cwd, args, &[], None)?;
     match out.status {
         Some(0) => Ok(Some(out.stdout.trim().to_string())),
         Some(1) => Ok(None),
