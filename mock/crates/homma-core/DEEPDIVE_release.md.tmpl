@@ -990,7 +990,9 @@ command and did not before it is committed with the bump, a new file among
 them and one it moved or removed through git, and nothing it staged is taken as
 staged. A file git ignored before the step is never committed, whatever the
 command does to the rules that ignored it, and neither is one its owner had
-told git to pass over. A command that commits, or leaves another branch checked
+told git to pass over. What the command changed is staged as git lists it, so a
+directory it made in the place of a file git tracks is committed without what a rule
+ignores in it. A command that commits, or leaves another branch checked
 out, refuses the bump, since the push would carry what it committed; the commit
 is left where it is, and the refusal names it and the one before. A command that
 leaves something under way refuses it as well, but for a revert: git makes no
