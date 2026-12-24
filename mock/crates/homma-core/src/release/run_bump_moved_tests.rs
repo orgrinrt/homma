@@ -395,7 +395,8 @@ fn a_link_that_leads_elsewhere_after_the_command_is_named() {
 
 #[test]
 fn a_file_with_two_names_is_one_file_still_after_a_refusal() {
-    // Mutation: a file made anew under one of its names, by which the two come apart.
+    // Mutation: a file made anew under one of its names, by which the two come apart; or the text
+    // written beside for the second left there, since the first had put it back.
     let (f, plan) = tracking("echo theirs > a.txt", &[]);
     put(&f, "a.txt", NOTES);
     std::fs::hard_link(f.root().join("a.txt"), f.root().join("b.txt")).unwrap();
@@ -403,6 +404,7 @@ fn a_file_with_two_names_is_one_file_still_after_a_refusal() {
     let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
     assert!(!said.contains("not all of the tree"), "{said}");
     assert_eq!(stood(&f), before);
+    assert!(!said.contains(".was"), "{said}");
     let which = |path: &str| std::fs::metadata(f.root().join(path)).unwrap().ino();
     assert_eq!(which("a.txt"), which("b.txt"));
 }

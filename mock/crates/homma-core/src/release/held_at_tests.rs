@@ -221,7 +221,15 @@ fn a_text_that_can_be_written_nowhere_leaves_the_file_it_was_in_where_it_was_mov
     let before = Before::since(start, &root, id.into_iter(), [].into_iter());
     held.save(&root.join("notes"), &before);
     assert_eq!(std::fs::read(root.join("notes.was")).unwrap(), b"mine\n");
-    before.gone(&moved).unwrap();
+    assert!(before.gone(&dir.path().join("none")).is_ok());
+    // so is one whose text was written nowhere first, and is in its place all the same
+    let late = dir.path().join("late");
+    let of_late = Before::since(start, &late, id.into_iter(), [].into_iter());
+    held.save(&late.join("notes"), &of_late);
+    assert!(of_late.gone(&moved).is_err());
+    std::fs::create_dir(&late).unwrap();
+    held.put_at(&late.join("notes"), &of_late).unwrap();
+    of_late.gone(&moved).unwrap();
     // and once that is in its place, nothing is beside it
     held.put_at(&root.join("notes"), &before).unwrap();
     assert_eq!(std::fs::read(root.join("notes")).unwrap(), b"mine\n");
@@ -244,4 +252,31 @@ fn what_the_disk_gives_no_time_of_is_said_to_have_been_taken_away() {
     before.gone(&dir.path().join("one")).unwrap();
     assert!(before.untold.get());
     assert_eq!(before.taken_away(), ["one"]);
+}
+
+#[test]
+fn a_refusal_where_the_disk_gives_no_time_puts_a_tracked_file_back_and_says_so() {
+    // Mutation: git left to write over what lies there, by which a file that may have been there
+    // before goes with nothing said.
+    let dir = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| crate::testing::git(dir.path(), args);
+    git(&["init", "--quiet"]);
+    std::fs::write(dir.path().join("lib.rs"), "// tracked\n").unwrap();
+    std::fs::write(dir.path().join(".gitignore"), "token\n").unwrap();
+    git(&["add", "."]);
+    let named = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+    git(&[&named[..], &["commit", "--quiet", "-m", "feat: one"]].concat());
+    std::fs::write(dir.path().join("token"), "a token\n").unwrap();
+    let mut found = super::super::AsFound::read(dir.path(), None).unwrap();
+    found.before.made = |_| Err(ErrorKind::Unsupported.into());
+    std::fs::rename(dir.path().join("token"), dir.path().join("lib.rs")).unwrap();
+    let refused = found.unless::<()>(Err(ReleaseError::UnderWay("merge")));
+    let said = refused.unwrap_err().to_string();
+    let text = std::fs::read_to_string(dir.path().join("lib.rs")).unwrap();
+    assert_eq!(text, "// tracked\n", "{said}");
+    assert!(
+        said.contains("was new was taken away: lib.rs; the disk does not say"),
+        "{said}"
+    );
+    assert!(!said.contains("not all of the tree"), "{said}");
 }

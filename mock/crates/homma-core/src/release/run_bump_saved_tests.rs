@@ -103,12 +103,13 @@ fn a_file_of_the_length_and_the_second_of_a_tracked_one_is_a_change() {
 fn a_refusal_says_what_it_took_away() {
     // Mutation: what cannot be told from the command's own taken away with nothing said, a file
     // another program made meanwhile among it.
-    let (f, plan) = tracking("echo x > one.md\nrm a.rs\nmkdir a.rs\necho x > a.rs/x", &[
-        "a.rs",
-    ]);
+    let (f, plan) = tracking(
+        "echo x > one.md\nrm a.rs\nmkdir a.rs\necho x > a.rs/x\nrm -r keep\necho x > keep",
+        &["a.rs", "keep/in"],
+    );
     let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
     let taken = said.split("what was new was taken away: ").nth(1).unwrap();
-    for path in ["one.md", "a.rs"] {
+    for path in ["one.md", "a.rs", "keep"] {
         assert!(taken.split(", ").any(|named| named == path), "{said}");
     }
     assert!(!said.contains("not all of the tree"), "{said}");
@@ -193,4 +194,28 @@ fn a_clone_with_a_directory_git_cannot_open_is_refused_before_a_write() {
     assert!(said.contains("nothing was written"), "{said}");
     assert_eq!(read(&f, "Cargo.toml"), manifest);
     assert!(!f.root().join("ran.txt").exists());
+}
+
+#[test]
+fn a_lock_is_beside_its_place_after_a_refusal_in_a_clone_that_is_reached_by_a_link() {
+    // Mutation: the lock held by the path the link leads to and asked for by the one it was given
+    // by, by which its text is taken away as new and said to be there.
+    let f = commanded("mv ignored.txt Cargo.lock\nexit 3\n");
+    put(&f, ".gitignore", "ignored.txt\nCargo.lock\n");
+    put(&f, "rust-toolchain.toml", TOOLCHAIN);
+    put(&f, "src/lib.rs", "");
+    land(&f);
+    let lock = lock_of(&[("x", "")]);
+    put(&f, "Cargo.lock", &lock);
+    put(&f, "ignored.txt", "a token\n");
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    let apart = tempfile::tempdir().unwrap();
+    let root = apart.path().join("clone");
+    symlink(f.root(), &root).unwrap();
+    let (runner, forge, p) = (Updating::new(), Recorder::default(), published());
+    let writes = client(&forge);
+    let done = step_bump(&setup(&runner, &writes, &p, "dev"), &root, &plan, None);
+    let said = done.unwrap_err().to_string();
+    assert_eq!(read(&f, "Cargo.lock"), "a token\n", "{said}");
+    assert_eq!(read(&f, "Cargo.lock.was"), lock, "{said}");
 }
