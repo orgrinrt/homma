@@ -262,12 +262,20 @@ fn nothing_is_put_back_through_a_link_that_was_there_before() {
     let apart = tempfile::tempdir().unwrap();
     for inside in [true, false] {
         let (f, plan) = tracking("rm -r k d\nmv private-k k\nmv private-d d\n", &[
-            "d/e/a", "d/in/a",
+            "d/e/a", "d/in/a", "d/shut/a", "k/gone",
         ]);
         let other = if inside { f.root().join("other") } else { apart.path().to_path_buf() };
-        std::fs::create_dir_all(other.join("in")).unwrap();
-        std::fs::set_permissions(other.join("in"), Permissions::from_mode(0o700)).unwrap();
-        for name in ["notes", "in/kept", "deep"] {
+        // each of a directory has another mode than the one it would be taken for
+        let modes = [("in", 0o700, 0o755), ("shut", 0o755, 0o700)];
+        for (name, theirs, was) in modes {
+            std::fs::create_dir_all(other.join(name)).unwrap();
+            let theirs = Permissions::from_mode(theirs);
+            std::fs::set_permissions(other.join(name), theirs).unwrap();
+            set_mode(&f, &format!("d/{name}"), was);
+        }
+        // one the person had deleted, which is not there again for lying where the link leads
+        std::fs::remove_file(f.root().join("k/gone")).unwrap();
+        for name in ["notes", "in/kept", "deep", "gone"] {
             std::fs::write(other.join(name), "theirs\n").unwrap();
         }
         std::fs::hard_link(other.join("notes"), other.join("again")).unwrap();
@@ -283,13 +291,20 @@ fn nothing_is_put_back_through_a_link_that_was_there_before() {
             .map(|one| one.unwrap().file_name().into_string().unwrap())
             .collect();
         there.sort();
-        assert_eq!(there, ["again", "deep", "in", "notes"], "{said}");
+        assert_eq!(
+            there,
+            ["again", "deep", "gone", "in", "notes", "shut"],
+            "{said}"
+        );
         for name in ["notes", "again", "in/kept"] {
             let text = std::fs::read_to_string(other.join(name)).unwrap();
             assert_eq!(text, "theirs\n", "{name}: {said}");
         }
-        let open = std::fs::metadata(other.join("in")).unwrap().permissions();
-        assert_eq!(open.mode() & 0o777, 0o700, "{said}");
+        for (name, theirs, _) in modes {
+            let open = std::fs::metadata(other.join(name)).unwrap().permissions();
+            assert_eq!(open.mode() & 0o777, theirs, "{name}: {said}");
+        }
+        assert!(!left(&said).contains("k/gone"), "{said}");
         // each text that was held is beside, in the clone
         for name in ["notes.was", "notes.was.was"] {
             assert_eq!(read(&f, name), NOTES, "{said}");
@@ -378,6 +393,11 @@ fn a_link_that_leads_elsewhere_after_the_command_is_named() {
         left(&said).contains("mylink (it was a link to over/there)"),
         "{said}"
     );
+    // the control: one made again to lead to the same is as it was
+    let (f, plan) = tracking("rm mylink\nln -s over/there mylink", &[]);
+    symlink("over/there", f.root().join("mylink")).unwrap();
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    assert!(!said.contains("not all of the tree"), "{said}");
 }
 
 #[test]
@@ -408,6 +428,20 @@ fn a_text_written_beside_is_as_private_as_the_file_it_was_in() {
     assert_eq!(read(&f, "notes.was.was.was"), NOTES, "{said}");
     assert_eq!(mode(&f, "notes.was.was.was"), 0o600);
     assert_eq!(read(&f, "notes.was"), "older\n");
+}
+
+#[test]
+fn a_text_written_beside_is_not_written_over_by_a_tracked_file_of_that_name() {
+    // Mutation: git asked for a tracked file the command deleted, over the text that went to its name.
+    let (f, plan) = tracking("rm notes.was\nmv ignored.txt notes", &["notes.was"]);
+    put(&f, "ignored.txt", "a token\n");
+    put(&f, "notes", NOTES);
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    assert_eq!(read(&f, "notes.was"), NOTES, "{said}");
+    assert!(
+        left(&said).contains("notes.was (it holds the text"),
+        "{said}"
+    );
 }
 
 #[test]

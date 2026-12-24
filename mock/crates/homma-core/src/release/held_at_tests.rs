@@ -73,3 +73,40 @@ fn where_the_disk_says_no_time_a_directory_in_the_place_of_a_file_is_left_and_na
     held.put_at(&notes, &before).unwrap();
     assert_eq!(std::fs::read_to_string(&notes).unwrap(), "mine\n");
 }
+
+#[test]
+fn where_the_disk_says_no_time_a_directory_in_the_place_of_another_is_opened_to_nobody() {
+    // Mutation: one whose age is not known given the mode of the directory that was there.
+    let dir = tempfile::tempdir().unwrap();
+    let (keep, theirs) = (dir.path().join("keep"), dir.path().join("private"));
+    for (at, mode) in [(&keep, 0o755), (&theirs, 0o700)] {
+        std::fs::create_dir(at).unwrap();
+        std::fs::set_permissions(at, Permissions::from_mode(mode)).unwrap();
+    }
+    let modes = Modes::read(dir.path(), ["keep/a".to_string()].iter(), [].iter());
+    let mut before = Before::since(SystemTime::now(), dir.path(), [].into_iter());
+    before.made = |_| Err(ErrorKind::Unsupported.into());
+    std::fs::remove_dir(&keep).unwrap();
+    std::fs::rename(&theirs, &keep).unwrap();
+    let (left, others) = modes.open_dirs(dir.path(), &before);
+    assert_eq!((left.len(), others.len()), (1, 1));
+    assert!(modes.put_back(dir.path(), &before, &others).is_empty());
+    assert_eq!(mode(&keep), 0o700);
+}
+
+#[test]
+fn a_text_written_beside_stays_with_the_directory_it_is_in() {
+    // Mutation: a file that is younger than the step taken for the command's, though it is the one
+    // place a text of the person's is in.
+    let dir = tempfile::tempdir().unwrap();
+    // the clock of a disk can lag, so a start that all is younger than
+    let before = Before::since(SystemTime::UNIX_EPOCH, dir.path(), [].into_iter());
+    let new = dir.path().join("new");
+    std::fs::create_dir(&new).unwrap();
+    std::fs::write(new.join("made"), "made\n").unwrap();
+    let mode = Permissions::from_mode(0o600);
+    before.beside(&new.join("notes"), b"mine\n", &mode).unwrap();
+    assert!(before.cleared(&new).is_err());
+    let was = new.join("notes.was");
+    assert_eq!(std::fs::read_to_string(&was).unwrap(), "mine\n");
+}
