@@ -386,8 +386,9 @@ fn a_script_that_cannot_have_the_word_builtin_back_says_so_and_a_guard_refuses()
 // Mutation that fails it: the mode in which the function is taken away left on, or what it turns on with it.
 #[test]
 fn the_shell_of_a_script_is_as_it_was_once_the_function_is_taken_away() {
-    let state = "$BASHOPTS/$SHELLOPTS/$-/${POSIXLY_CORRECT-none}";
-    let text = format!("echo \"{state}\"\n{IN_BASH_SH}echo \"{state}\"\n");
+    // Every option by its own word, since the variable that lists them is not written by the mode.
+    let state = "options=$(shopt); echo $options $SHELLOPTS $- ${POSIXLY_CORRECT-none}";
+    let text = format!("{state}\n{IN_BASH_SH}{state}\n");
     for posix in [None, Some("1")] {
         let mut bash = Command::new("bash");
         bash.args(["-c", &text]);
@@ -399,6 +400,6 @@ fn the_shell_of_a_script_is_as_it_was_once_the_function_is_taken_away() {
         let said: Vec<&str> = said.lines().collect();
         assert_eq!(said.len(), 2, "{said:?}");
         assert_eq!(said[0], said[1]);
-        assert_eq!(said[1].ends_with("/none"), posix.is_none(), "{said:?}");
+        assert_eq!(said[1].ends_with(" none"), posix.is_none(), "{said:?}");
     }
 }
