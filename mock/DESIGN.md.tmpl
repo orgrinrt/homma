@@ -1792,7 +1792,8 @@ each has one rule:
   input, and a line in the form of a quote are read as places. The square bracket of pairs, commas between
   them, each one a quote names, is the one that is right. The other form is what a place is printed as, the
   name of an input and a line. The last part of an input's path, in whatever case, with a line after it as
-  `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks after the first of the two or none, is refused
+  `:9`, `#L9` or `, line 9`, or before it as `line 9 of`, closing marks after the first of the two or none, and the
+  number after `#`, `no.` or `number` and in marks or a bracket of its own or not, is refused
   wherever it stands. A pair of numbers anywhere else, a time or a ratio or a port, is none.
 - A file that is no input, named with a line in a square bracket, reads as a place that was checked and is
   refused, whatever stands beside it there and in whichever of up to eight brackets inside one another. A name
