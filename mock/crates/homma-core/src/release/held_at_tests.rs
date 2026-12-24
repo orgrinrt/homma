@@ -37,10 +37,11 @@ fn a_directory_put_back_is_its_owner_s_alone_until_it_has_its_mode() {
     let held = ["keep/token".to_string()];
     let modes = Modes::read(dir.path(), [].iter(), held.iter());
     give(0o755);
-    assert!(modes.open_dirs(dir.path()).is_empty());
+    let theirs = Theirs::default();
+    assert!(modes.open_dirs(dir.path(), &theirs).is_empty());
     assert_eq!(mode(&keep), 0o700);
     std::fs::remove_dir(&keep).unwrap();
-    assert!(modes.open_dirs(dir.path()).is_empty());
+    assert!(modes.open_dirs(dir.path(), &theirs).is_empty());
     assert_eq!(mode(&keep), 0o700);
     assert!(modes.put_back(dir.path()).is_empty());
     assert_eq!(mode(&keep), 0o500);

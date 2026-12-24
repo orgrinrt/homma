@@ -209,10 +209,50 @@ fn a_lock_that_was_behind_and_is_put_back_refuses_though_it_names_a_copy() {
     let before = stood(&f);
     let said = refused(&f);
     assert!(
-        said.contains("fork/Cargo.lock names x at 0.1.0, which its update moves"),
+        said.contains("fork/Cargo.lock does not name x at 0.1.1, which its workspace takes"),
         "{said}"
     );
     assert_eq!(stood(&f), before);
+}
+
+#[test]
+fn a_lock_that_names_the_package_otherwise_than_its_workspace_takes_it_refuses() {
+    // Mutation: a lock asked about at the version moved from alone releases one with the package
+    // taken out, or at a version nobody has, whose `--locked` build refuses.
+    let apart = "echo '[package' >> mock/Cargo.toml\n";
+    let back = "git show HEAD:mock/Cargo.lock > mock/Cargo.lock\n";
+    let to = |version: &str| {
+        format!(
+            "sed 's/^version = \"0.1.1\"/version = \"{version}\"/' mock/Cargo.lock > made\nmv made mock/Cargo.lock\n"
+        )
+    };
+    for (script, why) in [
+        (to("0.1.5"), Some("names x at 0.1.5, which its update moves")),
+        (
+            "git show HEAD:notes/apart/Cargo.lock > mock/Cargo.lock\nsed '/^name = \"x\"/d' mock/Cargo.lock > made\nmv made mock/Cargo.lock\n".to_string(),
+            Some("does not name x at 0.1.1, which its workspace takes"),
+        ),
+        // an update that cannot be made says nothing of the lock, but for one that was put back
+        (format!("{back}{apart}"), Some("names x at 0.1.0, ")),
+        (format!("echo '# again' >> mock/Cargo.lock\n{apart}"), None),
+    ] {
+        let f = two_commanded(&script);
+        land(&f);
+        let before = stood(&f);
+        match why {
+            Some(why) => {
+                let said = refused(&f);
+                assert!(
+                    said.contains(&format!("mock/Cargo.lock {why}")),
+                    "{script}: {said}"
+                );
+                assert_eq!(stood(&f), before, "{script}");
+            },
+            None => {
+                patch(&f, &Updating::new(), false).unwrap().unwrap();
+            },
+        }
+    }
 }
 
 #[test]

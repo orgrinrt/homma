@@ -70,11 +70,17 @@ const UNDER_WAY: [(&str, &str); 6] = [
     ("REVERT_HEAD", REVERT),
     ("sequencer", SEQUENCE),
     ("rebase-merge", "rebase"),
-    ("rebase-apply", "rebase or a mailbox"),
+    ("rebase-apply", MAILBOX),
 ];
 
+/// What a mailbox is called, and a rebase that keeps its record where one does.
+const MAILBOX: &str = "rebase or a mailbox";
+
+/// What a bisect is called.
+const BISECT: &str = "bisect";
+
 /// The same of what no commit is held up by.
-const UNENDED: [(&str, &str); 2] = [("BISECT_START", "bisect"), ("SQUASH_MSG", "squash")];
+const UNENDED: [(&str, &str); 2] = [("BISECT_START", BISECT), ("SQUASH_MSG", "squash")];
 
 /// Which of `told` are begun in the working tree at `cwd` and not ended.
 fn begun(cwd: &Path, told: &[(&str, &'static str)]) -> Vec<&'static str> {
@@ -112,17 +118,20 @@ pub fn stashes(cwd: &Path) -> Result<Vec<String>, GitError> {
     Ok(listed.lines().map(str::to_string).collect())
 }
 
-/// Have git forget what [`under_way`] calls `what`, a merge, a pick or a revert, with the index and
-/// every file left as they are. A rebase is none it can be told to forget with nothing else moved,
-/// so that is left under way.
+/// Have git forget what [`all_under_way`] or [`unended`] calls `what`, with the branch, the index and
+/// every file left as they are. A rebase is left under way, since what it made is on no branch and
+/// its record is the way back; and so is the message of a squash, which no call takes away.
 pub fn forget_begun(cwd: &Path, what: &str) -> Result<(), GitError> {
-    let verb = match what {
-        "merge" | "cherry-pick" | REVERT => what,
+    let forgets = match what {
+        "merge" | "cherry-pick" | REVERT => [what, "--quit"].to_vec(),
         // either verb takes the list away that the two share
-        SEQUENCE => "cherry-pick",
+        SEQUENCE => vec!["cherry-pick", "--quit"],
+        // a rebase keeps its own there too, with another file in it
+        MAILBOX if git_dir(cwd)?.join("rebase-apply/applying").exists() => vec!["am", "--quit"],
+        BISECT => vec!["bisect", "reset", "HEAD"],
         _ => return Ok(()),
     };
-    git(cwd, &[verb, "--quit"]).map(|_| ())
+    git(cwd, &forgets).map(|_| ())
 }
 
 /// Whether the two commits have a commit in common, as far as the clone's history goes.

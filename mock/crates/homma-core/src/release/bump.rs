@@ -49,7 +49,7 @@ fn written(
         }
     }
     let version_moves = plan.current != plan.next;
-    let locks = Locks::new(root, &plan.layout, &plan.current, &plan.next);
+    let locks = Locks::new(root, &plan.layout, &plan.current);
     let mut updated = Vec::new();
     if !version_moves && has_block && paths.is_empty() {
         return Ok(git::head(root)?);

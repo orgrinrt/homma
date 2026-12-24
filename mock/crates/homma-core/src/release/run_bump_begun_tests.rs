@@ -25,9 +25,10 @@ fn kept(f: &Fixture) -> Vec<&'static str> {
 }
 
 #[test]
-fn what_is_under_way_in_the_clone_refuses_the_step_before_a_write_and_stays() {
+fn what_is_under_way_in_the_clone_refuses_a_run_and_the_step_before_a_write_and_stays() {
     // Mutation: the bump written over it, and its command run, before git refuses the commit or takes
-    // a person's revert for ended; or a merge of the person's forgotten as one the command began.
+    // a person's revert for ended; a merge of the person's forgotten as one the command began; or a
+    // dry run that plans what the run then refuses.
     for (begins, what) in [
         ("git merge -q --no-commit --no-ff side", "a merge"),
         ("git cherry-pick --no-commit side", ""),
@@ -45,17 +46,38 @@ fn what_is_under_way_in_the_clone_refuses_the_step_before_a_write_and_stays() {
         // a tree with nothing changed in it, as a run asks for, and git still saying that it is begun
         f.git(&["read-tree", "--reset", "-u", "HEAD"]);
         let (before, held) = (stood(&f), kept(&f));
-        let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
-        assert_eq!((stood(&f), kept(&f)), (before, held), "{begins}: {said}");
+        let by_step = stepped(&f, &plan, &[]).unwrap_err().to_string();
+        assert_eq!((stood(&f), kept(&f)), (before.clone(), held.clone()));
         if what.is_empty() {
             // the control: git keeps nothing of this one, so there is nothing to refuse over
-            assert!(said.contains("sh broken.sh"), "{said}");
+            assert!(by_step.contains("sh broken.sh"), "{by_step}");
             continue;
         }
-        assert!(said.contains(&format!("{what} is under way")), "{said}");
-        assert!(said.contains("nothing was written"), "{said}");
-        assert!(!f.root().join("ran.txt").exists() && !said.contains("broken.sh"));
+        let run = |dry| patch(&f, &Updating::new(), dry).unwrap_err().to_string();
+        for said in [by_step, run(true), run(false)] {
+            assert!(said.contains(&format!("{what} is under way")), "{said}");
+            assert!(said.contains("nothing was written"), "{said}");
+            assert!(!said.contains("broken.sh"), "{said}");
+        }
+        assert!(!f.root().join("ran.txt").exists());
+        assert_eq!((stood(&f), kept(&f)), (before, held), "{begins}");
     }
+}
+
+#[test]
+fn a_merge_under_way_over_a_bump_a_run_left_is_there_after_a_refusal() {
+    // Mutation: what is under way asked once the bump of a stopped run is set aside, by a reset that
+    // ends the merge.
+    let f = commanded("sh make.sh\n");
+    with_a_side(&f, false);
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    stepped(&f, &plan, &[]).unwrap();
+    f.git(&["merge", "--quiet", "--no-commit", "--no-ff", "side"]);
+    f.git(&["read-tree", "--reset", "-u", "HEAD"]);
+    let before = stood(&f);
+    let said = refused(&f);
+    assert!(said.contains("a merge is under way"), "{said}");
+    assert_eq!((stood(&f), kept(&f)), (before, vec!["MERGE_HEAD"]));
 }
 
 #[test]
@@ -125,49 +147,70 @@ fn all_a_command_begins_is_forgotten_after_a_refusal() {
 }
 
 #[test]
-fn a_mailbox_the_command_leaves_half_applied_refuses_the_bump_and_is_named_and_left() {
-    // Mutation: what holds commits yet to come committed over; or left unsaid once the bump is refused.
+fn a_mailbox_the_command_leaves_half_applied_refuses_the_bump_and_is_forgotten() {
+    // Mutation: what holds commits yet to come committed over; or left there once the bump is
+    // refused, over which the next run refuses.
     for end in ["exit 3", "exit 0"] {
         let f = commanded(&format!(
             "git format-patch -1 --stdout side > ignored.txt\ngit am ignored.txt >&2\n{end}\n"
         ));
         at_odds(&f);
+        put(&f, "ignored.txt", "");
+        let before = stood(&f);
         let said = refused(&f);
-        assert!(
-            said.contains("a rebase or a mailbox is under way that was not"),
-            "{end}: {said}"
+        assert_eq!(
+            said.contains("refused: a rebase or a mailbox is under way that was not"),
+            end == "exit 0",
+            "{said}"
         );
-        assert_eq!(kept(&f), ["rebase-apply"], "{said}");
-        assert_eq!(said.contains("ended well"), end == "exit 0", "{said}");
+        assert!(!said.contains("not all of the tree"), "{said}");
+        assert_eq!(kept(&f), Vec::<&str>::new(), "{said}");
+        put(&f, "ignored.txt", "");
+        assert_eq!(stood(&f), before, "{end}");
     }
 }
 
 #[test]
-fn what_git_forgets_by_no_call_of_its_own_is_named_with_the_refusal() {
-    // Mutation: the bisect, or what a squash left for the next commit to say, passed over in silence.
-    for (begins, what) in [
-        ("git bisect start >&2", "a bisect is under way that was not"),
-        (
-            "git merge --squash side >&2",
-            "a squash is under way that was not",
-        ),
-    ] {
-        let f = commanded(&format!("{begins}\nexit 3\n"));
-        with_a_side(&f, false);
-        let before = stood(&f);
-        let said = refused(&f);
-        assert_eq!(said.matches(what).count(), 1, "{said}");
-        assert_eq!(stood(&f), before);
-        // one that was there before is no word of this command's
-        let said = refused(&f);
-        assert!(!said.contains(what), "{said}");
-    }
+fn a_bisect_the_command_starts_is_forgotten_and_a_squash_is_named() {
+    // Mutation: either passed over in silence, by which the next commit opens with the words of a
+    // squash nobody made; or a bisect of the person's forgotten as the command's.
+    let squash = "a squash is under way that was not";
+    let f = commanded("git merge --squash side >&2\nexit 3\n");
+    with_a_side(&f, false);
+    let before = stood(&f);
+    let said = refused(&f);
+    assert_eq!(said.matches(squash).count(), 1, "{said}");
+    assert_eq!(stood(&f), before);
+    // one that was there before is no word of this command's
+    let said = refused(&f);
+    assert!(!said.contains(squash), "{said}");
+
+    let f = commanded("git bisect start >&2\nexit 3\n");
+    let before = stood(&f);
+    let said = refused(&f);
+    assert!(!said.contains("not all of the tree"), "{said}");
+    assert_eq!((stood(&f), kept(&f)), (before.clone(), Vec::new()));
+    f.git(&["bisect", "start"]);
+    let said = refused(&f);
+    assert!(!said.contains("not all of the tree"), "{said}");
+    assert_eq!((stood(&f), kept(&f)), (before, vec!["BISECT_START"]));
     // neither stands in the way of a bump, and the commit ends the squash
     let f = commanded("sh make.sh\ngit bisect start >&2\ngit merge --squash side >&2\n");
     with_a_side(&f, false);
     let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
     let held = f.git(&["show", &format!("{}:one.md", done.bump_sha)]);
     assert_eq!((held.as_str(), kept(&f)), ("one", vec!["BISECT_START"]));
+}
+
+#[test]
+fn a_stash_of_the_person_s_the_command_took_is_named_with_the_refusal() {
+    // Mutation: a stash that was there and is not passed over, which nothing else would say.
+    let f = commanded("git stash pop -q\nexit 3\n");
+    put(&f, "lib.rs", "// mine");
+    f.git(&["stash", "--quiet"]);
+    let said = refused(&f);
+    assert!(said.contains("a stash that was there and is not"), "{said}");
+    assert!(!said.contains("a stash that was not there"), "{said}");
 }
 
 #[test]

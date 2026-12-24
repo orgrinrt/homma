@@ -5,6 +5,7 @@
 //! The lock files a bump moves: the root's, and that of every other cargo workspace in the
 //! repository that takes a bumped package by path, since its lock names the version of each.
 
+use std::collections::BTreeSet;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -51,7 +52,8 @@ pub fn moving(
         };
         let beside =
             there(&manifest) || !git::tracked(root, &[&git::literal(&manifest)])?.is_empty();
-        if !beside || !text.is_some_and(|text| !names(&text, &bumped, &from).is_empty()) {
+        let names_one = |text: String| named(&text, &bumped).iter().any(|(_, at)| *at == from);
+        if !beside || !text.is_some_and(names_one) {
             continue;
         }
         if !there(&lock) || !there(&manifest) {
@@ -62,32 +64,31 @@ pub fn moving(
     Ok(out)
 }
 
-/// The names among `packages` that the lock `lock` holds at `version` as cargo names a package taken
-/// by path, with no `source`. One that does not read as toml names none.
-fn names(lock: &str, packages: &[Moving], version: &str) -> Vec<String> {
+/// The packages among `packages` that the lock `lock` names as cargo names one taken by path, with no
+/// `source`, each by its name and its version. One that does not read as toml names none.
+fn named(lock: &str, packages: &[Moving]) -> BTreeSet<(String, String)> {
     toml_doc::read(lock, |doc| {
         let Some(all) = doc.root().child("package") else {
-            return Vec::new();
+            return BTreeSet::new();
         };
         all.children()
             .filter(|p| p.child("source").is_none())
             .filter_map(|p| {
                 let held = |key: &str| p.child(key).and_then(|e| toml_doc::string(&e));
-                held("name").filter(|_| held("version").as_deref() == Some(version))
+                Some((held("name")?, held("version")?))
             })
-            .filter(|name| packages.iter().any(|m| m.name == *name))
+            .filter(|(name, _)| packages.iter().any(|m| m.name == *name))
             .collect()
     })
     .unwrap_or_default()
 }
 
-/// The locks of a bump of `layout` at `root` that moves from one version to another, as they are
-/// moved and read again.
+/// The locks of a bump of `layout` at `root` that moves from the version `from`, as they are moved
+/// and read again.
 pub struct Locks<'a> {
     root:   &'a Path,
     layout: &'a Layout,
     from:   &'a Version,
-    to:     &'a Version,
 }
 
 /// A lock cargo has brought to the versions a bump wrote, and what it held then, none where cargo
@@ -98,12 +99,11 @@ pub struct Updated {
 }
 
 impl<'a> Locks<'a> {
-    pub fn new(root: &'a Path, layout: &'a Layout, from: &'a Version, to: &'a Version) -> Self {
+    pub fn new(root: &'a Path, layout: &'a Layout, from: &'a Version) -> Self {
         Self {
             root,
             layout,
             from,
-            to,
         }
     }
 
@@ -128,10 +128,9 @@ impl<'a> Locks<'a> {
     }
 
     /// What is wrong with `updated` once something else ran, or none: it is gone, it holds no
-    /// package any more, or it was written since and names a bumped package at the version moved
-    /// from that its workspace does not take there. What the workspace takes is what cargo has the
-    /// lock name, asked for the update again through `runner`; the lock itself is left as it was
-    /// written.
+    /// package any more, or it was written since and names the bumped packages otherwise than its
+    /// workspace takes them. That is how cargo has the lock name them, asked for the update again
+    /// through `runner`; the lock itself is left as it was written.
     pub fn undone(
         &self,
         runner: &dyn Runner,
@@ -149,33 +148,25 @@ impl<'a> Locks<'a> {
             return Ok(had.then(|| format!("{lock} holds no package any more")));
         }
         let bumped = version_lines::bumped(self.root, self.layout)?;
-        let named = |text: &str, at: &Version| names(text, &bumped, &at.to_string());
-        let before = named(&text, self.from);
-        let Some(first) = before.first() else {
-            return Ok(None);
-        };
-        let again = match self.update(runner, lock) {
-            Ok(again) => again.held.unwrap_or_default(),
+        let holds = named(&text, &bumped);
+        let takes = match self.update(runner, lock) {
+            Ok(again) => named(&again.held.unwrap_or_default(), &bumped),
+            // the command may have given the workspace what has to be fetched, so this says nothing
+            // of the lock but where it was put back
             Err(why) => {
-                return Ok(Some(format!(
-                    "{lock} names {first} at {}, {why}",
-                    self.from
-                )));
+                let from = self.from.to_string();
+                let back = holds.iter().find(|(_, version)| *version == from);
+                return Ok(back.map(|(name, _)| format!("{lock} names {name} at {from}, {why}")));
             },
         };
         std::fs::write(self.root.join(lock), &text)?;
-        // one that was put back is at the version moved to once its workspace is asked, beside a
-        // copy that stays where it was too
-        let (stays, moves) = (named(&again, self.from), named(&again, self.to));
-        let holds = named(&text, self.to);
-        let undone = before
-            .iter()
-            .find(|name| !stays.contains(name) || (moves.contains(name) && !holds.contains(name)));
-        Ok(undone.map(|name| {
-            format!(
-                "{lock} names {name} at {}, which its update moves",
-                self.from
-            )
+        let moved = holds.difference(&takes).next().map(|(name, version)| {
+            format!("{lock} names {name} at {version}, which its update moves")
+        });
+        Ok(moved.or_else(|| {
+            takes.difference(&holds).next().map(|(name, version)| {
+                format!("{lock} does not name {name} at {version}, which its workspace takes")
+            })
         }))
     }
 

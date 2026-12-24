@@ -377,8 +377,10 @@ fn a_copy_in_a_lock_excuses_its_own_name_and_no_other() {
 #[test]
 fn a_lock_whose_workspace_the_command_gave_a_copy_is_taken() {
     // Mutation: a name the lock did not hold at the version before the command ran taken for the bump
-    // undone, though the lock is what its workspace's own manifests make of it.
-    for (takes, goes) in [("../copy", true), ("..", false)] {
+    // undone, though the lock is what its workspace's own manifests make of it; or that lock left in
+    // the form the asking gave it. The controls are the same lock where the workspace takes the
+    // package itself, and where it takes none of the name.
+    for (takes, goes) in [("s|\"[.][.]\"|\"../copy\"|", true), ("", false), ("/^x = /d", false)] {
         let f = two_workspaces();
         empty_crate(&f, "copy", "x", "version = \"0.1.0\"");
         fork(&f, &[("x", "..")]);
@@ -386,7 +388,7 @@ fn a_lock_whose_workspace_the_command_gave_a_copy_is_taken() {
             &f,
             "again.sh",
             &format!(
-                "sed 's|path = \"[^\"]*\"|path = \"{takes}\"|' fork/Cargo.toml > made.toml\nmv made.toml fork/Cargo.toml\ngit show HEAD:fork/Cargo.lock > fork/Cargo.lock\n"
+                "sed '{takes}' fork/Cargo.toml > made.toml\nmv made.toml fork/Cargo.toml\ngit show HEAD:fork/Cargo.lock > fork/Cargo.lock\n"
             ),
         );
         put(
@@ -399,10 +401,12 @@ fn a_lock_whose_workspace_the_command_gave_a_copy_is_taken() {
         if goes {
             let done = patch(&f, &Updating::new(), false).unwrap().unwrap();
             let held = |path: &str| f.git(&["show", &format!("{}:{path}", done.bump_sha)]);
-            assert!(held("fork/Cargo.lock").contains("name = \"x\"\nversion = \"0.1.0\""));
+            assert_eq!(
+                held("fork/Cargo.lock"),
+                f.git(&["show", &format!("{}~1:fork/Cargo.lock", done.bump_sha)])
+            );
             assert!(held("fork/Cargo.toml").contains("../copy"));
         } else {
-            // the control: the same lock where the workspace takes the package itself
             let said = refused(&f);
             assert!(
                 said.contains("fork/Cargo.lock names x at 0.1.0, which its update moves"),

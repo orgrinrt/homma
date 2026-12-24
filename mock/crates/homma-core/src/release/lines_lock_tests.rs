@@ -24,7 +24,6 @@ const FETCHED: &str = "\n[[package]]\nname = \"far\"\nversion = \"1.0.0\"\nsourc
 fn with_a_lock(to: &str) -> Repo {
     let r = Repo::new();
     r.write("t-p/fuzz/Cargo.toml", "[workspace]\n");
-    r.write("t-p/fuzz/Cargo.toml", "[workspace]\n");
     r.write("t-p/fuzz/Cargo.lock", &lock("0.1.0", "0.0.1-rc.1", FETCHED));
     r.commit("test: fuzz it");
     released(&r);

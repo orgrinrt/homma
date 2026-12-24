@@ -92,9 +92,16 @@ fn a_submodule_at_another_commit_that_the_command_moves_again_is_named() {
         assert!(out.ok(), "{}", out.log());
         out.stdout.trim().to_string()
     };
-    for (moves, named) in
-        [("git -C sub commit -q --allow-empty -m 'chore: on'\n", true), ("", false)]
-    {
+    // the last is one nobody had changed, which git calls unchanged where it is gone
+    for (moves, mine, left) in [
+        (
+            "git -C sub commit -q --allow-empty -m 'chore: on'\n",
+            true,
+            Some("is at "),
+        ),
+        ("", true, None),
+        ("rm -r sub\n", false, Some("is not checked out")),
+    ] {
         let (f, _) = planned("");
         put(&f, "broken.sh", &format!("{moves}exit 3\n"));
         std::fs::create_dir(f.root().join("sub")).unwrap();
@@ -109,22 +116,24 @@ fn a_submodule_at_another_commit_that_the_command_moves_again_is_named() {
         }
         land(&f);
         let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
-        sub(&f, &[
-            "commit",
-            "--quiet",
-            "--allow-empty",
-            "-m",
-            "chore: mine",
-        ]);
+        if mine {
+            sub(&f, &[
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "-m",
+                "chore: mine",
+            ]);
+        }
         let was = sub(&f, &["rev-parse", "HEAD"]);
         let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
-        let is = sub(&f, &["rev-parse", "HEAD"]);
-        assert_eq!(was != is, named);
-        assert_eq!(
-            said.contains(&format!("sub (it was at {was} and is at {is})")),
-            named,
-            "{said}"
-        );
+        match left {
+            Some(left) => {
+                let named = format!("sub (it was at {was} and {left}");
+                assert!(said.contains(&named), "{said}");
+            },
+            None => assert!(!said.contains("not all of the tree"), "{said}"),
+        }
     }
 }
 
@@ -138,4 +147,94 @@ fn an_entry_meant_to_be_added_whose_file_the_command_took_away_is_no_refusal() {
     let bump = stepped(&f, &plan, &[]).unwrap();
     let held = f.git(&["show", "--name-only", "--format=", &bump]);
     assert!(!held.contains("meant.rs"), "{held}");
+}
+
+#[test]
+fn a_file_git_ignored_is_never_taken_away_wherever_the_command_moved_it() {
+    // Mutation: a directory in the place of a file taken away with all that is in it; git asked to
+    // write a tracked file over one; or a file told by its name, by which one that git does not
+    // ignore any more is what the command made. Each loses a token with nothing said.
+    for (script, at) in [
+        (
+            "rm notes\nmkdir notes\nmv ignored.txt notes/ignored.txt",
+            "notes/ignored.txt",
+        ),
+        (
+            "rm lib.rs\nmkdir lib.rs\nmv ignored.txt lib.rs/ignored.txt",
+            "lib.rs/ignored.txt",
+        ),
+        ("mv ignored.txt notes", "notes"),
+        ("mv ignored.txt lib.rs", "lib.rs"),
+        ("rm -r keep\nmv ignored.txt keep", "keep"),
+        ("mkdir new\nmv ignored.txt new/moved.txt", "new/moved.txt"),
+    ] {
+        let (f, _) = planned("");
+        put(
+            &f,
+            "broken.sh",
+            &format!("echo made > made/new.md\n{script}\nexit 3\n"),
+        );
+        land(&f);
+        let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+        put(&f, "notes", "mine\n");
+        put(&f, "keep/in", "mine\n");
+        put(&f, "ignored.txt", "a token\n");
+        let manifest = read(&f, "Cargo.toml");
+        let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+        assert_eq!(read(&f, at), "a token\n", "{script}: {said}");
+        let named = at.split('/').next().unwrap();
+        let left = said
+            .split("put back as it was: ")
+            .nth(1)
+            .unwrap_or_default();
+        assert!(left.contains(named), "{script}: {said}");
+        // and the rest is as it was
+        assert_eq!(read(&f, "Cargo.toml"), manifest, "{script}");
+        assert!(!f.root().join("made/new.md").exists(), "{script}");
+        for (path, held) in [("notes", "mine\n"), ("lib.rs", "// x"), ("keep/in", "mine\n")] {
+            if !path.starts_with(named) {
+                assert_eq!(read(&f, path), held, "{script}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_is_not_written_through_a_link_of_the_disk_to_another() {
+    // Mutation: the bytes written where the name leads, into another file of the person's, or one
+    // outside the repository, with nothing said.
+    let apart = tempfile::tempdir().unwrap();
+    let outside = apart.path().join("notes.md");
+    std::fs::write(&outside, "theirs\n").unwrap();
+    for to in ["b.txt", outside.to_str().unwrap()] {
+        let (f, plan) = planned(&format!("ln -f {to} a.txt\nexit 3\n"));
+        put(&f, "a.txt", "mine, a\n");
+        put(&f, "b.txt", "mine, b\n");
+        let before = stood(&f);
+        let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+        assert!(!said.contains("not all of the tree"), "{said}");
+        assert_eq!(stood(&f), before, "{to}");
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "theirs\n");
+    }
+}
+
+#[test]
+fn the_files_of_a_repository_the_command_made_none_are_neither_deleted_nor_committed() {
+    // Mutation: what git lists as new once the repository's own directory is gone taken for what the
+    // command made.
+    for (end, commits) in [("sh make.sh\n", true), ("exit 3\n", false)] {
+        let (f, plan) = planned(&format!("rm -r vendor/.git\n{end}"));
+        put(&f, "vendor/work.txt", "not committed\n");
+        let vendor = f.root().join("vendor");
+        crate::testing::init_repo(&vendor);
+        let done = stepped(&f, &plan, &[]);
+        assert_eq!(read(&f, "vendor/work.txt"), "not committed\n");
+        match done {
+            Ok(bump) => {
+                let held = f.git(&["show", "--name-only", "--format=", &bump]);
+                assert!(commits && !held.contains("vendor"), "{held}");
+            },
+            Err(said) => assert!(!commits && said.to_string().contains("vendor/"), "{said}"),
+        }
+    }
 }
