@@ -135,7 +135,8 @@ pub mod render {
         /// afresh.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub unread:    Option<String>,
-        /// Why no agent file is given, where there are templates to give one from.
+        /// That no agent file is given, why, and what gives one, where there are templates to give one
+        /// from: the whole of it, since a program prints this field alone.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub none:      Option<String>,
     }
@@ -151,7 +152,7 @@ pub mod render {
     impl HumanRender for RenderReport {
         fn render_human(&self, out: &mut dyn Write) -> std::io::Result<()> {
             match &self.none {
-                Some(why) => write!(out, "no agent file is given: {why}")?,
+                Some(none) => write!(out, "{none}")?,
                 None => {
                     write!(
                         out,
@@ -246,18 +247,24 @@ pub mod render {
         Ok(ended)
     }
 
-    /// Why none of the templates that are there gave an agent file, a seat `bound` or none, and
-    /// nothing where there are no templates.
+    /// That none of the templates that are there gave an agent file, why, a seat `bound` or none, and
+    /// what gives one; nothing where there are no templates.
     fn none_given(cfg: &Config, bound: bool) -> Result<Option<String>> {
-        let who = if bound {
-            "the bound seat"
+        let (who, gives) = if bound {
+            (
+                "the bound seat",
+                "an agent facet of a class it holds or may dispatch gives one",
+            )
         } else {
-            "no seat is bound here, and a session with none"
+            (
+                "no seat is bound here, and a session with none",
+                "`homma seat bind` binds one",
+            )
         };
         let templates = held(cfg)?.len();
         Ok((templates > 0).then(|| {
             format!(
-                "{who} is given none of the {templates} templates of {}",
+                "no agent file is given: {who} is given none of the {templates} templates of {}; {gives}",
                 authored_dir(cfg).display()
             )
         }))
