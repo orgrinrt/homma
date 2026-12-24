@@ -66,6 +66,8 @@ pub enum MilestoneError {
         of:   String,
         what: &'static str,
     },
+    /// A git that does not know a call the branches are read by.
+    GitTooOld,
     /// A milestone number no row has.
     NoSuchMilestone(usize),
     /// A repository with no record and no milestone tag.
@@ -118,6 +120,10 @@ impl fmt::Display for MilestoneError {
                 what,
             } => write!(f, "`{sha}` does not contain the {what} `{of}`"),
             MilestoneError::NoSuchMilestone(n) => write!(f, "no milestone {n} is recorded"),
+            MilestoneError::GitTooOld => f.write_str(
+                "the branches are read by `git merge-tree --stdin`, which this git does not know; \
+                     it takes a git of 2.39 or newer",
+            ),
             MilestoneError::NoMilestone => f.write_str(NO_MILESTONE),
             MilestoneError::Record(why) => write!(f, "the milestone record is unreadable: {why}"),
             MilestoneError::Io(e) => write!(f, "the milestone record could not be written: {e}"),

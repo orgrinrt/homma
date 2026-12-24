@@ -79,21 +79,31 @@ fn in_one_go<T, A>(
     }
 }
 
+/// The exit of a git given a call it does not know.
+const UNKNOWN_CALL: i32 = 129;
+
+/// The exits a shell that ran git and saw a signal end it ends with by itself, the signal's number on top
+/// of 128. The first of them is a git's own as well.
+const OF_A_SIGNAL: std::ops::RangeInclusive<i32> = 130 ..= 192;
+
 /// How a start of git failed, with why.
 enum Failed {
     /// It ended by itself, so all it had to say is said.
     Ended(String),
     /// A signal ended it, or it was not run to its end, so it may have more to say than it did.
     Cut(String),
+    /// It does not know the call, which is of its age and of nothing it was asked about.
+    Unknown,
 }
 
 /// What `git` prints for `args`, `stdin` written to it, and how it failed where it did.
 fn printed(root: &Path, args: &[&str], stdin: Option<&str>) -> (String, Option<Failed>) {
     match crate::release::git::named(root, args, &[], stdin) {
         Ok(out) if out.ok() => (out.stdout, None),
-        // 128 is git's own failure and 129 a call it does not read. A shell that ran it and saw a
-        // signal end it ends by itself, with the signal's number on top of 128.
-        Ok(out) if out.status.is_some_and(|exit| exit <= 129) => {
+        Ok(out) if out.status == Some(UNKNOWN_CALL) && !out.stderr.trim().is_empty() => {
+            (out.stdout, Some(Failed::Unknown))
+        },
+        Ok(out) if out.status.is_some_and(|exit| !OF_A_SIGNAL.contains(&exit)) => {
             let why = why_of(&out.stderr);
             (out.stdout, Some(Failed::Ended(why)))
         },
@@ -116,6 +126,7 @@ fn said(root: &Path, args: &[&str], stdin: Option<&str>) -> Result<String, Strin
     match printed(root, args, stdin) {
         (said, None) => Ok(said),
         (_, Some(Failed::Ended(why) | Failed::Cut(why))) => Err(why),
+        (_, Some(Failed::Unknown)) => Err("git does not know the call".to_string()),
     }
 }
 
@@ -149,7 +160,14 @@ fn in_form<A>(read: Option<A>) -> Result<A, String> {
 /// having printed all before it, so that is the one after the last printed, and the merges go on after
 /// it, each made once. Where it was cut off it may have printed none of what it made, so which merge that
 /// was in is not known, and each branch left is asked of alone.
-fn merged(root: &Path, trunk: &str, tips: &[&str]) -> Vec<Result<Merged, String>> {
+///
+/// # Errors
+/// This git does not know the call, which says nothing of any of them.
+fn merged(
+    root: &Path,
+    trunk: &str,
+    tips: &[&str],
+) -> Result<Vec<Result<Merged, String>>, MilestoneError> {
     let mut merged = Vec::with_capacity(tips.len());
     while merged.len() < tips.len() {
         let left = &tips[merged.len() ..];
@@ -159,18 +177,18 @@ fn merged(root: &Path, trunk: &str, tips: &[&str]) -> Vec<Result<Merged, String>
         merged.extend(merges_of(&said).into_iter().take(left.len()).map(Ok));
         let left = &tips[merged.len() ..];
         match failed {
+            Some(Failed::Unknown) => return Err(MilestoneError::GitTooOld),
             _ if left.is_empty() => {},
             Some(Failed::Cut(_)) if tips.len() > 1 => {
-                merged.extend(
-                    left.chunks(1)
-                        .flat_map(|one| self::merged(root, trunk, one)),
-                );
+                for one in left.chunks(1) {
+                    merged.extend(self::merged(root, trunk, one)?);
+                }
             },
             Some(Failed::Ended(why) | Failed::Cut(why)) => merged.push(Err(why)),
             None => merged.push(Err(OUT_OF_FORM.to_string())),
         }
     }
-    merged
+    Ok(merged)
 }
 
 /// How many commits each of `tips` reaches among those `listed`, a line each with its parents after it,
@@ -309,32 +327,61 @@ fn tips_of<'a>(some: &[&'a Reading]) -> Vec<&'a str> {
 
 /// Asks one thing of every branch of `readings` that has no other call yet than to land, and gives each
 /// its answer. One git fails on is unreadable, and is asked nothing more.
+///
+/// # Errors
+/// Git could not be asked at all.
 fn each<A>(
     readings: &mut [Reading],
-    ask: impl Fn(&[&Reading]) -> Vec<Result<A, String>>,
+    ask: impl Fn(&[&Reading]) -> Result<Vec<Result<A, String>>, MilestoneError>,
     take: impl Fn(&mut Reading, A),
-) {
+) -> Result<(), MilestoneError> {
     let asked: Vec<&Reading> = readings.iter().filter(|one| one.lands()).collect();
-    let answers = ask(&asked);
+    let answers = ask(&asked)?;
     for (reading, answer) in readings.iter_mut().filter(|one| one.lands()).zip(answers) {
         match answer {
             Ok(answer) => take(reading, answer),
             Err(why) => reading.unreadable(why),
         }
     }
+    Ok(())
 }
 
-/// Reads each branch of `tips`, a name and its commit, against the commit `trunk`, and leaves out one the
+/// The trunk, by its commit and by its name.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Trunk<'a> {
+    pub(crate) id:   &'a str,
+    pub(crate) name: &'a str,
+}
+
+/// The name of a `file` in conflict. One that is a directory on the other side git names for the side that
+/// holds it, `<path>~<side>` and a number after an `_` where that is taken, by what it was given for that
+/// side. That is the commit, so of the `sides`, each its commit and its name, it is given the name, as git
+/// writes one.
+fn for_its_side(file: &str, sides: [(&str, &str); 2]) -> String {
+    let taken = |rest: &str| {
+        rest.strip_prefix('_')
+            .map_or(rest.is_empty(), |n| n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    sides
+        .into_iter()
+        .find_map(|(id, name)| {
+            let (path, rest) = file.rsplit_once(&format!("~{id}"))?;
+            taken(rest).then(|| format!("{path}~{}{rest}", name.replace('/', "_")))
+        })
+        .unwrap_or_else(|| file.to_string())
+}
+
+/// Reads each branch of `tips`, a name and its commit, against `trunk`, and leaves out one the
 /// trunk holds. A failure of git on a branch is that branch's call and never the report's.
 ///
 /// # Errors
-/// The trunk's own tree does not read.
+/// The trunk's own tree does not read, or git is too old to be asked.
 pub(crate) fn read(
     root: &Path,
-    trunk: &str,
+    trunk: Trunk<'_>,
     tips: Vec<(String, String)>,
 ) -> Result<Vec<Branch>, MilestoneError> {
-    let trunk_tree = git(root, &["rev-parse", &format!("{trunk}^{{tree}}")])?;
+    let trunk_tree = git(root, &["rev-parse", &format!("{}^{{tree}}", trunk.id)])?;
     let trunk_tree = trunk_tree.trim();
     let mut readings: Vec<Reading> = tips
         .into_iter()
@@ -343,24 +390,26 @@ pub(crate) fn read(
     each(
         &mut readings,
         |some| {
-            in_one_go(&tips_of(some), &|tips| {
-                let args = [&["rev-list", "--parents"], tips, &["--not", trunk, "--"]].concat();
+            Ok(in_one_go(&tips_of(some), &|tips| {
+                let args = [&["rev-list", "--parents"], tips, &["--not", trunk.id, "--"]].concat();
                 Ok(commits_of(&said(root, &args, None)?, tips))
-            })
+            }))
         },
         |reading, commits| reading.branch.commits = commits,
-    );
+    )?;
     readings.retain(|one| one.branch.commits > 0 || !one.lands());
     each(
         &mut readings,
         |some| {
-            in_one_go(&tips_of(some), &|tips| {
-                let ranges: Vec<String> =
-                    tips.iter().map(|tip| format!("{trunk}...{tip}")).collect();
+            Ok(in_one_go(&tips_of(some), &|tips| {
+                let ranges: Vec<String> = tips
+                    .iter()
+                    .map(|tip| format!("{}...{tip}", trunk.id))
+                    .collect();
                 let mut args = vec!["rev-parse"];
                 args.extend(ranges.iter().map(String::as_str));
                 in_form(bases_of(&said(root, &args, None)?, tips.len()))
-            })
+            }))
         },
         |reading, base| {
             match base {
@@ -368,11 +417,11 @@ pub(crate) fn read(
                 None => reading.branch.call = Call::Unrelated,
             }
         },
-    );
+    )?;
     each(
         &mut readings,
         |some| {
-            in_one_go(some, &|some| {
+            Ok(in_one_go(some, &|some| {
                 // A commit and the one to take for its parent, so what is counted leads to the tip.
                 let pairs: String = some
                     .iter()
@@ -383,13 +432,13 @@ pub(crate) fn read(
                     &said(root, &args, Some(&pairs))?,
                     &tips_of(some),
                 ))
-            })
+            }))
         },
         |reading, changed| reading.branch.changed = changed,
-    );
+    )?;
     each(
         &mut readings,
-        |some| merged(root, trunk, &tips_of(some)),
+        |some| merged(root, trunk.id, &tips_of(some)),
         |reading, merged| {
             match merged {
                 Merged::Clean(tree) if tree == trunk_tree => reading.branch.call = Call::Empty,
@@ -398,12 +447,15 @@ pub(crate) fn read(
                     reading.unreadable("git names no file of its conflict".to_string());
                 },
                 Merged::Conflicted(files) => {
-                    reading.branch.conflicts = files;
+                    let sides =
+                        [(trunk.id, trunk.name), (&reading.branch.tip, &reading.branch.name)];
+                    reading.branch.conflicts =
+                        files.iter().map(|file| for_its_side(file, sides)).collect();
                     reading.branch.call = Call::MergeTrunk;
                 },
             }
         },
-    );
+    )?;
     Ok(readings.into_iter().map(|one| one.branch).collect())
 }
 
@@ -434,5 +486,9 @@ pub fn branches(root: &Path, trunk: &str, release: &str) -> Result<Vec<Branch>, 
         .into_iter()
         .filter(|(name, _)| name != trunk && name != release && !NEVER.contains(&name.as_str()))
         .collect();
-    read(root, &trunk_tip, read_on)
+    let trunk = Trunk {
+        id:   &trunk_tip,
+        name: &trunk_ref,
+    };
+    read(root, trunk, read_on)
 }
