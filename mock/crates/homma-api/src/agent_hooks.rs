@@ -216,9 +216,15 @@ impl AgentHook {
 
     /// The command a row of the user place is registered with: its script
     /// made absolute under the workspace root `root`, followed by its
-    /// arguments, each quoted for the shell.
+    /// arguments, each quoted for the shell, the script where the shell
+    /// would read a part of its path as anything else.
     pub fn command(&self, root: &Path) -> String {
-        let mut command = root.join(&self.run).display().to_string();
+        let script = root.join(&self.run).display().to_string();
+        let mut command = if crate::hooks::is_plain(&script) {
+            script
+        } else {
+            crate::hooks::quote(&script)
+        };
         for a in &self.args {
             command.push(' ');
             command.push_str(&crate::hooks::quote(a));

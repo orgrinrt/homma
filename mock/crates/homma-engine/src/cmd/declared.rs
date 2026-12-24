@@ -25,6 +25,7 @@ use crate::cmd::aggregate::{
     IN_BASH_SH,
     LANDS_IN_SH,
     MANAGED_MARK,
+    MAY_LAND_IN_SH,
     sh_single_quote_escape,
 };
 
@@ -225,7 +226,9 @@ fn declared_wrapper(event: &str, row: &AgentHook, roots: &[String]) -> String {
     let run = row.run();
     let Handoff {
         found,
+        unsaid,
         unread,
+        may_land,
         hook,
         unhanded,
     } = Handoff::of(row);
@@ -249,7 +252,7 @@ fn declared_wrapper(event: &str, row: &AgentHook, roots: &[String]) -> String {
     let list = list.join(" ");
     out.push_str(&format!(
         r##"
-INPUT=$(cat){unread}
+INPUT=$(cat{unsaid}){unread}
 
 # Without `jq` this cannot read where the call lands, so it forwards rather
 # than guessing, which runs the hook more often than it needs and never skips it.
@@ -260,6 +263,13 @@ fi
 "##
     ));
     out.push_str(LANDS_IN_SH);
+    let lands = if may_land {
+        out.push('\n');
+        out.push_str(MAY_LAND_IN_SH);
+        r#"lands_in "$root" || may_land_in "$root""#
+    } else {
+        r#"lands_in "$root""#
+    };
     out.push_str(&format!(
         r##"
 for rel in {list}; do
@@ -267,7 +277,7 @@ for rel in {list}; do
         /*) root="$rel" ;;
         *)  root="$WS/$rel" ;;
     esac
-    if lands_in "$root"; then
+    if {lands}; then
         {hook} <<<"$INPUT"{unhanded}
     fi
 done
@@ -281,8 +291,12 @@ exit 0
 struct Handoff {
     /// The lines that find the workspace and the script.
     found:    String,
+    /// What follows the program that reads the call, so that the shell says nothing of its own.
+    unsaid:   &'static str,
     /// What follows the read of the call from the wrapper's input where that fails.
     unread:   &'static str,
+    /// Whether a place that may be the repository's is taken for its own.
+    may_land: bool,
     /// The command that becomes the hook, its input what the wrapper gives it.
     hook:     &'static str,
     /// What follows the command where the shell could not give it its input.
@@ -315,11 +329,13 @@ hook() {{
     [ -e "$HOOK" ] || unrun 'it is not there'
     [ -s "$HOOK" ] || unrun 'it is empty'
     [ -x "$HOOK" ] || unrun 'it is not executable'
-    exec "$HOOK" "$@"
+    builtin exec "$HOOK" "$@"
 }}
 "##
                 ),
+                unsaid:   " 2>/dev/null",
                 unread:   " || unrun 'the call could not be read'",
+                may_land: true,
                 hook:     r#"hook "$@""#,
                 unhanded: " || unrun 'the call could not be handed to it'",
             };
@@ -339,8 +355,10 @@ DEDUP=()
 [ -x "$WS/tools/hookdedup/hookdedup" ] && DEDUP=("$WS/tools/hookdedup/hookdedup" run)
 "##
             ),
+            unsaid:   "",
             unread:   "",
-            hook:     r#"exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@""#,
+            may_land: false,
+            hook:     r#"builtin exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@""#,
             unhanded: "",
         }
     }

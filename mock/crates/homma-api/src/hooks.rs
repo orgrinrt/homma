@@ -183,6 +183,12 @@ pub(crate) fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
+/// Whether the shell reads `s` as one word and as it stands, quoted or not.
+pub(crate) fn is_plain(s: &str) -> bool {
+    s.chars()
+        .all(|c| c.is_ascii_alphanumeric() || "_./~@%+,:-".contains(c))
+}
+
 /// The table: entries per event, the gate first on its event, then what the
 /// manifest declared in the order written. `[hooks]` in `homma.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

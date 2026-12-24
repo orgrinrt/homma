@@ -65,13 +65,15 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// search, which may find another. Where it is another shell under that name nothing can read the
 /// script, so it is not started, which would start it again without end, and `$otherwise` is what is
 /// done instead. A name that is not absolute is read from the working directory, where the shell that
-/// began the script found it, since `.` looks one with no slash up on the `PATH` first.
+/// began the script found it, since `.` looks one with no slash up on the `PATH` first. It is read by
+/// the builtin named outright, since a startup file may name a function `.`, which goes before it, and
+/// the script would then end with 0 and nothing judged.
 macro_rules! in_bash {
     ($otherwise:literal) => {
         concat!(
             r#"[ -n "${BASH_VERSION:-}" ] || exec bash -c '[ -n "${BASH_VERSION:-}" ] || { "#,
             $otherwise,
-            r#"; }; case $0 in /*) . "$0" ;; *) . "./$0" ;; esac' "$0" "$@"
+            r#"; }; case $0 in /*) builtin . "$0" ;; *) builtin . "./$0" ;; esac' "$0" "$@"
 "#
         )
     };
@@ -138,9 +140,13 @@ under() {
 }
 
 # Puts the path `$1` into `P` with each `.` component and each doubled `/` taken out, so a place
-# spelled another way is the same place.
+# spelled another way is the same place. Most hold neither, and a command may have very many.
 fold() {
     P=$1
+    case "$P" in
+        *//*|*/./*|*/.) ;;
+        *) return 0 ;;
+    esac
     while [ "${P//\/.\//\/}" != "$P" ]; do
         P=${P//\/.\//\/}
     done
@@ -156,7 +162,7 @@ CWD=$P
 # costs what the guard is for. Running one too often is not free either: a
 # guard that denies can deny a call that never touched its repository.
 lands_in() {
-    local root=$1 w words
+    local root=$1 first w words
     [ -z "$UNREAD" ] || return 0
     if [ -n "$FILE" ]; then
         case "$FILE" in
@@ -176,10 +182,21 @@ lands_in() {
     case "$CMD" in
         *"$root"|*"$root"[!A-Za-z0-9_.@%+,:~-]*) return 0 ;;
     esac
-    words=$(printf '%s' "$CMD" | tr -c 'A-Za-z0-9_./~@%+,:-' ' ') || return 0
+    words=$(printf '%s' "$CMD" | tr -c 'A-Za-z0-9_./~@%+,:-' ' ' 2>/dev/null) || return 0
     local IFS=$' \t\n'
+    # The first part of the way from the directory to this one, which a relative word has to begin with
+    # where it does not climb, and none where there is none, since no relative word begins with a slash.
+    first=/
+    case "$root" in
+        "${CWD%/}"/*) first=${root#"${CWD%/}"/}; first=${first%%/*} ;;
+    esac
     set -f
     for w in $words; do
+        # Most words are none of these, and a command may have very many.
+        case "$w" in
+            /*|'~/'*|.*|*..*|"$first"|"$first"/*) ;;
+            *) continue ;;
+        esac
         case "$w" in
             '~/'*) w=${HOME:-}/${w#'~/'} ;;
             /*) ;;
@@ -272,13 +289,13 @@ INPUT=$(cat)
 # aggregation at all, so the guard runs more often than it needs to and never
 # silently fails to run.
 if ! command -v jq >/dev/null 2>&1; then
-    exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
+    builtin exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
 fi
 
 {lands_in}
 lands_in "$REPO_ROOT" || exit 0
 
-exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
+builtin exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
 "##
     )
 }

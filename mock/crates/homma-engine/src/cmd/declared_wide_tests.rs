@@ -87,6 +87,8 @@ fn a_word_that_may_be_the_repository_lands_in_it_for_a_row_that_blocks_alone() {
             ("", "rm -rf {acre,x}/src"),
             ("", "rm -rf {x,{y,acre}}"),
             ("", "rm -rf acr{d..f}"),
+            // One that names it nowhere is read as any other is.
+            ("", "rm -rf {bran,x}/src"),
             // What the shell joins.
             ("", "rm -rf ac\\re/src"),
             ("", "rm -rf ac\"\"re/src"),
@@ -106,7 +108,7 @@ fn a_word_that_is_another_repository_s_lands_nowhere_under_either_rule() {
         for (cwd, command) in [
             ("", "ls bran"),
             ("", "rm -rf br*"),
-            ("", "rm -rf {bran,x}/src"),
+            ("", "rm -rf br{an,x}/src"),
             ("", "rm -rf br\"\"an"),
             ("", "rm -rf WS/bran"),
             ("", "rm -rf WS/br*/src"),

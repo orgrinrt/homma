@@ -98,7 +98,7 @@ cd -- "$WS" || exit 0
 "##
     );
     let Some(words) = words(nudges, event) else {
-        return format!("{head}exec homma agent nudge '{event_q}'\n");
+        return format!("{head}builtin exec homma agent nudge '{event_q}'\n");
     };
     let mut patterns: Vec<String> = words.iter().map(|w| format!("*'{w}'*")).collect();
     // JSON may write any character as `\uXXXX`, so a payload with an escape may
@@ -112,7 +112,7 @@ case $payload in
 {}) ;;
 *) exit 0 ;;
 esac
-printf '%s' "$payload" | exec homma agent nudge '{event_q}'
+printf '%s' "$payload" | builtin exec homma agent nudge '{event_q}'
 "##,
         patterns.join("|")
     )

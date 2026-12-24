@@ -421,6 +421,10 @@ fn aggregate_hooks(root: &Root, repo: HookRepo<'_>, into: HookSinks<'_>) -> Resu
 /// command runs, and the matchers a hook's body names.
 use homma_org::surface_keys::{MemberRegistration, matchers_named_in, member_registrations};
 
+#[path = "aggregate_wide.rs"]
+mod wide;
+pub(crate) use wide::MAY_LAND_IN_SH;
+
 #[path = "aggregate_wrapper.rs"]
 pub(in crate::cmd) mod wrapper;
 pub(crate) use wrapper::{
