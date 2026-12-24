@@ -2,7 +2,19 @@
   "version": 2,
   "flavour": "",
   "member": "homma-oneshot",
-  "green": null,
+  "green": {
+    "full": "249bb2a98355ae49813cf7b22c6fafc16b609f8d7f58ac69c0ca4b58c07c374a",
+    "own": {
+      "homma-api": "1ec0a690d637f80a7c165344d45d031393c181e7263b0d16dde5673d081b4f93",
+      "homma-fixture": "0684618ec0bf00c8bbba6500ac11350577c529bd12a82cbfe40c17c2d973d850",
+      "homma-oneshot": "222a795cd3027de486db8aefb6017ea9c60aa9fa84d67d8f21153fbff7a65724",
+      "homma-tls": "40bf74c7aa6d140e68d825ad797d95b01ca2f5207ac5f17fb7e9e9f1aeb66581"
+    }
+  },
   "tests": {},
-  "bins": {}
+  "bins": {
+    "homma-oneshot": "6db23f1b36e9cebc9d3ebda0f5cbbabb359b2e173e8eff8caa2a84fe5a8ad210",
+    "homma-oneshot::ask": "12227a121d26d75d9a1173985b55064f237bc90e242a9ef305868c4fc66de8cf",
+    "homma-oneshot::reply": "4e402862d1d9abe9d76ed0b34e0cbce9830a9d1bd6d466f45ade7f401bbb05f2"
+  }
 }
