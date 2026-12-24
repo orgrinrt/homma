@@ -240,16 +240,9 @@
         "passed": true,
         "passed_at": "2bb9fe8ab90f1d74b3441d7fe841395f8ba82aafe5e9958963e3de5c35653f25"
       }
-    },
-    "homma-engine::the_readme_examples_are_real": {
-      "every_command_the_readme_names_runs_as_written": {
-        "secs": 38.0,
-        "passed": true,
-        "passed_at": "4d06374e856903f4a85fa19f152841d7dd66a75b67c64476c7545a7c8ad1bd37"
-      }
     }
   },
   "bins": {
-    "homma-engine::cli_release_auth": "987c9cfcb3d482c95cc25b24308e5696183cea9f15017fcc9914f4d64917ef6d"
+    "homma-engine::cli_release_auth": "3f6fa7a3bdd403d2e09d467cf7f657e1479d2a2414741440e78e6b8d8a41b794"
   }
 }

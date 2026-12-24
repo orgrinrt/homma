@@ -209,6 +209,9 @@ fn a_write_that_landed_is_landed_though_its_push_says_it_failed() {
     assert_eq!(done, Swapped::Landed(now));
 }
 
+/// A line of such a script that puts a commit of somebody else's on `main`.
+const BUILT_ON: &str = "git -C \"$1\" update-ref refs/heads/main \"$(git -C \"$1\" -c user.name=o -c user.email=o@o commit-tree -p main -m other main^{tree})\"\n";
+
 /// A push from `a` met by `script`, handed the remote's directory, in the place of git's own.
 fn received_by(t: &Two, script: &str) {
     let at = t._tmp.path().join("receive");
@@ -237,6 +240,23 @@ fn a_branch_that_is_gone_has_moved() {
     received_by(&t, "git -C \"$1\" update-ref -d refs/heads/main\nexit 1\n");
     let done = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a").unwrap();
     assert_eq!(done, Swapped::Moved);
+}
+
+#[test]
+fn a_write_that_was_built_on_has_moved() {
+    // Mutation: a branch past the write read as one still at the tip, which is an error over a
+    // write that landed.
+    let t = two();
+    let tip = git::fetch_branch(&t.a, "origin", "main").unwrap();
+    received_by(&t, &format!("git-receive-pack \"$1\"\n{BUILT_ON}exit 1\n"));
+    let done = swap_file(&t.a, "origin", "main", &tip, PATH, Some("x\n"), "a").unwrap();
+    assert_eq!(done, Swapped::Moved);
+    let now = git::fetch_branch(&t.b, "origin", "main").unwrap();
+    assert_eq!(
+        git::show(&t.b, &now, PATH).unwrap().as_deref(),
+        Some("x\n"),
+        "the write is there, under another commit"
+    );
 }
 
 #[test]

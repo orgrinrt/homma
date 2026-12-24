@@ -10,11 +10,6 @@
         "passed": true,
         "passed_at": "fc4cd59b51220c3b49b25c5f59a7822fdb478a46674e1e0bd36390f430bf0058"
       },
-      "a_denial_s_text_leaves_a_loaded_set_only_through_the_binding_record": {
-        "secs": 29.4,
-        "passed": true,
-        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
-      },
       "a_key_s_levels_are_built_by_every_read_of_a_key_and_by_nothing_else": {
         "secs": 364.1,
         "passed": true,
@@ -36,9 +31,9 @@
         "passed_at": "fc4cd59b51220c3b49b25c5f59a7822fdb478a46674e1e0bd36390f430bf0058"
       },
       "the_recorded_lists_and_calls_are_built_only_from_a_composed_seat": {
-        "secs": 5.1,
+        "secs": 94.5,
         "passed": true,
-        "passed_at": "6ca00c147f9b21682129c1f6037ab34cfb8c7ef70a6b9892d6f95a16ef60ca73"
+        "passed_at": "63fb1b73c88b571c19b6c06da7906995b471c56db73c8783321cf35bee4fb8b5"
       },
       "the_set_a_place_is_given_is_built_only_by_the_reads_of_this_crate": {
         "secs": 8.7,
@@ -70,11 +65,6 @@
         "secs": 7.5,
         "passed": true,
         "passed_at": "5bed2a725c61eaf500bfdea23e95f4d65ae66e0efe4ebb679547ef845e3afdcf"
-      },
-      "every_variable_entry_refuses_a_variable_of_its_exact_name_only": {
-        "secs": 5.1,
-        "passed": true,
-        "passed_at": "734b740784119cc47dd150ba55d16574d1d782ffb1d342fb0edca1e3ba0eda6a"
       }
     }
   },

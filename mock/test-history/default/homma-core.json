@@ -5,6 +5,11 @@
   "green": null,
   "tests": {
     "homma-core": {
+      "release::history::retag_tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
+        "secs": 10.3,
+        "passed": true,
+        "passed_at": "b7633e3f16a588854cdbff3526a85df3e7575d7a9e73a7de90c6430d11c5b77c"
+      },
       "release::history::tests::after_a_rewrite_the_tag_is_orphaned_and_relocatable": {
         "secs": 10.8,
         "passed": true,
