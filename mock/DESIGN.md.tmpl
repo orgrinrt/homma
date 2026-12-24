@@ -2976,9 +2976,10 @@ ref of its whole name. So a tag of the same name is never taken for it, and a he
 branch while the call runs pushes nothing of the other's. The branch's upstream is never what is pushed
 to, nor is it set: a branch cut from another's remote branch tracks that one, and a push to the
 upstream would put it on a trunk it was cut to stay off. A branch the remote lacks is made there. No tag
-goes with it, whatever the person's settings say. Whether a push takes submodules along or refuses over
-one is theirs, since a refusal there is a guard somebody set. Where they have git push the submodules
-alone, the branch stays where it was with an exit of 0, which is the second of the ends below.
+goes with it, whatever the person's settings say, and no submodule: a save pushes a commit, and git
+takes a submodule along only beside a ref. Where those settings have git look at submodules, in
+whatever way, the push has it check, since that is a guard somebody set, and is refused where the commit
+names one of a submodule that is on no branch its clone knows of a remote.
 
 The remote is the one git's settings name for a push of the branch, in git's order:
 `branch.<name>.pushRemote`, `remote.pushDefault`, `branch.<name>.remote`. Where they name none, or name
@@ -3158,8 +3159,8 @@ Every remote is a bare repository made in the test's own directory.
 - An address with a credential in it, one to push to and one a branch names in the place of a remote, is
   in no word that is printed, a hook's that prints the address it was handed among them, and in no
   subject. A remote of two addresses to push to commits nothing, and neither does a mirror.
-- Under each of git's settings of submodules a save ends as the remote's branch stands: saved, refused,
-  or not confirmed where the submodules alone were pushed.
+- Under each of git's settings that look at submodules a commit of one that nobody else has refuses the
+  save, no submodule is pushed, and once somebody has it the same commit is saved.
 - An ignored file the merge would write is as it was, exit 1. An edit is not stashed under
   `merge.autostash`.
 - A path taken away whose push was refused is landed by the same line.
