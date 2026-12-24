@@ -1,0 +1,50 @@
+255d92bc chore: lock src changelist 202612241022-kfgj
+dc0af3b3 docs: source changelist for what the bump is asked about last
+23e24077 chore: lock doc changelist 202612241022-kfgj
+8dbb3327 docs: say that a directory at a tracked name refuses the bump
+bd923b09 docs: changelist for a directory at the name of a tracked file
+ebb38daf docs: topic on a directory at the name of a tracked file
+8bbdb3ae chore: unlock design round, deprecate its locked design
+17917581 fix: ask what was there before of the list the bump is made from
+88c84f16 docs: source changelist for how what a command changed is staged
+e516f695 chore: lock doc changelist 202612241022-kfgj
+d2bddb7e docs: say that what a command changed is staged as git lists it
+a55231a6 docs: changelist for how what a command changed is staged
+e30dde65 docs: topic on how what a command changed is staged
+caee39b7 chore: close design round 202612241016-s67o
+08611735 chore: lock src changelist 202612241016-s67o
+92e4f182 fix: refuse a file moved to the name of a directory git ignored
+e4e18930 docs: source changelist for a file at an ignored directory's name
+bea5733a chore: lock doc changelist 202612241016-s67o
+49214b8c docs: say that a file at an ignored directory's name is new
+8fe89414 docs: changelist for a file at the name of an ignored directory
+b16f0537 docs: topic on how a name that git ignored is asked for
+2d04a830 chore: close design round 202612241006-rkah
+30976e78 chore: lock src changelist 202612241006-rkah
+29fdcf8c fix: keep a text beside to its owner and refuse no right bump over it
+ac5bc271 docs: source changelist for who can read a text beside
+a9323677 chore: lock doc changelist 202612241006-rkah
+6c767596 docs: say that a text beside is its owner's alone
+40e4f244 docs: changelist for who can read a text that is written beside
+c5e95055 docs: topic on who can read a text that is written beside
+174fc305 chore: close design round 202612240941-bjcc
+998c6ebb chore: lock src changelist 202612240941-bjcc
+6bd00e68 test: hold a lock under a linked root and a disk that gives no time
+63f1cc54 fix: write every text beside before a refusal takes anything away
+85c2a154 docs: source changelist for a text beside before anything goes
+76ad2edd chore: lock doc changelist 202612240941-bjcc
+a704c84f docs: say that every text is beside before anything is taken away
+a9d2e61b docs: changelist for a text that is on the disk before anything goes
+842454fa docs: topic on a text that is on the disk before anything goes
+6a54ac95 docs: say what refuses a relative path where it is set
+22755769 chore: record the suite's run
+bb12d055 chore: close design round 202612240908-ci8q
+4705f4ec chore: lock src changelist 202612240908-ci8q
+4803cf4f docs: source changelist for a round with no source
+c940ca66 chore: lock doc changelist 202612240908-ci8q
+19b68946 docs: say what is owed of a setting that is set
+02ce811e docs: changelist for what is owed of a setting that is set
+e6252752 docs: topic on where a relative path of a setting is refused
+a0a7e56d fix: keep what a refused bump did not make and say what it leaves
+61c32142 chore: record the suite's run
+c1c22d0c chore: close design round 202612240757-oiyn
