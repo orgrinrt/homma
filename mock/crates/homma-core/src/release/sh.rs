@@ -165,35 +165,85 @@ fn read(program: &str, args: &[&str], out: &std::process::Output) -> Output {
     }
 }
 
-/// `cmd` run to its end, `stdin` fed to it where there is one.
+/// `cmd` run to its end, `stdin` fed to it where there is one, while what it prints is read, so neither
+/// side waits on the other whatever the length of both.
+///
+/// A program that has ended before it read all of its input is answered by its end, as any other. One
+/// that closed its input and runs on was cut short, which is an error.
 fn ended(
     mut cmd: Command,
     program: &str,
     stdin: Option<&str>,
 ) -> Result<std::process::Output, Spawn> {
-    use std::io::Write;
-    use std::process::Stdio;
-    let spawn = |source| {
+    use std::io::{Error, ErrorKind, Read, Result, Write};
+    use std::process::{Child, ExitStatus, Output, Stdio};
+    use std::thread::{JoinHandle, sleep, spawn};
+    use std::time::{Duration, Instant};
+
+    /// How long a program that closed its input is given to end. An ending one closes it a moment
+    /// before its end can be seen.
+    const ENDING: Duration = Duration::from_secs(1);
+
+    fn aside(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<Result<Vec<u8>>> {
+        spawn(move || {
+            let mut bytes = Vec::new();
+            pipe.map_or(Ok(0), |mut pipe| pipe.read_to_end(&mut bytes))?;
+            Ok(bytes)
+        })
+    }
+
+    fn read(aside: JoinHandle<Result<Vec<u8>>>) -> Result<Vec<u8>> {
+        aside
+            .join()
+            .map_err(|_| Error::other("its output could not be read"))?
+    }
+
+    fn end(child: &mut Child, written: Result<()>) -> Result<ExitStatus> {
+        match written {
+            Ok(()) => child.wait(),
+            Err(cut) if cut.kind() == ErrorKind::BrokenPipe => {
+                let begun = Instant::now();
+                loop {
+                    if let Some(status) = child.try_wait()? {
+                        return Ok(status);
+                    }
+                    if begun.elapsed() > ENDING {
+                        return Err(cut);
+                    }
+                    sleep(Duration::from_millis(5));
+                }
+            },
+            Err(other) => Err(other),
+        }
+    }
+
+    let mut ran = || {
+        let Some(input) = stdin else {
+            return cmd.output();
+        };
+        let mut child = cmd
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let (stdout, stderr) = (aside(child.stdout.take()), aside(child.stderr.take()));
+        // The pipe is let go as soon as it is written, which is the end of the program's input.
+        let written = child
+            .stdin
+            .take()
+            .map_or(Ok(()), |mut pipe| pipe.write_all(input.as_bytes()));
+        Ok(Output {
+            status: end(&mut child, written)?,
+            stdout: read(stdout)?,
+            stderr: read(stderr)?,
+        })
+    };
+    ran().map_err(|source| {
         Spawn {
             program: program.to_string(),
             source,
         }
-    };
-    match stdin {
-        None => cmd.output().map_err(spawn),
-        Some(input) => {
-            let mut child = cmd
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .map_err(spawn)?;
-            if let Some(mut pipe) = child.stdin.take() {
-                pipe.write_all(input.as_bytes()).map_err(spawn)?;
-            }
-            child.wait_with_output().map_err(spawn)
-        },
-    }
+    })
 }
 
 #[cfg(test)]
@@ -204,6 +254,72 @@ mod tests {
     fn stdin_reaches_the_child() {
         let out = run_stdin(&std::env::temp_dir(), "cat", &[], "fed\n").unwrap();
         assert_eq!(out.stdout, "fed\n");
+    }
+
+    /// More than a pipe holds, so a program that reads none of it closes the pipe on its writer.
+    fn long() -> String {
+        "a line of the input\n".repeat(50_000)
+    }
+
+    /// What `sh -c line` came to with `stdin`, in place of a wait without end where neither side goes on.
+    fn within(line: &'static str, stdin: Option<String>) -> Result<Output, Spawn> {
+        let (told, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let cmd = command(&std::env::temp_dir(), "sh", &["-c", line]);
+            told.send(captured(cmd, "sh", &["-c", line], stdin.as_deref()))
+        });
+        heard
+            .recv_timeout(std::time::Duration::from_secs(20))
+            .unwrap_or_else(|_| panic!("`{line}` did not end"))
+    }
+
+    // Mutation that fails it: the whole input written before any output is read.
+    #[test]
+    fn an_input_longer_than_a_pipe_is_written_while_what_it_gives_is_read() {
+        for line in ["cat", "cat >&2", "tee /dev/fd/2"] {
+            let out = within(line, Some(long())).unwrap();
+            assert!(out.ok(), "{line}: {:?}", out.status);
+            let said = [out.stdout, out.stderr];
+            assert!(said.iter().any(|said| *said == long()), "{line}");
+            assert!(
+                said.iter().all(|said| said.is_empty() || *said == long()),
+                "{line}"
+            );
+        }
+    }
+
+    // Mutation that fails it: a closed pipe taken for a program that could not be run, or the exit and the
+    // words of one that ended told otherwise for its input.
+    #[test]
+    fn a_program_that_ends_before_it_has_read_its_input_is_answered_by_its_end() {
+        for (line, status, stdout, stderr) in [
+            ("echo no >&2; exit 3", Some(3), "", "no\n"),
+            ("head -n 1", Some(0), "a line of the input\n", ""),
+            ("echo done", Some(0), "done\n", ""),
+            ("echo cut; kill -9 $$", None, "cut\n", ""),
+        ] {
+            let out = within(line, Some(long())).unwrap();
+            assert_eq!(
+                (out.status, out.stdout.as_str(), out.stderr.as_str()),
+                (status, stdout, stderr),
+                "{line}"
+            );
+        }
+        for (line, status) in [("echo no >&2; exit 3", Some(3)), ("kill -9 $$", None)] {
+            assert_eq!(within(line, None).unwrap().status, status, "{line}");
+        }
+    }
+
+    // Mutation that fails it: every closed pipe taken for the program's end.
+    #[test]
+    fn an_input_cut_short_by_a_program_that_runs_on_is_a_failure() {
+        let begun = std::time::Instant::now();
+        let failure = within("exec 0<&-; sleep 8; echo done", Some(long())).unwrap_err();
+        assert_eq!(failure.source.kind(), std::io::ErrorKind::BrokenPipe);
+        assert!(
+            begun.elapsed().as_secs() < 8,
+            "it was waited for to its end"
+        );
     }
 
     #[test]

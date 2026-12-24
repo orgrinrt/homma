@@ -60,15 +60,18 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// another shell than bash hands itself to bash, since that shell ends with 2 at the first line it
 /// cannot read, and 2 says that the hook refused.
 ///
-/// The `bash` of the `PATH` is asked first whether it is one, and the shell that was asked is the one
-/// given the script. Where it is another shell under that name nothing can read the script, so it is
-/// not started, which would start it again without end, and `$otherwise` is what is done instead.
+/// The `bash` of the `PATH` is asked first whether it is one, and the shell that was asked reads the
+/// script itself: one started by its name, or by the path bash gives for itself, is found by a second
+/// search, which may find another. Where it is another shell under that name nothing can read the
+/// script, so it is not started, which would start it again without end, and `$otherwise` is what is
+/// done instead. A name that is not absolute is read from the working directory, where the shell that
+/// began the script found it, since `.` looks one with no slash up on the `PATH` first.
 macro_rules! in_bash {
     ($otherwise:literal) => {
         concat!(
-            r#"[ -n "${BASH_VERSION:-}" ] || exec bash -c '[ -n "${BASH_VERSION:-}" ] && exec "$BASH" "$0" "$@"; "#,
+            r#"[ -n "${BASH_VERSION:-}" ] || exec bash -c '[ -n "${BASH_VERSION:-}" ] || { "#,
             $otherwise,
-            r#"' "$0" "$@"
+            r#"; }; case $0 in /*) . "$0" ;; *) . "./$0" ;; esac' "$0" "$@"
 "#
         )
     };

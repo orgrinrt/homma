@@ -118,28 +118,33 @@ fn resolve(root: &Path, base: &str, head: &str) -> Result<(String, String), Mile
     Ok((b, h))
 }
 
+/// The words that have git count the added and deleted lines of each file, a file that moved as one
+/// taken away and one new, by git's own diff.
+pub(crate) const NUMSTAT: [&str; 3] = ["--numstat", "--no-renames", "--no-ext-diff"];
+
+/// The path, the added and the deleted lines of one record of that count, or none for a record that is
+/// not one. A binary file has `-` for both and adds none.
+pub(crate) fn counted(record: &str) -> Option<(&str, u64, u64)> {
+    let mut fields = record.splitn(3, '\t');
+    let (added, deleted, path) = (fields.next()?, fields.next()?, fields.next()?);
+    Some((
+        path,
+        added.parse().unwrap_or(0),
+        deleted.parse().unwrap_or(0),
+    ))
+}
+
 /// The files changed between two commits with their added and deleted lines.
 pub(crate) fn numstat(
     root: &Path,
     spec: &[&str],
 ) -> Result<Vec<(String, u64, u64)>, MilestoneError> {
-    let mut args = vec!["diff", "--numstat", "-z", "--no-renames", "--no-ext-diff"];
-    args.extend_from_slice(spec);
-    let raw = git(root, &args)?;
-    let mut out = Vec::new();
-    for rec in raw.split('\0').filter(|r| !r.is_empty()) {
-        let mut f = rec.splitn(3, '\t');
-        let (a, d, path) = (f.next(), f.next(), f.next());
-        if let (Some(a), Some(d), Some(path)) = (a, d, path) {
-            // a binary file reports `-` for both
-            out.push((
-                path.to_string(),
-                a.parse().unwrap_or(0),
-                d.parse().unwrap_or(0),
-            ));
-        }
-    }
-    Ok(out)
+    let raw = git(root, &[&["diff", "-z"], &NUMSTAT[..], spec].concat())?;
+    Ok(raw
+        .split('\0')
+        .filter_map(counted)
+        .map(|(path, added, deleted)| (path.to_string(), added, deleted))
+        .collect())
 }
 
 /// The range split by crate and kind, the most changed first.

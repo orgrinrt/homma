@@ -140,12 +140,32 @@ fn a_line_of_an_input_by_its_name_refuses_the_answer() {
         "one.md L99",
         "one.md:**99**",
         "one.md :99",
+        "(line 99) of one.md",
+        "`line 99` of one.md",
         "\u{8a73}\u{7d30}\u{306f}one.md:99\u{306b}",
         "x-one.md, line 3 of one.md",
         "[\"alpha\", 1:99]",
         "\r- 1:99: gamma",
         "lines 9-12 in `src/deep/one.md`",
         "two.rs:1",
+        "line `99` of one.md",
+        "line **99** of one.md",
+        "line #99 of one.md",
+        "line number 99 of one.md",
+        "line [99] of one.md",
+        "lines `9` and `12` of one.md",
+        "line **no. 99** of one.md",
+        "lines [9-12] of one.md",
+        "one.md, lines (9 and 12)",
+        "one.md, line [99]",
+        "one.md:[99]",
+        "one.md, line (no. 99)",
+        "one.md:#99",
+        "one.md (L99)",
+        "one.md: `L99`",
+        "one.md, line `99`",
+        "one.md, line no. 99",
+        "one.md at line # **99**",
     ] {
         let said = over_paths(&format!("beta, {refused}, is so [1:1]."));
         let why = said.expect_err(refused);
@@ -165,6 +185,14 @@ fn what_only_looks_like_a_place_stands_as_it_is() {
         "[RFC 9110](https://example.org/a:1) and [v1.2]",
         "someone.md:7 and not-one.md:7",
         "one.md: 7 of them",
+        "one.md's line `3 passed; 0 failed`",
+        "one.md, line \"beta\"",
+        "one.md, line \"7\"",
+        "the line \"7\" in one.md",
+        "one.md: \"7\"",
+        "one.md:\"7\"",
+        "one.md: lines (3 of them)",
+        "one.md: line '7 beta'",
         "one.md has 3 lines, and two.rs 2 lines",
         "\"one.md:7\"",
         "\u{bb}alpha\u{ab} and \u{301d}beta\u{301e}",
@@ -176,6 +204,28 @@ fn what_only_looks_like_a_place_stands_as_it_is() {
                 "- src/deep/one.md:1: alpha\n- src/deep/one.md:2: one.md:7\n\nAnswer: {held} \
                  [src/deep/one.md:1]."
             ))
+        );
+    }
+}
+
+// Mutation that fails it: the first number of a place taken for that of a line of the file named before it.
+#[test]
+fn a_right_place_after_the_name_of_a_file_and_the_word_line_stands() {
+    for held in [
+        "one.md, line [1:1]",
+        "one.md on line [1:1]",
+        "one.md's line [1:1] holds alpha",
+        "one.md, lines [1:1, 1:1]",
+        "one.md: [1:1]",
+        "one.md:[1:1]",
+        "line [1:1] of one.md",
+    ] {
+        let said = over_paths(&format!("alpha is in {held}."));
+        let printed = held.replace("1:1", "src/deep/one.md:1");
+        assert!(
+            said.as_ref()
+                .is_ok_and(|said| said.ends_with(&format!("alpha is in {printed}."))),
+            "{held}: {said:?}"
         );
     }
 }
@@ -249,6 +299,12 @@ fn a_line_said_in_words_is_refused_where_a_quote_was_miscounted_on_it() {
         "_lines 1 and 3_ hold beta [1:3].",
         "beta is at _L3_, `L3` [1:3].",
         "beta is on lines 1, 2 or 3 [1:3].",
+        "beta is on line # 3 [1:3].",
+        "beta is on lines # 1 and # 3 [1:3].",
+        "beta is on line number `3` [1:3].",
+        "beta is on line number **3** [1:3].",
+        "beta is on line no. `3` [1:3].",
+        "beta is on line #`3` [1:3].",
         "line 3 is beta [1:3].",
         "a:line 3 is beta [1:3].",
     ] {
@@ -374,6 +430,24 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[\u{201c}other.md\u{201d}:5]",
         "[https://example.org/a/other.md#L5]",
         "[file:///a/other.md:5]",
+        "[[line 5] of other.md]",
+        "[(line 5) of other.md]",
+        "[`line 5` of other.md]",
+        "[see [lines 5-7] in `src/other.md`]",
+        "[line 5 of b.rs.]",
+        "[b.rs. line 5]",
+        "[0, 5) and [other.md:5]",
+        "[other.md:5, 7)]",
+        "[line `5` of other.md]",
+        "[line **5** of other.md]",
+        "[line #5 of other.md]",
+        "[line [5] of other.md]",
+        "[other.md, line `5`]",
+        "[other.md:(5)]",
+        "[other.md (L5)]",
+        "[line 5 of App.Rst.]",
+        "[App.Rst. line 5]",
+        "[see (5, 9] of other.md:5]",
     ] {
         let why = over_paths(&format!("beta {refused} is so [1:1].")).expect_err(refused);
         assert!(why.contains("stands in it as a place"), "{refused}: {why}");
@@ -391,11 +465,52 @@ fn a_file_that_is_no_input_is_no_place_in_a_square_bracket() {
         "[i.e. line 1] and [e.g. line 2]",
         "[https://example.org:443]",
         "\"[other.md:5]\" and [see \"other.md:5\"]",
+        "the range [0, 5) of other.md:5 is one",
+        "(5, 9] and other.md:5 in [ -1 , 2.5 )",
+        "[Ph.D. line 5], [M.Sc. line 5] and [U.S. line 5]",
     ] {
         let said = over_paths(&format!("{held} [1:1]."));
         assert!(
             said.as_ref().is_ok_and(|said| said.contains(held)),
             "{held}: {said:?}"
+        );
+    }
+}
+
+// Mutation that fails it: a half-open range paired with another one, with a right place or a quoted text
+// between them.
+#[test]
+fn a_half_open_range_is_no_bracket_of_a_place() {
+    for held in [
+        "the range [0, 5) of other.md:5 is one [1:1] and (5, 9]",
+        "[0, 5) holds a ratio of 1:1 and (5, 9] none [1:1]",
+        "[0, 5) holds \"alpha\", 1:1 to (5, 9] [1:1]",
+        "[-1, 2.5) of other.md:5 is one [1:1] and (+5, 9.5]",
+    ] {
+        let said = over_paths(held);
+        let printed = held.replace("[1:1]", "[src/deep/one.md:1]");
+        assert!(
+            said.as_ref().is_ok_and(|said| said.ends_with(&printed)),
+            "{held}: {said:?}"
+        );
+    }
+    // What a refusal names is the answer's own words, the range in them.
+    for (refused, named) in [
+        ("[1:9 [0, 5)]", "`1:9 [0`"),
+        ("[\"alpha\", 1:99 (5, 9]]", "`[\"alpha\", 1:99 (5, 9]]`"),
+        (
+            "[\u{201c}alpha\u{201d} 1:99]",
+            "`[\u{201c}alpha\u{201d} 1:99]`",
+        ),
+        ("[other.md:5 [0, 5)]", "`[other.md:5 [0, 5)]`"),
+    ] {
+        let why = over_paths(&format!("{refused} [1:1].")).expect_err(refused);
+        assert!(why.contains(named), "{refused}: {why}");
+    }
+    for refused in ["[1:2, 5)]", "[0, 5) and [1:3]", "[1:2 (5, 9]]"] {
+        assert!(
+            over_paths(&format!("{refused} [1:1].")).is_err(),
+            "{refused}"
         );
     }
 }

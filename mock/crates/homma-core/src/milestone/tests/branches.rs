@@ -5,7 +5,16 @@
 //! The milestone reports over repositories built here, never the live workspace.
 //! The branches report: calls, conflicts and the git failures a branch can carry.
 
-use super::super::branches::{Call, Merged, Related, branches, classify, merged, read, related};
+use super::super::branches::{
+    Call,
+    Merged,
+    bases_of,
+    branches,
+    changed_of,
+    commits_of,
+    merges_of,
+    why_of,
+};
 use super::super::commit;
 use super::Fx;
 
@@ -162,106 +171,200 @@ fn two_binary_edits_of_one_file_conflict_on_that_file_and_the_report_goes_on() {
     assert_eq!(right.call, Call::Land);
 }
 
-#[test]
-fn only_exit_one_of_merge_base_is_no_common_history_and_any_other_failure_is_unreadable() {
-    assert_eq!(related(Some(0), "", "abc\n"), Related::Yes);
-    assert_eq!(related(Some(1), "", ""), Related::No);
-    assert_eq!(
-        related(Some(128), "fatal: Not a valid object name zz\n", ""),
-        Related::Unknown("fatal: Not a valid object name zz".to_string())
-    );
-    // killed by a signal: no exit code at all
-    assert_eq!(
-        related(None, "", ""),
-        Related::Unknown("git gave no reason".to_string())
-    );
-    // git's output stands in where its error stream is empty
-    assert_eq!(
-        related(Some(2), "  \n", "\nwords on stdout\nmore"),
-        Related::Unknown("words on stdout".to_string())
-    );
+/// A branch `name` off the trunk with one commit of `text` in `path`; its tip.
+fn off_the_trunk(fx: &Fx, name: &str, path: &str, text: &str) -> String {
+    fx.git(&["switch", "-qc", name]);
+    let tip = fx.commit(path, text);
+    fx.git(&["switch", "-q", "dev"]);
+    tip
 }
 
-#[test]
-fn a_branch_whose_tip_git_cannot_read_is_unreadable_with_its_reason() {
-    let fx = Fx::new();
-    fx.commit("a.txt", "one\n");
-    let ghost = "0123456789abcdef0123456789abcdef01234567";
-    let b = read(fx.root(), "dev", "ghost".to_string(), ghost.to_string());
-    assert_eq!(b.call, Call::Unreadable);
-    assert_eq!(b.commits, 0);
-    assert_eq!(b.changed, 0);
-    assert!(b.conflicts.is_empty());
-    let why = b.reason.expect("a reason");
-    assert!(why.contains("git") && why.contains(ghost), "{why}");
+/// Takes the object `id` out of the repository.
+fn lose(fx: &Fx, id: &str) {
+    let (dir, file) = id.split_at(2);
+    std::fs::remove_file(fx.root().join(".git/objects").join(dir).join(file)).unwrap();
 }
 
+// Mutation that fails it: the failure of one branch taken for the report's, or for that of the branches
+// beside it.
 #[test]
-fn a_merge_git_refuses_to_make_is_refused_with_its_words_and_not_a_conflict() {
+fn a_branch_with_an_object_lost_is_unreadable_between_two_that_are_read() {
     let fx = Fx::new();
     fx.commit("a.txt", "one\n");
-    let ghost = "0123456789abcdef0123456789abcdef01234567";
-    match merged(fx.root(), "dev", ghost).unwrap() {
-        Merged::Refused(why) => assert!(!why.is_empty()),
-        Merged::Clean(t) => panic!("clean {t}"),
-        Merged::Conflicted(f) => panic!("conflicted {f:?}"),
+    off_the_trunk(&fx, "a", "own.txt", "a\n");
+    off_the_trunk(&fx, "b", "own.txt", "b\n");
+    fx.git(&["switch", "-q", "b"]);
+    let tip = fx.commit("own.txt", "b again\n");
+    fx.git(&["switch", "-q", "dev"]);
+    off_the_trunk(&fx, "c", "own.txt", "c\nc\n");
+    let rows = || {
+        branches(fx.root(), "dev", "main")
+            .unwrap()
+            .into_iter()
+            .map(|b| (b.name, b.commits, b.changed, b.call, b.reason.is_some()))
+            .collect::<Vec<_>>()
+    };
+    let of = |name: &str, commits, changed, call, reason| {
+        (name.to_string(), commits, changed, call, reason)
+    };
+    let (a, c) = (
+        of("a", 1, 1, Call::Land, false),
+        of("c", 1, 2, Call::Land, false),
+    );
+    assert_eq!(rows(), [
+        a.clone(),
+        of("b", 2, 1, Call::Land, false),
+        c.clone()
+    ]);
+    // What the file holds at the tip, without which its lines are not counted.
+    lose(&fx, &fx.git(&["rev-parse", &format!("{tip}:own.txt")]));
+    assert_eq!(rows(), [
+        a.clone(),
+        of("b", 2, 0, Call::Unreadable, true),
+        c.clone()
+    ]);
+    // The commit before the tip, without which its commits are not either.
+    lose(&fx, &fx.git(&["rev-parse", &format!("{tip}^")]));
+    assert_eq!(rows(), [a, of("b", 0, 0, Call::Unreadable, true), c]);
+}
+
+// Mutation that fails it: every branch of a start asked of alone where git refuses a merge in it, the first
+// of them called for the one that was refused, or the words of what merges files for git given for its own.
+#[test]
+fn the_merges_go_on_after_one_git_refuses() {
+    let fx = Fx::new();
+    // What merges one file says so and leaves a conflict, and what merges the other breaks, at which
+    // git ends.
+    std::fs::create_dir_all(fx.root().join(".git/info")).unwrap();
+    std::fs::write(
+        fx.root().join(".git/info/attributes"),
+        "own.txt merge=says\nbad.txt merge=breaks\n",
+    )
+    .unwrap();
+    let ran = fx.root().join(".git/ran");
+    let says = format!(
+        "echo of its own >&2; echo ran >> '{}'; false",
+        ran.display()
+    );
+    fx.git(&["config", "merge.says.driver", &says]);
+    fx.git(&["config", "merge.breaks.driver", "echo of its own >&2; exit 200"]);
+    fx.commit("bad.txt", "trunk\n");
+    fx.commit("own.txt", "trunk\n");
+    for (name, path, text) in [
+        ("a", "own.txt", "a\n"),
+        ("b", "bad.txt", "b\n"),
+        ("c", "own.txt", "c\nc\n"),
+        ("d", "bad.txt", "d\n"),
+        ("e", "free.txt", "e\n"),
+    ] {
+        off_the_trunk(&fx, name, path, text);
+    }
+    fx.git(&["switch", "-q", "d"]);
+    fx.commit("own.txt", "d\n");
+    fx.git(&["switch", "-q", "dev"]);
+    fx.commit("own.txt", "trunk again\n");
+    fx.commit("bad.txt", "trunk again\n");
+    let rows: Vec<_> = branches(fx.root(), "dev", "main")
+        .unwrap()
+        .into_iter()
+        .map(|b| (b.name, b.call, b.conflicts, b.reason))
+        .collect();
+    let refused = rows[1].3.clone().expect("git's words");
+    assert!(
+        refused.contains("fatal: failure to merge") && !refused.contains("of its own"),
+        "{refused}"
+    );
+    let of = |name: &str, call, conflicts: &[&str]| {
+        let conflicts: Vec<String> = conflicts.iter().map(|file| file.to_string()).collect();
+        (name.to_string(), call, conflicts, None)
+    };
+    assert_eq!(rows[0], of("a", Call::MergeTrunk, &["own.txt"]));
+    assert_eq!(rows[1].1, Call::Unreadable);
+    assert_eq!(rows[2], of("c", Call::MergeTrunk, &["own.txt"]));
+    assert_eq!(rows[3].1, Call::Unreadable);
+    assert_eq!(rows[3].3.as_deref(), Some(refused.as_str()));
+    assert_eq!(rows[4], of("e", Call::Land, &[]));
+    // Three branches touch that file, and each is merged once.
+    assert_eq!(std::fs::read_to_string(ran).unwrap().lines().count(), 3);
+}
+
+// Mutation that fails it: the commits of all the branches given to each, or one that two parents lead to
+// counted twice.
+#[test]
+fn the_commits_of_a_tip_are_those_it_reaches_among_the_ones_off_the_trunk() {
+    let listed = "m l r\nl f\nr f\nf t\nx t\n";
+    assert_eq!(commits_of(listed, &["m", "l", "x", "t"]), [4, 2, 1, 0]);
+    assert_eq!(commits_of("", &["t"]), [0]);
+}
+
+// Mutation that fails it: the first line given for the reason, whoever wrote it, or a failure with no words
+// of git's own given none.
+#[test]
+fn the_reason_of_a_failure_is_git_s_own_lines_where_it_wrote_any() {
+    for (written, why) in [
+        (
+            "merging a.txt\nerror: no\n  fatal: stops\n",
+            "error: no\nfatal: stops",
+        ),
+        (
+            "merge-tree: x - not something\n\nand more",
+            "merge-tree: x - not something\nand more",
+        ),
+        (" \n", "git gave no reason"),
+    ] {
+        assert_eq!(why_of(written), why);
     }
 }
 
+const ONE: &str = "1111111111111111111111111111111111111111";
+const TWO: &str = "2222222222222222222222222222222222222222";
+/// An id of the longer kind.
+const LONG: &str = "3333333333333333333333333333333333333333333333333333333333333333";
+
+// Mutation that fails it: every second base taken for the next branch's, or a range with none left out.
 #[test]
-fn merge_tree_exits_are_read_as_clean_conflicted_or_refused() {
-    let tree = "0123456789abcdef0123456789abcdef01234567";
-    let tree64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+fn the_bases_of_many_ranges_are_told_apart() {
+    let printed = format!("{ONE}\n{TWO}\n^{TWO}\n^{ONE}\n{ONE}\n{TWO}\n{LONG}\n{LONG}\n^{LONG}\n");
     assert_eq!(
-        classify(Some(0), &format!("{tree}\n"), ""),
-        Merged::Clean(tree.to_string())
+        bases_of(&printed, 3),
+        Some(vec![Some(TWO.to_string()), None, Some(LONG.to_string())])
     );
+    for (printed, many) in [(printed.as_str(), 2), (printed.as_str(), 4), ("fatal: no\nmore\n", 1)]
+    {
+        assert_eq!(bases_of(printed, many), None, "{many}: {printed}");
+    }
+}
+
+// Mutation that fails it: a branch that changes nothing given the lines of the one after it, or those of two
+// branches on one commit added up.
+#[test]
+fn the_lines_of_many_pairs_are_told_apart() {
+    let printed =
+        format!("{ONE}\x001\t2\ta b.txt\0-\t-\tc.bin\0{ONE}\x001\t2\ta b.txt\0{LONG}\x003\t0\td\0");
     assert_eq!(
-        classify(
-            Some(1),
-            &format!("{tree}\na.txt\nb.txt\n\nAuto-merging a.txt\n"),
-            ""
-        ),
-        Merged::Conflicted(vec!["a.txt".to_string(), "b.txt".to_string()])
+        changed_of(&printed, &[TWO, ONE, ONE, TWO, LONG]),
+        Some(vec![0, 3, 3, 0, 3])
     );
-    // git's way of refusing a merge it cannot make: exit 1, no tree first
-    assert_eq!(
-        classify(
-            Some(1),
-            "",
-            "merge-tree: 0123 - not something we can merge\n"
-        ),
-        Merged::Refused("merge-tree: 0123 - not something we can merge".to_string())
-    );
-    assert_eq!(
-        classify(Some(1), "not a tree line\nmore\n", ""),
-        Merged::Refused("not a tree line".to_string())
-    );
-    // a tree of the wrong length or not hex is not a tree
-    assert!(matches!(
-        classify(Some(1), "abc\nf\n", ""),
-        Merged::Refused(_)
-    ));
-    assert!(matches!(
-        classify(Some(1), &format!("{}z\nf\n", &tree[.. 39]), ""),
-        Merged::Refused(_)
-    ));
-    // sha-256 repositories write 64 hex digits
-    assert_eq!(
-        classify(Some(1), &format!("{tree64}\nf.txt\n"), ""),
-        Merged::Conflicted(vec!["f.txt".to_string()])
-    );
-    assert_eq!(
-        classify(Some(128), "", "fatal: bad object\n"),
-        Merged::Refused("fatal: bad object".to_string())
-    );
-    assert_eq!(
-        classify(None, "", ""),
-        Merged::Refused("git gave no reason".to_string())
-    );
-    // an exit other than 0 or 1 is a refusal even with a tree on stdout
-    assert!(matches!(
-        classify(Some(2), &format!("{tree}\n"), ""),
-        Merged::Refused(_)
-    ));
+    assert_eq!(changed_of("", &[ONE]), Some(vec![0]));
+    assert_eq!(changed_of(&printed, &[ONE, LONG]), None);
+    assert_eq!(changed_of("1\t2\ta\0", &[ONE]), None);
+}
+
+// Mutation that fails it: the two words for how a merge went taken for one another, or the end of one for a
+// file of it.
+#[test]
+fn many_merges_are_told_apart() {
+    let printed = format!("0\0{ONE}\0a b.txt\0c\0\x001\0{TWO}\0\x000\0{LONG}\0\0");
+    assert_eq!(merges_of(&printed), [
+        Merged::Conflicted(vec!["a b.txt".to_string(), "c".to_string()]),
+        Merged::Clean(TWO.to_string()),
+        Merged::Conflicted(vec![]),
+    ]);
+    assert_eq!(merges_of(""), []);
+    // One cut off in its files is not whole, and those before it are.
+    let cut = format!("1\0{TWO}\0\x000\0{ONE}\0a b.txt\0");
+    assert_eq!(merges_of(&cut), [Merged::Clean(TWO.to_string())]);
+    for not in [format!("2\0{ONE}\0\0"), "1\0abc\0\0".to_string(), "fatal: no\n".to_string()] {
+        assert_eq!(merges_of(&not), [], "{not:?}");
+    }
 }
