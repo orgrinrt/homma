@@ -632,7 +632,7 @@ asks both before it moves anything, a dry run too, and so does each push. With t
 it asks whether a merge, a pick, a revert, a rebase or a mailbox is under way in the
 clone, and refuses naming it: a commit made there would end somebody's or come
 between the commits of one, a bump set aside would end a merge, and git switches to
-the release line over none of them.
+the release line, where that is another branch, over none of them.
 
 `drop_branch` is `forge_route delete-branch <repo root>
 <branch> <sha>`, which queues a branch the forge refuses to delete now for the
@@ -998,8 +998,12 @@ commit of a bump over a merge or a pick, and a rebase, a mailbox or a list of
 picks or reverts holds commits it has not made, which would land after the bump. A
 revert left by `--no-commit` is a change to files as any other, and the bump
 commits it. A file the command leaves in conflict refuses whatever began it, since
-it holds the marks of both sides. A branch, a tag or a stash it makes stays and
-goes nowhere, since every push names what it takes. It has no bound on its time: what
+it holds the marks of both sides. A file that was there before the command, and that
+git did not list, refuses the bump where git lists it as new, since the commit would
+publish what git ignored: the command moved it, and may copy it instead. One moved
+over a file git tracks is the change of that file. A branch, a tag or a stash it
+makes stays and goes nowhere, since every push names what it takes. It has no bound
+on its time: what
 making a repository's files takes is the repository's, and whoever started the run
 can end it.
 
@@ -1010,7 +1014,7 @@ it refuses the bump, naming which:
 - a line of those that move with the version, as the section on them says, that
   names a package at the version moved from;
 - a lock the bump moved that is gone, that holds no package any more, or that
-  names the bumped packages otherwise than its workspace takes them;
+  names a package taken by path otherwise than its workspace takes it;
 - a changelog without the block.
 
 A line at the version moved from refuses whether the command put it back or wrote
@@ -1022,12 +1026,12 @@ line of which moves, or in other words than those of the lines that do.
 A lock is asked about where the command wrote it. What it names at the version moved
 from can be right, a package of the same name taken from a directory whose manifest
 the bump does not write say, so its workspace is asked: the lock is updated once
-more, as the bump updates it, and then left as the command wrote it. Where a bumped
-package is named at another version after that, or no more, or was not named before,
-the lock refuses. A lock the command made again itself is taken so. One whose update
-cannot be made refuses only where it names the version moved from, since the command
-may have given its workspace something that has to be fetched. A run in which the
-version does not move runs none.
+more, as the bump updates it, and then left as the command wrote it. Where a package
+taken by path is named at another version after that, or no more, or was not named
+before, the lock refuses. A lock the command made again itself is taken so. One whose
+update cannot be made refuses only where it names a bumped package at the version
+moved from, since the command may have given its workspace something that has to be
+fetched. A run in which the version does not move runs none.
 
 The commit is made as any commit in the clone is, and each lock's update as any
 `cargo` there: the repository's own hooks, and cargo, are started with the
@@ -1057,14 +1061,19 @@ if it is the same file still, so that nothing else the disk has a link to is, an
 one made again is given its bytes while nobody but its owner may read it, and its
 own mode after. An entry that was only meant to be added is one again.
 
-What lies where a file or its directory was goes as well, once it is what the step
-made. A directory there is taken away when no file is left in it. A file git ignored
-before the step is known by what it is on the disk, whatever its name is since: it
-stays where the command moved it, named, and what it lies in the place of is not put
-back. One moved out of a directory git ignores whole is not known so, since no such
-directory is read. The files of a repository of its own that git does not track
-are that repository's, also where the command took away what made it one: none is
-deleted or committed, and the repository is named.
+What lies where a file or its directory was goes as well, a directory with all that
+is in it, where the step made it. A file is the step's where the disk says it was
+made after the step began, which a rename does not change. One that is older was
+there before, one git ignored that the command moved say, wherever it lay: it stays
+where it is, named, with the mode it has, and nothing is written over it. Where it
+lies in the place of a file that was held, the text of that one is written beside,
+under its name with `.was` after it, and the refusal says so. A file git tracks or
+the step holds is put back in any case, so one of those that was moved goes, and so
+does a further name of a file that has another. Where a disk does not say when a file
+was made, every one that is new to git is taken for the step's. The files of a
+repository of its own that git does not track are that repository's, also where the
+command took away what made it one: none is deleted or committed, and a refusal
+names the repository.
 
 A merge, a pick, a revert or a mailbox the command began is forgotten, as git's
 `--quit` has it, each of them where it began several, and so is a bisect. A rebase is
