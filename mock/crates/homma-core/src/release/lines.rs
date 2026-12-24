@@ -271,42 +271,67 @@ pub fn repo_commits(
         if rest.is_empty() {
             return Ok(false);
         }
-        lock_changes_repo(root, sha, own)
+        lock_changed(root, sha, LOCK, |p| {
+            name_of(p).is_some_and(|n| own.iter().any(|m| m.name == n))
+        })
     })
 }
 
-/// An own line's commits: each that changed a path under its directory.
+/// An own line's commits: each that changed a path under its directory, a lock there counting only
+/// where it changed the member itself or a package that is not taken by path. Such a lock moves with
+/// the repo's bump, and what a path gives has a manifest of its own that says what changed.
 fn own_commits(
     root: &Path,
-    dir: &str,
+    member: &Member,
     from: Option<&str>,
     head: &str,
 ) -> Result<Vec<Subject>, GitError> {
-    commits_where(root, from, head, |_, paths| {
-        Ok(paths.iter().any(|p| under(p, dir)))
+    let dir = dir_of(&member.manifest);
+    let is_lock = |path: &str| path.rsplit('/').next() == Some(LOCK);
+    commits_where(root, from, head, |sha, paths| {
+        let (locks, rest): (Vec<&String>, Vec<&String>) = paths
+            .iter()
+            .filter(|p| under(p, dir))
+            .partition(|p| is_lock(p));
+        if !rest.is_empty() {
+            return Ok(true);
+        }
+        for lock in locks {
+            if lock_changed(root, sha, lock, |p| {
+                p.get("source").is_none() && name_of(p) != Some(&member.name)
+            })? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     })
 }
 
-/// Whether `sha`'s change to the root lockfile changed a package on no own
-/// line: the lock before and after, with the own lines' packages and every
-/// reference to them taken out, differ. A lock that does not read counts as
-/// the repo's.
-fn lock_changes_repo(root: &Path, sha: &str, own: &[Member]) -> Result<bool, GitError> {
+/// The name of a package of a lock.
+fn name_of(package: &toml::Value) -> Option<&str> {
+    package.get("name").and_then(toml::Value::as_str)
+}
+
+/// Whether `sha`'s change to the lock at `lock` changed more than the packages `apart` takes: the
+/// lock before and after, with those and every reference to them taken out, differ. A lock that does
+/// not read, or was not there, counts as changed.
+fn lock_changed(
+    root: &Path,
+    sha: &str,
+    lock: &str,
+    apart: impl Fn(&toml::Value) -> bool,
+) -> Result<bool, GitError> {
     if git::parent_count(root, sha)? == 0 {
         return Ok(true);
     }
-    let names: Vec<&str> = own.iter().map(|m| m.name.as_str()).collect();
     let rest = |text: Option<String>| -> Option<Vec<toml::Value>> {
         let doc = toml::from_str::<toml::Value>(&text?).ok()?;
         let packages = doc.get("package")?.as_array()?;
+        let (out, kept): (Vec<&toml::Value>, Vec<&toml::Value>) =
+            packages.iter().partition(|p| apart(p));
+        let names: Vec<&str> = out.into_iter().filter_map(name_of).collect();
         Some(
-            packages
-                .iter()
-                .filter(|p| {
-                    !p.get("name")
-                        .and_then(toml::Value::as_str)
-                        .is_some_and(|n| names.contains(&n))
-                })
+            kept.into_iter()
                 .map(|p| {
                     let mut p = p.clone();
                     if let Some(deps) = p
@@ -324,8 +349,8 @@ fn lock_changes_repo(root: &Path, sha: &str, own: &[Member]) -> Result<bool, Git
                 .collect(),
         )
     };
-    let before = rest(git::show(root, &format!("{sha}^1"), LOCK)?);
-    let after = rest(git::show(root, sha, LOCK)?);
+    let before = rest(git::show(root, &format!("{sha}^1"), lock)?);
+    let after = rest(git::show(root, sha, lock)?);
     Ok(match (before, after) {
         (Some(b), Some(a)) => b != a,
         _ => true,
@@ -340,15 +365,14 @@ pub fn read(root: &Path, own: &[Member], head: &str, date: &str) -> Result<Vec<L
         let to = workspace::version_in_tree(root, m)
             .ok_or_else(|| ReadError::NoVersion(m.name.clone()))?;
         let last = last_tag(&tags, &m.name);
-        let dir = dir_of(&m.manifest);
         let (from, commits) = match &last {
             Some((t, _)) => {
                 (
                     workspace::version_at(root, t, &m.manifest)?,
-                    own_commits(root, dir, Some(t), head)?,
+                    own_commits(root, m, Some(t), head)?,
                 )
             },
-            None => (None, own_commits(root, dir, None, head)?),
+            None => (None, own_commits(root, m, None, head)?),
         };
         out.push(Line {
             name: m.name.clone(),
@@ -471,3 +495,7 @@ pub fn moving(
 #[cfg(test)]
 #[path = "lines_tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+#[path = "lines_lock_tests.rs"]
+mod lock_tests;

@@ -47,24 +47,13 @@ fn a_command_that_edits_what_it_staged_has_the_file_as_it_is_committed() {
     assert!(git::is_clean(f.root()).unwrap());
 }
 
-#[test]
-fn an_entry_that_is_only_meant_to_be_added_is_named_where_a_refusal_loses_it() {
-    // Mutation: an index that comes back without the entry and a refusal that says nothing of it.
-    let f = commanded("exit 3\n");
-    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
-    put(&f, "meant.rs", "// meant");
-    f.git(&["add", "--intent-to-add", "meant.rs"]);
-    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
-    assert!(
-        said.contains("not all of the tree") && said.contains("meant.rs"),
-        "{said}"
-    );
-    assert_eq!(read(&f, "meant.rs"), "// meant");
-}
-
 /// The bump of `plan` made on `f` as it is, by a run whose manifest names a token in each of
 /// `secrets`.
-fn stepped(f: &Fixture, plan: &Plan, secrets: &[String]) -> Result<String, ReleaseError> {
+pub(super) fn stepped(
+    f: &Fixture,
+    plan: &Plan,
+    secrets: &[String],
+) -> Result<String, ReleaseError> {
     let runner = Updating::new();
     let forge = Recorder::default();
     let p = published();
@@ -88,7 +77,7 @@ fn linked(name: &str, to: &str, script: &str) -> Fixture {
 }
 
 /// Refused before a write, whether its command would fail or not, over `name` and for `why`.
-fn refused_over_a_link(name: &str, to: &str, why: &str, prepare: impl Fn(&Fixture)) {
+pub(super) fn refused_over_a_link(name: &str, to: &str, why: &str, prepare: impl Fn(&Fixture)) {
     for script in ["exit 3\n", "sh make.sh\n"] {
         let f = linked(name, to, script);
         prepare(&f);
@@ -303,7 +292,7 @@ fn a_command_that_commits_is_said_once_and_not_as_one_that_failed() {
 }
 
 /// A crate named `name` at 0.1.0 with nothing in it, at `dir`.
-fn empty_crate(f: &Fixture, dir: &str, name: &str, version: &str) {
+pub(super) fn empty_crate(f: &Fixture, dir: &str, name: &str, version: &str) {
     put(
         f,
         &format!("{dir}/Cargo.toml"),
@@ -314,7 +303,7 @@ fn empty_crate(f: &Fixture, dir: &str, name: &str, version: &str) {
 
 /// A cargo workspace of its own at `fork`, whose one package takes each of `deps`, a name and the
 /// directory it lies in from there, with its lock.
-fn fork(f: &Fixture, deps: &[(&str, &str)]) {
+pub(super) fn fork(f: &Fixture, deps: &[(&str, &str)]) {
     let taken: String = deps
         .iter()
         .map(|(name, at)| format!("{name} = {{ path = \"{at}\" }}\n"))

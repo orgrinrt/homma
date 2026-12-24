@@ -8,22 +8,12 @@
 
 use std::path::Path;
 
-use super::as_found::AsFound;
+use super::as_found::{AsFound, under_way};
+use super::locks::{Locks, Updated};
 use super::plan::Plan;
 use super::run::{ReleaseError, Setup};
 use super::workspace::{self, Layout};
-use super::{
-    changelog,
-    git,
-    landing,
-    leads,
-    lines,
-    locks,
-    plan,
-    pre_release,
-    version,
-    version_lines,
-};
+use super::{changelog, git, landing, leads, lines, plan, pre_release, version, version_lines};
 
 /// The bump commit on the checked-out trunk, and its sha. A trunk already at the planned version,
 /// with the changelog already holding its heading, gets no commit, and its tip is what is returned;
@@ -59,6 +49,7 @@ fn written(
         }
     }
     let version_moves = plan.current != plan.next;
+    let locks = Locks::new(root, &plan.layout, &plan.current, &plan.next);
     let mut updated = Vec::new();
     if !version_moves && has_block && paths.is_empty() {
         return Ok(git::head(root)?);
@@ -86,13 +77,7 @@ fn written(
         }
         paths.extend(manifests(plan));
         for lock in &plan.locks {
-            updated.push(locks::update(
-                setup.runner,
-                root,
-                &plan.layout,
-                &plan.current,
-                lock,
-            )?);
+            updated.push(locks.update(setup.runner, lock)?);
             if untracked != Some(lock.as_str()) {
                 paths.push(lock.clone());
             }
@@ -104,9 +89,9 @@ fn written(
     }
     for hook in &plan.hooks {
         pre_release::run(setup, root, hook, &plan.current, &plan.next)?;
-        let left = match found.moved()? {
-            None => undone(root, plan, &updated)?,
-            moved => moved,
+        let left = match found.moved()?.or_else(|| found.begun().map(under_way)) {
+            None => undone(root, plan, &locks, &updated)?,
+            left => left,
         };
         if let Some(left) = left {
             return Err(ReleaseError::PreReleaseLeft {
@@ -133,11 +118,12 @@ fn written(
 }
 
 /// What of the bump written at `root` is no longer as `plan` has it, or none where all of it is:
-/// the version, the locks it `updated` and the blocks.
+/// the version, the lines that name it, the locks it `updated` and the blocks.
 fn undone(
     root: &Path,
     plan: &Plan,
-    updated: &[locks::Updated],
+    locks: &Locks<'_>,
+    updated: &[Updated],
 ) -> Result<Option<String>, ReleaseError> {
     match plan::working_version(root, plan.repo_kind, &plan.layout) {
         Ok(version) if version == plan.next => {},
@@ -152,8 +138,20 @@ fn undone(
             return Ok(Some(format!("no version reads from {files}: {unread}")));
         },
     }
+    let lines = version_lines::moving(root, plan.repo_kind, &plan.layout)
+        .and_then(|moving| version_lines::planned(root, &moving, &plan.current, &plan.next));
+    match lines.map(|lines| lines.moved.into_iter().next()) {
+        Ok(None) => {},
+        Ok(Some(line)) => {
+            return Ok(Some(format!(
+                "{}:{} names {} at {} again",
+                line.file, line.line, line.package, line.from
+            )));
+        },
+        Err(unread) => return Ok(Some(unread.to_string())),
+    }
     for lock in updated {
-        if let Some(why) = lock.undone(root, &plan.layout, &plan.current)? {
+        if let Some(why) = locks.undone(lock)? {
             return Ok(Some(why));
         }
     }
@@ -214,19 +212,23 @@ fn refuse_uncommittable(
                 .cloned(),
         );
     }
-    let refused = |file: String, why: &'static str| {
+    let refused = |file: String, why: &str| {
         Err(ReleaseError::NotCommittable {
             file,
-            why,
+            why: why.to_string(),
         })
     };
     // each path git is asked of, and what it is called in a refusal
     let mut asked: Vec<(String, String)> = Vec::new();
     for file in files {
-        match leads::end(root, &file)? {
-            Err(why) => return refused(file, why),
-            Ok(end) if end != file => asked.push((end.clone(), format!("{file}, a link to {end}"))),
-            Ok(_) => {},
+        match leads::end(root, &file) {
+            // links in a circle among them, in the words the machine has for it
+            Err(why) => return refused(file, &format!("where it leads cannot be read: {why}")),
+            Ok(Err(why)) => return refused(file, why),
+            Ok(Ok(end)) if end != file => {
+                asked.push((end.clone(), format!("{file}, a link to {end}")));
+            },
+            Ok(Ok(_)) => {},
         }
         asked.push((file.clone(), file));
     }

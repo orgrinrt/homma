@@ -142,7 +142,7 @@ fn two_workspaces() -> Fixture {
 
 /// Everything a refused step may have touched, as text: the branches, what is checked out, what git
 /// says of the tree, what the index holds with what is set on each entry, and every file on disk
-/// whatever git says of it.
+/// with its mode, whatever git says of it.
 fn stood(f: &Fixture) -> String {
     let mut files = Vec::new();
     let mut dirs = vec![f.root().to_path_buf()];
@@ -158,7 +158,9 @@ fn stood(f: &Fixture) -> String {
                 files.push(format!("{at:?} to {:?}", std::fs::read_link(&at).unwrap()));
             } else {
                 let held = std::fs::read(&at).unwrap();
-                files.push(format!("{at:?} {}", String::from_utf8_lossy(&held)));
+                let mode = std::fs::metadata(&at).unwrap().permissions();
+                let held = String::from_utf8_lossy(&held);
+                files.push(format!("{at:?} {mode:?} {held}"));
             }
         }
     }
@@ -445,6 +447,9 @@ fn a_file_the_bump_writes_through_a_link_is_committed_where_it_lies() {
 
 #[path = "run_bump_again_tests.rs"]
 mod again;
+
+#[path = "run_bump_left_tests.rs"]
+mod left;
 
 #[path = "run_bump_locks_tests.rs"]
 mod locks;
