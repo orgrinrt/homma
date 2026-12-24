@@ -7,7 +7,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
-use std::fs::{File, Metadata, Permissions};
+use std::fs::{File, Metadata};
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -253,14 +253,14 @@ impl Before {
         }
     }
 
-    /// `bytes`, which were at `at`, in a file beside it with the mode `mode`, written at the first call
-    /// for `at`, and where that is; or why it could not be, by which the file `id`, which had them, is
-    /// put back nowhere.
+    /// `bytes`, which were at `at`, in a file beside it, written at the first call for `at`, and where
+    /// that is; or why it could not be, by which the file `id`, which had them, is put back nowhere.
+    /// It is its owner's alone whatever the mode of that file, since the directory it is in can let in
+    /// more than the one the file was in.
     pub(super) fn beside(
         &self,
         at: &Path,
         bytes: &[u8],
-        mode: &Permissions,
         id: Option<Id>,
     ) -> Result<PathBuf, String> {
         if let Some(beside) = self.beside.borrow().get(at) {
@@ -268,8 +268,7 @@ impl Before {
         }
         let written = || {
             let (mut file, to) = self.made_beside(at)?;
-            let done = file.write_all(bytes);
-            if let Err(e) = done.and_then(|()| std::fs::set_permissions(&to, mode.clone())) {
+            if let Err(e) = file.write_all(bytes) {
                 // half a text is none, and the file is this one's own
                 std::fs::remove_file(&to)?;
                 return Err(e);
@@ -283,6 +282,18 @@ impl Before {
         let mut all = self.beside.borrow_mut();
         all.insert(at.to_path_buf(), beside.clone());
         beside
+    }
+
+    /// `why` the file at `at` could not be put back, with where its text is, or that it is nowhere.
+    pub(super) fn told(&self, at: &Path, why: ReleaseError) -> ReleaseError {
+        let more = match self.beside.borrow().get(at) {
+            Some(Ok(to)) if to.symlink_metadata().is_ok() => {
+                format!("what was there is in {}", to.display())
+            },
+            Some(Err(e)) => format!("what was there could not be kept: {e}"),
+            _ => return why,
+        };
+        std::io::Error::other(format!("{why}; {more}")).into()
     }
 
     /// The file `id` is in its place at `at` again, so its text is needed nowhere else.
@@ -327,6 +338,11 @@ impl Before {
         Ok(())
     }
 
+    /// The same as [`Before::cleared`] of a place that nothing was in, so that what goes is new.
+    pub(super) fn cleared_new(&self, at: &Path) -> Result<(), ReleaseError> {
+        if self.is_dir(at) { self.cleared(at) } else { self.gone_new(at) }
+    }
+
     /// The same of whatever is at `at`, a directory with all that is in it.
     pub(super) fn cleared(&self, at: &Path) -> Result<(), ReleaseError> {
         if !std::fs::symlink_metadata(at).is_ok_and(|there| there.is_dir()) {
@@ -337,10 +353,11 @@ impl Before {
             return Err(std::io::Error::other(why).into());
         }
         let empty = std::fs::read_dir(at)?.next().is_none();
-        std::fs::remove_dir_all(at)?;
+        // one that ends halfway has taken files away as well
+        let done = std::fs::remove_dir_all(at);
         if !empty {
             self.note_away(at);
         }
-        Ok(())
+        Ok(done?)
     }
 }

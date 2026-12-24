@@ -416,8 +416,9 @@ pub fn tag_annotated(cwd: &Path, name: &str, sha: &str, message: &str) -> Result
 /// which is what naming the paths on the commit guarantees. A path in a directory git ignores is
 /// staged as any other: the caller named it.
 pub fn commit_paths(cwd: &Path, paths: &[&str], message: &str) -> Result<String, GitError> {
-    let forced: Vec<&str> = ["add", "--force", "--"]
+    let forced: Vec<&str> = COMPARES
         .iter()
+        .chain(&["add", "--force", "--"])
         .chain(paths)
         .copied()
         .collect();

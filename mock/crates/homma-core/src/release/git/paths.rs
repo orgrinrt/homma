@@ -38,7 +38,10 @@ pub fn stage(cwd: &Path, specs: &[&str]) -> Result<(), GitError> {
 /// Commit what is at `specs` and nothing else that may be staged, which is what naming the paths on
 /// the commit guarantees.
 pub fn commit_staged(cwd: &Path, specs: &[&str], message: &str) -> Result<String, GitError> {
-    paths(cwd, &["commit", "--quiet", "-m", message], specs)?;
+    // without the settings a call over paths is given, which git would hand on to the hooks; what is at
+    // `specs` was staged by them
+    let args = ["commit", "--quiet", "-m", message, "--"];
+    git(cwd, &[&args[..], specs].concat())?;
     head(cwd)
 }
 

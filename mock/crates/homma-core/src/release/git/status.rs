@@ -44,14 +44,20 @@ pub fn status_entries(cwd: &Path, extra: &[&str]) -> Result<Vec<StatusEntry>, Gi
     Ok(entries(&git(cwd, &arguments(extra))?.stdout))
 }
 
-/// The same, and the first directory git says it could not open, in which it lists nothing.
+/// The same, and the first directory outside its submodules that git says it could not open, in which
+/// it lists nothing.
 pub fn status_whole(
     cwd: &Path,
     extra: &[&str],
 ) -> Result<(Vec<StatusEntry>, Option<String>), GitError> {
     // the words of git's warning are read, so they are asked for as they are written
-    let out = checked(named(cwd, &arguments(extra), &[("LC_ALL", "C")], None)?)?;
-    Ok((entries(&out.stdout), unopened(&out.stderr)))
+    let ask = |extra: &[&str]| checked(named(cwd, &arguments(extra), &[("LC_ALL", "C")], None)?);
+    let out = ask(extra)?;
+    let warned = unopened(&out.stderr).is_some();
+    // one in a submodule is named by its path in there, and holds nothing of this repository
+    let outside = [extra, &["--ignore-submodules=all"]].concat();
+    let what = if warned { unopened(&ask(&outside)?.stderr) } else { None };
+    Ok((entries(&out.stdout), what))
 }
 
 /// The directory the first warning of `said` names as one that could not be opened.

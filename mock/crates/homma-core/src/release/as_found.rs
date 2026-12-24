@@ -56,7 +56,7 @@ pub struct AsFound<'a> {
     subs:    Vec<(String, Held)>,
     /// Every path that is tracked as a submodule and is there.
     linked:  Vec<String>,
-    /// Which directory each of those is, wherever it is moved to.
+    /// Which directory each of those is, and each repository that was held, wherever it is moved to.
     modules: HashSet<Id>,
     /// Every tracked file git was told to pass over a change in.
     passed:  Vec<String>,
@@ -106,7 +106,12 @@ impl<'a> AsFound<'a> {
         let before = Before::since(start, root, by_git.chain(files), named);
         let mut subs = Vec::new();
         let mut linked = Vec::new();
-        let mut modules = HashSet::new();
+        // a repository git listed may be moved as a file it listed may
+        let of_dir = |path: &String| {
+            let there = root.join(path).symlink_metadata().ok()?;
+            there.is_dir().then(|| id_of(&there)).flatten()
+        };
+        let mut modules: HashSet<Id> = held.iter().filter_map(|(path, _)| of_dir(path)).collect();
         for path in tracked {
             let at = root.join(&path);
             if !at.is_dir() {
@@ -226,16 +231,25 @@ impl<'a> AsFound<'a> {
             )));
         }
         let gained = self.gained()?;
-        let is_new = |e: &&StatusEntry| e.xy == UNTRACKED || e.xy.contains('A');
+        // what git ignored or was held is not committed, staged by the command or not; git lists a
+        // repository that is staged by its name alone
+        let as_it_was = |path: &str| {
+            let within = format!("{path}/");
+            self.ignored(path) || self.ignored(&within) || self.holds(&within)
+        };
+        let is_new =
+            |e: &&StatusEntry| (e.xy == UNTRACKED || e.xy.contains('A')) && !as_it_was(&e.path);
         let moved = gained.iter().filter(is_new).find(|e| {
             let at = self.root.join(&e.path);
             self.before.was_there(&at) || self.before.was_directory(&at, &self.modules)
         });
         Ok(moved.map(|e| {
-            format!(
-                "{} was there before under another name; a copy of it can be committed",
-                e.path
-            )
+            let would = if self.root.join(&e.path).is_dir() {
+                ", and would be committed as a submodule with no address"
+            } else {
+                "; a copy of it can be committed"
+            };
+            format!("{} was there before under another name{would}", e.path)
         }))
     }
 

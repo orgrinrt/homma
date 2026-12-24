@@ -104,12 +104,14 @@ fn a_refusal_says_what_it_took_away() {
     // Mutation: what cannot be told from the command's own taken away with nothing said, a file
     // another program made meanwhile among it.
     let (f, plan) = tracking(
-        "echo x > one.md\nrm a.rs\nmkdir a.rs\necho x > a.rs/x\nrm -r keep\necho x > keep",
-        &["a.rs", "keep/in"],
+        "echo x > one.md\nrm a.rs\nmkdir a.rs\necho x > a.rs/x\nrm -r keep\necho x > keep\necho x > owed.rs",
+        &["a.rs", "keep/in", "owed.rs"],
     );
+    // one its owner had deleted and the command made again
+    std::fs::remove_file(f.root().join("owed.rs")).unwrap();
     let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
     let taken = said.split("what was new was taken away: ").nth(1).unwrap();
-    for path in ["one.md", "a.rs", "keep"] {
+    for path in ["one.md", "a.rs", "keep", "owed.rs"] {
         assert!(taken.split(", ").any(|named| named == path), "{said}");
     }
     assert!(!said.contains("not all of the tree"), "{said}");
@@ -149,14 +151,24 @@ fn a_repository_git_ignored_refuses_a_bump_that_would_hold_it_as_a_submodule() {
         let (f, plan) = tracking(&format!("sh make.sh\n{moves}\nexit 0"), &[]);
         repository(&f.root().join("private-repo"));
         let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
-        assert!(
-            said.contains("ended well") && said.contains("seen/ was there before")
-                || said.contains("seen was there before"),
-            "{said}"
-        );
+        let named = ["seen/ was there before", "seen was there before"];
+        let named = named.iter().any(|named| said.contains(named));
+        assert!(said.contains("ended well") && named, "{said}");
+        assert!(said.contains("a submodule with no address"), "{said}");
         assert!(f.root().join("seen/.git/HEAD").exists(), "{said}");
     }
-    // the control: a submodule is moved as any other path of git's
+    // the controls: one that is staged where it lies is not committed, as no file git ignored is
+    let staged = "sh make.sh\ngit add -f private-repo ignored.txt 2>&1\nexit 0";
+    let (f, plan) = tracking(staged, &[]);
+    repository(&f.root().join("private-repo"));
+    put(&f, "ignored.txt", "a token\n");
+    let bump = stepped(&f, &plan, &[]).unwrap();
+    let held = f.git(&["ls-tree", "-r", "--name-only", &bump]);
+    assert!(
+        !held.contains("private-repo") && !held.contains("ignored.txt"),
+        "{held}"
+    );
+    // and a submodule is moved as any other path of git's
     let (f, _) = tracking("", &[]);
     repository(&f.root().join("sub"));
     put(
@@ -182,18 +194,26 @@ fn a_clone_with_a_directory_git_cannot_open_is_refused_before_a_write() {
     let deep = format!(
         "i=0; while [ $i -lt 21 ]; do mkdir {name} && cd -P {name} 2>&1; i=$((i+1)); done; : > file"
     );
-    let made = std::process::Command::new("sh")
-        .args(["-c", &deep])
-        .current_dir(f.root())
-        .output()
-        .unwrap();
-    assert!(made.status.success());
+    let make = |at: &Path| {
+        let mut sh = std::process::Command::new("sh");
+        let made = sh.args(["-c", &deep]).current_dir(at).output().unwrap();
+        assert!(made.status.success());
+    };
+    make(f.root());
     let manifest = read(&f, "Cargo.toml");
     let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
     assert!(said.contains("could not open ddd"), "{said}");
     assert!(said.contains("nothing was written"), "{said}");
     assert_eq!(read(&f, "Cargo.toml"), manifest);
     assert!(!f.root().join("ran.txt").exists());
+    // the control: one in a submodule holds nothing that could be new to this repository
+    let (f, _) = tracking("", &[]);
+    repository(&f.root().join("sub"));
+    put(&f, "broken.sh", "sh make.sh\n");
+    land(&f);
+    let plan = patch(&f, &Updating::new(), true).unwrap().unwrap_err();
+    make(&f.root().join("sub"));
+    stepped(&f, &plan, &[]).unwrap();
 }
 
 #[test]

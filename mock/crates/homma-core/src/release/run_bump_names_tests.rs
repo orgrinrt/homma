@@ -32,8 +32,6 @@ fn the_last_name_of_a_file_stays_where_two_were_moved_over_tracked_files() {
         let (f, plan) = tracking(script, &[
             "a.rs", "b.rs", "s/t/a.rs", "s/t/b.rs", "cfg/a", "cfg/b",
         ]);
-        // of another length than the tracked ones: git can be told to compare no more than that and the
-        // second a file was written in
         put(&f, "private/a", TOKEN);
         std::fs::hard_link(f.root().join("private/a"), f.root().join("private/b")).unwrap();
         let said = stepped(&f, &plan, &[]).unwrap_err().to_string();

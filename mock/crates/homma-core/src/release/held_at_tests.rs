@@ -125,10 +125,7 @@ fn a_text_written_beside_stays_with_the_directory_it_is_in() {
     let new = dir.path().join("new");
     std::fs::create_dir(&new).unwrap();
     std::fs::write(new.join("made"), "made\n").unwrap();
-    let mode = Permissions::from_mode(0o600);
-    before
-        .beside(&new.join("notes"), b"mine\n", &mode, None)
-        .unwrap();
+    before.beside(&new.join("notes"), b"mine\n", None).unwrap();
     assert!(before.cleared(&new).is_err());
     let was = new.join("notes.was");
     assert_eq!(std::fs::read_to_string(&was).unwrap(), "mine\n");
@@ -147,7 +144,7 @@ fn a_text_written_beside_is_not_taken_for_the_held_file_whose_number_it_has() {
     );
     let mode = Permissions::from_mode(0o100_600);
     before
-        .beside(&dir.path().join("notes"), b"mine\n", &mode, None)
+        .beside(&dir.path().join("notes"), b"mine\n", None)
         .unwrap();
     let was = dir.path().join("notes.was");
     let number = id_of(&std::fs::metadata(&was).unwrap());
@@ -179,9 +176,9 @@ fn a_directory_where_a_link_leads_is_not_cleared() {
 }
 
 #[test]
-fn a_text_written_beside_is_its_owner_s_alone_until_it_has_the_mode_of_its_file() {
-    // Mutation: the file made as any, by which others read the text before its mode is set; or its
-    // mode never set, which a file that is its owner's alone cannot tell.
+fn a_text_beside_is_its_owner_s_alone_whatever_its_file_and_gets_its_mode_in_its_place() {
+    // Mutation: the file made as any, or given the mode of its own beside, by which a text out of a
+    // directory nobody else may enter is read where it waits.
     let dir = tempfile::tempdir().unwrap();
     let before = Before::since(
         SystemTime::UNIX_EPOCH,
@@ -191,13 +188,14 @@ fn a_text_written_beside_is_its_owner_s_alone_until_it_has_the_mode_of_its_file(
     );
     let (_, at) = before.made_beside(&dir.path().join("empty")).unwrap();
     assert_eq!(mode(&at), 0o600);
-    for (name, is) in [("open", 0o644), ("shared", 0o640), ("private", 0o400)] {
-        let given = Permissions::from_mode(0o100_000 | is);
-        before
-            .beside(&dir.path().join(name), b"mine\n", &given, None)
-            .unwrap();
-        assert_eq!(mode(&dir.path().join(format!("{name}.was"))), is, "{name}");
-    }
+    let shut = dir.path().join("shut");
+    let held = Held::File(b"mine\n".to_vec(), Permissions::from_mode(0o100_644), None);
+    held.save(&shut.join("notes"), &before);
+    assert_eq!(mode(&dir.path().join("notes.was")), 0o600);
+    std::fs::create_dir(&shut).unwrap();
+    held.put_at(&shut.join("notes"), &before).unwrap();
+    assert_eq!(mode(&shut.join("notes")), 0o644);
+    assert!(!dir.path().join("notes.was").exists());
 }
 
 #[test]

@@ -58,25 +58,33 @@ impl Held {
         }
     }
 
-    /// What is at `at` now, nothing where the way there is none any more.
-    fn now(at: &Path, before: &Before) -> Result<Self, ReleaseError> {
-        match before.way_to(at) {
-            Ok(()) => Held::at(at),
-            Err(_) => Ok(Held::Nothing),
+    /// What is at `at` now, nothing where the way there is none any more. The very file that was held
+    /// is opened to its owner where a command took from everybody the right to read it.
+    fn now(&self, at: &Path, before: &Before) -> Result<Self, ReleaseError> {
+        if before.way_to(at).is_err() {
+            return Ok(Held::Nothing);
         }
+        let read = Held::at(at);
+        let is_it =
+            |there: Metadata| there.is_file() && self.id().is_some() && id_of(&there) == self.id();
+        if read.is_err() && std::fs::symlink_metadata(at).is_ok_and(is_it) {
+            std::fs::set_permissions(at, owners_alone(at, 0o600)?)?;
+            return Held::at(at);
+        }
+        read
     }
 
     /// The text that was at `at` written beside it where it is not there as it was, before anything is
     /// taken away; and what nothing puts back known as that, a link that leads elsewhere among it.
     pub(super) fn save(&self, at: &Path, before: &Before) {
         // what cannot be read is not as it was either
-        let there = Held::now(at, before).ok();
+        let there = self.now(at, before).ok();
         match self {
-            Held::File(bytes, mode, id) => {
+            Held::File(bytes, _, id) => {
                 let same =
                     matches!(&there, Some(Held::File(now, _, is)) if now == bytes && is == id);
                 if !same || before.is_kept(at) {
-                    let _ = before.beside(at, bytes, mode, *id);
+                    let _ = before.beside(at, bytes, *id);
                 }
             },
             Held::Link(to, id) if !matches!(&there, Some(Held::Link(now, _)) if now == to) => {
@@ -90,13 +98,13 @@ impl Held {
     /// there, or where its directory was, that stays and so does a file's text beside it, which the
     /// refusal says.
     pub(super) fn put_at(&self, at: &Path, before: &Before) -> Result<(), ReleaseError> {
-        let there = Held::now(at, before)?;
+        let there = self.now(at, before).map_err(|why| before.told(at, why))?;
         if there == *self {
             // another name of it was written, or nothing of it had changed
             return Ok(before.is_back(at, self.id())?);
         }
         match self {
-            Held::Nothing => before.cleared(at),
+            Held::Nothing => before.cleared_new(at),
             Held::File(bytes, mode, id) => {
                 // the very file is written where it lies, so nothing else is written with it; one
                 // written beside can have the number of a file that was deleted
@@ -108,26 +116,19 @@ impl Held {
                     _ => (None, false, false),
                 };
                 if same && now == Some(bytes) {
-                    std::fs::set_permissions(at, mode.clone())?;
+                    given(at, mode)?;
                     return Ok(before.is_back(at, *id)?);
                 }
-                let beside = before.beside(at, bytes, mode, *id);
+                let beside = before.beside(at, bytes, *id);
                 let done = if same {
                     written_over(at, bytes, open)
                 } else {
                     moved_in(at, bytes, beside.as_deref().ok(), before)
                 };
-                let done = done.and_then(|()| Ok(std::fs::set_permissions(at, mode.clone())?));
-                let kept = match (done, beside) {
-                    (Ok(()), _) => return Ok(before.is_back(at, *id)?),
-                    // it is in its place, and its mode alone was refused
-                    (Err(why), Ok(to)) if to.symlink_metadata().is_err() => why.to_string(),
-                    (Err(why), Ok(to)) => format!("{why}; what was there is in {}", to.display()),
-                    (Err(why), Err(e)) => {
-                        format!("{why}; what was there could not be kept: {e}")
-                    },
-                };
-                Err(std::io::Error::other(kept).into())
+                match done.and_then(|()| given(at, mode)) {
+                    Ok(()) => Ok(before.is_back(at, *id)?),
+                    Err(why) => Err(before.told(at, why)),
+                }
             },
             Held::Link(to, id) => {
                 // one made again to lead to the same is as good
@@ -327,6 +328,14 @@ impl Modes {
             (path, done.map_err(ReleaseError::from))
         }))
     }
+}
+
+/// What is at `at` given the mode `mode` where it has another, which its owner alone may do.
+fn given(at: &Path, mode: &Permissions) -> Result<(), ReleaseError> {
+    if !has(at, mode) {
+        std::fs::set_permissions(at, mode.clone())?;
+    }
+    Ok(())
 }
 
 /// Whether what is at `at` has the mode `mode`, and is no link.
