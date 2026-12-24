@@ -481,6 +481,8 @@ pub(crate) fn badges_cmd(globals: &Globals, cfg: &Config, repo: &str) -> Result<
     let layout = homma_core::release::workspace::layout(root, kind, name)?;
     let v = plan::working_version(root, kind, &layout)?;
     let files = badges::files(&run, &v);
+    // asked first, as a run asks it, since the branch here moves before the push
+    git::takes_one_ref(root, "origin")?;
     let sha = badges::write(root, &files)?;
     git::push(root, "origin", &git::Pushed::branch(badges::BRANCH), true)?;
     finish(globals, Report {

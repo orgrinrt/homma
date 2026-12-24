@@ -11,7 +11,7 @@ use super::*;
 const TOOLCHAIN: &str = include_str!("../../../../rust-toolchain.toml");
 
 /// Runs cargo's update and any program but cargo for real, and records the rest as `Fake` does.
-struct Updating {
+pub(super) struct Updating {
     fake:  Fake,
     /// The directory, from the root, whose update fails with what cargo is made to say.
     fails: Option<&'static str>,
@@ -21,7 +21,7 @@ struct Updating {
 const SAID: &str = "error: no matching package named `far` found";
 
 impl Updating {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::failing(None)
     }
 
@@ -75,7 +75,7 @@ fn land(f: &Fixture) {
     f.git(&["push", "--quiet", "origin", "dev"]);
 }
 
-fn patch(
+pub(super) fn patch(
     f: &Fixture,
     runner: &dyn Runner,
     dry: bool,
@@ -142,11 +142,12 @@ fn two_workspaces() -> Fixture {
 
 /// Everything a refused step may have touched, as text: the branches, what is checked out, what git
 /// says of the tree, what the index holds with what is set on each entry, and every file on disk
-/// with its mode, whatever git says of it.
+/// with its mode and its directory's, whatever git says of it.
 fn stood(f: &Fixture) -> String {
     let mut files = Vec::new();
     let mut dirs = vec![f.root().to_path_buf()];
     while let Some(dir) = dirs.pop() {
+        let open = std::fs::metadata(&dir).unwrap().permissions();
         for entry in std::fs::read_dir(dir).unwrap() {
             let at = entry.unwrap().path();
             let kind = std::fs::symlink_metadata(&at).unwrap().file_type();
@@ -160,7 +161,7 @@ fn stood(f: &Fixture) -> String {
                 let held = std::fs::read(&at).unwrap();
                 let mode = std::fs::metadata(&at).unwrap().permissions();
                 let held = String::from_utf8_lossy(&held);
-                files.push(format!("{at:?} {mode:?} {held}"));
+                files.push(format!("{at:?} {mode:?} in {open:?} {held}"));
             }
         }
     }
@@ -448,11 +449,23 @@ fn a_file_the_bump_writes_through_a_link_is_committed_where_it_lies() {
 #[path = "run_bump_again_tests.rs"]
 mod again;
 
+#[path = "run_bump_back_tests.rs"]
+mod back;
+
+#[path = "run_bump_begun_tests.rs"]
+mod begun;
+
 #[path = "run_bump_left_tests.rs"]
 mod left;
 
 #[path = "run_bump_locks_tests.rs"]
 mod locks;
+
+#[path = "run_bump_moved_tests.rs"]
+mod moved;
+
+#[path = "run_bump_names_tests.rs"]
+mod names;
 
 #[path = "run_bump_refusal_tests.rs"]
 mod refusal;

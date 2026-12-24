@@ -367,6 +367,10 @@ pub fn release(
 ) -> Result<Result<Released, Plan>, ReleaseError> {
     let aim = aim.into();
     git::takes_one_ref(root, setup.remote)?;
+    // asked before anything moves, since a reset below would end a merge
+    if let Some(what) = git::under_way(root) {
+        return Err(ReleaseError::UnderWay(what));
+    }
     // a bump a stopped run left is set aside, so the first three steps see
     // the commit the gate measured, and put back wherever the run stops short
     // of taking it

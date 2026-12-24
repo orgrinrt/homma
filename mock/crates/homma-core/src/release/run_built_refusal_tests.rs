@@ -135,7 +135,7 @@ fn a_merge_the_forge_holds_of_another_tree_than_the_built_one_is_refused_and_not
         !f.git(&["tag", "--list"]).contains("v0.1.1"),
         "nothing tagged"
     );
-    let remote = sh::run(f.origin(), "git", &["tag", "--list"]).unwrap();
+    let remote = crate::testing::git_at(f.origin(), &["tag", "--list"]).unwrap();
     assert!(!remote.stdout.contains("v0.1.1"), "nothing pushed");
     // control: the merge's own tree is built from, and the merge is tagged
     let own = f.git(&["rev-parse", &format!("{merge}^{{tree}}")]);

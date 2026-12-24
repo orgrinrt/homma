@@ -64,7 +64,7 @@ fn a_post_names_its_commit_in_full_whatever_was_typed() {
     let cfg = dir.path().join("homma.toml");
     std::fs::write(&cfg, minimal_config_toml()).unwrap();
     committed_crate(dir.path(), "x");
-    let out = std::process::Command::new("git")
+    let out = homma_core::testing::git_command()
         .args(["-C", dir.path().join("x").to_str().unwrap(), "rev-parse", "HEAD"])
         .output()
         .unwrap();
@@ -368,7 +368,7 @@ fn release_badges_reads_the_newest_run_whichever_branch_it_measured() {
     committed_crate(dir.path(), "x");
     let repo = dir.path().join("x");
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git")
+        let out = homma_core::testing::git_command()
             .arg("-C")
             .arg(&repo)
             .args(args)
@@ -380,7 +380,7 @@ fn release_badges_reads_the_newest_run_whichever_branch_it_measured() {
     // a `dev`/`main` repo whose trunk is one commit past the release line,
     // pushing to a bare origin so the badges branch has somewhere to land
     let bare = dir.path().join("origin.git");
-    std::process::Command::new("git")
+    homma_core::testing::git_command()
         .args(["init", "-q", "--bare", bare.to_str().unwrap()])
         .status()
         .unwrap();
@@ -419,12 +419,12 @@ fn release_badges_reads_the_newest_run_whichever_branch_it_measured() {
             "from the run on {}",
             &dev_tip[.. 7]
         )));
-    let on_origin = std::process::Command::new("git")
+    let on_origin = homma_core::testing::git_command()
         .args(["-C", bare.to_str().unwrap(), "branch", "--list", "badges"])
         .output()
         .unwrap();
     assert!(String::from_utf8_lossy(&on_origin.stdout).contains("badges"));
-    let gate = std::process::Command::new("git")
+    let gate = homma_core::testing::git_command()
         .args(["-C", bare.to_str().unwrap(), "show", "badges:gate.json"])
         .output()
         .unwrap();
@@ -443,12 +443,12 @@ fn a_fresh_clone_with_only_a_remote_dev_still_merges_dev_onto_main() {
     git_in(&up, &["branch", "-M", "main"]);
     git_in(&up, &["branch", "dev"]);
     let fresh = dir.path().join("x");
-    let out = std::process::Command::new("git")
+    let out = homma_core::testing::git_command()
         .args(["clone", "-q", up.to_str().unwrap(), fresh.to_str().unwrap()])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
-    let branches = std::process::Command::new("git")
+    let branches = homma_core::testing::git_command()
         .args(["-C", fresh.to_str().unwrap(), "branch", "--list"])
         .output()
         .unwrap();
@@ -558,7 +558,7 @@ fn versions_tag_names_the_first_tag_of_a_repo_bare() {
         .assert()
         .success()
         .stdout(predicate::str::contains("0.1.0 ->"));
-    let tags = std::process::Command::new("git")
+    let tags = homma_core::testing::git_command()
         .args(["-C", dir.path().join("x").to_str().unwrap(), "tag", "--list"])
         .output()
         .unwrap();

@@ -187,7 +187,7 @@ impl Forge for Releases {
 /// release: the runner's calls and the client's releases.
 fn ask_a_release(kind: ForgeKind, route: Option<&Path>) -> (Vec<String>, Vec<String>) {
     let clone = tempfile::tempdir().unwrap();
-    let made = sh::run(clone.path(), "git", &["init", "--quiet"]).unwrap();
+    let made = homma_core::testing::git_at(clone.path(), &["init", "--quiet"]).unwrap();
     assert!(made.ok(), "{}", made.log());
     let runner = Calls::default();
     let client = Releases::default();

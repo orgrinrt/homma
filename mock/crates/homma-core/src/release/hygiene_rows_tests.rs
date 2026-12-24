@@ -77,7 +77,7 @@ fn quiet(found: &[String], id: &str) {
 fn commit_dated(d: &Path, path: &str, body: &str, when: &str) {
     std::fs::write(d.join(path), body).unwrap();
     sh(d, &["add", path]);
-    let out = std::process::Command::new("git")
+    let out = crate::testing::git_command()
         .current_dir(d)
         .env("GIT_COMMITTER_DATE", when)
         .env("GIT_AUTHOR_DATE", when)

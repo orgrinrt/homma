@@ -15,7 +15,7 @@ use super::*;
 /// The check's own git calls inherit the environment: a run with that
 /// variable exported fails these tests at the check, as it fails the check.
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git")
+    let out = crate::testing::git_command()
         .current_dir(dir)
         .args(args)
         .env_remove("GIT_NO_LAZY_FETCH")

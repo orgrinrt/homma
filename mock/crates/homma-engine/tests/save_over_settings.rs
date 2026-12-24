@@ -100,3 +100,54 @@ fn a_branch_whose_commit_cannot_be_brought_once_pushed_to_could_not_be_read() {
         "{err}"
     );
 }
+
+// Mutation that fails it: the push left to the settings, under which git cannot send a submodule
+// beside a commit and fails, and under `only` leaves the branch and ends well; or no submodule looked
+// at where the person has git do so, or one where they do not.
+#[test]
+fn a_save_pushes_no_submodule_and_checks_one_where_the_settings_look_at_it() {
+    for (value, looks) in [("no", false), ("on-demand", true), ("check", true), ("only", true)] {
+        let remote = Remote::seeded();
+        let a = remote.clone_named("a");
+        let theirs = Remote::seeded();
+        let sub = a.join("sub");
+        git_in(&a, &[
+            "clone",
+            "-q",
+            theirs.git_dir().to_str().unwrap(),
+            "sub",
+        ]);
+        theirs.settle(&sub);
+        git_in(&sub, &[
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "feat: unsaid",
+        ]);
+        write(
+            &a,
+            ".gitmodules",
+            "[submodule \"sub\"]\n\tpath = sub\n\turl = ../sub\n",
+        );
+        git_in(&a, &["add", "sub", ".gitmodules"]);
+        git_in(&a, &["config", "push.recurseSubmodules", value]);
+        let (before, was) = (remote.tip("main"), theirs.tip("main"));
+        let ran = save(&a, &["-m", "feat: name it", "sub", ".gitmodules"]);
+        assert_eq!(theirs.tip("main"), was, "{value}");
+        if looks {
+            let said = failed(ran);
+            assert!(
+                said.contains("not be found on any remote"),
+                "{value}: {said}"
+            );
+            assert_eq!(remote.tip("main"), before, "{value}");
+            // once somebody can have it, the same commit is saved
+            git_in(&sub, &["push", "-q", "origin", "main"]);
+            let ran = save(&a, &[]);
+            landed(&remote, &a, "main", &ran);
+        } else {
+            landed(&remote, &a, "main", &ran);
+        }
+    }
+}

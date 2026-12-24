@@ -15,7 +15,7 @@ fn a_tag_the_remote_holds_on_another_commit_refuses_the_release() {
     let f = Fixture::new();
     let tip = f.git(&["rev-parse", "dev"]);
     let elsewhere = f.git(&["rev-parse", "v0.1.0^{commit}"]);
-    let made = sh::run(f.origin(), "git", &[
+    let made = crate::testing::git_at(f.origin(), &[
         "-c",
         "user.name=t",
         "-c",

@@ -4,6 +4,7 @@
 //--------------------------------------------------------------------------------------------------
 //! Where a whole run pushes, and the remotes it refuses before anything moves.
 
+use super::bump::{Updating, patch as patch_by};
 use super::*;
 
 /// A patch release of `f` at the tip of its trunk.
@@ -84,7 +85,7 @@ fn a_remote_that_takes_no_single_ref_refuses_a_run_before_anything_moves() {
                 f.git(&["config", "--add", "remote.origin.pushurl", at]);
             }
         }
-        let why = if mirror { "set as a mirror" } else { "a single push address" };
+        let why = if mirror { "set as a mirror" } else { "has 2 push addresses" };
         let before = [f.git(&["for-each-ref"]), f.git(&["status", "--porcelain"])];
         let held = at_origin(&f);
         for dry_run in [true, false] {
@@ -108,4 +109,49 @@ fn a_remote_that_takes_no_single_ref_refuses_a_run_before_anything_moves() {
         assert_eq!(after, before);
         assert_eq!(at_origin(&f), held);
     }
+}
+
+#[test]
+fn a_submodule_the_push_refuses_stops_a_run_at_the_trunk_with_nothing_gone() {
+    // Mutation: the check left out of the run's own pushes, and a release names a commit of a
+    // submodule nobody else can have; or the submodule pushed with it.
+    let f = Fixture::new();
+    let theirs = tempfile::tempdir().unwrap();
+    let sub = f.root().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    git::named(theirs.path(), &["init", "--quiet", "--bare"], &[], None).unwrap();
+    let of_sub = |args: &[&str]| {
+        let out = git::named(&sub, args, &[], None).unwrap();
+        assert!(out.ok(), "{}", out.log());
+    };
+    for args in [
+        &["init", "--quiet", "-b", "main"][..],
+        &["config", "user.email", "t@t"],
+        &["config", "user.name", "t"],
+        &["config", "commit.gpgsign", "false"],
+        &["remote", "add", "origin", theirs.path().to_str().unwrap()],
+        &["commit", "--quiet", "--allow-empty", "-m", "feat: first"],
+        &["push", "--quiet", "origin", "main"],
+    ] {
+        of_sub(args);
+    }
+    let modules = "[submodule \"sub\"]\n\tpath = sub\n\turl = ../sub\n";
+    std::fs::write(f.root().join(".gitmodules"), modules).unwrap();
+    let moves = "pre-release-hook = [\"git\", \"-C\", \"sub\", \"commit\", \"-q\", \"--allow-empty\", \"-m\", \"feat: unsaid\"]\n";
+    std::fs::write(f.root().join("release.toml"), moves).unwrap();
+    f.git(&["add", "."]);
+    f.git(&["commit", "--quiet", "-m", "feat: name it"]);
+    f.git(&["push", "--quiet", "origin", "dev"]);
+    f.git(&["config", "push.recurseSubmodules", "on-demand"]);
+    let (held, was) = (at_origin(&f), git::sha(theirs.path(), "main").unwrap());
+    let tip = git::sha(f.origin(), "dev").unwrap();
+    let said = patch_by(&f, &Updating::new(), false)
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("sub"), "{said}");
+    assert_eq!(
+        (at_origin(&f), git::sha(f.origin(), "dev").unwrap()),
+        (held, tip)
+    );
+    assert_eq!(git::sha(theirs.path(), "main").unwrap(), was);
 }

@@ -5,6 +5,7 @@
 //! The lock files a bump moves: the root's, and that of every other cargo workspace in the
 //! repository that takes a bumped package by path, since its lock names the version of each.
 
+use std::collections::BTreeSet;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -51,7 +52,8 @@ pub fn moving(
         };
         let beside =
             there(&manifest) || !git::tracked(root, &[&git::literal(&manifest)])?.is_empty();
-        if !beside || !text.is_some_and(|text| !names(&text, &bumped, &from).is_empty()) {
+        let names_one = |text: String| named(&text).iter().any(|one| is_at(one, &bumped, &from));
+        if !beside || !text.is_some_and(names_one) {
             continue;
         }
         if !there(&lock) || !there(&manifest) {
@@ -62,54 +64,50 @@ pub fn moving(
     Ok(out)
 }
 
-/// The names among `packages` that the lock `lock` holds at `version` as cargo names a package taken
-/// by path, with no `source`. One that does not read as toml names none.
-fn names(lock: &str, packages: &[Moving], version: &str) -> Vec<String> {
+/// The packages the lock `lock` names as cargo names one taken by path, with no `source`, each by its
+/// name and its version. One that does not read as toml names none.
+fn named(lock: &str) -> BTreeSet<(String, String)> {
     toml_doc::read(lock, |doc| {
         let Some(all) = doc.root().child("package") else {
-            return Vec::new();
+            return BTreeSet::new();
         };
         all.children()
             .filter(|p| p.child("source").is_none())
             .filter_map(|p| {
                 let held = |key: &str| p.child(key).and_then(|e| toml_doc::string(&e));
-                held("name").filter(|_| held("version").as_deref() == Some(version))
+                Some((held("name")?, held("version")?))
             })
-            .filter(|name| packages.iter().any(|m| m.name == *name))
             .collect()
     })
     .unwrap_or_default()
 }
 
-/// The locks of a bump of `layout` at `root` that moves from one version to another, as they are
-/// moved and read again.
+/// Whether `one`, a package and its version, is one of `packages` at `version`.
+fn is_at(one: &(String, String), packages: &[Moving], version: &str) -> bool {
+    one.1 == version && packages.iter().any(|m| m.name == one.0)
+}
+
+/// The locks of a bump of `layout` at `root` that moves from the version `from`, as they are moved
+/// and read again.
 pub struct Locks<'a> {
     root:   &'a Path,
     layout: &'a Layout,
     from:   &'a Version,
-    to:     &'a Version,
 }
 
-/// A lock cargo has brought to the versions a bump wrote, and what it named then.
+/// A lock cargo has brought to the versions a bump wrote, and what it held then, none where cargo
+/// left no such file.
 pub struct Updated {
-    lock:  String,
-    named: Option<Named>,
-}
-
-/// The bumped packages a lock names at each version of the bump. One at the version moved from is
-/// another package of that name, whose manifest the bump does not write.
-struct Named {
-    from: Vec<String>,
-    to:   Vec<String>,
+    lock: String,
+    held: Option<String>,
 }
 
 impl<'a> Locks<'a> {
-    pub fn new(root: &'a Path, layout: &'a Layout, from: &'a Version, to: &'a Version) -> Self {
+    pub fn new(root: &'a Path, layout: &'a Layout, from: &'a Version) -> Self {
         Self {
             root,
             layout,
             from,
-            to,
         }
     }
 
@@ -120,12 +118,8 @@ impl<'a> Locks<'a> {
         let said = match runner.run(&dir, "cargo", &UPDATE, &[]) {
             Ok(out) if out.ok() => {
                 return Ok(Updated {
-                    lock:  lock.to_string(),
-                    named: self
-                        .text(lock)?
-                        .map(|t| self.named(&t))
-                        .transpose()?
-                        .flatten(),
+                    lock: lock.to_string(),
+                    held: self.text(lock)?,
                 });
             },
             Ok(out) => out.log(),
@@ -138,27 +132,46 @@ impl<'a> Locks<'a> {
     }
 
     /// What is wrong with `updated` once something else ran, or none: it is gone, it holds no
-    /// package any more, or it names a bumped package at the version moved from that it did not name
-    /// there then, or named at the new one beside it and names there no more.
-    pub fn undone(&self, updated: &Updated) -> Result<Option<String>, ReleaseError> {
+    /// package any more, or it was written since and names a package taken by path otherwise than its
+    /// workspace takes it. That is how cargo has the lock name it, asked for the update again
+    /// through `runner`; the lock itself is left as it was written.
+    pub fn undone(
+        &self,
+        runner: &dyn Runner,
+        updated: &Updated,
+    ) -> Result<Option<String>, ReleaseError> {
         let lock = &updated.lock;
         let Some(text) = self.text(lock)? else {
             return Ok(Some(format!("{lock} is gone")));
         };
-        let was = updated.named.as_ref();
-        let Some(is) = self.named(&text)? else {
-            return Ok(was.map(|_| format!("{lock} holds no package any more")));
+        if updated.held.as_ref() == Some(&text) {
+            return Ok(None);
+        }
+        if !holds_packages(&text) {
+            let had = updated.held.as_deref().is_some_and(holds_packages);
+            return Ok(had.then(|| format!("{lock} holds no package any more")));
+        }
+        let holds = named(&text);
+        let takes = match self.update(runner, lock) {
+            Ok(again) => named(&again.held.unwrap_or_default()),
+            // the command may have given the workspace what has to be fetched, so this says nothing
+            // of the lock but where it was put back
+            Err(why) => {
+                let from = self.from.to_string();
+                let bumped = version_lines::bumped(self.root, self.layout)?;
+                let back = holds.iter().find(|one| is_at(one, &bumped, &from));
+                return Ok(back.map(|(name, _)| format!("{lock} names {name} at {from}, {why}")));
+            },
         };
-        let went_back = |name: &&String| {
-            was.is_none_or(|was| {
-                !was.from.contains(name) || (was.to.contains(name) && !is.to.contains(name))
+        std::fs::write(self.root.join(lock), &text)?;
+        let moved = holds.difference(&takes).next().map(|(name, version)| {
+            format!("{lock} names {name} at {version}, which its update moves")
+        });
+        Ok(moved.or_else(|| {
+            takes.difference(&holds).next().map(|(name, version)| {
+                format!("{lock} does not name {name} at {version}, which its workspace takes")
             })
-        };
-        Ok(is
-            .from
-            .iter()
-            .find(went_back)
-            .map(|name| format!("{lock} names {name} at {} again", self.from)))
+        }))
     }
 
     /// The text of the lock at `lock`, none where there is no such file.
@@ -169,24 +182,16 @@ impl<'a> Locks<'a> {
             Ok(text) => Ok(Some(text)),
         }
     }
+}
 
-    /// The bumped packages the lock `text` names, none where it holds no package, one that does not
-    /// read as toml among them.
-    fn named(&self, text: &str) -> Result<Option<Named>, ReleaseError> {
-        let packages = |doc: tomlfuse_parse::Document<'_, '_>| {
-            doc.root()
-                .child("package")
-                .is_some_and(|all| all.children().next().is_some())
-        };
-        if !toml_doc::read(text, packages).unwrap_or(false) {
-            return Ok(None);
-        }
-        let bumped = version_lines::bumped(self.root, self.layout)?;
-        Ok(Some(Named {
-            from: names(text, &bumped, &self.from.to_string()),
-            to:   names(text, &bumped, &self.to.to_string()),
-        }))
-    }
+/// Whether the lock `lock` holds any package, which one that does not read as toml does not.
+fn holds_packages(lock: &str) -> bool {
+    toml_doc::read(lock, |doc| {
+        doc.root()
+            .child("package")
+            .is_some_and(|all| all.children().next().is_some())
+    })
+    .unwrap_or(false)
 }
 
 #[cfg(test)]

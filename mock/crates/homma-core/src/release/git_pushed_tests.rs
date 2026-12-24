@@ -124,7 +124,8 @@ fn a_remote_that_takes_no_single_ref_is_refused_and_nothing_goes_there() {
         (
             "remote.origin.pushurl",
             "",
-            "a single push address of `origin`, which has 2",
+            "`origin` has 2 push addresses, and what one of them takes says nothing of the others; \
+             leave it one, and give each of the others a remote of its own",
         ),
         ("remote.origin.mirror", "yes", "`origin` is set as a mirror"),
     ] {
@@ -212,4 +213,84 @@ fn a_push_never_pushes_a_submodule_and_checks_one_where_the_settings_look_at_it(
         }
         assert_eq!(head(far.path()).unwrap(), head(p).unwrap(), "{key} {value}");
     }
+}
+
+#[test]
+fn the_setting_of_submodules_git_reads_last_is_the_one_a_push_goes_by() {
+    // Mutation: either of the two taken wherever it is there, by which a push checks where the
+    // person's own would not, or does not where theirs would; one with no value read as off, or an
+    // empty one as on.
+    let each = |push: &str, recurse: &str| {
+        let push = format!("[push]\n\trecurseSubmodules{push}\n");
+        let recurse = format!("[submodule]\n\trecurse{recurse}\n");
+        [format!("{recurse}{push}"), format!("{push}{recurse}")]
+    };
+    let mut cases = Vec::new();
+    for (push, recurse, looks) in [
+        (" = check", " = false", [true, false]),
+        (" = no", " = true", [false, true]),
+        (" = no", "", [false, true]),
+        (" = check", " =", [true, false]),
+        (" = Off", " = yes", [false, true]),
+    ] {
+        cases.extend(each(push, recurse).into_iter().zip(looks));
+    }
+    for (settings, looks) in cases {
+        let (d, far) = followed();
+        let p = d.path();
+        let theirs = with_a_submodule_behind(p);
+        let was = head(theirs.path()).unwrap();
+        let at = p.join(".git/config");
+        let own = std::fs::read_to_string(&at).unwrap();
+        std::fs::write(at, format!("{own}{settings}")).unwrap();
+        let went = push(p, "origin", &Pushed::branch("main"), false);
+        assert_eq!(went.is_err(), looks, "{settings}: {went:?}");
+        assert_eq!(head(theirs.path()).unwrap(), was, "{settings}");
+        let there = head(far.path()).unwrap();
+        assert_eq!(there != head(p).unwrap(), looks, "{settings}");
+    }
+}
+
+#[test]
+fn a_submodule_is_checked_by_what_its_clone_knows_of_its_remotes() {
+    // It holds what the design says of the check, which is git's own: a git that asks the remote, or
+    // that refuses a submodule whose clone knows no branch of one, is seen here. Mutation: the check
+    // left out passes the first.
+    let (d, _far) = followed();
+    let p = d.path();
+    let theirs = with_a_submodule_behind(p);
+    git(p, &["config", "push.recurseSubmodules", "on-demand"]).unwrap();
+    let sub = p.join("sub");
+    let to = theirs.path().to_str().unwrap();
+    // the commit is there, sent by its address, which moves no branch the clone knows of its remote
+    git(&sub, &["push", "--quiet", to, "main:refs/heads/sent"]).unwrap();
+    let said = push(p, "origin", &Pushed::branch("main"), false).unwrap_err();
+    assert!(said.to_string().contains("sub"), "{said}");
+    git(&sub, &["fetch", "--quiet", "origin"]).unwrap();
+    push(p, "origin", &Pushed::branch("main"), false).unwrap();
+    git(&sub, &["remote", "remove", "origin"]).unwrap();
+    git(&sub, &[
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "-m",
+        "feat: alone",
+    ])
+    .unwrap();
+    commit_paths(p, &["sub"], "feat: name that").unwrap();
+    push(p, "origin", &Pushed::branch("main"), false).unwrap();
+}
+
+#[test]
+fn a_deletion_the_remote_refuses_is_a_refusal() {
+    // Mutation: the deletion's own failure given as any, or its line looked for with a commit in it.
+    let (d, far) = followed();
+    let p = d.path();
+    homma_fixture::script(
+        &far.path().join("hooks/update"),
+        "#!/bin/sh\nexit 1\n",
+        0o755,
+    );
+    let said = delete_branch(p, "origin", "side", &head(p).unwrap()).unwrap_err();
+    assert!(matches!(said, GitError::Refused { .. }), "{said}");
 }

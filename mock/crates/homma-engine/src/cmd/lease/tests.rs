@@ -5,7 +5,6 @@
 
 use std::path::PathBuf;
 
-use homma_core::release::sh;
 use homma_core::swap::{Swapped, swap_file};
 
 use super::*;
@@ -32,7 +31,7 @@ struct Two {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = sh::run(cwd, "git", args).unwrap();
+    let out = homma_core::testing::git_at(cwd, args).unwrap();
     assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     out.stdout.trim().to_string()
 }

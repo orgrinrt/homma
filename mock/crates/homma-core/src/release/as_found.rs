@@ -5,12 +5,16 @@
 //! A clone's tree and index as a step found them, so a step that writes, stages and is then
 //! refused can put both back, and can tell what it changed from what was there.
 
-use std::fs::Permissions;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::time::SystemTime;
 
 use super::git::{self, StatusEntry};
 use super::run::ReleaseError;
+
+mod before;
+mod held;
+use before::{Before, id_at};
+use held::{Held, Modes};
 
 /// The status of every file apart, a rename read as the file gone and the file made, and what git
 /// ignores, a directory by its own name only where a rule names it.
@@ -26,68 +30,97 @@ const INTENDED: &str = " A";
 /// What the index is called where it is named among what is not as it was.
 const INDEX: &str = "the index";
 
-/// What was at a path before the step.
-#[derive(PartialEq, Eq)]
-enum Held {
-    /// A file, with its mode.
-    File(Vec<u8>, Permissions),
-    Nothing,
-    /// A link to there, which no step of the release makes: it is not made again and is named where
-    /// it is another.
-    Link(PathBuf),
-    /// A directory, a repository of its own.
-    Directory,
-}
-
 /// Something that could not be put back: its path, or what it is, and why where that is known.
 type Left = (String, Option<String>);
 
-/// What git said of a clone before a step's first write, and what each file it named held.
+/// What git said of a clone before a step's first write, and what each file it named held. Nothing
+/// was under way in it then, so whatever is later is the step's.
 pub struct AsFound<'a> {
     root:    &'a Path,
     /// The commit that was checked out, and the branch.
     head:    (String, Option<String>),
-    /// What was under way, a merge say, in git's word for it.
-    begun:   Option<&'static str>,
+    /// What git goes on with and no commit is held up by, a bisect say, in its word for each.
+    unended: Vec<&'static str>,
+    /// Every entry of the stash.
+    stashes: Vec<String>,
     /// The tree the index held.
     index:   String,
     /// Every file that was changed or new.
     status:  Vec<StatusEntry>,
     /// Every file and directory git ignored, a directory with a slash at its end.
     ignored: Vec<String>,
+    /// What tells a file that was there before from one the step made.
+    before:  Before,
+    /// Every submodule nobody had changed, with the commit it was at.
+    subs:    Vec<(String, Held)>,
+    /// Every path that is tracked as a submodule and is there.
+    linked:  Vec<String>,
     /// Every tracked file git was told to pass over a change in.
     passed:  Vec<String>,
     held:    Vec<(String, Held)>,
+    /// The mode of every file git tracks and of the directories they and what is held lie in.
+    modes:   Modes,
 }
 
 impl<'a> AsFound<'a> {
     /// The clone at `root` as it is now, with `beside`, a file git may ignore that the step writes.
+    ///
+    /// # Errors
+    /// Something is under way in it, a merge say, which a commit of the step would end or come in
+    /// the middle of; or it could not be read.
     pub fn read(root: &'a Path, beside: Option<&str>) -> Result<Self, ReleaseError> {
+        if let Some(what) = git::under_way(root) {
+            return Err(ReleaseError::UnderWay(what));
+        }
+        let start = SystemTime::now();
         let index = git::staged_tree(root)?;
         let (ignored, status): (Vec<_>, Vec<_>) = git::status_entries(root, &EACH_FILE)?
             .into_iter()
             .partition(|e| e.xy == IGNORED);
+        let ignored: Vec<String> = ignored.into_iter().map(|e| e.path).collect();
         // an edit git is told to pass over is listed nowhere, so those files are held as well
         let passed = git::passed_over(root, &[])?;
         let listed = status.iter().map(|e| &e.path);
         let mut held = Vec::new();
         for path in listed.chain(&passed) {
-            held.push((path.clone(), at_path(&root.join(path))?));
+            held.push((path.clone(), Held::at(&root.join(path))?));
         }
+        let tracked = git::tracked(root, &[])?;
+        let modes = Modes::read(root, tracked.iter(), held.iter().map(|(path, _)| path));
         if let Some(path) = beside {
             // a link is written through, so what it names is what is held
             let at = root.join(path).canonicalize()?;
-            held.push((at.to_string_lossy().into_owned(), at_path(&at)?));
+            held.push((at.to_string_lossy().into_owned(), Held::at(&at)?));
+        }
+        let by_git = tracked.iter().filter_map(|path| id_at(&root.join(path)));
+        let files = held.iter().filter_map(|(_, was)| was.id());
+        let before = Before::since(start, root, by_git.chain(files));
+        let mut subs = Vec::new();
+        let mut linked = Vec::new();
+        for path in tracked {
+            let at = root.join(&path);
+            if !at.is_dir() {
+                continue;
+            }
+            linked.push(path.clone());
+            if at.join(".git").exists() && !held.iter().any(|(held, _)| *held == path) {
+                subs.push((path, Held::at(&at)?));
+            }
         }
         Ok(Self {
             root,
             head: checked_out(root)?,
-            begun: git::under_way(root),
+            unended: git::unended(root),
+            stashes: git::stashes(root)?,
             index,
             status,
             passed,
-            ignored: ignored.into_iter().map(|e| e.path).collect(),
+            before,
+            ignored,
+            subs,
+            linked,
             held,
+            modes,
         })
     }
 
@@ -164,13 +197,39 @@ impl<'a> AsFound<'a> {
         }))
     }
 
-    /// What is under way now that was not when this was read, in git's word for it.
-    pub fn begun(&self) -> Option<&'static str> {
-        git::under_way(self.root).filter(|_| self.begun.is_none())
+    /// What the step left that no commit of it can be made over, or none: a thing under way, but for
+    /// a revert, which git commits over as over any change to files; a file in conflict; or one that
+    /// was there before and is new to git, which the commit would publish.
+    pub fn left_open(&self) -> Result<Option<String>, ReleaseError> {
+        let begun = git::all_under_way(self.root);
+        if let Some(what) = begun.into_iter().find(|what| *what != git::REVERT) {
+            return Ok(Some(under_way(what)));
+        }
+        if let Some(file) = git::in_conflict(self.root, &[])?.first() {
+            return Ok(Some(format!(
+                "{file} is in conflict, and was not added since"
+            )));
+        }
+        let gained = self.gained()?;
+        let is_new = |e: &&StatusEntry| e.xy == UNTRACKED || e.xy.contains('A');
+        let moved = gained
+            .iter()
+            .filter(is_new)
+            .find(|e| self.before.was_there(&self.root.join(&e.path)));
+        Ok(moved.map(|e| {
+            format!(
+                "{} was there before under another name, and git did not list it; a copy of it can be committed",
+                e.path
+            )
+        }))
     }
 
+    /// Whether what is at `path` was held, or lies in a repository of its own that was, which is one
+    /// name that ends in a slash.
     fn holds(&self, path: &str) -> bool {
-        self.held.iter().any(|(p, _)| p == path)
+        self.held
+            .iter()
+            .any(|(held, _)| held == path || (held.ends_with('/') && path.starts_with(held)))
     }
 
     fn ignored(&self, path: &str) -> bool {
@@ -203,26 +262,58 @@ impl<'a> AsFound<'a> {
         let mut left: Vec<Left> = Vec::new();
         let mut tried = |what: &str, done: Result<(), ReleaseError>| {
             if let Err(why) = done {
-                left.push((what.to_string(), Some(why.to_string())));
+                let one = (what.to_string(), Some(why.to_string()));
+                if !left.contains(&one) {
+                    left.push(one);
+                }
             }
         };
-        if let Some(what) = self.begun() {
+        let at = |path: &str| self.root.join(path);
+        let is_dir = |path: &str| {
+            at(path)
+                .symlink_metadata()
+                .is_ok_and(|there| there.is_dir())
+        };
+        for what in git::all_under_way(self.root) {
             let forgotten = git::forget_begun(self.root, what);
             tried(&under_way(what), forgotten.map_err(ReleaseError::from));
         }
-        for (path, was) in &self.held {
-            tried(path, was.put_at(&self.root.join(path)));
+        let (shut, others) = self.modes.open_dirs(self.root, &self.before);
+        for (dir, why) in shut {
+            tried(&dir, Err(why));
+        }
+        // a directory goes with what was moved into it, so what is put back nowhere is known first
+        let (dirs, rest): (Vec<_>, Vec<_>) = self.held.iter().partition(|(path, _)| is_dir(path));
+        for (path, was) in rest.into_iter().chain(dirs) {
+            tried(path, was.put_at(&at(path), &self.before));
         }
         // after the files, since an entry that is meant to be added is made of one that is there
         tried(INDEX, self.set_index());
         // a file git ignored is told by rules that may be in a tracked file, so those go first
         match self.gained() {
             Ok(changed) => {
-                let tracked: Vec<&str> = changed
-                    .iter()
-                    .filter(|e| e.xy != UNTRACKED && !e.xy.ends_with(' '))
-                    .map(|e| e.path.as_str())
-                    .collect();
+                let mut tracked = Vec::new();
+                for e in &changed {
+                    if e.xy == UNTRACKED || e.xy.ends_with(' ') {
+                        continue;
+                    }
+                    if let Err(why) = self.before.way_to(&at(&e.path)) {
+                        tried(&e.path, Err(why));
+                        continue;
+                    }
+                    // git writes over whatever lies there, a whole directory too
+                    let covers = is_dir(&e.path) && !self.linked.contains(&e.path);
+                    let there = at(&e.path);
+                    // one of two names goes here, so that the other is seen to be the last
+                    let older = self.before.was_there(&there) || self.before.holds(&there);
+                    if covers || older {
+                        if let Err(why) = self.before.cleared(&at(&e.path)) {
+                            tried(&e.path, Err(why));
+                            continue;
+                        }
+                    }
+                    tracked.push(e.path.as_str());
+                }
                 if self.write_tracked(&tracked).is_err() {
                     // one that git cannot be asked for by name fails them all
                     for path in tracked {
@@ -235,10 +326,22 @@ impl<'a> AsFound<'a> {
         match self.gained() {
             Ok(made) => {
                 for made in made.iter().filter(|e| e.xy == UNTRACKED) {
-                    tried(&made.path, gone(&self.root.join(&made.path)));
+                    tried(&made.path, self.before.gone(&at(&made.path)));
                 }
             },
             Err(why) => tried("the files the step made", Err(why)),
+        }
+        for (path, was) in &self.subs {
+            tried(path, was.put_at(&at(path), &self.before));
+        }
+        for what in git::unended(self.root) {
+            if !self.unended.contains(&what) {
+                let forgotten = git::forget_begun(self.root, what);
+                tried(&under_way(what), forgotten.map_err(ReleaseError::from));
+            }
+        }
+        for (path, why) in self.modes.put_back(self.root, &self.before, &others) {
+            tried(&path, Err(why));
         }
         match self.differs() {
             Ok(differs) => {
@@ -271,7 +374,18 @@ impl<'a> AsFound<'a> {
         for path in self.passed.iter().filter(|p| !passed.contains(p)) {
             out.push(format!("{path}, which git no longer is told to pass over"));
         }
-        out.extend(self.begun().map(under_way));
+        let unended = git::unended(self.root).into_iter();
+        let begun = git::all_under_way(self.root)
+            .into_iter()
+            .chain(unended.filter(|what| !self.unended.contains(what)));
+        out.extend(begun.map(under_way));
+        let stashes = git::stashes(self.root)?;
+        if stashes.iter().any(|one| !self.stashes.contains(one)) {
+            out.push("a stash that was not there".to_string());
+        }
+        for gone in self.stashes.iter().filter(|one| !stashes.contains(one)) {
+            out.push(format!("a stash that was there and is not, {gone}"));
+        }
         out.extend(self.moved()?);
         Ok(out)
     }
@@ -287,65 +401,12 @@ impl<'a> AsFound<'a> {
     }
 }
 
-impl Held {
-    /// What was there, at `at` again.
-    fn put_at(&self, at: &Path) -> Result<(), ReleaseError> {
-        match self {
-            Held::Nothing => gone(at),
-            Held::File(bytes, mode) => {
-                let there = at_path(at)?;
-                if !matches!(&there, Held::File(now, _) if now == bytes) {
-                    // a link there now is not written through, and one that cannot be written is
-                    // made again
-                    if matches!(there, Held::Link(_))
-                        || matches!(&there, Held::File(_, now) if now.readonly())
-                    {
-                        gone(at)?;
-                    }
-                    if let Some(dir) = at.parent() {
-                        std::fs::create_dir_all(dir)?;
-                    }
-                    std::fs::write(at, bytes)?;
-                }
-                if there != *self {
-                    std::fs::set_permissions(at, mode.clone())?;
-                }
-                Ok(())
-            },
-            Held::Link(to) if std::fs::read_link(at).ok().as_ref() != Some(to) => {
-                let was = format!("it was a link to {}", to.display());
-                Err(std::io::Error::other(was).into())
-            },
-            Held::Link(_) | Held::Directory => Ok(()),
-        }
-    }
-}
-
 /// What `what`, which git calls something begun, is said as.
-pub fn under_way(what: &str) -> String {
+fn under_way(what: &str) -> String {
     format!("a {what} is under way that was not")
 }
 
 /// The commit checked out at `root`, and the branch it is on.
 fn checked_out(root: &Path) -> Result<(String, Option<String>), ReleaseError> {
     Ok((git::head(root)?, git::current_branch(root)?))
-}
-
-/// What is at `at`, a link read as itself.
-fn at_path(at: &Path) -> Result<Held, ReleaseError> {
-    match std::fs::symlink_metadata(at) {
-        Ok(there) if there.is_file() => Ok(Held::File(std::fs::read(at)?, there.permissions())),
-        Ok(there) if there.is_symlink() => Ok(Held::Link(std::fs::read_link(at)?)),
-        Ok(_) => Ok(Held::Directory),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Held::Nothing),
-        Err(e) => Err(e.into()),
-    }
-}
-
-/// The file at `at` taken away, where there is one.
-fn gone(at: &Path) -> Result<(), ReleaseError> {
-    match std::fs::remove_file(at) {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
-        _ => Ok(()),
-    }
 }

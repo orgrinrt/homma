@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use super::destination::{PushedTo, flag, setting};
+use super::destination::{PushedTo, Submodules};
 use super::{GitError, is_ancestor, named, sha};
 
 /// One ref as a push sends it: what of the clone, and the ref of the remote it goes to. Both are
@@ -61,40 +61,21 @@ impl Pushed {
 /// Nothing where a push to `remote` sends one ref to one place.
 ///
 /// # Errors
-/// The clone has no such remote; a push to it goes to more than one address, of which one says
-/// nothing of the others; or it is set as a mirror, which git pushes whole or not at all.
+/// As for [`PushedTo::of`].
 pub fn takes_one_ref(cwd: &Path, remote: &str) -> Result<(), GitError> {
-    let to = PushedTo::named(cwd, remote)?;
-    if flag(cwd, &format!("remote.{remote}.mirror"))? == Some(true) {
-        return Err(GitError::Unpushable(format!(
-            "`{}` is set as a mirror, which git pushes whole or not at all, so no single ref goes there",
-            to.name()
-        )));
-    }
-    Ok(())
+    PushedTo::named(cwd, remote).map(|_| ())
 }
 
 /// The arguments every push to `remote` opens with: no tag it does not name, and no submodule,
-/// whatever the person's settings add. Where those have git look at submodules it still asks whether
-/// a remote of each has the commit that is named.
+/// whatever the person's settings add.
 fn opening(cwd: &Path, remote: &str) -> Result<Vec<&'static str>, GitError> {
     takes_one_ref(cwd, remote)?;
-    let looks = match setting(cwd, "push.recurseSubmodules")? {
-        Some(how) => {
-            !matches!(
-                how.to_ascii_lowercase().as_str(),
-                "no" | "false" | "off" | "0"
-            )
-        },
-        None => flag(cwd, "submodule.recurse")? == Some(true),
-    };
-    let submodules = if looks { "--recurse-submodules=check" } else { "--recurse-submodules=no" };
     Ok(vec![
         "push",
         "--quiet",
         "--porcelain",
         "--no-follow-tags",
-        submodules,
+        Submodules::Checked.argument(cwd)?,
     ])
 }
 

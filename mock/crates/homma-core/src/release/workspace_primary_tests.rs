@@ -13,7 +13,6 @@ use super::*;
 use crate::release::check::{self, Published};
 use crate::release::plan::{self, PlanError};
 use crate::release::registry::Registry;
-use crate::release::sh;
 
 struct Repo {
     work:  tempfile::TempDir,
@@ -26,7 +25,7 @@ impl Repo {
     }
 
     fn git(&self, args: &[&str]) {
-        let out = sh::run(self.root(), "git", args).unwrap();
+        let out = crate::testing::git_at(self.root(), args).unwrap();
         assert!(out.ok(), "git {}: {}", args.join(" "), out.log());
     }
 
@@ -57,7 +56,7 @@ impl Repo {
         let work = tempfile::tempdir().unwrap();
         let bare = tempfile::tempdir().unwrap();
         assert!(
-            sh::run(bare.path(), "git", &["init", "--quiet", "--bare"])
+            crate::testing::git_at(bare.path(), &["init", "--quiet", "--bare"])
                 .unwrap()
                 .ok()
         );
