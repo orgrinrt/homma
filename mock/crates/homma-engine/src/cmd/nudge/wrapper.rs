@@ -92,9 +92,9 @@ fn wrapper(nudges: &Nudges, event: &str) -> String {
 
 {NOTICES_IN_BASH_SH}set -u
 
-WS=$(cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." && pwd) || exit 0
+WS=$(builtin cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." >/dev/null && pwd) || exit 0
 command -v homma >/dev/null 2>&1 || exit 0
-cd -- "$WS" || exit 0
+builtin cd -- "$WS" >/dev/null || exit 0
 "##
     );
     let Some(words) = words(nudges, event) else {

@@ -267,8 +267,10 @@ fn a_startup_file_that_names_a_function_as_a_builtin_ends_no_script_early() {
     let laid = Laid::new();
     let home = tempfile::tempdir().unwrap();
     let startup = home.path().join("startup");
-    for name in [".", "exec"] {
-        std::fs::write(&startup, format!("{name}() {{ :; }}\n")).unwrap();
+    for name in [".", "exec", "cd"] {
+        // The last is one a person writes: it says where it went.
+        let does = if name == "cd" { "builtin cd \"$@\" && pwd" } else { ":" };
+        std::fs::write(&startup, format!("{name}() {{ {does}; }}\n")).unwrap();
         for script in &laid.scripts {
             for shell in ["bash", another_shell()] {
                 let answer = laid.over(Command::new(shell).arg(script).env("BASH_ENV", &startup));

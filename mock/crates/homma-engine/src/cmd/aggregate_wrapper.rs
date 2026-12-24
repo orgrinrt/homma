@@ -162,7 +162,7 @@ CWD=$P
 # costs what the guard is for. Running one too often is not free either: a
 # guard that denies can deny a call that never touched its repository.
 lands_in() {
-    local root=$1 first w words
+    local root=$1 base climbs first w words
     [ -z "$UNREAD" ] || return 0
     if [ -n "$FILE" ]; then
         case "$FILE" in
@@ -186,16 +186,22 @@ lands_in() {
     local IFS=$' \t\n'
     # The first part of the way from the directory to this one, which a relative word has to begin with
     # where it does not climb, and none where there is none, since no relative word begins with a slash.
+    # Every one climbs where the directory does.
+    base=${CWD%/}
     first=/
+    climbs=
     case "$root" in
-        "${CWD%/}"/*) first=${root#"${CWD%/}"/}; first=${first%%/*} ;;
+        "$base"/*) first=${root#"$base"/}; first=${first%%/*} ;;
+    esac
+    case "$CWD/" in
+        */../*) climbs=1 ;;
     esac
     set -f
     for w in $words; do
         # Most words are none of these, and a command may have very many.
         case "$w" in
             /*|'~/'*|.*|*..*|"$first"|"$first"/*) ;;
-            *) continue ;;
+            *) [ -n "$climbs" ] || continue ;;
         esac
         case "$w" in
             '~/'*) w=${HOME:-}/${w#'~/'} ;;
@@ -265,7 +271,7 @@ pub(crate) fn wrapper_script(
 
 {IN_BASH_SH}set -u
 
-{HERE_SH}WS=$(cd -- "$HERE/../.." && pwd) || exit 0
+{HERE_SH}WS=$(builtin cd -- "$HERE/../.." >/dev/null && pwd) || exit 0
 REPO_REL='{repo_rel}'
 case "$REPO_REL" in
     /*) REPO_ROOT="$REPO_REL" ;;

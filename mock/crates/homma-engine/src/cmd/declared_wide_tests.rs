@@ -9,7 +9,7 @@
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use super::rule_tests::{RULES, plant, row, written};
+use super::rule_tests::{RULES, plant, row, written_for};
 use crate::cmd::aggregate::chains_tests::run_with_payload;
 
 /// A workspace with the repositories `acre` and `bran`, and the wrapper of a row narrowed to `acre` under
@@ -19,20 +19,29 @@ struct Laid {
     ws:      tempfile::TempDir,
     marker:  PathBuf,
     wrapper: PathBuf,
+    /// Whether its rule refuses a call its hook fails on.
+    blocks:  bool,
 }
 
 impl Laid {
     fn under(rule: &str) -> Self {
-        let ws = tempfile::tempdir().unwrap();
-        for dir in ["acre/src", "bran/src"] {
-            std::fs::create_dir_all(ws.path().join(dir)).unwrap();
+        Self::with(rule, "", "acre")
+    }
+
+    /// The same where the workspace's directory has `name` in it and `acre` lies at `path`.
+    fn with(rule: &str, name: &str, path: &str) -> Self {
+        let ws = tempfile::Builder::new().prefix(name).tempdir().unwrap();
+        for dir in [path, "bran"] {
+            std::fs::create_dir_all(ws.path().join(dir).join("src")).unwrap();
         }
         let marker = plant(ws.path());
-        let wrapper = written(ws.path(), &row(&format!("repos = [\"acre\"]\n{rule}")));
+        let table = row(&format!("repos = [\"acre\"]\n{rule}"));
+        let wrapper = written_for(ws.path(), &table, path);
         Self {
             ws,
             marker,
             wrapper,
+            blocks: rule == RULES[3].0,
         }
     }
 
@@ -112,6 +121,7 @@ fn a_word_that_is_another_repository_s_lands_nowhere_under_either_rule() {
             ("", "rm -rf br\"\"an"),
             ("", "rm -rf WS/bran"),
             ("", "rm -rf WS/br*/src"),
+            ("bran", "rm -rf \"WS\"/bran 'WS'/bran/src"),
             ("", "rm *.md && ls ? [x] acres acr"),
             ("", "[ -f bran/x ] && echo a,b"),
             ("", "curl -d '{\"a\":1,\"b\":2}' bran"),
@@ -169,5 +179,119 @@ fn a_link_that_leads_nowhere_is_a_place_like_any_other() {
     for file in ["round", "round/x", "away"] {
         let input = serde_json::json!({ "file_path": root.join(file) });
         assert!(!laid.lands(&root, &input), "{file}");
+    }
+}
+
+// Mutation that fails it: a word that cannot reach the repository told by its first part alone, whatever the
+// session's directory is: the root of the disk, before which there is nothing, or one that climbs.
+#[test]
+fn a_session_at_the_root_of_the_disk_or_in_a_directory_that_climbs_is_read_as_before() {
+    for (laid, _) in both() {
+        let root = laid.root().to_path_buf();
+        let from_the_top = format!("rm -rf {}/acre", root.display()).replacen('/', "", 1);
+        for (cwd, command) in [
+            (Path::new("/").to_path_buf(), from_the_top.as_str()),
+            (root.join("bran/.."), "rm -rf acre"),
+            (root.join("bran/.."), "ls bran"),
+            (root.join("bran/../acre"), "git clean"),
+        ] {
+            let input = serde_json::json!({ "command": command });
+            assert!(laid.lands(&cwd, &input), "{command} in {}", cwd.display());
+        }
+        let input = serde_json::json!({ "command": "ls tmp" });
+        assert_eq!(
+            laid.lands(Path::new("/"), &input),
+            root.starts_with("/tmp") && laid.blocks
+        );
+    }
+}
+
+// Mutation that fails it: a part of the ways a deeper repository is reached left out.
+#[test]
+fn a_repository_below_a_directory_of_the_workspace_is_reached_by_a_brace_a_glob_and_an_option() {
+    for (rule, refuses) in [RULES[0], RULES[3]] {
+        let laid = Laid::with(rule, "", "members/acre");
+        for (cwd, command) in [
+            ("", "rm -rf {members/acre,x}/src"),
+            ("", "rm -rf {x,members/acre}/src"),
+            ("bran", "rm -rf WS/{bran,members/acre}/src"),
+            ("", "rm -rf {x,{y/z,members/acre}}"),
+            ("", "rm -rf {members/acre,\"x\"}/src"),
+            ("", "rm -rf **/src"),
+            ("", "rm -rf mem**"),
+            ("", "make -Cmembers/acre"),
+            ("", "curl -d @members/acre/key x"),
+            ("", "docker run -v ./members/acre:/x"),
+            ("", "docker run -v WS/members/acre:/x"),
+            ("", "rm -rf ~+/members/acre"),
+        ] {
+            assert_eq!(laid.runs(cwd, command), refuses, "{command:?} in `{cwd}`");
+        }
+        for command in ["rm -rf {members/bran,x}", "rm -rf bran**", "make -Cbran", "echo ~+/bran"] {
+            // A brace with a slash in it may be any path from there.
+            let lands = refuses && command.contains('{');
+            assert_eq!(laid.runs("", command), lands, "{command:?}");
+        }
+    }
+}
+
+// Mutation that fails it: the words of a command parted where the workspace's own name holds a blank.
+#[test]
+fn a_workspace_with_a_blank_in_its_name_is_reached_as_any_other() {
+    for name in ["my ws", "m\u{e4}ki+1"] {
+        let laid = Laid::with(RULES[3].0, name, "acre");
+        for (cwd, command) in [
+            ("bran", "rm -rf \"WS\""),
+            ("bran", "rm -rf \"WS\"/ac*"),
+            ("bran", "cd \"WS\" && rm -rf acre"),
+            ("", "rm -rf acr?/src"),
+            ("", "rm -rf ."),
+        ] {
+            assert!(laid.runs(cwd, command), "{name}: {command:?} in `{cwd}`");
+        }
+        for command in ["ls bran", "rm -rf \"WS\"/bran", "rm -rf \"WS/bran\"", "rm -rf br*"] {
+            assert!(!laid.runs("", command), "{name}: {command:?}");
+        }
+    }
+}
+
+// Mutation that fails it: the way to the repository taken from its resolved place alone.
+#[test]
+fn a_repository_that_is_a_link_in_the_workspace_is_reached_by_its_own_name() {
+    let laid = Laid::under(RULES[3].0);
+    let away = tempfile::tempdir().unwrap();
+    std::fs::remove_dir_all(laid.root().join("acre")).unwrap();
+    std::fs::create_dir(away.path().join("src")).unwrap();
+    symlink(away.path(), laid.root().join("acre")).unwrap();
+    for command in [
+        "rm -rf ac*/src",
+        "rm -rf ac\"\"re",
+        "rm -rf {acre,x}",
+        "rm -rf .",
+        "rm -rf acre",
+    ] {
+        assert!(laid.runs("", command), "{command:?}");
+    }
+    let named = format!("rm -rf {}/sr*", away.path().display());
+    assert!(laid.runs("", &named), "{named}");
+    assert!(!laid.runs("", "rm -rf br*"));
+}
+
+// Mutation that fails it: a place that a tool searches read only where it lies below the repository.
+#[test]
+fn a_search_from_above_the_repository_lands_in_it_for_a_row_that_blocks() {
+    for (laid, refuses) in both() {
+        for (field, path, lands) in [
+            ("path", laid.root().to_path_buf(), refuses),
+            ("path", laid.root().join("bran"), false),
+            ("path", laid.root().join("acre"), true),
+        ] {
+            let input = serde_json::json!({ field: path });
+            assert_eq!(
+                laid.lands(&laid.root().join("bran"), &input),
+                lands,
+                "{path:?}"
+            );
+        }
     }
 }

@@ -50,11 +50,16 @@ pub(super) fn plant(ws: &Path) -> PathBuf {
 
 /// The wrapper written for `table`'s one row in `ws`.
 pub(super) fn written(ws: &Path, table: &AgentTable) -> PathBuf {
+    written_for(ws, table, "acre")
+}
+
+/// The same where the repository `acre` lies at `path` under `ws`.
+pub(super) fn written_for(ws: &Path, table: &AgentTable, path: &str) -> PathBuf {
     let d = install_declared(
         &test_root(ws),
         "CLAUDE_PROJECT_DIR",
         table,
-        &[("acre".to_string(), "acre".to_string())],
+        &[("acre".to_string(), path.to_string())],
         &Scope::everything(),
     )
     .unwrap();
