@@ -163,6 +163,10 @@ fn a_file_git_ignored_is_never_taken_away_wherever_the_command_moved_it() {
             "rm lib.rs\nmkdir lib.rs\nmv ignored.txt lib.rs/ignored.txt",
             "lib.rs/ignored.txt",
         ),
+        (
+            "rm notes\nmkdir -p notes/deep\nmv ignored.txt notes/deep/ignored.txt",
+            "notes/deep/ignored.txt",
+        ),
         ("mv ignored.txt notes", "notes"),
         ("mv ignored.txt lib.rs", "lib.rs"),
         ("rm -r keep\nmv ignored.txt keep", "keep"),
