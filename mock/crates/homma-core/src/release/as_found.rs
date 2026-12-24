@@ -327,7 +327,18 @@ impl<'a> AsFound<'a> {
         for (dir, why) in self.modes.make_dirs(self.root, &self.before) {
             tried(&dir, Err(why));
         }
-        for (path, was) in &self.held {
+        // each that goes back frees the room of its text beside, for those whose text did not fit;
+        // of these the one that grows least goes first, so all fit that do so in the end
+        let (mut short, saved): (Vec<_>, Vec<_>) = self
+            .held
+            .iter()
+            .partition(|(path, _)| self.before.is_unsaved(&at(path)));
+        for (path, was) in saved {
+            tried(path, was.put_at(&at(path), &self.before));
+        }
+        short.sort_by_key(|(path, was)| was.grows(&at(path)));
+        for (path, was) in short {
+            self.before.again(&at(path));
             tried(path, was.put_at(&at(path), &self.before));
         }
         // after the files, since an entry that is meant to be added is made of one that is there
@@ -455,3 +466,7 @@ fn under_way(what: &str) -> String {
 fn checked_out(root: &Path) -> Result<(String, Option<String>), ReleaseError> {
     Ok((git::head(root)?, git::current_branch(root)?))
 }
+
+#[cfg(test)]
+#[path = "full_disk_tests.rs"]
+mod full_disk;

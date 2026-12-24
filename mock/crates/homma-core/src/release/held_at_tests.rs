@@ -70,7 +70,7 @@ fn where_the_disk_says_no_time_a_directory_in_the_place_of_a_file_is_left_and_na
         [].into_iter(),
         [].into_iter(),
     );
-    before.made = |_| Err(ErrorKind::Unsupported.into());
+    before.disk.made = |_| Err(ErrorKind::Unsupported.into());
     let held = Held::File(b"mine\n".to_vec(), Permissions::from_mode(0o100_600), None);
     std::fs::create_dir(&notes).unwrap();
     std::fs::write(&token, "a token\n").unwrap();
@@ -101,7 +101,7 @@ fn where_the_disk_says_no_time_a_directory_in_the_place_of_another_is_opened_to_
         [].into_iter(),
         [].into_iter(),
     );
-    before.made = |_| Err(ErrorKind::Unsupported.into());
+    before.disk.made = |_| Err(ErrorKind::Unsupported.into());
     std::fs::remove_dir(&keep).unwrap();
     std::fs::rename(&theirs, &keep).unwrap();
     let (left, others) = modes.open_dirs(dir.path(), &before);
@@ -244,7 +244,7 @@ fn what_the_disk_gives_no_time_of_is_said_to_have_been_taken_away() {
         [].into_iter(),
         [].into_iter(),
     );
-    before.made = |_| Err(ErrorKind::Unsupported.into());
+    before.disk.made = |_| Err(ErrorKind::Unsupported.into());
     std::fs::write(dir.path().join("one"), "one\n").unwrap();
     assert!(before.is_unsure(&dir.path().join("one")));
     before.gone(&dir.path().join("one")).unwrap();
@@ -266,7 +266,7 @@ fn a_refusal_where_the_disk_gives_no_time_puts_a_tracked_file_back_and_says_so()
     git(&[&named[..], &["commit", "--quiet", "-m", "feat: one"]].concat());
     std::fs::write(dir.path().join("token"), "a token\n").unwrap();
     let mut found = super::super::AsFound::read(dir.path(), None).unwrap();
-    found.before.made = |_| Err(ErrorKind::Unsupported.into());
+    found.before.disk.made = |_| Err(ErrorKind::Unsupported.into());
     std::fs::rename(dir.path().join("token"), dir.path().join("lib.rs")).unwrap();
     let refused = found.unless::<()>(Err(ReleaseError::UnderWay("merge")));
     let said = refused.unwrap_err().to_string();

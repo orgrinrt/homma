@@ -38,7 +38,7 @@ pub(super) fn id_at(at: &Path) -> Option<Id> {
 }
 
 /// How many names the file `there` is of has, one where the machine does not say.
-fn names_of(there: &Metadata) -> u64 {
+pub(super) fn names_of(there: &Metadata) -> u64 {
     #[cfg(unix)]
     {
         std::os::unix::fs::MetadataExt::nlink(there)
@@ -62,14 +62,29 @@ pub(super) fn private(at: &Path) -> std::io::Result<File> {
 /// Why a directory stays that something was moved into.
 const HOLDS: &str = "a directory is there, with files that were there before under another name";
 
+/// What is asked of the disk, each a function a test gives another for.
+pub(super) struct Disk {
+    /// When a file was made, where the disk says so.
+    pub(super) made:  fn(&Metadata) -> std::io::Result<SystemTime>,
+    /// A text written into a file, whole or not at all said.
+    pub(super) write: fn(&mut File, &[u8]) -> std::io::Result<()>,
+}
+
+impl Disk {
+    /// The machine's own.
+    const MACHINE: Self = Self {
+        made:  Metadata::created,
+        write: |file, bytes| file.write_all(bytes),
+    };
+}
+
 /// What a file of a clone is told by that was there before a step and is none the step made: it is
 /// older than the step, which a rename does not change.
 pub(super) struct Before {
     /// The root of the clone.
     root:              PathBuf,
     start:             SystemTime,
-    /// When a file was made, where the disk says so.
-    pub(super) made:   fn(&Metadata) -> std::io::Result<SystemTime>,
+    pub(super) disk:   Disk,
     /// Every file whose text is put back in its own place, so that one that was moved is no loss.
     known:             RefCell<HashSet<Id>>,
     /// Every path of a file or a directory that is put back in its own place, whose name is taken.
@@ -93,7 +108,7 @@ impl Before {
         Self {
             root: root.to_path_buf(),
             start,
-            made: Metadata::created,
+            disk: Disk::MACHINE,
             known: RefCell::new(known.collect()),
             named: named.collect(),
             beside: RefCell::default(),
@@ -116,7 +131,7 @@ impl Before {
         if self.known.borrow().contains(&id) {
             return Some(false);
         }
-        Some((self.made)(there).ok()? < self.start)
+        Some((self.disk.made)(there).ok()? < self.start)
     }
 
     /// Whether what is at `at` is a file or a link that was there before, one more name of it too.
@@ -268,7 +283,7 @@ impl Before {
         }
         let written = || {
             let (mut file, to) = self.made_beside(at)?;
-            if let Err(e) = file.write_all(bytes) {
+            if let Err(e) = (self.disk.write)(&mut file, bytes) {
                 // half a text is none, and the file is this one's own
                 std::fs::remove_file(&to)?;
                 return Err(e);
@@ -294,6 +309,16 @@ impl Before {
             _ => return why,
         };
         std::io::Error::other(format!("{why}; {more}")).into()
+    }
+
+    /// Whether the text of the file at `at` could not be written beside it.
+    pub(super) fn is_unsaved(&self, at: &Path) -> bool {
+        matches!(self.beside.borrow().get(at), Some(Err(_)))
+    }
+
+    /// The text of the file at `at`, which could not be written beside it, is tried once more.
+    pub(super) fn again(&self, at: &Path) {
+        self.beside.borrow_mut().remove(at);
     }
 
     /// The file `id` is in its place at `at` again, so its text is needed nowhere else.

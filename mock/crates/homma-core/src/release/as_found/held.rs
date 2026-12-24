@@ -5,11 +5,11 @@
 //! What lies at a path and the mode it has, read so that both can be there again.
 
 use std::collections::{BTreeMap, HashSet};
-use std::fs::{Metadata, Permissions};
-use std::io::{ErrorKind, Write as _};
+use std::fs::{File, Metadata, Permissions};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::before::{Before, Id, id_of, private};
+use super::before::{Before, Id, id_of, names_of, private};
 use crate::release::git;
 use crate::release::run::ReleaseError;
 
@@ -94,6 +94,17 @@ impl Held {
         }
     }
 
+    /// How many bytes more what is at `at` takes once the text that was there is back, less than none
+    /// where the command made it larger.
+    pub(super) fn grows(&self, at: &Path) -> i128 {
+        let Held::File(bytes, ..) = self else {
+            return 0;
+        };
+        let there = std::fs::symlink_metadata(at).ok().filter(Metadata::is_file);
+        let now = there.map_or(0, |there| i128::from(there.len()));
+        i128::try_from(bytes.len()).unwrap_or(i128::MAX) - now
+    }
+
     /// What was there, at `at` again, over what the step made there. Where something of `before` lies
     /// there, or where its directory was, that stays and so does a file's text beside it, which the
     /// refusal says.
@@ -121,7 +132,7 @@ impl Held {
                 }
                 let beside = before.beside(at, bytes, *id);
                 let done = if same {
-                    written_over(at, bytes, open)
+                    written_over(at, bytes, open, beside.as_deref().ok(), before)
                 } else {
                     moved_in(at, bytes, beside.as_deref().ok(), before)
                 };
@@ -160,12 +171,30 @@ fn commit_of(at: &Path) -> Option<String> {
 }
 
 /// `bytes` written into the file at `at`, its owner's alone meanwhile but where it is `open`, which is
-/// that it has its own mode and can be written.
-fn written_over(at: &Path, bytes: &[u8], open: bool) -> Result<(), ReleaseError> {
+/// that it has its own mode and can be written. Where that fails and the text is `beside`, that one
+/// takes the place, for which there is always room; but the file is emptied where it has another
+/// name, since the two would come apart and half a text takes the room of the next.
+fn written_over(
+    at: &Path,
+    bytes: &[u8],
+    open: bool,
+    beside: Option<&Path>,
+    before: &Before,
+) -> Result<(), ReleaseError> {
     if !open {
         std::fs::set_permissions(at, owners_alone(at, 0o600)?)?;
     }
-    Ok(std::fs::write(at, bytes)?)
+    let mut file = File::options().write(true).truncate(true).open(at)?;
+    let Err(why) = (before.disk.write)(&mut file, bytes) else {
+        return Ok(());
+    };
+    if let Some(beside) = beside {
+        if names_of(&file.metadata()?) == 1 && std::fs::rename(beside, at).is_ok() {
+            return Ok(());
+        }
+        file.set_len(0)?;
+    }
+    Err(why.into())
 }
 
 /// A file of `bytes` at `at`, over what the step made there: the one they were written in `beside`, or
@@ -183,7 +212,7 @@ fn moved_in(
     if beside.is_some_and(|beside| std::fs::rename(beside, at).is_ok()) {
         return Ok(());
     }
-    let done = private(at)?.write_all(bytes);
+    let done = (before.disk.write)(&mut private(at)?, bytes);
     if done.is_err() {
         // half a text is none, and the file is this one's own
         std::fs::remove_file(at)?;
