@@ -28,7 +28,7 @@ resolved() {
     local at=$1 rest= hops=0 to
     while :; do
         if [ -d "$at" ]; then
-            P=$(builtin cd -P -- "$at" >/dev/null 2>&1 && pwd -P) || return 1
+            P=$(\builtin cd -P -- "$at" >/dev/null 2>&1 && pwd -P) || return 1
             P=${P%/}$rest
             return 0
         fi

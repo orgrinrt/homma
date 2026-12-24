@@ -138,7 +138,7 @@ fn gate_script(repos: &[(String, String)]) -> String {
 # The workspace this file sits in, found from its own location: a gate script
 # lives at `<workspace>/.claude/hooks/`, a fixed depth, so it needs no baked
 # prefix and no environment variable to know where the member repos are.
-WS=$(builtin cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." >/dev/null && pwd) || exit 0
+WS=$(\builtin cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." >/dev/null && pwd) || exit 0
 
 INPUT=$(cat)
 

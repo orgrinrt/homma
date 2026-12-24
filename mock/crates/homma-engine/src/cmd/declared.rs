@@ -319,7 +319,7 @@ unrun() {{
     exit 1
 }}
 
-{HERE_SH}WS=$(builtin cd -- "$HERE/../.." >/dev/null 2>&1 && pwd) && [ "$HERE" -ef "$WS/.claude/hooks" ] ||
+{HERE_SH}WS=$(\builtin cd -- "$HERE/../.." >/dev/null 2>&1 && pwd) && [ "$HERE" -ef "$WS/.claude/hooks" ] ||
     unrun 'the workspace of its wrapper was not found'
 HOOK="$WS"/'{run_q}'
 
@@ -329,7 +329,7 @@ hook() {{
     [ -e "$HOOK" ] || unrun 'it is not there'
     [ -s "$HOOK" ] || unrun 'it is empty'
     [ -x "$HOOK" ] || unrun 'it is not executable'
-    builtin exec "$HOOK" "$@"
+    \builtin exec "$HOOK" "$@"
 }}
 "##
                 ),
@@ -342,7 +342,7 @@ hook() {{
         }
         Self {
             found:    format!(
-                r##"{HERE_SH}WS=$(builtin cd -- "$HERE/../.." >/dev/null && pwd) || exit 0
+                r##"{HERE_SH}WS=$(\builtin cd -- "$HERE/../.." >/dev/null && pwd) || exit 0
 HOOK="$WS"/'{run_q}'
 
 # Not in this tree: there is nothing here to run, and declining is the honest
@@ -358,7 +358,7 @@ DEDUP=()
             unsaid:   "",
             unread:   "",
             may_land: false,
-            hook:     r#"builtin exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@""#,
+            hook:     r#"\builtin exec ${DEDUP[@]+"${DEDUP[@]}"} "$HOOK" "$@""#,
             unhanded: "",
         }
     }

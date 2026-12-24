@@ -92,13 +92,13 @@ fn wrapper(nudges: &Nudges, event: &str) -> String {
 
 {NOTICES_IN_BASH_SH}set -u
 
-WS=$(builtin cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." >/dev/null && pwd) || exit 0
+WS=$(\builtin cd -- "$(dirname -- "${{BASH_SOURCE[0]}}")/../.." >/dev/null && pwd) || exit 0
 command -v homma >/dev/null 2>&1 || exit 0
-builtin cd -- "$WS" >/dev/null || exit 0
+\builtin cd -- "$WS" >/dev/null || exit 0
 "##
     );
     let Some(words) = words(nudges, event) else {
-        return format!("{head}builtin exec homma agent nudge '{event_q}'\n");
+        return format!("{head}\\builtin exec homma agent nudge '{event_q}'\n");
     };
     let mut patterns: Vec<String> = words.iter().map(|w| format!("*'{w}'*")).collect();
     // JSON may write any character as `\uXXXX`, so a payload with an escape may
@@ -112,7 +112,7 @@ case $payload in
 {}) ;;
 *) exit 0 ;;
 esac
-printf '%s' "$payload" | builtin exec homma agent nudge '{event_q}'
+printf '%s' "$payload" | \builtin exec homma agent nudge '{event_q}'
 "##,
         patterns.join("|")
     )

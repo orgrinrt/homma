@@ -56,7 +56,28 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
     s.replace('\'', "'\\''")
 }
 
-/// The first line of every script homma writes for the host, which any shell reads: one run by
+/// The line by which bash has its own `builtin` back, and `$unowned` where it cannot have it.
+///
+/// A startup file may name a function `builtin`, which goes before the builtin, and so may it one
+/// `unset`. In the POSIX mode `unset` is found before a function, and an assignment, which nothing goes
+/// before, turns that mode on. It is all one line, so none of it is read under the aliases the mode reads,
+/// and a `\` keeps a word from one the file turned on. The mode is left where it was off, with the one
+/// option it leaves on, by which a substitution takes over `set -e`. Whether the word then works is asked
+/// of it: a function marked read-only stays.
+macro_rules! own_builtin {
+    ($unowned:literal) => {
+        concat!(
+            r#"homma_opts=:${BASHOPTS-}: homma_own=; case ${POSIXLY_CORRECT+is} in is) POSIXLY_CORRECT=$POSIXLY_CORRECT; \unset -f builtin ;; *) POSIXLY_CORRECT=1; \unset -f builtin; \unset POSIXLY_CORRECT ;; esac >/dev/null 2>&1; "#,
+            r#"\enable builtin >/dev/null 2>&1; \builtin eval homma_own=1 >/dev/null 2>&1; "#,
+            r#"case $homma_opts in *:inherit_errexit:*) ;; *) \builtin shopt -u inherit_errexit 2>/dev/null ;; esac; "#,
+            r#"case $homma_own in 1) ;; *) "#,
+            $unowned,
+            r#" ;; esac"#
+        )
+    };
+}
+
+/// The first lines of every script homma writes for the host, the first of which any shell reads: one run by
 /// another shell than bash hands itself to bash, since that shell ends with 2 at the first line it
 /// cannot read, and 2 says that the hook refused.
 ///
@@ -67,26 +88,32 @@ pub(crate) fn sh_single_quote_escape(s: &str) -> String {
 /// done instead. A name that is not absolute is read from the working directory, where the shell that
 /// began the script found it, since `.` looks one with no slash up on the `PATH` first. It is read by
 /// the builtin named outright, since a startup file may name a function `.`, which goes before it, and
-/// the script would then end with 0 and nothing judged.
+/// the script would then end with 0 and nothing judged. The second line is [`own_builtin`]'s, which goes
+/// before that read too.
 macro_rules! in_bash {
-    ($otherwise:literal) => {
+    ($otherwise:literal, $unowned:literal) => {
         concat!(
             r#"[ -n "${BASH_VERSION:-}" ] || exec bash -c '[ -n "${BASH_VERSION:-}" ] || { "#,
             $otherwise,
-            r#"; }; case $0 in /*) builtin . "$0" ;; *) builtin . "./$0" ;; esac' "$0" "$@"
-"#
+            r#"; }; "#,
+            own_builtin!($unowned),
+            r#"; case $0 in /*) \builtin . "$0" ;; *) \builtin . "./$0" ;; esac' "$0" "$@"
+"#,
+            own_builtin!($unowned),
+            "\n"
         )
     };
 }
 
-/// The first line of a guard, a row's script, a member's wrapper and the gate: with no bash to run
+/// The first lines of a guard, a row's script, a member's wrapper and the gate: with no bash to run
 /// it, it says so and refuses, since a call it did not judge is not one it let by.
 pub(crate) const IN_BASH_SH: &str = in_bash!(
-    r#"echo "homma: the \`bash\` on the PATH is another shell, so this hook cannot run and refuses" >&2; exit 2"#
+    r#"echo "homma: the \`bash\` on the PATH is another shell, so this hook cannot run and refuses" >&2; exit 2"#,
+    r#"echo "homma: a startup file keeps \`builtin\` from this shell, so this hook cannot run and refuses" >&2; exit 2"#
 );
 
-/// The first line of the notices' script, which decides nothing where it cannot run.
-pub(crate) const NOTICES_IN_BASH_SH: &str = in_bash!("exit 0");
+/// The first lines of the notices' script, which decides nothing where it cannot run.
+pub(crate) const NOTICES_IN_BASH_SH: &str = in_bash!("exit 0", "exit 0");
 
 /// Where a wrapper sits, put into `$HERE` by the shell alone: a program that names a directory and
 /// fails names none, and two directories up from none is the root of the disk.
@@ -271,7 +298,7 @@ pub(crate) fn wrapper_script(
 
 {IN_BASH_SH}set -u
 
-{HERE_SH}WS=$(builtin cd -- "$HERE/../.." >/dev/null && pwd) || exit 0
+{HERE_SH}WS=$(\builtin cd -- "$HERE/../.." >/dev/null && pwd) || exit 0
 REPO_REL='{repo_rel}'
 case "$REPO_REL" in
     /*) REPO_ROOT="$REPO_REL" ;;
@@ -295,13 +322,13 @@ INPUT=$(cat)
 # aggregation at all, so the guard runs more often than it needs to and never
 # silently fails to run.
 if ! command -v jq >/dev/null 2>&1; then
-    builtin exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
+    \builtin exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
 fi
 
 {lands_in}
 lands_in "$REPO_ROOT" || exit 0
 
-builtin exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
+\builtin exec ${{DEDUP[@]+"${{DEDUP[@]}}"}} {run}"$ORIG_HOOK" "$@" <<<"$INPUT"
 "##
     )
 }

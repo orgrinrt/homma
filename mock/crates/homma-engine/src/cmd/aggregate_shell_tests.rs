@@ -15,6 +15,7 @@ use homma_core::scope::Scope;
 
 use super::chains_tests::{plant_repo, regen};
 use super::tests::test_root;
+use super::wrapper::IN_BASH_SH;
 use crate::cmd::declared::install_declared;
 use crate::cmd::gates::install_workspace_gate;
 use crate::cmd::gates::tests::a_path_without_jq;
@@ -321,5 +322,83 @@ fn every_script_asks_for_a_bash_by_the_name_bash_gives_itself() {
         let (answer, asks) = asked_by(Command::new(&real).arg(script).env("BASH_ENV", &startup));
         assert_eq!(answer, plain, "{}", script.display());
         assert_eq!(asks, own + 1, "{}", script.display());
+    }
+}
+
+/// The answers of `script` with the startup file `startup` by each way it is started: its path, bash and
+/// another shell.
+fn by_each_way(laid: &Laid, script: &Path, startup: &Path) -> [(Option<i32>, String, String); 3] {
+    let mut by_path = Command::new(script);
+    let (mut bash, mut other) = (Command::new("bash"), Command::new(another_shell()));
+    [&mut by_path, bash.arg(script), other.arg(script)]
+        .map(|command| laid.over(command.env("BASH_ENV", startup)))
+}
+
+// Mutation that fails it: a function of the name taken for the builtin in any one script, the word left off
+// where the file turned it off, or an alias of a word of that line read for it.
+#[test]
+fn a_startup_file_that_takes_the_word_builtin_ends_no_script_early() {
+    let laid = Laid::new();
+    let home = tempfile::tempdir().unwrap();
+    let startup = home.path().join("startup");
+    for file in [
+        "builtin() { :; }",
+        "builtin() { return 3; }",
+        "builtin() { echo \"$@\"; command builtin \"$@\"; }",
+        "builtin() { :; }; unset() { :; }; enable() { :; }; eval() { :; }; exec() { :; }",
+        "builtin() { :; }; export -f builtin",
+        "enable -n builtin",
+        "shopt -s expand_aliases; alias builtin=: unset=: enable=:",
+    ] {
+        std::fs::write(&startup, format!("{file}\n")).unwrap();
+        for script in &laid.scripts {
+            let plain = laid.under("bash", script);
+            for answer in by_each_way(&laid, script, &startup) {
+                assert_eq!(answer, plain, "`{file}`: {}", script.display());
+            }
+        }
+    }
+}
+
+// Mutation that fails it: a script that goes on past a word that does nothing, or ends as a guard does where
+// it decides nothing.
+#[test]
+fn a_script_that_cannot_have_the_word_builtin_back_says_so_and_a_guard_refuses() {
+    let laid = Laid::new();
+    let home = tempfile::tempdir().unwrap();
+    let startup = home.path().join("startup");
+    std::fs::write(&startup, "builtin() { :; }; readonly -f builtin\n").unwrap();
+    for script in &laid.scripts {
+        let name = script.file_name().unwrap().to_string_lossy();
+        for (exit, out, err) in by_each_way(&laid, script, &startup) {
+            let shown = format!("{}: {exit:?} {out} {err}", script.display());
+            assert_eq!(out, "", "{shown}");
+            if name.starts_with(NUDGES_PREFIX) {
+                assert_eq!((exit, err.as_str()), (Some(0), ""), "{shown}");
+            } else {
+                assert_eq!((exit, err.lines().count()), (Some(2), 1), "{shown}");
+                assert!(err.contains("`builtin`"), "{shown}");
+            }
+        }
+    }
+}
+
+// Mutation that fails it: the mode in which the function is taken away left on, or what it turns on with it.
+#[test]
+fn the_shell_of_a_script_is_as_it_was_once_the_function_is_taken_away() {
+    let state = "$BASHOPTS/$SHELLOPTS/$-/${POSIXLY_CORRECT-none}";
+    let text = format!("echo \"{state}\"\n{IN_BASH_SH}echo \"{state}\"\n");
+    for posix in [None, Some("1")] {
+        let mut bash = Command::new("bash");
+        bash.args(["-c", &text]);
+        if let Some(on) = posix {
+            bash.env("POSIXLY_CORRECT", on);
+        }
+        let out = bash.output().unwrap();
+        let said = String::from_utf8(out.stdout).unwrap();
+        let said: Vec<&str> = said.lines().collect();
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert_eq!(said[0], said[1]);
+        assert_eq!(said[1].ends_with("/none"), posix.is_none(), "{said:?}");
     }
 }
