@@ -151,6 +151,9 @@ fn a_file_that_was_there_before_and_is_new_to_git_refuses_a_bump_that_ends_well(
         // one name of two is no loss, and as much published
         "mv private/one key.txt",
         "ln ignored.txt second.txt",
+        // a file at the name of a directory that was ignored is new, staged or not
+        "rm -r private\nmv ignored.txt private",
+        "rm -r private\nmv ignored.txt private\ngit add private",
     ] {
         let f = commanded(&format!("sh make.sh\n{moves}\n"));
         put(&f, ".git/info/exclude", "private/\n");

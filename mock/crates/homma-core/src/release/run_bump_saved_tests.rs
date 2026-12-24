@@ -157,6 +157,14 @@ fn a_repository_git_ignored_refuses_a_bump_that_would_hold_it_as_a_submodule() {
         assert!(said.contains("a submodule with no address"), "{said}");
         assert!(f.root().join("seen/.git/HEAD").exists(), "{said}");
     }
+    // a link to a directory is a link, of which a copy is another
+    let (f, plan) = tracking("sh make.sh\nmv private-link seen\nexit 0", &[]);
+    symlink("made", f.root().join("private-link")).unwrap();
+    let said = stepped(&f, &plan, &[]).unwrap_err().to_string();
+    assert!(
+        said.contains("seen was there before under another name; a copy"),
+        "{said}"
+    );
     // the controls: one that is staged where it lies is not committed, as no file git ignored is
     let staged = "sh make.sh\ngit add -f private-repo ignored.txt 2>&1\nexit 0";
     let (f, plan) = tracking(staged, &[]);

@@ -116,7 +116,7 @@ impl Held {
                     _ => (None, false, false),
                 };
                 if same && now == Some(bytes) {
-                    given(at, mode)?;
+                    given(at, mode).map_err(|why| before.told(at, why))?;
                     return Ok(before.is_back(at, *id)?);
                 }
                 let beside = before.beside(at, bytes, *id);

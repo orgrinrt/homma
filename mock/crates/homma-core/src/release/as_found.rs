@@ -231,11 +231,20 @@ impl<'a> AsFound<'a> {
             )));
         }
         let gained = self.gained()?;
-        // what git ignored or was held is not committed, staged by the command or not; git lists a
-        // repository that is staged by its name alone
+        // a directory of its own, and no link to one
+        let is_dir = |path: &str| {
+            let there = self
+                .root
+                .join(path.trim_end_matches('/'))
+                .symlink_metadata();
+            there.is_ok_and(|there| there.is_dir())
+        };
+        // what git ignored or was held is not committed, staged by the command or not: it is asked for
+        // as git lists it once the index is set back, a directory by its name with a slash after it
         let as_it_was = |path: &str| {
-            let within = format!("{path}/");
-            self.ignored(path) || self.ignored(&within) || self.holds(&within)
+            let name = path.trim_end_matches('/');
+            let listed = if is_dir(path) { format!("{name}/") } else { name.to_string() };
+            self.ignored(&listed) || self.holds(&listed)
         };
         let is_new =
             |e: &&StatusEntry| (e.xy == UNTRACKED || e.xy.contains('A')) && !as_it_was(&e.path);
@@ -244,7 +253,7 @@ impl<'a> AsFound<'a> {
             self.before.was_there(&at) || self.before.was_directory(&at, &self.modules)
         });
         Ok(moved.map(|e| {
-            let would = if self.root.join(&e.path).is_dir() {
+            let would = if is_dir(&e.path) {
                 ", and would be committed as a submodule with no address"
             } else {
                 "; a copy of it can be committed"

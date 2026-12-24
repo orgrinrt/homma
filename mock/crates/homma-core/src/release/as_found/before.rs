@@ -353,11 +353,14 @@ impl Before {
             return Err(std::io::Error::other(why).into());
         }
         let empty = std::fs::read_dir(at)?.next().is_none();
-        // one that ends halfway has taken files away as well
-        let done = std::fs::remove_dir_all(at);
+        if let Err(e) = std::fs::remove_dir_all(at) {
+            // it goes a file at a time, and does not say how far it came
+            let halfway = format!("{e}; what was new in it may be gone in part");
+            return Err(std::io::Error::other(halfway).into());
+        }
         if !empty {
             self.note_away(at);
         }
-        Ok(done?)
+        Ok(())
     }
 }
